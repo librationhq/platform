@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+api: keep stored-hold refusals scoped to the current step
+
+PR-44, T2 near operator/evidence truth. The shared autocommit connection boundary cannot promise whole-request rollback for existing multi-commit callers. Only the two new PR42 exception branches now say that the current step could not complete and ask the operator to refresh/review the card. Keep409, named hold identities, no automatic retry and all existing transaction boundaries. Do not change _a_refusal, the migration or confession.
+
+Work manifest: console_api.py new-catch sentences/comment and test_store_hold_api.py real prefix-commit witnesses plus corresponding message expectations. Real23514 and40001 red both retained an earlier committed staging row while the old HTTP409 claimed nothing was written (two tests/17.289s). This is a test-only HTTP entry to real _conn, not an organic confession replay. Existing atomic approval rollback assertions survive. All41 other production functions are byte-identical;0126 remains byte-identical to460d8097.
+
+Verification:66 focused API/structural/readability/console lexicon/design/panel tests pass in43.314s; all281 Vitest tests across10files pass in29.74s on preserved existing dependencies. No installs or temporary dependency links. Parent report preserves the intermediate323-test pass, source460d8097, refusal and whole prior22481-byte report prefix. Exact owned worker4650 closure and source checks are recorded in the additive account. Independent ordinary and distinct bypass review remain owed; no admission or deployment.
+
+Landing-Basis: unattended · PR-44 and ruling100 · bounded truthful API refusal cure; independent reviews pending
+Codex-Session: maker4650 · store-hold-api-truth · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

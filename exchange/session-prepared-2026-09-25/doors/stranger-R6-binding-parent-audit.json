@@ -1,0 +1,28 @@
+{
+  "source": "543f302c7a07b93ed4c2079790d105482acde332",
+  "binding_changed_keys": [
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_living_loop.py"
+  ],
+  "all_14_bound_hashes_match": true,
+  "all_six_fixture_plumbing_reversals_equal_full_R6": [
+    "packages/spine/tests/test_living_loop.py",
+    "packages/spine/tests/test_journey_1_member_reports.py",
+    "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "packages/spine/tests/test_journey_5_verifier_establishes.py"
+  ],
+  "all_four_non_map_pick_edits_equal": true,
+  "final_map_no_conflict_markers": true,
+  "combined_numstat": "3\t1\tARCHITECTURE_MAP.md\n550\t0\tpackages/spine/tests/stranger_capture.py\n8\t1\tpackages/spine/tests/test_journey_1_member_reports.py\n8\t1\tpackages/spine/tests/test_journey_2_operator_accepts.py\n8\t1\tpackages/spine/tests/test_journey_3_recipient_guided.py\n8\t1\tpackages/spine/tests/test_journey_4_maintainer_recovers.py\n8\t1\tpackages/spine/tests/test_journey_5_verifier_establishes.py\n6\t0\tpackages/spine/tests/test_living_loop.py\n609\t0\tpackages/spine/tests/test_stranger.py\n86\t0\ttools/STRANGER_STAGE1.md\n313\t0\ttools/stranger.py\n27\t0\ttools/stranger_sources.json\n",
+  "selector_precision": "five journey story tests plus capability-ledger test; LivingLoop is a fixture helper, not a sixth selected story",
+  "nonfixture_M5_bytes_equal_cc50": [
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_stranger.py",
+    "tools/STRANGER_STAGE1.md",
+    "tools/stranger.py"
+  ],
+  "changed_paths_equal_original_M5_paths": true,
+  "all_other_R6_files_unchanged": true
+}

@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+Bind reviewed stranger replay sources to the R6 combination
+
+After recording stale-contract refusal, update only the journey3 and
+LivingLoop file hashes to their combined reviewed source bytes. Restore
+the derived architecture map from the unchanged generator after the
+expected map conflict; all four picked non-map hunks remain conserved.
+
+Landing-Basis: unattended · PR-45 · source binding preparation; non-builder combination review and real replay pending
+Codex-Session: maker4651 · stranger-reviewed-r6-binding · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

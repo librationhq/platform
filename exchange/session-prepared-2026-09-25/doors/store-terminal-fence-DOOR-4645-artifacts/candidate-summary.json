@@ -1,0 +1,19 @@
+{
+  "phase": "candidate",
+  "selectors": [
+    "packages.spine.tests.test_store_terminal_holds",
+    "packages.spine.tests.test_store_hold_api",
+    "packages.spine.tests.test_store_hold_upgrade",
+    "packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED",
+    "packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card",
+    "packages.spine.tests.test_console_holds",
+    "packages.spine.tests.test_confession"
+  ],
+  "tests": 104,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "seconds": 122.97645470799762,
+  "success": true,
+  "source": "95f6558528d88e343dffd000bc9443a0e58533f5"
+}

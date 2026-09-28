@@ -1,0 +1,20 @@
+{
+  "base": "460d809779469c7c66215981dcb2f3e550d1185c",
+  "production_changed_function_only": [
+    "_conn"
+  ],
+  "other_production_functions_byte_equal": 41,
+  "migration_byte_equal": true,
+  "existing_test_changed_helper_only": [
+    "_exercise"
+  ],
+  "removed_old_assertion_only": [
+    "Call(func=Attribute(value=Name(id='self', ctx=Load()), attr='assertIn', ctx=Load()), args=[Constant(value='Nothing was written'), Subscript(value=Call(func=Attribute(value=Name(id='response', ctx=Load()), attr='json', ctx=Load())), slice=Constant(value='detail'), ctx=Load())])"
+  ],
+  "all_other_old_assertions_preserved": true,
+  "report_prefix_bytes_preserved": 22481,
+  "source_sha256": {
+    "packages/spine/api/console_api.py": "79701f13d0fba1df6c6407a049c8f84d54a635bff13737e26ae732fa39c20287",
+    "packages/spine/tests/test_store_hold_api.py": "409977c3cf444aa16280645c3c55e4937f2b5a952172f6b8e8a7733b5d53f9c6"
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "containers": [
+    "4eb34565d8951adcbda0a335b5354a2d376ece02687afb6f1c2b1b97818efc3c",
+    "68a6c584cfacdcac1bd8e26a7ba64536059f52c72f8304aed534e7e80b50bd30",
+    "76e867d1fde4976cab6561fbea507abcb71bfe8d81db1b0ea08a7df55b8053e5",
+    "8caad35358ab78de590201e909cbfd7f422045b8f321ce60ad16e67db46656f1",
+    "8f80a3b4c3552fb80ce6780b4562031627778f32d3437c0c668a15b244f1d781",
+    "c6c00789504a99891630877a8987798ea059a5eb43653cc80e5491bef50a7085",
+    "ccd799856a6c4df62a60191c1357fedfc04d0dc0784ca3517f0fc9534eb55a7a",
+    "f3a5dda0647c96833f742ea9064bd48bb5e681757a14b61ac328f4184b8ea892"
+  ],
+  "volumes": [
+    "0274e8e708a4560eaa756f413c1d2f95fbcc662cc8b96fa434c13785662a3f7a",
+    "35f486baf3a59a7e66c977698daad599abaf63345b47d7c609eb99b778e8ca1f",
+    "48e49a75f5a75de1341010304a60f680d786acfda225c61df5f60b2c46e30acf",
+    "832bc933f96ab769d8be20c16be212a7b3e1f91f1df0bff0fc97311609956e34",
+    "a682b158966d47cb88edf2a3bf1dad67f61eef662937874386787f8319fcc6df",
+    "dee1f3f2704659afed4ef5fb680f2abfa54089b6af730f988bd8ddf2438e9fe5",
+    "e17c52418fbe685377f0414df99d600eaa752dde140dfde67c6f3d386b6dc4a3",
+    "e18411f2848587ec52ea986123ea0c1c158de0eb96bb6b573d3989292442293d"
+  ],
+  "all_exact_ids_volumes_and_name_absent": true,
+  "port10146_bind_free": true,
+  "inspections": [
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "4eb34565d8951adcbda0a335b5354a2d376ece02687afb6f1c2b1b97818efc3c"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 4eb34565d8951adcbda0a335b5354a2d376ece02687afb6f1c2b1b97818efc3c\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "68a6c584cfacdcac1bd8e26a7ba64536059f52c72f8304aed534e7e80b50bd30"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 68a6c584cfacdcac1bd8e26a7ba64536059f52c72f8304aed534e7e80b50bd30\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "76e867d1fde4976cab6561fbea507abcb71bfe8d81db1b0ea08a7df55b8053e5"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 76e867d1fde4976cab6561fbea507abcb71bfe8d81db1b0ea08a7df55b8053e5\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "8caad35358ab78de590201e909cbfd7f422045b8f321ce60ad16e67db46656f1"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 8caad35358ab78de590201e909cbfd7f422045b8f321ce60ad16e67db46656f1\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "8f80a3b4c3552fb80ce6780b4562031627778f32d3437c0c668a15b244f1d781"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 8f80a3b4c3552fb80ce6780b4562031627778f32d3437c0c668a15b244f1d781\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "c6c00789504a99891630877a8987798ea059a5eb43653cc80e5491bef50a7085"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: c6c00789504a99891630877a8987798ea059a5eb43653cc80e5491bef50a7085\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "ccd799856a6c4df62a60191c1357fedfc04d0dc0784ca3517f0fc9534eb55a7a"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: ccd799856a6c4df62a60191c1357fedfc04d0dc0784ca3517f0fc9534eb55a7a\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "f3a5dda0647c96833f742ea9064bd48bb5e681757a14b61ac328f4184b8ea892"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: f3a5dda0647c96833f742ea9064bd48bb5e681757a14b61ac328f4184b8ea892\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "0274e8e708a4560eaa756f413c1d2f95fbcc662cc8b96fa434c13785662a3f7a"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 0274e8e708a4560eaa756f413c1d2f95fbcc662cc8b96fa434c13785662a3f7a: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "35f486baf3a59a7e66c977698daad599abaf63345b47d7c609eb99b778e8ca1f"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 35f486baf3a59a7e66c977698daad599abaf63345b47d7c609eb99b778e8ca1f: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "48e49a75f5a75de1341010304a60f680d786acfda225c61df5f60b2c46e30acf"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 48e49a75f5a75de1341010304a60f680d786acfda225c61df5f60b2c46e30acf: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "832bc933f96ab769d8be20c16be212a7b3e1f91f1df0bff0fc97311609956e34"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 832bc933f96ab769d8be20c16be212a7b3e1f91f1df0bff0fc97311609956e34: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "a682b158966d47cb88edf2a3bf1dad67f61eef662937874386787f8319fcc6df"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get a682b158966d47cb88edf2a3bf1dad67f61eef662937874386787f8319fcc6df: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "dee1f3f2704659afed4ef5fb680f2abfa54089b6af730f988bd8ddf2438e9fe5"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get dee1f3f2704659afed4ef5fb680f2abfa54089b6af730f988bd8ddf2438e9fe5: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "e17c52418fbe685377f0414df99d600eaa752dde140dfde67c6f3d386b6dc4a3"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get e17c52418fbe685377f0414df99d600eaa752dde140dfde67c6f3d386b6dc4a3: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "volume",
+        "inspect",
+        "e18411f2848587ec52ea986123ea0c1c158de0eb96bb6b573d3989292442293d"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get e18411f2848587ec52ea986123ea0c1c158de0eb96bb6b573d3989292442293d: no such volume\n"
+    },
+    {
+      "argv": [
+        "docker",
+        "inspect",
+        "spine-intake-test-pg-4645"
+      ],
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: spine-intake-test-pg-4645\n"
+    }
+  ]
+}

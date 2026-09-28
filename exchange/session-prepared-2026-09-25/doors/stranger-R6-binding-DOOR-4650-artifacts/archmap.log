@@ -1,0 +1,2 @@
+{"argv": ["python3", "tools/archmap.py", "--check"], "exit": 0, "elapsed_seconds": 1.0535883330157958}
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration

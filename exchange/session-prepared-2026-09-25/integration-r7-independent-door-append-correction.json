@@ -1,0 +1,10 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "original_proof": "integration-r7-independent-doors-read.json",
+  "original_report": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-BYPASS-HAND.md",
+  "verified_original_sha256": "195c4baf92a0f2d76c3f2cafe4892ff45367aa5a8127c0f77625c97ca5efb187",
+  "exact_original_prefix_preserved_at": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-BYPASS-HAND-at-r7-cut.md",
+  "latest_report_sha256": "6d7fb535aceb555e7d508f1f38ca9ba90de41b6b2b35aa672be187b944e62850",
+  "scope": "Append-only evidence filename correction after cut; original review and product source unchanged"
+}

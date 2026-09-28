@@ -1,0 +1,55 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "rev-parse",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "95f6558528d88e343dffd000bc9443a0e58533f5\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "status",
+      "--porcelain=v1"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "branch",
+      "--list",
+      "*4645*",
+      "*matrix*"
+    ],
+    "exit": 0,
+    "stdout": "  codex/accessibility-matrix\n  codex/late-preflight-door-4645\n  codex/late-session-recheck-4645\n  codex/preflight-word-docket-bypass-4645\n  codex/server-language-door-4645\n  codex/stopped-beat-bypass-4645\n* codex/store-terminal-fence-door-4645\n  codex/store-terminal-red-door-4645\n  codex/stranger-cure-door-4645\n  codex/stranger-stage1-door-4645\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "show-ref",
+      "--verify",
+      "refs/heads/codex/stranger-cure-door-4645"
+    ],
+    "exit": 0,
+    "stdout": "cc50e961636cac641338655e141c9eab8302ec02 refs/heads/codex/stranger-cure-door-4645\n",
+    "stderr": ""
+  }
+]

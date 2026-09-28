@@ -1,0 +1,10 @@
+{
+  "final_source": "95f6558528d88e343dffd000bc9443a0e58533f5",
+  "api_changed_functions": [
+    "_conn"
+  ],
+  "other_top_level_api_functions_byte_equal": 41,
+  "all_old_migrations_identical": 125,
+  "candidate_migration_same_as_first_commit": true,
+  "candidate_migration_sha256": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a"
+}

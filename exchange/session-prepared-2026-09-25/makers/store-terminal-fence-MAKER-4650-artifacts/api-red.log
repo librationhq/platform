@@ -1,0 +1,41 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+RESOURCE_RESERVED spine-intake-test-pg-4650 port 10151 bind preflight free
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": [], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "2fa37f9880975942d81c456a77a203bf5b10165c12857eb3a17e0b739b0dcba2", "volumes": ["ef663d3ad7dd6f0ebf7fe4aee0f45f9a6be2afec14a077c3b4aaa15224253304"]}
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_outer_commit_refuses_after_real_nested_approval_returned (packages.spine.tests.test_store_hold_api.StoreHoldAPI.test_outer_commit_refuses_after_real_nested_approval_returned) ... STORE_API {"serial": false, "status": 500, "body": "Internal Server Error", "database_errors": [{"sqlstate": "23514", "constraint": "card_hold_consistency"}], "before": [0, 0, "active", "draft"], "after": [0, 0, "active", "draft"], "calls": 1}
+FAIL
+test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry (packages.spine.tests.test_store_hold_api.StoreHoldAPI.test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry) ... STORE_API {"serial": true, "status": 500, "body": "Internal Server Error", "database_errors": [{"sqlstate": "40001", "constraint": null}], "before": [0, 0, "active", "draft"], "after": [0, 0, "active", "draft"], "calls": 1}
+FAIL
+
+======================================================================
+FAIL: test_outer_commit_refuses_after_real_nested_approval_returned (packages.spine.tests.test_store_hold_api.StoreHoldAPI.test_outer_commit_refuses_after_real_nested_approval_returned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_api.py", line 96, in test_outer_commit_refuses_after_real_nested_approval_returned
+    self._exercise(serial=False)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_api.py", line 90, in _exercise
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 500 != 409 : Internal Server Error
+
+======================================================================
+FAIL: test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry (packages.spine.tests.test_store_hold_api.StoreHoldAPI.test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_api.py", line 99, in test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry
+    self._exercise(serial=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_api.py", line 90, in _exercise
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 500 != 409 : Internal Server Error
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.648s
+
+FAILED (failures=2)
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["ef663d3ad7dd6f0ebf7fe4aee0f45f9a6be2afec14a077c3b4aaa15224253304"], "all_absent": true}

@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "command": [
+    "/opt/homebrew/bin/npm",
+    "test",
+    "--",
+    "--reporter=dot"
+  ],
+  "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform/web",
+  "target": "~/.codex/worktrees/percard-sort-door/Libration AI Platform/web/node_modules",
+  "target_identity": [
+    16777229,
+    94406123
+  ],
+  "node": "v26.0.0",
+  "npm": "11.12.1",
+  "exit": 0,
+  "seconds": 30.44070741700125,
+  "owned_link_removed": true,
+  "real_target_preserved": true
+}

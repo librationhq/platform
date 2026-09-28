@@ -1,0 +1,160 @@
+{
+  "prefix-red.log": [
+    {
+      "kind": "STORE_API_PREFIX",
+      "serial": false,
+      "status": 409,
+      "body": "{\"detail\":\"the store refused this act \u2014 the card is not in a state where it is lawful. Nothing was written.\"}",
+      "database_errors": [
+        {
+          "sqlstate": "23514",
+          "constraint": "card_hold_consistency"
+        }
+      ],
+      "durable_earlier_rows": 1,
+      "before": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "after": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "calls": 1
+    },
+    {
+      "kind": "STORE_API_PREFIX",
+      "serial": true,
+      "status": 409,
+      "body": "{\"detail\":\"the card changed while this act was being recorded. Nothing was written. Refresh the card before acting again.\"}",
+      "database_errors": [
+        {
+          "sqlstate": "40001",
+          "constraint": null
+        }
+      ],
+      "durable_earlier_rows": 1,
+      "before": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "after": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "calls": 1
+    }
+  ],
+  "affected-green.log": [
+    {
+      "kind": "STORE_API_PREFIX",
+      "serial": false,
+      "status": 409,
+      "body": "{\"detail\":\"the current step could not complete. Refresh and review the card before acting again.\"}",
+      "database_errors": [
+        {
+          "sqlstate": "23514",
+          "constraint": "card_hold_consistency"
+        }
+      ],
+      "durable_earlier_rows": 1,
+      "before": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "after": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "calls": 1
+    },
+    {
+      "kind": "STORE_API",
+      "serial": false,
+      "status": 409,
+      "body": "{\"detail\":\"the current step could not complete. Refresh and review the card before acting again.\"}",
+      "database_errors": [
+        {
+          "sqlstate": "23514",
+          "constraint": "card_hold_consistency"
+        }
+      ],
+      "before": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "after": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "calls": 1
+    },
+    {
+      "kind": "STORE_API",
+      "serial": true,
+      "status": 409,
+      "body": "{\"detail\":\"the current step could not complete. Refresh and review the card before acting again.\"}",
+      "database_errors": [
+        {
+          "sqlstate": "40001",
+          "constraint": null
+        }
+      ],
+      "before": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "after": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "calls": 1
+    },
+    {
+      "kind": "STORE_API_PREFIX",
+      "serial": true,
+      "status": 409,
+      "body": "{\"detail\":\"the current step could not complete. Refresh and review the card before acting again.\"}",
+      "database_errors": [
+        {
+          "sqlstate": "40001",
+          "constraint": null
+        }
+      ],
+      "durable_earlier_rows": 1,
+      "before": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "after": [
+        0,
+        0,
+        "active",
+        "draft"
+      ],
+      "calls": 1
+    }
+  ]
+}

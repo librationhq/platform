@@ -1,0 +1,463 @@
+{
+  "port_bind_free": 10151,
+  "container_ids": 32,
+  "volumes": 32,
+  "all_absent": true,
+  "inspections": [
+    {
+      "kind": "container",
+      "name": "spine-intake-test-pg-4650",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: spine-intake-test-pg-4650\n"
+    },
+    {
+      "kind": "container",
+      "name": "16648db4b39a0f93c6cbbcea67e0be21b332b8982af84aca9811b8d091185386",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 16648db4b39a0f93c6cbbcea67e0be21b332b8982af84aca9811b8d091185386\n"
+    },
+    {
+      "kind": "container",
+      "name": "185881bb19785e1767fa6886ac5882d8bed97906af4a0aa19a5ec1ce78bab9f2",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 185881bb19785e1767fa6886ac5882d8bed97906af4a0aa19a5ec1ce78bab9f2\n"
+    },
+    {
+      "kind": "container",
+      "name": "260900f56ad6c8fe334454ca3327d775910ef0d0d9cf37169f8c1f0690b6feb3",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 260900f56ad6c8fe334454ca3327d775910ef0d0d9cf37169f8c1f0690b6feb3\n"
+    },
+    {
+      "kind": "container",
+      "name": "26319163cd8af8f595c975fb82507689b071c118d7ebb3b7906a333cb4993af5",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 26319163cd8af8f595c975fb82507689b071c118d7ebb3b7906a333cb4993af5\n"
+    },
+    {
+      "kind": "container",
+      "name": "2fa37f9880975942d81c456a77a203bf5b10165c12857eb3a17e0b739b0dcba2",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 2fa37f9880975942d81c456a77a203bf5b10165c12857eb3a17e0b739b0dcba2\n"
+    },
+    {
+      "kind": "container",
+      "name": "310e760ab0d1c1d1fca390b652342337fb242f0316faa1fce6929570191d96fb",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 310e760ab0d1c1d1fca390b652342337fb242f0316faa1fce6929570191d96fb\n"
+    },
+    {
+      "kind": "container",
+      "name": "3bcc5611dab653c61140626931934c6a01cf8d2f0eb44622a77a1fb0d2fd4267",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 3bcc5611dab653c61140626931934c6a01cf8d2f0eb44622a77a1fb0d2fd4267\n"
+    },
+    {
+      "kind": "container",
+      "name": "482176dfcfa4d0ac3f945b74f7f5ecb526c452ea6b32f84d6ed8c516502ec616",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 482176dfcfa4d0ac3f945b74f7f5ecb526c452ea6b32f84d6ed8c516502ec616\n"
+    },
+    {
+      "kind": "container",
+      "name": "534d71dc06a64bb0082e3399a7d161f53636ba8244752834c13bf15de80aa3c6",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 534d71dc06a64bb0082e3399a7d161f53636ba8244752834c13bf15de80aa3c6\n"
+    },
+    {
+      "kind": "container",
+      "name": "557efefd526f844216cb1956e77468d4c2685ccffe9b7a5f0620f0684822d001",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 557efefd526f844216cb1956e77468d4c2685ccffe9b7a5f0620f0684822d001\n"
+    },
+    {
+      "kind": "container",
+      "name": "585ffceb6a5fd58d07c19327c3d9b5324da03f343bcfc9b8e4f5eaa6b0fdaaea",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 585ffceb6a5fd58d07c19327c3d9b5324da03f343bcfc9b8e4f5eaa6b0fdaaea\n"
+    },
+    {
+      "kind": "container",
+      "name": "60dd37026691c2625111c92668276f6b3191ad1578fece1d8fca901594c171ad",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 60dd37026691c2625111c92668276f6b3191ad1578fece1d8fca901594c171ad\n"
+    },
+    {
+      "kind": "container",
+      "name": "658853c998d64228a08642e22cb642d3f83403dceb5a457ee2e9540cd62fe38d",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 658853c998d64228a08642e22cb642d3f83403dceb5a457ee2e9540cd62fe38d\n"
+    },
+    {
+      "kind": "container",
+      "name": "76bc7396803713f6cb68815f53e8928e5881661346a984b95143301c4337eff5",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 76bc7396803713f6cb68815f53e8928e5881661346a984b95143301c4337eff5\n"
+    },
+    {
+      "kind": "container",
+      "name": "8290dbf18b30d98c582f83fa8c30693703ac6015fa48e11f804d1e18a8b425cf",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 8290dbf18b30d98c582f83fa8c30693703ac6015fa48e11f804d1e18a8b425cf\n"
+    },
+    {
+      "kind": "container",
+      "name": "8bad18518ace5703a0d08ed3f60093466bfd578ccc4aa7b228f667e05eff103c",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 8bad18518ace5703a0d08ed3f60093466bfd578ccc4aa7b228f667e05eff103c\n"
+    },
+    {
+      "kind": "container",
+      "name": "91b91dd7f4a1e060ebf2ea9275d25f71b57ca0ed6ec04489ccf52ba384aac741",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: 91b91dd7f4a1e060ebf2ea9275d25f71b57ca0ed6ec04489ccf52ba384aac741\n"
+    },
+    {
+      "kind": "container",
+      "name": "a62ba0467d26727dd3622663f0e7fa4b7efda65164ccb4a8fed042482a7f98fb",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: a62ba0467d26727dd3622663f0e7fa4b7efda65164ccb4a8fed042482a7f98fb\n"
+    },
+    {
+      "kind": "container",
+      "name": "a7aafbf0ffb9640d57a603a523f4e06b12259c6cf1c6e5e12fc4893217cea40a",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: a7aafbf0ffb9640d57a603a523f4e06b12259c6cf1c6e5e12fc4893217cea40a\n"
+    },
+    {
+      "kind": "container",
+      "name": "bbddeb6e6f2310ad4275863a1eab8814817caf409b066fe3c5fd34d364f27481",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: bbddeb6e6f2310ad4275863a1eab8814817caf409b066fe3c5fd34d364f27481\n"
+    },
+    {
+      "kind": "container",
+      "name": "bc40e71b8955b8e8737f42f7efd87c9015c5444985a689d24f6bdab7e118dcba",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: bc40e71b8955b8e8737f42f7efd87c9015c5444985a689d24f6bdab7e118dcba\n"
+    },
+    {
+      "kind": "container",
+      "name": "c05c5365af9d4c9ec203917d22dd50e828bfc6934584c4529764027233a8a8f3",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: c05c5365af9d4c9ec203917d22dd50e828bfc6934584c4529764027233a8a8f3\n"
+    },
+    {
+      "kind": "container",
+      "name": "c3aab17f096cf57750f65d08587f450688628eddc604df350bd0b2239ab2f03c",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: c3aab17f096cf57750f65d08587f450688628eddc604df350bd0b2239ab2f03c\n"
+    },
+    {
+      "kind": "container",
+      "name": "c9f27fb37e343024e8114d788a7ab1d002400be018b85dcdb49efc2da0cd413f",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: c9f27fb37e343024e8114d788a7ab1d002400be018b85dcdb49efc2da0cd413f\n"
+    },
+    {
+      "kind": "container",
+      "name": "d6712db14cadec5ef6ccd16b689bdfb4907f4b04ceb41f7a6a283357e1f0645e",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: d6712db14cadec5ef6ccd16b689bdfb4907f4b04ceb41f7a6a283357e1f0645e\n"
+    },
+    {
+      "kind": "container",
+      "name": "d691f388a79c364e1bdb6a027b15027c88b0ff9da8e776f134e9c00e26da6a77",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: d691f388a79c364e1bdb6a027b15027c88b0ff9da8e776f134e9c00e26da6a77\n"
+    },
+    {
+      "kind": "container",
+      "name": "dd8fce9bb2edeb81a4dac499ea96fbc94c7a78fbe507fbf28ffaafc99872ffa0",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: dd8fce9bb2edeb81a4dac499ea96fbc94c7a78fbe507fbf28ffaafc99872ffa0\n"
+    },
+    {
+      "kind": "container",
+      "name": "ddeeedf2d7a75123f92659941b91b4d74e3e721e7546a664c3bfac3877d7cc32",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: ddeeedf2d7a75123f92659941b91b4d74e3e721e7546a664c3bfac3877d7cc32\n"
+    },
+    {
+      "kind": "container",
+      "name": "e33ba73ba5ca0dd6d5921f7ff17d99571854c7c1fe64b274eac591ba4d28887d",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: e33ba73ba5ca0dd6d5921f7ff17d99571854c7c1fe64b274eac591ba4d28887d\n"
+    },
+    {
+      "kind": "container",
+      "name": "e76d9f907dfb31c88d474b894f8c90da9d23b54d96a0d61996bc34849ba1484e",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: e76d9f907dfb31c88d474b894f8c90da9d23b54d96a0d61996bc34849ba1484e\n"
+    },
+    {
+      "kind": "container",
+      "name": "ec0520936bed0ff24ccbb93daf3cc90895e9f0b6e74682be0ebdaead6891385b",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: ec0520936bed0ff24ccbb93daf3cc90895e9f0b6e74682be0ebdaead6891385b\n"
+    },
+    {
+      "kind": "container",
+      "name": "ff572d1262febc2876453576fbe722a12dc4e8d65551ff01606eddae2f685778",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "error: no such object: ff572d1262febc2876453576fbe722a12dc4e8d65551ff01606eddae2f685778\n"
+    },
+    {
+      "kind": "volume",
+      "name": "00a6bebc8fd6b4ceb7a30897d8ace6471e991b37062523353421475cfafcf20f",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 00a6bebc8fd6b4ceb7a30897d8ace6471e991b37062523353421475cfafcf20f: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "070c465e24ce50de7574457a3b6fd5af64839d0d7ba8326ba4f4e7c39dd2ea0b",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 070c465e24ce50de7574457a3b6fd5af64839d0d7ba8326ba4f4e7c39dd2ea0b: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "0ad959cfb3b06502a44d597392b7f63742f72e05c55d1baccb404a1d04b32f7c",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 0ad959cfb3b06502a44d597392b7f63742f72e05c55d1baccb404a1d04b32f7c: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "1667bd6ab4cb6e291ce32ed0b0b5396b234cbc63ce77d3ee95d9e9c99d347f99",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 1667bd6ab4cb6e291ce32ed0b0b5396b234cbc63ce77d3ee95d9e9c99d347f99: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "23bc5dcf890e3d33bcd9e26b919863c1613c24ad32633616a70937e77c29abb7",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 23bc5dcf890e3d33bcd9e26b919863c1613c24ad32633616a70937e77c29abb7: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "23d3d5d08c16163bac9b2f5195c6fa9658327afe058d1fac45a429ed26b52f88",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 23d3d5d08c16163bac9b2f5195c6fa9658327afe058d1fac45a429ed26b52f88: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "350af0e9c9c5fe3c1f5d963df5eae554322eef50747d06ed75018c260cce2b44",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 350af0e9c9c5fe3c1f5d963df5eae554322eef50747d06ed75018c260cce2b44: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "382f73907f2a9d2e0990bfc825caea0b9fb74bb72902eede721c979cca22bb41",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 382f73907f2a9d2e0990bfc825caea0b9fb74bb72902eede721c979cca22bb41: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "44fc37deee388a5db04fd92ac570ff6c2059c5757f9a057854d38dfb3245da1e",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 44fc37deee388a5db04fd92ac570ff6c2059c5757f9a057854d38dfb3245da1e: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "587b33c0a8f4786e95ac5efa339fa4e2403dbd8263f84e674ea2f42a3d6a294e",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 587b33c0a8f4786e95ac5efa339fa4e2403dbd8263f84e674ea2f42a3d6a294e: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "67a81e94888a6dddd45856675ef625c9046254bd762fbd3d993322dbd6e56f3f",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 67a81e94888a6dddd45856675ef625c9046254bd762fbd3d993322dbd6e56f3f: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "775da8ca4993f34f58e84ebe65db7791565971282af8f0dd21218abce5c41bdd",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 775da8ca4993f34f58e84ebe65db7791565971282af8f0dd21218abce5c41bdd: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "78edc07904ab32a3c3a94b675e6ed9c188ced79433d66d845eb95eba25dfe571",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 78edc07904ab32a3c3a94b675e6ed9c188ced79433d66d845eb95eba25dfe571: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "7a9ce66357a4c60333fc68f0f1bc2c33279b4978a2cd21e058f757bb8297f3cc",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 7a9ce66357a4c60333fc68f0f1bc2c33279b4978a2cd21e058f757bb8297f3cc: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "882333ebcf9f2627960a76e874b61ddba740aa01e59814a2a96c60cd43af9c2f",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 882333ebcf9f2627960a76e874b61ddba740aa01e59814a2a96c60cd43af9c2f: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "8b627b10835595db67208a2c778eb82c790f4695a3d77ac03183edd5434b52bb",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 8b627b10835595db67208a2c778eb82c790f4695a3d77ac03183edd5434b52bb: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "9086be44090cc3b76395df1c5adeb371ccca998b029ad0f63e9ebae402e984bf",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 9086be44090cc3b76395df1c5adeb371ccca998b029ad0f63e9ebae402e984bf: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "91f15685672fe150e9e88b1948592a46d9f0d2440bb21446b5ea2eebdb674d7b",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 91f15685672fe150e9e88b1948592a46d9f0d2440bb21446b5ea2eebdb674d7b: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "940e367ac0d296da11e735f8a4961f93ae47768dfaf03472819c9d2ce5934613",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 940e367ac0d296da11e735f8a4961f93ae47768dfaf03472819c9d2ce5934613: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "a3f9dbb93d147d8b692ff0765bedb1e720e6033275fdfeb9705ee59f167ab25c",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get a3f9dbb93d147d8b692ff0765bedb1e720e6033275fdfeb9705ee59f167ab25c: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "a4837efe193fdca3c72f78686a6461def754881c232a0d9400986e3bf311060d",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get a4837efe193fdca3c72f78686a6461def754881c232a0d9400986e3bf311060d: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "a79b2700c0fa0ea7b72f81ba018418a8a5f8955aca21fe64206e77a3a3abb24a",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get a79b2700c0fa0ea7b72f81ba018418a8a5f8955aca21fe64206e77a3a3abb24a: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "b3a8a2f95a5408d0fa68fe0adaa7e5f3a2b754d510098e0176754785c40e7267",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get b3a8a2f95a5408d0fa68fe0adaa7e5f3a2b754d510098e0176754785c40e7267: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "b7712e0846b3e7930e14f55f67365dc167d88794a2eba7198d539923f31d8429",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get b7712e0846b3e7930e14f55f67365dc167d88794a2eba7198d539923f31d8429: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "c8657097dff181029b21890d6507e24b837bd10447dbb27acf69beb32f56d13f",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get c8657097dff181029b21890d6507e24b837bd10447dbb27acf69beb32f56d13f: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "da441f04c02bcbad258daaa11da160a8264d0c83b691974af206bde72943a1da",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get da441f04c02bcbad258daaa11da160a8264d0c83b691974af206bde72943a1da: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "ef663d3ad7dd6f0ebf7fe4aee0f45f9a6be2afec14a077c3b4aaa15224253304",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get ef663d3ad7dd6f0ebf7fe4aee0f45f9a6be2afec14a077c3b4aaa15224253304: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "f1feb225a6b19061c344c3a90562b0193fc9f14bf4c505f3b9088d9cc12ebf6a",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get f1feb225a6b19061c344c3a90562b0193fc9f14bf4c505f3b9088d9cc12ebf6a: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "name": "f4df191286024951b31606efdac1eaf8858551584290cf75b7a00f5977e65681",
+      "exit": 1,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get f4df191286024951b31606efdac1eaf8858551584290cf75b7a00f5977e65681: no such volume\n"
+    }
+  ]
+}

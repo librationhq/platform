@@ -1,0 +1,83 @@
+{
+  "source": "cc50e961636cac641338655e141c9eab8302ec02",
+  "cases": [
+    {
+      "case": "lawful",
+      "result": "ACCEPTED",
+      "integrity_valid_before_semantic_check": true,
+      "error": null,
+      "error_characters": 0,
+      "events_sha256": "7d8edc3a0a560b127d0f5b32670d58c7b4e06777e9bfc55fc80dda73aaacc030",
+      "manifest_sha256": "1c4e828952351d7fbd535581794646a873e2865cce85e9906c391255c48df895",
+      "seconds": 0.0917106670094654
+    },
+    {
+      "case": "early_run_stop",
+      "result": "REFUSED",
+      "integrity_valid_before_semantic_check": true,
+      "error": "incomplete lifecycle: run stop before all required tests finish; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle",
+      "error_characters": 678,
+      "events_sha256": "eb7c12db7720dce5f4280eb00ebf50636bcdecffbc6e677d4707ec5a9062a4c6",
+      "manifest_sha256": "7cdc042c167d3fac00d1ab3f4025259965b2019b397a0b0ee8d3577b81abdac5",
+      "seconds": 0.08239154200418852
+    },
+    {
+      "case": "capture_wrong_active_story",
+      "result": "REFUSED",
+      "integrity_valid_before_semantic_check": true,
+      "error": "incomplete lifecycle: capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle",
+      "error_characters": 917,
+      "events_sha256": "c6fc7e00d746947aec1af0cdb3090f2eda414d0820b3954f4af3830ba3da4084",
+      "manifest_sha256": "47f6352648ca1a4dffa29ab3760520b0995c5a055c2d09cf675609cb0b0f53fa",
+      "seconds": 0.07972812498337589
+    },
+    {
+      "case": "summary_bool_count",
+      "result": "REFUSED",
+      "integrity_valid_before_semantic_check": true,
+      "error": "structured ordinary summary contradicts lifecycle",
+      "error_characters": 49,
+      "events_sha256": "8f6498dc466338e5d74f715dd4954e1015e5d25797282d19ecb1b8f3e7cbe302",
+      "manifest_sha256": "f7d955136fe6d24396cda3e56e39733032ca6f21fca8f12da11735be8f498410",
+      "seconds": 0.07855095798731782
+    },
+    {
+      "case": "unknown_event",
+      "result": "REFUSED",
+      "integrity_valid_before_semantic_check": true,
+      "error": "incomplete lifecycle: unknown replay event: unexpectedFictionalCallback; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle",
+      "error_characters": 686,
+      "events_sha256": "2dae3ec8b3c1b9ec1d8ed084704361b98c53a1ef3d989abda3064ac532ff0b45",
+      "manifest_sha256": "b377fb06d6e645a4339d0d26362fe234ec306137fe43deafc36347a5dadb101e",
+      "seconds": 0.07938683399697766
+    },
+    {
+      "case": "subtest_after_outcome",
+      "result": "REFUSED",
+      "integrity_valid_before_semantic_check": true,
+      "error": "incomplete lifecycle: capture/result lacks its matching active test; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle",
+      "error_characters": 682,
+      "events_sha256": "a8da4c702a4d8c89de01d7a7b6df1c0829ed1f22d9aa3b5b016a07e504abc3d4",
+      "manifest_sha256": "e1059f4b46596062775c9e1023501208e8f07a9239a73cede7dc376f372851cd",
+      "seconds": 0.07933866701205261
+    }
+  ],
+  "diagnostic_linear_growth": [
+    {
+      "completions": 5,
+      "error_characters": 261,
+      "error_sha256": "8e1aca30611692a69a9d8209823fb7bf7e4bbe85f69e83048891424707086a0a"
+    },
+    {
+      "completions": 10,
+      "error_characters": 466,
+      "error_sha256": "b963a2c9d97822050a8469ceca849e1cb1d6de01846264803e08fc6fa5e27529"
+    },
+    {
+      "completions": 20,
+      "error_characters": 876,
+      "error_sha256": "2526036e07925d4b8e902568d6700c4745f811c324e3111cdd995a17ef5c31ae"
+    }
+  ],
+  "limits": "Synthetic fixture constructor reused from reviewed test_stranger; mutations and integrity checks independently authored here. Temporary trees removed by stdlib context. No platform fixtures or verifier execution. Source unchanged."
+}

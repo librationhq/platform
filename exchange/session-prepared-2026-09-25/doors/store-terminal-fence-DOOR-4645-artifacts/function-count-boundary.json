@@ -1,0 +1,15 @@
+{
+  "qualification": "Earlier source-audit.json counts direct class methods only. Maker counts all FunctionDef nodes, including module/nested helpers. Both boundaries reproduce; no source discrepancy.",
+  "all_definitions": [
+    {
+      "path": "test_lifecycle.py",
+      "all_function_definitions": 58,
+      "unchanged_definitions": 57
+    },
+    {
+      "path": "test_terminal_organ.py",
+      "all_function_definitions": 57,
+      "unchanged_definitions": 56
+    }
+  ]
+}

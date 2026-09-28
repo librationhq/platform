@@ -1,0 +1,327 @@
+*Landed copy: 14 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+RESOURCE_RESERVED spine-intake-test-pg-4650 port 10151 bind preflight free
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": [], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "c3aab17f096cf57750f65d08587f450688628eddc604df350bd0b2239ab2f03c", "volumes": ["de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c"]}
+test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card)
+Door 4470 A4: `_real_state` reads four clauses off the rows, and ... ERROR
+test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card)
+F1b: the statespec's guard is true the moment a card is reopened ... ok
+test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD)
+F7a — X-11 for the return: every `card.reterminalized` commits ... ok
+test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD)
+F7a's sibling for the other return (door 4611 A1): the verdict ... ok
+test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer) ... ok
+test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat)
+Door 4470 A3: a card held at the terminal earned a new permanent ... ok
+test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED)
+Door 4481 A2, against the any-verifies verifier's line shapes ... ok
+test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM)
+Door 4613's D5 and A3 (F6 on a campus with no SMS seam): the ... ok
+test_a_REWRITTEN_TAIL_EVENT_with_its_leaf_HOLDS_at_merkle (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_REWRITTEN_TAIL_EVENT_with_its_leaf_HOLDS_at_merkle)
+Door 4470 A1's second leg (`launder.terminal`): the card's event ... ok
+test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS)
+Door 4481 A5: with no checkpoint over the card's root the seal's ... ok
+test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard)
+F4a: the organ picks its returning cards, then spends seconds on ... ok
+test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY)
+Ruling 118, witnesses (a), (b) and the ruling's scope (F2–F5, ... ok
+test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH)
+Ruling 118, witnesses (c) and (d) (F1, F3, F6, F8, F9). A named ... ok
+test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after)
+F7c: §5.9's reopen row includes `resolved_pending_proof`, and the ... ok
+test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return)
+B4 (door 4525's second re-check, its E7): a confession that ended ... ok
+test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return)
+C7 (door 4525 B1's family): the return reads each harmed ... ok
+test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT)
+A6 (door 4525's re-check, `RC.test_r5_staged_window`): the chain ... ok
+test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return)
+B3 (door 4525's re-check, its D4 shape): the harm found after the ... ok
+test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING)
+A11 + A11b (door 4525's second re-check): two corrections the ... ok
+test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS)
+C2 + C3 (door 4525's B1 by the sweeper, and its could-not-verify ... ok
+test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH)
+A10 (door 4525's re-check): `unreached` says the machine is still ... ok
+test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it) ... ok
+test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return)
+§11.1 E-d: a harm_correction notice with no tie to a sealed ... ok
+test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE)
+Door 4611 A2 and A10: G-4's reporter-facing branch is ... ok
+test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it)
+F8 (door 4465 A1's shape in organ 10): the card seals, and the ... ok
+test_the_CARDS_OWN_TOKEN_flipped_HOLDS_it_and_ANCHORS_NOTHING (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_CARDS_OWN_TOKEN_flipped_HOLDS_it_and_ANCHORS_NOTHING)
+Door 4470 A1: the flipped byte is in the FINALIZING card's own ... ok
+test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause)
+Door 4525's could-not-verify drive. A card reopened from ... ok
+test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order)
+Door 4481 A1: the seal named the NEWEST checkpoint over the ... ok
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c"], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "d691f388a79c364e1bdb6a027b15027c88b0ff9da8e776f134e9c00e26da6a77", "volumes": ["940e367ac0d296da11e735f8a4961f93ae47768dfaf03472819c9d2ce5934613", "de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c"]}
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_EXPIRE_is_the_same_act_shape (packages.spine.tests.test_lifecycle.Lifecycle.test_EXPIRE_is_the_same_act_shape) ... ok
+test_NEITHER_path_completes_protect_VACUOUSLY (packages.spine.tests.test_lifecycle.Lifecycle.test_NEITHER_path_completes_protect_VACUOUSLY)
+`obligations_met` is `all()` over the audiences, and `all()` over ... ok
+test_REJECTING_every_draft_NEVER_completes_the_protect_track (packages.spine.tests.test_lifecycle.Lifecycle.test_REJECTING_every_draft_NEVER_completes_the_protect_track)
+**AC-1's D-057 NEGATIVE LEG — THE PROTECT-DISCHARGE LAW (§5.9, ... ok
+test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act (packages.spine.tests.test_lifecycle.Lifecycle.test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act)
+The whole point of D6 in one witness: ops clears the outage, ... ok
+test_UNLAWFUL_moves_and_BLANK_actors_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_UNLAWFUL_moves_and_BLANK_actors_refuse) ... ok
+test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals)
+The fork in one witness: a named human ends an approved-but- ... ok
+test_WITHDRAW_and_REJECT_are_draft_side_acts (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_and_REJECT_are_draft_side_acts)
+(The rows-exist refusal in `_end_notice` is deliberately ... ok
+test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft (packages.spine.tests.test_lifecycle.Lifecycle.test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft)
+Door 4450 A2, probe G's shape. A routed card is drafted to ... ok
+test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen)
+Door 4463 A1, probe P3's shape. A completed card leaves `active` ... ok
+test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful)
+Door 4450 A1, probe H's shape — the presumed ruling (SR-7). A ... ok
+test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect)
+The other half of the edge: `guiding` stays `guiding` — the ... ok
+test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience)
+Door 4463 A2, settled by the hand on canon's letter (§5.9: *"a ... ok
+test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED)
+Door 4471 A2, its P6 shape: `(closed_not_campus, guiding, ... ok
+test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first)
+Door 4471 A1, its C1 driven through the console. A completed card ... ok
+test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse)
+The other order. The discharge holds the card lock through its ... ok
+test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes (packages.spine.tests.test_lifecycle.Lifecycle.test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes)
+Door 4463 A6, probe P6's shape. A guiding card's first notice ... ok
+test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete (packages.spine.tests.test_lifecycle.Lifecycle.test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete)
+D-6's positive witness over REAL rows. A card where routing leaves ... ok
+test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED (packages.spine.tests.test_lifecycle.Lifecycle.test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED)
+Door 4471 O1, its §6(1) normal path. A routed card is drafted to ... ok
+test_a_WITHDRAWN_approved_notice_CANNOT_FLY (packages.spine.tests.test_lifecycle.Lifecycle.test_a_WITHDRAWN_approved_notice_CANNOT_FLY)
+The safety property: the wrong approval is now recallable AND ... ok
+test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved (packages.spine.tests.test_lifecycle.Lifecycle.test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved)
+The mover's two quiet cases. An estimate that names nobody moves ... ok
+test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse)
+Door 4482 A2, its P9 exactly. Before U11j the discharge's ... ok
+test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED)
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... 
+  test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='resolved_pending_proof')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ERROR
+  test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='resolved')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ERROR
+  test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='closed_unverified')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ERROR
+  test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='closed_not_campus')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ERROR
+  test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='merged')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ERROR
+test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved (packages.spine.tests.test_lifecycle.Lifecycle.test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved)
+Door 4482 A1, settled on canon's letter: §5.9's reopen opens *"a ... ok
+test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis (packages.spine.tests.test_lifecycle.Lifecycle.test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis)
+Door 4450 A5 (i): `_estimate_and_guide` is a compare-and-swap on ... ok
+test_route_409_for_a_non_approved_notice_and_422_for_blank_reason (packages.spine.tests.test_lifecycle.Lifecycle.test_route_409_for_a_non_approved_notice_and_422_for_blank_reason)
+The wrong-state CAS refusal is a 409 (distinct from the 404 miss); ... ok
+test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body (packages.spine.tests.test_lifecycle.Lifecycle.test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body)
+A reason-only body + the session → the seal names the SESSION ... ok
+test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer)
+The withdraw door's parity nit, taken as the honest posture: a body ... ok
+test_route_REFUSES_without_a_session (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_without_a_session)
+No cookie → the acting-plane guard's flat 401, before any notice ... ok
+test_route_WITHDRAWS_and_seals_the_SESSION_operator (packages.spine.tests.test_lifecycle.Lifecycle.test_route_WITHDRAWS_and_seals_the_SESSION_operator)
+POST /api/console/notices/{id}/withdraw behind require_operator: ... ok
+test_route_flat_404_for_a_notice_this_seat_cannot_see (packages.spine.tests.test_lifecycle.Lifecycle.test_route_flat_404_for_a_notice_this_seat_cannot_see)
+A nonexistent (or cross-tenant — the same tenant-scoped miss) id ... ok
+test_the_PAGE_finally_meets_a_REAL_resolved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_the_PAGE_finally_meets_a_REAL_resolved_notice)
+The page's over-state messages were built and witnessed against ... ok
+test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself (packages.spine.tests.test_lifecycle.Lifecycle.test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself)
+**THE DOOR'S P0, AS A WITNESS.** The first version sealed with ... ok
+test_withdraw_from_approved_REFUSES_a_non_approved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_a_non_approved_notice)
+The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft ... ok
+test_withdraw_from_approved_REFUSES_blank_reason_and_actor (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_blank_reason_and_actor) ... ok
+test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost)
+A notice this tenant cannot see (absent / cross-tenant) is a ... ok
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["940e367ac0d296da11e735f8a4961f93ae47768dfaf03472819c9d2ce5934613", "de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c"], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "585ffceb6a5fd58d07c19327c3d9b5324da03f343bcfc9b8e4f5eaa6b0fdaaea", "volumes": ["67a81e94888a6dddd45856675ef625c9046254bd762fbd3d993322dbd6e56f3f", "940e367ac0d296da11e735f8a4961f93ae47768dfaf03472819c9d2ce5934613", "de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c"]}
+test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD (packages.spine.tests.test_console_holds.Holds.test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD)
+STRUCTURAL, not behavioural — `test_console_approve.py`'s law: a ... ok
+test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS (packages.spine.tests.test_console_holds.Holds.test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS)
+**THE SERVE WRITE IS PER-NOTICE, because `model.py::_serve` is** — ... ok
+test_THE_LOOP_CLOSES (packages.spine.tests.test_console_holds.Holds.test_THE_LOOP_CLOSES)
+**THE WHOLE ARC, IN ONE WITNESS.** An emergency card carrying all ... ok
+test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM (packages.spine.tests.test_console_holds.Holds.test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM)
+**THE VACUITY, PINNED RATHER THAN DESCRIBED — and it is the ... ok
+test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending)
+The serve write's one guard, driven: a named human's own ruling ... ok
+test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_and_NAMES_THE_HONEST_ACT (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_and_NAMES_THE_HONEST_ACT)
+**THE DOOR'S F1, PINNED — a permanent false seal was reachable.** ... ok
+test_a_RECALL_that_lands_the_LAST_notice_out_of_flight_completes_the_track (packages.spine.tests.test_console_holds.Holds.test_a_RECALL_that_lands_the_LAST_notice_out_of_flight_completes_the_track)
+Door 4450 A4, probe K's shape: the law can turn true on an act ... ok
+test_a_REJECTED_draft_leaves_the_obligation_OWED_and_the_axis_GUIDING (packages.spine.tests.test_console_holds.Holds.test_a_REJECTED_draft_leaves_the_obligation_OWED_and_the_axis_GUIDING)
+Leg 10's other half, FX-1's shape through the console: the ... ok
+test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED (packages.spine.tests.test_console_holds.Holds.test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED) ... ok
+test_a_SERVING_end_moves_ONLY_an_ACTIVE_GUIDING_card (packages.spine.tests.test_console_holds.Holds.test_a_SERVING_end_moves_ONLY_an_ACTIVE_GUIDING_card)
+Door 4450 A5 (ii): `complete_protect`'s compare-and-swap is the ... ok
+test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written (packages.spine.tests.test_console_holds.Holds.test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written) ... ok
+test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED (packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED)
+The negative control, without which leg 8 proves only that the ... ok
+test_a_card_with_NO_holds_reports_four_empty_answers (packages.spine.tests.test_console_holds.Holds.test_a_card_with_NO_holds_reports_four_empty_answers)
+§7.1's calm, and it must be a real answer rather than a blank: ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_holds.Holds.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The silent-zero law: a card's holds reported as "none" about the ... ok
+test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO (packages.spine.tests.test_console_holds.Holds.test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO)
+`model.py::_serve` — declared by the statespec since 0002's ... ok
+test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN (packages.spine.tests.test_console_holds.Holds.test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN) ... ok
+test_the_DISCHARGE_that_ends_the_LAST_obligation_completes_the_track (packages.spine.tests.test_console_holds.Holds.test_the_DISCHARGE_that_ends_the_LAST_obligation_completes_the_track)
+Door 4450 A3, driven. Slot 0 is SERVED by its notice's honest end ... ok
+test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING (packages.spine.tests.test_console_holds.Holds.test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING) ... ok
+test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH (packages.spine.tests.test_console_holds.Holds.test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH)
+The predicate is the STORE's mirror of what the surface shows, ... ok
+test_the_LAST_TWO_obligations_ending_AT_ONCE_still_complete_the_track (packages.spine.tests.test_console_holds.Holds.test_the_LAST_TWO_obligations_ending_AT_ONCE_still_complete_the_track)
+The race `complete_protect`'s card lock closes. Two named humans ... ok
+test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete (packages.spine.tests.test_console_holds.Holds.test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete)
+Leg 10's positive half, through the console's own doors, one ... ok
+test_the_REOPEN_door_refuses_401_422_404_FLAT_409_writing_nothing (packages.spine.tests.test_console_holds.Holds.test_the_REOPEN_door_refuses_401_422_404_FLAT_409_writing_nothing)
+The family's four refusals, and the store's own: a card outside ... ok
+test_the_REOPEN_door_reopens_a_RESOLVED_card_in_the_SESSIONS_name (packages.spine.tests.test_console_holds.Holds.test_the_REOPEN_door_reopens_a_RESOLVED_card_in_the_SESSIONS_name)
+§5.9's reopen row, performed: the base moves, the prior terminal ... ok
+test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle (packages.spine.tests.test_console_holds.Holds.test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle) ... ok
+test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE (packages.spine.tests.test_console_holds.Holds.test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE) ... ok
+
+======================================================================
+ERROR: test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card)
+Door 4470 A4: `_real_state` reads four clauses off the rows, and
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_terminal_organ.py", line 437, in test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card
+    self._notice(conn, tenant, live, "notice_active")
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_terminal_organ.py", line 275, in _notice
+    cur.execute(
+    ~~~~~~~~~~~^
+        "INSERT INTO spine.notices (tenant_id, card_id, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        "now() + interval '2 days')",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (tenant, card, state, cur.fetchone()[0]))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE
+SQL statement "SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 8 at PERFORM
+
+======================================================================
+ERROR: test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='resolved_pending_proof')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_lifecycle.py", line 1536, in test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED
+    cur.execute(
+    ~~~~~~~~~~~^
+        "UPDATE spine.cards SET base = %s, resolve = %s, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+         if base == "closed_unverified"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         else "verified_resolved", T1, card))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE
+SQL statement "SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 8 at PERFORM
+
+======================================================================
+ERROR: test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='resolved')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_lifecycle.py", line 1536, in test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED
+    cur.execute(
+    ~~~~~~~~~~~^
+        "UPDATE spine.cards SET base = %s, resolve = %s, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+         if base == "closed_unverified"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         else "verified_resolved", T1, card))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE
+SQL statement "SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 8 at PERFORM
+
+======================================================================
+ERROR: test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='closed_unverified')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_lifecycle.py", line 1536, in test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED
+    cur.execute(
+    ~~~~~~~~~~~^
+        "UPDATE spine.cards SET base = %s, resolve = %s, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+         if base == "closed_unverified"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         else "verified_resolved", T1, card))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE
+SQL statement "SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 8 at PERFORM
+
+======================================================================
+ERROR: test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='closed_not_campus')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_lifecycle.py", line 1536, in test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED
+    cur.execute(
+    ~~~~~~~~~~~^
+        "UPDATE spine.cards SET base = %s, resolve = %s, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+         if base == "closed_unverified"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         else "verified_resolved", T1, card))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE
+SQL statement "SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 8 at PERFORM
+
+======================================================================
+ERROR: test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED) (base='merged')
+Door 4482 A5: `_arm_approved` read no card, so the one writer of
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_lifecycle.py", line 1536, in test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED
+    cur.execute(
+    ~~~~~~~~~~~^
+        "UPDATE spine.cards SET base = %s, resolve = %s, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+         if base == "closed_unverified"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         else "verified_resolved", T1, card))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE
+SQL statement "SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 8 at PERFORM
+
+----------------------------------------------------------------------
+Ran 88 tests in 58.105s
+
+FAILED (errors=6)
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["67a81e94888a6dddd45856675ef625c9046254bd762fbd3d993322dbd6e56f3f", "940e367ac0d296da11e735f8a4961f93ae47768dfaf03472819c9d2ce5934613", "de4064321ad0a6bc12ef22b983b0d751f4a1d4782bc80a0fa150cd295f58d73c"], "all_absent": true}

@@ -1,0 +1,12 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+source: bc9bbaae5b425e5d9da1b551bf7f08c24bb88b8b
+argv: python3 prebinding.py; PYTHONDONTWRITEBYTECODE=1; source-only check_source, no fixture load or runtime
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-R6-binding-artifacts/prebinding.py", line 14, in <module>
+    stranger.check_source()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py
+exit=1

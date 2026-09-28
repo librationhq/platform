@@ -1,0 +1,30 @@
+{
+  "prefix_red_exit": 1,
+  "prefix_red_tests": 2,
+  "prefix_red_seconds": 17.289,
+  "affected_green_exit": 0,
+  "affected_green_tests": 66,
+  "affected_green_seconds": 43.314,
+  "modules": {
+    "packages.spine.tests.test_store_hold_api": 4,
+    "packages.spine.tests.test_suite_integrity": 6,
+    "packages.spine.tests.test_readability_floor": 4,
+    "packages.spine.tests.test_console_lexicon": 17,
+    "packages.spine.tests.test_console_design": 20,
+    "packages.spine.tests.test_console_panel_sentences": 15
+  },
+  "vitest_exit": 0,
+  "vitest_files": 10,
+  "vitest_tests": 281,
+  "vitest_seconds": 29.74,
+  "node": "/opt/homebrew/bin/node v26.0.0",
+  "npm": "/opt/homebrew/bin/npm 11.12.1",
+  "new_dependency_links": 0,
+  "installs": 0,
+  "map_exit": 0,
+  "diff_exit": 0,
+  "final_head": "95f6558528d88e343dffd000bc9443a0e58533f5",
+  "base": "460d809779469c7c66215981dcb2f3e550d1185c",
+  "all_five_cumulative_exit": 0,
+  "clean": true
+}

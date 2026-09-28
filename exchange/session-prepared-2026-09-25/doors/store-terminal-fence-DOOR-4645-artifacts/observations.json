@@ -1,0 +1,4074 @@
+{
+  "baseline": [
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_resolved_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "930979ef-c88f-48f6-9424-f9de961851ae": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "ea6e9c24-5cfd-47ec-80ab-f4934b0f6fe6",
+                "approved",
+                "a8d9f861-9a92-47e6-92c8-f9f602f6d4c8"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_resolved_dispatching",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "9cd473f9-3315-45b5-819c-b18b35354f18": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "3a98943f-f850-4f7d-a9ab-e4105fa9ca4c",
+                "dispatching",
+                "ba0ffe48-7eea-42cb-a794-60f834eccc48"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_resolved_notice_active",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "975cb3a5-cb89-4600-a410-8013d5250d4d": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "239cfd9e-b33a-40c7-96d5-5fa018b87c52",
+                "notice_active",
+                "5bc75970-cd53-4ccf-94dc-3c72333ed1a6"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_owed",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "96e5b574-5fb5-4e66-b052-a16904657c85": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "580d0305-e70a-47bc-b46c-f26c1b8dc8f3": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "77e76a61-4695-4b25-aeea-3dfe459239cd",
+                "approved",
+                "7233de3c-e232-4eae-94f3-d18bf3fd20d6"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_dispatching",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "d65aac33-c17c-41a4-b295-27a57f54d374": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "811f9774-ee3b-47cd-87f0-d429c052232a",
+                "dispatching",
+                "f4e5931e-138c-45c6-99e0-7e2e79deb620"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_notice_active",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "23b6ac9a-95b5-408c-b83c-ff586386bcde": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "09f8a8b7-383c-41de-bdcb-16021d7ac591",
+                "notice_active",
+                "9e1ee06b-ce75-4046-893f-d7281c379518"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_owed",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "bfb3d31d-bf23-44ee-92db-767dbcc419a2": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "85acae07-ae5b-4d21-ad99-9eb16e8558a0": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "5b445421-a0a4-4d3c-acf4-bf2d11183d9a",
+                "approved",
+                "8d2ff372-fa5c-446b-9ed1-ded6cc776284"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_dispatching",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "9ae00802-9a2c-4f43-8b82-73a51411d41d": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "3446bf16-788f-48fc-9408-ab3b5a80d2d2",
+                "dispatching",
+                "244699d8-d934-4bf8-8d8f-fc15774f4eb8"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_notice_active",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "f6099a37-f6a5-4b10-a118-cbfe712b145a": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "e24abf3c-60f2-4456-bf4e-46592b84e962",
+                "notice_active",
+                "85657982-e4e1-4de9-8839-5de9203f7dfe"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_owed",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "660847b6-3e1d-4498-a817-509af578b93f": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "a3968e2c-97a0-4fe4-8ae1-12c09f8bcf35": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "6108033a-8d63-46b3-9c91-9745a753da51",
+                "approved",
+                "5a4bc5c2-0ad1-4ac7-b6d8-e11d540a1f29"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_dispatching",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "fa6ae74e-0020-4b7a-a148-c729b023cce1": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "87b0965c-fd33-4852-96a7-37fd34260aa0",
+                "dispatching",
+                "f35124a0-fe84-4d0a-9601-8c0fbc624b1c"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_notice_active",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "be7ca1be-ac3c-425a-a13f-6e1f824d9087": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "9d1d72ac-c87a-47d7-940d-dc2a2f3cd511",
+                "notice_active",
+                "3ebd35c0-1c22-4e27-bc41-d4f7fd54fca8"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_resolved_served",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "118a8070-dfd8-4579-8cfb-d9e0b083384c": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_resolved_discharged",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "d47f5692-1ab6-4673-b23b-852f3a00c2da": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_unverified_None",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "717d24fd-fad8-4b7d-b4f4-822049cb719f": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_unverified_served",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "8c20cc3a-9bf5-4d68-9028-12dd9ae5bb79": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_unverified_discharged",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "0b71792e-2d70-4b0f-ba2d-5d898fcfd272": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_not_campus_None",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "43ae1821-b502-493c-a512-8e3fd2af0c0a": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_not_campus_served",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "ee9a4120-029d-4280-a3a0-f8b92b11f667": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_not_campus_discharged",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "9353ad60-01a6-4a37-afcd-02554961d22e": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_merged_None",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "d7eafd39-a445-4462-8d14-2be9baedcbce": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_merged_served",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "c4252c27-5082-43b2-ab9b-81347af44575": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_merged_discharged",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "b7cdfd14-aeea-4a07-bcb7-e36da84a3deb": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RR_old_snapshot_flight",
+        "outcomes": {
+          "older": {
+            "committed": true
+          },
+          "fresh": {
+            "committed": true
+          }
+        },
+        "progress": "older_snapshot_then_fresh_commit",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "closed_not_campus",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "served"
+            ]
+          ],
+          "notices": [
+            [
+              "7e729604-2d38-4c84-b36b-ead773ce2c4e",
+              "approved",
+              "8cae32fb-eebe-47ce-912e-d4c7854f22d5"
+            ]
+          ],
+          "approvals": 1,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RR_old_snapshot_complete",
+        "outcomes": {
+          "older": {
+            "committed": true
+          },
+          "fresh": {
+            "committed": true
+          }
+        },
+        "progress": "older_snapshot_then_fresh_commit",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "protect_complete",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "unserved"
+            ]
+          ],
+          "notices": [],
+          "approvals": 0,
+          "seals": []
+        }
+      }
+    }
+  ],
+  "candidate": [
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "empty_parent_moves_tenant",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "1368a6ac-ef28-4230-b48d-4369f81528f8": {
+            "card": [
+              "00000000-0000-4000-8000-000000000002",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "deferred_context_postgres_not-a-tenant",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_context",
+        "message": "stored hold validation requires the current tenant context\nCONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 7 at RAISE\nSQL statement \"SELECT spine.assert_card_hold_context(affected_tenant)\"\nPL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "6c1a8fb4-5279-445a-bd60-8f0fa4b2395c": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "deferred_context_postgres_00000000-0000-4000-8000-000000000002",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_context",
+        "message": "stored hold validation requires the current tenant context\nCONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE\nSQL statement \"SELECT spine.assert_card_hold_context(affected_tenant)\"\nPL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "1d8cad5c-5e6a-45d0-b24c-0153c1859b5f": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "deferred_context_spine_app_",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_context",
+        "message": "stored hold validation requires the current tenant context\nCONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE\nSQL statement \"SELECT spine.assert_card_hold_context(affected_tenant)\"\nPL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "0be9ac60-e1e6-4638-8366-6da2a70e0ed5": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "deferred_context_spine_app_not-a-tenant",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_context",
+        "message": "stored hold validation requires the current tenant context\nCONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 7 at RAISE\nSQL statement \"SELECT spine.assert_card_hold_context(affected_tenant)\"\nPL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "743a2da5-d125-43ad-8165-15fa1c94c68f": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "deferred_context_spine_app_00000000-0000-4000-8000-000000000002",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_context",
+        "message": "stored hold validation requires the current tenant context\nCONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE\nSQL statement \"SELECT spine.assert_card_hold_context(affected_tenant)\"\nPL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "16f4301b-91f8-44aa-9c16-d5fcfbafe545": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_resolved_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "1522e173-0594-445f-8499-a94a20cbb1cf": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "1825ad42-59a0-426b-8d54-325c8862b55d",
+                "approved",
+                "c9706664-6700-4be6-8bdb-6dc352fd6f29"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_resolved_dispatching",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "85fbe958-2fce-437f-9952-a47ef40c0a40": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "2fe68e5d-f787-4e6b-912d-74178974d0c4",
+                "dispatching",
+                "d443dcb4-81cf-43d4-8e8d-79bd5b40cd1d"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_resolved_notice_active",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "065aae68-0855-4f9a-9480-d99a53c8b754": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "6b4a1c7d-c883-48de-a2ac-69f9812ac085",
+                "notice_active",
+                "59e116ca-5bc0-47fd-8862-104159c1ef16"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_owed",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "e0a49b7d-5eda-48d4-a73c-2dd2ab7d0d02": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "dfd07502-4f38-4ec9-9041-84143b395043": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "1d92d8ca-292a-4b82-bc97-a82d65526159",
+                "approved",
+                "8b568660-90b9-4ef6-8c23-1c8e092b7b91"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_dispatching",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "ce628cf5-48d6-46bc-ad7a-442d64f37466": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "79e9c974-1d19-4da4-bb63-e00227de465a",
+                "dispatching",
+                "0a6954c0-0d8a-4ab6-96d8-e8b9e01fe704"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_unverified_notice_active",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "b9ab5856-2ac4-4fb8-a101-52409c9d5e5c": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "e794d3a3-914f-4489-a562-1d056f9833e6",
+                "notice_active",
+                "d5fb71be-69fd-40ac-9124-a25c65a516b2"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_owed",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "0505e2d5-a1eb-4248-aa66-2bc96a2060a4": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "70afa9fe-a633-4ae8-ae5a-64e856ae9c53": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "c97fdcf6-35c7-4f58-88a2-1846a410da7e",
+                "approved",
+                "156e6df5-35af-49a2-b958-63bd42ef4daa"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_dispatching",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "5d600897-90a0-4a1f-8f1a-b529e525fbd7": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "3147160f-c210-4e46-9f90-586b18d31834",
+                "dispatching",
+                "ce7703e8-44cc-4127-b1c5-99bae4d4a01b"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_closed_not_campus_notice_active",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "804f6f14-a6f2-4666-8880-6cef1bcb227a": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "c7b54bb6-0c9f-4330-ae72-b479d6f47ebd",
+                "notice_active",
+                "1b87b949-653a-49ea-84e9-a8a4c7b5623e"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_owed",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "c369b9f7-64ca-4ef7-8a49-31170884b1b4": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "faa1563e-2c91-4037-b889-a78add61ba26": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "20c89af9-3c3c-47ec-8bb3-6c9f3add6911",
+                "approved",
+                "0fd37dc0-27a9-409a-bc84-4cad310923ab"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_dispatching",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "13ef9ec9-130b-4394-ae06-1d8d06d6569a": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "4c5c81ab-fdde-46d8-bb50-d71a51752f7a",
+                "dispatching",
+                "a7af0e00-7256-43e3-a75e-d96c908098a9"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "parent_update_merged_notice_active",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "53ebc5b2-d2fb-49e3-95ae-f32deac2094c": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ],
+              [
+                1,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "3386e8f7-b211-4493-b8b9-d9936063eb54",
+                "notice_active",
+                "01318767-9df6-46cf-9941-03118400a398"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_final_flight_False",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "b3be71c3-fc47-45c1-9532-920f18fef307": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "3d7fcc16-1b55-49ce-a1e5-a36150ce204f",
+                "notice_resolved",
+                "33b029c2-9152-48c1-ae42-35073660e29f"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_final_owed_True",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "c3821cfa-9c80-4767-ac7d-6a7e363b6675": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_final_flight_True",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "9f69249c-75fc-484b-abf8-7b57218345b4": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "76a7a161-b08d-477b-924a-064670d512a7",
+                "notice_resolved",
+                "8b2a3ec8-9159-42c2-8626-0500ad9e7ca6"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "old_rr_child_flight",
+        "outcomes": {
+          "older": {
+            "error": "SerializationFailure",
+            "sqlstate": "40001",
+            "constraint": null,
+            "message": "could not serialize access due to concurrent update\nCONTEXT:  SQL statement \"UPDATE spine.cards SET protect = protect\n                WHERE tenant_id = affected.t AND card_id = affected.c\"\nPL/pgSQL function child_card_holds() line 38 at SQL statement"
+          },
+          "fresh": {
+            "committed": true
+          }
+        },
+        "progress": "older_snapshot_then_parent_commit",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "closed_not_campus",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "served"
+            ]
+          ],
+          "notices": [],
+          "approvals": 0,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "pending_proof_notice_active",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "a7bf4bf8-9538-43b8-8103-f3234780b943": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved_pending_proof",
+              "verified_resolved",
+              "protect_complete",
+              "engaged"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "pending_proof_overlay_allowed",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "627289a7-e61f-45d3-b045-8db8bf0f9110": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved_pending_proof",
+              "verified_resolved",
+              "protect_complete",
+              "engaged"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "I1_child_active",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "99dfc65f-9bb8-4a47-b1bc-500601d81f1b": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "I1_parent_triaged",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "4bac6c08-e086-4b00-96ce-49fdf67457c2": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "triaged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "I1_child_triaged",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "253f8ccd-1dbb-4355-8c6e-e0c35539b787": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "triaged",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "I1_parent_reopened_for_correction",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "278fc64e-ea51-4359-b62c-c402818475f0": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "reopened_for_correction",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "I1_child_reopened_for_correction",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "c1cfaae1-afbd-4428-afb0-921665c5ae55": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "reopened_for_correction",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RC_owed_False",
+        "outcomes": {
+          "first": {
+            "value": null,
+            "done": true
+          },
+          "second": {
+            "error": "CheckViolation",
+            "sqlstate": "23514",
+            "constraint": "card_hold_consistency",
+            "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM"
+          }
+        },
+        "progress": "blocked_by_first",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "unserved"
+            ]
+          ],
+          "notices": [],
+          "approvals": 0,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RC_flight_True",
+        "outcomes": {
+          "first": {
+            "value": null,
+            "done": true
+          },
+          "second": {
+            "error": "CheckViolation",
+            "sqlstate": "23514",
+            "constraint": "card_hold_consistency",
+            "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM"
+          }
+        },
+        "progress": "blocked_by_first",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "closed_not_campus",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "served"
+            ]
+          ],
+          "notices": [
+            [
+              "50a72a0b-d233-44c3-9019-489341683bee",
+              "draft",
+              null
+            ]
+          ],
+          "approvals": 1,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RC_flight_False",
+        "outcomes": {
+          "first": {
+            "value": null,
+            "done": true
+          },
+          "second": {
+            "error": "CheckViolation",
+            "sqlstate": "23514",
+            "constraint": "card_hold_consistency",
+            "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM"
+          }
+        },
+        "progress": "blocked_by_first",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "served"
+            ]
+          ],
+          "notices": [
+            [
+              "dd9d586b-9694-4e13-b4e9-574b4d329f16",
+              "approved",
+              "05b0ffe1-ee1a-483d-afc3-6b9b8956751d"
+            ]
+          ],
+          "approvals": 1,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RC_complete_True",
+        "outcomes": {
+          "first": {
+            "value": null,
+            "done": true
+          },
+          "second": {
+            "error": "CheckViolation",
+            "sqlstate": "23514",
+            "constraint": "card_hold_consistency",
+            "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM"
+          }
+        },
+        "progress": "blocked_by_first",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "protect_complete",
+            "none"
+          ],
+          "audiences": [],
+          "notices": [],
+          "approvals": 0,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RC_complete_False",
+        "outcomes": {
+          "first": {
+            "value": null,
+            "done": true
+          },
+          "second": {
+            "error": "CheckViolation",
+            "sqlstate": "23514",
+            "constraint": "card_hold_consistency",
+            "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM"
+          }
+        },
+        "progress": "blocked_by_first",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "unserved"
+            ]
+          ],
+          "notices": [],
+          "approvals": 0,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RR_old_snapshot_flight",
+        "outcomes": {
+          "older": {
+            "error": "SerializationFailure",
+            "sqlstate": "40001",
+            "constraint": null,
+            "message": "could not serialize access due to concurrent update"
+          },
+          "fresh": {
+            "committed": true
+          }
+        },
+        "progress": "older_snapshot_then_fresh_commit",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "served"
+            ]
+          ],
+          "notices": [
+            [
+              "54518a20-adda-494d-9c52-30795505efae",
+              "approved",
+              "9140262d-3f34-4793-b102-7e266ed7918f"
+            ]
+          ],
+          "approvals": 1,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_RACE",
+      "data": {
+        "case": "RR_old_snapshot_complete",
+        "outcomes": {
+          "older": {
+            "error": "SerializationFailure",
+            "sqlstate": "40001",
+            "constraint": null,
+            "message": "could not serialize access due to concurrent update"
+          },
+          "fresh": {
+            "committed": true
+          }
+        },
+        "progress": "older_snapshot_then_fresh_commit",
+        "durable": {
+          "card": [
+            "00000000-0000-4000-8000-000000000001",
+            "active",
+            "owner_assigned",
+            "guiding",
+            "none"
+          ],
+          "audiences": [
+            [
+              0,
+              "unserved"
+            ]
+          ],
+          "notices": [],
+          "approvals": 0,
+          "seals": []
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reparent_notices",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "f04a0d6b-2df1-420f-babe-ed16e1519f59": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "f24425a6-07ae-4704-972f-809a89652ea5",
+                "approved",
+                "42414310-2346-4f03-95a9-30cdf7408e19"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          },
+          "60ec6051-9be4-4206-9b22-f7cb4562e1db": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_resolved_served",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "6f5955a5-aca4-4a9c-a5f9-1f290e2eb8be": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_resolved_discharged",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "5b079dda-5b35-4420-8328-8b9b539bbdc2": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "discharged"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_unverified_None",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "ce2594a6-8eb2-4e5e-a126-84884ec24f8b": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_unverified_served",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "36b3ca0f-7c37-49c5-9a2b-7fb4aa8f4309": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_unverified_discharged",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "12ac987d-cac3-4df8-a7e5-cae2b2fd098e": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "discharged"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_not_campus_None",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "0ec9df0f-ea7d-4b9f-ba83-0e9178ad2199": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_not_campus_served",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "d035035a-864d-4734-a829-f76f9c2614db": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_closed_not_campus_discharged",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "445a8418-a7b9-477f-b1ab-193923c60d55": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "discharged"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_merged_None",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "086f3dcb-7f77-4e86-a821-ce0c3997b628": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_merged_served",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "f5cf748a-68ae-4427-adca-41eddd07e4a6": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_audience_merged_discharged",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "ca2aff1e-388c-4dba-be3c-217fb89ef3c8": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "discharged"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_resolved_approved_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "55bb385a-0ec2-4d92-add1-26c5ba14ebc9": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_resolved_dispatching_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "ee4116e9-089b-4802-a52f-e56ee5e0dc1e": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "46881758-e83d-4a3a-b5ee-7e7413230fa1",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_resolved_dispatching_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "ccec71ec-9a1b-4b98-8fff-c6ad8d3c2765": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_resolved_notice_active_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "d8fdeea0-dd4c-4679-be4f-c135480d7e54": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "16ff0662-b2d4-4bfd-9345-d7781c96298a",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_resolved_notice_active_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "7d745734-e896-401e-9b40-892be775c515": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "resolved",
+              "verified_resolved",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_unverified_approved_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "160dc458-a0c3-4b27-820b-e16d139bd09e": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "ceeb29d4-151f-4330-83ff-543eb5119fb6",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_unverified_approved_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "7ce5066c-634f-405d-83cc-1b0f0ed69745": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_unverified_dispatching_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "a5897ab4-0a48-4cc4-8ba0-d81a421dd908": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "d6b8b707-88b9-4815-a19e-eeff5b9bcf13",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_unverified_dispatching_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "90e4e9d0-99bd-402b-abdc-a50c8a4decdf": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_unverified_notice_active_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "2b6dc157-bece-4ca8-be43-9239ba21274e": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "51553015-c636-4b75-9320-ad01302d4511",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_unverified_notice_active_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "bdf99f86-b7e4-4732-9771-27b55610bba9": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_unverified",
+              "closed_unverified",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_not_campus_approved_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "545de547-e501-44ba-abd6-bd06b87f6ba5": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "2eee33ae-f750-486d-993a-4add19f8cb9a",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_not_campus_approved_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "05a3f085-cc82-4e7d-a838-7f482858454d": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_not_campus_dispatching_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "491db8c8-929d-45ee-9a28-ae9a8e8f2b19": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "d48c7576-879b-4401-bae5-2646d4836642",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_not_campus_dispatching_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "a282f294-3dfd-4046-885d-a136c8b968c3": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_not_campus_notice_active_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "7ba9f65e-484c-498e-bc75-29f6dbaf60bd": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "695ef30f-8ca3-43cc-8f69-9b32741eaeeb",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_closed_not_campus_notice_active_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "2c1f20b9-f38a-4302-8558-430a03fdaa9a": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "closed_not_campus",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_merged_approved_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "afaeeb4d-ac7f-4797-9f3d-76838d6f8527": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "229f8575-9682-4c62-90b5-25bc4a88cbc8",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_merged_approved_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "237c1c99-9a95-4adb-993a-7ff650d1f4d7": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_merged_dispatching_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "f9f9f0f3-ca14-4e59-bd97-7c7cb621e0cc": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "dc93227b-b4b3-4c15-97f4-62d7e192404d",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_merged_dispatching_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "1b620745-9b35-4e86-b0c5-8e31de7ee09c": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_merged_notice_active_False",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "24cb786d-2b11-4ff2-bbd2-6fb724a825dc": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "929c9645-eedf-48e3-9e05-c8651afa9802",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "reverse_notice_merged_notice_active_True",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "7bb3e9fc-9115-480d-9aae-dc8d5b971ef6": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "merged",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_resolved_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "b5707b73-5dee-4e8c-b5b1-635753329ed2": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_closed_unverified_owed",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "10e4615d-7a3c-4a39-a33a-071409c7b7c9": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_closed_unverified_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "29f14fcd-eae0-430a-a2ae-eef7349b24fa": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_closed_not_campus_owed",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "f9807ec8-bd56-4f6a-8b4b-3a54e91a91d3": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_closed_not_campus_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "4cf80191-a067-45dc-a633-680885d09c82": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_merged_owed",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "82fa8ee2-bb93-4cd3-b2f0-18c618118b71": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "terminal_insert_merged_approved",
+        "committed": false,
+        "error": "CheckViolation",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+        "durable": {
+          "8ea8d7a0-cba3-46ec-83da-74f148513fbb": {
+            "card": null,
+            "audiences": [],
+            "notices": [],
+            "approvals": 0,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_active_guiding_unserved_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "f5cf9724-beea-4594-90ec-e2e77b9edce9": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "guiding",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "unserved"
+              ]
+            ],
+            "notices": [
+              [
+                "92b8830c-3751-4574-b933-3847ceacc38b",
+                "approved",
+                "cbff80bd-a13e-4cca-9cb5-531aaf76bd04"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_active_protect_complete_served_draft",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "abc4246b-9bde-4625-8d01-5bd64f480bba": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "4de2bf8f-3f29-4926-96dc-02e85e8d983c",
+                "draft",
+                null
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_active_protect_complete_served_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "7dd89bf3-9502-458f-a241-1695d76dbada": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "active",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "a0884b4e-ef64-43cb-a413-2fea2875e956",
+                "approved",
+                "9b7222d6-e79b-482d-a23a-ed504a8b1f5f"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_reopened_for_correction_protect_complete_served_notice_active",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "2714c6ac-79f0-4ed6-9e8b-c83e67c79f8c": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "reopened_for_correction",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "served"
+              ]
+            ],
+            "notices": [
+              [
+                "1f941b22-e19d-4c75-9db3-3977590d08cb",
+                "notice_active",
+                "6e41dc46-1696-477b-9f82-667f12a0203d"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_WITNESS",
+      "data": {
+        "case": "lawful_reopened_for_correction_protect_complete_discharged_approved",
+        "committed": true,
+        "error": null,
+        "sqlstate": null,
+        "constraint": null,
+        "message": null,
+        "durable": {
+          "ce0d735c-6de6-4b10-9397-d4791ba7d301": {
+            "card": [
+              "00000000-0000-4000-8000-000000000001",
+              "reopened_for_correction",
+              "owner_assigned",
+              "protect_complete",
+              "none"
+            ],
+            "audiences": [
+              [
+                0,
+                "discharged"
+              ]
+            ],
+            "notices": [
+              [
+                "35e9b83a-302b-4e71-9da5-8cbf619d0aba",
+                "approved",
+                "18f367d7-ca95-484a-a3af-45ba75fbf5f4"
+              ]
+            ],
+            "approvals": 1,
+            "seals": []
+          }
+        }
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "resolved",
+        "leg": "flight",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "closed_unverified",
+        "leg": "owed",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "closed_unverified",
+        "leg": "flight",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "closed_not_campus",
+        "leg": "owed",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "closed_not_campus",
+        "leg": "flight",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "merged",
+        "leg": "owed",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "merged",
+        "leg": "flight",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "resolved_pending_proof",
+        "leg": "owed",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "resolved_pending_proof",
+        "leg": "flight",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "base": "active",
+        "leg": "owed",
+        "sqlstate": "23514",
+        "constraint": "card_hold_consistency",
+        "unchanged": true,
+        "installed": false
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE_LOCK",
+      "data": {
+        "old_writer_blocked_install": true,
+        "partial_install_visible": false,
+        "installed_after_writer_commit": true
+      }
+    },
+    {
+      "kind": "STORE_UPGRADE",
+      "data": {
+        "valid_multi_tenant": true,
+        "unchanged": true,
+        "installed": true
+      }
+    },
+    {
+      "kind": "STORE_CATALOGUE",
+      "data": {
+        "triggers": [
+          [
+            "audiences",
+            "card_hold_consistency",
+            "A",
+            true,
+            true,
+            "CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR DELETE OR UPDATE ON spine.audiences DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds()"
+          ],
+          [
+            "audiences",
+            "zz_card_hold_serialize",
+            "A",
+            false,
+            false,
+            "CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR DELETE OR UPDATE ON spine.audiences FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds()"
+          ],
+          [
+            "cards",
+            "card_hold_consistency",
+            "A",
+            true,
+            true,
+            "CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR DELETE OR UPDATE ON spine.cards DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.card_holds_at_constraint()"
+          ],
+          [
+            "notices",
+            "card_hold_consistency",
+            "A",
+            true,
+            true,
+            "CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR DELETE OR UPDATE ON spine.notices DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds()"
+          ],
+          [
+            "notices",
+            "notices_content_sealed_after_approval",
+            "A",
+            false,
+            false,
+            "CREATE TRIGGER notices_content_sealed_after_approval BEFORE UPDATE ON spine.notices FOR EACH ROW EXECUTE FUNCTION spine.forbid_notice_content_change_after_approval()"
+          ],
+          [
+            "notices",
+            "zz_card_hold_serialize",
+            "A",
+            false,
+            false,
+            "CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR DELETE OR UPDATE ON spine.notices FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds()"
+          ]
+        ],
+        "functions": [
+          [
+            "assert_card_hold_context",
+            "v",
+            false,
+            [
+              "search_path=pg_catalog, spine"
+            ]
+          ],
+          [
+            "card_holds_at_constraint",
+            "v",
+            false,
+            [
+              "search_path=pg_catalog, spine"
+            ]
+          ],
+          [
+            "child_card_holds",
+            "v",
+            false,
+            [
+              "search_path=pg_catalog, spine"
+            ]
+          ],
+          [
+            "validate_card_holds",
+            "v",
+            false,
+            [
+              "search_path=pg_catalog, spine"
+            ]
+          ]
+        ],
+        "existing_keys": [
+          [
+            "audiences_tenant_card_fkey",
+            true,
+            false,
+            "FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards(tenant_id, card_id)"
+          ],
+          [
+            "notices_tenant_card_fkey",
+            true,
+            false,
+            "FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards(tenant_id, card_id)"
+          ],
+          [
+            "notices_tenant_id_card_id_audience_idx_fkey",
+            true,
+            false,
+            "FOREIGN KEY (tenant_id, card_id, audience_idx) REFERENCES spine.audiences(tenant_id, card_id, audience_idx)"
+          ]
+        ],
+        "app_privileges": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    }
+  ]
+}

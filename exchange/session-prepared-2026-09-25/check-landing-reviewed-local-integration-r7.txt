@@ -1,0 +1,62 @@
+check_landing: base origin/main  head HEAD  52 commit(s)  59 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 52 commit(s), parsed by `git interpret-trailers --parse`
+  · dedb9b2 declares: unattended · rulings64 89 99 100 · local fixed-base integration after 
+  · 9ccac87 declares: unattended · PR-44 and ruling100 · bounded truthful API refusal cure; 
+  · bf1c38b declares: unattended · PR-42 and ruling100 · bounded stored-hold source under th
+  · 3003d9b declares: unattended · PR-45 · source binding preparation; non-builder combinati
+  · 2fe210b declares: unattended · PR-43 · bounded Stage 1 diagnostic cure; independent rech
+  · 1d953b1 declares: unattended · PR-43 · prepared bounded Stage 1 semantic cure under the 
+  · 8455ba3 declares: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; indep
+  · 9a5d104 declares: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; indep
+  · 960997c declares: unattended · PR-41 and ruling 100 · bounded fixture extraction under t
+  · db78ef9 declares: unattended · PR-38 and ruling 100 · bounded writer prerequisite under 
+  · 70eeb8a declares: unattended · ruling100 and PR-39; source preparation only, independent
+  · c86442c declares: unattended · ruling 100 and PR-37; documentation preparation only; ind
+  · c0886f2 declares: unattended · PR-36 and ruling 100 · bounded direct reader guard under 
+  · 7f652cc declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · ec95dee declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 23617d7 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · 7ab0dd9 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · c360737 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · f8886d9 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 5179f02 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 44b531a declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 2752812 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · bac3623 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 7874319 declares: unattended · rulings 64 89 100 112 · PR-35 local source preparation; i
+  · f0f4453 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · db0f7d2 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 41cfbb5 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · d0a359b declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 1319501 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 19840c1 declares: unattended · rulings 64 89 99 100 · PR-33 local instrument maintenance
+  · b84c8da declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 8b8dae7 declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 30ef4c6 declares: unattended · rulings 89 99 100 · PR-31 · maker preparation; independen
+  · f0aa0e0 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · af91071 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · dce995c declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · aa07ed8 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 69a78de declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 37d1e22 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · d3939c4 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 87f5b38 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · f020f32 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 1e007c3 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · cee5376 declares: unattended · rulings 19 89 99 100 · source preparation; independent fo
+  · 1d615ce declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 8718325 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · a42ec27 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 36a3369 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 368c188 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 34095d5 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 6fb549d declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+  · cefdcec declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 7687 added line(s) in 59 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

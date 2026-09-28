@@ -1,0 +1,22 @@
+ROOT_LEASE spine-intake-test-pg-7010 12511
+test_copy_and_upsert_cannot_add_an_obligation_to_terminal (__main__.IndependentStore.test_copy_and_upsert_cannot_add_an_obligation_to_terminal) ... ROOT_STORE {"case": "copy", "sqlstate": "23514", "constraint": "card_hold_consistency", "durable": {"card": ["closed_not_campus", "guiding"], "audiences": []}}
+ROOT_STORE {"case": "upsert", "sqlstate": "23514", "constraint": "card_hold_consistency", "durable": {"card": ["closed_not_campus", "guiding"], "audiences": [["served"]]}}
+ok
+test_deferred_events_read_final_current_child_state (__main__.IndependentStore.test_deferred_events_read_final_current_child_state) ... ROOT_STORE {"case": "final_child_served", "sqlstate": null, "constraint": null, "durable": {"card": ["closed_not_campus", "guiding"], "audiences": [["served"]]}}
+ok
+test_immediate_child_after_guard_is_independently_necessary (__main__.IndependentStore.test_immediate_child_after_guard_is_independently_necessary) ... ROOT_STORE {"case": "COUNTERFACTUAL_no_child_after", "sqlstate": null, "constraint": null, "durable": {"card": ["closed_not_campus", "guiding"], "audiences": [["unserved"]]}, "expected_unsafe_commit": true}
+ok
+test_normal_parent_touch_blocks_old_repeatable_read (__main__.IndependentStore.test_normal_parent_touch_blocks_old_repeatable_read) ... ROOT_STORE {"case": "ordinary_old_RR", "sqlstate": "40001", "constraint": null, "durable": {"card": ["active", "guiding"], "audiences": [["unserved"]]}, "expected_unsafe_commit": false}
+ok
+test_parent_after_guard_is_independently_necessary (__main__.IndependentStore.test_parent_after_guard_is_independently_necessary) ... ROOT_STORE {"case": "COUNTERFACTUAL_no_parent_after", "sqlstate": null, "constraint": null, "durable": {"card": ["closed_not_campus", "guiding"], "audiences": [["unserved"]]}, "expected_unsafe_commit": true}
+ok
+test_parent_tuple_touch_is_independently_necessary (__main__.IndependentStore.test_parent_tuple_touch_is_independently_necessary) ... ROOT_STORE {"case": "COUNTERFACTUAL_no_parent_touch", "sqlstate": null, "constraint": null, "durable": {"card": ["closed_not_campus", "guiding"], "audiences": [["unserved"]]}, "expected_unsafe_commit": true}
+ok
+test_rolled_back_savepoint_does_not_poison_later_commit (__main__.IndependentStore.test_rolled_back_savepoint_does_not_poison_later_commit) ... ROOT_STORE {"case": "rolled_back_child_event", "sqlstate": null, "constraint": null, "durable": {"card": ["closed_not_campus", "guiding"], "audiences": []}}
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.158s
+
+OK
+ROOT_CLOSURE {"owned_id": "3edccb5a6d12f9dbfb5626513a93454a88ff52e090030d9377876639841bec96", "volumes": ["27f7000fb391dd580b9c12cb864a3981f148eb5ad28eafa1efa74c9e5fe0ea7a"], "all_absent": true}

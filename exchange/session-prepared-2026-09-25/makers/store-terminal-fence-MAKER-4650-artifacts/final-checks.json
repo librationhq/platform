@@ -1,0 +1,12 @@
+{
+  "base": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+  "head": "460d809779469c7c66215981dcb2f3e550d1185c",
+  "final_targeted_exit": 0,
+  "final_targeted_tests": 323,
+  "final_targeted_seconds": 363.397,
+  "all_five_exit": 0,
+  "map_check_exit": 0,
+  "diff_check_exit": 0,
+  "resource_reconciliation_exit": 0,
+  "working_tree_clean": true
+}

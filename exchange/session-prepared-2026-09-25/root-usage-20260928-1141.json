@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-09-28T06:10:55.606Z",
+  "info": {
+    "total_token_usage": {
+      "input_tokens": 147130953,
+      "cached_input_tokens": 142809216,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 653013,
+      "reasoning_output_tokens": 209639,
+      "total_tokens": 147783966
+    },
+    "last_token_usage": {
+      "input_tokens": 112205,
+      "cached_input_tokens": 109824,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 698,
+      "reasoning_output_tokens": 230,
+      "total_tokens": 112903
+    },
+    "model_context_window": 258400
+  },
+  "children_distinct": 20,
+  "child_usage": "unavailable",
+  "dollar_cost": "unavailable",
+  "limits": "root cumulative telemetry includes repeated cached inputs; reasoning figure is not additive to reported total"
+}

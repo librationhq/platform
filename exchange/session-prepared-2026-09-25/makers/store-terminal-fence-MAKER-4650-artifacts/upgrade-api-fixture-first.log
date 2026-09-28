@@ -1,0 +1,195 @@
+*Landed copy: 25 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+RESOURCE_RESERVED spine-intake-test-pg-4650 port 10151 bind preflight free
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": [], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "16648db4b39a0f93c6cbbcea67e0be21b332b8982af84aca9811b8d091185386", "volumes": ["92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8"]}
+test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) ... STORE_UPGRADE {"base": "resolved", "leg": "owed", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved', leg='owed') ... ERROR
+STORE_UPGRADE {"base": "resolved", "leg": "flight", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved', leg='flight') ... ERROR
+STORE_UPGRADE {"base": "closed_unverified", "leg": "owed", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_unverified', leg='owed') ... ERROR
+STORE_UPGRADE {"base": "closed_unverified", "leg": "flight", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_unverified', leg='flight') ... ERROR
+STORE_UPGRADE {"base": "closed_not_campus", "leg": "owed", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_not_campus', leg='owed') ... ERROR
+STORE_UPGRADE {"base": "closed_not_campus", "leg": "flight", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_not_campus', leg='flight') ... ERROR
+STORE_UPGRADE {"base": "merged", "leg": "owed", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='merged', leg='owed') ... ERROR
+STORE_UPGRADE {"base": "merged", "leg": "flight", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='merged', leg='flight') ... ERROR
+STORE_UPGRADE {"base": "resolved_pending_proof", "leg": "owed", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved_pending_proof', leg='owed') ... ERROR
+STORE_UPGRADE {"base": "resolved_pending_proof", "leg": "flight", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved_pending_proof', leg='flight') ... ERROR
+STORE_UPGRADE {"base": "active", "leg": "owed", "sqlstate": "23514", "constraint": "card_hold_consistency", "unchanged": true, "installed": false}
+  test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='active', leg='owed') ... ERROR
+test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) ... ERROR
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8"], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "658853c998d64228a08642e22cb642d3f83403dceb5a457ee2e9540cd62fe38d", "volumes": ["92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8", "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3"]}
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_outer_commit_refuses_after_real_nested_approval_returned (packages.spine.tests.test_store_hold_api.StoreHoldAPI.test_outer_commit_refuses_after_real_nested_approval_returned) ... STORE_API {"serial": false, "status": 409, "body": "{\"detail\":\"the store refused this act \u2014 the card is not in a state where it is lawful. Nothing was written.\"}", "database_errors": [{"sqlstate": "23514", "constraint": "card_hold_consistency"}], "before": [0, 0, "active", "draft"], "after": [0, 0, "active", "draft"], "calls": 1}
+ok
+test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry (packages.spine.tests.test_store_hold_api.StoreHoldAPI.test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry) ... STORE_API {"serial": true, "status": 409, "body": "{\"detail\":\"the card changed while this act was being recorded. Nothing was written. Refresh the card before acting again.\"}", "database_errors": [{"sqlstate": "40001", "constraint": null}], "before": [0, 0, "active", "draft"], "after": [0, 0, "active", "draft"], "calls": 1}
+ok
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8", "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3"], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "dd8fce9bb2edeb81a4dac499ea96fbc94c7a78fbe507fbf28ffaafc99872ffa0", "volumes": ["350af0e9c9c5fe3c1f5d963df5eae554322eef50747d06ed75018c260cce2b44", "92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8", "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3"]}
+test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card)
+Door 4470 A4: `_real_state` reads four clauses off the rows, and ... ok
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["350af0e9c9c5fe3c1f5d963df5eae554322eef50747d06ed75018c260cce2b44", "92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8", "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3"], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "91b91dd7f4a1e060ebf2ea9275d25f71b57ca0ed6ec04489ccf52ba384aac741", "volumes": ["350af0e9c9c5fe3c1f5d963df5eae554322eef50747d06ed75018c260cce2b44", "92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8", "da441f04c02bcbad258daaa11da160a8264d0c83b691974af206bde72943a1da", "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3"]}
+test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED)
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ok
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved', leg='flight')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_unverified', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_unverified', leg='flight')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_not_campus', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='closed_not_campus', leg='flight')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='merged', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='merged', leg='flight')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved_pending_proof', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='resolved_pending_proof', leg='flight')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows) (base='active', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 65, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute('DELETE FROM spine.approvals WHERE card_id=%s', (card,))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows (packages.spine.tests.test_store_hold_upgrade.StoreHoldUpgrade.test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_hold_upgrade.py", line 77, in test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows
+    self.admin.execute(MIGRATION.read_text(), prepare=False)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored card holds are inconsistent
+CONTEXT:  PL/pgSQL function inline_code_block line 37 at RAISE
+
+----------------------------------------------------------------------
+Ran 5 tests in 64.458s
+
+FAILED (errors=12)
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["350af0e9c9c5fe3c1f5d963df5eae554322eef50747d06ed75018c260cce2b44", "92a6d169b566d5e38b68242c50afe13af0c327ea0d01ef26f1d71673e7a80df8", "da441f04c02bcbad258daaa11da160a8264d0c83b691974af206bde72943a1da", "ea77fca70daee52a1c36f44e4c12e642a9d63428a66d908a86e89f2f228f7bd3"], "all_absent": true}

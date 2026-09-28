@@ -1,0 +1,24 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "store_tip": "95f6558528d88e343dffd000bc9443a0e58533f5",
+  "binding_tip": "543f302c7a07b93ed4c2079790d105482acde332",
+  "reports": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650.md",
+      "sha256": "34e40cb351a7eb5287b44b75947acf03c49cbefcc16b988881f62c8e3e365f8a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-BYPASS-HAND.md",
+      "sha256": "3794ca3ccec5fcf2ea08ab4813c74eae21ab83c534377673b1dfef1575f2613d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-fence-DOOR-4645.md",
+      "sha256": "cb443089021f4a2891df0f8c36752d204889d081440f37905d4007e92cfc4be6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-BYPASS-HAND.md",
+      "sha256": "195c4baf92a0f2d76c3f2cafe4892ff45367aa5a8127c0f77625c97ca5efb187"
+    }
+  ]
+}

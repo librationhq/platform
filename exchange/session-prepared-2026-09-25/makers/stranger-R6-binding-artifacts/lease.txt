@@ -1,0 +1,1 @@
+PR45 T2 near proof truth. Source/synthetic only. No DB/Docker/TSA, actual selectors, full oracle, verifier execution, clone/install/build/network/external git or admission. No session status. Owner4651 W2 only; no agents. Preserve refs and original accounts.

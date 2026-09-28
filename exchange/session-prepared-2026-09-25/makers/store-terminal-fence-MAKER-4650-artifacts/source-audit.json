@@ -1,0 +1,28 @@
+{
+  "test_lifecycle.py": {
+    "only_changed_method": "test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED",
+    "other_methods_byte_equal": 57,
+    "test_count": 35,
+    "old_assertion_calls_preserved": 2,
+    "new_assertion_calls": 2
+  },
+  "test_terminal_organ.py": {
+    "only_changed_method": "test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card",
+    "other_methods_byte_equal": 56,
+    "test_count": 28,
+    "old_assertion_calls_preserved": 4,
+    "new_assertion_calls": 8
+  },
+  "old_migration_files_byte_equal": 125,
+  "unchanged_guards_and_holds": true,
+  "candidate_sha256": {
+    "db/migrations/0126_stored_terminal_holds.sql": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a",
+    "packages/spine/api/console_api.py": "45d2e3af910068b29bce6773dd7c3f7936fc910e6a0b8e6f8c3e20a54642ba47",
+    "packages/spine/tests/test_store_terminal_holds.py": "ca93f58d5d5a4bcc545de2f4d5d2e9e8d7db7d48db794fd417ee2b4abd48588d",
+    "packages/spine/tests/test_store_hold_api.py": "e1bca69d382970a8af8fd9a6d0d2d48d4147db2d2543fcbaeb50cff5a3d694af",
+    "packages/spine/tests/test_store_hold_upgrade.py": "80dfd7d85258b2aa3b8be531c42a93e567f736fc3cabb4c6030e7f36772588b5",
+    "packages/spine/tests/test_lifecycle.py": "0d9a24deef50083b0ea569c5fa11327c4742c5dd22c15f6174b995622593192c",
+    "packages/spine/tests/test_terminal_organ.py": "189dad9faff79f5dfd824e62f03c11258cb7555f403cd5470a9aa4237b16132d",
+    "ARCHITECTURE_MAP.md": "b856d39a4c2e6399836606e6ff889cd4656de4462e10822f05cdc8fbbb630103"
+  }
+}

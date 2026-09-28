@@ -1,0 +1,41 @@
+{
+  "full_inventory_entries": 2336,
+  "verified_selected_files": [
+    {
+      "path": "regression-red.log",
+      "bytes": 9194,
+      "sha256": "bcdc702cb044f56fcf2d7b915260a740a75cf79dd1448f7190643f0b3b834a6f"
+    },
+    {
+      "path": "diagnostic-failure-account.json",
+      "bytes": 2212,
+      "sha256": "83d369399ae8d1f41b07aaaf2b0ffc335674db29107c7c2e0c2687633ade8368"
+    },
+    {
+      "path": "diagnostic-amplification-summary.json",
+      "bytes": 974,
+      "sha256": "0d00da5b3e4804d8f53499252df795a262e66209abbd7b175b96222bba085f94"
+    },
+    {
+      "path": "final-maker-phase-controls/observations.json",
+      "bytes": 5426,
+      "sha256": "001eb4d42680c19324ddc7c1ef07ee1a29e71f7dcc73ea640de163761f36569c"
+    },
+    {
+      "path": "freeze.json",
+      "bytes": 2292,
+      "sha256": "3a9a8468b57b0c820ac5346f6b98181494109ab9c20a2f1fd59ed7fce96c936a"
+    },
+    {
+      "path": "cure.diff",
+      "bytes": 31768,
+      "sha256": "b56137b0031135fab3ee20bf1165bae19f958273f3290385bb3f785ccd74eba7"
+    },
+    {
+      "path": "focused.log",
+      "bytes": 8070,
+      "sha256": "69cc0a7d746522ac7ccd4ac752c45b9dd17185ea36688ba5382778d5829a424c"
+    }
+  ],
+  "limits": "Read complete manifest inventory. Only these named source/account companions rehashed; no claim every 2336 payload was reread."
+}

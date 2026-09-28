@@ -1,0 +1,1283 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index 1cf87efb..21f617fe 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -852,7 +852,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**138 files** (`*.py` directly under the directory; 132 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**141 files** (`*.py` directly under the directory; 135 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `corpus_harness.py`
+@@ -974,6 +974,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_stale_clock.py`
+ - `test_statespec.py`
+ - `test_stop_during_hold.py`
++- `test_store_hold_api.py`
++- `test_store_hold_upgrade.py`
++- `test_store_terminal_holds.py`
+ - `test_suite_integrity.py`
+ - `test_taxonomy.py`
+ - `test_tenancy_guard.py`
+@@ -997,7 +1000,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
+ 
+-**125 migrations**
++**126 migrations**
+ 
+ | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
+ |---|---:|---:|---:|---:|---:|
+@@ -1126,7 +1129,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ | `0123_the_second_ratification_names_the_first.sql` | 0 | 0 | 0 | 0 | 0 |
+ | `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |
+ | `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |
+-| **Total** | **57** | **58** | **189** | **56** | **52** |
++| `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
++| **Total** | **57** | **60** | **189** | **56** | **52** |
+ 
+ ## 3 · The state model — `packages/spine/statespec/`
+ 
+diff --git a/db/migrations/0126_stored_terminal_holds.sql b/db/migrations/0126_stored_terminal_holds.sql
+new file mode 100644
+index 00000000..ea2f1545
+--- /dev/null
++++ b/db/migrations/0126_stored_terminal_holds.sql
+@@ -0,0 +1,196 @@
++-- 0126_stored_terminal_holds.sql — PR-42, the stored tuple holds.
++-- This is I1 plus the owed/flight legs of the four terminals, and no flight
++-- at resolved_pending_proof. Its existing scalar I3 supplies protect_complete.
++-- Full I6, escalation/provenance and overlay expansion are NOT this predicate.
++-- 0004 already supplies tenant/card composite FKs: retain those real keys.
++--
++-- Rollout: quiesce/co-ordinate old writers before this atomic installation.
++-- The write-excluding locks precede the all-tenant audit. Invalid history is
++-- refused unchanged; this migration never repairs an obligation or notice.
++-- No real deployment or privilege change follows from this source migration.
++BEGIN;
++
++LOCK TABLE spine.cards, spine.audiences, spine.notices
++    IN SHARE ROW EXCLUSIVE MODE;
++
++DO $$
++BEGIN
++    IF pg_catalog.row_security_active('spine.cards'::regclass)
++       OR pg_catalog.row_security_active('spine.audiences'::regclass)
++       OR pg_catalog.row_security_active('spine.notices'::regclass) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514',
++            CONSTRAINT = 'card_hold_upgrade_visibility',
++            MESSAGE = 'stored hold installation requires authorized complete visibility';
++    END IF;
++    IF EXISTS (
++        SELECT 1 FROM spine.audiences a
++        LEFT JOIN spine.cards c USING (tenant_id, card_id)
++        WHERE c.card_id IS NULL
++    ) OR EXISTS (
++        SELECT 1 FROM spine.notices n
++        LEFT JOIN spine.cards c USING (tenant_id, card_id)
++        LEFT JOIN spine.audiences a USING (tenant_id, card_id, audience_idx)
++        WHERE c.card_id IS NULL OR a.card_id IS NULL
++    ) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514',
++            CONSTRAINT = 'card_hold_relationship',
++            MESSAGE = 'stored hold installation found an incoherent relationship';
++    END IF;
++    IF EXISTS (
++        SELECT 1 FROM spine.cards c WHERE
++        ((c.protect = 'protect_complete'
++          OR c.base IN ('resolved','closed_unverified','closed_not_campus','merged'))
++         AND EXISTS (SELECT 1 FROM spine.audiences a
++                     WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id
++                       AND a.status = 'unserved'))
++        OR (c.base IN ('resolved','closed_unverified','closed_not_campus','merged',
++                       'resolved_pending_proof')
++            AND EXISTS (SELECT 1 FROM spine.notices n
++                        WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id
++                          AND n.state IN ('approved','dispatching','notice_active')))
++    ) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514',
++            CONSTRAINT = 'card_hold_consistency',
++            MESSAGE = 'stored card holds are inconsistent';
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.assert_card_hold_context(affected_tenant uuid) RETURNS void
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
++DECLARE session_tenant uuid;
++BEGIN
++    BEGIN
++        session_tenant := spine.current_tenant();
++    EXCEPTION WHEN invalid_text_representation THEN
++        RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
++            MESSAGE = 'stored hold validation requires the current tenant context';
++    END;
++    IF session_tenant IS NULL OR session_tenant IS DISTINCT FROM affected_tenant THEN
++        RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
++            MESSAGE = 'stored hold validation requires the current tenant context';
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.validate_card_holds(affected_tenant uuid, affected_card uuid)
++RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER
++SET search_path = pg_catalog, spine AS $$
++DECLARE current_base text; current_protect text;
++BEGIN
++    -- Context is checked BEFORE any RLS-filtered read. With the existing
++    -- tenant-isolation policy, a matching context cannot hide this parent.
++    PERFORM spine.assert_card_hold_context(affected_tenant);
++    SELECT base, protect INTO current_base, current_protect
++    FROM spine.cards WHERE tenant_id = affected_tenant AND card_id = affected_card;
++    IF NOT FOUND THEN
++        -- Existing immediate FKs forbid orphan children. An authorized owner
++        -- may have removed children and parent together; no DELETE is granted.
++        RETURN;
++    END IF;
++    IF ((current_protect = 'protect_complete'
++         OR current_base IN ('resolved','closed_unverified','closed_not_campus','merged'))
++        AND EXISTS (SELECT 1 FROM spine.audiences
++                    WHERE tenant_id = affected_tenant AND card_id = affected_card
++                      AND status = 'unserved'))
++       OR (current_base IN ('resolved','closed_unverified','closed_not_campus','merged',
++                           'resolved_pending_proof')
++           AND EXISTS (SELECT 1 FROM spine.notices
++                       WHERE tenant_id = affected_tenant AND card_id = affected_card
++                         AND state IN ('approved','dispatching','notice_active'))) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_consistency',
++            MESSAGE = 'stored card holds are inconsistent';
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.card_holds_at_constraint() RETURNS trigger
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
++BEGIN
++    IF TG_OP = 'DELETE' THEN
++        PERFORM spine.validate_card_holds(OLD.tenant_id, OLD.card_id);
++    ELSE
++        -- A parent re-key with dependents already fails the immediate composite
++        -- FKs. Validate its new identity; do not ban empty-parent maintenance.
++        PERFORM spine.validate_card_holds(NEW.tenant_id, NEW.card_id);
++    END IF;
++    RETURN NULL;
++END $$;
++
++CREATE FUNCTION spine.child_card_holds() RETURNS trigger
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
++DECLARE
++    old_tenant uuid; old_card uuid; old_idx integer; old_hold boolean := false;
++    new_tenant uuid; new_card uuid; new_idx integer; new_hold boolean := false;
++    affected record;
++BEGIN
++    IF TG_OP <> 'INSERT' THEN
++        old_tenant := OLD.tenant_id; old_card := OLD.card_id; old_idx := OLD.audience_idx;
++        IF TG_TABLE_NAME = 'audiences' THEN
++            old_hold := OLD.status = 'unserved';
++        ELSE
++            old_hold := OLD.state IN ('approved','dispatching','notice_active');
++        END IF;
++    END IF;
++    IF TG_OP <> 'DELETE' THEN
++        new_tenant := NEW.tenant_id; new_card := NEW.card_id; new_idx := NEW.audience_idx;
++        IF TG_TABLE_NAME = 'audiences' THEN
++            new_hold := NEW.status = 'unserved';
++        ELSE
++            new_hold := NEW.state IN ('approved','dispatching','notice_active');
++        END IF;
++    END IF;
++    -- Membership and identity, not every live-to-live or payload update.
++    IF (TG_OP = 'INSERT' AND new_hold)
++       OR (TG_OP = 'DELETE' AND old_hold)
++       OR (TG_OP = 'UPDATE' AND (
++            old_hold IS DISTINCT FROM new_hold
++            OR (old_tenant,old_card,old_idx) IS DISTINCT FROM (new_tenant,new_card,new_idx))) THEN
++        FOR affected IN
++            SELECT DISTINCT t, c FROM (VALUES (old_tenant,old_card),(new_tenant,new_card)) keys(t,c)
++            WHERE t IS NOT NULL AND c IS NOT NULL ORDER BY t,c
++        LOOP
++            IF TG_WHEN = 'BEFORE' THEN
++                PERFORM spine.assert_card_hold_context(affected.t);
++                -- A real non-key tuple write, even when protect is unchanged.
++                -- It serializes RC and invalidates an older RR writer snapshot.
++                -- No counter or business-axis change; no equality WHEN filter.
++                UPDATE spine.cards SET protect = protect
++                WHERE tenant_id = affected.t AND card_id = affected.c;
++                IF NOT FOUND THEN
++                    RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
++                        MESSAGE = 'stored hold mutation requires a readable parent';
++                END IF;
++            ELSE
++                -- Essential even though the touch also queued a parent check:
++                -- in IMMEDIATE mode its nested statement precedes this child's
++                -- actual write. This AFTER event sees the completed child row.
++                PERFORM spine.validate_card_holds(affected.t, affected.c);
++            END IF;
++        END LOOP;
++    END IF;
++    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
++    RETURN NEW;
++END $$;
++
++CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR UPDATE OR DELETE
++ON spine.audiences FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR UPDATE OR DELETE
++ON spine.notices FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++
++CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
++ON spine.cards DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.card_holds_at_constraint();
++CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
++ON spine.audiences DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
++ON spine.notices DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++
++ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER card_hold_consistency;
++ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER card_hold_consistency;
++ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER card_hold_consistency;
++ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER zz_card_hold_serialize;
++ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER zz_card_hold_serialize;
++
++INSERT INTO spine.schema_migrations (version, file_sha256)
++VALUES ('0126', '(computed by the apply harness at apply time)');
++COMMIT;
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+index 87460f6d..55484971 100644
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -359,6 +359,25 @@ def _conn():
+             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (os.environ["SPINE_TENANT_ID"],))
+         yield conn
++    except psycopg.errors.CheckViolation as exc:
++        # Includes a performer's final outer COMMIT, after nested savepoints
++        # returned. Match schema identity, never echo database row values.
++        if exc.diag.constraint_name not in {
++                "card_hold_consistency", "card_hold_context"}:
++            raise
++        # A caller may already have committed earlier steps. This boundary
++        # refuses the current step; it does not promise request-wide rollback.
++        raise HTTPException(
++            status_code=409,
++            detail="the current step could not complete. "
++                   "Refresh and review the card before acting again.") from None
++    except psycopg.errors.SerializationFailure:
++        # A relevant child really writes its parent tuple: an older snapshot
++        # must abort. Never replay a named human's act automatically.
++        raise HTTPException(
++            status_code=409,
++            detail="the current step could not complete. "
++                   "Refresh and review the card before acting again.") from None
+     finally:
+         conn.close()
+ 
+diff --git a/packages/spine/tests/test_lifecycle.py b/packages/spine/tests/test_lifecycle.py
+index e9cef7c0..a2f042aa 100644
+--- a/packages/spine/tests/test_lifecycle.py
++++ b/packages/spine/tests/test_lifecycle.py
+@@ -1532,18 +1532,23 @@ class Lifecycle(unittest.TestCase):
+         for base in ("resolved_pending_proof", "resolved",
+                      "closed_unverified", "closed_not_campus", "merged"):
+             with self.subTest(base=base):
+-                with self.conn.cursor() as cur:
+-                    cur.execute(
+-                        "UPDATE spine.cards SET base = %s, resolve = %s, "
+-                        "protect = 'protect_complete' WHERE tenant_id = %s "
+-                        "AND card_id = %s",
+-                        (base, "closed_unverified"
+-                         if base == "closed_unverified"
+-                         else "verified_resolved", T1, card))
+-                self.assertEqual(
+-                    self._would_arm(draft), 0,
+-                    f"an approved ordinary notice on a {base!r} card was "
+-                    "put on the rail toward the wire")
++                # PR-42: this state is now uncommittable. Retain the real
++                # rail guard witness in a rollback-only enclosing transaction;
++                # _would_arm already supports a nested savepoint. Direct-store
++                # tests separately require each final commit to refuse.
++                with self.conn.transaction(force_rollback=True):
++                    with self.conn.cursor() as cur:
++                        cur.execute(
++                            "UPDATE spine.cards SET base = %s, resolve = %s, "
++                            "protect = 'protect_complete' WHERE tenant_id = %s "
++                            "AND card_id = %s",
++                            (base, "closed_unverified"
++                             if base == "closed_unverified"
++                             else "verified_resolved", T1, card))
++                    self.assertEqual(
++                        self._would_arm(draft), 0,
++                        f"an approved ordinary notice on a {base!r} card was "
++                        "put on the rail toward the wire")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/packages/spine/tests/test_store_hold_api.py b/packages/spine/tests/test_store_hold_api.py
+new file mode 100644
+index 00000000..5af7642d
+--- /dev/null
++++ b/packages/spine/tests/test_store_hold_api.py
+@@ -0,0 +1,166 @@
++"""Real HTTP refusal at an approval's outer commit and an old RR snapshot.
++
++The wrapper supplies a competing SQL writer or an enclosing transaction;
++it calls the real approval, never substitutes a database error or a lock.
++"""
++import json
++import unittest
++from unittest.mock import patch
++
++import psycopg
++
++from packages.spine.api import console_api
++from packages.spine.tests import db_util, test_lifecycle as lifecycle
++
++
++class StoreHoldAPI(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        lifecycle.initialize_lifecycle(cls)
++        cls.addClassCleanup(cls.conn.close)
++        from fastapi.testclient import TestClient
++        app = cls.client.app
++        cls.client.close()
++        cls.client = TestClient(app, raise_server_exceptions=False)
++        cls.addClassCleanup(cls.client.close)
++
++    _drafted = lifecycle.Lifecycle._drafted
++    _sign_in = lifecycle.Lifecycle._sign_in
++
++    def _snapshot(self, card):
++        return self.conn.execute(
++            "SELECT (SELECT count(*) FROM spine.approvals WHERE card_id=%s),"
++            "(SELECT count(*) FROM spine.event_staging WHERE card_id=%s "
++            "AND literal='notice.approved'),"
++            "(SELECT base FROM spine.cards WHERE card_id=%s),"
++            "(SELECT state FROM spine.notices WHERE card_id=%s)",
++            (card, card, card, card)).fetchone()
++
++    def _exercise(self, *, serial):
++        notice, card, _ = self._drafted('race1' if serial else 'race0', routed=True)
++        self.assertEqual(self._sign_in().status_code, 200)
++        before = self._snapshot(card)
++        real_approval = console_api.record_approval
++        observations = []
++        calls = []
++
++        def enclosing_act(conn, **kwargs):
++            calls.append(kwargs['notice_id'])
++            try:
++                with conn.transaction():
++                    if serial:
++                        conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                        conn.execute('SELECT protect FROM spine.cards WHERE card_id=%s',
++                                     (card,)).fetchone()
++                        # A separate real connection commits a relevant child
++                        # change after the route's transaction took its snapshot.
++                        self.conn.execute("UPDATE spine.audiences SET status='discharged',"
++                                          "discharge_reason='fictional second writer',"
++                                          "discharged_by='fixture-operator' WHERE card_id=%s",
++                                          (card,))
++                    approved = real_approval(conn, **kwargs)
++                    if not serial:
++                        self.assertIsNotNone(approved)
++                        self.assertEqual(conn.execute(
++                            'SELECT count(*) FROM spine.approvals WHERE card_id=%s',
++                            (card,)).fetchone()[0], before[0] + 1)
++                        # The nested real approval has returned. Only the outer
++                        # commit can reject this subsequent contradictory writer.
++                        conn.execute("UPDATE spine.cards SET base='closed_not_campus' "
++                                     'WHERE card_id=%s', (card,))
++                    return approved
++            except psycopg.Error as exc:
++                observations.append({'sqlstate': exc.sqlstate,
++                                     'constraint': exc.diag.constraint_name})
++                raise
++
++        with patch.object(console_api, 'record_approval', enclosing_act):
++            response = self.client.post(f'/api/console/notices/{notice}/approve',
++                                        json={'reason': 'fictional private reason'})
++        after = self._snapshot(card)
++        print('STORE_API', json.dumps({'serial': serial, 'status': response.status_code,
++              'body': response.text, 'database_errors': observations,
++              'before': before, 'after': after, 'calls': len(calls)}), flush=True)
++        self.assertEqual(observations, [{'sqlstate': '40001' if serial else '23514',
++                                        'constraint': None if serial else 'card_hold_consistency'}])
++        self.assertEqual(after, before, 'the refused API act left approval/state/seal residue')
++        self.assertEqual(len(calls), 1, 'an aborted act must not be blindly retried')
++        self.assertEqual(response.status_code, 409, response.text)
++        self.assertIn('current step', response.json()['detail'])
++        self.assertNotIn('Nothing was written', response.json()['detail'])
++        for secret in (card, notice, 'fictional private reason', 'CONTEXT', 'UPDATE spine'):
++            self.assertNotIn(secret, response.text)
++
++    def test_outer_commit_refuses_after_real_nested_approval_returned(self):
++        self._exercise(serial=False)
++
++    def test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry(self):
++        self._exercise(serial=True)
++
++    def _prefix_commit_then_refusal(self, *, serial):
++        from fastapi import FastAPI
++        from fastapi.testclient import TestClient
++
++        notice, card, _ = self._drafted('apprv' if serial else 'guard', routed=True)
++        before = self._snapshot(card)
++        errors, calls = [], []
++        app = FastAPI()
++
++        @app.post('/boundary-witness')
++        def boundary_witness():
++            # A test-only HTTP entry to the REAL shared connection context.
++            # This demonstrates its scope; it is not an organic confession race.
++            with console_api._conn() as conn:
++                calls.append('entered')
++                conn.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
++                             "VALUES (%s,%s,'notice.drafted',%s::jsonb)",
++                             (db_util.TENANT, card, json.dumps({
++                                 'fixture': 'durable prefix',
++                                 '_actor': {'type': 'system_job', 'ref': 'store-fixture'}})))
++                try:
++                    with conn.transaction():
++                        if serial:
++                            conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                            conn.execute('SELECT protect FROM spine.cards WHERE card_id=%s',
++                                         (card,)).fetchone()
++                            self.conn.execute("UPDATE spine.audiences SET status='discharged',"
++                                              "discharge_reason='fictional second writer',"
++                                              "discharged_by='fixture-operator' WHERE card_id=%s",
++                                              (card,))
++                            conn.execute('UPDATE spine.cards SET protect=protect WHERE card_id=%s',
++                                         (card,))
++                        else:
++                            conn.execute("UPDATE spine.cards SET base='closed_not_campus' "
++                                         'WHERE card_id=%s', (card,))
++                except psycopg.Error as exc:
++                    errors.append({'sqlstate': exc.sqlstate,
++                                   'constraint': exc.diag.constraint_name})
++                    raise
++            return {'completed': True}
++
++        with TestClient(app) as client:
++            response = client.post('/boundary-witness')
++        durable = self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE card_id=%s "
++                                    "AND payload->>'fixture'='durable prefix'", (card,)).fetchone()[0]
++        print('STORE_API_PREFIX', json.dumps({'serial': serial, 'status': response.status_code,
++              'body': response.text, 'database_errors': errors,
++              'durable_earlier_rows': durable, 'before': before,
++              'after': self._snapshot(card), 'calls': len(calls)}), flush=True)
++        self.assertEqual(errors, [{'sqlstate': '40001' if serial else '23514',
++                                   'constraint': None if serial else 'card_hold_consistency'}])
++        self.assertEqual(durable, 1, 'the earlier real commit must remain')
++        self.assertEqual(self._snapshot(card), before, 'the later step must roll back')
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(response.status_code, 409)
++        for secret in (card, notice, 'durable prefix', 'CONTEXT', 'UPDATE spine'):
++            self.assertNotIn(secret, response.text)
++        self.assertNotIn('Nothing was written', response.json()['detail'])
++        self.assertIn('current step', response.json()['detail'])
++
++    def test_named_hold_refusal_does_not_deny_an_earlier_real_commit(self):
++        self._prefix_commit_then_refusal(serial=False)
++
++    def test_serialization_refusal_does_not_deny_an_earlier_real_commit(self):
++        self._prefix_commit_then_refusal(serial=True)
+diff --git a/packages/spine/tests/test_store_hold_upgrade.py b/packages/spine/tests/test_store_hold_upgrade.py
+new file mode 100644
+index 00000000..b3b54802
+--- /dev/null
++++ b/packages/spine/tests/test_store_hold_upgrade.py
+@@ -0,0 +1,168 @@
++"""Upgrade real pre-0126 data, refusing invalid history without changing it."""
++import json
++import threading
++import time
++import unittest
++from unittest.mock import patch
++
++import psycopg
++
++from packages.spine.tests import db_util, test_store_terminal_holds as rows
++
++MIGRATION = db_util.REPO / 'db/migrations/0126_stored_terminal_holds.sql'
++
++
++class StoreHoldUpgrade(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        # A declared historical fixture, not a change to the migration runner.
++        # The exact old files still run; only the candidate is applied later.
++        with patch.object(db_util, 'MIGRATIONS', [p for p in db_util.MIGRATIONS
++                                               if p.name < MIGRATION.name]):
++            db_util.start_db()
++        cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
++        cls.addClassCleanup(cls.admin.close)
++        cls.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (rows.T1,))
++        cls.admin.execute("INSERT INTO spine.tenants (tenant_id,slug,display_name,synthetic) "
++                          "VALUES (%s,'old-hold-fixture','Old Hold College',true)", (rows.T2,))
++
++    _axes = staticmethod(rows.StoredTerminalHolds._axes)
++    _card = rows.StoredTerminalHolds._card
++    _aud = staticmethod(rows.StoredTerminalHolds._aud)
++    _notice = staticmethod(rows.StoredTerminalHolds._notice)
++    _readback = rows.StoredTerminalHolds._readback
++
++    def _history(self, cards):
++        # Full stored business rows, including the immutable approval bytes.
++        return {table: self.admin.execute(
++            f'SELECT to_jsonb(r) FROM spine.{table} r WHERE card_id=ANY(%s::uuid[]) '
++            'ORDER BY to_jsonb(r)::text', (cards,)).fetchall()
++            for table in ('cards', 'audiences', 'notices', 'approvals')}
++
++    def _install_behind_old_writer(self, card):
++        installer = psycopg.connect(db_util.DSN, autocommit=True)
++        self.addCleanup(installer.close)
++        installer.execute("SET lock_timeout='8s'")
++        pid = installer.info.backend_pid
++        result = {}
++        def install():
++            try:
++                installer.execute(MIGRATION.read_text(), prepare=False)
++            except Exception as exc:
++                result['error'] = repr(exc)
++            finally:
++                result['done'] = True
++        thread = threading.Thread(target=install)
++        with self.admin.transaction():
++            self.admin.execute('UPDATE spine.cards SET protect=protect WHERE card_id=%s', (card,))
++            thread.start()
++            self.addCleanup(thread.join, 12)
++            deadline = time.monotonic() + 5
++            blocked = False
++            pace = threading.Event()
++            while time.monotonic() < deadline and not result.get('done'):
++                blockers = self.admin.execute('SELECT pg_blocking_pids(%s)', (pid,)).fetchone()[0]
++                if self.admin.info.backend_pid in blockers:
++                    blocked = True
++                    break
++                pace.wait(.01)
++            self.assertTrue(blocked, result)
++            self.assertIsNone(self.admin.execute(
++                "SELECT to_regprocedure('spine.validate_card_holds(uuid,uuid)')").fetchone()[0])
++        thread.join(12)
++        self.assertFalse(thread.is_alive())
++        self.assertEqual(result, {'done': True})
++        print('STORE_UPGRADE_LOCK', json.dumps({'old_writer_blocked_install': blocked,
++              'partial_install_visible': False, 'installed_after_writer_commit': True}), flush=True)
++
++    def test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows(self):
++        cases = [(base, leg) for base in (*rows.TERMINALS, 'resolved_pending_proof')
++                 for leg in ('owed', 'flight')]
++        cases.append(('active', 'owed'))  # I1 independently of a terminal.
++        historical_cards = []
++        for base, leg in cases:
++            with self.subTest(base=base, leg=leg):
++                card = self._card(self.admin, base=base, protect='protect_complete')
++                historical_cards.append(card)
++                self._aud(self.admin, card, 'unserved' if leg == 'owed' else 'served')
++                if leg == 'flight':
++                    self._notice(self.admin, card)
++                before = self._history([card])
++                # Audit must cover all rows, not only the selected campus.
++                self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (rows.T2,))
++                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
++                    self.admin.execute(MIGRATION.read_text(), prepare=False)
++                self.admin.execute('ROLLBACK')
++                error = caught.exception
++                self.assertEqual(error.diag.constraint_name, rows.HOLD)
++                self.assertEqual(error.diag.message_primary, 'stored card holds are inconsistent')
++                self.assertEqual(self._history([card]), before)
++                self.assertIsNone(self.admin.execute(
++                    "SELECT to_regprocedure('spine.validate_card_holds(uuid,uuid)')").fetchone()[0])
++                self.assertEqual(self.admin.execute(
++                    "SELECT count(*) FROM spine.schema_migrations WHERE version='0126'"
++                ).fetchone()[0], 0)
++                print('STORE_UPGRADE', json.dumps({'base': base, 'leg': leg,
++                      'sqlstate': error.sqlstate, 'constraint': error.diag.constraint_name,
++                      'unchanged': True, 'installed': False}), flush=True)
++                # Fixture-only transition AFTER the unchanged-history audit:
++                # keep every immutable approval, restore an ordinary live card
++                # so the NEXT case is the only contradiction being measured.
++                # This is never executed by the candidate migration.
++                self.admin.execute("UPDATE spine.cards SET base='active',"
++                                   "resolve='owner_assigned',protect='guiding' WHERE card_id=%s",
++                                   (card,))
++                self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (rows.T1,))
++
++        active = self._card(self.admin)
++        self._aud(self.admin, active)
++        self._notice(self.admin, active)
++        terminal = self._card(self.admin, base='resolved')
++        self._aud(self.admin, terminal, 'served')
++        other = self._card(self.admin, base='closed_not_campus', tenant=rows.T2)
++        before = self._history([*historical_cards, active, terminal, other])
++        self._install_behind_old_writer(active)
++        self.assertEqual(self._history([*historical_cards, active, terminal, other]), before)
++        self.assertEqual(self.admin.execute(
++            "SELECT count(*) FROM spine.schema_migrations WHERE version='0126'"
++        ).fetchone()[0], 1)
++        print('STORE_UPGRADE', json.dumps({'valid_multi_tenant': True, 'unchanged': True,
++                                         'installed': True}), flush=True)
++
++        triggers = self.admin.execute("SELECT c.relname,t.tgname,t.tgenabled,"
++            "t.tgdeferrable,t.tginitdeferred,pg_get_triggerdef(t.oid) FROM pg_trigger t "
++            "JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
++            "WHERE n.nspname='spine' AND c.relname IN ('cards','audiences','notices') "
++            "AND NOT t.tgisinternal ORDER BY c.relname,t.tgname").fetchall()
++        functions = self.admin.execute("SELECT proname,provolatile,prosecdef,proconfig "
++            "FROM pg_proc JOIN pg_namespace ON pg_namespace.oid=pronamespace "
++            "WHERE nspname='spine' AND proname IN ('assert_card_hold_context',"
++            "'validate_card_holds','card_holds_at_constraint','child_card_holds') "
++            "ORDER BY proname").fetchall()
++        keys = self.admin.execute("SELECT conname,convalidated,condeferrable,"
++            "pg_get_constraintdef(oid) FROM pg_constraint WHERE conname IN "
++            "('audiences_tenant_card_fkey','notices_tenant_card_fkey',"
++            "'notices_tenant_id_card_id_audience_idx_fkey') ORDER BY conname").fetchall()
++        privileges = self.admin.execute("SELECT rolsuper,rolbypassrls,"
++            "has_table_privilege('spine_app','spine.cards','DELETE'),"
++            "has_table_privilege('spine_app','spine.audiences','DELETE'),"
++            "has_table_privilege('spine_app','spine.notices','DELETE') "
++            "FROM pg_roles WHERE rolname='spine_app'").fetchone()
++        print('STORE_CATALOGUE', json.dumps({'triggers': triggers, 'functions': functions,
++                                           'existing_keys': keys, 'app_privileges': privileges}), flush=True)
++        self.assertEqual(len(functions), 4)
++        self.assertTrue(all(f[1:3] == ('v', False) for f in functions))
++        self.assertEqual(privileges, (False, False, False, False, False))
++        holds = [t for t in triggers if t[1] == 'card_hold_consistency']
++        touches = [t for t in triggers if t[1] == 'zz_card_hold_serialize']
++        self.assertEqual(len(holds), 3)
++        self.assertTrue(all(t[2:5] == ('A', True, True) for t in holds))
++        self.assertEqual(len(touches), 2)
++        self.assertTrue(all(t[2:5] == ('A', False, False) for t in touches))
++        self.assertEqual(len(keys), 3)
++        self.assertTrue(all(k[1:3] == (True, False) for k in keys))
++        # Measured actual interactions: the only user card trigger is our
++        # deferred check; the notice's prior immutable-content trigger remains.
++        self.assertEqual([t[1] for t in triggers if t[0] == 'cards'], ['card_hold_consistency'])
++        self.assertTrue(any('sealed' in t[1] for t in triggers if t[0] == 'notices'))
+diff --git a/packages/spine/tests/test_store_terminal_holds.py b/packages/spine/tests/test_store_terminal_holds.py
+new file mode 100644
+index 00000000..810910fa
+--- /dev/null
++++ b/packages/spine/tests/test_store_terminal_holds.py
+@@ -0,0 +1,566 @@
++"""Direct stored-tuple consistency: real SQL, independent of Python guards.
++
++Every refusing witness names the new constraint and records the original
++outcome and committed rows before asserting. Existing FK protections are
++separate positive controls. Fixture rows are fictional, with scalar checks,
++approval FKs and expiry satisfied; this does not claim human approval provenance.
++"""
++import json
++import unittest
++import uuid
++
++import psycopg
++
++from packages.spine.tests import db_util
++
++T1 = db_util.TENANT
++T2 = "00000000-0000-4000-8000-000000000002"
++TERMINALS = ("resolved", "closed_unverified", "closed_not_campus", "merged")
++FLIGHT = ("approved", "dispatching", "notice_active")
++HOLD = "card_hold_consistency"
++CONTEXT = "card_hold_context"
++
++
++class StoredTerminalHolds(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
++        cls.addClassCleanup(cls.admin.close)
++        cls.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        cls.admin.execute("INSERT INTO spine.tenants "
++                          "(tenant_id,slug,display_name,synthetic) VALUES "
++                          "(%s,'cedar-store-fixture','Cedar Fixture University',true) "
++                          "ON CONFLICT DO NOTHING", (T2,))
++
++    def _conn(self, role="postgres", tenant=T1):
++        c = psycopg.connect(db_util.DSN, autocommit=True)
++        self.addCleanup(c.close)
++        c.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
++        c.execute("SET statement_timeout='12s'")
++        if role == "spine_app":
++            c.execute("SET ROLE spine_app")
++        self.assertEqual(c.execute("SELECT current_user").fetchone()[0], role)
++        return c
++
++    @staticmethod
++    def _axes(base, protect="guiding", overlay="none"):
++        resolve = ("verified_resolved" if base in ("resolved", "resolved_pending_proof")
++                   else "closed_unverified" if base == "closed_unverified"
++                   else "owner_assigned")
++        if base in ("resolved", "resolved_pending_proof"):
++            protect = "protect_complete"
++        prior = "resolved" if base == "reopened_for_correction" else None
++        return base, resolve, protect, overlay, prior
++
++    def _card(self, c, base="active", protect="guiding", overlay="none", tenant=T1, card=None):
++        card = card or str(uuid.uuid4())
++        c.execute("INSERT INTO spine.cards "
++                  "(card_id,tenant_id,base,resolve,protect,overlay,prior_terminal) "
++                  "VALUES (%s,%s,%s,%s,%s,%s,%s)",
++                  (card, tenant, *self._axes(base, protect, overlay)))
++        return card
++
++    def _end(self, c, card, base, protect="guiding"):
++        c.execute("UPDATE spine.cards SET base=%s,resolve=%s,protect=%s,"
++                  "overlay=%s,prior_terminal=%s WHERE tenant_id=%s AND card_id=%s",
++                  (*self._axes(base, protect), T1, card))
++
++    @staticmethod
++    def _aud(c, card, status="unserved", idx=0, tenant=T1):
++        c.execute("INSERT INTO spine.audiences (tenant_id,card_id,audience_idx,"
++                  "status,discharge_reason,discharged_by) VALUES (%s,%s,%s,%s,%s,%s)",
++                  (tenant, card, idx, status,
++                   "fictional waived obligation" if status == "discharged" else None,
++                   "fixture-operator" if status == "discharged" else None))
++
++    @staticmethod
++    def _notice(c, card, state="approved", idx=0, correction=False):
++        approval = str(uuid.uuid4())
++        notice = str(uuid.uuid4())
++        c.execute("INSERT INTO spine.approvals (approval_id,tenant_id,card_id,"
++                  "approver_ref,reason,rendering_hash,artifact) VALUES "
++                  "(%s,%s,%s,'fixture-operator','fictional store witness',%s,%s::jsonb)",
++                  (approval, T1, card, bytes(32), '{"fixture":"stored tuple"}'))
++        c.execute("INSERT INTO spine.notices (notice_id,tenant_id,card_id,audience_idx,"
++                  "state,owner_ref,approval_id,expiry,harm_correction) VALUES "
++                  "(%s,%s,%s,%s,%s,'fixture-operator',%s,now()+interval '1 day',%s)",
++                  (notice, T1, card, idx, state,
++                   approval if state in FLIGHT else None, correction))
++        return notice, approval
++
++    def _readback(self, cards):
++        result = {}
++        for card in cards:
++            row = self.admin.execute("SELECT tenant_id::text,base,resolve,protect,overlay "
++                                     "FROM spine.cards WHERE card_id=%s", (card,)).fetchone()
++            aud = self.admin.execute("SELECT audience_idx,status FROM spine.audiences "
++                                     "WHERE card_id=%s ORDER BY audience_idx", (card,)).fetchall()
++            notices = self.admin.execute("SELECT notice_id::text,state,approval_id::text "
++                                         "FROM spine.notices WHERE card_id=%s ORDER BY notice_id",
++                                         (card,)).fetchall()
++            approvals = self.admin.execute("SELECT count(*) FROM spine.approvals WHERE card_id=%s",
++                                           (card,)).fetchone()[0]
++            seals = self.admin.execute("SELECT literal,count(*) FROM spine.event_staging "
++                                      "WHERE card_id=%s GROUP BY literal ORDER BY literal", (card,)).fetchall()
++            result[card] = dict(card=row, audiences=aud, notices=notices,
++                                approvals=approvals, seals=seals)
++        return result
++
++    def _attempt(self, c, label, operation, cards, expected=HOLD):
++        error = None
++        try:
++            with c.transaction():
++                operation()
++        except Exception as exc:
++            error = exc
++        diag = getattr(error, "diag", None)
++        observed = dict(case=label, committed=error is None,
++                        error=type(error).__name__ if error else None,
++                        sqlstate=getattr(error, "sqlstate", None),
++                        constraint=getattr(diag, "constraint_name", None),
++                        message=str(error) if error else None,
++                        durable=self._readback(cards))
++        print("STORE_WITNESS " + json.dumps(observed, default=str), flush=True)
++        if expected is None:
++            self.assertIsNone(error, observed)
++        else:
++            self.assertIsInstance(error, psycopg.IntegrityError, observed)
++            self.assertEqual(diag.constraint_name, expected, observed)
++            if expected in (HOLD, CONTEXT):
++                self.assertEqual(error.sqlstate, "23514", observed)
++        return observed
++
++    def test_each_terminal_refuses_each_independent_hold_on_card_update(self):
++        c = self._conn()
++        for base in TERMINALS:
++            for leg in ("owed", *FLIGHT):
++                with self.subTest(base=base, leg=leg):
++                    card = self._card(c)
++                    self._aud(c, card, "unserved" if leg == "owed" else "served")
++                    # More than one slot: ending one obligation is not all.
++                    self._aud(c, card, "served", idx=1)
++                    if leg != "owed":
++                        self._notice(c, card, leg)
++                    self._attempt(c, "parent_update_" + base + "_" + leg,
++                                  lambda: self._end(c, card, base), [card])
++
++    def test_terminal_first_inserts_refuse_the_final_owed_or_live_tuple(self):
++        c = self._conn()
++        for base in TERMINALS:
++            for leg in ("owed", "approved"):
++                with self.subTest(base=base, leg=leg):
++                    card = str(uuid.uuid4())
++                    def insert():
++                        self._card(c, base=base, card=card)
++                        self._aud(c, card, "unserved" if leg == "owed" else "served")
++                        if leg != "owed":
++                            self._notice(c, card)
++                    self._attempt(c, "terminal_insert_" + base + "_" + leg, insert, [card])
++                    self.assertIsNone(self._readback([card])[card]["card"])
++
++    def test_reverse_audience_creation_and_frozen_status_reset(self):
++        c = self._conn("spine_app")
++        for base in TERMINALS:
++            for prior in (None, "served", "discharged"):
++                with self.subTest(base=base, prior=prior):
++                    card = self._card(c, base)
++                    if prior:
++                        self._aud(c, card, prior)
++                    def owe():
++                        if prior:
++                            c.execute("UPDATE spine.audiences SET status='unserved' "
++                                      "WHERE tenant_id=%s AND card_id=%s", (T1, card))
++                        else:
++                            self._aud(c, card)
++                    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
++
++    def test_reverse_notice_insertion_and_entry_into_each_flight_state(self):
++        c = self._conn("spine_app")
++        for base in TERMINALS:
++            for state in FLIGHT:
++                for insert in (False, True):
++                    with self.subTest(base=base, state=state, insert=insert):
++                        card = self._card(c, base)
++                        self._aud(c, card, "served")
++                        if not insert:
++                            notice, approval = self._notice(c, card, "draft")
++                        def fly():
++                            if insert:
++                                self._notice(c, card, state)
++                            else:
++                                c.execute("UPDATE spine.notices SET state=%s,approval_id=%s "
++                                          "WHERE tenant_id=%s AND notice_id=%s",
++                                          (state, approval, T1, notice))
++                        self._attempt(c, "reverse_notice_" + base + "_" + state + "_" + str(insert),
++                                      fly, [card])
++
++    def test_protect_complete_cannot_owe_even_outside_terminals(self):
++        c = self._conn()
++        for base in ("active", "triaged", "reopened_for_correction"):
++            with self.subTest(base=base):
++                card = self._card(c, base)
++                self._aud(c, card)
++                self._attempt(c, "I1_parent_" + base,
++                              lambda: c.execute("UPDATE spine.cards SET protect='protect_complete' "
++                                                "WHERE card_id=%s", (card,)), [card])
++                clean = self._card(c, base, "protect_complete")
++                self._attempt(c, "I1_child_" + base, lambda: self._aud(c, clean), [clean])
++
++    def test_pending_proof_rejects_both_holds_but_preserves_overlay(self):
++        c = self._conn()
++        for leg in ("owed", "notice_active"):
++            with self.subTest(leg=leg):
++                card = self._card(c, "resolved_pending_proof", overlay="engaged")
++                if leg != "owed":
++                    self._aud(c, card, "served")
++                self._attempt(c, "pending_proof_" + leg,
++                              lambda: self._aud(c, card) if leg == "owed" else self._notice(c, card, leg),
++                              [card])
++        card = str(uuid.uuid4())
++        self._attempt(c, "pending_proof_overlay_allowed",
++                      lambda: self._card(c, "resolved_pending_proof", overlay="engaged", card=card),
++                      [card], expected=None)
++
++    def test_valid_pretrack_completed_draft_and_reopened_correction_controls(self):
++        c = self._conn("spine_app")
++        for base, protect, status, state in (
++                ("triaged", "none", "unserved", "draft"),
++                ("active", "guiding", "unserved", "approved"),
++                ("active", "protect_complete", "served", "draft"),
++                # Full I6 is explicitly outside this bounded store predicate.
++                ("active", "protect_complete", "served", "approved"),
++                ("reopened_for_correction", "protect_complete", "served", "notice_active"),
++                ("reopened_for_correction", "protect_complete", "discharged", "approved")):
++            with self.subTest(base=base, protect=protect, status=status, state=state):
++                card = str(uuid.uuid4())
++                def lawful():
++                    self._card(c, base, protect, card=card)
++                    self._aud(c, card, status)
++                    self._notice(c, card, state, correction=base == "reopened_for_correction")
++                self._attempt(c, "lawful_" + base + "_" + protect + "_" + status + "_" + state,
++                              lawful, [card], expected=None)
++
++    def test_reparented_owed_audience_and_live_notice_validate_new_parent(self):
++        c = self._conn()
++        for table in ("audiences", "notices"):
++            with self.subTest(table=table):
++                old, new = self._card(c), self._card(c, "closed_not_campus")
++                self._aud(c, old, "unserved" if table == "audiences" else "served")
++                if table == "notices":
++                    self._aud(c, new, "served")
++                    self._notice(c, old)
++                self._attempt(c, "reparent_" + table,
++                              lambda: c.execute("UPDATE spine." + table + " SET card_id=%s "
++                                                "WHERE tenant_id=%s AND card_id=%s", (new, T1, old)),
++                              [old, new])
++
++    def test_existing_composite_fk_already_refuses_parent_tenant_split(self):
++        c = self._conn()
++        card = self._card(c)
++        self._aud(c, card)
++        self._attempt(c, "existing_parent_tenant_fk",
++                      lambda: c.execute("UPDATE spine.cards SET tenant_id=%s WHERE card_id=%s", (T2, card)),
++                      [card], expected="audiences_tenant_card_fkey")
++
++    def test_complete_owner_removal_and_empty_parent_tenant_move_are_not_blanket_forbidden(self):
++        c = self._conn()
++        card = self._card(c)
++        self._aud(c, card)
++        def remove():
++            c.execute("DELETE FROM spine.audiences WHERE card_id=%s", (card,))
++            c.execute("DELETE FROM spine.cards WHERE card_id=%s", (card,))
++        self._attempt(c, "owner_removes_debt_and_parent", remove, [card], expected=None)
++        card = self._card(c)
++        def move():
++            c.execute("SELECT set_config('app.tenant_id',%s,true)", (T2,))
++            c.execute("UPDATE spine.cards SET tenant_id=%s WHERE card_id=%s", (T2, card))
++        self._attempt(c, "empty_parent_moves_tenant", move, [card], expected=None)
++
++    def test_final_lawful_multi_statement_states_in_both_orders(self):
++        c = self._conn()
++        for parent_first in (False, True):
++            for leg in ("owed", "flight"):
++                with self.subTest(parent_first=parent_first, leg=leg):
++                    card = self._card(c)
++                    self._aud(c, card, "unserved" if leg == "owed" else "served")
++                    if leg == "flight":
++                        notice, _ = self._notice(c, card)
++                    def finish():
++                        def parent():
++                            self._end(c, card, "closed_not_campus", "protect_complete")
++                        def child():
++                            if leg == "owed":
++                                c.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s", (card,))
++                            else:
++                                c.execute("UPDATE spine.notices SET state='notice_resolved' WHERE notice_id=%s", (notice,))
++                        (parent if parent_first else child)()
++                        (child if parent_first else parent)()
++                        c.execute("SET CONSTRAINTS ALL IMMEDIATE")
++                    self._attempt(c, "lawful_final_" + leg + "_" + str(parent_first),
++                                  finish, [card], expected=None)
++
++    def test_immediate_mode_checks_child_after_its_real_write(self):
++        c = self._conn()
++        card = self._card(c, "closed_not_campus")
++        def immediate():
++            c.execute("SET CONSTRAINTS ALL IMMEDIATE")
++            self._aud(c, card)
++        self._attempt(c, "immediate_child_insert", immediate, [card])
++        self.assertEqual(self._readback([card])[card]["audiences"], [])
++
++    def test_nested_savepoint_can_finish_but_outer_commit_refuses_atomically(self):
++        c = self._conn()
++        card = self._card(c)
++        self._aud(c, card)
++        before = self._readback([card])
++        reached = []
++        def stage():
++            with c.transaction():
++                c.execute("UPDATE spine.cards SET protect='protect_complete' WHERE card_id=%s", (card,))
++                self._notice(c, card, "draft")
++                c.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
++                          "VALUES (%s,%s,'notice.drafted',%s::jsonb)",
++                          (T1, card, '{"fixture":"deferred rollback","_actor":{"type":"system_job","ref":"store-fixture"}}'))
++            reached.append("savepoint_returned")
++        self._attempt(c, "outer_commit_after_savepoint", stage, [card])
++        self.assertEqual(reached, ["savepoint_returned"])
++        self.assertEqual(self._readback([card]), before)
++
++    def test_deferred_fire_rechecks_current_tenant_for_owner_and_app(self):
++        for role in ("postgres", "spine_app"):
++            for changed in ("", "not-a-tenant", T2):
++                with self.subTest(role=role, changed=changed):
++                    c = self._conn(role)
++                    card = str(uuid.uuid4())
++                    def lose_context():
++                        self._card(c, card=card)
++                        c.execute("SELECT set_config('app.tenant_id',%s,true)", (changed,))
++                    self._attempt(c, "deferred_context_" + role + "_" + changed,
++                                  lose_context, [card], expected=CONTEXT)
++                    self.assertIsNone(self._readback([card])[card]["card"])
++
++
++    def _thread(self, operation):
++        import threading
++        outcome = {}
++        def run():
++            try:
++                outcome["value"] = operation()
++            except Exception as exc:
++                outcome["error"] = exc
++            finally:
++                outcome["done"] = True
++        thread = threading.Thread(target=run)
++        thread.start()
++        self.addCleanup(thread.join, 15)
++        return thread, outcome
++
++    def _blocked_or_finished(self, waiter, first, outcome):
++        import threading
++        import time
++        deadline, pace = time.monotonic() + 8, threading.Event()
++        while time.monotonic() < deadline:
++            if outcome.get("done"):
++                return "finished"
++            pids = self.admin.execute("SELECT pg_blocking_pids(%s)",
++                                      (waiter.info.backend_pid,)).fetchone()[0]
++            if first.info.backend_pid in pids:
++                return "blocked_by_first"
++            pace.wait(.01)
++        self.fail("neither a completed transaction nor its actual blocking PID was observed")
++
++    def _race_operations(self, c, card, kind, notice=None, approval=None):
++        def parent():
++            if kind == "complete":
++                c.execute("UPDATE spine.cards SET protect='protect_complete' WHERE card_id=%s", (card,))
++            else:
++                self._end(c, card, "closed_not_campus")
++        def child():
++            if kind == "flight":
++                c.execute("UPDATE spine.notices SET state='approved',approval_id=%s "
++                          "WHERE notice_id=%s", (approval, notice))
++            else:
++                self._aud(c, card)
++        return parent, child
++
++    def _race_record(self, label, card, outcomes, progress):
++        observed = {key: dict(error=type(out["error"]).__name__,
++                             sqlstate=getattr(out["error"], "sqlstate", None),
++                             constraint=getattr(getattr(out["error"], "diag", None), "constraint_name", None),
++                             message=str(out["error"])) if "error" in out else out
++                    for key, out in outcomes.items()}
++        got = self._readback([card])[card]
++        print("STORE_RACE " + json.dumps(dict(case=label, outcomes=observed,
++              progress=progress, durable=got), default=str), flush=True)
++        return got
++
++    def _assert_consistent(self, got):
++        _, base, _, protect, _ = got["card"]
++        owed = any(status == "unserved" for _, status in got["audiences"])
++        flight = any(state in FLIGHT for _, state, _ in got["notices"])
++        self.assertFalse(protect == "protect_complete" and owed, got)
++        self.assertFalse(base in TERMINALS and (owed or flight), got)
++        self.assertFalse(base == "resolved_pending_proof" and flight, got)
++
++    def test_real_RC_transactions_serialize_both_acquisition_orders(self):
++        import threading
++        for kind in ("owed", "flight", "complete"):
++            for parent_first in (True, False):
++                with self.subTest(kind=kind, parent_first=parent_first):
++                    setup = self._conn()
++                    card = self._card(setup)
++                    notice = approval = None
++                    if kind == "flight":
++                        self._aud(setup, card, "served")
++                        notice, approval = self._notice(setup, card, "draft")
++                    first, second = self._conn(), self._conn()
++                    p1, c1 = self._race_operations(first, card, kind, notice, approval)
++                    p2, c2 = self._race_operations(second, card, kind, notice, approval)
++                    ready, release = threading.Event(), threading.Event()
++                    # Registered after joins below so teardown releases before joining.
++                    def hold_first():
++                        with first.transaction():
++                            (p1 if parent_first else c1)()
++                            ready.set()
++                            if not release.wait(10):
++                                raise AssertionError("first writer release timed out")
++                    def finish_second():
++                        with second.transaction():
++                            (c2 if parent_first else p2)()
++                    a, oa = self._thread(hold_first)
++                    self.addCleanup(release.set)
++                    self.assertTrue(ready.wait(8))
++                    b, ob = self._thread(finish_second)
++                    self.addCleanup(release.set)
++                    progress = self._blocked_or_finished(second, first, ob)
++                    release.set()
++                    a.join(15); b.join(15)
++                    self.assertFalse(a.is_alive() or b.is_alive())
++                    got = self._race_record("RC_" + kind + "_" + str(parent_first), card,
++                                            {"first": oa, "second": ob}, progress)
++                    self.assertNotIn("error", oa)
++                    self.assertIsInstance(ob.get("error"), psycopg.IntegrityError)
++                    self.assertEqual(ob["error"].diag.constraint_name, HOLD)
++                    self.assertEqual(progress, "blocked_by_first")
++                    self._assert_consistent(got)
++
++    def test_real_old_repeatable_read_snapshot_requires_parent_version_conflict(self):
++        for kind in ("owed", "flight", "complete"):
++            with self.subTest(kind=kind):
++                setup = self._conn()
++                card = self._card(setup)
++                notice = approval = None
++                if kind == "flight":
++                    self._aud(setup, card, "served")
++                    notice, approval = self._notice(setup, card, "draft")
++                older, fresh = self._conn(), self._conn()
++                parent, _ = self._race_operations(older, card, kind, notice, approval)
++                _, child = self._race_operations(fresh, card, kind, notice, approval)
++                error = None
++                try:
++                    with older.transaction():
++                        older.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
++                        older.execute("SELECT protect FROM spine.cards WHERE card_id=%s", (card,)).fetchone()
++                        older.execute("SELECT count(*) FROM spine.audiences WHERE card_id=%s", (card,)).fetchone()
++                        with fresh.transaction():
++                            child()
++                        parent()
++                except Exception as exc:
++                    error = exc
++                got = self._race_record("RR_old_snapshot_" + kind, card,
++                                        {"older": {"error": error} if error else {"committed": True},
++                                         "fresh": {"committed": True}}, "older_snapshot_then_fresh_commit")
++                self.assertIsInstance(error, psycopg.errors.SerializationFailure)
++                self.assertEqual(error.sqlstate, "40001")
++                self._assert_consistent(got)
++
++    def test_serializable_old_snapshot_safely_aborts_without_blind_retry(self):
++        setup = self._conn()
++        card = self._card(setup)
++        older, fresh = self._conn(), self._conn()
++        error = None
++        try:
++            with older.transaction():
++                older.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
++                older.execute("SELECT protect FROM spine.cards WHERE card_id=%s", (card,)).fetchone()
++                older.execute("SELECT count(*) FROM spine.audiences WHERE card_id=%s", (card,)).fetchone()
++                with fresh.transaction():
++                    fresh.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
++                    self._aud(fresh, card)
++                self._end(older, card, "closed_not_campus")
++        except Exception as exc:
++            error = exc
++        got = self._race_record("serializable_old_snapshot", card,
++                                {"older": {"error": error} if error else {"committed": True},
++                                 "fresh": {"committed": True}}, "older_snapshot_then_fresh_commit")
++        self.assertIsInstance(error, psycopg.errors.SerializationFailure)
++        self.assertEqual(error.sqlstate, "40001")
++        self._assert_consistent(got)
++
++    def test_parent_touch_changes_the_tuple_only_and_preserves_notice_content_seal(self):
++        c = self._conn('spine_app')
++        card = self._card(c)
++        def parent():
++            return c.execute('SELECT ctid::text,xmin::text,to_jsonb(c) FROM spine.cards c '
++                             'WHERE tenant_id=%s AND card_id=%s', (T1, card)).fetchone()
++        initial = parent()
++        self._aud(c, card)
++        after_audience = parent()
++        self.assertNotEqual(initial[:2], after_audience[:2])
++        self.assertEqual(initial[2], after_audience[2])
++        notice, approval = self._notice(c, card)
++        after_notice = parent()
++        self.assertNotEqual(after_audience[:2], after_notice[:2])
++        self.assertEqual(initial[2], after_notice[2])
++        signed = c.execute('SELECT rendering_hash,artifact FROM spine.approvals '
++                           'WHERE approval_id=%s', (approval,)).fetchone()
++        c.execute("UPDATE spine.notices SET state='dispatching' WHERE notice_id=%s", (notice,))
++        self.assertEqual(parent(), after_notice, 'live-to-live needlessly touched the parent')
++        # Existing BEFORE content seal must still refuse the original edit;
++        # the new serializer must not hide or relax it.
++        with self.assertRaises(psycopg.errors.RaiseException) as caught:
++            c.execute("UPDATE spine.notices SET instruction='Different fictional words' "
++                      'WHERE notice_id=%s', (notice,))
++        self.assertNotEqual(caught.exception.diag.constraint_name, HOLD)
++        self.assertIn('change to CONTENT', str(caught.exception))
++        self.assertEqual(caught.exception.sqlstate, 'P0001')
++        self.assertEqual(parent(), after_notice)
++        self.assertEqual(c.execute('SELECT rendering_hash,artifact FROM spine.approvals '
++                                  'WHERE approval_id=%s', (approval,)).fetchone(), signed)
++        self.assertEqual(c.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',
++                                   (card,)).fetchone()[0], 0)
++        print('STORE_TOUCH', json.dumps({'card_axes_identical': True,
++              'real_tuple_versions': [initial[:2], after_audience[:2], after_notice[:2]],
++              'live_to_live_untouched': True, 'signed_artifact_identical': True,
++              'content_refusal': caught.exception.diag.constraint_name,
++              'content_sqlstate': caught.exception.sqlstate}), flush=True)
++
++    def test_old_repeatable_read_child_cannot_miss_a_new_parent_terminal(self):
++        for leg in ('owed', 'flight'):
++            with self.subTest(leg=leg):
++                fresh, older = self._conn(), self._conn('spine_app')
++                card = self._card(fresh)
++                if leg == 'flight':
++                    self._aud(fresh, card, 'served')
++                error = None
++                try:
++                    with older.transaction():
++                        older.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                        older.execute('SELECT base FROM spine.cards WHERE card_id=%s', (card,)).fetchone()
++                        self._end(fresh, card, 'closed_not_campus')
++                        if leg == 'owed':
++                            self._aud(older, card)
++                        else:
++                            self._notice(older, card)
++                except psycopg.Error as exc:
++                    error = exc
++                got = self._race_record('old_rr_child_' + leg, card,
++                    {'older': {'error': error} if error else {'committed': True},
++                     'fresh': {'committed': True}}, 'older_snapshot_then_parent_commit')
++                self.assertIsInstance(error, psycopg.errors.SerializationFailure)
++                self._assert_consistent(got)
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/packages/spine/tests/test_terminal_organ.py b/packages/spine/tests/test_terminal_organ.py
+index a9ebddd3..1908a814 100644
+--- a/packages/spine/tests/test_terminal_organ.py
++++ b/packages/spine/tests/test_terminal_organ.py
+@@ -433,12 +433,12 @@ class TheTerminalHolds(unittest.TestCase):
+             cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, "
+                         "card_id, kind) VALUES (%s,%s,'notice_draft')",
+                         (tenant, tasked))
+-        live = self._card(conn, tenant, "resolved_pending_proof")
+-        self._notice(conn, tenant, live, "notice_active")
+-        unserved = self._card(conn, tenant, "resolved_pending_proof")
+-        with conn.cursor() as cur:
+-            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+-                        "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
++        # PR-42: pending-proof plus owed/live children cannot commit. The
++        # full beat still runs on valid rows (these two held by the permitted
++        # pending-proof overlay); below, the real terminal organ reads each
++        # child clause without that overlay in a rollback-only transaction.
++        live = self._card(conn, tenant, "resolved_pending_proof", overlay="engaged")
++        unserved = self._card(conn, tenant, "resolved_pending_proof", overlay="engaged")
+         engaged = self._card(conn, tenant, "resolved_pending_proof",
+                              overlay="engaged")
+         control = self._card(conn, tenant)
+@@ -463,6 +463,27 @@ class TheTerminalHolds(unittest.TestCase):
+              unserved: "resolved_pending_proof",
+              engaged: "resolved_pending_proof", control: "resolved"})
+ 
++        with conn.transaction(force_rollback=True):
++            conn.execute("UPDATE spine.cards SET overlay='none' WHERE "
++                         "tenant_id=%s AND card_id IN (%s,%s)", (tenant, live, unserved))
++            self._notice(conn, tenant, live, "notice_active")
++            with conn.cursor() as cur:
++                cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
++                            "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
++            guarded = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
++                                       trusted_ca_pem=self.ca)
++            self.assertEqual(guarded["resolved"], 0)
++            self.assertEqual(
++                {h["card_id"]: (h["layer"], h["detail"])
++                 for h in guarded["held"] if h["card_id"] in (live, unserved)},
++                {live: ("guard", "seal_proof"), unserved: ("guard", "seal_proof")})
++            self.assertEqual(conn.execute(
++                "SELECT overlay FROM spine.cards WHERE card_id IN (%s,%s)",
++                (live, unserved)).fetchall(), [("none",), ("none",)])
++        self.assertEqual(conn.execute(
++            "SELECT count(*) FROM spine.audiences WHERE card_id IN (%s,%s)",
++            (live, unserved)).fetchone()[0], 0, "temporary contradictions escaped rollback")
++
+     def test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it(
+             self):
+         tenant = "00000000-0000-4000-8000-0000000000e2"

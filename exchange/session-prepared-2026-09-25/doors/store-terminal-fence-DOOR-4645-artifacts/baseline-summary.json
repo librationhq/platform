@@ -1,0 +1,15 @@
+{
+  "phase": "baseline",
+  "selectors": [
+    "test_each_terminal_refuses_each_independent_hold_on_card_update",
+    "test_reverse_audience_creation_and_frozen_status_reset",
+    "test_real_old_repeatable_read_snapshot_requires_parent_version_conflict"
+  ],
+  "tests": 3,
+  "failures": 31,
+  "errors": 0,
+  "skips": 0,
+  "seconds": 15.95846733401413,
+  "success": false,
+  "source": "4189f0503a713be01b0b48aacf3edc07e03606cc"
+}

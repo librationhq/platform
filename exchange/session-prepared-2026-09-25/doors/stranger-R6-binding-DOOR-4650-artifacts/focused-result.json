@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_stranger",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+  ],
+  "exit": 0,
+  "elapsed_seconds": 29.892810207995353
+}

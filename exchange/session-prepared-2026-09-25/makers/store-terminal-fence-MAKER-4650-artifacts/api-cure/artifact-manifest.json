@@ -1,0 +1,94 @@
+*Landed copy: 18 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/affected-green.log",
+    "bytes": 17068,
+    "sha256": "62c767b8a387593f2b6049a53517fac379cc123ad276f5001e185a40316139eb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/all-five.log",
+    "bytes": 861,
+    "sha256": "fcf55ef7a8ce91ddab6b15c5c2178b4739df40bfc7aa74243c2327ec30f4407b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/audit.py",
+    "bytes": 2625,
+    "sha256": "d7f91d2ab57c405ae505cb64b21a07ddddc354aecc3aa95b964f71600fe8d39f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/checks.json",
+    "bytes": 943,
+    "sha256": "8a78f5be9c45db8398e389128bcfc4b5b9f56c6006be994182e3fc4534a3bd97"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/commit-message.txt",
+    "bytes": 1771,
+    "sha256": "b69d597816fea059e4681b82b7f71a4ac26aea1e15f1662f5155852b2ee0e799"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/cumulative-source.diff",
+    "bytes": 69702,
+    "sha256": "80e58d74e685c9732074319f8c2cee23c8ebb5554ff945b66e4b9473b0c342d7"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/cure-source.diff",
+    "bytes": 6437,
+    "sha256": "a118b55dc3ee0d0c6b0d9b3a4cc8a40b41f156dbe6705f2de5cfc378e8e8124f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/diff-check.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/map-check.log",
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/numstat.txt",
+    "bytes": 87,
+    "sha256": "eef3426f19036a5605355f8ec966bca1b606032f6b606947c60e67f79eccc7d5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/observations.json",
+    "bytes": 3326,
+    "sha256": "f4b00f8503ea6fa3bbf02e867b3942f963bfc3ceda9b5408f5fae04c65f864dd"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/prefix-red.log",
+    "bytes": 4364,
+    "sha256": "9bf3e6d9e7eb7fd8f198185c9545727b1e376396090a34701ed9acdf6810586c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/prefix-tests.txt",
+    "bytes": 3882,
+    "sha256": "093b5ece6bbb03ee1bb6c09bfc5f8640936edcf875563c025d14b0e9664adf0c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/red-test-source.py",
+    "bytes": 8828,
+    "sha256": "20142b8e810b6db992059f05602081cbba4e1712656d02b47189c5d5c466deab"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/report-prefix.md",
+    "bytes": 22481,
+    "sha256": "bcdb4b016863bbbd795ed64c76ae8ac851dc3a49f898727a84e5ebe6690bf83b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/resource-closure.json",
+    "bytes": 1426,
+    "sha256": "a1aaa94886d0ec6818fe0b3f2b5c8cda159fe80d646438045e3b632fef0ddc1e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/source-audit.json",
+    "bytes": 919,
+    "sha256": "cea60e1b4ac41fda8272f23b64db3a6c72787d33c02342ff7d96ed1ba63ed7db"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/vitest.log",
+    "bytes": 51712,
+    "sha256": "ffb61041924e9da39b6fb6dabdfd7860b9c197b0ab06bc7c74eefd898a7b51b4"
+  }
+]

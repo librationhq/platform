@@ -1,0 +1,6 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["python3", "tools/archmap.py", "--check"], "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform", "classification": "static derived-map byte comparison", "env": {"PYTHONDONTWRITEBYTECODE": "1", "SPINE_TEST_WORKER": null, "SPINE_WORKER": null}}
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+
+exit=0

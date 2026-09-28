@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+store: enforce terminal and protection holds across stored rows
+
+PR-42, T2 near stored terminal/person-risk law. Append0126 after125: audit all tenants under write-excluding locks; retain the existing composite keys; serialize relevant audience/notice membership and identity changes through a real parent tuple write; validate the exact final I1/terminal/pending-proof owed-flight predicate with three deferred invoker constraints. No new state, counter, grant, SECURITY DEFINER, full I6 or send framework. Console connection boundaries return value-free409 for the named stored holds and real40001 aborts without retry.
+
+Work manifest: one migration,14-line console refusal boundary, three new direct-store/API/upgrade test modules, two bounded existing fixture-method adaptations, and generated ARCHITECTURE_MAP.md. All125 old migrations are byte-identical. The two temporary contradictory guard fixtures now roll back; all six prior assertion calls and every other old method remain unchanged. Actual catalogue and tuple-version/content-seal controls measure the parent-touch interactions.
+
+Verification account preserves17-method baseline with84 genuine failures/99 observations, the existing23503 and Serializable40001 controls, the three source-declared I1 child cases not reached red, API500 red, expected old-fixture conflicts, and the failed upgrade fixture cleanup before its bounded correction. Final bounded run:323 tests/363.397s OK, including unchanged structural/tenant/readability/route guards. Source-check results plus exact owned resource closure are in scratchpad/makers/store-terminal-fence-MAKER-4650.md and companion raw artifacts. Maker evidence only; independent ordinary and distinct bypass review, instrument records and parent integration remain owed. No admission or real deployment.
+
+Landing-Basis: unattended · PR-42 and ruling100 · bounded stored-hold source under the door; independent reviews pending
+Codex-Session: maker4650 · store-terminal-fence · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

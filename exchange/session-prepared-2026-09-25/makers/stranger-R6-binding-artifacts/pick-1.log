@@ -1,0 +1,4 @@
+[codex/stranger-reviewed-r6-binding 51b61484] test: define stranger replay evidence refusals before implementation
+ Date: Mon Sep 28 09:52:00 2026 +0530
+ 1 file changed, 118 insertions(+)
+ create mode 100644 packages/spine/tests/test_stranger.py

@@ -1,0 +1,43 @@
+{
+  "containers": 2,
+  "volumes": 2,
+  "all_absent": true,
+  "port_free": 10151,
+  "inspections": [
+    {
+      "kind": "container",
+      "name": "spine-intake-test-pg-4650",
+      "exit": 1,
+      "stderr": "error: no such object: spine-intake-test-pg-4650\n",
+      "stdout": "[]\n"
+    },
+    {
+      "kind": "container",
+      "name": "4deb7664b49b7a87a7d8d5d3331d81b17d3919f97d9a89a7e50f2f62ed332136",
+      "exit": 1,
+      "stderr": "error: no such object: 4deb7664b49b7a87a7d8d5d3331d81b17d3919f97d9a89a7e50f2f62ed332136\n",
+      "stdout": "[]\n"
+    },
+    {
+      "kind": "container",
+      "name": "8c3257f4515674d9c5f051bc61e57cdc02a2ff44135aed25ee811278bfffc1ab",
+      "exit": 1,
+      "stderr": "error: no such object: 8c3257f4515674d9c5f051bc61e57cdc02a2ff44135aed25ee811278bfffc1ab\n",
+      "stdout": "[]\n"
+    },
+    {
+      "kind": "volume",
+      "name": "70b755ee9c615962418b0383fca1de1214643bc3e1ba45f5fe0da72f3c233d6e",
+      "exit": 1,
+      "stderr": "Error response from daemon: get 70b755ee9c615962418b0383fca1de1214643bc3e1ba45f5fe0da72f3c233d6e: no such volume\n",
+      "stdout": "[]\n"
+    },
+    {
+      "kind": "volume",
+      "name": "e543fcac5dc38db4e3108e5d362eee23c67bebf35d9b875ea0b44ae9166871b0",
+      "exit": 1,
+      "stderr": "Error response from daemon: get e543fcac5dc38db4e3108e5d362eee23c67bebf35d9b875ea0b44ae9166871b0: no such volume\n",
+      "stdout": "[]\n"
+    }
+  ]
+}

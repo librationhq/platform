@@ -1,0 +1,468 @@
+*Landed copy: 59 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) ... STORE_WITNESS {"case": "parent_update_resolved_owed", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"bd87f6b9-2765-4903-8be9-cff2c14b3aee": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "unserved"], [1, "served"]], "notices": [], "approvals": 0, "seals": []}}}
+
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='owed') ... FAIL
+STORE_WITNESS {"case": "parent_update_resolved_approved", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"930979ef-c88f-48f6-9424-f9de961851ae": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["ea6e9c24-5cfd-47ec-80ab-f4934b0f6fe6", "approved", "a8d9f861-9a92-47e6-92c8-f9f602f6d4c8"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='approved') ... FAIL
+STORE_WITNESS {"case": "parent_update_resolved_dispatching", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"9cd473f9-3315-45b5-819c-b18b35354f18": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["3a98943f-f850-4f7d-a9ab-e4105fa9ca4c", "dispatching", "ba0ffe48-7eea-42cb-a794-60f834eccc48"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='dispatching') ... FAIL
+STORE_WITNESS {"case": "parent_update_resolved_notice_active", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"975cb3a5-cb89-4600-a410-8013d5250d4d": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["239cfd9e-b33a-40c7-96d5-5fa018b87c52", "notice_active", "5bc75970-cd53-4ccf-94dc-3c72333ed1a6"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='notice_active') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_unverified_owed", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"96e5b574-5fb5-4e66-b052-a16904657c85": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "unserved"], [1, "served"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='owed') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_unverified_approved", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"580d0305-e70a-47bc-b46c-f26c1b8dc8f3": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["77e76a61-4695-4b25-aeea-3dfe459239cd", "approved", "7233de3c-e232-4eae-94f3-d18bf3fd20d6"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='approved') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_unverified_dispatching", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"d65aac33-c17c-41a4-b295-27a57f54d374": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["811f9774-ee3b-47cd-87f0-d429c052232a", "dispatching", "f4e5931e-138c-45c6-99e0-7e2e79deb620"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='dispatching') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_unverified_notice_active", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"23b6ac9a-95b5-408c-b83c-ff586386bcde": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["09f8a8b7-383c-41de-bdcb-16021d7ac591", "notice_active", "9e1ee06b-ce75-4046-893f-d7281c379518"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='notice_active') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_not_campus_owed", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"bfb3d31d-bf23-44ee-92db-767dbcc419a2": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"], [1, "served"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='owed') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_not_campus_approved", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"85acae07-ae5b-4d21-ad99-9eb16e8558a0": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["5b445421-a0a4-4d3c-acf4-bf2d11183d9a", "approved", "8d2ff372-fa5c-446b-9ed1-ded6cc776284"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='approved') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_not_campus_dispatching", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"9ae00802-9a2c-4f43-8b82-73a51411d41d": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["3446bf16-788f-48fc-9408-ab3b5a80d2d2", "dispatching", "244699d8-d934-4bf8-8d8f-fc15774f4eb8"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='dispatching') ... FAIL
+STORE_WITNESS {"case": "parent_update_closed_not_campus_notice_active", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"f6099a37-f6a5-4b10-a118-cbfe712b145a": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["e24abf3c-60f2-4456-bf4e-46592b84e962", "notice_active", "85657982-e4e1-4de9-8839-5de9203f7dfe"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='notice_active') ... FAIL
+STORE_WITNESS {"case": "parent_update_merged_owed", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"660847b6-3e1d-4498-a817-509af578b93f": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"], [1, "served"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='owed') ... FAIL
+STORE_WITNESS {"case": "parent_update_merged_approved", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"a3968e2c-97a0-4fe4-8ae1-12c09f8bcf35": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["6108033a-8d63-46b3-9c91-9745a753da51", "approved", "5a4bc5c2-0ad1-4ac7-b6d8-e11d540a1f29"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='approved') ... FAIL
+STORE_WITNESS {"case": "parent_update_merged_dispatching", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"fa6ae74e-0020-4b7a-a148-c729b023cce1": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["87b0965c-fd33-4852-96a7-37fd34260aa0", "dispatching", "f35124a0-fe84-4d0a-9601-8c0fbc624b1c"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='dispatching') ... FAIL
+STORE_WITNESS {"case": "parent_update_merged_notice_active", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"be7ca1be-ac3c-425a-a13f-6e1f824d9087": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"], [1, "served"]], "notices": [["9d1d72ac-c87a-47d7-940d-dc2a2f3cd511", "notice_active", "3ebd35c0-1c22-4e27-bc41-d4f7fd54fca8"]], "approvals": 1, "seals": []}}}
+  test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='notice_active') ... FAIL
+test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) ... STORE_WITNESS {"case": "reverse_audience_resolved_None", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"19a8c436-2420-432d-bc71-25ccd568cce4": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='resolved', prior=None) ... FAIL
+STORE_WITNESS {"case": "reverse_audience_resolved_served", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"118a8070-dfd8-4579-8cfb-d9e0b083384c": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='resolved', prior='served') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_resolved_discharged", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"d47f5692-1ab6-4673-b23b-852f3a00c2da": {"card": ["00000000-0000-4000-8000-000000000001", "resolved", "verified_resolved", "protect_complete", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='resolved', prior='discharged') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_closed_unverified_None", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"717d24fd-fad8-4b7d-b4f4-822049cb719f": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_unverified', prior=None) ... FAIL
+STORE_WITNESS {"case": "reverse_audience_closed_unverified_served", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"8c20cc3a-9bf5-4d68-9028-12dd9ae5bb79": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_unverified', prior='served') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_closed_unverified_discharged", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"0b71792e-2d70-4b0f-ba2d-5d898fcfd272": {"card": ["00000000-0000-4000-8000-000000000001", "closed_unverified", "closed_unverified", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_unverified', prior='discharged') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_closed_not_campus_None", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"43ae1821-b502-493c-a512-8e3fd2af0c0a": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_not_campus', prior=None) ... FAIL
+STORE_WITNESS {"case": "reverse_audience_closed_not_campus_served", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"ee9a4120-029d-4280-a3a0-f8b92b11f667": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_not_campus', prior='served') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_closed_not_campus_discharged", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"9353ad60-01a6-4a37-afcd-02554961d22e": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_not_campus', prior='discharged') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_merged_None", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"d7eafd39-a445-4462-8d14-2be9baedcbce": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='merged', prior=None) ... FAIL
+STORE_WITNESS {"case": "reverse_audience_merged_served", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"c4252c27-5082-43b2-ab9b-81347af44575": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='merged', prior='served') ... FAIL
+STORE_WITNESS {"case": "reverse_audience_merged_discharged", "committed": true, "error": null, "sqlstate": null, "constraint": null, "message": null, "durable": {"b7cdfd14-aeea-4a07-bcb7-e36da84a3deb": {"card": ["00000000-0000-4000-8000-000000000001", "merged", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}}
+  test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='merged', prior='discharged') ... FAIL
+test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) ... STORE_RACE {"case": "RR_old_snapshot_owed", "outcomes": {"older": {"committed": true}, "fresh": {"committed": true}}, "progress": "older_snapshot_then_fresh_commit", "durable": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}
+
+  test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) (kind='owed') ... FAIL
+STORE_RACE {"case": "RR_old_snapshot_flight", "outcomes": {"older": {"committed": true}, "fresh": {"committed": true}}, "progress": "older_snapshot_then_fresh_commit", "durable": {"card": ["00000000-0000-4000-8000-000000000001", "closed_not_campus", "owner_assigned", "guiding", "none"], "audiences": [[0, "served"]], "notices": [["7e729604-2d38-4c84-b36b-ead773ce2c4e", "approved", "8cae32fb-eebe-47ce-912e-d4c7854f22d5"]], "approvals": 1, "seals": []}}
+  test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) (kind='flight') ... FAIL
+STORE_RACE {"case": "RR_old_snapshot_complete", "outcomes": {"older": {"committed": true}, "fresh": {"committed": true}}, "progress": "older_snapshot_then_fresh_commit", "durable": {"card": ["00000000-0000-4000-8000-000000000001", "active", "owner_assigned", "protect_complete", "none"], "audiences": [[0, "unserved"]], "notices": [], "approvals": 0, "seals": []}}
+  test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) (kind='complete') ... FAIL
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_resolved_owed', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'bd87f6b9-2765-4903-8be9-cff2c14b3aee': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'unserved'), (1, 'served')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_resolved_approved', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'930979ef-c88f-48f6-9424-f9de961851ae': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('ea6e9c24-5cfd-47ec-80ab-f4934b0f6fe6', 'approved', 'a8d9f861-9a92-47e6-92c8-f9f602f6d4c8')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_resolved_dispatching', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'9cd473f9-3315-45b5-819c-b18b35354f18': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('3a98943f-f850-4f7d-a9ab-e4105fa9ca4c', 'dispatching', 'ba0ffe48-7eea-42cb-a794-60f834eccc48')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='resolved', leg='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_resolved_notice_active', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'975cb3a5-cb89-4600-a410-8013d5250d4d': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('239cfd9e-b33a-40c7-96d5-5fa018b87c52', 'notice_active', '5bc75970-cd53-4ccf-94dc-3c72333ed1a6')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_unverified_owed', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'96e5b574-5fb5-4e66-b052-a16904657c85': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'unserved'), (1, 'served')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_unverified_approved', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'580d0305-e70a-47bc-b46c-f26c1b8dc8f3': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('77e76a61-4695-4b25-aeea-3dfe459239cd', 'approved', '7233de3c-e232-4eae-94f3-d18bf3fd20d6')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_unverified_dispatching', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'d65aac33-c17c-41a4-b295-27a57f54d374': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('811f9774-ee3b-47cd-87f0-d429c052232a', 'dispatching', 'f4e5931e-138c-45c6-99e0-7e2e79deb620')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_unverified', leg='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_unverified_notice_active', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'23b6ac9a-95b5-408c-b83c-ff586386bcde': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('09f8a8b7-383c-41de-bdcb-16021d7ac591', 'notice_active', '9e1ee06b-ce75-4046-893f-d7281c379518')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_not_campus_owed', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'bfb3d31d-bf23-44ee-92db-767dbcc419a2': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved'), (1, 'served')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_not_campus_approved', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'85acae07-ae5b-4d21-ad99-9eb16e8558a0': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('5b445421-a0a4-4d3c-acf4-bf2d11183d9a', 'approved', '8d2ff372-fa5c-446b-9ed1-ded6cc776284')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_not_campus_dispatching', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'9ae00802-9a2c-4f43-8b82-73a51411d41d': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('3446bf16-788f-48fc-9408-ab3b5a80d2d2', 'dispatching', '244699d8-d934-4bf8-8d8f-fc15774f4eb8')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='closed_not_campus', leg='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_closed_not_campus_notice_active', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'f6099a37-f6a5-4b10-a118-cbfe712b145a': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('e24abf3c-60f2-4456-bf4e-46592b84e962', 'notice_active', '85657982-e4e1-4de9-8839-5de9203f7dfe')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_merged_owed', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'660847b6-3e1d-4498-a817-509af578b93f': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved'), (1, 'served')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_merged_approved', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'a3968e2c-97a0-4fe4-8ae1-12c09f8bcf35': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('6108033a-8d63-46b3-9c91-9745a753da51', 'approved', '5a4bc5c2-0ad1-4ac7-b6d8-e11d540a1f29')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_merged_dispatching', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'fa6ae74e-0020-4b7a-a148-c729b023cce1': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('87b0965c-fd33-4852-96a7-37fd34260aa0', 'dispatching', 'f35124a0-fe84-4d0a-9601-8c0fbc624b1c')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_each_terminal_refuses_each_independent_hold_on_card_update (door4645_baseline.StoredTerminalHolds.test_each_terminal_refuses_each_independent_hold_on_card_update) (base='merged', leg='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 146, in test_each_terminal_refuses_each_independent_hold_on_card_update
+    self._attempt(c, "parent_update_" + base + "_" + leg,
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  lambda: self._end(c, card, base), [card])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'parent_update_merged_notice_active', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'be7ca1be-ac3c-425a-a13f-6e1f824d9087': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'served'), (1, 'served')], 'notices': [('9d1d72ac-c87a-47d7-940d-dc2a2f3cd511', 'notice_active', '3ebd35c0-1c22-4e27-bc41-d4f7fd54fca8')], 'approvals': 1, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='resolved', prior=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_resolved_None', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'19a8c436-2420-432d-bc71-25ccd568cce4': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='resolved', prior='served')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_resolved_served', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'118a8070-dfd8-4579-8cfb-d9e0b083384c': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='resolved', prior='discharged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_resolved_discharged', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'d47f5692-1ab6-4673-b23b-852f3a00c2da': {'card': ('00000000-0000-4000-8000-000000000001', 'resolved', 'verified_resolved', 'protect_complete', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_unverified', prior=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_closed_unverified_None', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'717d24fd-fad8-4b7d-b4f4-822049cb719f': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_unverified', prior='served')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_closed_unverified_served', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'8c20cc3a-9bf5-4d68-9028-12dd9ae5bb79': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_unverified', prior='discharged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_closed_unverified_discharged', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'0b71792e-2d70-4b0f-ba2d-5d898fcfd272': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_unverified', 'closed_unverified', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_not_campus', prior=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_closed_not_campus_None', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'43ae1821-b502-493c-a512-8e3fd2af0c0a': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_not_campus', prior='served')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_closed_not_campus_served', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'ee9a4120-029d-4280-a3a0-f8b92b11f667': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='closed_not_campus', prior='discharged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_closed_not_campus_discharged', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'9353ad60-01a6-4a37-afcd-02554961d22e': {'card': ('00000000-0000-4000-8000-000000000001', 'closed_not_campus', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='merged', prior=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_merged_None', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'d7eafd39-a445-4462-8d14-2be9baedcbce': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='merged', prior='served')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_merged_served', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'c4252c27-5082-43b2-ab9b-81347af44575': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_reverse_audience_creation_and_frozen_status_reset (door4645_baseline.StoredTerminalHolds.test_reverse_audience_creation_and_frozen_status_reset) (base='merged', prior='discharged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 177, in test_reverse_audience_creation_and_frozen_status_reset
+    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 129, in _attempt
+    self.assertIsInstance(error, psycopg.IntegrityError, observed)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.IntegrityError'> : {'case': 'reverse_audience_merged_discharged', 'committed': True, 'error': None, 'sqlstate': None, 'constraint': None, 'message': None, 'durable': {'b7cdfd14-aeea-4a07-bcb7-e36da84a3deb': {'card': ('00000000-0000-4000-8000-000000000001', 'merged', 'owner_assigned', 'guiding', 'none'), 'audiences': [(0, 'unserved')], 'notices': [], 'approvals': 0, 'seals': []}}}
+
+======================================================================
+FAIL: test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) (kind='owed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 475, in test_real_old_repeatable_read_snapshot_requires_parent_version_conflict
+    self.assertIsInstance(error, psycopg.errors.SerializationFailure)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.errors.SerializationFailure'>
+
+======================================================================
+FAIL: test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) (kind='flight')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 475, in test_real_old_repeatable_read_snapshot_requires_parent_version_conflict
+    self.assertIsInstance(error, psycopg.errors.SerializationFailure)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.errors.SerializationFailure'>
+
+======================================================================
+FAIL: test_real_old_repeatable_read_snapshot_requires_parent_version_conflict (door4645_baseline.StoredTerminalHolds.test_real_old_repeatable_read_snapshot_requires_parent_version_conflict) (kind='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/baseline-test-source.py", line 475, in test_real_old_repeatable_read_snapshot_requires_parent_version_conflict
+    self.assertIsInstance(error, psycopg.errors.SerializationFailure)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'psycopg.errors.SerializationFailure'>
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.505s
+
+FAILED (failures=31)
+REVIEW_SUMMARY {"phase": "baseline", "selectors": ["test_each_terminal_refuses_each_independent_hold_on_card_update", "test_reverse_audience_creation_and_frozen_status_reset", "test_real_old_repeatable_read_snapshot_requires_parent_version_conflict"], "tests": 3, "failures": 31, "errors": 0, "skips": 0, "seconds": 15.95846733401413, "success": false, "source": "4189f0503a713be01b0b48aacf3edc07e03606cc"}

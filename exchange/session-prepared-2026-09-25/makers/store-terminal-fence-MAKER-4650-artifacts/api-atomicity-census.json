@@ -1,0 +1,303 @@
+[
+  {
+    "api_callee": "readmit_quarantined",
+    "source": "packages/spine/intake/damper.py",
+    "function": "readmit_quarantined",
+    "line": 1120,
+    "transaction_commit_rollback_call_lines": [
+      1261
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "dict",
+      "has_visible_character",
+      "isinstance",
+      "submit_report"
+    ]
+  },
+  {
+    "api_callee": "confirm_handoff",
+    "source": "packages/spine/triage/release.py",
+    "function": "confirm_handoff",
+    "line": 34,
+    "transaction_commit_rollback_call_lines": [
+      49
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "ratify",
+    "source": "packages/spine/triage/ratify.py",
+    "function": "ratify",
+    "line": 72,
+    "transaction_commit_rollback_call_lines": [
+      271
+    ],
+    "direct_named_calls": [
+      "_named",
+      "_reasoned",
+      "commit_action",
+      "has_visible_character",
+      "list"
+    ]
+  },
+  {
+    "api_callee": "override",
+    "source": "packages/spine/route/apply.py",
+    "function": "override",
+    "line": 574,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "commit_action",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "dispose_not_campus",
+    "source": "packages/spine/triage/ratify.py",
+    "function": "dispose_not_campus",
+    "line": 380,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "_named",
+      "_reasoned",
+      "commit_action"
+    ]
+  },
+  {
+    "api_callee": "resolve_stale_task",
+    "source": "packages/spine/escalation.py",
+    "function": "resolve_stale_task",
+    "line": 346,
+    "transaction_commit_rollback_call_lines": [
+      365
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "discharge_audience",
+    "source": "packages/spine/protect.py",
+    "function": "discharge_audience",
+    "line": 93,
+    "transaction_commit_rollback_call_lines": [
+      117
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "complete_protect",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "withdraw_from_approved_notice",
+    "source": "packages/spine/notify/lifecycle.py",
+    "function": "withdraw_from_approved_notice",
+    "line": 449,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "_end_notice"
+    ]
+  },
+  {
+    "api_callee": "resolve_notice",
+    "source": "packages/spine/notify/lifecycle.py",
+    "function": "resolve_notice",
+    "line": 412,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "_end_notice"
+    ]
+  },
+  {
+    "api_callee": "record_approval",
+    "source": "packages/spine/notify/compose.py",
+    "function": "record_approval",
+    "line": 573,
+    "transaction_commit_rollback_call_lines": [
+      774
+    ],
+    "direct_named_calls": [
+      "_refuse_under_freeze",
+      "artifact_hash",
+      "assert_session_tenant",
+      "has_visible_character",
+      "lock_notice_parent",
+      "rendering_artifact",
+      "snapshot_commitment"
+    ]
+  },
+  {
+    "api_callee": "reject_notice",
+    "source": "packages/spine/notify/lifecycle.py",
+    "function": "reject_notice",
+    "line": 438,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "_end_notice"
+    ]
+  },
+  {
+    "api_callee": "resolve_restore_reach_task",
+    "source": "packages/spine/notify/restore_reach.py",
+    "function": "resolve_restore_reach_task",
+    "line": 762,
+    "transaction_commit_rollback_call_lines": [
+      845
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "issue_correction",
+    "source": "packages/spine/notify/correction.py",
+    "function": "issue_correction",
+    "line": 37,
+    "transaction_commit_rollback_call_lines": [
+      64
+    ],
+    "direct_named_calls": [
+      "all",
+      "has_visible_character",
+      "list",
+      "map"
+    ]
+  },
+  {
+    "api_callee": "authorize_confession_send",
+    "source": "packages/spine/notify/confession.py",
+    "function": "authorize_confession_send",
+    "line": 712,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "_authorize_under_the_lease"
+    ]
+  },
+  {
+    "api_callee": "reopen_for_correction",
+    "source": "packages/spine/notify/correction.py",
+    "function": "reopen_for_correction",
+    "line": 108,
+    "transaction_commit_rollback_call_lines": [],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "commit_action",
+      "has_visible_character",
+      "sorted"
+    ]
+  },
+  {
+    "api_callee": "acknowledge_page",
+    "source": "packages/spine/paging.py",
+    "function": "acknowledge_page",
+    "line": 297,
+    "transaction_commit_rollback_call_lines": [
+      309
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "assign_card",
+    "source": "packages/spine/assign/store.py",
+    "function": "assign_card",
+    "line": 197,
+    "transaction_commit_rollback_call_lines": [
+      241
+    ],
+    "direct_named_calls": [
+      "_refuse_a_terminal_card",
+      "_require_an_instant",
+      "_require_operator_exists",
+      "_stage"
+    ]
+  },
+  {
+    "api_callee": "acknowledge_assignment",
+    "source": "packages/spine/assign/store.py",
+    "function": "acknowledge",
+    "line": 332,
+    "transaction_commit_rollback_call_lines": [
+      421
+    ],
+    "direct_named_calls": [
+      "_refuse_a_terminal_card",
+      "_refuse_the_missing_ack",
+      "_require_an_instant",
+      "_stage",
+      "commit_action"
+    ]
+  },
+  {
+    "api_callee": "reassign",
+    "source": "packages/spine/assign/store.py",
+    "function": "reassign",
+    "line": 508,
+    "transaction_commit_rollback_call_lines": [
+      552
+    ],
+    "direct_named_calls": [
+      "_refuse_a_terminal_card",
+      "_require_an_instant",
+      "_require_operator_exists",
+      "_stage",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "acknowledge_on_behalf",
+    "source": "packages/spine/assign/store.py",
+    "function": "acknowledge_on_behalf",
+    "line": 607,
+    "transaction_commit_rollback_call_lines": [
+      632
+    ],
+    "direct_named_calls": [
+      "_refuse_a_terminal_card",
+      "_refuse_the_missing_ack",
+      "_require_an_instant",
+      "_stage",
+      "has_visible_character"
+    ]
+  },
+  {
+    "api_callee": "attest_verification",
+    "source": "packages/spine/verification.py",
+    "function": "attest_verification",
+    "line": 191,
+    "transaction_commit_rollback_call_lines": [
+      220
+    ],
+    "direct_named_calls": [
+      "assert_session_tenant",
+      "commit_action",
+      "has_visible_character",
+      "list",
+      "tuple"
+    ]
+  },
+  {
+    "api_callee": "close_work_order",
+    "source": "packages/spine/workorder/store.py",
+    "function": "close_work_order",
+    "line": 679,
+    "transaction_commit_rollback_call_lines": [
+      771
+    ],
+    "direct_named_calls": [
+      "_actor",
+      "_move",
+      "_walk_to_work_done",
+      "has_visible_character"
+    ]
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "case": "actual_prebinding_contract",
+    "observed": "source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py",
+    "expected": "source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py"
+  },
+  {
+    "case": "final_contract",
+    "observed": "ACCEPTED",
+    "expected": "ACCEPTED"
+  },
+  {
+    "case": "old_hash_only:packages/spine/tests/test_journey_3_recipient_guided.py",
+    "observed": "source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py",
+    "expected": "source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py"
+  },
+  {
+    "case": "changed_bytes_only:packages/spine/tests/test_journey_3_recipient_guided.py",
+    "observed": "source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py",
+    "expected": "source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py"
+  },
+  {
+    "case": "old_hash_only:packages/spine/tests/test_living_loop.py",
+    "observed": "source differs from reviewed contract: packages/spine/tests/test_living_loop.py",
+    "expected": "source differs from reviewed contract: packages/spine/tests/test_living_loop.py"
+  },
+  {
+    "case": "changed_bytes_only:packages/spine/tests/test_living_loop.py",
+    "observed": "source differs from reviewed contract: packages/spine/tests/test_living_loop.py",
+    "expected": "source differs from reviewed contract: packages/spine/tests/test_living_loop.py"
+  },
+  {
+    "case": "drop_unmodified_bound_file",
+    "observed": "source contract coverage changed",
+    "expected": "source contract coverage changed"
+  },
+  {
+    "case": "reorder_unchanged_selectors",
+    "observed": "source contract has another selection",
+    "expected": "source contract has another selection"
+  }
+]

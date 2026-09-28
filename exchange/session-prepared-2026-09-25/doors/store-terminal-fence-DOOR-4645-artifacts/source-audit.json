@@ -1,0 +1,69 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "95f6558528d88e343dffd000bc9443a0e58533f5",
+  "base": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+  "intermediate": "460d809779469c7c66215981dcb2f3e550d1185c",
+  "old_migrations_identical": 125,
+  "only_changed_top_level_api_function": [
+    "_conn"
+  ],
+  "unchanged_top_level_api_functions": 41,
+  "fixtures": [
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "changed_method": "test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED",
+      "old_assertions_preserved": 2,
+      "unchanged_methods": 54,
+      "test_methods": 35
+    },
+    {
+      "path": "packages/spine/tests/test_terminal_organ.py",
+      "changed_method": "test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card",
+      "old_assertions_preserved": 4,
+      "unchanged_methods": 55,
+      "test_methods": 28
+    }
+  ],
+  "new_test_ownership": {
+    "packages/spine/tests/test_store_terminal_holds.py": {
+      "methods": 19,
+      "direct_start": true,
+      "cleanup_before_start": true
+    },
+    "packages/spine/tests/test_store_hold_api.py": {
+      "methods": 4,
+      "direct_start": true,
+      "cleanup_before_start": true
+    },
+    "packages/spine/tests/test_store_hold_upgrade.py": {
+      "methods": 1,
+      "direct_start": true,
+      "cleanup_before_start": true
+    }
+  },
+  "protected_sources_unchanged": [
+    "packages/spine/tests/test_suite_integrity.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_confession.py",
+    "packages/spine/tests/test_console_lexicon.py",
+    "packages/spine/tests/test_console_design.py",
+    "packages/spine/tests/test_console_panel_sentences.py",
+    "packages/spine/tests/test_readability_floor.py",
+    "packages/spine/tests/db_util.py"
+  ],
+  "migration_sha256": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a",
+  "input_integrity": [
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/artifact-manifest.json",
+      "sha256": "6544e25f2ec089f2a3208d6e926183adca89f881da62e63a2341e68336ed021a",
+      "verified_payload_count": 39
+    },
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650-artifacts/api-cure/artifact-manifest.json",
+      "sha256": "5e98e2dd002d6ce55e6b203e1b9dfc9a559260740aafb212470aef643aa1ea23",
+      "verified_payload_count": 18
+    }
+  ],
+  "numstat": "7\t3\tARCHITECTURE_MAP.md\n196\t0\tdb/migrations/0126_stored_terminal_holds.sql\n19\t0\tpackages/spine/api/console_api.py\n17\t12\tpackages/spine/tests/test_lifecycle.py\n166\t0\tpackages/spine/tests/test_store_hold_api.py\n168\t0\tpackages/spine/tests/test_store_hold_upgrade.py\n566\t0\tpackages/spine/tests/test_store_terminal_holds.py\n27\t6\tpackages/spine/tests/test_terminal_organ.py\n"
+}

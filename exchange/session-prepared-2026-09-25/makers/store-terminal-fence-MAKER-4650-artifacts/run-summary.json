@@ -1,0 +1,92 @@
+{
+  "runs": {
+    "affected-first.log": {
+      "tests": 88,
+      "seconds": 58.105,
+      "result": "FAILED (errors=6)",
+      "observations": {}
+    },
+    "api-red.log": {
+      "tests": 2,
+      "seconds": 15.648,
+      "result": "FAILED (failures=2)",
+      "observations": {
+        "STORE_API": 2
+      }
+    },
+    "baseline-red.log": {
+      "tests": 17,
+      "seconds": 16.361,
+      "result": "FAILED (failures=84)",
+      "observations": {
+        "STORE_WITNESS": 89,
+        "STORE_RACE": 10
+      }
+    },
+    "core-first.log": {
+      "tests": 17,
+      "seconds": 17.91,
+      "result": "OK",
+      "observations": {
+        "STORE_WITNESS": 92,
+        "STORE_RACE": 10
+      }
+    },
+    "final-targeted.log": {
+      "tests": 323,
+      "seconds": 363.397,
+      "result": "OK",
+      "observations": {
+        "STORE_WITNESS": 92,
+        "STORE_RACE": 12,
+        "STORE_TOUCH": 1,
+        "STORE_API": 2,
+        "STORE_UPGRADE": 12,
+        "STORE_UPGRADE_LOCK": 1,
+        "STORE_CATALOGUE": 1
+      }
+    },
+    "upgrade-api-fixture-first.log": {
+      "tests": 5,
+      "seconds": 64.458,
+      "result": "FAILED (errors=12)",
+      "observations": {
+        "STORE_UPGRADE": 11,
+        "STORE_API": 2
+      }
+    },
+    "upgrade-touch-second.log": {
+      "tests": 3,
+      "seconds": 30.186,
+      "result": "OK",
+      "observations": {
+        "STORE_UPGRADE": 12,
+        "STORE_CATALOGUE": 1,
+        "STORE_TOUCH": 1,
+        "STORE_RACE": 2
+      }
+    }
+  },
+  "final_modules": {
+    "packages.spine.tests.test_store_terminal_holds": 19,
+    "packages.spine.tests.test_store_hold_api": 2,
+    "packages.spine.tests.test_store_hold_upgrade": 1,
+    "packages.spine.tests.test_writer_order": 12,
+    "packages.spine.tests.test_lifecycle": 35,
+    "packages.spine.tests.test_reassess": 4,
+    "packages.spine.tests.test_notify_compose": 21,
+    "packages.spine.tests.test_walk_join": 1,
+    "packages.spine.tests.test_console_approve": 11,
+    "packages.spine.tests.test_console_reject": 14,
+    "packages.spine.tests.test_console_holds": 25,
+    "packages.spine.tests.test_confession": 53,
+    "packages.spine.tests.test_correction": 7,
+    "packages.spine.tests.test_route": 29,
+    "packages.spine.tests.test_triage_exits": 36,
+    "packages.spine.tests.test_terminal_organ": 28,
+    "packages.spine.tests.test_suite_integrity": 6,
+    "packages.spine.tests.test_tenant_coherence": 6,
+    "packages.spine.tests.test_readability_floor": 4,
+    "packages.spine.tests.test_console_route_guard": 9
+  }
+}

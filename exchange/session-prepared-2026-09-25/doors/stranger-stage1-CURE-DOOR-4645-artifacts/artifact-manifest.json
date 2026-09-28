@@ -1,0 +1,72 @@
+[
+  {
+    "path": "archmap.log",
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  {
+    "path": "cure.diff",
+    "bytes": 31768,
+    "sha256": "b56137b0031135fab3ee20bf1165bae19f958273f3290385bb3f785ccd74eba7"
+  },
+  {
+    "path": "diff-check.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "focused-command.json",
+    "bytes": 360,
+    "sha256": "ff5eba9250375d82a1206356ebf2ce9be53bcf7a7ff73d6252ce734202edde77"
+  },
+  {
+    "path": "focused.log",
+    "bytes": 7553,
+    "sha256": "7243a271b65a35a5149afa88f688d78a08c718c69df9d1b28814c5d2b46e09f5"
+  },
+  {
+    "path": "gate-commands.json",
+    "bytes": 1059,
+    "sha256": "ce647e4eebfb3ab96257f16c089054343c78a9cf0ed5e364312062c067662dd6"
+  },
+  {
+    "path": "input-identities.json",
+    "bytes": 367,
+    "sha256": "7e372d5280b554af865f1d753d639af28c0e313d5aacf7f9344d53830d6f16e2"
+  },
+  {
+    "path": "landing.log",
+    "bytes": 868,
+    "sha256": "addaa81db3dfb3a7e23f17d2d22394c3bc8a790d1e2a99456d4b06f50b16f5f3"
+  },
+  {
+    "path": "maker-manifest-audit.json",
+    "bytes": 1320,
+    "sha256": "2f40204c5b4e4ed19462183f22a41d56ff6e92d6dc69268918b131c21970c7ca"
+  },
+  {
+    "path": "release-state.json",
+    "bytes": 1388,
+    "sha256": "e6d6f7a0d2436769d8dd37af798fc6a735c3da90b958057bf5c8d22847dcb309"
+  },
+  {
+    "path": "semantic-checks.py",
+    "bytes": 4091,
+    "sha256": "a6a20f19484885b42987707f1004bb715ac70af6bc8e693f9d1702dda41c7e70"
+  },
+  {
+    "path": "semantic-results.json",
+    "bytes": 6232,
+    "sha256": "8313354ac5ad2a1b10a70686d713f41d3c45777ee255b8461a23c1fd7730885d"
+  },
+  {
+    "path": "source-audit.json",
+    "bytes": 5477,
+    "sha256": "488b505185a0c265e9bf3bab341a445f96d1a73a7457c1608b8bf69a0f5bbe7e"
+  },
+  {
+    "path": "source-audit.py",
+    "bytes": 2889,
+    "sha256": "0c94a304aa76e71a40d8a389675a3b513db675781463535132975e5c63853192"
+  }
+]

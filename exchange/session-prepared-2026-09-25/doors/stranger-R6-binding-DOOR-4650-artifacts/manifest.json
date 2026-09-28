@@ -1,0 +1,74 @@
+*Landed copy: 14 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/all-five.log",
+    "bytes": 1365,
+    "sha256": "50318531056194ef5ffe08337a53076e449f70ab65548ad9ae5c7e0c2c4c3acf"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/archmap.log",
+    "bytes": 162,
+    "sha256": "585efdfa01b62c094814e27aebef8ec14511bfccfafb6615d07011256a72e9c0"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/audit.log",
+    "bytes": 2254,
+    "sha256": "bf06f1dcbc4398fb1f9a12686ba769fc1baf92b00d0c5ac7fffb1520dcd973f5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/audit.py",
+    "bytes": 7443,
+    "sha256": "9db891b609bd2bc419ad025fef9e7c0f26f280167344e336f1dd7f3fa6175e48"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/binding-probes.json",
+    "bytes": 1898,
+    "sha256": "8cf68fd69c200cfa7cb68a6caa5c9a53943ec928f1008ce375ef304f83026364"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/binding.diff",
+    "bytes": 2586,
+    "sha256": "5c8083cdcc5ba9a87db0b930ec2d810b2ecc64637a7102107b6d6bb795bd653e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/checks-result.json",
+    "bytes": 784,
+    "sha256": "b946289f8ef8657e0fd6ce7830d382f0d5b0599bd1ab03a3b64c9e8c133f86e3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/combined.diff",
+    "bytes": 98634,
+    "sha256": "6818666a6996859ed42df524766ff3f2b460cfbe69a099d615ebeb8dc49dfc7b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/diff-check.log",
+    "bytes": 264,
+    "sha256": "e175b15fb059bc0f38499d774826b6ac97da0106cc330b6ca770bb3e5c9190a6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/focused-result.json",
+    "bytes": 282,
+    "sha256": "eedfa2f4569fa0824852eba5e7df98ddd35488b4a5fe5ab81ff327da4a99e454"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/focused.log",
+    "bytes": 8237,
+    "sha256": "e1f8e2d13bad464b9bb69041aa18dfe2a3bbc82bb883db5f55d3c832cc6d9da1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/numstat.txt",
+    "bytes": 552,
+    "sha256": "99aab51218c2b0b1067ae7c3bd3f125dd87a35e9d58971c1a5b48e032c4c28ec"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/release.json",
+    "bytes": 398,
+    "sha256": "67a5d7c6926d5a0dd470973d497a3bc41add051d87d26b337ff6330beef4a939"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650-artifacts/source-audit.json",
+    "bytes": 8605,
+    "sha256": "cc1b7a081a8d2f080602116c9cf6cf10e1688408b4d6662279a198f981684db8"
+  }
+]

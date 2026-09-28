@@ -1,0 +1,127 @@
+{
+  "R6": "643c7e7812c0cff6bead1323b431435b8241fe20",
+  "M5": "cc50e961636cac641338655e141c9eab8302ec02",
+  "pairs": [
+    {
+      "original": "3b7b6c8e2210473439d5beb84f2127016005b101",
+      "picked": "51b61484b396b673a05ace34c2292c56a8573166",
+      "non_map_added_deleted_lines_identical": true,
+      "canonical_hunk_sha256": "b4171158ea9e27ab89d334c7a5e6e26b1a204ccd51d23bd28b36d5dd5ee67c8d",
+      "numstat_original": "118\t0\tpackages/spine/tests/test_stranger.py\n",
+      "numstat_picked": "118\t0\tpackages/spine/tests/test_stranger.py\n"
+    },
+    {
+      "original": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "picked": "eb9977fd56ee7aee54fd6e842a80261fe13eb7d0",
+      "non_map_added_deleted_lines_identical": true,
+      "canonical_hunk_sha256": "5eb7c0ee8403804789b3a81d6521b4cbe91eef4f0b2792346cf307c4272ae088",
+      "numstat_original": "3\t1\tARCHITECTURE_MAP.md\n431\t0\tpackages/spine/tests/stranger_capture.py\n8\t1\tpackages/spine/tests/test_journey_1_member_reports.py\n8\t1\tpackages/spine/tests/test_journey_2_operator_accepts.py\n8\t1\tpackages/spine/tests/test_journey_3_recipient_guided.py\n8\t1\tpackages/spine/tests/test_journey_4_maintainer_recovers.py\n8\t1\tpackages/spine/tests/test_journey_5_verifier_establishes.py\n6\t0\tpackages/spine/tests/test_living_loop.py\n342\t6\tpackages/spine/tests/test_stranger.py\n77\t0\ttools/STRANGER_STAGE1.md\n329\t0\ttools/stranger.py\n27\t0\ttools/stranger_sources.json\n",
+      "numstat_picked": "6\t0\tARCHITECTURE_MAP.md\n431\t0\tpackages/spine/tests/stranger_capture.py\n8\t1\tpackages/spine/tests/test_journey_1_member_reports.py\n8\t1\tpackages/spine/tests/test_journey_2_operator_accepts.py\n8\t1\tpackages/spine/tests/test_journey_3_recipient_guided.py\n8\t1\tpackages/spine/tests/test_journey_4_maintainer_recovers.py\n8\t1\tpackages/spine/tests/test_journey_5_verifier_establishes.py\n6\t0\tpackages/spine/tests/test_living_loop.py\n342\t6\tpackages/spine/tests/test_stranger.py\n77\t0\ttools/STRANGER_STAGE1.md\n329\t0\ttools/stranger.py\n27\t0\ttools/stranger_sources.json\n"
+    },
+    {
+      "original": "0f714acfc320f50d2660b77162d66d196e4d62cf",
+      "picked": "c2169207f2b1ad50078da1cdd4d8e614f90401e9",
+      "non_map_added_deleted_lines_identical": true,
+      "canonical_hunk_sha256": "09090f933ffe5dcb13604a2c8b9b50fefdc985e5ed9b1926dca6e96e9bb26a9b",
+      "numstat_original": "117\t0\tpackages/spine/tests/stranger_capture.py\n190\t39\tpackages/spine/tests/test_stranger.py\n9\t0\ttools/STRANGER_STAGE1.md\n20\t36\ttools/stranger.py\n2\t2\ttools/stranger_sources.json\n",
+      "numstat_picked": "117\t0\tpackages/spine/tests/stranger_capture.py\n190\t39\tpackages/spine/tests/test_stranger.py\n9\t0\ttools/STRANGER_STAGE1.md\n20\t36\ttools/stranger.py\n2\t2\ttools/stranger_sources.json\n"
+    },
+    {
+      "original": "cc50e961636cac641338655e141c9eab8302ec02",
+      "picked": "bc9bbaae5b425e5d9da1b551bf7f08c24bb88b8b",
+      "non_map_added_deleted_lines_identical": true,
+      "canonical_hunk_sha256": "c7a931a02ae3de2ba7f4e0d3fec4ebc64fbb7db28752a8633c1b5168c44b10af",
+      "numstat_original": "2\t0\tpackages/spine/tests/stranger_capture.py\n6\t2\tpackages/spine/tests/test_stranger.py\n1\t1\ttools/stranger_sources.json\n",
+      "numstat_picked": "2\t0\tpackages/spine/tests/stranger_capture.py\n6\t2\tpackages/spine/tests/test_stranger.py\n1\t1\ttools/stranger_sources.json\n"
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "R6_sha256": "d37217360be949ee6933ae1a8162243aed3c712392efee791f683d66427f75dc",
+      "combined_sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "removing_original_plumbing_restores_full_R6_bytes": true,
+      "selected_call_ASTs_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "R6_sha256": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847",
+      "combined_sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "removing_original_plumbing_restores_full_R6_bytes": true,
+      "selected_call_ASTs_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "R6_sha256": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4",
+      "combined_sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "removing_original_plumbing_restores_full_R6_bytes": true,
+      "selected_call_ASTs_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "R6_sha256": "021ea45e202ef3754845b4b7ba17d6a288b2f2de8b1e74a8b4ed5f731cdca772",
+      "combined_sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "removing_original_plumbing_restores_full_R6_bytes": true,
+      "selected_call_ASTs_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "R6_sha256": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389",
+      "combined_sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "removing_original_plumbing_restores_full_R6_bytes": true,
+      "selected_call_ASTs_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "R6_sha256": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9",
+      "combined_sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "removing_original_plumbing_restores_full_R6_bytes": true,
+      "selected_call_ASTs_identical": true
+    }
+  ],
+  "non_fixture_M5_files": [
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1",
+      "byte_identical_to_cc50": true
+    },
+    {
+      "path": "packages/spine/tests/test_stranger.py",
+      "sha256": "7bb547f32c6cfe6c6987b0880c21670a7171d3d23c2e2a0eaf4e2e0c591910a8",
+      "byte_identical_to_cc50": true
+    },
+    {
+      "path": "tools/STRANGER_STAGE1.md",
+      "sha256": "7f252c53148b99f0b8cf32b15b0cf095cb7c55529ecaee9dac4c91eae68eaedf",
+      "byte_identical_to_cc50": true
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "byte_identical_to_cc50": true
+    }
+  ],
+  "all_combined_changes_are_original_M5_paths": true,
+  "all_other_R6_files_identical": true,
+  "contract_changed_keys": [
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_living_loop.py"
+  ],
+  "all_14_hashes_match": true,
+  "original_refs_preserved": true,
+  "paths": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_journey_1_member_reports.py",
+    "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "packages/spine/tests/test_living_loop.py",
+    "packages/spine/tests/test_stranger.py",
+    "tools/STRANGER_STAGE1.md",
+    "tools/stranger.py",
+    "tools/stranger_sources.json"
+  ]
+}
+exit=0

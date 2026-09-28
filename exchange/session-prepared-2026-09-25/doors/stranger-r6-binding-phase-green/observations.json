@@ -1,0 +1,56 @@
+{
+  "source": "543f302c7a07b93ed4c2079790d105482acde332",
+  "cases": [
+    {
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "run_stop_before_tests",
+      "outcome": "REFUSED",
+      "error": "Refused: incomplete lifecycle: run stop before all required tests finish; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle"
+    },
+    {
+      "case": "success_before_start",
+      "outcome": "REFUSED",
+      "error": "Refused: incomplete lifecycle: capture/result lacks its matching active test; test stop without matching start and outcome; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle"
+    },
+    {
+      "case": "capture_before_run",
+      "outcome": "REFUSED",
+      "error": "Refused: incomplete lifecycle: capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle"
+    },
+    {
+      "case": "capture_wrong_active_story",
+      "outcome": "REFUSED",
+      "error": "Refused: incomplete lifecycle: capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; capture/result lacks its matching active test; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle"
+    },
+    {
+      "case": "summary_count",
+      "outcome": "REFUSED",
+      "error": "Refused: structured ordinary summary contradicts lifecycle"
+    },
+    {
+      "case": "summary_success",
+      "outcome": "REFUSED",
+      "error": "Refused: structured ordinary summary contradicts lifecycle"
+    },
+    {
+      "case": "summary_callbacks",
+      "outcome": "REFUSED",
+      "error": "Refused: structured ordinary summary contradicts lifecycle"
+    },
+    {
+      "case": "unknown_event",
+      "outcome": "REFUSED",
+      "error": "Refused: incomplete lifecycle: unknown replay event: unknown-success-shaped-evidence"
+    },
+    {
+      "case": "missing_success",
+      "outcome": "REFUSED",
+      "error": "Refused: incomplete lifecycle: test stop without matching start and outcome; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle; completion follows an invalid lifecycle"
+    }
+  ],
+  "scope": "standard synthetic cases, lawful baseline capture inside matching test, fake verifier results only; source/contract unchanged, rehashed semantic variants, no DB/TSA/network"
+}

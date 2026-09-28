@@ -1,0 +1,8 @@
+{
+  "basis": "reuse independently reconciled R6 exact-name resource observer on new R7 head; no run yet",
+  "sole_difference": "artifact/head filenames integration-r6 to integration-r7",
+  "parent_sha256": "48a47dd96c02dce1c2c82f6f3575c86a816e4212fe83dcc1db6fb4bfdd3ee509",
+  "runner_sha256": "0e7d31375d8cba208ef63743e3430bd8a51ce54ffed6ebb59a520e86b7720080",
+  "same_resource_protocol": true,
+  "limits": "external350ms exactname observations, no universal process/host-loss or escaped-descendant guarantee"
+}

@@ -1,0 +1,130 @@
+{
+  "source": "cc50e961636cac641338655e141c9eab8302ec02",
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "original": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+  "bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1",
+      "changed": true
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "65c1e2f8a1925765a7e8074e67c4972c36aa66dbcea37927d8f29894a20f39b2",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "6cb8fa4985142e41504f978b0f2539fa804090e8bf9d0ede12961993f6324fe7",
+      "changed": false
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "changed": false
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "changed": true
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "changed": false
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "unchanged_from_original_candidate": true,
+      "base_bytes_restored": true,
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "base_sha256": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "unchanged_from_original_candidate": true,
+      "base_bytes_restored": true,
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "base_sha256": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "unchanged_from_original_candidate": true,
+      "base_bytes_restored": true,
+      "sha256": "65c1e2f8a1925765a7e8074e67c4972c36aa66dbcea37927d8f29894a20f39b2",
+      "base_sha256": "9eca808b95a78756c6cfd4e0f93bab3defd4a248176698db8608f41e0d15cf7d"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "unchanged_from_original_candidate": true,
+      "base_bytes_restored": true,
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "base_sha256": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "unchanged_from_original_candidate": true,
+      "base_bytes_restored": true,
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "base_sha256": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9"
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "unchanged_from_original_candidate": true,
+      "base_bytes_restored": true,
+      "sha256": "6cb8fa4985142e41504f978b0f2539fa804090e8bf9d0ede12961993f6324fe7",
+      "base_sha256": "8492e30923428080b2e3bc2b8fb5daf7fd1672b451afd1fff85cf0f06387ba20"
+    }
+  ],
+  "result_class_unchanged": true,
+  "static_classification_sources_unchanged": [
+    "packages/spine/tests/test_suite_integrity.py",
+    "packages/spine/tests/test_tenancy_guard.py",
+    "packages/spine/tests/db_util.py",
+    "packages/spine/tests/__init__.py"
+  ],
+  "numstat": "119\t0\tpackages/spine/tests/stranger_capture.py\n194\t39\tpackages/spine/tests/test_stranger.py\n9\t0\ttools/STRANGER_STAGE1.md\n20\t36\ttools/stranger.py\n2\t2\ttools/stranger_sources.json\n",
+  "commits": "0f714acfc320f50d2660b77162d66d196e4d62cf Reject contradictory stranger replay lifecycle and story phases\ncc50e961636cac641338655e141c9eab8302ec02 Keep invalid replay completion diagnostics bounded\n"
+}

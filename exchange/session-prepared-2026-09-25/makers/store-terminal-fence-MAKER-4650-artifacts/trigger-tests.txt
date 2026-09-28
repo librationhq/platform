@@ -1,0 +1,62 @@
+    def test_parent_touch_changes_the_tuple_only_and_preserves_notice_content_seal(self):
+        c = self._conn('spine_app')
+        card = self._card(c)
+        def parent():
+            return c.execute('SELECT ctid::text,xmin::text,to_jsonb(c) FROM spine.cards c '
+                             'WHERE tenant_id=%s AND card_id=%s', (T1, card)).fetchone()
+        initial = parent()
+        self._aud(c, card)
+        after_audience = parent()
+        self.assertNotEqual(initial[:2], after_audience[:2])
+        self.assertEqual(initial[2], after_audience[2])
+        notice, approval = self._notice(c, card)
+        after_notice = parent()
+        self.assertNotEqual(after_audience[:2], after_notice[:2])
+        self.assertEqual(initial[2], after_notice[2])
+        signed = c.execute('SELECT rendering_hash,artifact FROM spine.approvals '
+                           'WHERE approval_id=%s', (approval,)).fetchone()
+        c.execute("UPDATE spine.notices SET state='dispatching' WHERE notice_id=%s", (notice,))
+        self.assertEqual(parent(), after_notice, 'live-to-live needlessly touched the parent')
+        # Existing BEFORE content seal must still refuse the original edit;
+        # the new serializer must not hide or relax it.
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+            c.execute("UPDATE spine.notices SET owner_ref='different-fixture-owner' "
+                      'WHERE notice_id=%s', (notice,))
+        self.assertNotEqual(caught.exception.diag.constraint_name, HOLD)
+        self.assertIn('sealed', str(caught.exception).lower())
+        self.assertEqual(parent(), after_notice)
+        self.assertEqual(c.execute('SELECT rendering_hash,artifact FROM spine.approvals '
+                                  'WHERE approval_id=%s', (approval,)).fetchone(), signed)
+        self.assertEqual(c.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',
+                                   (card,)).fetchone()[0], 0)
+        print('STORE_TOUCH', json.dumps({'card_axes_identical': True,
+              'real_tuple_versions': [initial[:2], after_audience[:2], after_notice[:2]],
+              'live_to_live_untouched': True, 'signed_artifact_identical': True,
+              'content_refusal': caught.exception.diag.constraint_name,
+              'content_sqlstate': caught.exception.sqlstate}), flush=True)
+
+    def test_old_repeatable_read_child_cannot_miss_a_new_parent_terminal(self):
+        for leg in ('owed', 'flight'):
+            with self.subTest(leg=leg):
+                fresh, older = self._conn(), self._conn('spine_app')
+                card = self._card(fresh)
+                if leg == 'flight':
+                    self._aud(fresh, card, 'served')
+                error = None
+                try:
+                    with older.transaction():
+                        older.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+                        older.execute('SELECT base FROM spine.cards WHERE card_id=%s', (card,)).fetchone()
+                        self._end(fresh, card, 'closed_not_campus')
+                        if leg == 'owed':
+                            self._aud(older, card)
+                        else:
+                            self._notice(older, card)
+                except psycopg.Error as exc:
+                    error = exc
+                got = self._race_record('old_rr_child_' + leg, card,
+                    {'older': {'error': error} if error else {'committed': True},
+                     'fresh': {'committed': True}}, 'older_snapshot_then_parent_commit')
+                self.assertIsInstance(error, psycopg.errors.SerializationFailure)
+                self._assert_consistent(got)
+

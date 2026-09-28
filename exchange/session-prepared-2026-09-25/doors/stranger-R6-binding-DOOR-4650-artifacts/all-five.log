@@ -1,0 +1,16 @@
+{"argv": ["python3", "evals/check_landing.py", "--base", "643c7e7812c0cff6bead1323b431435b8241fe20", "--head", "543f302c7a07b93ed4c2079790d105482acde332"], "exit": 0, "elapsed_seconds": 0.8456350420019589}
+check_landing: base 643c7e7812c0  head 543f302c7a07  5 commit(s)  12 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 5 commit(s), parsed by `git interpret-trailers --parse`
+  · 543f302 declares: unattended · PR-45 · source binding preparation; non-builder combinati
+  · bc9bbaa declares: unattended · PR-43 · bounded Stage 1 diagnostic cure; independent rech
+  · c216920 declares: unattended · PR-43 · prepared bounded Stage 1 semantic cure under the 
+  · eb9977f declares: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; indep
+  · 51b6148 declares: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; indep
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 1634 added line(s) in 12 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
