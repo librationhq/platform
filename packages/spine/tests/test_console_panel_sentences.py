@@ -192,11 +192,118 @@ UNRULED_SURFACES: dict[str, str] = {
         "lane, both organs … in the Escalations grammar'). The ruling "
         "placed the organ; it did not rule the words, and the words landed "
         "the same day",
+    "LateDisposition.tsx":
+        "facts-only preflight prepared 2026-09-28 under PR-30; not yet "
+        "landed or sentence-ratified. Exact scanned strings are bounded "
+        "by LATE_DISPOSITION_PENDING below; no founder wording authority "
+        "is claimed",
     "Holds.tsx":
         "THE LAST MILE arc 1, ruled in council 2026-08-29 and landed "
         "2026-08-30 — today. No sentence sitting has happened since it "
         "existed",
 }
+
+
+# 2026-09-28 PR-35: this pending queue entry is not ratification. Unlike
+# an unbounded file exemption, its exact ordered scan remains pinned below.
+# The existing scanner's declared residuals still apply; no product word
+# or prior ratified surface/count/cite changes. Retire only with a reviewed
+# replacement docket/ratification, or removal of the matching surface.
+LATE_DISPOSITION_PENDING: tuple[str, ...] = (
+    'Late disposition facts could not be read',
+    "— {session.at === 'out' ? 'Sign in to read this card.' : 'The operator session could not be read; obligations are unknown.'}",
+    'if (!read || read.card !== cardId || read.identity !== identity) return null const data = read.data return',
+    'Late disposition facts could not be read',
+    'Late completion is not available.',
+    'Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.',
+    'This card is not active; late disposition does not apply to its current state:',
+    'Reporter return and appeal are not available for this disposition. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
+    "Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.",
+    'Audience history',
+    'No audience rows recorded. This does not establish readiness.',
+    'Audience slot {a.audience_idx}:',
+    '. Dispatch record:',
+    "{a.final_update === 'unavailable' &&",
+    'Final update still needed; its performer and linked completion evidence are unavailable. Ending an old notice is not this update.',
+    "{a.status === 'unserved' &&",
+    'This audience is still owed. Withdrawn or rejected drafts do not discharge it.',
+    'Recorded discharge by',
+    "; reason {a.discharge_reason_recorded ? 'recorded' : 'not recorded'}. A future disposition by the same human has not been evaluated.",
+    'No notice rows recorded; no claim that people were reached.',
+    "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
+    ': {d.count} delivery rows',
+    'Delivery states are historical facts, not final-update reach. Missing, suppressed or ambiguous rows and email provider acceptance do not establish that people were reached.',
+    'Work-order history',
+    'No work-order rows recorded; foreign work has not been ruled out.',
+    '· created',
+    '. Local close causes:',
+    "{w.local_close_causes.join(', ') || 'not recorded'}",
+    "{w.abandoned && ' · abandoned locally'}. Foreign cancellation is unknown; local closure is not a vendor receipt.",
+    'Last-inch work',
+    'Open high-need tasks already enter the on-call page lane at any hour when configured. That lane does not prove a physical send, receipt, acceptance or transfer.',
+    'No last-inch task rows recorded. Acceptance and transfer remain unevaluated.',
+    '· notice',
+    "{t.high_need && ' · high need'} · {t.evidence === 'open' ? 'open task' :",
+    'Human resolution claim by',
+    '— not a delivery receipt',
+    'Late disposition facts could not be read',
+    'Late completion is not available.',
+    'Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.',
+    'This card is not active; late disposition does not apply to its current state:',
+    'Reporter return and appeal are not available for this disposition. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
+    "Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.",
+    'Audience history',
+    'No audience rows recorded. This does not establish readiness.',
+    'Audience slot {a.audience_idx}:',
+    '. Dispatch record:',
+    "{a.final_update === 'unavailable' &&",
+    'Final update still needed; its performer and linked completion evidence are unavailable. Ending an old notice is not this update.',
+    "{a.status === 'unserved' &&",
+    'This audience is still owed. Withdrawn or rejected drafts do not discharge it.',
+    'Recorded discharge by',
+    "; reason {a.discharge_reason_recorded ? 'recorded' : 'not recorded'}. A future disposition by the same human has not been evaluated.",
+    'No notice rows recorded; no claim that people were reached.',
+    "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
+    ': {d.count} delivery rows',
+    'Delivery states are historical facts, not final-update reach. Missing, suppressed or ambiguous rows and email provider acceptance do not establish that people were reached.',
+    'Work-order history',
+    'No work-order rows recorded; foreign work has not been ruled out.',
+    '· created',
+    '. Local close causes:',
+    "{w.local_close_causes.join(', ') || 'not recorded'}",
+    "{w.abandoned && ' · abandoned locally'}. Foreign cancellation is unknown; local closure is not a vendor receipt.",
+    'Last-inch work',
+    'Open high-need tasks already enter the on-call page lane at any hour when configured. That lane does not prove a physical send, receipt, acceptance or transfer.',
+    'No last-inch task rows recorded. Acceptance and transfer remain unevaluated.',
+    '· notice',
+    "{t.high_need && ' · high need'} · {t.evidence === 'open' ? 'open task' :",
+    'Human resolution claim by',
+    '— not a delivery receipt',
+    'Audience slot {a.audience_idx}:',
+    '. Dispatch record:',
+    "{a.final_update === 'unavailable' &&",
+    'Final update still needed; its performer and linked completion evidence are unavailable. Ending an old notice is not this update.',
+    "{a.status === 'unserved' &&",
+    'This audience is still owed. Withdrawn or rejected drafts do not discharge it.',
+    'Recorded discharge by',
+    "; reason {a.discharge_reason_recorded ? 'recorded' : 'not recorded'}. A future disposition by the same human has not been evaluated.",
+    'No notice rows recorded; no claim that people were reached.',
+    "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
+    ': {d.count} delivery rows',
+    "{n.harm_correction && ' · harm correction, not a routine final update'} {n.deliveries.length === 0 ? ' · no delivery rows recorded' :",
+    ': {d.count} delivery rows',
+    ': {d.count} delivery rows',
+    '· created',
+    '. Local close causes:',
+    "{w.local_close_causes.join(', ') || 'not recorded'}",
+    '· notice',
+    "{t.high_need && ' · high need'} · {t.evidence === 'open' ? 'open task' :",
+    'Human resolution claim by',
+    '— not a delivery receipt',
+    'The response was incomplete; obligations are unknown.',
+    'Late disposition facts',
+    'Late disposition facts',
+)
 
 
 def console_surfaces() -> list[str]:
@@ -1193,6 +1300,14 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             [], sorted(set(UNRULED_SURFACES) - derived),
             "UNRULED_SURFACES names a console surface the tree no longer "
             "has; delete the entry rather than leaving it to be inherited")
+
+    def test_pending_LateDisposition_words_match_the_exact_docket(self):
+        """Pending words stay bounded; this supplies no ratification cite."""
+        self.assertEqual(
+            LATE_DISPOSITION_PENDING,
+            tuple(human_strings(source("LateDisposition.tsx"))),
+            "LateDisposition pending wording changed. Review and update its "
+            "explicit docket; pending words are never founder-ratified words")
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
