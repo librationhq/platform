@@ -137,6 +137,8 @@ import sys
 import tempfile
 import time
 import unittest
+
+from packages.spine.tests import stranger_capture as capture
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -540,7 +542,10 @@ class MaintainerRecovers(unittest.TestCase):
         # …and the stranger refuses the night rewritten: the walk made to
         # name another seat is RED in the CLI's own process.
         self._sign_in()
-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+        capture_before = capture.before_response(self, loop.T1)
+        captured_response = self.client.get(f"/api/console/cards/{card}/export")
+        capture.response(self, "secondary", captured_response, ca_path, capture_before)
+        bundle = captured_response.json()
         [walk] = [e for e in bundle["events"] if e["card_id"] == card
                   and e["literal"] == "restore_reach.resolved"]
         walk["actor_ref"] = loop.OTHER_SEAT
@@ -549,9 +554,11 @@ class MaintainerRecovers(unittest.TestCase):
         path = os.path.join(d, "rewritten.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(bundle, f)
+        capture.before_invocation(self, "rewrite", [sys.executable, tpv.VERIFIER, path, '--ca', ca_path])
         r = subprocess.run([sys.executable, tpv.VERIFIER, path,
                             "--ca", ca_path],
                            capture_output=True, text=True, timeout=600)
+        capture.invocation(self, "rewrite", r)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertTrue(r.stdout.startswith(
             f"RED [canonical]: event seq {walk['seq']} "), r.stdout)
