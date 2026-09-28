@@ -1,0 +1,40 @@
+{
+  "started": "2026-09-28T14:42:42.487098+00:00",
+  "completed": "2026-09-28T14:42:58.552645+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_reassess_rides_order.ReassessRidesOrder.test_rides_cannot_record_against_a_replaced_approval",
+    "packages.spine.tests.test_reassess_rides_order.ReassessRidesOrder.test_rides_cannot_record_after_a_named_withdrawal"
+  ],
+  "pid": 62635,
+  "returncode": 1,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 15.96311845901073,
+  "owned_containers": {
+    "f66997f8bb033fa362c53daedc77fc194baa382b2e50e74bd27687af29e7e13c": [
+      "2f1595d54030839bb2e27dc4de0df2320734c9051b0ac803d1c5f3ad2f4ef410"
+    ]
+  },
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "f66997f8bb033fa362c53daedc77fc194baa382b2e50e74bd27687af29e7e13c",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "2f1595d54030839bb2e27dc4de0df2320734c9051b0ac803d1c5f3ad2f4ef410",
+      "absent": true
+    }
+  ],
+  "monitor_errors": [],
+  "port_free_after": true,
+  "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+  "test_sha256": "96a9241857ff8075b2ac08a20a02f22afe042a6709bd88e1a619ca40f977f360",
+  "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3"
+}

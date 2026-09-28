@@ -1,0 +1,33 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "disclosure": "Exact original tool output retrospectively extracted after the checkpoint stopped at its raw-whitespace guard, before commit. Original helper retained.",
+  "record": {
+    "timestamp": "2026-09-28T15:13:06.226Z",
+    "ordinal": 16243,
+    "type": "response_item",
+    "payload": {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a0e893-a8b2-7842-ace1-dca3b0d9d4f3",
+      "call_id": "call_4XiKprcFxOlONNSCIhNYF01l",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"chunk_id\":\"736b1f\",\"wall_time_seconds\":0.000018958,\"exit_code\":1,\"original_token_count\":901,\"output\":\"Traceback (most recent call last):\\n  File \\\"/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/checkpoint-r11-reviewed-candidate.py\\\", line 49, in <module>\\n    assert r.returncode==2 and paths and all(p in exact or p.startswith(prefixes) for p in paths),(r.returncode,paths)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nAssertionError: (2, {'exchange/session-prepared-2026-09-25/reassess-rides-local-commit/full-r10-range.log', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/18-ARCHITECTURE.md.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/09-packages__spine__notify__dispatch.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/04-packages__spine__notify__lifecycle.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/03-packages__spine__tests__test_writer_order.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/07-packages__spine__notify__draft.py.txt', 'exchange/session-prepared-2026-09-25/local-integration-r11-identity/unit-all-five.stdout', 'exchange/session-prepared-2026-09-25/reassess-rides-local-commit/all-five.log', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/11-packages__spine__triage__ratify.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/15-db__migrations__0007_retention_and_residue.sql.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/14-db__migrations__0002_sealed_store.sql.txt', 'exchange/session-prepared-2026-09-25/local-integration-r11-identity/r10-all-five.stdout', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/additional-source-spans.txt', 'exchange/session-prepared-2026-09-25/local-integration-r11-rides/r10-all-five.stdout', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-source-4651-evidence/source.diff', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/10-packages__spine__route__apply.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/02-packages__spine__notify__locking.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/17-db__migrations__0126_stored_terminal_holds.sql.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/16-db__migrations__0096_the_staged_seals_learn_their_order.sql.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/08-packages__spine__criteria__people.py.txt', 'exchange/session-prepared-2026-09-25/local-integration-r11-rides/unit-all-five.stdout', 'exchange/session-prepared-2026-09-25/checkpoint-identity-candidate-raw-whitespace.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/12-packages__spine__tests__test_lifecycle.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-source-4651-evidence/all-five.stdout', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/13-packages__spine__tests__test_reassess.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/01-packages__spine__notify__reassess.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-order-4651-evidence/05-packages__spine__protect.py.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-rides-source-4651-evidence/full-r10-range.stdout'})\\n\"}"
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "01a0e4cf-ab0d-74f2-acb4-d13ada38c079",
+        "create_time": 1790608386.226535
+      }
+    },
+    "metadata": {
+      "client_authored": false,
+      "fallback_token_limit_override": 12000
+    }
+  }
+}

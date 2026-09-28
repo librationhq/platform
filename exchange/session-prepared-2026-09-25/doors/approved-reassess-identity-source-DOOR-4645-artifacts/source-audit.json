@@ -1,0 +1,157 @@
+*Landed copy: 9 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+  "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+  "base": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "status": "clean",
+  "paths": {
+    "base": 1475,
+    "final": 1476,
+    "unchanged_old": 1473,
+    "changed": [
+      "ARCHITECTURE_MAP.md",
+      "packages/spine/notify/reassess.py"
+    ],
+    "added": [
+      "packages/spine/tests/test_reassess_identity.py"
+    ],
+    "deleted": []
+  },
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n392\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+  "manifests": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-candidate-manifest.json",
+      "bytes": 14009,
+      "sha256": "042020eb13e6c38041098a70b195cc8c6f4273f5c54a3c3e9ae37746a52b8986",
+      "verified_entries": 52
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-FEASIBILITY-4651.manifest.json",
+      "bytes": 8747,
+      "sha256": "80fd8ad0747caa613d00df8ce72aeb43befe01b28357fcc019cfe91acadc570c",
+      "verified_entries": 27
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-DESIGN-REVIEW-4650-artifacts/manifest.json",
+      "bytes": 906,
+      "sha256": "5877ba790fe9cdd8506d8c3419fe5907f8ee93ce9cee4dd253b0dd5e095df400",
+      "verified_entries": 3
+    }
+  ],
+  "old_test_paths_all_recursive": {
+    "count": 168,
+    "all_identical": true
+  },
+  "old_test_files": {
+    "count": 154,
+    "all_identical": true
+  },
+  "old_migrations": {
+    "count": 126,
+    "all_identical": true
+  },
+  "stranger_bindings": {
+    "count": 14,
+    "identical_to_R10_and_declared_hash": true
+  },
+  "recut": [
+    {
+      "original": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48",
+      "recut": "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+      "tree": "e515399b966eef0538d5cc771de291e254bcaff2",
+      "full_diff_equal": true,
+      "numstat": "382\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+      "metadata": "commit e804439a0ecf54643f2ad3a5eb998b1b8c9ea053\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 19:56:53 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 19:56:53 2026 +0530\n\n    test: witness approved audience swaps before identity correction\n    \n    New local cut with required declarations. The original branch and its metadata refusal are retained unchanged. This preserves the original patch; it does not repeat or move the historical test run.\n    \n    (cherry picked from commit 18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48)\n    \n    Work manifest (git numstat):\n    382     0       packages/spine/tests/test_reassess_identity.py\n    \n    Landing-Basis: unattended \u00b7 ruling100 and PR66 \u00b7 root ordinary identity correction; nonbuilder review owed\n    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "original": "cf4dba29c69fe3d992cfe2e4717dd3deabde0ea9",
+      "recut": "32a6a0c358982494b8316b4d558a8528207c2086",
+      "tree": "aa8b0908b155ad86caa75209ab5c4b163d40d4e2",
+      "full_diff_equal": true,
+      "numstat": "13\t3\tpackages/spine/tests/test_reassess_identity.py\n",
+      "metadata": "commit 32a6a0c358982494b8316b4d558a8528207c2086\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 19:56:53 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 19:56:53 2026 +0530\n\n    test: retain signed-notice guard in malformed-binding witness\n    \n    New local cut with required declarations. The original branch and its metadata refusal are retained unchanged. This preserves the original patch; it does not repeat or move the historical test run.\n    \n    (cherry picked from commit cf4dba29c69fe3d992cfe2e4717dd3deabde0ea9)\n    \n    Work manifest (git numstat):\n    13      3       packages/spine/tests/test_reassess_identity.py\n    \n    Landing-Basis: unattended \u00b7 ruling100 and PR66 \u00b7 root ordinary identity correction; nonbuilder review owed\n    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "original": "0f93cebe0385f16432175b3de9afd8d4a8546c19",
+      "recut": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+      "full_diff_equal": true,
+      "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n",
+      "metadata": "commit 425afb52904cb20c3d80e78440d21ded4b5e44f3\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 19:56:53 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 19:56:53 2026 +0530\n\n    fix: require new approval for any reassessed audience removal\n    \n    New local cut with required declarations. The original branch and its metadata refusal are retained unchanged. This preserves the original patch; it does not repeat or move the historical test run.\n    \n    (cherry picked from commit 0f93cebe0385f16432175b3de9afd8d4a8546c19)\n    \n    Work manifest (git numstat):\n    2       1       ARCHITECTURE_MAP.md\n    139     37      packages/spine/notify/reassess.py\n    \n    Landing-Basis: unattended \u00b7 ruling100 and PR66 \u00b7 root ordinary identity correction; nonbuilder review owed\n    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    }
+  ],
+  "unchanged_transaction_tail": {
+    "bytes": 3982,
+    "sha256": "8f812ece94cb4d5b070af7ad885d7dafb9b3fa95791b598b884a8ca5ee1e92a9"
+  },
+  "bound_source_files_match_git": true,
+  "final_files": [
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/ARCHITECTURE_MAP.md",
+      "bytes": 85373,
+      "sha256": "6293b37e7546e5eb3f2f032651e705ac40bb70816bf06932209153dae0922cf7"
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/notify/reassess.py",
+      "bytes": 19706,
+      "sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3"
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py",
+      "bytes": 21056,
+      "sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48"
+    }
+  ],
+  "two_actual_red_test_bodies_equal_final": [
+    "test_equal_count_swap_requires_a_new_approval",
+    "test_net_positive_swap_requires_a_new_approval"
+  ],
+  "maker_runs": [
+    {
+      "label": "red-r2",
+      "observations": 40,
+      "first": "2026-09-28T14:18:45.074268+00:00",
+      "last": "2026-09-28T14:19:00.198786+00:00",
+      "containers": 1,
+      "volumes": 1,
+      "absence_records": 2,
+      "returncode": 1,
+      "wall_seconds": 16.334467499982566,
+      "product_sha256": "d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d",
+      "test_sha256": "2a4e21c346003cd359e317a0338f0942365440b9853c5c6dfb746f03fbf60346",
+      "head_at_run": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+    },
+    {
+      "label": "green-r1",
+      "observations": 40,
+      "first": "2026-09-28T14:22:14.159728+00:00",
+      "last": "2026-09-28T14:22:29.358450+00:00",
+      "containers": 1,
+      "volumes": 1,
+      "absence_records": 2,
+      "returncode": 1,
+      "wall_seconds": 16.148621041007573,
+      "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+      "test_sha256": "f29345c5fdc22d7441e94536dd77a59fc09ed4509647795ac7332189aa83d95f",
+      "head_at_run": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48"
+    },
+    {
+      "label": "green-r2",
+      "observations": 123,
+      "first": "2026-09-28T14:23:29.206731+00:00",
+      "last": "2026-09-28T14:24:16.916005+00:00",
+      "containers": 3,
+      "volumes": 3,
+      "absence_records": 6,
+      "returncode": 0,
+      "wall_seconds": 48.705184083024506,
+      "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+      "test_sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48",
+      "head_at_run": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48"
+    }
+  ],
+  "own_runtime_receipts_consistent": true,
+  "final_refs": "refs/heads/checkpoint/aider-deepankers-macbook-pro 9b7397a10bc4e0adc114422ae3c68070280eef19\nrefs/heads/checkpoint/claude-code-deepankers-macbook-pro da2ba1fb97c9808e6a018d89acdace92a9c2eef2\nrefs/heads/claude/ambiguous-hold-4597 8228aaf346e6736b17072139dd535c9244162ed3\nrefs/heads/claude/base-p12-2026-09-24 af40ddbc999619b4a60776c5852b62217e8b7898\nrefs/heads/claude/base-r1-2026-09-24 b53a775a7a2ec37294ea3224e86bdde016fab549\nrefs/heads/claude/batch-console-4556 e163e359f45d0aa27484d92a0f822b8fed6c3bb4\nrefs/heads/claude/batch-engine-4557 beadafd0ee54921c0a309986961cc6921e510624\nrefs/heads/claude/batch-engine-4574 b7bc2e7f712cbf570b057e6a29ceea8caca9a788\nrefs/heads/claude/batch-front-4555 2b96f66971819df98ed19029dac280671c758731\nrefs/heads/claude/batch-front-4575 199c7e0376772e370de63459f1f13bdcf6c702b8\nrefs/heads/claude/batch-front-4591 353394b006d355a9f777d8439cdb0a570e742ec7\nrefs/heads/claude/batch-front-4615 d24cbdb7b01924752024d51c3c490d01311e6d74\nrefs/heads/claude/batch-notify-4554 135e65bc3f8c2f520097fab16d36fd88922d5c85\nrefs/heads/claude/batch-notify-4573 c2ed568cb7d92122e8c2731bd77a4eaf073b63b5\nrefs/heads/claude/census-head-options-4594 561332f2f7e56ea12e22463ceadfd69b65425d34\nrefs/heads/claude/checkpoint-continuation-20260923 df220c15583e78bfaa6f62034987e98a91d68533\nrefs/heads/claude/first-email-optout-4599 7c65b4ad134c20d4509b1ede21654669ad7a4fae\nrefs/heads/claude/first-email-optout-4599-v2 be731adccf95028e0610e274d5ab844da32d3f4e\nrefs/heads/claude/g1-d10-on-main-4432 0c304ea0c299160e9f1b495c2d212e1acee55f60\nrefs/heads/claude/hedge-lift-4585 491ae2d990ea5fca4bb198e42f6230bb5a20b7ad\nrefs/heads/claude/hedge-lift-4602 0f9182a5b9a9e8d7282f667a0d9314c9c0f568be\nrefs/heads/claude/hedge-lift-4602-r2 410055cfed442876e08e877c7a953349bb8298d1\nrefs/heads/claude/instruments-2026-09-24 66b55da6d7ac4ca2f83367661071b7c5c754337b\nrefs/heads/claude/item1-on-main-4427 87488c8b10fdb1150e22ad3f65fddd716e6e0420\nrefs/heads/claude/j2-organ-arm-4422 4275fdfde590364745f62854c0fd7f09bb342448\nrefs/heads/claude/land-census-head-options-v2-2026-09-25 9048873aaf7321340c018381d16d5d0fab9aefda\nrefs/heads/claude/land-deletion-batch-2026-09-25 c141929fdd929a7f3108669b84e1e9597db1bd49\nrefs/heads/claude/land-first-email-optout-2026-09-25 eb120bc8acd230ba71729d861d31bf2afc68ba63\nrefs/heads/claude/land-hedge-lift-v5-2026-09-25 cf830ab7225731b9ebf8ea8e1ef8ed087a624221\nrefs/heads/claude/land-l2-2026-09-24 f4f4dae37aa23bfa039875fee6b7f6489e63cf10\nrefs/heads/claude/land-m2-capability-ledger-2-2026-09-25 06c65b1437fb5349b9e56d5aad36b802b5207def\nrefs/heads/claude/land-m2-capability-ledger-2026-09-25 808492bc8a90f65867c4f35c8d5eca762b67444b\nrefs/heads/claude/land-m2b-m3b-2026-09-25 f697008987fa476389bafc2894462d6e3c3b6e24\nrefs/heads/claude/land-m3-archmap-2026-09-25 0a74a1c44f101b5f67331daf317ea50117c74095\nrefs/heads/claude/land-m4-j4-v4-2026-09-25 f7c9a13c5d26e5e8b6c3d0800a25a8fe9c1be1bf\nrefs/heads/claude/land-machine-done-2026-09-25 91bd6fadfea9dad3817616048ab12e83df73040b\nrefs/heads/claude/land-outsider-2026-09-25 7178a9b415f3c72fad8d99473560e012cdd0a923\nrefs/heads/claude/land-raw-seq-verdicts-2026-09-25 7b61f1de9fc3dd1bbebfc96d5889f051453554cc\nrefs/heads/claude/land-records-10-2026-09-26 515f988bfe8e32556e5c5406aa94febffa7648f9\nrefs/heads/claude/land-records-10v2-2026-09-26 b209147a7482976436004865081fee25824d22bb\nrefs/heads/claude/land-records-10v3-2026-09-26 789c4bd313497ba4107bd1268b651989704d4a1c\nrefs/heads/claude/land-records-11v2-2026-09-26 c40e844d9da0ce6fb270131f170bdf8af4ce0521\nrefs/heads/claude/land-records-11v8-2026-09-26 b334ded0e03fcaaea059e9d0856bcecccca35649\nrefs/heads/claude/land-records-12v4-2026-09-26 2eb5460374699304382507e0e9516e178a215968\nrefs/heads/claude/land-records-6b-2026-09-24 605ea87c51fa859f1417204f6b0482e74aed6b87\nrefs/heads/claude/land-records-7-2026-09-25 c24edb3f491640be6a3bc8985d0e192b8421eb7c\nrefs/heads/claude/land-records-7a-2026-09-25 021511fb1cf1f728a7bb123764aeca83f0d9531a\nrefs/heads/claude/land-records-7v2-2026-09-25 6ccd6c7549b4ab7bbfafdfa8d61e7411fba15fd3\nrefs/heads/claude/land-records-7v3-2026-09-25 85b84eeb11b9b8681aaf70489e04ca7f3bf9652c\nrefs/heads/claude/land-records-8-2026-09-25 0e42595da55f8a94101eb47ce65cf710df91402b\nrefs/heads/claude/land-records-8v2-2026-09-25 91a110bc1f037e532e59148aca848963516972c7\nrefs/heads/claude/land-records-8v3-2026-09-25 32eb2789a5049b40ef0f609673174c46580d5627\nrefs/heads/claude/land-records-8v4-2026-09-25 bbbb8531002fe749266f4a003dc9af87258b9891\nrefs/heads/claude/land-records-8v5-2026-09-25 c84cd8826e7e2b54edc4da62ad1a051fc316b3bc\nrefs/heads/claude/land-records-8v6-2026-09-25 5b492752100008b5592f67bb38850041f5cb35be\nrefs/heads/claude/land-records-9-2026-09-26 873705b304f04cd2a378944af1aa4209ec6925f0\nrefs/heads/claude/land-records-9v2-2026-09-26 70d29472211caa1c2b03435dd614e8cc1290dedc\nrefs/heads/claude/land-records-9v4-2026-09-26 a70a262a1c101c1d66ad2fb94bbe13e90564d0e6\nrefs/heads/claude/land-rls-gating-2026-09-25 ad2df7e9f0c20bdf3975ae645f95d39cbdba680e\nrefs/heads/claude/land-rls-probe-2026-09-25 1bd9d607f0dc600885215aea400ddf78ee0395f1\nrefs/heads/claude/land-route-guard-duplicates-2026-09-25 91fe482b0e3c3f52a125fb0b6babf72890b43b03\nrefs/heads/claude/land-sibling-sentences-2026-09-25 2af68401ba7623b86fcb9d63f4d0e29a81945af6\nrefs/heads/claude/land-stale-docstrings-2026-09-25 4eeff9bfc2cd9ca232fef130fe75d027eeb0744c\nrefs/heads/claude/land-u11i-reterminalize-2026-09-25 fd5ea42d256f4c8a0db9200b8b0e0a1370de20f3\nrefs/heads/claude/land-u2h-2026-09-24 3bbdaec8c274a52bb98b05804a8446208418b7ec\nrefs/heads/claude/land-verdict-shapes-2026-09-25 67e800be6fdd8677684f10921ea8e184fa52e645\nrefs/heads/claude/land-verifier-nesting-2026-09-25 5ef5be99de504b2ed1309ecd61eb27024eb7ea7c\nrefs/heads/claude/land-walkjoin-truncation-2026-09-25 f8b6d02bd9363aba15983ef2757c1c0e87cef2b6\nrefs/heads/claude/land-worker-beat-stop-2026-09-25 161d770f797aed30636f3327b4be06ab7c4686ad\nrefs/heads/claude/land-worker-beat-stop-v2-2026-09-25 e59f0cda4653d1003da620467fdadc45d425b35a\nrefs/heads/claude/land-worker-db-restart-v2-2026-09-25 4002d60b48bdc1e00a9c345a476c9874dc9cff8e\nrefs/heads/claude/land-worker-stop-2026-09-25 c8a14e00452baa179447144a8e5bf94045d4a9b4\nrefs/heads/claude/land-zero-audience-v2-2026-09-25 3644dd8178227bec625bae4e2849d5210e73e0a3\nrefs/heads/claude/m1-handoff-ledgers-4527 336bd8ccdd953ca8a86e453884b7f71d8242c5a7\nrefs/heads/claude/m2-capability-ledger-4528 245b27a6d4aef7d7446b3047d9c3e63c12ec8ded\nrefs/heads/claude/m2b-m3b-instrument-followups-4534 3df0d69f468f94932aa78eb960610958fe791f16\nrefs/heads/claude/m2b-m3b-instrument-followups-4534-r2 50c55a62be257e1e5158f84290fed8521d14fb2b\nrefs/heads/claude/m3-archmap-4529 042718c9a2d902cc6ac16f09d3435be932b9a5c8\nrefs/heads/claude/m4-j1-member-reports-4544 706582f569b80c00e38d13674971527a4ae9c400\nrefs/heads/claude/m4-j2-operator-accepts-4545 3ab46adb6a76f9a1fa2dace9e6aacb96412e2497\nrefs/heads/claude/m4-j3-recipient-guided-4546 24b20f026469b98225f8892661f9bd457729d4c4\nrefs/heads/claude/m4-j4-maintainer-recovers-4547 0342281703344fbfb28d2c7e63fd1fd76ceea805\nrefs/heads/claude/m4-j5-verifier-establishes-4548 65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6\nrefs/heads/claude/machine-done-witness-4598 35c02b9f010b4a0ff8aec4c73e193034857ce976\nrefs/heads/claude/n1-local-tsa-4451 34e859fe3b157c44d25cd77fbf844ee0544838ce\nrefs/heads/claude/n1b-signer-polish-4458 b1df72fa1823dff433c1d45b469ab408f199da20\nrefs/heads/claude/n1c-verified-sign-4462 11a5981fd2b44f0296157a1c912344879ccc8fa4\nrefs/heads/claude/n2-fake-wires-4445 e42126ca23290df2b9c2cb4df9854b5ec4afde7b\nrefs/heads/claude/n2b-wire-disclosure-4452 acf9e123b542d42d4dfd07f3e1df739d116a5dc9\nrefs/heads/claude/n2c-wire-in-4461 298078c50978ff17093d8d305ef65995a5f15d33\nrefs/heads/claude/new-session-10d07a 92c19335ccf7de54af46fecd016e62138631d1cd\nrefs/heads/claude/outsider-reenters-triage-4596 348837443ba04b062422c046c6874efbd53406a2\nrefs/heads/claude/p1-any-checkpoint-4474 e9a6f1b294264af649664adfc90301ce9c308736\nrefs/heads/claude/p1b-cli-row-continue-4503 096edf1d720224137f1bf916a71220f438263a97\nrefs/heads/claude/p2-tsa-token-read-4491 b4b853c6adb7830cd5d37d792609dd604a50c21d\nrefs/heads/claude/p2b-imprint-equality-4499 a20742df22123758c9722ce1326dc178d84c2356\nrefs/heads/claude/p2c-pathone-strict-4505 f143af81afdee92f6606e714dc1f05958d5b842e\nrefs/heads/claude/percard-sort-4630 4b28f9a336e476f81572fef42fadb626a796ddf8\nrefs/heads/claude/r1-engine-unit-4513 64b004d749ec5965f425fcf8195988cd8a6dcd29\nrefs/heads/claude/raw-seq-verdicts-4617 a00ee83a2d11baaac0c6ebb02f58c40a3bcd11d4\nrefs/heads/claude/rls-probe-4558 8bc3e5fb062b614d3c93378d5e9cd0186e438258\nrefs/heads/claude/rls-probe-4567 a40ed397fa7f84275546de8c53dd8fcdc7982155\nrefs/heads/claude/rls-probe-4581 408d5d7592a8cf130dc04e99b8a71217773ed892\nrefs/heads/claude/route-guard-duplicates-4618 1111bdc1e6f37fe190933b8e542f6af4ec987abb\nrefs/heads/claude/shard3-isolation-4561 755d87978741cffc0940147414475a121059e697\nrefs/heads/claude/sibling-sentences-4593 7a73fb93dd3c12668af3f79057182143ab3cf7c9\nrefs/heads/claude/stale-docstrings-4580 ead3b4c8e3609caab78ded1344c5ea9a662552d5\nrefs/heads/claude/t1-template-lock-4496 51ebe7dd07d3e1783f91e68363029f0230f4b603\nrefs/heads/claude/u11c-close-cause-4443 c1d042fc34d7d5f699875a9928ef65357782c163\nrefs/heads/claude/u11d-protect-complete-4444 5e44bab42bf3636c331165f1c67a7babf1ff0cd6\nrefs/heads/claude/u11e-terminal-organ-4467 701a7d00d84a79e151f9d5993ea84d277875a765\nrefs/heads/claude/u11eb-terminal-anchor-4475 ec6591387e5636fbafadf7ce1270484b895ed5c6\nrefs/heads/claude/u11ec-verified-seal-4487 a49ce80e0b948b7895ffb80e668ad3bd323622e1\nrefs/heads/claude/u11f-protect-laws-4456 4cf9788f4e95e9aa418dcb11ef8ca91799109c84\nrefs/heads/claude/u11fb-assessed-4486 5159d6f77eca90824d7ae0501dfee2b840a0e239\nrefs/heads/claude/u11g-reopen-guard-4468 92bed13b6d1657ef7b84c4ed57f5f5484333f674\nrefs/heads/claude/u11h-offspan-draft-4478 8f821b5d0714c9e8813f00af5cdcf59ba45f647c\nrefs/heads/claude/u11i-reterminalize-4523 27eca118375bbe919526745b97b7cb6b652eabcb\nrefs/heads/claude/u11j-reopened-drafts-4488 85c4327656b93ca03f7cc669b8d49650e0a0ff37\nrefs/heads/claude/u2-landing-floor-4446 68351ac5b9bd58f58a12657140bed75e96bd3d8e\nrefs/heads/claude/u2e-sms-webhook-4453 8f831ce3dfa4824738b1676244b219cba7421753\nrefs/heads/claude/u2f-validation-root-4459 62644f37265a8687fc0627c70b079f3d1d851484\nrefs/heads/claude/u2g-console-text-4469 2964a05c699933b6aa33210cf607f6ca4b30dba2\nrefs/heads/claude/u2h-no-echo-4477 a2acd700e3b46fc4fa49ff1bdbe14f5cf9b7656c\nrefs/heads/claude/u2i-count-not-refs-4485 358e1f267826ca7f97b344fc3a601e830df192ce\nrefs/heads/claude/verdict-shapes-4623 43fe2bcfe916d193e37ae9574c2e90b7478412cb\nrefs/heads/claude/verifier-nesting-4626 3dc3a5283ca0be13fbf3dfd7bee9c157ff52fcf3\nrefs/heads/claude/w1-refusal-readers-4476 6f0b39a6f82a5bd5a22b70c52f4f0e805de67c8c\nrefs/heads/claude/walkjoin-truncation-4595 b66c96e7ddf11fd00faf23a9b84f0250f041642a\nrefs/heads/claude/worker-beat-stop-4592 24be41625cc67aec93596cce590085c740ee9077\nrefs/heads/claude/worker-db-restart-4559 f3051bc205f7b7c2e1d1aab04c45a6262f795255\nrefs/heads/claude/worker-db-restart-4572 88bd68853f49604f98a4ac9e4f34554bbc501819\nrefs/heads/claude/worker-stop-4583 8c4182e24139e40e3548ac8d05f753559c5bdf6f\nrefs/heads/claude/zero-audience-rest-4600 943805cefd5247d81c50ee9c34c2292daa686a54\nrefs/heads/claude/zero-audience-rest-4600-v2 8433c818bbe51cd6c44d12808d84460cb0f66e72\nrefs/heads/codex/accessibility-matrix 7eb613638f5528fc7c4924041c3501348a40de1d\nrefs/heads/codex/approval-review-regression 7b2f5f7a5f1c230373f133936f296d798b8226d1\nrefs/heads/codex/approved-reassess-identity-root 0f93cebe0385f16432175b3de9afd8d4a8546c19\nrefs/heads/codex/approved-reassess-identity-root-r2 425afb52904cb20c3d80e78440d21ded4b5e44f3\nrefs/heads/codex/as-recorded-ledger-4650 7ef5c855734d926c152624986eb66adfa2ca677c\nrefs/heads/codex/as-recorded-ledger-door-4651 7ef5c855734d926c152624986eb66adfa2ca677c\nrefs/heads/codex/buildout-decisions-20260914 eb18e296d91b619dfa7359eb26694c789e6d84c7\nrefs/heads/codex/checkpoint-platform-20260923 c484288d93b029e7efeb4d3fe08cf7b5a3459622\nrefs/heads/codex/console-session-reads 10c831b2fe4dadd0937f688d24eb10c58ea532d5\nrefs/heads/codex/console-session-reads-door-4650 b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca\nrefs/heads/codex/console-session-reads-standalone b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca\nrefs/heads/codex/delivery-receipt-matrix-4650 e676fb82bc8238feb1aa0bac975b8d278de42829\nrefs/heads/codex/delivery-receipt-recovery-4650 2e140b58cd1e5432bf1260c780740799262f2356\nrefs/heads/codex/delivery-receipt-recovery-door-4645 2e140b58cd1e5432bf1260c780740799262f2356\nrefs/heads/codex/entrance-resolve-road ac26388c7d8173a6d0942dbbfb351a58ace913b3\nrefs/heads/codex/exchange-handoff 22df7d6082050f40cfb45e223501c7feef813193\nrefs/heads/codex/intake-outage-guidance 6fffab7bac34c1d6e6ca00048e830e6dafb66699\nrefs/heads/codex/land-records-14-2026-09-28 77d43ebf090ad83777b8907e699f87f3fa5c7718\nrefs/heads/codex/land-reviewed-local-integration-2026-09-28 13c941292faa727de504ee7fa9b85c95543c9622\nrefs/heads/codex/land-reviewed-local-integration-r2-2026-09-28 8db08f0631516cd9a1425981f29379c7cf0db9b9\nrefs/heads/codex/land-reviewed-local-integration-r3-2026-09-28 c56d148b758566e0b74798f7722cb38a9351adc3\nrefs/heads/codex/land-reviewed-local-integration-r4-2026-09-28 72f6452b38bcc5a8df219edfcb6fd89d7dca0697\nrefs/heads/codex/land-reviewed-local-integration-r5-2026-09-28 7e3afcb876bfcc952b2ae9b8ce07183adfcb832c\nrefs/heads/codex/land-reviewed-local-integration-r6-2026-09-28 643c7e7812c0cff6bead1323b431435b8241fe20\nrefs/heads/codex/land-reviewed-local-integration-r7-2026-09-28 dedb9b2348e1ca6d21e257206b641fc69df990c0\nrefs/heads/codex/land-tripwire-anchor-source-only-2026-09-28 6c05c5890437d40736b3ebd56471a41e771b4398\nrefs/heads/codex/land-walked-reach-source-only-2026-09-28 dce1a1b6dfd3afc595ff0d15d291c0de71269980\nrefs/heads/codex/land-worker-fixture-stability-2026-09-28 bf4cde6bda23a462ebc1230219882676919df852\nrefs/heads/codex/land-worker-fixture-stability-r2-2026-09-28 9ded1f9cf49db8291a8d3da0068306ba2ac8c791\nrefs/heads/codex/land-worker-seams-cleanup-2026-09-28 3d8eec6debb9a6fa1fbc31ad0e9bdbef548defe1\nrefs/heads/codex/late-disposition-preflight ae19132e9342c684167a677b56b9b5387204d11e\nrefs/heads/codex/late-preflight-door-4645 cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba\nrefs/heads/codex/late-session-recheck-4645 ae19132e9342c684167a677b56b9b5387204d11e\nrefs/heads/codex/living-audience-diagnostic-root 9c875128be99377346803c818cdd4c4a1a7d999d\nrefs/heads/codex/migration-fixture-init 37b4be3af84e44202522dbdd9ae0aaf2e85b94a4\nrefs/heads/codex/migration-host-docs c94da15509e55c16388408bbdad90bb8a08a98c1\nrefs/heads/codex/overflow-app-role-investigation ac26388c7d8173a6d0942dbbfb351a58ace913b3\nrefs/heads/codex/preflight-pending-word-docket e9f0c061452e8f1518cb71adc3a9173848b4a3d6\nrefs/heads/codex/preflight-pending-word-docket-r2 4345687966cc149979484ee284f62b080d3c0cf8\nrefs/heads/codex/preflight-tenant-guard 67b51cf5596c5657f6e7477e726bc81b3ab319ab\nrefs/heads/codex/preflight-tenant-guard-door-4651 67b51cf5596c5657f6e7477e726bc81b3ab319ab\nrefs/heads/codex/preflight-word-docket-bypass-4645 4345687966cc149979484ee284f62b080d3c0cf8\nrefs/heads/codex/preflight-word-docket-door-4651 4345687966cc149979484ee284f62b080d3c0cf8\nrefs/heads/codex/process-export-witness dbbe5a2910bf7052ad40ffe2287202649668c6ab\nrefs/heads/codex/r9-runtime-evidence-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1\nrefs/heads/codex/readability-allowance-retirement 5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0\nrefs/heads/codex/reassess-rides-order-root 425afb52904cb20c3d80e78440d21ded4b5e44f3\nrefs/heads/codex/reviewed-integration-r4-boundary-4651 72f6452b38bcc5a8df219edfcb6fd89d7dca0697\nrefs/heads/codex/reviewed-integration-r7-door-4645 dedb9b2348e1ca6d21e257206b641fc69df990c0\nrefs/heads/codex/reviewed-local-integration-r10 25b48aef2bdf9ff39e5f97ef9dab211c354ff136\nrefs/heads/codex/reviewed-local-integration-r11 204452fe4c406d594dc7f3a1ded9b0d5b2c02cf9\nrefs/heads/codex/reviewed-local-integration-r9 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1\nrefs/heads/codex/reviewed-local-integration-r9-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1\nrefs/heads/codex/send-type-authority 1feb333b1ee4de77662d788a01ca6dbd6f883f7d\nrefs/heads/codex/send-type-authority-r2 ee64eed10b929eb0dd4154276876b1540dee39ed\nrefs/heads/codex/server-document-language f72717b4c8a455beaee9dde87a918c98c0165fab\nrefs/heads/codex/server-language-door-4645 f72717b4c8a455beaee9dde87a918c98c0165fab\nrefs/heads/codex/sms-help-card 8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c\nrefs/heads/codex/stopped-beat-bypass-4645 1296b7a713ce12330c27061ddc690c1bc7cdef22\nrefs/heads/codex/stopped-beat-watch e956e6bea110c7aca1cac93701923a1b8abb0d2f\nrefs/heads/codex/stopped-beat-watch-cure-4650 1296b7a713ce12330c27061ddc690c1bc7cdef22\nrefs/heads/codex/store-r7-cure-root-bypass 0ae8471493caf1601b450aa4cb9a6fc67549a374\nrefs/heads/codex/store-r7-integration-cure-4650 65ca7236b5f95469ed33d7004e7de91b423fed3f\nrefs/heads/codex/store-r7-integration-cure-4650-attribution 0ae8471493caf1601b450aa4cb9a6fc67549a374\nrefs/heads/codex/store-r7-integration-door-4645 0ae8471493caf1601b450aa4cb9a6fc67549a374\nrefs/heads/codex/store-r7-investigation-4650 dedb9b2348e1ca6d21e257206b641fc69df990c0\nrefs/heads/codex/store-terminal-fence 95f6558528d88e343dffd000bc9443a0e58533f5\nrefs/heads/codex/store-terminal-fence-door-4645 95f6558528d88e343dffd000bc9443a0e58533f5\nrefs/heads/codex/store-terminal-holds-plan ac26388c7d8173a6d0942dbbfb351a58ace913b3\nrefs/heads/codex/store-terminal-parent-door-20260928 95f6558528d88e343dffd000bc9443a0e58533f5\nrefs/heads/codex/store-terminal-red-door-4645 4189f0503a713be01b0b48aacf3edc07e03606cc\nrefs/heads/codex/store-writer-order 4189f0503a713be01b0b48aacf3edc07e03606cc\nrefs/heads/codex/stranger-cure-door-4645 cc50e961636cac641338655e141c9eab8302ec02\nrefs/heads/codex/stranger-explain-bypass 77475881def7f3594806c7e94623d0ab50b100c8\nrefs/heads/codex/stranger-explain-verdict-cure-4651 77475881def7f3594806c7e94623d0ab50b100c8\nrefs/heads/codex/stranger-explain-verdict-door-4645 77475881def7f3594806c7e94623d0ab50b100c8\nrefs/heads/codex/stranger-namespace-4651 24438a0fbbb0a73fbee6b84e607e085f858b1b65\nrefs/heads/codex/stranger-namespace-cure-4651 452bc9c79443b44a71e70373ec014683884e6b08\nrefs/heads/codex/stranger-namespace-cure-door-4645 452bc9c79443b44a71e70373ec014683884e6b08\nrefs/heads/codex/stranger-namespace-door-4645 24438a0fbbb0a73fbee6b84e607e085f858b1b65\nrefs/heads/codex/stranger-r6-binding-door-4650 543f302c7a07b93ed4c2079790d105482acde332\nrefs/heads/codex/stranger-replay-stage1 cc50e961636cac641338655e141c9eab8302ec02\nrefs/heads/codex/stranger-reviewed-r6-binding 543f302c7a07b93ed4c2079790d105482acde332\nrefs/heads/codex/stranger-stage1-door-4645 3a1c4021734d4eb02f7c47e78657bf5be7237631\nrefs/heads/codex/stranger-stage2-cure-4650 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d\nrefs/heads/codex/stranger-stage2-cure-door-4645 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d\nrefs/heads/codex/stranger-stage2-synthetic-4650 b0208d8bd7ca400d7a0b82512598effb931a0d4f\nrefs/heads/codex/stranger-stage2-synthetic-door-4645 b0208d8bd7ca400d7a0b82512598effb931a0d4f\nrefs/heads/codex/tenant-head-proof-4650 25b48aef2bdf9ff39e5f97ef9dab211c354ff136\nrefs/heads/codex/tripwire-exact-anchor 82dce495b6a2b238075d8cdc61611c46000b4da7\nrefs/heads/codex/walked-reach 25dc69f71d4402d7a98899a92683f7039a46b3bd\nrefs/heads/codex/walked-reach-fixture-owner 3314aa485c715f59c51c2bad6fcc1b7603fbc521\nrefs/heads/codex/worker-seams-cleanup 989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9\nrefs/heads/codex/writer-order-parent-door 4189f0503a713be01b0b48aacf3edc07e03606cc\nrefs/heads/codex/writer-order-parent-red ac26388c7d8173a6d0942dbbfb351a58ace913b3\nrefs/heads/founder/enactment-2026-09-24 263fca866e5c738ed462bc23cfe2b90f249f7f7f\nrefs/heads/main cc207fd5e66645188f922f54b4ccd6929262b01d\nrefs/heads/the-corpus-grows-a-guard-that-asks-whether-it-ran-and-the-st 4f4da5e1903717e872fe480d624d23a22a35cf0b\n",
+  "final_status": ""
+}

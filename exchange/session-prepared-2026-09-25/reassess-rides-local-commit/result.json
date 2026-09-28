@@ -1,0 +1,38 @@
+{
+  "base": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+  "head": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+  "tree": "febdd9e9228fe2860504969128c9d23060556ebf",
+  "test_commit": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n22\t12\tpackages/spine/notify/reassess.py\n209\t0\tpackages/spine/tests/test_reassess_rides_order.py\n",
+  "shortstat": "3 files changed, 233 insertions(+), 13 deletions(-)",
+  "source_sha256": "f7cb8a7e6e069519466f1f13b551f72804ddb465e3e5a24e227ecf784a9b1f88",
+  "test_sha256": "96a9241857ff8075b2ac08a20a02f22afe042a6709bd88e1a619ca40f977f360",
+  "map_sha256": "4b14db0b48325b8e8daaff152c34e5b9cf0927e03d574c91e0a8140fdac24f09",
+  "old_paths_unchanged": 1474,
+  "old_test_paths_unchanged": 169,
+  "migrations_unchanged": 126,
+  "checks": [
+    {
+      "name": "map",
+      "exit": 0,
+      "wall_seconds": 1.0137937500257976
+    },
+    {
+      "name": "all-five",
+      "exit": 0,
+      "wall_seconds": 0.5114226249861531
+    },
+    {
+      "name": "full-r10-range",
+      "exit": 0,
+      "wall_seconds": 0.6347103330190293
+    },
+    {
+      "name": "diff",
+      "exit": 0,
+      "wall_seconds": 0.01931762500316836
+    }
+  ],
+  "clean": true,
+  "completed": "2026-09-28T14:48:58.591010+00:00"
+}

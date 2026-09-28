@@ -1,0 +1,81 @@
+{
+  "started": "2026-09-28T14:45:37.800592+00:00",
+  "completed": "2026-09-28T14:46:41.972301+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_reassess_rides_order",
+    "packages.spine.tests.test_reassess_identity",
+    "packages.spine.tests.test_reassess",
+    "packages.spine.tests.test_writer_order"
+  ],
+  "pid": 63151,
+  "returncode": 0,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 63.81273216698901,
+  "owned_containers": {
+    "dcf2ec240237a713b4708298305611616494b2614ae48f9da79a6c86a482712a": [
+      "e5fe4c869f13007038aa29d8e2fe8988498d39f78d3ec1121ca25d720255a10d"
+    ],
+    "5a7623046fb99b152d322d9be1b0e46db32112e0d61b5ee4a97ab8bc8a63102a": [
+      "8c23da4688c4833ded54c0cd5bc3334a1d98c3051c5744dd4c48e872d783ce46"
+    ],
+    "992fc75a5b2639c92648f716ba7fbc8d023b562ef85289036d18736e3fbd81f7": [
+      "36b792166fe631bc4c4421c17c95128660783e9318ca98035a00f714e0271f97"
+    ],
+    "7c38db2f7fde4d043e4f841bf1876ef11573f697ede79d688d01d90e19225bdf": [
+      "1596d6c737e835d7d705da5487df155240fc9987d699d1c0032920c12fd06b2f"
+    ]
+  },
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "dcf2ec240237a713b4708298305611616494b2614ae48f9da79a6c86a482712a",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "e5fe4c869f13007038aa29d8e2fe8988498d39f78d3ec1121ca25d720255a10d",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "5a7623046fb99b152d322d9be1b0e46db32112e0d61b5ee4a97ab8bc8a63102a",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "8c23da4688c4833ded54c0cd5bc3334a1d98c3051c5744dd4c48e872d783ce46",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "992fc75a5b2639c92648f716ba7fbc8d023b562ef85289036d18736e3fbd81f7",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "36b792166fe631bc4c4421c17c95128660783e9318ca98035a00f714e0271f97",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "7c38db2f7fde4d043e4f841bf1876ef11573f697ede79d688d01d90e19225bdf",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "1596d6c737e835d7d705da5487df155240fc9987d699d1c0032920c12fd06b2f",
+      "absent": true
+    }
+  ],
+  "monitor_errors": [],
+  "port_free_after": true,
+  "product_sha256": "f7cb8a7e6e069519466f1f13b551f72804ddb465e3e5a24e227ecf784a9b1f88",
+  "test_sha256": "96a9241857ff8075b2ac08a20a02f22afe042a6709bd88e1a619ca40f977f360",
+  "head": "9c84bd681ccfb23c32489c0913941b653867a7ec"
+}

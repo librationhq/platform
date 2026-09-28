@@ -1,0 +1,31 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:db/migrations/0002_sealed_store.sql
+Whole-source bytes: 12625
+Whole-source SHA256: 784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476
+Numbered receipt, not a raw source copy.
+
+145: CREATE TRIGGER events_insert_only
+146:     BEFORE UPDATE OR DELETE OR TRUNCATE ON spine.events
+147:     FOR EACH STATEMENT EXECUTE FUNCTION spine.forbid_event_mutation();
+148: 
+149: -- Door F-2 (slice-2 review, proven live): a default-ENABLE trigger is
+150: -- silently skipped under session_replication_role=replica — a no-DDL
+151: -- superuser edit path. ALWAYS closes it; until the D-014 chain verifier
+152: -- slices land, this trigger is the only suspenders against that class.
+153: ALTER TABLE spine.events ENABLE ALWAYS TRIGGER events_insert_only;
+154: 
+155: -- ── the atomicity law's staging + the poison quarantine (B-19a) ─────────────
+156: CREATE TABLE spine.event_staging (
+157:     staging_id  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+158:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+159:     card_id     uuid,
+160:     literal     text NOT NULL REFERENCES spine.event_literals (literal),
+161:     payload     jsonb NOT NULL,
+162:     created_at  timestamptz NOT NULL DEFAULT now(),
+163:     folded      boolean NOT NULL DEFAULT false
+164: );
+165: 
+166: ALTER TABLE spine.event_staging ENABLE ROW LEVEL SECURITY;
+167: ALTER TABLE spine.event_staging FORCE ROW LEVEL SECURITY;
+168: CREATE POLICY tenant_isolation ON spine.event_staging
+169:     USING (tenant_id = spine.current_tenant());
+170: 

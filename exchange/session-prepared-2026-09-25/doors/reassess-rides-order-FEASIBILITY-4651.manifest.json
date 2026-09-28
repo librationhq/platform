@@ -1,0 +1,123 @@
+*Landed copy: 23 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "author": "Codex checker4651",
+  "scope": "T0 source-only feasibility, not PR66 review or runtime evidence",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-FEASIBILITY-4651.md",
+      "bytes": 16224,
+      "sha256": "3574fae9886036da43d276e631641667bf2d67fa7038f7730f056c3222b72620"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/01-packages__spine__notify__reassess.py.txt",
+      "bytes": 16352,
+      "sha256": "74bfe6670805f0fb62e65d4a7a5c05e10dd0197e1bedc1b921e93558a5165627"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/02-packages__spine__notify__locking.py.txt",
+      "bytes": 2306,
+      "sha256": "d2fe07697347b08ef3c319bb9e96dc7f3e2501af72e85d6a9053f2ef7d0f97c0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/03-packages__spine__tests__test_writer_order.py.txt",
+      "bytes": 27902,
+      "sha256": "f5cab1722056ad459808f8796b06364ff829b8d6991ef709d1311b71008af249"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/04-packages__spine__notify__lifecycle.py.txt",
+      "bytes": 12467,
+      "sha256": "e65d1015fd1f4bdbcabb0c26a64a00bf3aec89a8dad61f178f9f14bdf0adf92d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/05-packages__spine__protect.py.txt",
+      "bytes": 8584,
+      "sha256": "2f52eb6344f06ffe1db8cbbfb1da7837c38150904c10d6a5d4fd043737d2c2ea"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/06-packages__spine__notify__compose.py.txt",
+      "bytes": 6106,
+      "sha256": "cc4a8496a2982d9f3d8e2c76e3f6a41719c1f0c93638c690f63377cf85cbfa27"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/07-packages__spine__notify__draft.py.txt",
+      "bytes": 5857,
+      "sha256": "e4157be0f74ad381a1d3f34f7923419e9a454175789063f006b6287cf26f7c1d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/08-packages__spine__criteria__people.py.txt",
+      "bytes": 7622,
+      "sha256": "296bbb5ad163601355dbdc701533687b13e91c2e0712ad7830c50401161b7333"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/09-packages__spine__notify__dispatch.py.txt",
+      "bytes": 3877,
+      "sha256": "49bc0aa5f761dd78d0b5bf46ff7594f68685539ba91a3dd26127968b423be6c4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/10-packages__spine__route__apply.py.txt",
+      "bytes": 6808,
+      "sha256": "12c8a021ecf262a932069b1bdf4fdd23cc370b2b91bdf713ac461bdbf80f45ec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/11-packages__spine__triage__ratify.py.txt",
+      "bytes": 5481,
+      "sha256": "258f2cb8843730e58b655e31cedc350d2e57dc0aace0e7a45d0a49749bfa440f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/12-packages__spine__tests__test_lifecycle.py.txt",
+      "bytes": 4081,
+      "sha256": "e8e8d71b656da28b62d7f5908ecd12b3584ecfa5b3cd7e3e1e5ffe2c3ab57472"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/13-packages__spine__tests__test_reassess.py.txt",
+      "bytes": 6723,
+      "sha256": "32e7a347037f883c4e4cf9581a6845adebddea3ee9abb5a6b386253f555ed03f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/14-db__migrations__0002_sealed_store.sql.txt",
+      "bytes": 1617,
+      "sha256": "637a18a8cfa76635dc016302dd1ce22054b0ff6872bed9b92ffb95f4e09a092d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/15-db__migrations__0007_retention_and_residue.sql.txt",
+      "bytes": 1703,
+      "sha256": "a6fe2531ada1c15603da70aaa2c367d138904ee2259ecd16f21ff454167afcb1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/16-db__migrations__0096_the_staged_seals_learn_their_order.sql.txt",
+      "bytes": 1481,
+      "sha256": "65c14ad13fe08d8f65045472ec331e5ecfeeb634f42c4fdc4bea05fd5b5fb003"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/17-db__migrations__0126_stored_terminal_holds.sql.txt",
+      "bytes": 10711,
+      "sha256": "49bf1775ebc2c0d45d2660ef5f8eb85930fef3763ad3da394db0817a3730e7e8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/18-ARCHITECTURE.md.txt",
+      "bytes": 5716,
+      "sha256": "1976341d82bca8e70c32ac7390aefaac7bf58221d6bce8a9925f3bdde894e317"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/19-fix_plan.md.txt",
+      "bytes": 3793,
+      "sha256": "742850bcd3a71c88223d01b40ab8e46415a567ec1c1b0483614a83c9f5dfdb66"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/additional-source-spans.txt",
+      "bytes": 3107,
+      "sha256": "c93e8ec7c3b46a8881414282ce0dc64b990fe92d31e395ce8f2c4f2ec620780c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/brief-original.md",
+      "bytes": 2024,
+      "sha256": "05c451dc11cd7237be2433315ab4a417f9f947393cef2d25323129786d3fef96"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-4651-evidence/source-identities.json",
+      "bytes": 12407,
+      "sha256": "94e6a7ceb97eb49c4234e416b1f74ecde38e617b074cacecb91e3796110dafec"
+    }
+  ]
+}

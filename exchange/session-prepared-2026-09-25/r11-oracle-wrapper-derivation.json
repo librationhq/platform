@@ -1,0 +1,15 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source_wrapper": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r10.py",
+  "source_sha256": "02e8c16af24ad9ccb61942ce87caa6bfcea8975f5c0a53c05f7b49b162213017",
+  "derived_wrapper": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r11.py",
+  "derived_sha256": "8186228745322c1dae2b7b85f78380a8f96a24919ee9386c5c73e572bcd4d4da",
+  "substitutions": {
+    "r10": "r11",
+    "25b48aef2bdf9ff39e5f97ef9dab211c354ff136": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095"
+  },
+  "mechanism_equal_except_labels_and_source_pin": true,
+  "executed": false,
+  "limits": "Preparation only. No review-release receipt exists. Prior qualified external 350ms resource observation; no universal descendant/host-loss guarantee."
+}

@@ -1,0 +1,8 @@
+{
+  "name": "spine-intake-test-pg-82",
+  "name_absent": true,
+  "port": 5583,
+  "port_free": true,
+  "image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "time": "2026-09-28T14:35:01.378392+00:00"
+}

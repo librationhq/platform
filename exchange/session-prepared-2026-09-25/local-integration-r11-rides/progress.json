@@ -1,0 +1,26 @@
+[
+  {
+    "source": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+    "head": "526ea85750092c95ac9b82cafaf4d155fcd58be5",
+    "receipt": {
+      "name": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+      "exit": 0,
+      "wall_seconds": 0.04707620901172049
+    },
+    "map_conflict": false,
+    "numstat": "209\t0\tpackages/spine/tests/test_reassess_rides_order.py\n",
+    "at": "2026-09-28T15:08:37.215127+00:00"
+  },
+  {
+    "source": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+    "head": "ec8c20963cc0f67e279aaeccda6ae145878d4c9c",
+    "receipt": {
+      "name": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "exit": 0,
+      "wall_seconds": 0.040150542015908286
+    },
+    "map_conflict": false,
+    "numstat": "1\t0\tARCHITECTURE_MAP.md\n22\t12\tpackages/spine/notify/reassess.py\n",
+    "at": "2026-09-28T15:08:37.355005+00:00"
+  }
+]

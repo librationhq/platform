@@ -1,0 +1,162 @@
+*Landed copy: 31 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "raw-original-identities",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/reassess-rides-order-root-MAKER.md",
+      "bytes": 6360,
+      "sha256": "bc101bfc1c04692ed24c3e5ba06628bb4503b92fb8f46f22305a50d966210017"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/reassess-rides-order-source-4651.md",
+      "bytes": 2764,
+      "sha256": "feb94665002ebf793af836c681374ec283233e89c519c7c9da31595984044cc6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/preserve-rides-candidate-and-identity-door.py",
+      "bytes": 13208,
+      "sha256": "64367be05dc190d07b9caa948b977bc097ccfff64ba5d1417fb160c7e873bc25"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/author-reassess-rides-witness.py",
+      "bytes": 11633,
+      "sha256": "1094661b6c1bb6179d58913c32faff6011f0a36eda5eb5b790389703110a3c22"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reassess-rides-owned.py",
+      "bytes": 4400,
+      "sha256": "738f4099cea64fdb4260069b4a534c78079f44f699d26279f4c53d306faac61e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-rides-order.py",
+      "bytes": 3482,
+      "sha256": "f53cb8bdc0a6a01acbfceb1c94f75d67400e530a13cf0b83c4017be5ffe2992c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-rides-order-r2.py",
+      "bytes": 2042,
+      "sha256": "c0fa159142ee5444428f32ec534a229ba71cfd0991532ac657384c63429b5944"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/freeze-reassess-rides-order.py",
+      "bytes": 4098,
+      "sha256": "5ae0c68d12f3aaa4a084db0612757fd41fbb73ab53d000d2094be5c5a252ed31"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-authoring/after-source.py",
+      "bytes": 20335,
+      "sha256": "f7cb8a7e6e069519466f1f13b551f72804ddb465e3e5a24e227ecf784a9b1f88"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-authoring/before-source.py",
+      "bytes": 19706,
+      "sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-authoring/red-tests.py",
+      "bytes": 10664,
+      "sha256": "96a9241857ff8075b2ac08a20a02f22afe042a6709bd88e1a619ca40f977f360"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-authoring/test-commit.json",
+      "bytes": 177,
+      "sha256": "6e0e52e251456999394fd27cd8625ae23eab7391da1a126925f6488e7f5a2501"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-authoring/test-commit.txt",
+      "bytes": 761,
+      "sha256": "34d94d650a6dda3945ecaef0c7612f81138bdc903595e4959489b7fa4c4710ff"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-red-r1/observations.json",
+      "bytes": 8934,
+      "sha256": "b100338664e6b1632e60472896b5334c730341f23b783e3242e126895859af9e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-red-r1/pre-cleanup.json",
+      "bytes": 371,
+      "sha256": "1d298bf8d06e26b9eb4af529993d95b4ea6da3e10111429e0d353814ed35558e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-red-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "67ca9518381ffd08f0f3633e7b0809de044a13a46c44bde13e633be2df2ffffb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-red-r1/result.json",
+      "bytes": 1300,
+      "sha256": "f84c8421a58726238c6b7e1085013ce3195ceebd86196c84cd3536c44c00210d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-red-r1/stderr.txt",
+      "bytes": 2690,
+      "sha256": "63d6837178f3c73a2b93cd7224dba6ba7b7f216e7706c928a898691a73d77c3e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-red-r1/stdout.txt",
+      "bytes": 2372,
+      "sha256": "d8f392b214bb4800d5ea0dd50e32d86ff51d174aa5b4a194861622130ee09b4c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-green-r1/observations.json",
+      "bytes": 37559,
+      "sha256": "9047b7bc0a0401880deff12a4612de14e90998a771606c5420962cfa41e497d5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-green-r1/pre-cleanup.json",
+      "bytes": 833,
+      "sha256": "20c16ba670444e55a52c4f39c3c92268af42caaa5bb6d16ad1d6d2637942ccd2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-green-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "f3204a9a388e3e1ee9d9ef79f1e7f138c3013aac83b41c25ba350bb9cbbce119"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-green-r1/result.json",
+      "bytes": 2543,
+      "sha256": "6cf1c685c8a75b7849a3d40276bfcd0a10ddf53b35f94349c8ecd216d0d6099e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-green-r1/stderr.txt",
+      "bytes": 6871,
+      "sha256": "f74bec36b1b43f42b19c2c93cdc747b90c76b953d035a378ee3cfd8a5e178b0e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-green-r1/stdout.txt",
+      "bytes": 17905,
+      "sha256": "da6e9cf294a299a99561de0e3be24aaa066cf4fbe1d7a9b257d70e2431383b78"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-local-commit/all-five.log",
+      "bytes": 868,
+      "sha256": "5efd41da56684fbab41bda410e3e3868546e68bf36569763df08da682f4a2e63"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-local-commit/diff.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-local-commit/full-r10-range.log",
+      "bytes": 1156,
+      "sha256": "9abab967b326e2e172646211c66dee466961c246f116bb6cd9090c6123806a3a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-local-commit/map.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-local-commit/product-commit.txt",
+      "bytes": 1169,
+      "sha256": "10a543d6612879e1e47c1dda0a8079e9b8b553aa71e9f809bccbb5a74c0065d0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-rides-local-commit/result.json",
+      "bytes": 1267,
+      "sha256": "44bd34d087936daea295e718dad4e5ddf67d6725c657e07bf0f27cd1589eda3f"
+    }
+  ]
+}

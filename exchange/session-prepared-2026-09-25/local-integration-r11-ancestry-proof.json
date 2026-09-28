@@ -1,0 +1,83 @@
+{
+  "base": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "head": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "tree": "d76500fad3874c3e38be1287d1ba7665f84d6b32",
+  "nonmap_whole_diff_and_end_blob_proofs": [
+    {
+      "source": "bb61cd084e0a8604e7d5d4635c2ea268266377ed",
+      "picked": "42dcb3848020acdfbf28774fe622b2165b823b25",
+      "path": "packages/spine/tests/test_audience_delta.py",
+      "patch_sha256": "c2d1182904d940a1a282cc932e37ae141fad43ad64500b0a141f7094ff3ea8ad",
+      "end_blob": "3b9328c9cca46c3afede3296eaf80db7fbb449cf"
+    },
+    {
+      "source": "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+      "picked": "165b71ef46bc7a2af7628741c6afce1905862b60",
+      "path": "packages/spine/notify/audience_delta.py",
+      "patch_sha256": "18b8102597243201746b4688d75c8f3c2eab54b3cd4a6b1d1089d600b77bd0e5",
+      "end_blob": "870ace1ef22b097985131abf92464b00260b9613"
+    },
+    {
+      "source": "a7c9fb0459c94dd180d309213f3d2ad7daab0820",
+      "picked": "940cb0e44380134cdc08e66c2cf33c4cf84d0914",
+      "path": "packages/spine/tests/test_audience_delta.py",
+      "patch_sha256": "4bfb8b764ac6f453c4ed7b074e5adef7cd1ae9d6647ca32c9d007cb4473bc2a0",
+      "end_blob": "873c9c92036429962d290b13386bf72a9b7f153b"
+    },
+    {
+      "source": "9c875128be99377346803c818cdd4c4a1a7d999d",
+      "picked": "204452fe4c406d594dc7f3a1ded9b0d5b2c02cf9",
+      "path": "packages/spine/notify/audience_delta.py",
+      "patch_sha256": "533eb0401edd0a5bd36bfc47339a691e1a383e73c49dae8d4f0f134a162cfb5e",
+      "end_blob": "23f70ff7090444b450aeb7c3245397c945e1a705"
+    },
+    {
+      "source": "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+      "picked": "92b69b24b851a06c85f5d2050839d3d64c204250",
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "patch_sha256": "5d5258cf76e0814355f01e01b847d922285272989690d927187fdb2d336249df",
+      "end_blob": "933dc05652d0afe31c4620d52ad17de7f0431555"
+    },
+    {
+      "source": "32a6a0c358982494b8316b4d558a8528207c2086",
+      "picked": "26de4dcaa5a8367d99c8bd71e09575b59fe441c9",
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "patch_sha256": "e4b5a16b95bec8f5c9522db5ef49c29d878f94a7abce18f619fca7ae747e07de",
+      "end_blob": "58b9f2a289e5472d232582ca8b99e808972c0924"
+    },
+    {
+      "source": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "picked": "425c4dd3aaee1ba058d192986161f09663d2da60",
+      "path": "packages/spine/notify/reassess.py",
+      "patch_sha256": "6f87ed074d0773c09a8410b8880db5db920d0ea15e0b816502a580e537718835",
+      "end_blob": "fecc4b0922ca239c4a90ed83667803abac395e25"
+    },
+    {
+      "source": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+      "picked": "526ea85750092c95ac9b82cafaf4d155fcd58be5",
+      "path": "packages/spine/tests/test_reassess_rides_order.py",
+      "patch_sha256": "7a9ac19ead7de47f5ddd54f910a4744c21d020217af6c21f0034aa75d98eabb6",
+      "end_blob": "8f8552d623b50da053d6db70457e8423228bf6e5"
+    },
+    {
+      "source": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "picked": "ec8c20963cc0f67e279aaeccda6ae145878d4c9c",
+      "path": "packages/spine/notify/reassess.py",
+      "patch_sha256": "1ed0a16348ee11c7f470771fab7483ff5b6f2ea9f6c3a7897dbd58b31c328896",
+      "end_blob": "e1f47845dffba17b771646089ece9f35b8eccd1d"
+    }
+  ],
+  "new_unit_count": 3,
+  "total_units": 28,
+  "source_pick_count": 72,
+  "commits_over_recorded_origin": 75,
+  "unchanged_old_paths": 1473,
+  "old_recursive_test_paths": 168,
+  "old_migration_paths": 126,
+  "changed_paths": "M\tARCHITECTURE_MAP.md\nA\tpackages/spine/notify/audience_delta.py\nM\tpackages/spine/notify/reassess.py\nA\tpackages/spine/tests/test_audience_delta.py\nA\tpackages/spine/tests/test_reassess_identity.py\nA\tpackages/spine/tests/test_reassess_rides_order.py\n",
+  "numstat": "13\t2\tARCHITECTURE_MAP.md\n709\t0\tpackages/spine/notify/audience_delta.py\n161\t49\tpackages/spine/notify/reassess.py\n402\t0\tpackages/spine/tests/test_audience_delta.py\n392\t0\tpackages/spine/tests/test_reassess_identity.py\n209\t0\tpackages/spine/tests/test_reassess_rides_order.py\n",
+  "shortstat": "6 files changed, 1886 insertions(+), 51 deletions(-)",
+  "clean": true,
+  "recorded": "2026-09-28T15:10:16.612218+00:00",
+  "scope": "Root source-composition claims for independent review; no new runtime or admission."
+}

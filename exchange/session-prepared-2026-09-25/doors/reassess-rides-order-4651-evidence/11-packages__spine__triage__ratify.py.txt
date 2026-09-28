@@ -1,0 +1,92 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/triage/ratify.py
+Whole-source bytes: 24995
+Whole-source SHA256: b5df818a4ebab9b5480e5db380896004af96e2e4d75b324476388fe96fbb4e69
+Numbered receipt, not a raw source copy.
+
+350: #: **ALL FOUR LAWFUL BASES ARE DRIVEN, and `triaged` is why.** The first cut
+351: #: hardcoded `triage_review`, and a door measured the consequence:
+352: #: `ratify()` moves a card to `triaged`, whose only machine exit is
+353: #: `route_card` — which cannot run until a campus calendar is wired. So a
+354: #: ratified card had NO door at all, and the act meant to end one dead end
+355: #: created a worse one. A human must always be able to say "this is not
+356: #: ours", from wherever the card is standing.
+357: _NOT_CAMPUS_BASES = _lawful_bases("early_not_campus")
+358: 
+359: #: **ASKED, NEVER HARDCODED — the same law, applied to this act.** The
+360: #: first cut wrote `expect_base="triage_review"` as a literal, which is
+361: #: the second copy of a state machine this module's header forbids. When
+362: #: his 2026-08-29 ⌁ widened the guard to reach `triaged`, a literal would
+363: #: have silently kept the old door while the statespec advertised a new
+364: #: one. This asks.
+365: _RATIFY_BASES = _lawful_bases("operator_ratify")
+366: 
+367: #: **THE TWO WORDS THIS ACT MAY SEAL — ASKED FOR THE SAME REASON THE
+368: #: BASES ARE** (`REFINEMENT` is the H-5 map: each action → the real §5.7
+369: #: literals its runtime transaction seals). Order is the model's own and
+370: #: is load-bearing: `[0]` is the first ratification, `[1]` the
+371: #: supersession his 2026-08-29 ruling minted (0123). A hand-written pair
+372: #: here would be the second copy of a vocabulary — the same defect one
+373: #: constant up, one namespace over. PUBLIC because `worker.py` reads the
+374: #: chain back with exactly this set and the two must never drift: a read
+375: #: that asked for one word while the writer sealed the other would hand
+376: #: routing the ratification a human has since superseded.
+377: RATIFICATION_LITERALS = REFINEMENT["operator_ratify"]
+378: 
+379: 
+380: def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
+381:                        actor_ref: str, reason: str) -> None:
+382:     """`early_not_campus` — **the honest second exit.** "This is not
+383:     ours," said by a name, with a reason, and recorded.
+384: 
+385:     Without this door, ratification is the ONLY way out of triage, and a
+386:     report that is genuinely not the campus's would have to be falsely
+387:     ratified to leave — a lie entering an append-only store. ARCHITECTURE
+388:     §5.9 is explicit that this is operator-ratified and that **rejection is
+389:     a verdict too**.
+390: 
+391:     **THE EMERGENCY-OVERLAY REFUSAL IS THE DATABASE'S, NOT THE STATESPEC'S,
+392:     and saying otherwise was wrong.** This docstring used to credit the
+393:     act's `terminals_unblocked` guard. A door executed it: `commit_action`
+394:     evaluates guards against `CardState(base=...)` with every other axis at
+395:     its DEFAULT, so `terminals_unblocked` is vacuously true for every card
+396:     and that guard never fires here. What actually refuses an engaged-
+397:     overlay card is the CHECK constraint `overlay_blocks_terminals`
+398:     (migration 0003), which raises at the write. The refusal is real and
+399:     correct; only the attribution was false, and a caller who believed the
+400:     wrong layer would have caught the wrong exception — which is exactly
+401:     what happened one file over.
+402: 
+403:     **R-1 (2026-09-24, door 4471 A3): the statespec's guard IS the refusal
+404:     again, and the CHECKs are its belt.** The engine reads the real card
+405:     under its lock, so `terminals_unblocked` refuses a live overlay, an open
+406:     escalation, an owed audience and a live notice here — the last two
+407:     never had a CHECK — as `ActionRefused`, a `ValueError`; the console
+408:     keeps the overlay's and the escalation's own sentences (`_a_refusal`).
+409:     """
+410:     _named(actor_ref, "a disposition")
+411:     _reasoned(reason, "a disposition")
+412:     with conn.cursor() as cur:
+413:         cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+414:                     "AND card_id = %s", (tenant_id, card_id))
+415:         row = cur.fetchone()
+416:     if row is None:
+417:         raise ValueError(
+418:             f"card {card_id!r} is not readable in this campus — there is "
+419:             "nothing to dispose")
+420:     base = row[0]
+421:     if base not in _NOT_CAMPUS_BASES:
+422:         raise ValueError(
+423:             f"a card in {base!r} is past the point where 'not ours' is an "
+424:             f"early disposition; §5.9 allows it from {_NOT_CAMPUS_BASES!r}. "
+425:             "A card already routed or notified is ended by the acts that "
+426:             "own those tracks, never by re-classing its origin")
+427:     payload = {
+428:         "disposition": "not_campus",
+429:         "disposition_reason": reason,
+430:         "_actor": {"type": "human", "ref": actor_ref},
+431:     }
+432:     # The read above is a LAWFULNESS check, never the authority: the CAS
+433:     # inside `commit_action` re-asserts `base` at the write, so a card that
+434:     # moved in between is refused rather than written over.
+435:     commit_action(conn, tenant_id, card_id, "early_not_campus", payload,
+436:                   expect_base=base)

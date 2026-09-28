@@ -1,0 +1,32 @@
+[
+  {
+    "name": "all-five",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "evals/check_landing.py",
+      "--base",
+      "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "--head",
+      "425afb52904cb20c3d80e78440d21ded4b5e44f3"
+    ],
+    "pid": 63062,
+    "exit": 0,
+    "wall_seconds": 0.633225458994275,
+    "reaped": true
+  },
+  {
+    "name": "diff",
+    "argv": [
+      "git",
+      "diff",
+      "--check",
+      "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "425afb52904cb20c3d80e78440d21ded4b5e44f3"
+    ],
+    "pid": 63087,
+    "exit": 0,
+    "wall_seconds": 0.017938208009582013,
+    "reaped": true
+  }
+]

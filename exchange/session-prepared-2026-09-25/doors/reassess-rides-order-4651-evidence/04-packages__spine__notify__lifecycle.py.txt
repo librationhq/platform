@@ -1,0 +1,198 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/notify/lifecycle.py
+Whole-source bytes: 34815
+Whole-source SHA256: 1ae8485f7dd7c01dbe5ddcf8dfcf7b0683203cef450376be7d52a9924f7a6c04
+Numbered receipt, not a raw source copy.
+
+144:     # THE APPROVED-SIDE WITHDRAWAL (safety fork #1, founder ruling
+145:     # 2026-08-12): a NAMED HUMAN ends an approved-but-undispatched notice, so
+146:     # a wrong approval is RECALLABLE before it flies. It seals the SAME
+147:     # ratified literal (0002's notice.withdrawn) and rides the statespec's own
+148:     # new edge (approved → withdrawn — spec==code). rows_may_exist=False: an
+149:     # approved notice has not dispatched, so the delivery-row guard doubles as
+150:     # a safety check (a row means it already flew — refuse). supersedes_
+151:     # approval=True: the sealed approval_id is cleared on the terminal row and
+152:     # the withdrawal event points back at it — the approval event STANDS,
+153:     # append-only (the reassess.py precedent, which clears approval_id the
+154:     # same way when it supersedes an approval on an approved-exit).
+155:     "withdraw_approved": ("notice.withdrawn", ("approved",), "withdrawn",
+156:                           False, True),
+157: }
+158: 
+159: #: **THE TWO HONEST LIFECYCLE ENDS — `model.py::_serve`'s own pair**, and
+160: #: the ONLY endings that mark an audience SERVED. Both leave `notice_active`
+161: #: (the `_ACTS` table above says so), which is what makes the marking true:
+162: #: a notice at `notice_active` has DISPATCHED. The draft-side terminals
+163: #: (`withdrawn`, `rejected`) are deliberately absent — §5.9 B-4: they
+164: #: terminate the DRAFT, never the audience obligation.
+165: _SERVES = frozenset({"notice_resolved", "expired"})
+166: 
+167: 
+168: def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
+169:     """`guiding → protect_complete` when THE PROTECT-DISCHARGE LAW holds over
+170:     the card's REAL rows (ARCHITECTURE §5.9, cures FX-1; D-6): a ratified
+171:     audience exists, NONE is still `unserved` — each was SERVED by a notice's
+172:     honest end or DISCHARGED by a named human's seal — and no notice is in
+173:     flight. `cur` rides the caller's transaction, whose session tenant the
+174:     caller has asserted. Returns whether the card moved. It seals nothing:
+175:     `protect_complete` is INTERNAL in the statespec, and the serve and
+176:     discharge seals that ended each obligation are its record.
+177: 
+178:     ~~**THE ROW CLAUSES RIDE IN THE COMPARE-AND-SWAP, NOT IN A `CardState`.**
+179:     `route/apply.py::commit_action` evaluates guards on a default-axes
+180:     fiction, where `obligations_met` is `all()` over nothing. … one
+181:     statement carrying the clauses is smaller, and atomic …~~ **R-1
+182:     (2026-09-24, door 4471 A3): it rides the engine, which now reads the
+183:     real card.** `commit_action` locks the card, hydrates every slot and
+184:     notice, and asks the statespec's own `protect_complete` guard of them;
+185:     the check-then-write is safe under that lock because every act that
+186:     puts a notice in flight (`record_approval`, the confession) or seats a
+187:     slot takes the same lock first, so nothing goes live in the gap. **The
+188:     one strengthening stays, as the engine's `belt=`:** a RATIFIED slot
+189:     must exist (door 4450: `all()` over none is the vacuity itself, and a
+190:     zero-slot estimate ends by `no_impact_determination`, a named operator's
+191:     act). A refusal is `False`, and the engine raises it only after its own
+192:     savepoint has closed, so the caller's transaction keeps the lock — the
+193:     second of two evaluators still waits for the first to commit.
+194: 
+195:     **NEVER ON DRAFT DISPOSAL.** A withdrawn or rejected draft ends the
+196:     DRAFT (§5.9 B-4), ~~so the only callers are the acts that END an
+197:     obligation: `_end_notice` on `_SERVES`, and — by D-6 —
+198:     `protect.py::discharge_audience`, which does not call this yet.~~
+199:     **and still never completes a card on its own account (U11f, doors
+200:     4450 A3/A4): the callers are now `_end_notice` after EVERY ending and
+201:     `protect.py::discharge_audience`.** ~~The statement~~ **The guard (R-1)**
+202:     carries the whole law,
+203:     so evaluating after a disposal is safe: a draft-side ending moves no
+204:     audience and no flight, and completes only a card whose law was already
+205:     met. And it is needed: a recall (`withdraw_approved`, approved →
+206:     withdrawn) serves nobody yet can take the LAST notice out of flight —
+207:     the act that makes the law true over obligations already ended.
+208:     """
+209:     try:
+210:         commit_action(cur.connection, tenant_id, card_id, "protect_complete",
+211:                       None, belt=lambda s: len(s.audiences) > 0)
+212:     except ActionRefused:
+213:         return False
+214:     return True
+215: 
+216: 
+217: def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
+218:                 reason: str, act: str,
+219:                 actor_type: str = "human") -> dict:
+220:     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
+221:         _ACTS[act]
+222:     if not has_visible_character(actor_ref):
+223:         raise ValueError(
+224:             f"a notice is {act}d by a NAMED human — an ending signed by "
+225:             "nobody is a false record of who was in the loop")
+226:     if not has_visible_character(reason):
+227:         raise ValueError(
+228:             f"{act} carries its reason: an ending nobody can explain is "
+229:             "an ending nobody can appeal")
+230:     with conn.transaction():
+231:         with conn.cursor() as cur:
+232:             assert_session_tenant(cur, tenant_id)
+233:             # PR-38: retain the parent before taking any child write lock.
+234:             # The locator is revalidated; the CAS still owns lawful state
+235:             # refusal and the missing notice still raises LookupError.
+236:             lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+237:             # THE CAS DISCIPLINE: move only from a lawful state, refuse
+238:             # with the actual state in the error otherwise — the same
+239:             # shape every mover in this package uses.
+240:             cur.execute(
+241:                 "UPDATE spine.notices SET state = %s "
+242:                 "WHERE tenant_id = %s AND notice_id = %s "
+243:                 "AND state = ANY(%s) "
+244:                 "RETURNING card_id, approval_id",
+245:                 (to_state, tenant_id, notice_id, list(from_states)))
+246:             row = cur.fetchone()
+247:             if row is None:
+248:                 cur.execute("SELECT state FROM spine.notices WHERE "
+249:                             "tenant_id = %s AND notice_id = %s",
+250:                             (tenant_id, notice_id))
+251:                 got = cur.fetchone()
+252:                 if got is None:
+253:                     # NOT FOUND (or cross-tenant / RLS-hidden) is a distinct
+254:                     # fact from a wrong-state refusal: LookupError so an acting
+255:                     # route can answer the flat 404 the sibling reads use, and
+256:                     # never leak "exists but wrong state" for an id the seat
+257:                     # cannot see. The CAS (below) still owns the wrong-state
+258:                     # refusal, which stays a ValueError.
+259:                     raise LookupError(
+260:                         f"no notice {notice_id!r} is readable in this tenant")
+261:                 raise ValueError(
+262:                     f"notice {notice_id!r} cannot be {act}d: it is "
+263:                     f"{got[0]!r} and {act} moves only "
+264:                     f"from {'/'.join(from_states)} — the statespec's own "
+265:                     "edge, not a preference")
+266:             card_id, prior_approval_id = row[0], row[1]
+267:             if supersedes_approval:
+268:                 # SUPERSEDE THE SEALED APPROVAL (founder ruling 2026-08-12):
+269:                 # clear approval_id on the now-terminal row so it no longer
+270:                 # points at a live approval (0004's approval_before_flight
+271:                 # CHECK permits NULL once state is terminal), and carry the
+272:                 # superseded id into the withdrawal event below — the approval
+273:                 # row and its notice.approved event are INSERT-only and STAND.
+274:                 cur.execute(
+275:                     "UPDATE spine.notices SET approval_id = NULL "
+276:                     "WHERE tenant_id = %s AND notice_id = %s",
+277:                     (tenant_id, notice_id))
+278:             if not rows_may_exist:
+370:                     "WHERE n.tenant_id = a.tenant_id "
+371:                     "  AND n.card_id = a.card_id "
+372:                     "  AND n.audience_idx = a.audience_idx "
+373:                     "  AND n.tenant_id = %s AND n.notice_id = %s "
+374:                     "  AND a.status = 'unserved'",
+375:                     (tenant_id, notice_id))
+376:             # ── AND THE LAW, after EVERY ending (D-6; U11f, door 4450 A4 —
+377:             # not only `_SERVES`): if nothing is owed and nothing is in
+378:             # flight, the protect track completes — same transaction, over
+379:             # the rows this very act just wrote. A disposal cannot fake it
+380:             # (the statement reads obligations, never drafts); a recall that
+381:             # lands the last notice out of flight is what completes.
+382:             complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
+383:             payload = {
+384:                 "notice_id": str(notice_id),
+385:                 "actor_ref": actor_ref.strip(),
+386:                 "reason": reason.strip(),
+387:                 "held_rows_withdrawn": withdrawn,
+388:                 "_actor": {"type": actor_type, "ref": actor_ref.strip()},
+389:             }
+390:             if supersedes_approval:
+391:                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
+392:                 # record reads "approved (via this approval_id), then withdrawn
+393:                 # by this human for this reason". from_state marks it as the
+394:                 # approved-side withdrawal, not a draft one, so the sealed
+395:                 # record distinguishes the two even though both seal
+396:                 # notice.withdrawn (the vocabulary door's PREFER-reuse).
+397:                 payload["from_state"] = from_states[0]
+398:                 payload["superseded_approval_id"] = (
+399:                     str(prior_approval_id) if prior_approval_id else None)
+400:             cur.execute(
+401:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+402:                 "literal, payload) VALUES (%s, %s, %s, %s)",
+403:                 (tenant_id, card_id, literal, json.dumps(payload)))
+404:     out = {"notice_id": str(notice_id), "state": to_state,
+405:            "held_rows_withdrawn": withdrawn}
+406:     if supersedes_approval:
+407:         out["superseded_approval_id"] = (
+408:             str(prior_approval_id) if prior_approval_id else None)
+409:     return out
+410: 
+411: 
+449: def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
+450:                                   actor_ref: str, reason: str) -> dict:
+451:     """approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
+452:     notice (safety fork #1, founder ruling 2026-08-12). Before this act, an
+453:     approval was unrecallable — a wrong one flew and only another confession
+454:     could answer it. Here the approval is SUPERSEDED (approval_id cleared,
+455:     the superseded id carried into the withdrawal event) while the approval
+456:     event itself STANDS: the record shows "approved by X, then withdrawn by Y
+457:     for reason Z". Refuses a notice that is not 'approved' (the CAS), a blank
+458:     withdrawer, and a blank reason; raises LookupError for a notice this
+459:     tenant cannot see. The withdrawer is the acting route's session-witnessed
+460:     operator, never a body field."""
+461:     return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
+462:                        actor_ref=actor_ref, reason=reason,
+463:                        act="withdraw_approved")
+464: 

@@ -1,0 +1,2490 @@
+[
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "image",
+      "inspect",
+      "--format",
+      "{{.Id}}",
+      "pgvector/pgvector:pg18"
+    ],
+    "returncode": 0,
+    "stdout": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\"\n\"2026-09-28T14:59:32.889768334Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\"\n\"2026-09-28T14:59:49.593161758Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6/_data\",\"Type\":\"volume\"}]\n\"removing\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 0,
+    "stdout": "\"a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\"\n\"2026-09-28T15:00:05.050758585Z\"\n\"/spine-intake-test-pg-82\"\n[{\"Destination\":\"/var/lib/postgresql\",\"Driver\":\"local\",\"Mode\":\"\",\"Name\":\"cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9\",\"Propagation\":\"\",\"RW\":true,\"Source\":\"/var/lib/docker/volumes/cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9/_data\",\"Type\":\"volume\"}]\n\"running\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: 2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "inspect",
+      "--type",
+      "container",
+      "--format",
+      "{{json .Id}}\n{{json .Created}}\n{{json .Name}}\n{{json .Mounts}}\n{{json .State.Status}}",
+      "2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1"
+    ],
+    "returncode": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: 2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "volume",
+      "inspect",
+      "8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: get 8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7: no such volume\n"
+  }
+]

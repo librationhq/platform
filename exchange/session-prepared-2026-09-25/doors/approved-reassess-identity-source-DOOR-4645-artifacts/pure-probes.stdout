@@ -1,0 +1,97 @@
+{
+  "scope": "pure literal row fixtures; tenancy inert; no live RLS or approval production demonstrated",
+  "cases": [
+    {
+      "case": "valid-baseline",
+      "result": "valid-binding-reached-assessment",
+      "matched": true,
+      "assess_calls": 1,
+      "query_count": 3
+    },
+    {
+      "case": "malformed-snapshot-UUID",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 2
+    },
+    {
+      "case": "non-string-snapshot-UUID",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 2
+    },
+    {
+      "case": "missing-snapshot-field",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 2
+    },
+    {
+      "case": "missing-approval-artifact",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 2
+    },
+    {
+      "case": "different-approval-card",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 2
+    },
+    {
+      "case": "different-snapshot-card",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 3
+    },
+    {
+      "case": "harm-correction-snapshot",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 3
+    },
+    {
+      "case": "missing-snapshot-row",
+      "result": "approved baseline binding is unavailable or inconsistent",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 3
+    },
+    {
+      "case": "missing-current-approval",
+      "result": "notice '00000000-0000-4000-8000-000000000003' is 'approved' with no approved baseline \u2014 reassessment diffs against an APPROVAL; run assess_and_draft for a first look",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 2
+    },
+    {
+      "case": "active-notice",
+      "result": "the notice is ACTIVE: its second look is the corrected-REVISION branch (a new revision with a fresh gate, never a silent rewrite), which lands with delivery (G-21) \u2014 nothing can reach notice_active until then",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 3
+    },
+    {
+      "case": "pending-notice",
+      "result": "notice '00000000-0000-4000-8000-000000000003' is 'pending_approval' \u2014 only a standing APPROVED notice is reassessed; a terminal or in-dispatch notice is not this function's to move",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 3
+    },
+    {
+      "case": "confession-notice",
+      "result": "notice '00000000-0000-4000-8000-000000000003' is a CONFESSION (harm_correction), and a confession is not reassessable: its audience is the people a named human NAMED as harmed, sealed at mint against the guidance that harmed them. Re-running the \u00a75.5 graph walk against today's memberships answers a DIFFERENT question \u2014 'who is affected now?' \u2014 so the delta would diff a graph answer against a human's naming, and a re-touch would strip the confession's approval under a machine actor and re-bind it to whichever confession sealed last. `notify/confession.py` states this law in its own docstring; this is where it is enforced. A confession that needs a different audience is a NEW confession through C1a + C1b. A wrong APPROVED confession currently has NO exit at all short of dispatch: this refusal closes the machine exit by law, and no human act moves any notice out of 'approved' today (withdraw/reject/resolve/expire all refuse that state) \u2014 whether a named human may withdraw one is the founder's open fork, recorded in fix_plan, not a remedy this guard may promise",
+      "matched": true,
+      "assess_calls": 0,
+      "query_count": 1
+    }
+  ],
+  "total": 13
+}

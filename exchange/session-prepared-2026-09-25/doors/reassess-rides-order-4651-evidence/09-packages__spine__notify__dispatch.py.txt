@@ -1,0 +1,61 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/notify/dispatch.py
+Whole-source bytes: 62901
+Whole-source SHA256: 429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c
+Numbered receipt, not a raw source copy.
+
+244: def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
+245:     """What can be observed of §5.7's epoch, right now.
+246: 
+247:     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
+248:     §5.7 says *"any revocation … bumps the epoch"* and revocation in
+249:     this repo is `approval_tokens.revoked_at` — the approval row itself
+250:     is INSERT-only, so the row alone could never move.
+251:     """
+252:     _assert_connection_contract(conn)
+253:     with conn.cursor() as cur:
+254:         assert_session_tenant(cur, tenant_id)
+255:         cur.execute(
+256:             # **THE EXPIRY IS READ WITH THE STATE, AND COMPARED AGAINST THE
+257:             # DATABASE'S OWN `now()`** — one clock for a fact about time,
+258:             # the same discipline `o.lease_expires_at > now()` already
+259:             # keeps in the fence below. A Python-side compare would put a
+260:             # process clock in charge of whether a person is reached.
+261:             "SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry, "
+262:             "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
+263:             "FROM spine.notices n "
+264:             "LEFT JOIN spine.approvals a "
+265:             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+266:             "LEFT JOIN spine.impact_snapshots s "
+267:             "  ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id "
+338:             # REFUSED OUTRIGHT rather than pinned-and-compared, which is
+339:             # the freeze and cap precedent forty lines down: a compare-only
+340:             # leg would bless a world expired at BOTH ends. It is
+341:             # deliberately NOT a fifth `EPOCH_COMPONENTS` entry either —
+342:             # that tuple is a QUOTATION of §5.7's own list, and inventing a
+343:             # component canon never named is the failure mode this module
+344:             # already refuses in the other direction.
+345:             raise EpochStale(
+346:                 f"notice {notice_id!r} EXPIRED at {expiry.isoformat()} and "
+347:                 "has not been dispatched: §5.6's triad makes the expiry a "
+348:                 "named human's own clock, and bytes leaving after it would "
+349:                 "reach people with guidance the institution has already "
+350:                 "said is over. A passed clock does not re-open — the "
+351:                 "lawful moves are a human's withdraw (the console act) or "
+352:                 "a fresh notice with a fresh signature")
+353:         if state != "approved" or approval_id is None:
+354:             # The worker RE-READS rather than trusting the claim: lock 3
+355:             # is an INDEPENDENT re-verification, and a notice withdrawn
+356:             # after the claim must not reach the wire because the claim
+357:             # once said it was fine.
+358:             raise EpochStale(
+359:                 f"notice {notice_id!r} is {state!r} with approval "
+360:                 f"{approval_id!r}: the approval that authorized this "
+361:                 f"send is no longer the notice's state")
+362:         cur.execute(
+363:             "SELECT token_id FROM spine.approval_tokens WHERE "
+364:             "tenant_id = %s AND approval_id = %s AND revoked_at IS NULL "
+365:             "ORDER BY token_id", (tenant_id, approval_id))
+366:         live = [str(t[0]) for t in cur.fetchall()]
+367:     with conn.cursor() as cur:
+368:         # **THE APPROVAL'S OWN SNAPSHOT — what the human actually
+369:         # signed.** Without it the epoch was SELF-REFERENTIAL: it pinned

@@ -1,0 +1,121 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/criteria/people.py
+Whole-source bytes: 68081
+Whole-source SHA256: 2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808
+Numbered receipt, not a raw source copy.
+
+223: def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
+224:     """§5.5's anti-locating guard: person-membership reads happen inside
+225:     an ACTIVE CARD CONTEXT.
+226: 
+227:     **THIS IS ONE FUNCTION BECAUSE I WROTE THE CHECK TWICE AND GOT IT
+228:     WRONG THE SECOND TIME.** A door found `resolve_people` treating
+229:     "active" as a non-empty string; I cured it there — and then wrote
+230:     `union_declared_dependencies` **in the same file, one hundred lines
+231:     down, with the identical defect**, on the table whose own migration
+232:     argues it is GRAVER. A second door found that. **ONE REFEREE FOR
+233:     ALL COPIES OF A LAW**, and a law worth curing is worth extracting.
+234: 
+235:     The card must EXIST, be THIS TENANT's, and not be a §5.9 TERMINAL —
+236:     derived from the ratified set, so §5.9 adding one tightens both
+237:     callers the same day.
+238:     """
+239:     from packages.spine.statespec.model import TERMINALS
+240:     if not has_visible_character(card_id):
+241:         raise ValueError(
+242:             "§5.5: person-membership reads happen inside an ACTIVE CARD "
+243:             "CONTEXT. This one has none")
+244:     # A card id that is not a uuid makes the CAST raise a psycopg error
+245:     # from inside the guard — the same shape the tenancy guard was
+246:     # refused for, in a message that never says what was wrong.
+247:     try:
+248:         cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+249:                     "AND card_id = %s", (tenant_id, card_id.strip()))
+250:         card = cur.fetchone()
+251:     except Exception as exc:
+252:         raise ValueError(
+253:             f"card {card_id!r} is not a readable card id "
+254:             f"({exc.__class__.__name__}), so this read has no card "
+255:             "context — §5.5 makes reads outside one an anomaly") from exc
+256:     if card is None:
+257:         raise ValueError(
+258:             f"card {card_id!r} does not exist in this tenant, so this "
+259:             "read has no card context at all — §5.5 makes reads outside "
+260:             "one an access-logged anomaly")
+261:     if card[0] in {b.value for b in TERMINALS}:
+262:         raise ValueError(
+263:             f"card {card_id!r} is {card[0]!r}, a §5.9 TERMINAL: who is "
+264:             "affected is not a question a closed card asks, and §5.5 "
+265:             "says these reads happen inside an ACTIVE card context")
+266: 
+267: 
+1190:     with conn.transaction():
+1191:         with conn.cursor() as cur:
+1192:             assert_session_tenant(cur, audience.tenant_id)
+1193:             # **THE THIRD RECURRENCE OF THE SAME DEFECT, IN THE ONLY
+1194:             # IRREVERSIBLE STEP.** `assert_active_card` exists because I
+1195:             # wrote this check twice and got it wrong the second time —
+1196:             # and then wrote it a THIRD time here as `if not card_id`, a
+1197:             # non-empty-string test, while its own docstring says ONE
+1198:             # REFEREE FOR ALL COPIES OF A LAW. A door sealed a permanent
+1199:             # record onto a `closed_not_campus` card.
+1200:             assert_active_card(cur, audience.tenant_id, audience.card_id)
+1201:             cur.execute(
+1202:                 "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+1203:                 "criteria_version, graph_release_ref, memberships_digest, "
+1204:                 # `threshold_versions` is `jsonb`, and **POSTGRES
+1205:                 # canonicalizes the key order, not this code** — a
+1206:                 # `sort_keys=True` here was inert decoration that
+1207:                 # credited Python for the column type's guarantee, and
+1208:                 # a sabotage removing it survived because nothing it
+1209:                 # claimed was true. Measured: jsonb stores
+1210:                 # `{"z","a","mm"}` as `a, z, mm` — LENGTH-first, then
+1211:                 # bytewise, which is neither insertion nor lexicographic
+1212:                 # order. A verifier must hash a canonical form it
+1213:                 # defines itself and never assume either.
+1214:                 "threshold_versions, recipient_count, inclusion_traces, "
+1215:                 # 0086's LINEAGE marker, sealed with the row because the
+1216:                 # row can never be told anything afterwards.
+1217:                 "harm_correction) "
+1218:                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+1219:                 (audience.tenant_id, audience.card_id, criteria_version,
+1220:                  audience.release_id, digest, json.dumps(thresholds),
+1221:                  len(audience.people), json.dumps(traces),
+1222:                  bool(harm_correction)))
+1223:             snapshot_id = str(cur.fetchone()[0])
+1224:             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
+1225:             # makes each of these a VISIBLE narrowing; a seal that
+1226:             # recorded only the count would make them un-auditable the
+1227:             # moment the row is immutable.
+1228:             cur.execute(
+1229:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+1230:                 "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
+1231:                 (audience.tenant_id, audience.card_id, json.dumps({
+1232:                     "snapshot_id": snapshot_id,
+1233:                     "recipient_count": len(audience.people),
+1234:                     "criteria_version": criteria_version,
+1235:                     "graph_release_ref": audience.release_id,
+1236:                     "truncated_at_depth": audience.truncated_at_depth,
+1237:                     "unfollowed": list(audience.unfollowed),
+1238:                     "unknown_seeds": list(audience.unknown_seeds),
+1239:                     # **NOT A NARROWING — the one entry here that says
+1240:                     # the answer is WIDE.** C5-9: the margin's default
+1241:                     # won, so an entity nobody's chosen relation named
+1242:                     # is in the set. An operator ratifying a narrowing
+1243:                     # needs to see it, and this row is INSERT-only.
+1244:                     "included_without_named_relation":
+1245:                         list(audience.included_without_named_relation),
+1246:                     "coverage_gap": [c for c, _ in audience.coverage_gap],
+1247:                     "stale_sources": list(audience.stale_sources),
+1248:                     "entities_without_people":
+1249:                         list(audience.entities_without_people),
+1250:                     "entities_whose_people_were_all_excluded":
+1251:                         list(audience.entities_whose_people_were_all_excluded),
+1252:                     "entities_whose_declarations_were_all_revoked":
+1253:                         list(audience.entities_whose_declarations_were_all_revoked),
+1254:                     "possible_ref_case_mismatch":
+1255:                         list(audience.possible_ref_case_mismatch),
+1256:                     "possible_member_ref_case_mismatch":
+1257:                         list(audience.possible_member_ref_case_mismatch),
+1258:                     "_actor": {"type": "system_job", "ref": "criteria.assess"},
+1259:                 })))
+1260:     return snapshot_id

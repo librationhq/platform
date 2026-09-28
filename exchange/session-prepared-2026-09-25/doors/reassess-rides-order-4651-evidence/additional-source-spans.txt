@@ -1,0 +1,63 @@
+Source 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/notify/reassess.py
+Bytes 19706 SHA256 6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3
+118:             except ValueError:
+119:                 raise ValueError(refusal) from None
+120:         reasons.append(normalized)
+121:     if not reasons:  # Only the explicitly known-empty count/trace pair.
+122:         return set()
+123:     refs = sorted({ref for trace in reasons for ref in trace})
+124:     cur.execute(
+125:         "SELECT membership_id::text, member_ref FROM spine.memberships "
+126:         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) UNION ALL "
+127:         "SELECT dep_id::text, member_ref FROM spine.declared_dependencies "
+128:         "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+129:         (tenant_id, refs, tenant_id, refs))
+130:     resolved = {ref: [] for ref in refs}
+131:     for ref, member in cur.fetchall():
+132:         if ref not in resolved or type(member) is not str or not member.strip():
+133:             raise ValueError(refusal)
+134:         resolved[ref].append(member)
+135:     if any(len(members) != 1 for members in resolved.values()):
+136:         raise ValueError(refusal)
+137:     people = set()
+138:     for trace in reasons:
+139:         members = {resolved[ref][0] for ref in trace}
+140:         if len(members) != 1:
+141:             raise ValueError(refusal)
+142:         people.update(members)
+143:     if len(people) != count:
+
+Source 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/tests/test_reassess_identity.py
+Bytes 21056 SHA256 7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48
+1: """Approved-person identity, through real fictional assessment ceremonies.
+2: 
+3: Ordinary cases use actual graph, membership/declaration, seal, draft, approval
+4: and reassessment producers. Malformed-reference cases explicitly enter at the
+5: lower sealer boundary with an in-memory Audience; they are not normal graph
+6: acquisition. No immutable row is rewritten. A wire control authorizes only the
+7: fictional boundary; no provider is called. Incumbent Q-19 tests are unchanged.
+8: """
+9: import json
+10: import unittest
+11: from dataclasses import replace
+12: from datetime import timedelta
+13: from uuid import uuid4
+14: 
+15: from packages.spine.criteria.people import dedupe, seal_assessment
+16: from packages.spine.notify import reassess as product
+17: from packages.spine.notify.compose import record_approval
+18: from packages.spine.notify.dispatch import (
+19:     EpochStale, claim_for_send, current_epoch, proceed_to_wire)
+20: from packages.spine.notify.draft import (
+21:     CRITERIA_VERSION, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS,
+22:     _assess, assess_and_draft)
+23: from packages.spine.tests import db_util, test_reassess as fixture
+24: 
+25: T1, NOW, RELEASE = fixture.T1, fixture.NOW, fixture.RELEASE
+26: 
+27: 
+28: class ReassessIdentity(unittest.TestCase):
+29:     @classmethod
+30:     def setUpClass(cls):
+31:         cls.addClassCleanup(db_util.stop_db)
+32:         fixture.Reassess.setUpClass.__func__(cls)

@@ -1,0 +1,111 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/route/apply.py
+Whole-source bytes: 33883
+Whole-source SHA256: 0bfd1c908fae178e3af9e1a977634e22ffd0cccd02e83b8fb3cbf3858480eb3f
+Numbered receipt, not a raw source copy.
+
+82: 
+83: def _real_state(cur, tenant_id, card_id) -> CardState | None:
+84:     """The card's tuple from ITS ROWS, the card row locked FOR NO KEY UPDATE
+85:     first (the strength its own UPDATE takes, and the lock every mover of
+86:     these axes holds): every later read is its own statement at READ
+87:     COMMITTED, so it sees every act that committed before the lock was
+88:     granted and none can commit under it. All the card's slots in slot
+89:     order, all its notices with their slot's POSITION (the model indexes
+90:     audiences by tuple position, the store by `audience_idx`), and the
+91:     escalation axis as the column OR an open task — U11e's `_real_state`
+92:     reading, whose open-task half 0115's CHECK cannot see."""
+93:     cur.execute("SELECT base, resolve, protect, overlay, prior_terminal, "
+94:                 "stale_pending FROM spine.cards WHERE tenant_id = %s "
+95:                 "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
+96:     row = cur.fetchone()
+97:     if row is None:
+98:         return None
+99:     base, resolve_, protect, overlay, prior, stale = row
+100:     cur.execute("SELECT audience_idx, status FROM spine.audiences "
+101:                 "WHERE tenant_id = %s AND card_id = %s "
+102:                 "ORDER BY audience_idx", (tenant_id, card_id))
+103:     slots = cur.fetchall()
+104:     position = {idx: i for i, (idx, _status) in enumerate(slots)}
+105:     cur.execute("SELECT state, audience_idx FROM spine.notices "
+106:                 "WHERE tenant_id = %s AND card_id = %s "
+156: def commit_action(conn, tenant_id, card_id, action_name, payload,
+157:                   expect_base=None, implicated_refs=None, literal=None,
+158:                   expect_resolve=None, belt=None, rides=None):
+159:     """One transaction, §5.7: the card moves and its proof event stages
+160:     together, or neither happens. Returns the card's state after the move.
+161: 
+162:     **PUBLIC because it is the statespec's engine, not routing's private
+163:     helper** (renamed from `_commit`, 2026-08-27). It computes the state
+164:     change from `statespec/model.py`'s own effect function and seals the
+165:     literal `REFINEMENT` maps, and §5.9's triage exits (`triage/ratify.py`)
+166:     drive it too.
+167: 
+168:     **IT READS THE REAL CARD (R-1, 2026-09-24; door 4471 A3).** Under the
+169:     card lock, in its own transaction (a savepoint inside a caller's), it
+170:     hydrates every axis from the rows (`_real_state`), holds the caller's
+171:     expectations to that card, asks the model's guard of that card, and
+172:     writes the effect: `base`, `resolve`, `protect`, `overlay` and
+173:     `prior_terminal` in ONE statement whose WHERE asserts all five as read
+174:     — an axis the effect does not move is written back as the value just
+175:     read under the lock, so no default can land and 0003's
+176:     `prior_terminal_discipline` sees base and origin move together — and
+177:     each owed slot the effect appends seated at the next `audience_idx`.
+178:     An effect that moves an axis this engine does not write (the notice
+179:     sub-object, a seated slot's status, the escalation axis's waiting task)
+180:     is refused whole rather than half-applied: those acts have their own
+181:     writers. A refusal (`ActionRefused`) is raised only AFTER the engine's
+182:     transaction has closed without writing, so a caller's transaction keeps
+183:     the card lock the engine took — a savepoint rolled back would release
+184:     it, and a second evaluator would then read the first's uncommitted
+185:     ending as still live.
+186:     ~~**⚠ ITS CONTRACT IS NARROWER THAN "ANY DECLARED ACTION", and the first
+302:     with conn.transaction():
+303:         with conn.cursor() as cur:
+304:             # the card is READ WHOLE now — slots and notices are sets — so
+305:             # the session must be able to see this tenant (tenancy.py).
+306:             assert_session_tenant(cur, tenant_id)
+307:             before = _real_state(cur, tenant_id, card_id)
+308:             expected = (expect_base if expect_resolve is None
+309:                         else (expect_base, expect_resolve))
+310:             if before is None or (
+311:                     expect_base is not None
+312:                     and before.base.value != expect_base) or (
+313:                     expect_resolve is not None
+314:                     and before.resolve.value != expect_resolve):
+315:                 # The sentence names only the axes the caller ASSERTED: a
+316:                 # base-only call reads `'triaged'`, never `('triaged',
+317:                 # None)`, and a resolve-expecting call names both halves.
+318:                 found = (None if before is None
+319:                          else before.base.value if expect_resolve is None
+320:                          else (before.base.value, before.resolve.value))
+321:                 refused = ActionRefused(
+322:                     f"{action_name!r} expected the card in {expected!r} "
+323:                     f"and found {found!r}: something else has moved it, "
+324:                     "and routing must not write over whatever that was",
+325:                     before)
+326:             else:
+327:                 try:
+328:                     after = _guard_and_effect(action_name, before, belt)
+329:                 except ActionRefused as exc:
+330:                     refused = exc
+331:             if refused is None:
+332:                 added = _added_slots(action_name, before, after)
+333:                 literal = _seal_word(action_name, literal, rides)
+334:                 if literal is not None and callable(payload):
+335:                     payload = payload(before)
+336:                 _write(cur, tenant_id, card_id, action_name, before, after,
+337:                        implicated_refs, added)
+338:                 if literal is not None:
+339:                     cur.execute(
+340:                         "INSERT INTO spine.event_staging (tenant_id, "
+341:                         "card_id, literal, payload) VALUES (%s, %s, %s, %s)",
+342:                         (tenant_id, card_id, literal, json.dumps(payload)))
+343:     if refused is not None:
+344:         raise refused
+345:     return after
+346: 
+347: 
+348: def _seal_word(action_name, literal, rides):
+349:     """The word this move stages here — `None` for an INTERNAL action and
+350:     for one whose word the surrounding act already staged (`rides=`)."""
+351:     internal = action_name in INTERNAL_ACTIONS

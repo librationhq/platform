@@ -1,0 +1,197 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:db/migrations/0126_stored_terminal_holds.sql
+Whole-source bytes: 9605
+Whole-source SHA256: 1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6
+Numbered receipt, not a raw source copy.
+
+1: -- 0126_stored_terminal_holds.sql — PR-42, the stored tuple holds.
+2: -- This is I1 plus the owed/flight legs of the four terminals, and no flight
+3: -- at resolved_pending_proof. Its existing scalar I3 supplies protect_complete.
+4: -- Full I6, escalation/provenance and overlay expansion are NOT this predicate.
+5: -- 0004 already supplies tenant/card composite FKs: retain those real keys.
+6: --
+7: -- Rollout: quiesce/co-ordinate old writers before this atomic installation.
+8: -- The write-excluding locks precede the all-tenant audit. Invalid history is
+9: -- refused unchanged; this migration never repairs an obligation or notice.
+10: -- No real deployment or privilege change follows from this source migration.
+11: BEGIN;
+12: 
+13: LOCK TABLE spine.cards, spine.audiences, spine.notices
+14:     IN SHARE ROW EXCLUSIVE MODE;
+15: 
+16: DO $$
+17: BEGIN
+18:     IF pg_catalog.row_security_active('spine.cards'::regclass)
+19:        OR pg_catalog.row_security_active('spine.audiences'::regclass)
+20:        OR pg_catalog.row_security_active('spine.notices'::regclass) THEN
+21:         RAISE EXCEPTION USING ERRCODE = '23514',
+22:             CONSTRAINT = 'card_hold_upgrade_visibility',
+23:             MESSAGE = 'stored hold installation requires authorized complete visibility';
+24:     END IF;
+25:     IF EXISTS (
+26:         SELECT 1 FROM spine.audiences a
+27:         LEFT JOIN spine.cards c USING (tenant_id, card_id)
+28:         WHERE c.card_id IS NULL
+29:     ) OR EXISTS (
+30:         SELECT 1 FROM spine.notices n
+31:         LEFT JOIN spine.cards c USING (tenant_id, card_id)
+32:         LEFT JOIN spine.audiences a USING (tenant_id, card_id, audience_idx)
+33:         WHERE c.card_id IS NULL OR a.card_id IS NULL
+34:     ) THEN
+35:         RAISE EXCEPTION USING ERRCODE = '23514',
+36:             CONSTRAINT = 'card_hold_relationship',
+37:             MESSAGE = 'stored hold installation found an incoherent relationship';
+38:     END IF;
+39:     IF EXISTS (
+40:         SELECT 1 FROM spine.cards c WHERE
+41:         ((c.protect = 'protect_complete'
+42:           OR c.base IN ('resolved','closed_unverified','closed_not_campus','merged'))
+43:          AND EXISTS (SELECT 1 FROM spine.audiences a
+44:                      WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id
+45:                        AND a.status = 'unserved'))
+46:         OR (c.base IN ('resolved','closed_unverified','closed_not_campus','merged',
+47:                        'resolved_pending_proof')
+48:             AND EXISTS (SELECT 1 FROM spine.notices n
+49:                         WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id
+50:                           AND n.state IN ('approved','dispatching','notice_active')))
+51:     ) THEN
+52:         RAISE EXCEPTION USING ERRCODE = '23514',
+53:             CONSTRAINT = 'card_hold_consistency',
+54:             MESSAGE = 'stored card holds are inconsistent';
+55:     END IF;
+56: END $$;
+57: 
+58: CREATE FUNCTION spine.assert_card_hold_context(affected_tenant uuid) RETURNS void
+59: LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
+60: DECLARE session_tenant uuid;
+61: BEGIN
+62:     BEGIN
+63:         session_tenant := spine.current_tenant();
+64:     EXCEPTION WHEN invalid_text_representation THEN
+65:         RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
+66:             MESSAGE = 'stored hold validation requires the current tenant context';
+67:     END;
+68:     IF session_tenant IS NULL OR session_tenant IS DISTINCT FROM affected_tenant THEN
+69:         RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
+70:             MESSAGE = 'stored hold validation requires the current tenant context';
+71:     END IF;
+72: END $$;
+73: 
+74: CREATE FUNCTION spine.validate_card_holds(affected_tenant uuid, affected_card uuid)
+75: RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER
+76: SET search_path = pg_catalog, spine AS $$
+77: BEGIN
+78:     -- Context is checked BEFORE any RLS-filtered read. Parent absence is
+79:     -- left to the existing immediate FKs, including their ALWAYS RI triggers.
+80:     PERFORM spine.assert_card_hold_context(affected_tenant);
+81:     -- An owner may remove children and parent together under matching context.
+82:     -- With no surviving parent this predicate is false; no DELETE is granted.
+83:     IF EXISTS (
+84:         SELECT 1 FROM spine.cards c
+85:         WHERE c.tenant_id = affected_tenant AND c.card_id = affected_card
+86:           AND (((c.protect = 'protect_complete'
+87:                  OR c.base IN ('resolved','closed_unverified','closed_not_campus','merged'))
+88:                 AND EXISTS (SELECT 1 FROM spine.audiences a
+89:                             WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id
+90:                               AND a.status = 'unserved'))
+91:                OR (c.base IN ('resolved','closed_unverified','closed_not_campus','merged',
+92:                               'resolved_pending_proof')
+93:                    AND EXISTS (SELECT 1 FROM spine.notices n
+94:                                WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id
+95:                                  AND n.state IN ('approved','dispatching','notice_active'))))
+96:     ) THEN
+97:         RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_consistency',
+98:             MESSAGE = 'stored card holds are inconsistent';
+99:     END IF;
+100: END $$;
+101: 
+102: CREATE FUNCTION spine.card_holds_at_constraint() RETURNS trigger
+103: LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
+104: BEGIN
+105:     IF TG_OP = 'DELETE' THEN
+106:         PERFORM spine.validate_card_holds(OLD.tenant_id, OLD.card_id);
+107:     ELSE
+108:         -- A parent re-key with dependents already fails the immediate composite
+109:         -- FKs. Validate its new identity; do not ban empty-parent maintenance.
+110:         PERFORM spine.validate_card_holds(NEW.tenant_id, NEW.card_id);
+111:     END IF;
+112:     RETURN NULL;
+113: END $$;
+114: 
+115: CREATE FUNCTION spine.child_card_holds() RETURNS trigger
+116: LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
+117: DECLARE
+118:     old_tenant uuid; old_card uuid; old_idx integer; old_hold boolean := false;
+119:     new_tenant uuid; new_card uuid; new_idx integer; new_hold boolean := false;
+120:     affected record;
+121: BEGIN
+122:     IF TG_OP <> 'INSERT' THEN
+123:         old_tenant := OLD.tenant_id; old_card := OLD.card_id; old_idx := OLD.audience_idx;
+124:         IF TG_TABLE_NAME = 'audiences' THEN
+125:             old_hold := OLD.status = 'unserved';
+126:         ELSE
+127:             old_hold := OLD.state IN ('approved','dispatching','notice_active');
+128:         END IF;
+129:     END IF;
+130:     IF TG_OP <> 'DELETE' THEN
+131:         new_tenant := NEW.tenant_id; new_card := NEW.card_id; new_idx := NEW.audience_idx;
+132:         IF TG_TABLE_NAME = 'audiences' THEN
+133:             new_hold := NEW.status = 'unserved';
+134:         ELSE
+135:             new_hold := NEW.state IN ('approved','dispatching','notice_active');
+136:         END IF;
+137:     END IF;
+138:     -- Membership and identity, not every live-to-live or payload update.
+139:     IF (TG_OP = 'INSERT' AND new_hold)
+140:        OR (TG_OP = 'DELETE' AND old_hold)
+141:        OR (TG_OP = 'UPDATE' AND (
+142:             old_hold IS DISTINCT FROM new_hold
+143:             OR (old_tenant,old_card,old_idx) IS DISTINCT FROM (new_tenant,new_card,new_idx))) THEN
+144:         FOR affected IN
+145:             SELECT DISTINCT t, c FROM (VALUES (old_tenant,old_card),(new_tenant,new_card)) keys(t,c)
+146:             WHERE t IS NOT NULL AND c IS NOT NULL ORDER BY t,c
+147:         LOOP
+148:             IF TG_WHEN = 'BEFORE' THEN
+149:                 PERFORM spine.assert_card_hold_context(affected.t);
+150:                 -- A real non-key tuple write, even when protect is unchanged.
+151:                 -- It serializes RC and invalidates an older RR writer snapshot.
+152:                 -- No counter or business-axis change; no equality WHEN filter.
+153:                 UPDATE spine.cards SET protect = protect
+154:                 WHERE tenant_id = affected.t AND card_id = affected.c;
+155:                 -- A missing or snapshot-invisible parent is the existing
+156:                 -- immediate composite FK's decision; retain its real refusal.
+157:             ELSE
+158:                 -- Essential even though the touch also queued a parent check:
+159:                 -- in IMMEDIATE mode its nested statement precedes this child's
+160:                 -- actual write. This AFTER event sees the completed child row.
+161:                 PERFORM spine.validate_card_holds(affected.t, affected.c);
+162:             END IF;
+163:         END LOOP;
+164:     END IF;
+165:     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+166:     RETURN NEW;
+167: END $$;
+168: 
+169: CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR UPDATE OR DELETE
+170: ON spine.audiences FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
+171: CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR UPDATE OR DELETE
+172: ON spine.notices FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
+173: 
+174: CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
+175: ON spine.cards DEFERRABLE INITIALLY DEFERRED
+176: FOR EACH ROW EXECUTE FUNCTION spine.card_holds_at_constraint();
+177: CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
+178: ON spine.audiences DEFERRABLE INITIALLY DEFERRED
+179: FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
+180: CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
+181: ON spine.notices DEFERRABLE INITIALLY DEFERRED
+182: FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
+183: 
+184: ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER card_hold_consistency;
+185: ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER card_hold_consistency;
+186: ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER card_hold_consistency;
+187: ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER zz_card_hold_serialize;
+188: ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER zz_card_hold_serialize;
+189: 
+190: INSERT INTO spine.schema_migrations (version, file_sha256)
+191: VALUES ('0126', '(computed by the apply harness at apply time)');
+192: COMMIT;

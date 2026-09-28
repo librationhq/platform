@@ -1,0 +1,386 @@
+exchange/session-prepared-2026-09-25/audience-diagnostic-cure-r1/red.stderr:3: trailing whitespace.
++test_partial_accounting_never_claims_complete_history_binding (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_partial_accounting_never_claims_complete_history_binding) ... 
+exchange/session-prepared-2026-09-25/audience-diagnostic-cure-r1/red.stderr:6: trailing whitespace.
++test_normal_attribute_deletion_is_refused_and_results_stay_usable (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_normal_attribute_deletion_is_refused_and_results_stay_usable) ... 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:7: trailing whitespace.
++2: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:13: trailing whitespace.
++8: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:35: trailing whitespace.
++30: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:45: trailing whitespace.
++40: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:51: trailing whitespace.
++46: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:71: trailing whitespace.
++66: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:74: trailing whitespace.
++69: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:79: trailing whitespace.
++74: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:80: trailing whitespace.
++75: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:170: trailing whitespace.
++165: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:178: trailing whitespace.
++173: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:196: trailing whitespace.
++191: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt:260: trailing whitespace.
++255: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:7: trailing whitespace.
++2: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:21: trailing whitespace.
++16: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:33: trailing whitespace.
++28: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:35: trailing whitespace.
++30: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:37: trailing whitespace.
++32: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:44: trailing whitespace.
++39: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:49: trailing whitespace.
++44: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:50: trailing whitespace.
++45: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:82: trailing whitespace.
++77: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:86: trailing whitespace.
++81: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:96: trailing whitespace.
++91: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:112: trailing whitespace.
++107: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:156: trailing whitespace.
++151: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:189: trailing whitespace.
++184: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:202: trailing whitespace.
++197: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:229: trailing whitespace.
++224: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt:230: trailing whitespace.
++225: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:9: trailing whitespace.
++52: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:53: trailing whitespace.
++96: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:54: trailing whitespace.
++97: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:72: trailing whitespace.
++341: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:96: trailing whitespace.
++365: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:109: trailing whitespace.
++378: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:130: trailing whitespace.
++399: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:149: trailing whitespace.
++482: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:153: trailing whitespace.
++486: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:158: trailing whitespace.
++491: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:170: trailing whitespace.
++503: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:186: trailing whitespace.
++519: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:215: trailing whitespace.
++548: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:281: trailing whitespace.
++633: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:336: trailing whitespace.
++688: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:337: trailing whitespace.
++689: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:341: trailing whitespace.
++693: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:347: trailing whitespace.
++699: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:368: trailing whitespace.
++720: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:369: trailing whitespace.
++721: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:379: trailing whitespace.
++955: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:389: trailing whitespace.
++965: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:396: trailing whitespace.
++972: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:403: trailing whitespace.
++979: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:409: trailing whitespace.
++985: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:414: trailing whitespace.
++990: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:437: trailing whitespace.
++1013: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:466: trailing whitespace.
++1042: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:497: trailing whitespace.
++1073: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:536: trailing whitespace.
++1112: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:564: trailing whitespace.
++1140: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt:613: trailing whitespace.
++1189: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:21: trailing whitespace.
++228: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:26: trailing whitespace.
++233: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:41: trailing whitespace.
++248: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:57: trailing whitespace.
++264: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:63: trailing whitespace.
++270: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:66: trailing whitespace.
++273: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:75: trailing whitespace.
++282: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt:90: trailing whitespace.
++297: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt:20: trailing whitespace.
++114: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt:30: trailing whitespace.
++147: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt:36: trailing whitespace.
++153: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt:41: trailing whitespace.
++158: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt:74: trailing whitespace.
++295: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt:7: trailing whitespace.
++411: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt:8: trailing whitespace.
++412: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt:15: trailing whitespace.
++419: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt:22: trailing whitespace.
++426: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt:28: trailing whitespace.
++432: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt:45: trailing whitespace.
++449: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt:8: trailing whitespace.
++3: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt:10: trailing whitespace.
++5: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt:11: trailing whitespace.
++6: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt:20: trailing whitespace.
++15: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt:21: trailing whitespace.
++16: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt:24: trailing whitespace.
++19: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:8: trailing whitespace.
++232: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:11: trailing whitespace.
++235: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:20: trailing whitespace.
++244: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:25: trailing whitespace.
++249: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:29: trailing whitespace.
++253: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:34: trailing whitespace.
++258: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:48: trailing whitespace.
++272: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:81: trailing whitespace.
++305: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:84: trailing whitespace.
++308: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:87: trailing whitespace.
++311: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:90: trailing whitespace.
++314: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:95: trailing whitespace.
++319: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:96: trailing whitespace.
++320: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:107: trailing whitespace.
++360: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:118: trailing whitespace.
++371: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:122: trailing whitespace.
++375: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:143: trailing whitespace.
++396: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:157: trailing whitespace.
++410: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:168: trailing whitespace.
++421: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:193: trailing whitespace.
++446: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt:223: trailing whitespace.
++511: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/10-packages__spine__tests__test_memberships.py.txt:12: trailing whitespace.
++351: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/10-packages__spine__tests__test_memberships.py.txt:25: trailing whitespace.
++364: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/10-packages__spine__tests__test_memberships.py.txt:47: trailing whitespace.
++386: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:20: trailing whitespace.
++15: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:22: trailing whitespace.
++17: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:36: trailing whitespace.
++31: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:41: trailing whitespace.
++36: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:44: trailing whitespace.
++39: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:50: trailing whitespace.
++45: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:53: trailing whitespace.
++127: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:58: trailing whitespace.
++132: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:72: trailing whitespace.
++146: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt:77: trailing whitespace.
++151: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:22: trailing whitespace.
++17: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:24: trailing whitespace.
++19: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:32: trailing whitespace.
++27: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:46: trailing whitespace.
++41: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:51: trailing whitespace.
++46: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:72: trailing whitespace.
++67: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:77: trailing whitespace.
++72: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:88: trailing whitespace.
++83: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:93: trailing whitespace.
++88: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:101: trailing whitespace.
++96: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:106: trailing whitespace.
++101: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:118: trailing whitespace.
++113: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:123: trailing whitespace.
++118: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:134: trailing whitespace.
++129: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:139: trailing whitespace.
++134: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:149: trailing whitespace.
++144: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:154: trailing whitespace.
++149: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:174: trailing whitespace.
++169: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt:179: trailing whitespace.
++174: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:8: trailing whitespace.
++72: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:10: trailing whitespace.
++74: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:14: trailing whitespace.
++78: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:25: trailing whitespace.
++89: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:32: trailing whitespace.
++96: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:37: trailing whitespace.
++101: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:44: trailing whitespace.
++108: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:48: trailing whitespace.
++112: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:52: trailing whitespace.
++116: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:63: trailing whitespace.
++127: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:68: trailing whitespace.
++132: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt:74: trailing whitespace.
++138: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:12: trailing whitespace.
++66: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:14: trailing whitespace.
++68: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:21: trailing whitespace.
++75: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:25: trailing whitespace.
++79: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:33: trailing whitespace.
++87: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:73: trailing whitespace.
++127: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:79: trailing whitespace.
++133: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt:87: trailing whitespace.
++141: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:49: trailing whitespace.
++44: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:51: trailing whitespace.
++46: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:65: trailing whitespace.
++60: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:92: trailing whitespace.
++87: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:98: trailing whitespace.
++93: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:108: trailing whitespace.
++103: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt:111: trailing whitespace.
++106: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt:53: trailing whitespace.
++48: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt:55: trailing whitespace.
++50: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt:91: trailing whitespace.
++86: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt:100: trailing whitespace.
++95: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt:107: trailing whitespace.
++102: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt:110: trailing whitespace.
++105: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt:23: trailing whitespace.
++18: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt:25: trailing whitespace.
++20: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt:33: trailing whitespace.
++28: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt:44: trailing whitespace.
++39: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt:52: trailing whitespace.
++47: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt:55: trailing whitespace.
++50: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/18-db__migrations__0058_the_digest_binds_the_recipient_set.sql.txt:32: trailing whitespace.
++27: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/18-db__migrations__0058_the_digest_binds_the_recipient_set.sql.txt:34: trailing whitespace.
++29: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/18-db__migrations__0058_the_digest_binds_the_recipient_set.sql.txt:47: trailing whitespace.
++42: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/18-db__migrations__0058_the_digest_binds_the_recipient_set.sql.txt:50: trailing whitespace.
++45: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/19-db__migrations__0086_the_lineage_split_a_confession_is_not_an_assessment.sql.txt:25: trailing whitespace.
++64: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/19-db__migrations__0086_the_lineage_split_a_confession_is_not_an_assessment.sql.txt:27: trailing whitespace.
++66: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/19-db__migrations__0086_the_lineage_split_a_confession_is_not_an_assessment.sql.txt:30: trailing whitespace.
++69: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/19-db__migrations__0086_the_lineage_split_a_confession_is_not_an_assessment.sql.txt:38: trailing whitespace.
++77: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/20-ARCHITECTURE.md.txt:101: trailing whitespace.
++661: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/21-DECISIONS.md.txt:18: trailing whitespace.
++1005: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/22-fix_plan.md.txt:51: trailing whitespace.
++18392: 
+exchange/session-prepared-2026-09-25/doors/approved-reassess-identity-4651-evidence/22-fix_plan.md.txt:76: trailing whitespace.
++18417: 

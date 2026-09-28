@@ -1,0 +1,55 @@
+[
+  {
+    "name": "map",
+    "argv": [
+      "python3",
+      "-B",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "returncode": 0,
+    "wall_seconds": 1.0476234160014428
+  },
+  {
+    "name": "all-five",
+    "argv": [
+      "python3",
+      "-B",
+      "evals/check_landing.py",
+      "--base",
+      "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "--head",
+      "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01"
+    ],
+    "returncode": 0,
+    "wall_seconds": 0.49857200001133606
+  },
+  {
+    "name": "full-r10-range",
+    "argv": [
+      "python3",
+      "-B",
+      "evals/check_landing.py",
+      "--base",
+      "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "--head",
+      "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01"
+    ],
+    "returncode": 0,
+    "wall_seconds": 0.6372631249832921
+  },
+  {
+    "name": "static-guards",
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+    ],
+    "returncode": 0,
+    "wall_seconds": 28.49052708299132
+  }
+]

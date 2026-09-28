@@ -1,0 +1,16 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "initial_sandbox_failure": {
+    "stage": "first Docker inspect before test child/resource acquisition",
+    "original_exact_response": "permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock\n",
+    "whole_call_receipt": "initial-sandbox-preflight-denial.json",
+    "retry": "same controller granted require_escalated review"
+  },
+  "controller_final_failure": {
+    "tool_exit_code": 1,
+    "exact_output": "Traceback (most recent call last):\n  File \"/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-source-4651-evidence/run-owned.py\", line 78, in <module>\n    assert absent, 'owned volume remains or absence uncertain; no broad cleanup'\n           ^^^^^^\nAssertionError: owned volume remains or absence uncertain; no broad cleanup\n",
+    "cause": "Case-sensitive checker expected No such volume; actual recorded Docker error says no such volume. Child unittest completed 11 methods OK first; no rerun. Initial run.json was saved before launch and lacks final returncode/reaped fields because finally raised before final save. Preserve it unchanged.",
+    "closure": "Read-only captured-ID/volume follow-up succeeded; no cleanup mutation needed."
+  }
+}

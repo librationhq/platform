@@ -1,0 +1,26 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:db/migrations/0096_the_staged_seals_learn_their_order.sql
+Whole-source bytes: 6958
+Whole-source SHA256: 071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157
+Numbered receipt, not a raw source copy.
+
+90: -- in the harness — bought by no measurement anyone has taken. The pointer is
+91: -- here for whoever takes one.
+92: 
+93: BEGIN;
+94: 
+95: ALTER TABLE spine.event_staging
+96:     ADD COLUMN staging_seq bigserial NOT NULL;
+97: 
+98: COMMENT ON COLUMN spine.event_staging.staging_seq IS
+99:     'THE MONOTONIC TIEBREAK THE HASH CHAIN NEEDS (0096, founder ruling C2-1 '
+100:     '2026-08-13). `created_at` is transaction start, so events staged in ONE '
+101:     'transaction tie to the microsecond and the uuid primary key broke that '
+102:     'tie at RANDOM — measured 27/200 folded in insertion order, flat across '
+103:     'all six permutations, before this column existed. That order assigns '
+104:     '`seq`, and `seq` is inside the canonical bytes, so the tie made '
+105:     '`row_hash` non-reproducible for any transaction staging two or more '
+106:     'events (`notify/send.py::run_send` is one). `store/fold.py` orders '
+107:     '`created_at, staging_seq`: the clock first (two transactions are ordered '
+108:     'by when they happened), this key only where the clock cannot tell. It is '
+109:     'an ORDER, never a COUNT — rolled-back transactions consume values '
+110:     'permanently.';

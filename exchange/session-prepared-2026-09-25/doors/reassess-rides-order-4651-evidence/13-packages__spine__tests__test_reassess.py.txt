@@ -1,0 +1,109 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/tests/test_reassess.py
+Whole-source bytes: 12047
+Whole-source SHA256: 9ee8629e88c04f9ca1f7a3cc5873eea9dc8b87ecf536d0c67dedf3806c22116b
+Numbered receipt, not a raw source copy.
+
+92:     def _approved_notice(self, prefix, people=3):
+93:         space = f"space-q19-{prefix}"
+94:         with self.conn.cursor() as cur:
+95:             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+96:                         "(%s,'triaged') RETURNING card_id", (T1,))
+97:             card = str(cur.fetchone()[0])
+98:         for i in range(people):
+99:             self._member(space, f"{prefix}-{i:02d}")
+100:         drafted = assess_and_draft(
+101:             self.conn, tenant_id=T1, card_id=card, entities=[space],
+102:             owner_ref="ops-lead", now=NOW)
+103:         record_approval(self.conn, tenant_id=T1,
+104:                         notice_id=drafted["notice_id"], approver_ref=APPROVER,
+105:                         reason="the outage affects Reassess Hall")
+106:         return card, drafted
+107: 
+108:     def test_a_WITHIN_BAND_addition_RIDES_the_standing_approval(self):
+109:         card, drafted = self._approved_notice("ride", people=3)
+110:         self._member("space-q19-ride", "ride-new-03")     # +1 ≤ max(10%, 20)
+111:         out = reassess_notice(
+112:             self.conn, tenant_id=T1, card_id=card,
+113:             notice_id=drafted["notice_id"], entities=["space-q19-ride"], now=NOW)
+114:         self.assertEqual(out["classification"], "rides", out)
+115:         with self.conn.cursor() as cur:
+116:             cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+117:                         (drafted["notice_id"],))
+118:             self.assertEqual(cur.fetchone()[0], "approved",
+119:                              "a within-band addition must RIDE, not re-gate")
+120:             cur.execute("SELECT kind, direction, ratified_by FROM "
+121:                         "spine.impact_deltas WHERE card_id=%s", (card,))
+122:             kind, direction, ratified_by = cur.fetchone()
+123:             self.assertEqual((kind, direction), ("reassessed", "addition"))
+124:             self.assertIsNone(ratified_by,
+125:                               "a rule-computed addition rides UNRATIFIED "
+126:                               "(0007's own law)")
+127:             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+128:                         "card_id=%s AND literal='impact.reassessed'", (card,))
+129:             self.assertEqual(cur.fetchone()[0], 1,
+130:                              "the second look is not in the record")
+131:         # THE WIRE-TRUTH, not the false witness the door refused: the
+132:         # notice stays approved and `current_epoch` alone reads green —
+133:         # but the ride's own fresh seal moved the card's newest snapshot,
+134:         # so the REAL fence (`proceed_to_wire`'s signed-vs-newest leg)
+135:         # refuses FOREVER. Fail-closed (nobody unseen reachable); the
+136:         # ride is RECORD-ONLY until the band-aware leg lands with G-21.
+137:         current_epoch(self.conn, tenant_id=T1,
+138:                       notice_id=drafted["notice_id"])
+139:         with self.conn.cursor() as cur:
+140:             cur.execute(
+141:                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+142:                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+143:                 "RETURNING outbox_id",
+144:                 (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+145:             outbox = str(cur.fetchone()[0])
+146:         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+147:                        claimant="worker-q19", lease_seconds=60)
+148:         with self.assertRaises(EpochStale):
+149:             proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+150:                             claimant="worker-q19")
+151: 
+152:     def test_OUT_OF_BAND_growth_RETOUCHES_the_approver(self):
+153:         card, drafted = self._approved_notice("band", people=3)
+154:         for i in range(21):                          # +21 > max(10%, 20)
+155:             self._member("space-q19-band", f"band-new-{i:02d}")
+156:         out = reassess_notice(
+157:             self.conn, tenant_id=T1, card_id=card,
+158:             notice_id=drafted["notice_id"], entities=["space-q19-band"], now=NOW)
+159:         self.assertEqual(out["classification"], "retouch", out)
+160:         with self.conn.cursor() as cur:
+161:             cur.execute("SELECT state, approval_id FROM spine.notices "
+162:                         "WHERE notice_id=%s", (drafted["notice_id"],))
+163:             state, approval_id = cur.fetchone()
+164:             self.assertEqual(state, "pending_approval",
+165:                              "out-of-band growth must re-touch the approver")
+166:             self.assertIsNone(approval_id, "the stale approval still rides")
+167:         # THE FENCE NOW REFUSES the stale authorization — the invalidation
+168:         # composes with dispatch honestly.
+169:         with self.assertRaises(EpochStale):
+170:             current_epoch(self.conn, tenant_id=T1,
+171:                           notice_id=drafted["notice_id"])
+172:         # ...and the ruled FRESH GATE has a DOOR (door F3): the approver
+173:         # re-sees and re-approves — approve is the statespec's own lawful
+174:         # exit from pending_approval, now implemented.
+175:         approval2 = record_approval(
+176:             self.conn, tenant_id=T1, notice_id=drafted["notice_id"],
+177:             approver_ref=APPROVER, reason="re-seen after the growth")
+178:         self.assertTrue(approval2)
+179:         with self.conn.cursor() as cur:
+180:             cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+181:                         (drafted["notice_id"],))
+182:             self.assertEqual(cur.fetchone()[0], "approved",
+183:                              "the fresh gate did not re-open")
+184: 
+185:     def test_a_CRITERIA_change_INVALIDATES(self):
+186:         card, drafted = self._approved_notice("crit", people=3)
+187:         out = reassess_notice(
+188:             self.conn, tenant_id=T1, card_id=card,
+189:             notice_id=drafted["notice_id"], entities=["space-q19-crit"], now=NOW,
+190:             criteria_version="criteria/v2-test")
+191:         self.assertEqual(out["classification"], "invalidated", out)
+192:         with self.conn.cursor() as cur:
+193:             cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+194:                         (drafted["notice_id"],))
+195:             self.assertEqual(cur.fetchone()[0], "pending_approval",

@@ -1,0 +1,131 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/protect.py
+Whole-source bytes: 16190
+Whole-source SHA256: 7d5d9df54fd3f5032c76afae678d4e0d3c08966c1a6a145933f9d26e6531989a
+Numbered receipt, not a raw source copy.
+
+93: def discharge_audience(conn, *, tenant_id: str, card_id: str,
+94:                        audience_idx: int, actor_ref: str,
+95:                        reason: str) -> dict:
+96:     """`protect.obligation_discharged` — the per-audience seal. Moves ONE
+97:     audience `unserved → discharged` and stages the literal in the SAME
+98:     transaction, `triage/release.py`'s shape exactly: the CAS is the
+99:     authority, and a rowcount of 0 re-reads the row to say WHICH wrong
+100:     state rather than guessing.
+101: 
+102:     Raises `LookupError` when no such audience row is readable in this
+103:     tenant — a distinct fact from a wrong-state refusal, so an acting route
+104:     can answer the flat 404 the sibling reads use and never leak
+105:     "exists but wrong state" for an id the seat cannot see. `ValueError`
+106:     for a blank name, a blank reason, and the CAS's own refusal.
+107:     """
+108:     if not has_visible_character(actor_ref):
+109:         raise ValueError(
+110:             "a discharge is a HUMAN act and carries the human's name — an "
+111:             "obligation ended by nobody is the anonymous gravity this "
+112:             "console refuses")
+113:     if not has_visible_character(reason):
+114:         raise ValueError(
+115:             "a discharge carries its reason — 'why these people are no "
+116:             "longer owed a notice' is the whole of what this seal records")
+117:     with conn.transaction():
+118:         with conn.cursor() as cur:
+119:             assert_session_tenant(cur, tenant_id)
+120:             # THE CARD LOCK, FIRST (U11j, door 4482 A2 — card first, as C1b and
+121:             # the reopen take it). The in-flight predicate below reads its
+122:             # statement's snapshot, so an approval between its locks and its
+123:             # commit was invisible to it: the door drove both acts passing, a
+124:             # notice approved and armed toward an audience sealed as never to
+125:             # be told. `record_approval` reads the slot under this lock, so the
+126:             # two serialize and the loser sees the winner's write. No wait-for
+127:             # cycle: the one act that holds an audience row while it waits for
+128:             # the card (`_end_notice`'s serve) serves only a slot whose notice
+129:             # is in flight, which the CAS skips before it would lock the row. A
+130:             # card this tenant cannot read locks nothing, and the CAS still
+131:             # answers LookupError.
+132:             cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+133:                         "AND card_id = %s FOR NO KEY UPDATE",
+134:                         (tenant_id, card_id))
+135:             # 0003's `discharge_is_sealed` CHECK demands the reason and the
+136:             # name land WITH the status; all three move in one statement so
+137:             # the constraint can never be the thing that discovers a
+138:             # half-written discharge.
+139:             #
+140:             # THE SECOND PREDICATE IS THE LIVE WINDOW (the door's F1). It
+141:             # rides IN THE CAS rather than in a SELECT above it for the
+142:             # reason every mover in this package already knows: on an
+143:             # autocommit connection a check-then-write releases between the
+144:             # two statements, and here the thing that would slip in is a
+145:             # notice going live between the look and the seal.
+146:             cur.execute(
+147:                 "UPDATE spine.audiences AS a SET status = 'discharged', "
+148:                 "discharge_reason = %s, discharged_by = %s "
+149:                 "WHERE a.tenant_id = %s AND a.card_id = %s "
+150:                 "AND a.audience_idx = %s AND a.status = 'unserved' "
+151:                 "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+152:                 "                WHERE n.tenant_id = a.tenant_id "
+153:                 "                  AND n.card_id = a.card_id "
+154:                 "                  AND n.audience_idx = a.audience_idx "
+155:                 "                  AND n.state = ANY(%s))",
+156:                 (reason.strip(), actor_ref.strip(), tenant_id, card_id,
+157:                  audience_idx, _IN_FLIGHT))
+158:             if cur.rowcount != 1:
+159:                 # WHICH of the two predicates refused, asked rather than
+160:                 # guessed — a rowcount of 0 says nothing about why, and an
+161:                 # operator told the wrong reason reaches for the wrong act.
+162:                 cur.execute(
+163:                     "SELECT a.status, (SELECT array_agg(n.state ORDER BY "
+164:                     "  n.state) FROM spine.notices n "
+165:                     "  WHERE n.tenant_id = a.tenant_id "
+166:                     "    AND n.card_id = a.card_id "
+167:                     "    AND n.audience_idx = a.audience_idx "
+168:                     "    AND n.state = ANY(%s)) "
+169:                     "FROM spine.audiences a WHERE a.tenant_id = %s "
+170:                     "AND a.card_id = %s AND a.audience_idx = %s",
+171:                     (_IN_FLIGHT, tenant_id, card_id, audience_idx))
+172:                 row = cur.fetchone()
+173:                 if row is None:
+174:                     raise LookupError(
+175:                         f"no audience {audience_idx} is readable for card "
+176:                         f"{card_id!r} in this campus")
+177:                 status, live = row
+178:                 if live:
+179:                     raise ValueError(
+180:                         f"audience {audience_idx} has a notice in flight "
+181:                         f"({', '.join(live)}) — a discharge is the record "
+182:                         "that this campus never told these people and never "
+183:                         "will, and a notice is standing to them right now. "
+184:                         "RESOLVE THE NOTICE instead: its honest ending "
+185:                         "serves this audience and clears both holds in one "
+186:                         "act (§5.9's G-1 — a DISPATCHED audience receives a "
+187:                         "corrected final update; only an UN-SERVED one is "
+188:                         "discharged)")
+189:                 if status != "unserved":
+190:                     raise ValueError(
+191:                         f"audience {audience_idx} is already {status!r} — a "
+192:                         "discharge ends an obligation that is still OWED, "
+193:                         "and an audience a notice already served is not "
+194:                         "re-spelled as one a human excused (§5.9's two "
+195:                         "endings are two different facts)")
+238:                     "on what it says now")
+239:             cur.execute(
+240:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+241:                 "literal, payload) VALUES "
+242:                 "(%s, %s, 'protect.obligation_discharged', %s)",
+243:                 (tenant_id, card_id, json.dumps({
+244:                     # ARCHITECTURE §5.9's three fields, spelled as it
+245:                     # spells them. `_actor` is 0002's ratified vocabulary
+246:                     # ('human' | 'ai_run' | 'system_job') and is the fifth
+247:                     # word `triage/release.py` learned the hard way — the
+248:                     # fold quarantines anything else, silently, forever.
+249:                     "audience_ref": str(audience_idx),
+250:                     "reason": reason.strip(),
+251:                     "ratified_by": actor_ref.strip(),
+252:                     "_actor": {"type": "human", "ref": actor_ref.strip()}})))
+253:             # ── AND THE LAW, the moment an obligation ends (U11f, door 4450
+254:             # A3 — D-6's discharge half): the evaluation `_end_notice` runs,
+255:             # over the row this seal just wrote, in its transaction. ~~Lock
+256:             # order stays audience, then card — `_end_notice`'s own.~~ The
+257:             # card is locked first since U11j (above); this re-takes it.
+258:             complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
+259:     return {"card_id": str(card_id), "audience_idx": audience_idx,
+260:             "status": "discharged", "discharged_by": actor_ref.strip()}

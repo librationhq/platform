@@ -1,0 +1,26 @@
+[
+  {
+    "source": "bb61cd084e0a8604e7d5d4635c2ea268266377ed",
+    "head": "42dcb3848020acdfbf28774fe622b2165b823b25",
+    "numstat": "370\t0\tpackages/spine/tests/test_audience_delta.py\n",
+    "at": "2026-09-28T14:34:11.567007+00:00"
+  },
+  {
+    "source": "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+    "head": "165b71ef46bc7a2af7628741c6afce1905862b60",
+    "numstat": "11\t2\tARCHITECTURE_MAP.md\n701\t0\tpackages/spine/notify/audience_delta.py\n",
+    "at": "2026-09-28T14:34:11.659192+00:00"
+  },
+  {
+    "source": "a7c9fb0459c94dd180d309213f3d2ad7daab0820",
+    "head": "940cb0e44380134cdc08e66c2cf33c4cf84d0914",
+    "numstat": "32\t0\tpackages/spine/tests/test_audience_delta.py\n",
+    "at": "2026-09-28T14:34:11.751401+00:00"
+  },
+  {
+    "source": "9c875128be99377346803c818cdd4c4a1a7d999d",
+    "head": "204452fe4c406d594dc7f3a1ded9b0d5b2c02cf9",
+    "numstat": "8\t0\tpackages/spine/notify/audience_delta.py\n",
+    "at": "2026-09-28T14:34:11.842732+00:00"
+  }
+]

@@ -1,0 +1,92 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/notify/compose.py
+Whole-source bytes: 53354
+Whole-source SHA256: ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452
+Numbered receipt, not a raw source copy.
+
+739:         cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
+740:         snap = cur.fetchone()
+741:         if snap is None:
+742:             raise ValueError(
+743:                 f"card {card_id!r} has no sealed assessment in the "
+744:                 f"{'harm_correction' if harm_correction else 'ordinary'} "
+745:                 f"lineage: §5.6 binds the approval to the recipient SET, "
+746:                 f"and there is no set of this notice's kind")
+747:         snapshot_id = str(snap[0])
+748:         if state not in ("draft", "pending_approval"):
+749:             # `pending_approval` is approvable too (Q-19 door F3): after a
+750:             # reassess re-touch/invalidation the approval was CLEARED and
+751:             # the ruled "fresh gate" is exactly this act — the statespec's
+752:             # own lawful exit. Re-signing something already IN FLIGHT
+753:             # (approved/dispatching/active/terminal) stays refused: that
+754:             # would record a ceremony that did not happen.
+755:             raise ValueError(
+756:                 f"notice {notice_id!r} is {state!r}: an approval MOVES a "
+757:                 f"draft or a re-touched pending_approval, and re-signing "
+758:                 f"something already in flight would record a ceremony "
+759:                 f"that did not happen")
+760:     artifact = rendering_artifact(conn, tenant_id=tenant_id,
+761:                                   snapshot_id=snapshot_id,
+762:                                   notice_id=notice_id)
+763:     # **MY CONCESSION WAS SMALLER THAN THE TRUTH, AND A DOOR MEASURED
+764:     # THE DIFFERENCE.** I wrote that the CAS was defensive and its
+765:     # sabotage survived — naming the WITNESS gap and concealing the
+766:     # PROPERTY gap. Under a real two-worker interleaving the INSERT
+767:     # precedes the CAS and these connections are autocommit, so the
+768:     # LOSING worker's approval COMMITS: a sealed, permanent,
+769:     # token-issuable record of a ceremony that did not happen — the
+770:     # exact thing the refusal below names as what it prevents. And
+771:     # `0006`'s trigger means it can never be deleted.
+772:     #
+773:     # One transaction makes the refusal and the row atomic.
+774:     with conn.transaction(), conn.cursor() as cur:
+775:         # **A COMPLETED TRACK ADVANCES NO DRAFT (U11f, door 4450 A2)** — the
+776:         # statespec's `_prog`: once protect completes in ACTIVE, a resting
+777:         # draft may be disposed of, never advanced toward dispatch (I6).
+778:         # The card is read under the lock `complete_protect` takes, so an
+779:         # evaluation racing this approval either commits first (and this
+780:         # refuses) or waits and then sees this notice in flight. The
+781:         # notice's own row is locked FIRST, keeping `_end_notice`'s order
+782:         # (notice, then card): a reject racing this approval on the same
+783:         # draft waits instead of deadlocking.
+784:         # PR-38 corrects that historical notice-first order: these writers
+785:         # takes the parent before the notice. Derivation stays outside this
+786:         # short transaction; its identity and ceremony are rechecked here.
+787:         try:
+788:             locked = lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+789:         except LookupError as exc:
+790:             raise ValueError(str(exc)) from exc
+791:         if (locked.card_id, locked.audience_idx, locked.harm_correction) != (
+792:                 card_id, audience_idx, harm_correction):
+793:             raise ValueError(f"notice {notice_id!r} changed identity under this approval")
+794:         if locked.state != state:
+795:             # Preserve the existing ceremony-race refusal at this earlier
+796:             # locked check; no approval has been inserted yet.
+797:             raise ValueError(f"notice {notice_id!r} moved out of draft while this "
+798:                              "approval was being recorded")
+799:         if locked.approval_id != prior_approval_id:
+800:             raise ValueError(f"notice {notice_id!r} changed approval under this ceremony")
+801:         base, protect = locked.base, locked.protect
+802:         if base in OFF_SPAN:
+803:             # U11h (door 4471 O1): its own cause, so its own sentence — the
+804:             # track is not what refuses here, the card's place is.
+805:             raise ValueError(
+806:                 f"card {card_id!r} is {base!r}: it has left the live span, "
+807:                 f"and nothing approves or dispatches a notice there (§5.9/"
+808:                 f"§5.6: the notice machinery runs only while a card is "
+809:                 f"active or reopened for correction), so notice "
+810:                 f"{notice_id!r} rests as it is and is never approved toward "
+811:                 f"dispatch")
+812:         reopened = base == Base.REOPENED_FOR_CORRECTION.value
+813:         if reopened and not harm_correction:
+814:             # U11j (door 4482 A1), canon's reopen row read literally: the
+815:             # reopen opens a CORRECTION lifecycle, and a pre-terminal ordinary
+816:             # draft is not one. The door drove it approved here and armed
+817:             # toward an audience a named human had discharged.
+818:             raise ValueError(
+819:                 f"card {card_id!r} is {base!r}: §5.9's reopen opens a fresh "
+820:                 f"correction lifecycle on the frozen audience-of-record, so "
+821:                 f"only the correction's own notice is approved here — "
+822:                 f"ordinary notice {notice_id!r} is not one, and its only "
+823:                 f"lawful ends are reject or withdraw")
+824:         if (base, protect) == (Base.ACTIVE.value,
+825:                                Protect.PROTECT_COMPLETE.value):

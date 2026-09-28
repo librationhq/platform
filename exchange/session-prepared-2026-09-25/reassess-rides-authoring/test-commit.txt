@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: reproduce rides after replacement and withdrawal
+
+Two actual real-connection failure witnesses observed stale rides results and durable addition/reassessment rows after newer approval or named withdrawal won. The unchanged product produced two assertion failures, no errors. Additional finite controls specify both lock orders, lawful completion, ordinary app role and caller transaction commit/rollback. All incumbent tests remain unchanged.
+
+Work manifest (git numstat):
+209	0	packages/spine/tests/test_reassess_rides_order.py
+
+Landing-Basis: unattended · ruling100 and PR67 · root ordinary recording-order cure; base and unit reviews owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

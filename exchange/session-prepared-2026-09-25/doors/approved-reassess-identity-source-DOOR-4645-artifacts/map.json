@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-B",
+    "tools/archmap.py",
+    "--check"
+  ],
+  "pid": 63001,
+  "exit": 0,
+  "wall_seconds": 1.0472925840003882,
+  "reaped": true
+}

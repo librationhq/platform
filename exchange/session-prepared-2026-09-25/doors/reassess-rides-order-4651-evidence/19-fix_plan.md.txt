@@ -1,0 +1,53 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:fix_plan.md
+Whole-source bytes: 1532809
+Whole-source SHA256: 711a0a2ff12e4e698c2e266274e2f971efa677edb8228d4530833ea438f10b15
+Numbered receipt, not a raw source copy.
+
+10236: > is STRUCTURAL" was FALSE (digest binds membership only; compose.py
+10237: > names content as its own missing piece) — deleted, gap pointed-at. F3
+10238: > `pending_approval` was EXIT-LESS — `record_approval` now accepts it
+10239: > (the statespec's own lawful approve exit; in-flight still refused);
+10240: > the ruled FRESH GATE has its door, witnessed (re-approval → approved).
+10241: > F4 churn nets ride as "addition" — prose made true (NOT conservative
+10242: > under churn; a future fence trusting these rows without set-diff = P0,
+10243: > stated where the fence will be built). F5 cross-card CAS — the
+10244: > notice↔card binding verified, refused loudly. + P3s: int() floors the
+10245: > band (banker's-round overrun); assert_session_tenant leads; the CAS now
+10246: > PINS the approval_id (ABA live since F3 opened re-approval). FOUNDER
+10247: > NOTES docketed: previous_count=0 +20 rides (letter of the band — his
+10248: > eyes); the G-21 fence leg is his review before delivery. **✅ RE-DOOR
+10249: > ADMITTED `c1a25be` (2026-08-07): zero open P0/P1/P2; every cure verified
+10250: > by its own probes; the widened record_approval ATTACKED AND HELD
+10251: > (binding the NEWEST snapshot post-retouch is B-5's own requirement —
+10252: > probe-confirmed the re-approval signs the retouch's fresh seal); its
+10253: > probe proved the ruled cycle END-TO-END for the first time
+10254: > (approve→out-of-band→retouch→re-approve→claim→proceed_to_wire→
+10255: > executed). Q-19 DOOR-CONFIRMED; G-19 CLOSES.** Carried P3s: double-ride
+10256: > double-records (reconstructible); statespec lacks the ruled
+10257: > approved→pending_approval transition; door suggestion — fold its
+10258: > re-approve→wire-reopens probe into the suite at the next
+10259: > reassess-touching commit. (The ORIGINAL
+18393: - **Q-19 — RULED BY THE FOUNDER 2026-08-05: IT DEPENDS ON WHAT
+18394:   CHANGED.** The seal PERFORMS a real domain transition or refuses —
+18395:   it is not an append-only observation, and it is not always an event.
+18396:   **THE RULE, in the founder's words ("it depends on what changed"),
+18397:   mapped to §5.6's existing language:**
+18398:   · **A criteria or content change after approval → INVALIDATES** the
+18399:     approval: a domain event the approver must re-see. On a
+18400:     not-yet-dispatched notice, back to `pending_approval`; on an
+18401:     already-active notice, a `corrected` revision with a FRESH gate
+18402:     (never a silent rewrite). `impact_deltas`' ratified `reassessed`
+18403:     vocabulary comes alive; the transition is a CAS like
+18404:     `route/apply.py::_commit`.
+18405:   · **A within-band membership delta under UNCHANGED criteria → RIDES
+18406:     the standing approval** (§5.6/B-5, §7d row 7: +10% or +20 members).
+18407:     `expanded`, recorded, no re-gate.
+18408:   · **Out-of-band growth → RE-TOUCHES the approver** (a fresh gate).
+18409:   **THIS UNBLOCKS G-19's CLOSE** (the seal's REFINEMENT-literal-no-
+18410:   transition is the defect this ruling resolves — door finding #5) AND
+18411:   the correction cycle (§5.6's "already-active notice" half). It is now
+18412:   MINE TO BUILD, no longer a parked question. **Build order: it belongs
+18413:   with or right after the walking-skeleton wire, because the seal
+18414:   finally gets a real caller there and the transition matters at the
+18415:   SECOND assessment, not the first.** ⚠ Sequenced after arc step 1; the
+18416:   first pass through the loop (first approval) does not exercise it.

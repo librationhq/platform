@@ -1,0 +1,69 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:packages/spine/tests/test_lifecycle.py
+Whole-source bytes: 88387
+Whole-source SHA256: 0d9a24deef50083b0ea569c5fa11327c4742c5dd22c15f6174b995622593192c
+Numbered receipt, not a raw source copy.
+
+153:     def _drafted(self, sfx, phone="+15550190", routed=False):
+154:         space = f"space-d6-{sfx}"
+155:         with self.conn.cursor() as cur:
+156:             base, resolve, protect = (
+157:                 ROUTED if routed else ("triaged", "none", "none"))
+158:             cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+159:                         "protect) VALUES (%s,%s,%s,%s) RETURNING card_id",
+160:                         (T1, base, resolve, protect))
+161:             card = str(cur.fetchone()[0])
+162:             ref = f"d6-{sfx}-00"
+163:             cur.execute(
+164:                 "INSERT INTO spine.memberships (tenant_id, member_ref, "
+165:                 "entity_ref, relation, valid_from, source, as_of, "
+166:                 "mirrored_at) VALUES (%s,%s,%s,'residence',%s,'sis.housing',"
+167:                 "%s,%s) ON CONFLICT DO NOTHING",
+168:                 (T1, ref, space, NOW - timedelta(days=30),
+169:                  NOW - timedelta(hours=1), NOW))
+170:             cur.execute(
+171:                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+172:                 "channel, endpoint, source, as_of, mirrored_at) "
+173:                 "SELECT %s,%s,'sms',%s,'sis.contacts',%s,%s WHERE NOT "
+174:                 "EXISTS (SELECT 1 FROM spine.member_contacts WHERE "
+175:                 "member_ref = %s AND superseded_at IS NULL)",
+176:                 (T1, ref, phone, NOW - timedelta(hours=1), NOW, ref))
+177:         drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+178:                                    entities=[space], owner_ref="ops-lead",
+179:                                    now=NOW)
+180:         return drafted["notice_id"], card, ref
+181: 
+182:     def _active(self, sfx, phone="+15550190", held_until=None, routed=False):
+183:         """A notice_active notice, optionally with one still-held row."""
+184:         notice, card, ref = self._drafted(sfx, phone, routed=routed)
+185:         record_approval(self.conn, tenant_id=T1, notice_id=notice,
+186:                         approver_ref="dean-rivera",
+187:                         reason="the outage affects Lifecycle Hall")
+188:         with self.conn.cursor() as cur:
+189:             cur.execute(
+190:                 "UPDATE spine.notices SET state = 'dispatching', "
+191:                 "expiry = COALESCE(expiry, now() + interval '7 days') "
+192:                 "WHERE notice_id = %s", (notice,))
+193:             if held_until is not None:
+194:                 cur.execute(
+195:                     "INSERT INTO spine.delivery_projections (tenant_id, "
+196:                     "notice_id, recipient_ref, channel, endpoint, state, "
+197:                     "deferred_until, detail) VALUES (%s,%s,%s,'sms',%s,"
+198:                     "'queued',%s,'held for quiet hours')",
+199:                     (T1, notice, ref, phone, held_until))
+200:             cur.execute("UPDATE spine.notices SET state = 'notice_active' "
+201:                         "WHERE notice_id = %s", (notice,))
+202:         return notice, card, ref
+203: 
+204:     def _approved(self, sfx, phone="+15550190"):
+205:         """A notice sitting at 'approved' — drafted, then a named human's
+206:         approval recorded (record_approval moves draft→approved and seals
+207:         the approval_id). UNDISPATCHED: the state the whole safety fork is
+208:         about. Returns (notice, card, ref, approval_id)."""
+209:         notice, card, ref = self._drafted(sfx, phone)
+210:         approval_id = record_approval(
+211:             self.conn, tenant_id=T1, notice_id=notice,
+212:             approver_ref="dean-rivera",
+213:             reason="the outage affects Lifecycle Hall")
+214:         return notice, card, ref, approval_id
+215: 
+216:     def _seal_of(self, card, literal):

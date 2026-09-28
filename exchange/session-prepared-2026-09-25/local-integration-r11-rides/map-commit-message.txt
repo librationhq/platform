@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+docs: refresh map for reviewed R11 composition
+
+Regenerate the unchanged architecture-map instrument after combining independently reviewed PR64/65, PR66 and PR67. Original per-unit evidence and any intermediate census failure remain recorded.
+
+Landing-Basis: unattended · ruling100, PR64/65, PR66 and PR67 · reviewed local composition only
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

@@ -1,0 +1,23 @@
+{
+  "manifest31": true,
+  "supplement_is_retrospective": true,
+  "red_tests_identical_to_final": true,
+  "green_working_source_identical_to_final_commit": true,
+  "maker_runtime_receipts": {
+    "red": {
+      "observations": 39,
+      "owned_ids": 1,
+      "absence_records": 2
+    },
+    "green": {
+      "observations": 164,
+      "owned_ids": 4,
+      "absence_records": 8
+    }
+  },
+  "witness_counts": {
+    "maker-red": 2,
+    "maker-green": 30,
+    "checker": 9
+  }
+}

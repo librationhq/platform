@@ -1,0 +1,21 @@
+check_landing: base 25b48aef2bdf  head b7f67b8a6a5f  11 commit(s)  6 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 11 commit(s), parsed by `git interpret-trailers --parse`
+  · b7f67b8 declares: unattended · ruling100, PR64/65, PR66 and PR67 · reviewed local compos
+  · ec8c209 declares: unattended · ruling100 and PR67 · root ordinary recording-order cure; 
+  · 526ea85 declares: unattended · ruling100 and PR67 · root ordinary recording-order cure; 
+  · 69b6e39 declares: unattended · ruling100, PR64/65 and PR66 · reviewed local composition 
+  · 425c4dd declares: unattended · ruling100 and PR66 · root ordinary identity correction; n
+  · 26de4dc declares: unattended · ruling100 and PR66 · root ordinary identity correction; n
+  · 92b69b2 declares: unattended · ruling100 and PR66 · root ordinary identity correction; n
+  · 204452f declares: unattended · PR65 and ruling100 · root correction of AD64-1/2; indepen
+  · 940cb0e declares: unattended · PR65 and ruling100 · root correction of AD64-1/2; indepen
+  · 165b71e declares: unattended · PR64 and ruling100 · separate root-authored pure diagnost
+  · 42dcb38 declares: unattended · PR64 and ruling100 · separate root-authored pure diagnost
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 1886 added line(s) in 6 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: validate the standing approval through rides recording
+
+Move the existing parent-first exact-notice/approval lock and comparison into the common short recording transaction. A replaced or withdrawn approval now refuses a stale rides claim before either durable record; later endings wait for earlier rides to record. Assessment stays outside this lock, criteria/identity classification and send fences remain unchanged. No new parent-axis predicates or arbitrary isolation guarantee. Two real old-product race assertion failures precede the correction; 36 new and retained methods pass, including both lock orders, ordinary role, lawful completion and caller commit/rollback. Original authoring-helper line-count failure occurred after tests commit and before product edit and remains preserved. Independent base review SAFE; new unit review owed.
+
+Work manifest (git numstat):
+2	1	ARCHITECTURE_MAP.md
+22	12	packages/spine/notify/reassess.py
+
+Landing-Basis: unattended · ruling100 and PR67 · root ordinary recording-order cure; nonbuilder review owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

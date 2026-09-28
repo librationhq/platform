@@ -1,0 +1,130 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+  "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+  "base": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "status": "clean",
+  "paths": {
+    "base": 1475,
+    "final": 1476,
+    "unchanged_old": 1473,
+    "changed": [
+      "ARCHITECTURE_MAP.md",
+      "packages/spine/notify/reassess.py"
+    ],
+    "added": [
+      "packages/spine/tests/test_reassess_identity.py"
+    ],
+    "deleted": []
+  },
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n392\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+  "manifests": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-candidate-manifest.json",
+      "bytes": 14009,
+      "sha256": "042020eb13e6c38041098a70b195cc8c6f4273f5c54a3c3e9ae37746a52b8986",
+      "verified_entries": 52
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-FEASIBILITY-4651.manifest.json",
+      "bytes": 8747,
+      "sha256": "80fd8ad0747caa613d00df8ce72aeb43befe01b28357fcc019cfe91acadc570c",
+      "verified_entries": 27
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-DESIGN-REVIEW-4650-artifacts/manifest.json",
+      "bytes": 906,
+      "sha256": "5877ba790fe9cdd8506d8c3419fe5907f8ee93ce9cee4dd253b0dd5e095df400",
+      "verified_entries": 3
+    }
+  ],
+  "old_test_paths_all_recursive": {
+    "count": 168,
+    "all_identical": true
+  },
+  "old_test_files": {
+    "count": 154,
+    "all_identical": true
+  },
+  "old_migrations": {
+    "count": 126,
+    "all_identical": true
+  },
+  "stranger_bindings": {
+    "count": 14,
+    "identical_to_R10_and_declared_hash": true
+  },
+  "unchanged_transaction_tail": {
+    "bytes": 3982,
+    "sha256": "8f812ece94cb4d5b070af7ad885d7dafb9b3fa95791b598b884a8ca5ee1e92a9"
+  },
+  "bound_source_files_match_git": true,
+  "final_files": [
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/ARCHITECTURE_MAP.md",
+      "bytes": 85373,
+      "sha256": "6293b37e7546e5eb3f2f032651e705ac40bb70816bf06932209153dae0922cf7"
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/notify/reassess.py",
+      "bytes": 19706,
+      "sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3"
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py",
+      "bytes": 21056,
+      "sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48"
+    }
+  ],
+  "two_actual_red_test_bodies_equal_final": [
+    "test_equal_count_swap_requires_a_new_approval",
+    "test_net_positive_swap_requires_a_new_approval"
+  ],
+  "maker_runs": [
+    {
+      "label": "red-r2",
+      "observations": 40,
+      "first": "2026-09-28T14:18:45.074268+00:00",
+      "last": "2026-09-28T14:19:00.198786+00:00",
+      "containers": 1,
+      "volumes": 1,
+      "absence_records": 2,
+      "returncode": 1,
+      "wall_seconds": 16.334467499982566,
+      "product_sha256": "d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d",
+      "test_sha256": "2a4e21c346003cd359e317a0338f0942365440b9853c5c6dfb746f03fbf60346",
+      "head_at_run": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+    },
+    {
+      "label": "green-r1",
+      "observations": 40,
+      "first": "2026-09-28T14:22:14.159728+00:00",
+      "last": "2026-09-28T14:22:29.358450+00:00",
+      "containers": 1,
+      "volumes": 1,
+      "absence_records": 2,
+      "returncode": 1,
+      "wall_seconds": 16.148621041007573,
+      "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+      "test_sha256": "f29345c5fdc22d7441e94536dd77a59fc09ed4509647795ac7332189aa83d95f",
+      "head_at_run": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48"
+    },
+    {
+      "label": "green-r2",
+      "observations": 123,
+      "first": "2026-09-28T14:23:29.206731+00:00",
+      "last": "2026-09-28T14:24:16.916005+00:00",
+      "containers": 3,
+      "volumes": 3,
+      "absence_records": 6,
+      "returncode": 0,
+      "wall_seconds": 48.705184083024506,
+      "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+      "test_sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48",
+      "head_at_run": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48"
+    }
+  ],
+  "own_runtime_receipts_consistent": true,
+  "final_status": ""
+}

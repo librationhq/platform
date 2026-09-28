@@ -1,0 +1,4 @@
+archmap: ARCHITECTURE_MAP.md differs from regeneration at line 922
+  committed: **155 files** (`*.py` directly under the directory; 146 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+  generated: **156 files** (`*.py` directly under the directory; 147 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+regenerate: python3 tools/archmap.py > ARCHITECTURE_MAP.md

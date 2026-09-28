@@ -1,0 +1,64 @@
+{
+  "base": "69b6e390e62955d9500fd3d55197332845122f68",
+  "head": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "tree": "d76500fad3874c3e38be1287d1ba7665f84d6b32",
+  "picks": [
+    {
+      "source": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+      "head": "526ea85750092c95ac9b82cafaf4d155fcd58be5",
+      "receipt": {
+        "name": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+        "exit": 0,
+        "wall_seconds": 0.04707620901172049
+      },
+      "map_conflict": false,
+      "numstat": "209\t0\tpackages/spine/tests/test_reassess_rides_order.py\n",
+      "at": "2026-09-28T15:08:37.215127+00:00"
+    },
+    {
+      "source": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "head": "ec8c20963cc0f67e279aaeccda6ae145878d4c9c",
+      "receipt": {
+        "name": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+        "exit": 0,
+        "wall_seconds": 0.040150542015908286
+      },
+      "map_conflict": false,
+      "numstat": "1\t0\tARCHITECTURE_MAP.md\n22\t12\tpackages/spine/notify/reassess.py\n",
+      "at": "2026-09-28T15:08:37.355005+00:00"
+    }
+  ],
+  "checks": [
+    {
+      "name": "map",
+      "exit": 0,
+      "wall_seconds": 1.0461455830081832
+    },
+    {
+      "name": "unit-all-five",
+      "exit": 0,
+      "wall_seconds": 0.556991499994183
+    },
+    {
+      "name": "r10-all-five",
+      "exit": 0,
+      "wall_seconds": 1.0064174580038525
+    },
+    {
+      "name": "diff",
+      "exit": 0,
+      "wall_seconds": 0.020514666015515104
+    }
+  ],
+  "initial_map_check": {
+    "name": "map-before-final-check",
+    "exit": 1,
+    "wall_seconds": 1.0714865420013666
+  },
+  "unchanged_old_paths": 1476,
+  "shortstat": "3 files changed, 233 insertions(+), 13 deletions(-)",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n22\t12\tpackages/spine/notify/reassess.py\n209\t0\tpackages/spine/tests/test_reassess_rides_order.py\n",
+  "clean": true,
+  "completed": "2026-09-28T15:08:42.308331+00:00",
+  "scope": "Local reviewed PR67 composition with PR64/65 and PR66. No combined runtime/full oracle/admission/external act."
+}

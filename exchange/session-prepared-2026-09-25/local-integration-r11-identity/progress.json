@@ -1,0 +1,38 @@
+[
+  {
+    "source": "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+    "head": "92b69b24b851a06c85f5d2050839d3d64c204250",
+    "receipt": {
+      "name": "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+      "exit": 0,
+      "wall_seconds": 0.04640929200104438
+    },
+    "map_conflict": false,
+    "numstat": "382\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+    "at": "2026-09-28T14:59:21.444719+00:00"
+  },
+  {
+    "source": "32a6a0c358982494b8316b4d558a8528207c2086",
+    "head": "26de4dcaa5a8367d99c8bd71e09575b59fe441c9",
+    "receipt": {
+      "name": "32a6a0c358982494b8316b4d558a8528207c2086",
+      "exit": 0,
+      "wall_seconds": 0.033297291985945776
+    },
+    "map_conflict": false,
+    "numstat": "13\t3\tpackages/spine/tests/test_reassess_identity.py\n",
+    "at": "2026-09-28T14:59:21.577060+00:00"
+  },
+  {
+    "source": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+    "head": "425c4dd3aaee1ba058d192986161f09663d2da60",
+    "receipt": {
+      "name": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "exit": 0,
+      "wall_seconds": 0.039582750003319234
+    },
+    "map_conflict": false,
+    "numstat": "1\t0\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n",
+    "at": "2026-09-28T14:59:21.717719+00:00"
+  }
+]

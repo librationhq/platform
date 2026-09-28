@@ -1,0 +1,33 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:db/migrations/0007_retention_and_residue.sql
+Whole-source bytes: 11927
+Whole-source SHA256: 3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92
+Numbered receipt, not a raw source copy.
+
+45:     USING (tenant_id = spine.current_tenant());
+46: 
+47: -- ── the living audience's deltas (§5.5: additions ride, removals ratify) ───
+48: CREATE TABLE spine.impact_deltas (
+49:     delta_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+50:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+51:     card_id     uuid NOT NULL,
+52:     kind        text NOT NULL CHECK (kind IN ('reassessed','expanded')),
+53:     direction   text NOT NULL CHECK (direction IN ('addition','removal')),
+54:     delta       jsonb NOT NULL,
+55:     cause       text NOT NULL,
+56:     ratified_by text,
+57:     created_at  timestamptz NOT NULL DEFAULT now(),
+58:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id),
+59:     -- "ratified_by mandatory on every removal" (B-2/D-026) — and S7-3:
+60:     -- an EXPANSION beyond the rules is equally a claim the operator
+61:     -- ratifies (impact.expanded{by, reason}, §5.5/W6-6); only rule-computed
+62:     -- additions ride the standing approval unratified.
+63:     CONSTRAINT removal_is_ratified CHECK (
+64:         (direction <> 'removal' AND kind <> 'expanded')
+65:         OR ratified_by IS NOT NULL)
+66: );
+67: 
+68: ALTER TABLE spine.impact_deltas ENABLE ROW LEVEL SECURITY;
+69: ALTER TABLE spine.impact_deltas FORCE ROW LEVEL SECURITY;
+70: CREATE POLICY tenant_isolation ON spine.impact_deltas
+71:     USING (tenant_id = spine.current_tenant());
+72: 

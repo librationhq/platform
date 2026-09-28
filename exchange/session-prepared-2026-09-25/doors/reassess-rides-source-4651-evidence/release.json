@@ -1,0 +1,8 @@
+{
+  "head": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+  "tree": "febdd9e9228fe2860504969128c9d23060556ebf",
+  "tracked_diff": "",
+  "untracked_files": "",
+  "worker82_released": true,
+  "basis": "closure-followup.json; tests concluded before checker parse failure; no general descendant guarantee"
+}

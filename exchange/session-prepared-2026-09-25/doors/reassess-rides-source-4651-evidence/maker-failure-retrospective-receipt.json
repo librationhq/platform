@@ -1,0 +1,56 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "disclosure": "Retrospective extraction of the two exact original tool call/output records, not contemporaneous standalone capture or rerun. Original timestamps retained. Two extraction attempts found no matching output because they assumed function_call then a string output rather than the observed custom_tool_call/list payload; the second exited AssertionError: 0. Neither modified this file.",
+  "records": [
+    {
+      "timestamp": "2026-09-28T14:44:25.742Z",
+      "ordinal": 15828,
+      "type": "response_item",
+      "payload": {
+        "type": "custom_tool_call",
+        "id": "ctc_0e3a96a315ee397c016aba7d21d46887d0bd3e82e1c896c513",
+        "status": "completed",
+        "call_id": "call_OGsrLuHLhpinvECBQiNdyvze",
+        "name": "exec",
+        "input": "text(await tools.exec_command({cmd:\"cat > '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-rides-order.py' <<'PY'\\nfrom pathlib import Path\\nfrom datetime import datetime,timezone\\nimport subprocess,json,hashlib\\ns=Path(__file__).parent;w=Path('~/.codex/worktrees/platform-landing/Libration AI Platform');source='packages/spine/notify/reassess.py';test='packages/spine/tests/test_reassess_rides_order.py';red=json.loads((s/'reassess-rides-red-r1/result.json').read_text());out=s/'reassess-rides-authoring';out.mkdir(exist_ok=False)\\ndef git(*args):return subprocess.check_output(['git','-C',str(w),*args],text=True)\\nsha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()\\nassert red['returncode']==1 and red['reaped'] and red['port_free_after'];assert sha(w/source)==red['product_sha256'] and sha(w/test)==red['test_sha256']\\nassert git('rev-parse','HEAD').strip()=='425afb52904cb20c3d80e78440d21ded4b5e44f3'\\nassert git('diff','--name-only')=='' and git('diff','--cached','--name-only')==''\\n(out/'before-source.py').write_bytes((w/source).read_bytes());(out/'red-tests.py').write_bytes((w/test).read_bytes())\\ngit('add','--',test);ns=git('diff','--cached','--numstat');msg=out/'test-commit.txt'\\nmsg.write_text('test: reproduce rides after replacement and withdrawal\\\\\\\\n\\\\\\\\n'.replace('\\\\\\\\n','\\\\n')+'Two actual real-connection failure witnesses observed stale rides results and durable addition/reassessment rows after newer approval or named withdrawal won. The unchanged product produced two assertion failures, no errors. Additional finite controls specify both lock orders, lawful completion, ordinary app role and caller transaction commit/rollback. All incumbent tests remain unchanged.\\\\n\\\\nWork manifest (git numstat):\\\\n'+ns+'\\\\nLanding-Basis: unattended \u00b7 ruling100 and PR67 \u00b7 root ordinary recording-order cure; base and unit reviews owed\\\\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\\\\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\\\\n')\\ngit('-c','user.name=Codex','-c','user.email=[an address-shaped token the person-data guard refuses, redacted]','commit','--author=Codex <[an address-shaped token the person-data guard refuses, redacted]>','-F',str(msg));head=git('rev-parse','HEAD').strip()\\n(out/'test-commit.json').write_text(json.dumps({'head':head,'at':datetime.now(timezone.utc).isoformat(),'numstat':ns},indent=2)+'\\\\n')\\np=w/source;a=p.read_text();start=a.index('            if classification in (\\\"invalidated\\\", \\\"retouch\\\"):\\\\n');end=a.index('                # THE CAS',start);old=a[start:end];lines=old.splitlines(True)\\nassert len(lines)==14,len(lines)\\ncommon='            # PR-67: every recorded result must still name its standing ceremony.\\\\n'+''.join(line[4:] for line in lines[1:])+lines[0]\\na=a[:start]+common+a[end:]\\nnote='''**PR-67 \u2014 recording-order correction to the PR-66 limit above.**\\nEvery branch now holds the existing parent-first notice lock and revalidates\\nits exact original approval through recording. Replacement/withdrawal before\\nthat lock refuses a stale rides claim; a later ending waits for the earlier\\nrecord. Assessment stays outside this short lock. This does not add parent\\nbase/protect predicates, deduplicate repeated rides, alter the send fence or\\nclaim arbitrary isolation/lock-order guarantees. Caller-owned transactions\\nstill control the durability of nested assessment and recording work.\\n\\n'''\\na=a.replace('**NOT BUILT (named, G-21-gated):**',note+'**NOT BUILT (named, G-21-gated):**',1)\\ncompile(a,str(p),'exec');p.write_text(a);(out/'after-source.py').write_bytes(p.read_bytes())\\nprint(json.dumps({'test_commit':head,'product_sha256':sha(p),'test_sha256':sha(w/test),'at':datetime.now(timezone.utc).isoformat()}))\\nPY\",\"max_output_tokens\":500}));\ntext(await tools.exec_command({cmd:\"python3 '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-rides-order.py' && python3 '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reassess-rides-owned.py' reassess-rides-green-r1 packages.spine.tests.test_reassess_rides_order packages.spine.tests.test_reassess_identity packages.spine.tests.test_reassess packages.spine.tests.test_writer_order\",\"sandbox_permissions\":\"require_escalated\",\"justification\":\"Commit the witnessed PR67 race tests with required declarations before moving the existing lock/approval comparison into all recording branches, then run new and retained controls using the recorded owned database lease.\",\"yield_time_ms\":1000,\"max_output_tokens\":1300}));\n",
+        "internal_chat_message_metadata_passthrough": {
+          "turn_id": "01a0e4cf-ab0d-74f2-acb4-d13ada38c079",
+          "create_time": 1790606610.165409
+        }
+      }
+    },
+    {
+      "timestamp": "2026-09-28T14:44:39.180Z",
+      "ordinal": 15832,
+      "type": "response_item",
+      "payload": {
+        "type": "custom_tool_call_output",
+        "id": "ctco_01a0e879-9c8c-71f0-97ef-daf8c611ec42",
+        "call_id": "call_OGsrLuHLhpinvECBQiNdyvze",
+        "output": [
+          {
+            "type": "input_text",
+            "text": "Script completed\nWall time 13.4 seconds\nOutput:\n"
+          },
+          {
+            "type": "input_text",
+            "text": "{\"chunk_id\":\"9b4d03\",\"wall_time_seconds\":0.000011375,\"exit_code\":0,\"original_token_count\":0,\"output\":\"\"}"
+          },
+          {
+            "type": "input_text",
+            "text": "{\"chunk_id\":\"c76f88\",\"wall_time_seconds\":0.117372583,\"exit_code\":1,\"original_token_count\":68,\"output\":\"Traceback (most recent call last):\\n  File \\\"/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-rides-order.py\\\", line 16, in <module>\\n    assert len(lines)==14,len(lines)\\n           ^^^^^^^^^^^^^^\\nAssertionError: 13\\n\"}"
+          }
+        ],
+        "internal_chat_message_metadata_passthrough": {
+          "turn_id": "01a0e4cf-ab0d-74f2-acb4-d13ada38c079",
+          "create_time": 1790606679.180925
+        }
+      },
+      "metadata": {
+        "client_authored": false,
+        "fallback_token_limit_override": 12000
+      }
+    }
+  ]
+}

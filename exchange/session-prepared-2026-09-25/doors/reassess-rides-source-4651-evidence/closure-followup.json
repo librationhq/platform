@@ -1,0 +1,97 @@
+[
+  {
+    "argv": [
+      "docker",
+      "container",
+      "inspect",
+      "2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: No such container: 2fbbf2efb473a3dbeb71ff168eecb3494ffe1d520eb21a188dcbfadad2a3a9b1\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "volume",
+      "inspect",
+      "8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: get 8132ffc93427d8cdb3c4c6eaa1fe094f2cfe5f31540b865485fc832871a38cc7: no such volume\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "container",
+      "inspect",
+      "cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: No such container: cfb239b65ee6fe603d6bacf9002f12bf0d18dc526d08259cae8093485bc5a758\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "volume",
+      "inspect",
+      "66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: get 66b48b0a3c7b0016bc02b36b122f7bd51b8731f482f0ac04d344f1d013650bf6: no such volume\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "container",
+      "inspect",
+      "a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: No such container: a203ad4275ec1879d9f84fd50e014f6938613b8a2bc46f873b8c8bd991673d68\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "volume",
+      "inspect",
+      "cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: get cb3e0140440a94641dca92be1acf4b265092214659b4e5372a17f9a418479ac9: no such volume\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "container",
+      "inspect",
+      "spine-intake-test-pg-82"
+    ],
+    "returncode": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-82\n"
+  },
+  {
+    "argv": [
+      "ps",
+      "-p",
+      "65154",
+      "-o",
+      "pid=,stat=,command="
+    ],
+    "returncode": 1,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "port": 5583,
+    "bind_check_free": true,
+    "own_test_pid_absent": 65154,
+    "scope": "captured identities and direct child only; no universal descendant census"
+  }
+]

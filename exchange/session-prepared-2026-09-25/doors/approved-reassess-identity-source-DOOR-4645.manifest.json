@@ -1,0 +1,186 @@
+*Landed copy: 34 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "review": "PR66 independent ordinary source/witness review 4645",
+  "verdict": "SAFE only within report boundary",
+  "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+  "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645.md",
+      "bytes": 19005,
+      "sha256": "ebaf52a9f233d5d34827d08640248e4a45d8d96f3632fe8f2365ea0a5488f795"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/acquired.json",
+      "bytes": 2196,
+      "sha256": "d9559b9298167182195c6b54a2348fce449beff49542f68952d0f1dcd07ebb3f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/all-five.stdout",
+      "bytes": 964,
+      "sha256": "6ab863cf0ceb67903ee87f488da297e63d84d79512b0a7dd06ae082575e0b075"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/final-state.json",
+      "bytes": 315,
+      "sha256": "b810a9db2291c709a3bfc4bb0e29e999564dc2256df314ac85094a516031d02a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/landing-static.json",
+      "bytes": 664,
+      "sha256": "b1e02b59a56671b00e53668a1d185fbbd2f95bb11d498ad1a91ac39eae7f0860"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/map.json",
+      "bytes": 205,
+      "sha256": "c872e81a7313f72fb7911e249e2c2dd6000088561f35a45f331a57aecbcfac34"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/pre-cleanup.json",
+      "bytes": 376,
+      "sha256": "7b4f4d5b5d55a72b215f832969b3f9c2cf48fc51cfa35811372cde3e451627ec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/preflight-denied-commands.json",
+      "bytes": 268,
+      "sha256": "292ff9c109f9ad372bbe450d3f56b0be6a17244688ca28368b0969a4655e1537"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/preflight-denied.txt",
+      "bytes": 336,
+      "sha256": "691200e5fd73483a252a7dd78b4a9e31ce609609affa3709a0df9e5335d500c7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/preflight.json",
+      "bytes": 235,
+      "sha256": "28ee118ae1366e219426d0402fe66b0569b57b519b4725b3abf05406e3509872"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/pure-probes.py",
+      "bytes": 3747,
+      "sha256": "17ff5824b3c38526dd8639b746041bcfafa92ee706f251b025fc2d684c2aa8c9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/pure-probes.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/pure-probes.stdout",
+      "bytes": 4132,
+      "sha256": "6134b69fb4e57f90a1ce299346c547e0d99e56bf6d13cd03e7d9643345359308"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/pure-runtime.json",
+      "bytes": 809,
+      "sha256": "862990c08a429f49dbc6bb6957ab8de1a5ad0ded152987bcad385d614122af5c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/resource-commands.json",
+      "bytes": 5721,
+      "sha256": "cd3cf1b3ff3d224ee3f730ae30573f3fcddd49a3749c2d40ef64201d4bb04ebf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/runtime-child.py",
+      "bytes": 2700,
+      "sha256": "fccab53cb815574f9cf0b958d3d81d730b16eca9b2d06d0ee4e4b32241b7a30a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/runtime.json",
+      "bytes": 3670,
+      "sha256": "581acb05fa3b1dce2e9bb47a8a7d606d9eb6962bb5eb5c92bd6f315ba540a7d0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/runtime.py",
+      "bytes": 2916,
+      "sha256": "c9693a58e490562e4a7eb266d9af2e87ca2d4bddd42d9d967a13969ea82fb598"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/runtime.stderr",
+      "bytes": 4177,
+      "sha256": "f0d83ec9b349c1681cc770aa0f5cd80aded536f3f2055a9bc9bb3b670967c755"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/runtime.stdout",
+      "bytes": 5319,
+      "sha256": "2bdff80b8ee22f4aa462cbc1534b8d05b44e5572624ff095dbb53ab1b8d0b279"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/source-audit.json",
+      "bytes": 28758,
+      "sha256": "f8affcbfeb6aa1ff551e479bb6fab2b5282633758e7ccbe1e83b2e3c3dd21753"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/source-audit.py",
+      "bytes": 6079,
+      "sha256": "d23c5278cc78dbe42c77e470dea1bf202dc2c0e7416d7ad7efcaa616c074858d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/source-audit.stdout",
+      "bytes": 4716,
+      "sha256": "493e743f945748f44c3c86f58f0b954951205368b64650908b90105f8d8e8013"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/static-guards.py",
+      "bytes": 817,
+      "sha256": "1b634268b8d3a304fc6960ef57135882045d339acac3151ade2f819b17b59569"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/static-guards.stderr",
+      "bytes": 1916,
+      "sha256": "af3a8f475054ecd5fe07c4860752410fcd2737891d6d57bd2fe41c51714182b4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645-artifacts/static-guards.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "verified_upstream_manifests": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-candidate-manifest.json",
+      "bytes": 14009,
+      "sha256": "042020eb13e6c38041098a70b195cc8c6f4273f5c54a3c3e9ae37746a52b8986",
+      "verified_entries": 52
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-FEASIBILITY-4651.manifest.json",
+      "bytes": 8747,
+      "sha256": "80fd8ad0747caa613d00df8ce72aeb43befe01b28357fcc019cfe91acadc570c",
+      "verified_entries": 27
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-DESIGN-REVIEW-4650-artifacts/manifest.json",
+      "bytes": 906,
+      "sha256": "5877ba790fe9cdd8506d8c3419fe5907f8ee93ce9cee4dd253b0dd5e095df400",
+      "verified_entries": 3
+    }
+  ],
+  "resource_release": "released 2026-09-28T14:35:49.285097+00:00; no new resource probe"
+}

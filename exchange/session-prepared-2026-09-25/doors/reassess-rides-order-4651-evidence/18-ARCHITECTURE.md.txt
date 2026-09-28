@@ -1,0 +1,77 @@
+Source object: 425afb52904cb20c3d80e78440d21ded4b5e44f3:ARCHITECTURE.md
+Whole-source bytes: 155474
+Whole-source SHA256: 8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9
+Numbered receipt, not a raw source copy.
+
+582:    read surface is **purpose-bound and access-logged** exactly as the §5.6
+583:    audience views are — a sealed snapshot is not a back-door person-locator
+584:    (the §5.5 anti-locating guard extends to snapshot reads); the snapshot
+585:    *decision record* rides the proof-log schedule, its referenced
+586:    person-content rides the membership class clock (D-023.1) and shreds on it.
+587:    Any
+588:    change to content or criteria after approval **invalidates it** — with a
+589:    lifecycle-aware semantics (cures B-4 companion): on a `draft`/`approved`
+590:    notice not yet dispatched, invalidation returns it to `pending_approval`;
+591:    on an **already-active notice** (recipients reached), a criteria/content
+592:    change is a **correction cycle** — it opens a `corrected` notice revision
+593:    whose approval is a fresh gate and whose dispatch re-notifies the affected
+594:    recipients through the delivery machinery, never a silent rewrite of a
+595:    notice people have already seen. Membership-delta recomputation under
+596:    unchanged criteria rides the standing approval within the §5.6 cap band
+597:    (B-5); removals are operator-gated (§5.5, B-2).
+598:    > **AS BUILT (2026-08-21, Book II §8.4 D-4):** the column is **nullable**
+599:    > (`db/migrations/0003_cards_and_tuple.sql:121`), the foreign key is
+600:    > **composite and tenant-coherent** — `FOREIGN KEY (tenant_id,
+601:    > approval_id) REFERENCES spine.approvals (tenant_id, approval_id)`
+602:    > (`db/migrations/0006_approvals_and_projections.sql:42-44`) — and
+603:    > NOT-NULL-ness is **state-conditional**, carried by the row-local CHECK
+604:    > `approval_before_flight`: `state NOT IN
+605:    > ('approved','dispatching','notice_active') OR approval_id IS NOT NULL`
+606:    > (`db/migrations/0004_intake_and_cures.sql:59-61`). **The deviation is
+607:    > deliberate and is the stronger, state-aware shape on both axes:** a
+608:    > `draft` legitimately has no approver yet, so a bare NOT NULL would have
+609:    > to be satisfied by a placeholder — a false record of a named human —
+610:    > while the CHECK refuses the NULL exactly where flight begins; and the
+611:    > composite key additionally forbids a notice pointing at ANOTHER
+612:    > tenant's approval, which the single-column reference this sentence names
+613:    > would permit. Reconciling this sentence's words with the constraints the
+614:    > tree carries is the founder's; the ratified words are untouched.
+615: 3. *Action-plane lock:* the send worker independently re-verifies approval,
+616:    policy floors, **blast-radius caps** (recipient count vs cap → over-cap
+617:    requires distinct re-approval, E9.2), and the **kill switch** (tenant +
+618:    global send-freeze flags, drilled) before any provider call — and
+619:    **re-checks `approval.rendering_hash == notice.current_render_hash`** so an
+620:    approval can never be replayed onto a different or mutated notice (cures
+621:    SEC-17; negative AC: replaying an approval onto a changed notice fails at
+887: 
+888: Every event:
+889: `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
+890: row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
+891: trigger guard; **THE ATOMICITY LAW (cures X-9): a domain-state mutation and
+892: its proof-event staging row commit in ONE PostgreSQL transaction — same
+893: database by D-002's own gift — so no crash schedule can advance a card,
+894: notice, or projection without its foldable event, or seal an event for a
+895: transition the domain never committed; external side effects ride a
+896: transactional OUTBOX (schema-real, recovery-specified: claimed → executed →
+897: acknowledged, with crash-replay across every boundary), and AC-10's crash
+898: matrix extends to the full cross-namespace set of domain↔proof↔side-effect
+899: boundaries. THE AUTHORIZATION EPOCH (cures FX-4 — the founder lane's
+900: TOCTOU: a worker paused after its final preflight check, its approval
+901: revoked or the freeze engaged, resumes and still calls the provider —
+902: checks without a fence are a race, not a lock):** every outbox claim pins
+903: the **authorization epoch** at claim time — approval row + version,
+904: kill-switch/send-freeze state version, policy-cap version, graph release —
+905: and the provider call is lawful only while that epoch is CURRENT: any
+906: revocation, freeze, cap change, or release change bumps the epoch, and a
+907: stale-epoch claimant **fails closed back to re-validation before the
+908: wire** (compare-and-proceed inside the claim, not check-then-hope before
+909: it). Claims are single-claimant leases with expiry — an expired claim
+910: returns to the queue, a repeatedly-failing item dead-letters VISIBLY on
+911: the §8.1 page list, never silently. **AC-2 gains the worker-race leg:
+912: invalidate authorization between claim and wire; zero provider calls and
+913: zero dispatch records is the only green;** **per-tenant hash chains with a per-card Merkle index,
+914: sequenced writes, minutes-scale anchoring, the payload envelope law
+915: (person-data by ref only), the restore ceremony, and legal holds — all per
+916: D-014**, and the **D-022 hardening is the operative law of this store (cures
+917: BP-5a — earlier text pointed only at D-014):** every content reference in a
+918: payload carries a **salted commitment `H(salt‖content)`** with the salt inside
