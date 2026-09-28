@@ -539,8 +539,10 @@ class StrangerInstrument(unittest.TestCase):
                 output = self.completed_child(name)
                 self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
                 self.rewrite_synthetic_stream(output, mutate, summary)
-                with self.assertRaises(capture.Refused):
+                with self.assertRaises(capture.Refused) as refused:
                     stranger.validate_child(output, 'artifact-run')
+                self.assertLess(len(str(refused.exception)), 10000,
+                                'completion must not recursively duplicate earlier errors')
 
     def test_rehashed_original_capture_must_belong_to_the_active_story(self):
         for phase in ('before_run', 'after_success', 'after_stop', 'wrong_story'):
@@ -562,8 +564,10 @@ class StrangerInstrument(unittest.TestCase):
                                      and e['data']['test_id'] == capture.STORIES[1]) + 1
                     events[index:index] = group
                 self.rewrite_synthetic_stream(output, move)
-                with self.assertRaises(capture.Refused):
+                with self.assertRaises(capture.Refused) as refused:
                     stranger.validate_child(output, 'artifact-run')
+                self.assertLess(len(str(refused.exception)), 10000,
+                                'completion must not recursively duplicate earlier errors')
 
     def test_capture_refuses_before_start_after_stop_and_another_active_story(self):
         cap = self.populated_capture()
