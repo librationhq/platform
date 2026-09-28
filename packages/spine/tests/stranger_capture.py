@@ -46,6 +46,116 @@ class Refused(Exception):
     """Evidence could not establish the bounded replay claim."""
 
 
+class ReplayLifecycle:
+    """One public-event protocol, used live and when re-reading retained evidence.
+
+Observation latches errors rather than changing unittest's control flow. Fixture
+errors remain normal recorded results; they can never finalize complete evidence.
+"""
+    ORIGINAL = frozenset({'original-response', 'cli-start', 'original-cli'})
+    COMPLETION = frozenset({'additional-cli', 'original-verified'})
+    NEGATIVE = frozenset({'addError', 'addFailure', 'addSkip',
+                          'addExpectedFailure', 'addUnexpectedSuccess'})
+
+    def __init__(self, required):
+        self.required = list(required)
+        if not self.required or len(set(self.required)) != len(self.required):
+            raise Refused('invalid required lifecycle selection')
+        self.phase = 'setup'
+        self.active = None
+        self.outcome = False
+        self.test_failed = False
+        self.next_test = 0
+        self.successes = []
+        self.errors = []
+        self.provenance_seen = False
+
+    def require_active(self, story):
+        if (self.phase != 'running' or self.active != story or
+                self.outcome):
+            raise Refused('capture/result lacks its matching active test')
+
+    def observe(self, event):
+        try:
+            self._step(event['kind'], event['data'])
+        except (Refused, KeyError, TypeError, IndexError, AttributeError) as exc:
+            self.errors.append(str(exc))
+
+    def _step(self, kind, data):
+        if kind == 'provenance':
+            if self.phase != 'setup' or self.provenance_seen:
+                raise Refused('provenance is setup metadata only')
+            self.provenance_seen = True
+        elif kind == 'startTestRun':
+            if self.phase != 'setup':
+                raise Refused('duplicate or misplaced run start')
+            self.phase = 'running'
+        elif kind == 'startTest':
+            if (self.phase != 'running' or self.active is not None or
+                    self.next_test >= len(self.required) or
+                    data['test_id'] != self.required[self.next_test]):
+                self.errors.append('test start outside exact ordered lifecycle')
+            self.active = data['test_id']
+            if self.active in self.required:
+                self.next_test = self.required.index(self.active)
+            self.outcome = False
+            self.test_failed = False
+        elif kind in ('addSuccess', 'addSubTest'):
+            self.require_active(data['test_id'])
+            if kind == 'addSubTest':
+                if data['error'] is not None:
+                    self.errors.append('failed subtest')
+                    self.test_failed = True
+            else:
+                if self.test_failed:
+                    raise Refused('success after failed subtest')
+                self.successes.append(data['test_id'])
+                self.outcome = True
+        elif kind == 'stopTest':
+            if (self.phase != 'running' or self.active != data['test_id'] or
+                    not (self.outcome or self.test_failed)):
+                self.errors.append('test stop without matching start and outcome')
+            self.active = None
+            self.next_test += 1
+        elif kind == 'stopTestRun':
+            if (self.phase != 'running' or self.active is not None or
+                    self.next_test != len(self.required)):
+                raise Refused('run stop before all required tests finish')
+            self.phase = 'finished'
+        elif kind in self.NEGATIVE:
+            self.errors.append('negative or fixture callback: ' + kind)
+            if self.active is not None and data.get('test_id') == self.active:
+                self.outcome = True
+                self.test_failed = True
+        elif kind in self.ORIGINAL:
+            if data['story'] not in STORIES:
+                raise Refused('original capture is not a named story')
+            self.require_active(data['story'])
+        elif kind in self.COMPLETION:
+            self.finish()
+        else:
+            raise Refused('unknown replay event: ' + str(kind))
+
+    def finish(self, summary=None):
+        if (self.errors or self.phase != 'finished' or self.active is not None or
+                self.next_test != len(self.required) or self.successes != self.required):
+            raise Refused('incomplete lifecycle: ' + '; '.join(self.errors))
+        if summary is not None and (
+                type(summary.get('ordinary_tests_run')) is not int or
+                summary['ordinary_tests_run'] != self.next_test or
+                summary.get('ordinary_was_successful') is not True or
+                summary.get('named_success_callbacks') != self.successes):
+            raise Refused('structured ordinary summary contradicts lifecycle')
+        return True
+
+
+def validate_lifecycle(events, required, summary=None):
+    state = ReplayLifecycle(required)
+    for event in events:
+        state.observe(event)
+    return state.finish(summary)
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -66,6 +176,7 @@ class Store:
         self.run_id = run_id
         self.events = []
         self.files = {}
+        self.lifecycle = None
 
     def write(self, name, data):
         with (self.root / name).open('xb') as handle:
@@ -90,6 +201,8 @@ class Store:
                  'sequence': len(self.events), 'kind': kind, 'data': data}
         self.write(f'event-{len(self.events):05d}.json', encoded(event))
         self.events.append(event)
+        if self.lifecycle is not None:
+            self.lifecycle.observe(event)
 
     def read_blob(self, ref):
         if ref.get('$blob') != 'blobs/' + ref.get('sha256', ''):
@@ -159,6 +272,9 @@ class Capture:
         story = test.id()
         if self.closed or story not in STORIES:
             raise Refused('capture outside the five checked stories')
+        if self.store.lifecycle is None:
+            raise Refused('capture has no active test lifecycle')
+        self.store.lifecycle.require_active(story)
         return story
 
     def retain_response(self, test, label, response, ca_path, before):
@@ -247,6 +363,7 @@ class Capture:
                    ('body', 'ca', 'head', 'source_id', 'verifier_sha256', 'mode'))
 
     def complete_exports(self, run):
+        validate_lifecycle(self.store.events, REQUIRED)
         expected_responses = {(s, label) for s in STORIES for label in ('primary', 'secondary')}
         expected_calls = {(s, label) for s in STORIES for label in CONTROLS[s]}
         if set(self.responses) != expected_responses or set(self.calls) != expected_calls:
