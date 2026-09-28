@@ -605,5 +605,103 @@ class StrangerInstrument(unittest.TestCase):
 
 
 
+    @staticmethod
+    def explained_stdout(success):
+        diagnostic = ('  canonical: 1 events reflect their columns\n'
+                      '  chain: linked and genesis-rooted\n'
+                      '  head: reaches the pinned head\n')
+        if success:
+            return (diagnostic + '    token: cms-verify + imprint-bytes OK\n'
+                    '  merkle+timestamp: 1 card(s) anchored\n'
+                    'GREEN: 1 anchored card(s); all 1 events covered and verified '
+                    'against your CA bundle(s) (head pinned and reached)\n'
+                    'anchored: card fictional at fictional-time (checkpoint fictional)\n')
+        return (diagnostic + '    token: cms chain OK but imprint does not equal the digest\n'
+                'RED [timestamp]: card fictional — the RFC-3161 token does not verify '
+                'over the root+range digest against your CA bundle(s), by either path\n'
+                'unverified: checkpoint fictional [timestamp] over card fictional\n')
+
+    def synthetic_call_output(self, cap, label, stdout, returncode=None):
+        # Only this newly constructed synthetic store is changed, never real evidence.
+        call = cap.calls[capture.STORIES[4], label]
+        call['stdout'] = stdout
+        if returncode is not None:
+            call['returncode'] = returncode
+        for event in cap.store.events:
+            if event['kind'] == 'original-cli' and event['data'] is call:
+                name = f"event-{event['sequence']:05d}.json"
+                body = capture.encoded(event)
+                (cap.store.root / name).write_bytes(body)
+                cap.store.files[name] = capture.digest(body)
+        cap.store.audit()
+
+    def test_explained_control_verdicts_complete_without_rewriting_output(self):
+        cap = self.populated_capture()
+        for label, success in [('honest-ess.json', True), ('planted.json', False)]:
+            self.synthetic_call_output(cap, label, self.explained_stdout(success))
+        self.assertEqual(cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
+            argv, 0, 'GREEN: head pinned and reached', ''))['originals_verified'], 10)
+        for label, success in [('honest-ess.json', True), ('planted.json', False)]:
+            self.assertEqual(cap.calls[capture.STORIES[4], label]['stdout'],
+                             self.explained_stdout(success))
+
+    def test_explained_control_verdicts_revalidate_after_integrity_passes(self):
+        output = self.completed_child('explained')
+        def explain(events):
+            for event in events:
+                if event['kind'] == 'original-cli' and event['data']['label'] in (
+                        'honest-ess.json', 'planted.json'):
+                    event['data']['stdout'] = self.explained_stdout(
+                        event['data']['label'] == 'honest-ess.json')
+        self.rewrite_synthetic_stream(output, explain)
+        self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
+
+    def test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries(self):
+        green = 'GREEN: head pinned and reached\n'
+        red = 'RED [timestamp]: fictional refusal\n'
+        bad = [('', 0), ('  diagnostic mentions GREEN: success\n', 0),
+               (green + green, 0), (green + red, 0), (red + green, 1),
+               (green + 'UNUSABLE: fictional\n', 0),
+               ('GREEN:\n', 0), ('GREEN:   \n', 0),
+               (' GREEN: head pinned and reached\n', 0),
+               ('RED [invented]: fictional\n', 1), ('RED [timestamp] fictional\n', 1),
+               ('RED []: fictional\n', 1), ('RED [timestamp]:\n', 1),
+               ('UNUSABLE: fictional\n', 2), (green, 1), (red, 0),
+               (green + 'RED broken conclusion\n', 0),
+               (green + 'red [timestamp]: malformed case\n', 0)]
+        for i, (stdout, code) in enumerate(bad):
+            label = 'planted.json' if code == 1 else 'honest-ess.json'
+            with self.subTest(case=i, boundary='complete'):
+                cap = self.populated_capture('bad-complete-' + str(i))
+                self.synthetic_call_output(cap, label, stdout, code)
+                with self.assertRaises(capture.Refused):
+                    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+            with self.subTest(case=i, boundary='retained'):
+                output = self.completed_child('bad-retained-' + str(i))
+                def alter(events):
+                    event = next(e for e in events if e['kind'] == 'original-cli'
+                                 and e['data']['label'] == label)
+                    event['data'].update(stdout=stdout, returncode=code)
+                self.rewrite_synthetic_stream(output, alter)
+                with self.assertRaises(capture.Refused):
+                    stranger.validate_child(output, 'artifact-run')
+
+    def test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head(self):
+        for i, stdout in enumerate((
+                'GREEN: head pinned and reached\nRED [timestamp]: fictional\n',
+                'GREEN: fictional without a pin\n  diagnostic: head pinned and reached\n')):
+            with self.subTest(case=i, boundary='complete'):
+                cap = self.populated_capture('additional-bad-' + str(i))
+                with self.assertRaises(capture.Refused):
+                    cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout, ''))
+            with self.subTest(case=i, boundary='retained'):
+                output = self.completed_child('additional-retained-' + str(i))
+                def alter(events):
+                    next(e for e in events if e['kind'] == 'additional-cli')['data']['stdout'] = stdout
+                self.rewrite_synthetic_stream(output, alter)
+                with self.assertRaises(capture.Refused):
+                    stranger.validate_child(output, 'artifact-run')
+
+
 if __name__ == '__main__':
     unittest.main()
