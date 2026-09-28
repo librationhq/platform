@@ -88,7 +88,8 @@ class StoreHoldAPI(unittest.TestCase):
         self.assertEqual(after, before, 'the refused API act left approval/state/seal residue')
         self.assertEqual(len(calls), 1, 'an aborted act must not be blindly retried')
         self.assertEqual(response.status_code, 409, response.text)
-        self.assertIn('Nothing was written', response.json()['detail'])
+        self.assertIn('current step', response.json()['detail'])
+        self.assertNotIn('Nothing was written', response.json()['detail'])
         for secret in (card, notice, 'fictional private reason', 'CONTEXT', 'UPDATE spine'):
             self.assertNotIn(secret, response.text)
 
@@ -97,3 +98,69 @@ class StoreHoldAPI(unittest.TestCase):
 
     def test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry(self):
         self._exercise(serial=True)
+
+    def _prefix_commit_then_refusal(self, *, serial):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        notice, card, _ = self._drafted('apprv' if serial else 'guard', routed=True)
+        before = self._snapshot(card)
+        errors, calls = [], []
+        app = FastAPI()
+
+        @app.post('/boundary-witness')
+        def boundary_witness():
+            # A test-only HTTP entry to the REAL shared connection context.
+            # This demonstrates its scope; it is not an organic confession race.
+            with console_api._conn() as conn:
+                calls.append('entered')
+                conn.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
+                             "VALUES (%s,%s,'notice.drafted',%s::jsonb)",
+                             (db_util.TENANT, card, json.dumps({
+                                 'fixture': 'durable prefix',
+                                 '_actor': {'type': 'system_job', 'ref': 'store-fixture'}})))
+                try:
+                    with conn.transaction():
+                        if serial:
+                            conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+                            conn.execute('SELECT protect FROM spine.cards WHERE card_id=%s',
+                                         (card,)).fetchone()
+                            self.conn.execute("UPDATE spine.audiences SET status='discharged',"
+                                              "discharge_reason='fictional second writer',"
+                                              "discharged_by='fixture-operator' WHERE card_id=%s",
+                                              (card,))
+                            conn.execute('UPDATE spine.cards SET protect=protect WHERE card_id=%s',
+                                         (card,))
+                        else:
+                            conn.execute("UPDATE spine.cards SET base='closed_not_campus' "
+                                         'WHERE card_id=%s', (card,))
+                except psycopg.Error as exc:
+                    errors.append({'sqlstate': exc.sqlstate,
+                                   'constraint': exc.diag.constraint_name})
+                    raise
+            return {'completed': True}
+
+        with TestClient(app) as client:
+            response = client.post('/boundary-witness')
+        durable = self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE card_id=%s "
+                                    "AND payload->>'fixture'='durable prefix'", (card,)).fetchone()[0]
+        print('STORE_API_PREFIX', json.dumps({'serial': serial, 'status': response.status_code,
+              'body': response.text, 'database_errors': errors,
+              'durable_earlier_rows': durable, 'before': before,
+              'after': self._snapshot(card), 'calls': len(calls)}), flush=True)
+        self.assertEqual(errors, [{'sqlstate': '40001' if serial else '23514',
+                                   'constraint': None if serial else 'card_hold_consistency'}])
+        self.assertEqual(durable, 1, 'the earlier real commit must remain')
+        self.assertEqual(self._snapshot(card), before, 'the later step must roll back')
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(response.status_code, 409)
+        for secret in (card, notice, 'durable prefix', 'CONTEXT', 'UPDATE spine'):
+            self.assertNotIn(secret, response.text)
+        self.assertNotIn('Nothing was written', response.json()['detail'])
+        self.assertIn('current step', response.json()['detail'])
+
+    def test_named_hold_refusal_does_not_deny_an_earlier_real_commit(self):
+        self._prefix_commit_then_refusal(serial=False)
+
+    def test_serialization_refusal_does_not_deny_an_earlier_real_commit(self):
+        self._prefix_commit_then_refusal(serial=True)
