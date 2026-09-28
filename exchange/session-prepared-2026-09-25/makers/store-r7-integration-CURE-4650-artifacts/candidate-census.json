@@ -1,0 +1,18 @@
+{
+  "migration_count": 126,
+  "raw_always": 74,
+  "stripped_always": 67,
+  "literal": 63,
+  "distinct_pairs": 62,
+  "rls_raw": 56,
+  "rls_stripped": 56,
+  "select_into_matches": [],
+  "replica": [
+    "ENABLE REPLICA TRIGGER"
+  ],
+  "strengthening": [
+    [],
+    []
+  ],
+  "dynamic": 4
+}

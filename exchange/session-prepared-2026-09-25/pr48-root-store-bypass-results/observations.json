@@ -1,0 +1,132 @@
+{
+  "source": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "tests_run": 7,
+  "successful": true,
+  "observations": [
+    {
+      "case": "copy",
+      "sqlstate": "23514",
+      "constraint": "card_hold_consistency",
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": []
+      }
+    },
+    {
+      "case": "upsert",
+      "sqlstate": "23514",
+      "constraint": "card_hold_consistency",
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            "served"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "final_child_served",
+      "sqlstate": null,
+      "constraint": null,
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            "served"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "COUNTERFACTUAL_no_child_after",
+      "sqlstate": null,
+      "constraint": null,
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            "unserved"
+          ]
+        ]
+      },
+      "expected_unsafe_commit": true
+    },
+    {
+      "case": "ordinary_old_RR",
+      "sqlstate": "40001",
+      "constraint": null,
+      "durable": {
+        "card": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            "unserved"
+          ]
+        ]
+      },
+      "expected_unsafe_commit": false
+    },
+    {
+      "case": "COUNTERFACTUAL_no_parent_after",
+      "sqlstate": null,
+      "constraint": null,
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            "unserved"
+          ]
+        ]
+      },
+      "expected_unsafe_commit": true
+    },
+    {
+      "case": "COUNTERFACTUAL_no_parent_touch",
+      "sqlstate": null,
+      "constraint": null,
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            "unserved"
+          ]
+        ]
+      },
+      "expected_unsafe_commit": true
+    },
+    {
+      "case": "rolled_back_child_event",
+      "sqlstate": null,
+      "constraint": null,
+      "durable": {
+        "card": [
+          "closed_not_campus",
+          "guiding"
+        ],
+        "audiences": []
+      }
+    }
+  ],
+  "scope": "independent direct SQL and three deliberately disabled guard counterfactuals in one owned fictional test database only"
+}

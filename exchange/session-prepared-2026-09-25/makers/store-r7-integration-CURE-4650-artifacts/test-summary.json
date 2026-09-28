@@ -1,0 +1,47 @@
+{
+  "modules": {
+    "test_migrations": 10,
+    "test_damper": 57,
+    "test_store_terminal_holds": 21,
+    "test_store_hold_api": 4,
+    "test_store_hold_upgrade": 1,
+    "test_tenant_coherence": 6,
+    "test_suite_integrity": 6
+  },
+  "tests": 105,
+  "unittest_seconds": 110.759,
+  "compatibility_observations": 15,
+  "old_store_observations": 92,
+  "context_cases": [
+    {
+      "case": "deferred_context_postgres_",
+      "sqlstate": "23514",
+      "constraint": "card_hold_context"
+    },
+    {
+      "case": "deferred_context_postgres_not-a-tenant",
+      "sqlstate": "23514",
+      "constraint": "card_hold_context"
+    },
+    {
+      "case": "deferred_context_postgres_00000000-0000-4000-8000-000000000002",
+      "sqlstate": "23514",
+      "constraint": "card_hold_context"
+    },
+    {
+      "case": "deferred_context_spine_app_",
+      "sqlstate": "23514",
+      "constraint": "card_hold_context"
+    },
+    {
+      "case": "deferred_context_spine_app_not-a-tenant",
+      "sqlstate": "23514",
+      "constraint": "card_hold_context"
+    },
+    {
+      "case": "deferred_context_spine_app_00000000-0000-4000-8000-000000000002",
+      "sqlstate": "23514",
+      "constraint": "card_hold_context"
+    }
+  ]
+}

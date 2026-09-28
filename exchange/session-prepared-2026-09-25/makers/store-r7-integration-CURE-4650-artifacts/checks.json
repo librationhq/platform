@@ -1,0 +1,57 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "65ca7236b5f95469ed33d7004e7de91b423fed3f",
+  "base": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "time": "2026-09-28T07:08:53.469831+00:00",
+  "checks": [
+    {
+      "label": "conservation",
+      "argv": [
+        "python3",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audit-pr48-source-conservation.py",
+        "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+        "65ca7236b5f95469ed33d7004e7de91b423fed3f",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/conservation.json"
+      ],
+      "exit": 0
+    },
+    {
+      "label": "all-five",
+      "argv": [
+        "python3",
+        "evals/check_landing.py",
+        "--base",
+        "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+        "--head",
+        "65ca7236b5f95469ed33d7004e7de91b423fed3f"
+      ],
+      "exit": 0
+    },
+    {
+      "label": "map-check",
+      "argv": [
+        "python3",
+        "tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0
+    },
+    {
+      "label": "diff-check",
+      "argv": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+        "diff",
+        "--check",
+        "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+        "65ca7236b5f95469ed33d7004e7de91b423fed3f"
+      ],
+      "exit": 0
+    }
+  ],
+  "status": "",
+  "node_modules_directory": true,
+  "node_modules_symlink": false
+}

@@ -1,0 +1,32 @@
+{
+  "base": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "candidate": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "changed_paths": [
+    "db/apply_harness.py",
+    "db/migrations/0126_stored_terminal_holds.sql",
+    "packages/spine/tests/test_damper.py",
+    "packages/spine/tests/test_migrations.py",
+    "packages/spine/tests/test_store_terminal_holds.py"
+  ],
+  "old_migrations_byte_identical": 125,
+  "damper_unchanged_old_test_bodies": 57,
+  "damper_unchanged_helpers": [
+    "_channel_words",
+    "_past_the_throttle",
+    "_plan",
+    "_q",
+    "_seed_flood",
+    "_submit",
+    "_submit_at",
+    "_submit_raw",
+    "setUpClass",
+    "tearDownClass"
+  ],
+  "dbapply_only_executable_change": "tenant=T2 on existing positive seed; original FK probes/assertions identical",
+  "migration_guard_only_executable_change": "measured expected count62 to67; all scanner patterns, allowlist and other executable AST identical",
+  "old_store_methods_exact": 33,
+  "source_bindings_exact": 14,
+  "migration_before_sha256": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a",
+  "migration_after_sha256": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6",
+  "limits": "Source conservation only; migration semantic and live behavioral judgments remain separate."
+}

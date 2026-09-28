@@ -1,0 +1,8 @@
+{
+  "packages/spine/tests/test_damper.py": {
+    "identical_old_method_source": 67
+  },
+  "packages/spine/tests/test_store_terminal_holds.py": {
+    "identical_old_method_source": 33
+  }
+}

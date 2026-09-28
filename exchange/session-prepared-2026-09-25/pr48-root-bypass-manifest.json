@@ -1,0 +1,94 @@
+*Landed copy: 18 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-r7-integration-BYPASS-HAND.md",
+    "bytes": 6936,
+    "sha256": "f2e1cf09e041922bb1fcc3c4cef26cfdd8d6823e500675974aff0392e67a9c0a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audit-pr48-source-conservation.py",
+    "bytes": 5154,
+    "sha256": "0376a72f05bf73ed99fc3741db14623d11fddfbb8a1de62bbcc3cb1ddca33296"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-source-conservation.json",
+    "bytes": 1292,
+    "sha256": "82787ab6b44e6befdc203e295beee424a3ce8d2c7bb893f318684c4a100c72b5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-final-source-conservation.json",
+    "bytes": 1292,
+    "sha256": "35ca75f61951052c0de775ec959b578ec1b92ad9f3b71b38ed1d0e6a9885c80c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-migration-instrument-bypass.py",
+    "bytes": 3042,
+    "sha256": "f7873fa48a4ce1881e856082b703a217868e456e7ce8a134ee968c6f9036a66e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-store-bypass.log",
+    "bytes": 2801,
+    "sha256": "56c467ec81d08e9292b632f2e9f91a04d36b85e1a7528848c90cd202b6538427"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-parent-bypass.py",
+    "bytes": 9156,
+    "sha256": "833b990623de21fdb23c70e236144cea9760784c3dee7371150a6c8627dffe59"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-store-bypass-results/acquired.json",
+    "bytes": 209,
+    "sha256": "9e0b3d5e25131f99372da65b39c65a4abc3605ab5e2be161e774afdaf57ae300"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-store-bypass-results/closure.json",
+    "bytes": 909,
+    "sha256": "9299aa85d8b0ef62ab4be6ef3fc10e6d843de618c4cdd9dc9d75a41a7a6a12d4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-store-bypass-results/observations.json",
+    "bytes": 2628,
+    "sha256": "7c61cb7680a6a3c3e9dc1f82ac7f8af94da0642357073c25ad91cba899892fd1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/candidate_original.log",
+    "bytes": 774,
+    "sha256": "822e9922df311c6aeaaea4d6f14e246877e44b50fe435533a1e67574a72a2666"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/forbidden_select_into/0126_stored_terminal_holds.sql",
+    "bytes": 9647,
+    "sha256": "198f0a04c227c0328c7022fb92d50326cab789514fddc3871c3b20e553657ceb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/forbidden_select_into.log",
+    "bytes": 10564,
+    "sha256": "b42f973b4ff38ca3dff19956ec4f4ed67204c98f8022e8a7cc7bd3975f9d11a8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/missing_always_statement/0126_stored_terminal_holds.sql",
+    "bytes": 9537,
+    "sha256": "c59a5271065e99f6e8acafc2b36b855b5442b594ec341fe070d03a88153dde38"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/missing_always_statement.log",
+    "bytes": 1650,
+    "sha256": "6f6852048ee28535e13590590c702d150f42615af9239784047ed80b8cc2be7f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/replica_downgrade/0126_stored_terminal_holds.sql",
+    "bytes": 9606,
+    "sha256": "4adffee070a2059262ec2f3f735bb5882fd85fd1103aa85248d26377d6484598"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/replica_downgrade.log",
+    "bytes": 1758,
+    "sha256": "8c3e98e4e9be61d1e8479f97cf3eb806478ecc6a483571dd4056c9539dbadd6d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/pr48-root-instrument-results/result.json",
+    "bytes": 1819,
+    "sha256": "f0c5e5002ba609663a15a634fe0b2a68fca58879f02d8c39cd26e7f84b6fd073"
+  }
+]

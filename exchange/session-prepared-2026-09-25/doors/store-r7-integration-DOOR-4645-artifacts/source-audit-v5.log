@@ -1,0 +1,79 @@
+*Landed copy: 2 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "head": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "attribution": {
+    "same_tree": "b69a60f853643b51669d07fb19fae5a0ef3c77a9",
+    "same_message": true,
+    "final_identity": "Codex <[an address-shaped token the person-data guard refuses, redacted]>|Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+    "initial_ref_preserved": true
+  },
+  "paths": [
+    {
+      "path": "db/apply_harness.py",
+      "before_sha256": "f2dde030a643d9bfb2e93baf76689be74966fd245c030317ea788b988de1078b",
+      "after_sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875"
+    },
+    {
+      "path": "db/migrations/0126_stored_terminal_holds.sql",
+      "before_sha256": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a",
+      "after_sha256": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6"
+    },
+    {
+      "path": "packages/spine/tests/test_damper.py",
+      "before_sha256": "bae874a617ec57454c94454ba000c9fba996b238bdcd9eccf6848ff18235c83a",
+      "after_sha256": "dafaaf70255c20f5b8178a98652375b7038d0bd00d782399cb6b3db14afb678a"
+    },
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "before_sha256": "8e24f17dfd4397c667b02c173d1ef01951545bda3fcafb4b486600fd5608221a",
+      "after_sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a"
+    },
+    {
+      "path": "packages/spine/tests/test_store_terminal_holds.py",
+      "before_sha256": "ca93f58d5d5a4bcc545de2f4d5d2e9e8d7db7d48db794fd417ee2b4abd48588d",
+      "after_sha256": "2d8a3f04bf410184988963004e6fa45adaf3165387323dbf456b50e1c9bc9d5e"
+    }
+  ],
+  "damper": {
+    "tests": 57,
+    "unchanged_functions": 70,
+    "changed": [
+      "setUp"
+    ],
+    "whole_module_other_bytes_exact": true,
+    "direct_preserved_methods": 67
+  },
+  "store_methods": {
+    "old_direct_methods_exact": 33,
+    "all_old_FunctionDefs": 51,
+    "unique_old_function_names": 33,
+    "added": [
+      "_compatibility_attempt",
+      "test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin",
+      "test_new_parent_after_old_snapshot_refuses_without_a_durable_hold"
+    ],
+    "whole_module_restoration_exact": true
+  },
+  "migration_guard": "Entire executable AST identical after sole expected62-to67 replacement; docstrings excluded, comments nonexecutable",
+  "harness": "Entire AST identical after one tenant=T2 keyword on t2card seed; all negative calls exact",
+  "sql": {
+    "changed_functions": [
+      "validate_card_holds",
+      "child_card_holds"
+    ],
+    "other_bytes_exact": true,
+    "serializer_change_exactly_missing_parent_exception_removal": true
+  },
+  "unchanged_extra": true,
+  "maker_inputs": {
+    "report_bytes": 13694,
+    "report_sha256": "8aef7739db41eaf86c240c95c6682c8e4e73491ef9fffd263a65a43694a89a45",
+    "manifest_entries": 40,
+    "manifest_sha256": "40ae0a554d43fbb9836c3896601009d0a9b9075f3fcece5e495f80507df74ec2",
+    "all_companions_verified": true
+  },
+  "seconds": 10.08179175000987
+}
+source census {"files": 126, "raw_always": 74, "stripped_always": 67, "literal": 63, "distinct_pairs": 62, "raw_rls": 56, "stripped_rls": 56}

@@ -1,0 +1,7 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-r7-integration-DOOR-4645-artifacts/source-audit.py", line 27, in <module>
+    out['damper']={'tests':len([n for n in of if n.startswith('test_')]),'unchanged_functions':len(of)-1,'changed':['setUp'],'whole_module_other_bytes_exact':True};assert out['damper']['tests']==57 and out['damper']['unchanged_functions']==67
+                                                                                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

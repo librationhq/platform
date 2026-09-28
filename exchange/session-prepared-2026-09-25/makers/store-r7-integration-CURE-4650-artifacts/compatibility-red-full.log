@@ -1,0 +1,220 @@
+*Landed copy: 18 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) ... STORE_COMPATIBILITY_CATALOGUE {"audience_fk_triggers": [["audiences_tenant_card_fkey", "RI_ConstraintTrigger_a_16743", "A"], ["audiences_tenant_card_fkey", "RI_ConstraintTrigger_a_16744", "A"], ["audiences_tenant_card_fkey", "RI_ConstraintTrigger_c_16745", "A"], ["audiences_tenant_card_fkey", "RI_ConstraintTrigger_c_16746", "A"]], "spine_noninternal_always": 62, "spine_tables": 66, "spine_rls": 52, "spine_force_rls": 52}
+STORE_COMPATIBILITY {"case": "postgres_origin_orphan", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [], "durable_children": []}
+
+  test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='origin', shape='orphan') ... FAIL
+STORE_COMPATIBILITY {"case": "postgres_origin_foreign", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [["00000000-0000-4000-8000-000000000002", "active"]], "durable_children": []}
+  test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='origin', shape='foreign') ... FAIL
+STORE_COMPATIBILITY {"case": "postgres_origin_own", "committed": true, "sqlstate": null, "constraint": null, "message": null, "durable_parent": [["00000000-0000-4000-8000-000000000001", "active"]], "durable_children": [["00000000-0000-4000-8000-000000000001", "unserved"]]}
+STORE_COMPATIBILITY {"case": "postgres_replica_orphan", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [], "durable_children": []}
+  test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='replica', shape='orphan') ... FAIL
+STORE_COMPATIBILITY {"case": "postgres_replica_foreign", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [["00000000-0000-4000-8000-000000000002", "active"]], "durable_children": []}
+  test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='replica', shape='foreign') ... FAIL
+STORE_COMPATIBILITY {"case": "postgres_replica_own", "committed": true, "sqlstate": null, "constraint": null, "message": null, "durable_parent": [["00000000-0000-4000-8000-000000000001", "active"]], "durable_children": [["00000000-0000-4000-8000-000000000001", "unserved"]]}
+STORE_COMPATIBILITY {"case": "spine_app_origin_orphan", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [], "durable_children": []}
+  test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='spine_app', mode='origin', shape='orphan') ... FAIL
+STORE_COMPATIBILITY {"case": "spine_app_origin_foreign", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [["00000000-0000-4000-8000-000000000002", "active"]], "durable_children": []}
+  test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='spine_app', mode='origin', shape='foreign') ... FAIL
+STORE_COMPATIBILITY {"case": "spine_app_origin_own", "committed": true, "sqlstate": null, "constraint": null, "message": null, "durable_parent": [["00000000-0000-4000-8000-000000000001", "active"]], "durable_children": [["00000000-0000-4000-8000-000000000001", "unserved"]]}
+test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) ... STORE_COMPATIBILITY {"case": "postgres_origin_new_parent_READ COMMITTED", "committed": false, "sqlstate": "23514", "constraint": "card_hold_consistency", "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM", "durable_parent": [["00000000-0000-4000-8000-000000000001", "closed_not_campus"]], "durable_children": []}
+STORE_COMPATIBILITY {"case": "postgres_origin_new_parent_REPEATABLE READ", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [["00000000-0000-4000-8000-000000000001", "closed_not_campus"]], "durable_children": []}
+
+  test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) (role='postgres', mode='origin', isolation='REPEATABLE READ') ... FAIL
+STORE_COMPATIBILITY {"case": "postgres_replica_new_parent_READ COMMITTED", "committed": false, "sqlstate": "23514", "constraint": "card_hold_consistency", "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM", "durable_parent": [["00000000-0000-4000-8000-000000000001", "closed_not_campus"]], "durable_children": []}
+STORE_COMPATIBILITY {"case": "postgres_replica_new_parent_REPEATABLE READ", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [["00000000-0000-4000-8000-000000000001", "closed_not_campus"]], "durable_children": []}
+  test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) (role='postgres', mode='replica', isolation='REPEATABLE READ') ... FAIL
+STORE_COMPATIBILITY {"case": "spine_app_origin_new_parent_READ COMMITTED", "committed": false, "sqlstate": "23514", "constraint": "card_hold_consistency", "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM", "durable_parent": [["00000000-0000-4000-8000-000000000001", "closed_not_campus"]], "durable_children": []}
+STORE_COMPATIBILITY {"case": "spine_app_origin_new_parent_REPEATABLE READ", "committed": false, "sqlstate": "23514", "constraint": "card_hold_context", "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE", "durable_parent": [["00000000-0000-4000-8000-000000000001", "closed_not_campus"]], "durable_children": []}
+  test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) (role='spine_app', mode='origin', isolation='REPEATABLE READ') ... FAIL
+
+======================================================================
+FAIL: test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='origin', shape='orphan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 196, in test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin
+    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                lambda: self._aud(c, card), card, expected)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'postgres_origin_orphan', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [], 'durable_children': []}
+
+======================================================================
+FAIL: test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='origin', shape='foreign')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 196, in test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin
+    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                lambda: self._aud(c, card), card, expected)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'postgres_origin_foreign', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [('00000000-0000-4000-8000-000000000002', 'active')], 'durable_children': []}
+
+======================================================================
+FAIL: test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='replica', shape='orphan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 196, in test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin
+    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                lambda: self._aud(c, card), card, expected)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'postgres_replica_orphan', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [], 'durable_children': []}
+
+======================================================================
+FAIL: test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='postgres', mode='replica', shape='foreign')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 196, in test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin
+    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                lambda: self._aud(c, card), card, expected)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'postgres_replica_foreign', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [('00000000-0000-4000-8000-000000000002', 'active')], 'durable_children': []}
+
+======================================================================
+FAIL: test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='spine_app', mode='origin', shape='orphan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 196, in test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin
+    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                lambda: self._aud(c, card), card, expected)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'spine_app_origin_orphan', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [], 'durable_children': []}
+
+======================================================================
+FAIL: test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin) (role='spine_app', mode='origin', shape='foreign')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 196, in test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin
+    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                lambda: self._aud(c, card), card, expected)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'spine_app_origin_foreign', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [('00000000-0000-4000-8000-000000000002', 'active')], 'durable_children': []}
+
+======================================================================
+FAIL: test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) (role='postgres', mode='origin', isolation='REPEATABLE READ')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 223, in test_new_parent_after_old_snapshot_refuses_without_a_durable_hold
+    observed = self._compatibility_attempt(
+        c, role + "_" + mode + "_new_parent_" + isolation,
+        insert_after_snapshot, card, expected)
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'postgres_origin_new_parent_REPEATABLE READ', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [('00000000-0000-4000-8000-000000000001', 'closed_not_campus')], 'durable_children': []}
+
+======================================================================
+FAIL: test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) (role='postgres', mode='replica', isolation='REPEATABLE READ')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 223, in test_new_parent_after_old_snapshot_refuses_without_a_durable_hold
+    observed = self._compatibility_attempt(
+        c, role + "_" + mode + "_new_parent_" + isolation,
+        insert_after_snapshot, card, expected)
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'postgres_replica_new_parent_REPEATABLE READ', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [('00000000-0000-4000-8000-000000000001', 'closed_not_campus')], 'durable_children': []}
+
+======================================================================
+FAIL: test_new_parent_after_old_snapshot_refuses_without_a_durable_hold (packages.spine.tests.test_store_terminal_holds.StoredTerminalHolds.test_new_parent_after_old_snapshot_refuses_without_a_durable_hold) (role='spine_app', mode='origin', isolation='REPEATABLE READ')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 223, in test_new_parent_after_old_snapshot_refuses_without_a_durable_hold
+    observed = self._compatibility_attempt(
+        c, role + "_" + mode + "_new_parent_" + isolation,
+        insert_after_snapshot, card, expected)
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_store_terminal_holds.py", line 154, in _compatibility_attempt
+    self.assertEqual(actual, expected, observed)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'card_hold_context') != ('23503', 'audiences_tenant_card_fkey')
+
+First differing element 0:
+'23514'
+'23503'
+
+- ('23514', 'card_hold_context')
++ ('23503', 'audiences_tenant_card_fkey') : {'case': 'spine_app_origin_new_parent_REPEATABLE READ', 'committed': False, 'sqlstate': '23514', 'constraint': 'card_hold_context', 'message': 'stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE', 'durable_parent': [('00000000-0000-4000-8000-000000000001', 'closed_not_campus')], 'durable_children': []}
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.567s
+
+FAILED (failures=9)

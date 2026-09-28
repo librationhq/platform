@@ -1,0 +1,26 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING (packages.spine.tests.test_migrations.TestMigrationCorpus.test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING)
+**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA ... FAIL
+
+======================================================================
+FAIL: test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING (packages.spine.tests.test_migrations.TestMigrationCorpus.test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING)
+**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_migrations.py", line 1668, in test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        "in the docstring above (and in `_WEAKENING`'s note) — a count "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "that lives only in prose is one nobody recomputes")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 66 != 67 : the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND in the docstring above (and in `_WEAKENING`'s note) — a count that lives only in prose is one nobody recomputes
+
+----------------------------------------------------------------------
+Ran 1 test in 0.046s
+
+FAILED (failures=1)

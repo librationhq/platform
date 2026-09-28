@@ -1,0 +1,19 @@
+{
+  "phase": "candidate",
+  "selectors": [
+    "packages.spine.tests.test_migrations",
+    "packages.spine.tests.test_damper",
+    "packages.spine.tests.test_store_terminal_holds",
+    "packages.spine.tests.test_store_hold_api",
+    "packages.spine.tests.test_store_hold_upgrade",
+    "packages.spine.tests.test_tenant_coherence",
+    "packages.spine.tests.test_suite_integrity"
+  ],
+  "tests": 105,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "seconds": 112.09007979198941,
+  "success": true,
+  "source": "0ae8471493caf1601b450aa4cb9a6fc67549a374"
+}

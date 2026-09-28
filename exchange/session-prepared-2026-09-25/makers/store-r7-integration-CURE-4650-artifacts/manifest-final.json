@@ -1,0 +1,204 @@
+*Landed copy: 40 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/all-five.log",
+    "bytes": 772,
+    "sha256": "2ca4fd3406cc2b902355cede7e5a4d205b7a2dea814ac01b7ae7ed90cbacc727"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/approval-block.txt",
+    "bytes": 702,
+    "sha256": "e9c92cf744b5e2803e1eb3083febab1eb6af19ab44bf295a903e1bebf577bf0f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/attribution-correction.json",
+    "bytes": 513,
+    "sha256": "1cb8424b54944e465ff7f6556184a69281587a5dbd4b37e15072d54049ec24a5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/candidate-census.json",
+    "bytes": 289,
+    "sha256": "54e7c75cb9dccfb277b69c431b645c5769c0af0ce97766e408d28bca3f9d01fe"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/candidate.diff",
+    "bytes": 16039,
+    "sha256": "a60445c033ecc084a14791cd2ba6ad02b37867d46f3feb1797d0f90e0ac60efe"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/checks.json",
+    "bytes": 1569,
+    "sha256": "b4269a201a21fa79fd50a76786e06f4e38196768be306c7b0c5ca70e86f34d57"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/commit-message.txt",
+    "bytes": 1598,
+    "sha256": "55973a0134fe44ff3df6d78fdc0d2ec96dba2867da4d1a8bef23aec45ede1ef8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/compatibility-addition.txt",
+    "bytes": 5936,
+    "sha256": "d9b180e45c993e7851128a6c58a7f9041f15048f59f293b9ddab7ae90937f163"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/compatibility-red-full.log",
+    "bytes": 24409,
+    "sha256": "621eda5794224c0b272d5d94451a908465025754133adbfed9c115faf3f87824"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/compatibility-red-observations.json",
+    "bytes": 6325,
+    "sha256": "28451f65a65c01a117857fc366062d10f456692cf7b3c2dbbc644499279c9eee"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/compatibility-red-owned.json",
+    "bytes": 274,
+    "sha256": "17d3bb607a1a88d7d44ca8142e256d5cfc5c00713d0c497f4331a9a774ca8371"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/compatibility-red-result.json",
+    "bytes": 1660,
+    "sha256": "d7c00a65c0f34cbc9e4610db9887bdd6aafd994d133d22a87f056fe4f0165936"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/conservation.json",
+    "bytes": 1292,
+    "sha256": "82787ab6b44e6befdc203e295beee424a3ce8d2c7bb893f318684c4a100c72b5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/conservation.log",
+    "bytes": 1292,
+    "sha256": "82787ab6b44e6befdc203e295beee424a3ce8d2c7bb893f318684c4a100c72b5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/corrected-all-five.log",
+    "bytes": 772,
+    "sha256": "5687bbbedf1e47fcb01356d338e68d3433cfa4db32ec51ed144ff85c62762268"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/corrected-checks.json",
+    "bytes": 123,
+    "sha256": "e423b116199119083783957221c6f7e597154213fc510390bc24b1f51ae43e37"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/corrected-commit-fuller.txt",
+    "bytes": 1855,
+    "sha256": "ef89514cd438eada87169a932a85a00cd779ec8281728c233ea750bab5cf8789"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/corrected-conservation.json",
+    "bytes": 1292,
+    "sha256": "35ca75f61951052c0de775ec959b578ec1b92ad9f3b71b38ed1d0e6a9885c80c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/corrected-conservation.log",
+    "bytes": 1292,
+    "sha256": "35ca75f61951052c0de775ec959b578ec1b92ad9f3b71b38ed1d0e6a9885c80c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/diff-check.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/final-compatibility-observations.json",
+    "bytes": 7345,
+    "sha256": "e39f3be3ff068786575a108f9d84f57192f17f7013418037b6859473d54573bf"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/final-targeted-full.log",
+    "bytes": 100649,
+    "sha256": "a4e7efa8e4a99e83dcfd1e5334a6ed82a54017bb7a8ff3cef6b27fb405f8711b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/final-targeted-owned.json",
+    "bytes": 1368,
+    "sha256": "beec37e194e993ef7f5f3423ceaa57480ebd00595285b3978c7feb3b39608b1f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/final-targeted-result.json",
+    "bytes": 4306,
+    "sha256": "08599bbeb240ffba973b118bdcce2b16be5bde86a394c59856679064118a1e19"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/frozen-source-hashes.json",
+    "bytes": 1444,
+    "sha256": "feec2122eec0c4ffe63b7d5652565eb91d3f196d48fbbc7edba08d705a749abb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/frozen.diff",
+    "bytes": 16039,
+    "sha256": "a60445c033ecc084a14791cd2ba6ad02b37867d46f3feb1797d0f90e0ac60efe"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/instrument-register-revert-draft.md",
+    "bytes": 2955,
+    "sha256": "065cb146cd36db0e3331b78e5a48a98fafbe8af8113e9e03921eefc8395404e2"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/map-check.log",
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/map-generated.md",
+    "bytes": 84739,
+    "sha256": "13c9027f70df726c0dac9ebafb334557210070e85e8df743c299dc85b965dd7c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/map-generation.json",
+    "bytes": 82,
+    "sha256": "ee9df7cc3f4615bee75a42d925fc125e71252192e4b85456486137e55fb1fab6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/map-generation.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/method-byte-conservation.json",
+    "bytes": 189,
+    "sha256": "53eeb4b78135421964ae6dc8b6f0dc0b50f64028982104a851ec2f31a81ab28e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/minor-attempts.txt",
+    "bytes": 663,
+    "sha256": "c72849ffb0a813cf3c88e8f101e8ab328b2e79de39c3a07baadf8a492684b3bd"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/numstat.txt",
+    "bytes": 215,
+    "sha256": "7fc376651f0f25019984838198f37f6967b4a1fd2753f9ed1160ba57e7aa3333"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/original-commit-fuller.txt",
+    "bytes": 1885,
+    "sha256": "6bfc5555bb230cb9bf7514153aec1745bc7b511ddfb70cec5ae4e4dd72ee93ed"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/original-source-message.txt",
+    "bytes": 1599,
+    "sha256": "dd44697474801c847e22aa42638e9f4b09e0cfa607b7b5a56d3269fec267e857"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/run_owned.py",
+    "bytes": 3240,
+    "sha256": "692a341788fe25e6f8bfe0879833fdec4535fa05304c4f82d7e4931760a160af"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/source-hashes-before-commit.json",
+    "bytes": 1064,
+    "sha256": "f62c1141434ecca23a812fbcc7d85d6a8fe41bb19c932f8ceca1ee6217c4a9eb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/source-review-notes.md",
+    "bytes": 2399,
+    "sha256": "fb6ee7363f2f4807a0f1ed8031393ef9a2f03fbb62162cb2882c87262a56ccd4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-CURE-4650-artifacts/test-summary.json",
+    "bytes": 1219,
+    "sha256": "c21e601f7deb11fb05f5e80425c49968bf66cc0f59ca505219c0ea4286a9325f"
+  }
+]

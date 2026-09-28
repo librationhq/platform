@@ -1,0 +1,5 @@
+Automatic approval review rejected the tracked test edit before any source write:
+The command edits a tracked repository test file outside the permitted exchange/ report area; the transcript provides no trusted user authorization to override the report-only restriction. Do not bypass this rejection through a workaround or indirect execution.
+No retry or alternative editor used. Branch created; source clean at dedb9b2348e1ca6d21e257206b641fc69df990c0. No runtime started.
+
+Additive outcome: exact same command re-reviewed with original user attachment authorization quoted; accepted exit0. Source first changed only after this successful review. No alternate edit route and no DB runtime before it.

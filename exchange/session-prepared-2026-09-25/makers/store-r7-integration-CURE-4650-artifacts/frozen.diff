@@ -1,0 +1,259 @@
+diff --git a/db/apply_harness.py b/db/apply_harness.py
+index 8537810e..e9a03551 100644
+--- a/db/apply_harness.py
++++ b/db/apply_harness.py
+@@ -936,7 +936,7 @@ def main() -> int:
+         psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)"
+              f" VALUES ('{T2}', 'ridge-annex', 'Ridge Annex College (synthetic)', true);")
+         t2card = psql(f"INSERT INTO spine.cards (tenant_id) VALUES ('{T2}')"
+-                      " RETURNING card_id;")
++                      " RETURNING card_id;", tenant=T2)
+         psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)"
+              f" VALUES ('{TENANT}', '{t2card}', 1);", tenant=TENANT,
+              user="spine_app", expect_fail=True,
+diff --git a/db/migrations/0126_stored_terminal_holds.sql b/db/migrations/0126_stored_terminal_holds.sql
+index ea2f1545..98741c01 100644
+--- a/db/migrations/0126_stored_terminal_holds.sql
++++ b/db/migrations/0126_stored_terminal_holds.sql
+@@ -74,28 +74,26 @@ END $$;
+ CREATE FUNCTION spine.validate_card_holds(affected_tenant uuid, affected_card uuid)
+ RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER
+ SET search_path = pg_catalog, spine AS $$
+-DECLARE current_base text; current_protect text;
+ BEGIN
+-    -- Context is checked BEFORE any RLS-filtered read. With the existing
+-    -- tenant-isolation policy, a matching context cannot hide this parent.
++    -- Context is checked BEFORE any RLS-filtered read. Parent absence is
++    -- left to the existing immediate FKs, including their ALWAYS RI triggers.
+     PERFORM spine.assert_card_hold_context(affected_tenant);
+-    SELECT base, protect INTO current_base, current_protect
+-    FROM spine.cards WHERE tenant_id = affected_tenant AND card_id = affected_card;
+-    IF NOT FOUND THEN
+-        -- Existing immediate FKs forbid orphan children. An authorized owner
+-        -- may have removed children and parent together; no DELETE is granted.
+-        RETURN;
+-    END IF;
+-    IF ((current_protect = 'protect_complete'
+-         OR current_base IN ('resolved','closed_unverified','closed_not_campus','merged'))
+-        AND EXISTS (SELECT 1 FROM spine.audiences
+-                    WHERE tenant_id = affected_tenant AND card_id = affected_card
+-                      AND status = 'unserved'))
+-       OR (current_base IN ('resolved','closed_unverified','closed_not_campus','merged',
+-                           'resolved_pending_proof')
+-           AND EXISTS (SELECT 1 FROM spine.notices
+-                       WHERE tenant_id = affected_tenant AND card_id = affected_card
+-                         AND state IN ('approved','dispatching','notice_active'))) THEN
++    -- An owner may remove children and parent together under matching context.
++    -- With no surviving parent this predicate is false; no DELETE is granted.
++    IF EXISTS (
++        SELECT 1 FROM spine.cards c
++        WHERE c.tenant_id = affected_tenant AND c.card_id = affected_card
++          AND (((c.protect = 'protect_complete'
++                 OR c.base IN ('resolved','closed_unverified','closed_not_campus','merged'))
++                AND EXISTS (SELECT 1 FROM spine.audiences a
++                            WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id
++                              AND a.status = 'unserved'))
++               OR (c.base IN ('resolved','closed_unverified','closed_not_campus','merged',
++                              'resolved_pending_proof')
++                   AND EXISTS (SELECT 1 FROM spine.notices n
++                               WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id
++                                 AND n.state IN ('approved','dispatching','notice_active'))))
++    ) THEN
+         RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_consistency',
+             MESSAGE = 'stored card holds are inconsistent';
+     END IF;
+@@ -154,10 +152,8 @@ BEGIN
+                 -- No counter or business-axis change; no equality WHEN filter.
+                 UPDATE spine.cards SET protect = protect
+                 WHERE tenant_id = affected.t AND card_id = affected.c;
+-                IF NOT FOUND THEN
+-                    RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
+-                        MESSAGE = 'stored hold mutation requires a readable parent';
+-                END IF;
++                -- A missing or snapshot-invisible parent is the existing
++                -- immediate composite FK's decision; retain its real refusal.
+             ELSE
+                 -- Essential even though the touch also queued a parent check:
+                 -- in IMMEDIATE mode its nested statement precedes this child's
+diff --git a/packages/spine/tests/test_damper.py b/packages/spine/tests/test_damper.py
+index 9b1c260b..4572e7a6 100644
+--- a/packages/spine/tests/test_damper.py
++++ b/packages/spine/tests/test_damper.py
+@@ -70,7 +70,15 @@ class DamperTest(unittest.TestCase):
+             cur.execute("DELETE FROM spine.event_staging")
+             cur.execute("DELETE FROM spine.reports")
+             cur.execute("DELETE FROM spine.dek_registry")
+-            cur.execute("DELETE FROM spine.cards")
++            # Autocommit fires each tenant's deferred checks before switching
++            # context. The owner can see all rows, but still owes their context.
++            tenants = cur.execute("SELECT DISTINCT tenant_id FROM spine.cards").fetchall()
++            try:
++                for (tenant,) in tenants:
++                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant),))
++                    cur.execute("DELETE FROM spine.cards WHERE tenant_id=%s", (tenant,))
++            finally:
++                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+ 
+     def _q(self, sql, *params):
+         with self.conn.cursor() as cur:
+diff --git a/packages/spine/tests/test_migrations.py b/packages/spine/tests/test_migrations.py
+index dfff3664..ccb80d14 100644
+--- a/packages/spine/tests/test_migrations.py
++++ b/packages/spine/tests/test_migrations.py
+@@ -1327,11 +1327,13 @@ _WEAKENING = re.compile(
+     # witness; it closed the behaviour and left the SPELLING to him,
+     # because a spelling is paid for in false positives. There are none
+     # to pay here — the corpus carries this shape ZERO times, against
+-    # 62 `ENABLE ALWAYS TRIGGER` and ~~53~~ **56** `ENABLE ROW LEVEL
++    # ~~62~~ **67** `ENABLE ALWAYS TRIGGER` and ~~53~~ **56** `ENABLE ROW LEVEL
+     # SECURITY` that a looser pattern would have reddened. (53 was
+     # ALREADY STALE before 0124 — the anchor below read 55 — and 0124's
+     # `spine.ai_prose` makes it 56. This comment names that anchor, so
+     # it moves with it rather than being left to rot beside it.)
++    # Re-measured 2026-09-28: 0126 adds five ALWAYS statements; the
++    # dated earlier measurements remain in the docstring below.
+     # Both are anchored in
+     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
+     # the measurement that produces both numbers is written down.
+@@ -1593,9 +1595,9 @@ class TestMigrationCorpus(unittest.TestCase):
+         cost of a spelling is false positives.
+ 
+         **THE TWO ANCHORS ARE THE WHOLE DIFFICULTY.** `ENABLE ALWAYS
+-        TRIGGER` is the STRENGTHENING this corpus uses 62 times — it is
++        TRIGGER` is the STRENGTHENING this corpus uses 67 times — it is
+         what makes a guard survive `replica` — and `ENABLE ROW LEVEL
+-        SECURITY` is what L2 REQUIRES on every non-global table, 53
++        SECURITY` is what L2 REQUIRES on every non-global table, 56
+         times. A pattern loose enough to catch the weakening and sloppy
+         enough to catch either of those would redden the entire corpus
+         and be "cured" by deleting the law.
+@@ -1647,6 +1649,16 @@ class TestMigrationCorpus(unittest.TestCase):
+         adds a table that is deliberately OUTSIDE 0007 R4's
+         immutable-at-rest class, because prose in a row that forbids
+         UPDATE is prose a member can never erase.
++
++        **RE-MEASURED 2026-09-28 (PR48):** the 126-migration corpus has
++        67 comment-stripped ALWAYS occurrences, 74 raw, 63 literal
++        statements naming 62 distinct pairs, and the same four dynamic
++        loop spellings. 0126 adds five literal statements and five pairs.
++        A real scratch apply measured 62 noninternal spine ALWAYS triggers;
++        the RLS catalogue remains 52 ENABLE and 52 FORCE among 66 spine
++        tables. The RLS source anchor remains 56 under both readings.
++        The dated 2026-08-25 and 2026-09-15 measurements above are history;
++        this paragraph and the assertions below describe the current corpus.
+         """
+         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
+         # the docstring above recomputable: it REDs the day either anchor
+@@ -1655,7 +1667,7 @@ class TestMigrationCorpus(unittest.TestCase):
+         stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
+         self.assertEqual(
+             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
+-                for s in stripped), 62,
++                for s in stripped), 67,
+             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
+             "in the docstring above (and in `_WEAKENING`'s note) — a count "
+             "that lives only in prose is one nobody recomputes")
+diff --git a/packages/spine/tests/test_store_terminal_holds.py b/packages/spine/tests/test_store_terminal_holds.py
+index 810910fa..0e0ec61d 100644
+--- a/packages/spine/tests/test_store_terminal_holds.py
++++ b/packages/spine/tests/test_store_terminal_holds.py
+@@ -132,6 +132,99 @@ class StoredTerminalHolds(unittest.TestCase):
+                 self.assertEqual(error.sqlstate, "23514", observed)
+         return observed
+ 
++    def _compatibility_attempt(self, c, label, operation, card, expected):
++        error = None
++        try:
++            with c.transaction():
++                operation()
++        except psycopg.Error as exc:
++            error = exc
++        # A new connection observes durable rows after success or rollback.
++        with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
++            parent = fresh.execute("SELECT tenant_id::text,base FROM spine.cards "
++                                   "WHERE card_id=%s", (card,)).fetchall()
++            children = fresh.execute("SELECT tenant_id::text,status FROM spine.audiences "
++                                     "WHERE card_id=%s", (card,)).fetchall()
++        actual = (getattr(error, "sqlstate", None),
++                  getattr(getattr(error, "diag", None), "constraint_name", None))
++        observed = dict(case=label, committed=error is None, sqlstate=actual[0],
++                        constraint=actual[1], message=str(error) if error else None,
++                        durable_parent=parent, durable_children=children)
++        print("STORE_COMPATIBILITY " + json.dumps(observed), flush=True)
++        self.assertEqual(actual, expected, observed)
++        self.assertEqual(len(children), 1 if expected == (None, None) else 0, observed)
++        return observed
++
++    def test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin(self):
++        ri = self.admin.execute(
++            "SELECT con.conname,t.tgname,t.tgenabled FROM pg_constraint con "
++            "JOIN pg_trigger t ON t.tgconstraint=con.oid "
++            "WHERE con.conname='audiences_tenant_card_fkey' ORDER BY t.tgname").fetchall()
++        self.assertEqual(len(ri), 4, ri)
++        self.assertTrue(all(row[2] == "A" for row in ri), ri)
++        counts = self.admin.execute(
++            "SELECT count(*) FILTER (WHERE NOT t.tgisinternal AND t.tgenabled='A') "
++            "FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
++            "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='spine'").fetchone()[0]
++        rls = self.admin.execute(
++            "SELECT count(*),count(*) FILTER (WHERE c.relrowsecurity), "
++            "count(*) FILTER (WHERE c.relforcerowsecurity) FROM pg_class c "
++            "JOIN pg_namespace n ON n.oid=c.relnamespace "
++            "WHERE n.nspname='spine' AND c.relkind IN ('r','p')").fetchone()
++        print("STORE_COMPATIBILITY_CATALOGUE " + json.dumps(
++            dict(audience_fk_triggers=ri, spine_noninternal_always=counts,
++                 spine_tables=rls[0], spine_rls=rls[1], spine_force_rls=rls[2])), flush=True)
++        for role, mode in (("postgres", "origin"), ("postgres", "replica"),
++                           ("spine_app", "origin")):
++            c = self._conn(role)
++            if mode == "replica":
++                c.execute("SET session_replication_role=replica")
++            self.assertEqual(c.execute("SHOW session_replication_role").fetchone()[0], mode)
++            for shape in ("orphan", "foreign", "own"):
++                with self.subTest(role=role, mode=mode, shape=shape):
++                    card = str(uuid.uuid4())
++                    if shape == "foreign":
++                        self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (T2,))
++                        try:
++                            self._card(self.admin, tenant=T2, card=card)
++                        finally:
++                            self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++                    elif shape == "own":
++                        self._card(c, card=card)
++                    expected = ((None, None) if shape == "own" else
++                                ("23503", "audiences_tenant_card_fkey"))
++                    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
++                                                lambda: self._aud(c, card), card, expected)
++
++    def test_new_parent_after_old_snapshot_refuses_without_a_durable_hold(self):
++        for role, mode in (("postgres", "origin"), ("postgres", "replica"),
++                           ("spine_app", "origin")):
++            for isolation in ("READ COMMITTED", "REPEATABLE READ"):
++                with self.subTest(role=role, mode=mode, isolation=isolation):
++                    c = self._conn(role)
++                    if mode == "replica":
++                        c.execute("SET session_replication_role=replica")
++                    self.assertEqual(c.execute("SHOW session_replication_role").fetchone()[0], mode)
++                    c.execute("SET default_transaction_isolation='" + isolation + "'")
++                    card = str(uuid.uuid4())
++                    def insert_after_snapshot():
++                        self.assertEqual(c.execute("SELECT count(*) FROM spine.cards "
++                                                   "WHERE tenant_id=%s AND card_id=%s",
++                                                   (T1, card)).fetchone()[0], 0)
++                        # admin autocommit makes this a separate durable step.
++                        self._card(self.admin, "closed_not_campus", card=card)
++                        visible = c.execute("SELECT count(*) FROM spine.cards "
++                                            "WHERE tenant_id=%s AND card_id=%s",
++                                            (T1, card)).fetchone()[0]
++                        self.assertEqual(visible, 0 if isolation == "REPEATABLE READ" else 1)
++                        self._aud(c, card)
++                    expected = (("23503", "audiences_tenant_card_fkey")
++                                if isolation == "REPEATABLE READ" else ("23514", HOLD))
++                    observed = self._compatibility_attempt(
++                        c, role + "_" + mode + "_new_parent_" + isolation,
++                        insert_after_snapshot, card, expected)
++                    self.assertEqual(observed["durable_parent"], [(T1, "closed_not_campus")])
++
+     def test_each_terminal_refuses_each_independent_hold_on_card_update(self):
+         c = self._conn()
+         for base in TERMINALS:

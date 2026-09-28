@@ -1,0 +1,212 @@
+[
+  {
+    "case": "postgres_origin_orphan",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_origin_foreign",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000002",
+        "active"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_origin_own",
+    "committed": true,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "active"
+      ]
+    ],
+    "durable_children": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "unserved"
+      ]
+    ]
+  },
+  {
+    "case": "postgres_replica_orphan",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_foreign",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000002",
+        "active"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_own",
+    "committed": true,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "active"
+      ]
+    ],
+    "durable_children": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "unserved"
+      ]
+    ]
+  },
+  {
+    "case": "spine_app_origin_orphan",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_foreign",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000002",
+        "active"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_own",
+    "committed": true,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "active"
+      ]
+    ],
+    "durable_children": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "unserved"
+      ]
+    ]
+  },
+  {
+    "case": "postgres_origin_new_parent_READ COMMITTED",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_consistency",
+    "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_origin_new_parent_REPEATABLE READ",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_new_parent_READ COMMITTED",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_consistency",
+    "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_new_parent_REPEATABLE READ",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_new_parent_READ COMMITTED",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_consistency",
+    "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 24 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_new_parent_REPEATABLE READ",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_context",
+    "message": "stored hold mutation requires a readable parent\nCONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  }
+]

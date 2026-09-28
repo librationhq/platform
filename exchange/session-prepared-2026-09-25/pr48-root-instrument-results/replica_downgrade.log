@@ -1,0 +1,33 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_no_silent_weakening_after_migration_zero (packages.spine.tests.test_migrations.TestMigrationCorpus.test_no_silent_weakening_after_migration_zero)
+L6: the ENUMERATED weakening spellings cannot land unreviewed. ... FAIL
+
+======================================================================
+FAIL: test_no_silent_weakening_after_migration_zero (packages.spine.tests.test_migrations.TestMigrationCorpus.test_no_silent_weakening_after_migration_zero)
+L6: the ENUMERATED weakening spellings cannot land unreviewed.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_migrations.py", line 1574, in test_no_silent_weakening_after_migration_zero
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        found, allowed,
+        ^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        "law it weakens in db/apply_harness.py with a named= "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "probe, or do not land it.")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['ENABLE REPLICA TRIGGER'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'ENABLE REPLICA TRIGGER'
+
+- ['ENABLE REPLICA TRIGGER']
++ [] : 0126_stored_terminal_holds.sql: L6 — weakening shape(s) not enumerated in ALLOWED_WEAKENINGS: ['ENABLE REPLICA TRIGGER'] vs []. Under v1.20 a weakening is a campaign P0 unless it is a REVIEWED law change: add it here with its reason, and re-witness the law it weakens in db/apply_harness.py with a named= probe, or do not land it.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.083s
+
+FAILED (failures=1)

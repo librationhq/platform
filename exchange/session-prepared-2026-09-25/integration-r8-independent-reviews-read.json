@@ -1,0 +1,25 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "ordinary_bounded_safe": true,
+  "bypass_bounded_safe": true,
+  "all_leases_released": true,
+  "reports": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-r7-integration-DOOR-4645.md",
+      "sha256": "0897bf589343c2c58d1b84ed306a707bf65a8717deea04111ed2bdfc1590b701"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-r7-integration-BYPASS-HAND.md",
+      "sha256": "f2e1cf09e041922bb1fcc3c4cef26cfdd8d6823e500675974aff0392e67a9c0a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reviewed-local-integration-r7-DOOR-4645.md",
+      "sha256": "493c0b6068fbe4a322d5d009780e7870dd02d06e32ce57529601e28a7af07db9"
+    }
+  ],
+  "parent_accepted_complete_accounts": true,
+  "source_ancestry_proof": "local-integration-r8-ancestry-proof.json",
+  "limits": "Release only for unchanged local full oracle; no actual Stage1/ceremony/admission/external landing."
+}

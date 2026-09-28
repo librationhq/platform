@@ -1,0 +1,128 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_migrations",
+    "packages.spine.tests.test_damper",
+    "packages.spine.tests.test_store_terminal_holds",
+    "packages.spine.tests.test_store_hold_api",
+    "packages.spine.tests.test_store_hold_upgrade",
+    "packages.spine.tests.test_tenant_coherence",
+    "packages.spine.tests.test_suite_integrity"
+  ],
+  "cwd": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "env": {
+    "SPINE_TEST_WORKER": "4650",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "started": "2026-09-28T07:05:33.837619+00:00",
+  "initial_name_absent": true,
+  "initial_port_free": 10151,
+  "initial_status": "M db/apply_harness.py\n M db/migrations/0126_stored_terminal_holds.sql\n M packages/spine/tests/test_damper.py\n M packages/spine/tests/test_migrations.py\n M packages/spine/tests/test_store_terminal_holds.py",
+  "exit": 0,
+  "elapsed_seconds": 111.62229287499213,
+  "completed": "2026-09-28T07:07:25.979224+00:00",
+  "owned": [
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "258e37f02fd1319bf49495202223529a5689880aeb7c533703d09196516a8d59",
+      "created": "2026-09-28T07:05:34.845702007Z",
+      "volumes": [
+        "92e266ab8a991765088059430ab37f3fd92c700be08cfb31ec6f04afc3005411"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "c0599e1ad9bc89cf8b39fddfa139970d5c05c965fffe8b6843d5939081bfac43",
+      "created": "2026-09-28T07:05:54.587085793Z",
+      "volumes": [
+        "f1f4b040f43ee03b2cc612edc518477e5d215b596e8cf78983f92a8570500ad0"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "c1b91cf5dbc98db7a15c5bff10ecf8277929b67c006bbaab1a6422c2bcd0bd03",
+      "created": "2026-09-28T07:06:10.977154593Z",
+      "volumes": [
+        "20010f3305a75eac8976f8eecfc79f500f7d295ff72f06140b948a314607b1a5"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "6bb67bd8ca3946efc1e7ba52005c5b4c7cc71d468747f48514db2556a9f95ed8",
+      "created": "2026-09-28T07:06:26.702105919Z",
+      "volumes": [
+        "3c2887da9ab7e9f9276bc365853699854ce69e803696c1f95db56a32d7ac332b"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "2e32a92e60f3a893e714b69c66030b5ea44b783d00960e30b4ff0516ef6c9553",
+      "created": "2026-09-28T07:06:42.300639927Z",
+      "volumes": [
+        "4f840a5a8255883be5ea0b1d3379e86f855a303ea9c71b2cf3f546a12bf7548c"
+      ]
+    }
+  ],
+  "closure": [
+    {
+      "kind": "container",
+      "id": "258e37f02fd1319bf49495202223529a5689880aeb7c533703d09196516a8d59",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "92e266ab8a991765088059430ab37f3fd92c700be08cfb31ec6f04afc3005411",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "c0599e1ad9bc89cf8b39fddfa139970d5c05c965fffe8b6843d5939081bfac43",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "f1f4b040f43ee03b2cc612edc518477e5d215b596e8cf78983f92a8570500ad0",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "c1b91cf5dbc98db7a15c5bff10ecf8277929b67c006bbaab1a6422c2bcd0bd03",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "20010f3305a75eac8976f8eecfc79f500f7d295ff72f06140b948a314607b1a5",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "6bb67bd8ca3946efc1e7ba52005c5b4c7cc71d468747f48514db2556a9f95ed8",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "3c2887da9ab7e9f9276bc365853699854ce69e803696c1f95db56a32d7ac332b",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "2e32a92e60f3a893e714b69c66030b5ea44b783d00960e30b4ff0516ef6c9553",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "4f840a5a8255883be5ea0b1d3379e86f855a303ea9c71b2cf3f546a12bf7548c",
+      "absent": true
+    }
+  ],
+  "final_name_absent": true,
+  "final_port_free": 10151,
+  "final_head": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "source_status": "M db/apply_harness.py\n M db/migrations/0126_stored_terminal_holds.sql\n M packages/spine/tests/test_damper.py\n M packages/spine/tests/test_migrations.py\n M packages/spine/tests/test_store_terminal_holds.py"
+}

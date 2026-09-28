@@ -1,0 +1,56 @@
+{
+  "source": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "cases": [
+    {
+      "case": "candidate_original",
+      "expected_success": true,
+      "actual_success": true,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "methods": [
+        "test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING",
+        "test_no_silent_weakening_after_migration_zero",
+        "test_counting_tripwire_no_invisible_shapes"
+      ],
+      "input_sha256": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6"
+    },
+    {
+      "case": "missing_always_statement",
+      "expected_success": false,
+      "actual_success": false,
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "methods": [
+        "test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING"
+      ],
+      "input_sha256": "c59a5271065e99f6e8acafc2b36b855b5442b594ec341fe070d03a88153dde38"
+    },
+    {
+      "case": "replica_downgrade",
+      "expected_success": false,
+      "actual_success": false,
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "methods": [
+        "test_no_silent_weakening_after_migration_zero"
+      ],
+      "input_sha256": "4adffee070a2059262ec2f3f735bb5882fd85fd1103aa85248d26377d6484598"
+    },
+    {
+      "case": "forbidden_select_into",
+      "expected_success": false,
+      "actual_success": false,
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "methods": [
+        "test_counting_tripwire_no_invisible_shapes"
+      ],
+      "input_sha256": "198f0a04c227c0328c7022fb92d50326cab789514fddc3871c3b20e553657ceb"
+    }
+  ],
+  "limits": "Isolated static input counterfactuals only. Imported scanner implementations unchanged, input list explicitly substituted in this process and restored. No SQL, oracle, database guard, product source or repository edits."
+}

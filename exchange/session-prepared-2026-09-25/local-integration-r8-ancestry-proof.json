@@ -1,0 +1,15 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "preserved_R7": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "head": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "commits_over_recorded_base": 53,
+  "source_picks": 52,
+  "units": 20,
+  "new_delta_numstat": "1\t1\tdb/apply_harness.py\n20\t24\tdb/migrations/0126_stored_terminal_holds.sql\n9\t1\tpackages/spine/tests/test_damper.py\n16\t4\tpackages/spine/tests/test_migrations.py\n93\t0\tpackages/spine/tests/test_store_terminal_holds.py",
+  "new_delta_shortstat": "5 files changed, 139 insertions(+), 30 deletions(-)",
+  "source_tree": "b69a60f853643b51669d07fb19fae5a0ef3c77a9",
+  "source_clean": true,
+  "claim_files_unchanged": true,
+  "runtime_not_started": true,
+  "review_release_proof_present": false
+}

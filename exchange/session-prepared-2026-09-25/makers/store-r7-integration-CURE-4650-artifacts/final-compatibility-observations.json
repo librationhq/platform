@@ -1,0 +1,212 @@
+[
+  {
+    "case": "postgres_origin_orphan",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, f79d47ba-dd13-4dab-888e-fcc90bd61971) is not present in table \"cards\".",
+    "durable_parent": [],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_origin_foreign",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, c4a42530-ee8b-41c0-bd17-1589a0adb841) is not present in table \"cards\".",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000002",
+        "active"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_origin_own",
+    "committed": true,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "active"
+      ]
+    ],
+    "durable_children": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "unserved"
+      ]
+    ]
+  },
+  {
+    "case": "postgres_replica_orphan",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, 86f727bf-3fd4-4fab-b6ec-73afcebb31f6) is not present in table \"cards\".",
+    "durable_parent": [],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_foreign",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, 860a70bc-dba9-448a-a2ef-7d16d5e48918) is not present in table \"cards\".",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000002",
+        "active"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_own",
+    "committed": true,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "active"
+      ]
+    ],
+    "durable_children": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "unserved"
+      ]
+    ]
+  },
+  {
+    "case": "spine_app_origin_orphan",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key is not present in table \"cards\".",
+    "durable_parent": [],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_foreign",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key is not present in table \"cards\".",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000002",
+        "active"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_own",
+    "committed": true,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "active"
+      ]
+    ],
+    "durable_children": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "unserved"
+      ]
+    ]
+  },
+  {
+    "case": "postgres_origin_new_parent_READ COMMITTED",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_consistency",
+    "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 22 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_origin_new_parent_REPEATABLE READ",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, a6b5ee57-b4d5-4089-a539-7bc5d7460cea) is not present in table \"cards\".",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_new_parent_READ COMMITTED",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_consistency",
+    "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 22 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "postgres_replica_new_parent_REPEATABLE READ",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, c4675567-0479-4173-829a-4b41a38c123c) is not present in table \"cards\".",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_new_parent_READ COMMITTED",
+    "committed": false,
+    "sqlstate": "23514",
+    "constraint": "card_hold_consistency",
+    "message": "stored card holds are inconsistent\nCONTEXT:  PL/pgSQL function validate_card_holds(uuid,uuid) line 22 at RAISE\nSQL statement \"SELECT spine.validate_card_holds(NEW.tenant_id, NEW.card_id)\"\nPL/pgSQL function card_holds_at_constraint() line 8 at PERFORM",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  },
+  {
+    "case": "spine_app_origin_new_parent_REPEATABLE READ",
+    "committed": false,
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key is not present in table \"cards\".",
+    "durable_parent": [
+      [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus"
+      ]
+    ],
+    "durable_children": []
+  }
+]

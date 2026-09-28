@@ -1,0 +1,9 @@
+{
+  "test_migrations": 10,
+  "test_damper": 57,
+  "test_store_terminal_holds": 21,
+  "test_store_hold_api": 4,
+  "test_store_hold_upgrade": 1,
+  "test_tenant_coherence": 6,
+  "test_suite_integrity": 6
+}

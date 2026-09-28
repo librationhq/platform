@@ -1,0 +1,11 @@
+test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING (packages.spine.tests.test_migrations.TestMigrationCorpus.test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING)
+**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA ... ok
+test_no_silent_weakening_after_migration_zero (packages.spine.tests.test_migrations.TestMigrationCorpus.test_no_silent_weakening_after_migration_zero)
+L6: the ENUMERATED weakening spellings cannot land unreviewed. ... ok
+test_counting_tripwire_no_invisible_shapes (packages.spine.tests.test_migrations.TestMigrationCorpus.test_counting_tripwire_no_invisible_shapes)
+F-3: a table-creating shape the strict parser cannot classify is a ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.184s
+
+OK

@@ -1,0 +1,10 @@
+{
+  "original_sha256": "0e7d31375d8cba208ef63743e3430bd8a51ce54ffed6ebb59a520e86b7720080",
+  "new_sha256": "2387c45016ddf38337366ad97d5aa6f4cf259edf1796b423cb5115ba846fe402",
+  "changes": [
+    "artifact/head filename suffix r7 to r8",
+    "explicit review and lease release proof precondition, with whole-report hash checks"
+  ],
+  "unchanged": "oracle argv and six-shard selection; ownership observation, resource closure and source/dependency guards; product and sealed oracle files",
+  "executed": false
+}

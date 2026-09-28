@@ -1,0 +1,9 @@
+{
+  "head": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "branch": "codex/store-r7-integration-door-4645",
+  "status": "",
+  "web_dependencies_absent": true,
+  "preserved_R7_ref": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "commits_from_recorded_ac": 53,
+  "no_further_DB_run": true
+}

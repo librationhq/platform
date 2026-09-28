@@ -1,0 +1,27 @@
+{
+  "owned_id": "5ea6d70bfd51dba81d8287b3e406f474bf3ca7381ee81ac8b529776b1c217cd5",
+  "volumes": [
+    "d21a24886b4ed61b19cb8d4b9c9c352f909aa55dc2a408370ea5f9145543b98c"
+  ],
+  "checks": [
+    {
+      "kind": "container",
+      "id": "5ea6d70bfd51dba81d8287b3e406f474bf3ca7381ee81ac8b529776b1c217cd5",
+      "absent": true,
+      "stderr": "error: no such object: 5ea6d70bfd51dba81d8287b3e406f474bf3ca7381ee81ac8b529776b1c217cd5\n"
+    },
+    {
+      "kind": "container",
+      "id": "spine-intake-test-pg-7010",
+      "absent": true,
+      "stderr": "error: no such object: spine-intake-test-pg-7010\n"
+    },
+    {
+      "kind": "volume",
+      "id": "d21a24886b4ed61b19cb8d4b9c9c352f909aa55dc2a408370ea5f9145543b98c",
+      "absent": true,
+      "stderr": "Error response from daemon: get d21a24886b4ed61b19cb8d4b9c9c352f909aa55dc2a408370ea5f9145543b98c: no such volume\n"
+    }
+  ],
+  "port_free": true
+}

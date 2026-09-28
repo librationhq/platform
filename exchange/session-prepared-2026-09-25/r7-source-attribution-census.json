@@ -1,0 +1,365 @@
+{
+  "kind": "read-only author metadata classification; no inferred source authorship from configuration",
+  "rows": [
+    {
+      "unit": "worker_cleanup",
+      "source": "95ee7a731b523ee256d4cee7a47c127062472c0d",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "worker_cleanup",
+      "source": "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fixture_init",
+      "source": "891cf74746cf925c23fcc365e54e821fc900d605",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fixture_init",
+      "source": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "migration_host_docs",
+      "source": "c94da15509e55c16388408bbdad90bb8a08a98c1",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "sms_help",
+      "source": "135bb251bb4976bee029180a64b95d7dd4baca6a",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "sms_help",
+      "source": "df88ac684f6e6de9f862e7069f24577d1b846d5d",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "sms_help",
+      "source": "4aca85397f849981dc145c7d04ffad0ab2aa355d",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "sms_help",
+      "source": "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "process_export",
+      "source": "357822db46466816869f3b781f76cf6499c13976",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "process_export",
+      "source": "ef6fd900e23f647b45d5d182ed02e9327a1953e8",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "process_export",
+      "source": "dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "outage_surface",
+      "source": "54c0e529aca14624fa087eabdb8c544d6af2a158",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "outage_surface",
+      "source": "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "outage_surface",
+      "source": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "walked_reach",
+      "source": "a71a9b057fc0af32d7ac14c769f3ce2946ac1b9d",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "walked_reach",
+      "source": "1f6588a9081c8af8e7244c1e72310ac76ec9cd8d",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "walked_reach",
+      "source": "c41670e7d45219886858db59d3aaa63e4eff506e",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "walked_reach",
+      "source": "25dc69f71d4402d7a98899a92683f7039a46b3bd",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "walked_reach",
+      "source": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "tripwire_anchor",
+      "source": "df20d00c81b126c867439400466d26052e532167",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "tripwire_anchor",
+      "source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "readability_allowance",
+      "source": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source": "761497f69795d9a19b325e7ff8e94d9be3cd2f7d",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source": "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source": "24c0c592dd1213c4fe80fca0f30cc7b06b9fca58",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source": "0fcf15946d151e1d9fb27ec49be94ed34f449801",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source": "ae19132e9342c684167a677b56b9b5387204d11e",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "pending_preflight_word_docket",
+      "source": "4345687966cc149979484ee284f62b080d3c0cf8",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "ff86d8ef326417b6d90afeda99033c83011e233d",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "965030d439d66f352778b9fb145b1ae902554072",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "53157fc204496045f2b63f63b1cb1102272c2570",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "1da5cfba9e62ea1f73e25e80fd98abe544a6671d",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "observed_console_session_reads",
+      "source": "4305a4e6b5d089e9ecd2a979005f55972748259a",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "observed_console_session_reads",
+      "source": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "author_is_codex": false,
+      "committer_is_codex": false,
+      "identity_sha256": "ac6ee21bfdab1f959dc249807e9ba6540851d9cab787b8e507a561bab4f93315"
+    },
+    {
+      "unit": "direct_preflight_tenant_guard",
+      "source": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "accessibility_matrix",
+      "source": "7eb613638f5528fc7c4924041c3501348a40de1d",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "server_document_language",
+      "source": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "writer_order_prerequisite",
+      "source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "writer_order_prerequisite",
+      "source": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source": "3b7b6c8e2210473439d5beb84f2127016005b101",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source": "0f714acfc320f50d2660b77162d66d196e4d62cf",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source": "cc50e961636cac641338655e141c9eab8302ec02",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source": "543f302c7a07b93ed4c2079790d105482acde332",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "stored_terminal_holds_and_truthful_refusal",
+      "source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    },
+    {
+      "unit": "stored_terminal_holds_and_truthful_refusal",
+      "source": "95f6558528d88e343dffd000bc9443a0e58533f5",
+      "author_is_codex": true,
+      "committer_is_codex": true,
+      "identity_sha256": "7050b7bc18914daf57e727348fdfc91c9ff4e3be4fad77c9adaee33eefe29909"
+    }
+  ],
+  "total": 51,
+  "codex_authors": 28,
+  "codex_committers": 28
+}

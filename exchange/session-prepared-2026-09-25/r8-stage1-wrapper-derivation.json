@@ -1,0 +1,12 @@
+{
+  "original_sha256": "c1c52dd8c71f040628b1081a31c59b267e440969ab149d760fb58d0754c9e341",
+  "new_sha256": "bddadab4cebb1f192e55c4488f245b39aa1498144344311808ead47a11e6cc99",
+  "changes": [
+    "decision label PR46 toPR50",
+    "exact source R7dedb tocorrected0ae",
+    "artifact/release/oracle names r7 tor8"
+  ],
+  "unchanged": "replay argv, environment, bounded worker, observation/closure and GREEN oracle/review preconditions",
+  "actual_replay_started": false,
+  "release_marker_exists": false
+}

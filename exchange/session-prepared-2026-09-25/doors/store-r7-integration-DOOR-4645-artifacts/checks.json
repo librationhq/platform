@@ -1,0 +1,55 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "map",
+    "argv": [
+      "python3",
+      "~/.codex/worktrees/records-part14/Libration AI Platform/tools/archmap.py",
+      "--check"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "exit": 0,
+    "seconds": 1.075442417000886
+  },
+  {
+    "name": "all-five",
+    "argv": [
+      "python3",
+      "~/.codex/worktrees/records-part14/Libration AI Platform/evals/check_landing.py",
+      "--base",
+      "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+      "--head",
+      "0ae8471493caf1601b450aa4cb9a6fc67549a374"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "exit": 0,
+    "seconds": 0.5192562500014901
+  },
+  {
+    "name": "diff",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "diff",
+      "--check",
+      "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+      "0ae8471493caf1601b450aa4cb9a6fc67549a374"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "exit": 0,
+    "seconds": 0.019885958987288177
+  },
+  {
+    "name": "bindings",
+    "argv": [
+      "python3",
+      "-c",
+      "from tools.stranger import check_source; c=check_source(); print(\"accepted\",len(c[\"files\"]),\"source bindings\")"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "exit": 0,
+    "seconds": 0.07651158401858993
+  }
+]

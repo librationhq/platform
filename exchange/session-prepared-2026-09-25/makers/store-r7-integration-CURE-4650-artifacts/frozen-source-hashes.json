@@ -1,0 +1,27 @@
+{
+  "db/apply_harness.py": {
+    "before_sha256": "f2dde030a643d9bfb2e93baf76689be74966fd245c030317ea788b988de1078b",
+    "after_sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875",
+    "after_blob": "e9a03551e65bf847a43fea1b62e6a2feeb3ffe4f"
+  },
+  "db/migrations/0126_stored_terminal_holds.sql": {
+    "before_sha256": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a",
+    "after_sha256": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6",
+    "after_blob": "98741c01d2fe8a8e36e4f521f5f011fb966fa341"
+  },
+  "packages/spine/tests/test_damper.py": {
+    "before_sha256": "bae874a617ec57454c94454ba000c9fba996b238bdcd9eccf6848ff18235c83a",
+    "after_sha256": "dafaaf70255c20f5b8178a98652375b7038d0bd00d782399cb6b3db14afb678a",
+    "after_blob": "4572e7a665434cf5b35841231dca1859d5455b2e"
+  },
+  "packages/spine/tests/test_migrations.py": {
+    "before_sha256": "8e24f17dfd4397c667b02c173d1ef01951545bda3fcafb4b486600fd5608221a",
+    "after_sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a",
+    "after_blob": "ccb80d14ca240933382efb91809b98556ff916bb"
+  },
+  "packages/spine/tests/test_store_terminal_holds.py": {
+    "before_sha256": "ca93f58d5d5a4bcc545de2f4d5d2e9e8d7db7d48db794fd417ee2b4abd48588d",
+    "after_sha256": "2d8a3f04bf410184988963004e6fa45adaf3165387323dbf456b50e1c9bc9d5e",
+    "after_blob": "0e0ec61d837cd231299f92b52c6e522c5f2ee013"
+  }
+}

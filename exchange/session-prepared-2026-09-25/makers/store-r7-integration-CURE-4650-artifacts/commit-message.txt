@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: preserve store fence compatibility with existing gates
+
+PR48, T2 near storage and conclusion truth. Rewrite only the new 0126 validator into a permitted IF EXISTS shape with the same context-first predicate; retain real parent tuple writes and independent AFTER validation. Let existing immediate ALWAYS composite foreign keys report missing or snapshot-invisible parents. Do not change grants, old migrations, context refusals or transaction boundaries.
+
+Work manifest: 0126 query and refusal ordering; tenant-scoped Damper setup; matching T2 context on the existing apply-harness positive seed; remeasured ALWAYS source anchor67 with historical numbers retained; additive real owner-origin, owner-replica and app-origin compatibility tests. All original test bodies and scanner patterns retained. Generated architecture map is unchanged.
+
+Red: two new tests produced nine refusal-name failures in15.567s against frozen R7 production, with15 real observations and fresh durable reads. Final: all105 tests across seven authorized modules pass in110.759s. Six captured owned containers and six volumes across both runs positively absent, exact name absent and port released. No fixed apply harness or full oracle run in this lane. Maker source preparation only; independent ordinary and bypass reviews, register/revert record, fixed harness and combined oracle remain owed.
+
+Landing-Basis: unattended · PR48 and ruling100 · bounded R7 integration cure; independent reviews pending
+Codex-Session: maker4650 · store-r7-integration-cure · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
