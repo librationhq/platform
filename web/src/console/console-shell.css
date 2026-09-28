@@ -802,3 +802,32 @@ main.console {
 .console .signhold.holding .holdring.freezering {
   animation-duration: var(--dur-freeze-throw);
 }
+
+
+/* PR77: the existing read's cutoff field and returned machine limits. */
+.console .ledger-cutoff {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.console .ledger-cutoff label { font-size: var(--fs-meta); }
+.console .ledger-cutoff input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font: var(--fs-note) / 1.5 var(--mono);
+  padding: 10px 12px;
+}
+.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.console .ledger-cutoff-controls button { min-height: 44px; }
+.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.console .ledger-cutoff-result dl { margin: 0; }
+.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
