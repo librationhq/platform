@@ -394,6 +394,43 @@ class BeatWatchDecisions(unittest.TestCase):
         decision, _ = evaluate(self.config, self.sample(21, 121, None), carried)
         self.assertNotEqual(decision['reason'], 'no_first_completion_observed')
 
+    def test_startup_straddle_excludes_pre_expectation_coverage_then_expires(self):
+        from dataclasses import replace
+        from packages.spine.operations.beat_watch import evaluate
+        config = replace(self.config, expected_since=self.stamp(500))
+        _, timing = evaluate(config, self.sample(0, 100, None), {})
+        decision, timing = evaluate(config, self.sample(401, 501, None), timing)
+        self.assertTrue(decision['clock_consistent'])
+        self.assertEqual(decision['startup_timing'], 'source_clock_anchor')
+        self.assertIsNone(decision['reason'])  # only one source second of grace
+        self.assertEqual(timing['null_observed_seconds'], 0)
+        # A credible source-clock pair reaches the actual ten-second bound.
+        expired, observed = evaluate(config, self.sample(410, 510, None), timing)
+        self.assertEqual(expired['reason'], 'no_first_completion_observed')
+        self.assertLess(observed['null_observed_seconds'], 10)
+        # The separate observed-coverage route still works after expectation.
+        elapsed, observed = evaluate(config, self.sample(412, 502, None), timing)
+        self.assertFalse(elapsed['clock_consistent'])
+        self.assertGreater(observed['null_observed_seconds'], 10)
+        self.assertEqual(elapsed['reason'], 'no_first_completion_observed')
+
+    def test_startup_crossing_cannot_count_unreadable_gap_or_new_run(self):
+        from dataclasses import replace
+        from packages.spine.operations.beat_watch import evaluate
+        config = replace(self.config, expected_since=self.stamp(500))
+        _, timing = evaluate(config, self.sample(0, 100, None), {})
+        _, timing = evaluate(config, self.sample(400, 500, None, 'source_unreadable'), timing)
+        decision, timing = evaluate(config, self.sample(401, 501, None), timing)
+        self.assertIsNone(decision['reason'])
+        self.assertEqual(timing['null_observed_seconds'], 0)
+        # A run epoch carries observed coverage, never another run's origins.
+        carry = {'null_observed_seconds': timing['null_observed_seconds']}
+        first, carry = evaluate(config, self.sample(900, 502, None), carry)
+        self.assertIsNone(first['reason'])
+        next_read, carry = evaluate(config, self.sample(901, 503, None), carry)
+        self.assertIsNone(next_read['reason'])
+        self.assertLess(carry['null_observed_seconds'], 1)
+
     def test_expectation_in_future_does_not_spend_startup_grace(self):
         from dataclasses import replace
         from packages.spine.operations.beat_watch import evaluate
