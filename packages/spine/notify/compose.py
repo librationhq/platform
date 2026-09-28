@@ -68,6 +68,7 @@ import json
 from collections import Counter
 
 from packages.spine.notify.freeze import _refuse_under_freeze
+from packages.spine.notify.locking import lock_notice_parent
 # **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
 # the selection rule is one UNIQUE and one WHERE, and a second spelling of
 # it here is how "which sentence serves this notice" starts to have two
@@ -627,7 +628,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             "with no reason is a signature with nothing above it")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT card_id, audience_idx, state, harm_correction "
+        cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
                     "FROM spine.notices "
                     "WHERE tenant_id = %s AND notice_id = %s",
                     (tenant_id, notice_id))
@@ -636,6 +637,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             raise ValueError(f"no notice {notice_id!r} in this tenant")
         card_id, audience_idx, state, harm_correction = (
             str(row[0]), row[1], row[2], row[3])
+        prior_approval_id = row[4]
         if harm_correction:
             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
             # cure-3 door's F2).** Canon (ARCHITECTURE.md:695-698) requires
@@ -779,13 +781,24 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # notice's own row is locked FIRST, keeping `_end_notice`'s order
         # (notice, then card): a reject racing this approval on the same
         # draft waits instead of deadlocking.
-        cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
-                    "AND notice_id = %s FOR NO KEY UPDATE",
-                    (tenant_id, notice_id))
-        cur.execute("SELECT base, protect FROM spine.cards WHERE "
-                    "tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
-                    (tenant_id, card_id))
-        base, protect = cur.fetchone()
+        # PR-38 corrects that historical notice-first order: these writers
+        # takes the parent before the notice. Derivation stays outside this
+        # short transaction; its identity and ceremony are rechecked here.
+        try:
+            locked = lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+        except LookupError as exc:
+            raise ValueError(str(exc)) from exc
+        if (locked.card_id, locked.audience_idx, locked.harm_correction) != (
+                card_id, audience_idx, harm_correction):
+            raise ValueError(f"notice {notice_id!r} changed identity under this approval")
+        if locked.state != state:
+            # Preserve the existing ceremony-race refusal at this earlier
+            # locked check; no approval has been inserted yet.
+            raise ValueError(f"notice {notice_id!r} moved out of draft while this "
+                             "approval was being recorded")
+        if locked.approval_id != prior_approval_id:
+            raise ValueError(f"notice {notice_id!r} changed approval under this ceremony")
+        base, protect = locked.base, locked.protect
         if base in OFF_SPAN:
             # U11h (door 4471 O1): its own cause, so its own sentence — the
             # track is not what refuses here, the card's place is.
