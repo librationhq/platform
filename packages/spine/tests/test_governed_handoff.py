@@ -101,3 +101,10 @@ class GovernedHandoffProducer(unittest.TestCase):
         self.assertEqual(proof["_actor"],
                          {"type": "human", "ref": "dean-rivera"})
         self.assertEqual(proof["reason"], body["reason"])
+
+
+# Cut-A observation correction (PR82): the original docstring predicted404.
+# The actual authenticated POST reached assert201 and returned405 because the
+# mounted GET-only SPA catchall was a PARTIAL method match. A private omission
+# of only that catchall yielded404. Preserve the prediction and actual failure;
+# no assertion or product routing was changed. Post201 SQL stayed unexecuted.
