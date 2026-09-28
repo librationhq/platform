@@ -132,6 +132,8 @@ errors remain normal recorded results; they can never finalize complete evidence
                 raise Refused('original capture is not a named story')
             self.require_active(data['story'])
         elif kind in self.COMPLETION:
+            if self.errors:
+                raise Refused('completion follows an invalid lifecycle')
             self.finish()
         else:
             raise Refused('unknown replay event: ' + str(kind))
