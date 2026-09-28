@@ -30,7 +30,7 @@ from packages.spine.criteria.expand import expand
 from packages.spine.criteria.people import (
     NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, dedupe, resolve_people,
     seal_assessment, union_declared_dependencies)
-from packages.spine.notify.compose import compose_notice
+from packages.spine.notify.compose import OFF_SPAN, compose_notice
 # **THE SINGLE LAWFUL DEFINITION OF "THE RELEASE IN FORCE"**, reused
 # rather than re-implemented: a door already fixed a string-sort bug in
 # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
@@ -114,15 +114,29 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     # producers (F6): `seal_assessment` and `compose_notice` each commit
     # their own transaction, so a crash between leaves a harmless orphan
     # snapshot with no notice — nothing a re-run cannot supersede.
-    with conn.cursor() as cur:
-        # The notice hangs off an audience slot; the assessment IS what
-        # defines slot 0 for this card, so ensure it exists.
+    # PR-38: the earlier assessment and later composition remain separate
+    # acts. Seat and applicable protect movement now commit together while
+    # holding the real parent, so a completed/terminal winner owes no new slot.
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT base, protect FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
+        parent = cur.fetchone()
+        if parent is None:
+            raise ValueError(f"no card {card_id!r} in this tenant")
+        cur.execute("SELECT status FROM spine.audiences WHERE tenant_id = %s "
+                    "AND card_id = %s AND audience_idx = 0", (tenant_id, card_id))
+        slot = cur.fetchone()
+        if slot is None and (parent[0] in OFF_SPAN
+                             or parent[1] == Protect.PROTECT_COMPLETE.value):
+            raise ValueError(f"card {card_id!r} has ended this audience track; no new duty is seated")
+        # Existing served/discharged slots and lawful guiding/triaged reruns
+        # retain their status. This does not invent an active-only guard.
         cur.execute(
             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
-    # The audience row exists, so the card may now say it is guiding it.
-    _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
-                        audiences=1)
+        _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
+                            audiences=1)
     # **`entities` NOW RIDES INTO THE COMPOSITION (D-086 piece 1), AND IT
     # IS THE SAME LIST THIS FUNCTION ALREADY ASSESSED AGAINST.** The
     # notice's `{place}` is the label of the card's resolved entity, so
@@ -180,6 +194,9 @@ def _estimate_and_guide(conn, *, tenant_id: str, card_id: str,
     # the slot and this UPDATE into `seal_assessment`, which the reassessment
     # and the confession mint share — do it (or add a recovery beside that
     # one) if a strand is ever seen.
+    # PR-38 narrows the four-transaction history above: nonempty seating
+    # and this move are one transaction; assessment and composition remain
+    # separate. Zero-audience behavior is unchanged.
     acts = {a.name: a for a in actions(max_audiences=audiences)}
     s = CardState(base=Base.ACTIVE, protect=Protect.IMPACT_ASSESSING)
     for name in (f"impact_estimated_{audiences}aud", "guide"):

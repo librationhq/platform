@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**92 modules · 440 public symbols**
+**93 modules · 442 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -411,6 +411,13 @@ D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
 - `def rest_holds` — What holds a card AT THE REST GATE — `(active, verified_resolved,
 - `def withdraw_from_approved_notice` — approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
 - `def withdraw_notice` — draft/pending_approval → withdrawn: the drafter abandons
+
+### `packages/spine/notify/locking.py`
+
+Parent-first notice locking inside the caller's existing short transaction.
+
+- `class LockedNotice` — —
+- `def lock_notice_parent` — Locate, lock the readable parent, then lock and validate its child.
 
 ### `packages/spine/notify/provider.py`
 
@@ -901,7 +908,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**143 files** (`*.py` directly under the directory; 136 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**144 files** (`*.py` directly under the directory; 137 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1046,6 +1053,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_walking_skeleton.py`
 - `test_worker_seams.py`
 - `test_workorder.py`
+- `test_writer_order.py`
 
 ## 2 · The migrations — `db/migrations/`
 
