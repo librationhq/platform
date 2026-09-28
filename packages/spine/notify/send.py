@@ -1461,6 +1461,7 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: that is on the record, by this function's own hand. Noise on the one
 #: line an operator reads to learn a provider is answering about sends we
 #: do not have, arriving with every real SNS retry.
+#: **HISTORICAL ACCOUNT BEFORE PR58 (2026-09-28), RETAINED:**
 #: **THE SAME SHAPE IS STILL OPEN ON SMS AND IS DELIBERATELY NOT CLOSED
 #: HERE:** ("sms","delivered","carrier_delivered") and
 #: ("sms","failed","failed") are absent, so a duplicate carrier DLR takes
@@ -1468,9 +1469,15 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: library-only, with no inbound route — so nothing is measured, and
 #: widening a canon-derived table on a defect nobody has seen is how a
 #: table stops meaning what §5.6a says. Docketed, not fixed by guess.
+#: PR58 measured both completed-call SMS retries against the real store.
+#: The identity entries below now acknowledge those already recorded facts
+#: without rewriting their rows or seals. They do NOT repair interruption
+#: between the carrier-state commit and the separate sibling cancellation.
 _DLR_MOVE = {
     ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
     ("sms", "failed", "gateway_accepted"): "failed",
+    ("sms", "delivered", "carrier_delivered"): "carrier_delivered",
+    ("sms", "failed", "failed"): "failed",
     ("email", "delivered", "dispatched"): "gateway_accepted",
     ("email", "delivered", "gateway_accepted"): "gateway_accepted",
     ("email", "failed", "dispatched"): "failed",
