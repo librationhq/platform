@@ -438,8 +438,9 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
                 'emergency_handoffs','emergency_handoff_attempts','emergency_handoff_outbox','emergency_handoff_permits']
         with self.conn.cursor() as cur:
             cur.execute('SELECT version,provisional,settings FROM spine.emergency_handoff_settings')
-            self.assertEqual(cur.fetchall(),[(1,True,wanted)])
-            self.assertTrue(all(type(value) is int for value in wanted.values()))
+            settings_rows=cur.fetchall()
+            self.assertEqual(settings_rows,[(1,True,wanted)])
+            self.assertTrue(all(type(value) is int for value in settings_rows[0][2].values()))
             cur.execute("SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relnamespace='spine'::regnamespace AND relname=ANY(%s)",(tables,))
             rows=cur.fetchall()
             self.assertEqual({row[0] for row in rows},set(tables))
