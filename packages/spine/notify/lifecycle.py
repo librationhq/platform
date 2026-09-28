@@ -106,6 +106,7 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.tenancy import assert_session_tenant
@@ -229,6 +230,10 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            # PR-38: retain the parent before taking any child write lock.
+            # The locator is revalidated; the CAS still owns lawful state
+            # refusal and the missing notice still raises LookupError.
+            lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
             # THE CAS DISCIPLINE: move only from a lawful state, refuse
             # with the actual state in the error otherwise — the same
             # shape every mover in this package uses.
