@@ -143,6 +143,76 @@ class ApiSliceTest(unittest.TestCase):
         self.assertTrue(body["emergency_redirect"],
                         "the 911 deflection never waits behind a queue")
 
+    def test_exact_leading_hit_reaches_priority_then_confirmed_deflection(self):
+        # Real intake and rendering acknowledgement, never a manually staged
+        # seal. TestClient proves this contract, not visual browser rendering.
+        import psycopg
+        from packages.spine.intake.tripwire import TRIPWIRE_VERSION
+
+        def state(body):
+            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (db_util.TENANT,))
+                    cur.execute(
+                        "SELECT r.intake_priority, c.overlay FROM spine.reports r "
+                        "JOIN spine.cards c USING (tenant_id, card_id) "
+                        "WHERE r.report_id = %s::uuid", (body["report_id"],))
+                    priority, overlay = cur.fetchone()
+                    cur.execute(
+                        "SELECT literal, payload FROM spine.event_staging "
+                        "WHERE card_id = %s::uuid", (body["card_id"],))
+                    return priority, overlay, cur.fetchall()
+
+        for fragment, hit in (("xgas", True), ("gas", True), ("gasket", False)):
+            with self.subTest(fragment=fragment):
+                response = self.client.post("/api/reports", json={
+                    "reporter_ref": f"member-{fragment}@example.edu",
+                    "content_text": f"I smell {fragment} in the basement"})
+                self.assertEqual(response.status_code, 200, response.text)
+                body = response.json()
+                self.assertEqual(body["disposition"], "admitted")
+                self.assertEqual(body["emergency_redirect"], hit)
+                priority, overlay, events = state(body)
+                self.assertEqual(priority, "tripwire_lexicon" if hit else "normal")
+                self.assertEqual(overlay, "engaged" if hit else "none")
+                self.assertEqual([payload["tripwire"] for literal, payload in events
+                                  if literal == "report.received"],
+                                 [{"version": TRIPWIRE_VERSION, "hit": hit}])
+                self.assertEqual(sum(literal == "redirect.deflection_sealed"
+                                     for literal, _ in events), 0)
+                route = f"/api/reports/{body['report_id']}/deflection-rendered"
+                first = self.client.post(route)
+                self.assertEqual(first.status_code, 200 if hit else 409, first.text)
+                if hit:
+                    self.assertFalse(first.json()["already_sealed"])
+                    second = self.client.post(route)
+                    self.assertEqual(second.status_code, 200, second.text)
+                    self.assertTrue(second.json()["already_sealed"])
+                _, overlay, events = state(body)
+                self.assertEqual(overlay, "contact_attempted" if hit else "none")
+                self.assertEqual(sum(literal == "redirect.deflection_sealed"
+                                     for literal, _ in events), int(hit))
+
+    def test_exact_leading_hit_redirects_while_queued_without_a_card(self):
+        from packages.spine.intake.damper import ADMISSION
+        for i in range(ADMISSION["unverified_per_window"] + 2):
+            response = self.client.post("/api/reports", json={
+                "reporter_ref": f"member-anchor-q{i}@example.edu",
+                "content_text": f"Ordinary queued submission {i}."})
+            self.assertEqual(response.status_code, 200, response.text)
+        for fragment, hit in (("xgas", True), ("fire", True), ("gasket", False)):
+            with self.subTest(fragment=fragment):
+                response = self.client.post("/api/reports", json={
+                    "reporter_ref": f"member-queued-{fragment}@example.edu",
+                    "content_text": f"A report about {fragment} in the basement"})
+                self.assertEqual(response.status_code, 200, response.text)
+                body = response.json()
+                self.assertEqual(body["disposition"], "queued")
+                self.assertEqual(body["emergency_redirect"], hit)
+                self.assertIsNone(body["card_id"])
+                self.assertIsNone(body["report_id"])
+
     def test_emergency_text_returns_redirect_flag(self):
         r = self.client.post("/api/reports", json={
             "reporter_ref":"member-ada@example.edu",
@@ -582,4 +652,3 @@ class ApiEvidenceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
