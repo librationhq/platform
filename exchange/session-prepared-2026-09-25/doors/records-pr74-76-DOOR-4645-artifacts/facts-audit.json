@@ -1,0 +1,602 @@
+{
+  "unchanged_old_paths": 32528,
+  "old_paths": 32531,
+  "new_paths": 150,
+  "modified_paths": [
+    "exchange/DOCKET-2026-09-26.md",
+    "exchange/PRESUMED_RULINGS.md",
+    "exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md"
+  ],
+  "no_deleted_paths": true,
+  "no_nonexchange_changes": true,
+  "immutable_diff_check_returncode": 2,
+  "whitespace_paths": [
+    "exchange/session-prepared-2026-09-25/checkpoint-r13-and-candidate-raw-whitespace.txt",
+    "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/cure.diff",
+    "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/upstream-semantics.txt",
+    "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/stderr.txt"
+  ],
+  "finish_result": {
+    "head": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+    "shortstat": "153 files changed, 10914 insertions(+)",
+    "files": 153,
+    "clean": true,
+    "at": "2026-09-28 22:54:14 IST",
+    "raw_whitespace_preserved_paths": [
+      "exchange/session-prepared-2026-09-25/checkpoint-r13-and-candidate-raw-whitespace.txt",
+      "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/cure.diff",
+      "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/upstream-semantics.txt",
+      "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/stderr.txt"
+    ]
+  },
+  "runs": [
+    {
+      "folder": "living-candidate-predecessor-4651-r2",
+      "result": {
+        "started": "2026-09-28T16:43:42.554194+00:00",
+        "child_returncode": 1,
+        "pid": 11181,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 15.842096042004414,
+        "observed": {
+          "b80ff604ac199a06534f1b6c769d61441858d8c7d4d9426fda91482902553321": {
+            "name": "/spine-intake-test-pg-82",
+            "created": "2026-09-28T16:43:42.941698Z",
+            "volumes": [
+              "56d8cdb08716820a3536970a9dd7de6b687ff741f561466eb9119b78c845aa8e"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T16:43:58.477808+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-collision.py"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "b80ff604ac199a06534f1b6c769d61441858d8c7d4d9426fda91482902553321",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: b80ff604ac199a06534f1b6c769d61441858d8c7d4d9426fda91482902553321\n"
+          },
+          {
+            "kind": "volume",
+            "id": "56d8cdb08716820a3536970a9dd7de6b687ff741f561466eb9119b78c845aa8e",
+            "absent": true,
+            "stderr": "Error response from daemon: get 56d8cdb08716820a3536970a9dd7de6b687ff741f561466eb9119b78c845aa8e: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "6f07959428659a44374206df468f8486053957ea",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T16:43:42.534809+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-82",
+        "port": 5583
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T16:43:43.391657+00:00",
+          "id": "b80ff604ac199a06534f1b6c769d61441858d8c7d4d9426fda91482902553321",
+          "name": "/spine-intake-test-pg-82",
+          "created": "2026-09-28T16:43:42.941698Z",
+          "volumes": [
+            "56d8cdb08716820a3536970a9dd7de6b687ff741f561466eb9119b78c845aa8e"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T16:43:43.391928+00:00",
+          "id": "b80ff604ac199a06534f1b6c769d61441858d8c7d4d9426fda91482902553321",
+          "volumes": [
+            "56d8cdb08716820a3536970a9dd7de6b687ff741f561466eb9119b78c845aa8e"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 1 test in 15.448s\n\nFAILED (failures=4)",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "3b9a803c5c0a869cf03f90b31c9f1cf3b8b9e4646cac4cecf6c860a20f999acd",
+      "raw_stderr_sha256": "087dc23f6b3d932393a00f1440268e75ce9ba6fc38235d385cce9c86fef9cf9e"
+    },
+    {
+      "folder": "living-candidate-current-4651-r1",
+      "result": {
+        "started": "2026-09-28T16:44:19.231668+00:00",
+        "child_returncode": 0,
+        "pid": 11401,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 16.544841458002338,
+        "observed": {
+          "2ad1b5a4a5262255b680e625a1c04e53d53003b54aee1387317c52a60c483495": {
+            "name": "/spine-intake-test-pg-82",
+            "created": "2026-09-28T16:44:19.592434253Z",
+            "volumes": [
+              "2b043ea84a8df963823c1c5e87613b2963bec4f38faa34862306dc05f6f40ef6"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T16:44:35.860234+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_living_candidate"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "2ad1b5a4a5262255b680e625a1c04e53d53003b54aee1387317c52a60c483495",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 2ad1b5a4a5262255b680e625a1c04e53d53003b54aee1387317c52a60c483495\n"
+          },
+          {
+            "kind": "volume",
+            "id": "2b043ea84a8df963823c1c5e87613b2963bec4f38faa34862306dc05f6f40ef6",
+            "absent": true,
+            "stderr": "Error response from daemon: get 2b043ea84a8df963823c1c5e87613b2963bec4f38faa34862306dc05f6f40ef6: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "6f07959428659a44374206df468f8486053957ea",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T16:44:19.213080+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-82",
+        "port": 5583
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T16:44:19.861752+00:00",
+          "id": "2ad1b5a4a5262255b680e625a1c04e53d53003b54aee1387317c52a60c483495",
+          "name": "/spine-intake-test-pg-82",
+          "created": "2026-09-28T16:44:19.592434253Z",
+          "volumes": [
+            "2b043ea84a8df963823c1c5e87613b2963bec4f38faa34862306dc05f6f40ef6"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T16:44:19.862251+00:00",
+          "id": "2ad1b5a4a5262255b680e625a1c04e53d53003b54aee1387317c52a60c483495",
+          "volumes": [
+            "2b043ea84a8df963823c1c5e87613b2963bec4f38faa34862306dc05f6f40ef6"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 20 tests in 16.183s\n\nOK",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_stderr_sha256": "8df753ad1e185b2d5cdc978bf07f6ca669f73b166e3b394f05626c3c148ec41f"
+    },
+    {
+      "folder": "living-candidate-probes-4651-r1",
+      "result": {
+        "started": "2026-09-28T16:46:14.676338+00:00",
+        "child_returncode": 1,
+        "pid": 11681,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 16.042969458998414,
+        "observed": {
+          "966ff47d9d3807cc0ab186f41aa3b131db791003ecf71cfcf07bd1ecc8affff7": {
+            "name": "/spine-intake-test-pg-82",
+            "created": "2026-09-28T16:46:15.09367846Z",
+            "volumes": [
+              "861bb6c44714a3327ecc5ce0ae9bdfc45a0c6ab6c9886ca309553455ed73ccf8"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T16:46:30.809722+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-probes-4651.py"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "966ff47d9d3807cc0ab186f41aa3b131db791003ecf71cfcf07bd1ecc8affff7",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 966ff47d9d3807cc0ab186f41aa3b131db791003ecf71cfcf07bd1ecc8affff7\n"
+          },
+          {
+            "kind": "volume",
+            "id": "861bb6c44714a3327ecc5ce0ae9bdfc45a0c6ab6c9886ca309553455ed73ccf8",
+            "absent": true,
+            "stderr": "Error response from daemon: get 861bb6c44714a3327ecc5ce0ae9bdfc45a0c6ab6c9886ca309553455ed73ccf8: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "6f07959428659a44374206df468f8486053957ea",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T16:46:14.652995+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-82",
+        "port": 5583
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T16:46:15.522176+00:00",
+          "id": "966ff47d9d3807cc0ab186f41aa3b131db791003ecf71cfcf07bd1ecc8affff7",
+          "name": "/spine-intake-test-pg-82",
+          "created": "2026-09-28T16:46:15.09367846Z",
+          "volumes": [
+            "861bb6c44714a3327ecc5ce0ae9bdfc45a0c6ab6c9886ca309553455ed73ccf8"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T16:46:15.522534+00:00",
+          "id": "966ff47d9d3807cc0ab186f41aa3b131db791003ecf71cfcf07bd1ecc8affff7",
+          "volumes": [
+            "861bb6c44714a3327ecc5ce0ae9bdfc45a0c6ab6c9886ca309553455ed73ccf8"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 9 tests in 15.634s\n\nFAILED (failures=3)",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "a7b68f4634acc4888df905b85fcd942d6d651becac4a9d33cd8a25018a21a758",
+      "raw_stderr_sha256": "c4f3eb87de765b5947253339c2a2e972540e8782e767ec547dc6cd7ad1d60c07"
+    },
+    {
+      "folder": "living-candidate-consistency-red-r1",
+      "result": {
+        "started": "2026-09-28T16:54:10.413641+00:00",
+        "child_returncode": 1,
+        "pid": 12322,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 15.723319791984977,
+        "observed": {
+          "a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4": {
+            "name": "/spine-intake-test-pg-81",
+            "created": "2026-09-28T16:54:10.806365542Z",
+            "volumes": [
+              "14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T16:54:26.219922+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_remove_membership_reasons_already_observed",
+          "packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_drop_a_previously_observed_stale_source_warning",
+          "packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_person_summary_cannot_contradict_its_preserved_reasons"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4\n"
+          },
+          {
+            "kind": "volume",
+            "id": "14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a",
+            "absent": true,
+            "stderr": "Error response from daemon: get 14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "3bde7fb1a439e55ae717744b22694e3adbbc886e",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T16:54:10.412868+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-81",
+        "port": 5582
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T16:54:11.203148+00:00",
+          "id": "a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4",
+          "name": "/spine-intake-test-pg-81",
+          "created": "2026-09-28T16:54:10.806365542Z",
+          "volumes": [
+            "14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T16:54:11.203630+00:00",
+          "id": "a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4",
+          "volumes": [
+            "14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 3 tests in 15.334s\n\nFAILED (failures=3)",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_stderr_sha256": "385e32c43ac390ce3e7879e95bf90b6562c9db468be81704d8c278a205f3be1f"
+    },
+    {
+      "folder": "living-candidate-consistency-green-r1",
+      "result": {
+        "started": "2026-09-28T16:58:17.677909+00:00",
+        "child_returncode": 0,
+        "pid": 12728,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 16.867878707998898,
+        "observed": {
+          "e06fd0d5ba466c7daad3dcea90df1dd2e2da1b2b290f23c40e46cdda963a7736": {
+            "name": "/spine-intake-test-pg-81",
+            "created": "2026-09-28T16:58:18.051110712Z",
+            "volumes": [
+              "70a20ead95806ac09c47576de1fa0c5394a8e7e25694b39e6ce96969749c6c32"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T16:58:34.629490+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_living_candidate"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "e06fd0d5ba466c7daad3dcea90df1dd2e2da1b2b290f23c40e46cdda963a7736",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: e06fd0d5ba466c7daad3dcea90df1dd2e2da1b2b290f23c40e46cdda963a7736\n"
+          },
+          {
+            "kind": "volume",
+            "id": "70a20ead95806ac09c47576de1fa0c5394a8e7e25694b39e6ce96969749c6c32",
+            "absent": true,
+            "stderr": "Error response from daemon: get 70a20ead95806ac09c47576de1fa0c5394a8e7e25694b39e6ce96969749c6c32: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T16:58:17.676924+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-81",
+        "port": 5582
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T16:58:18.471944+00:00",
+          "id": "e06fd0d5ba466c7daad3dcea90df1dd2e2da1b2b290f23c40e46cdda963a7736",
+          "name": "/spine-intake-test-pg-81",
+          "created": "2026-09-28T16:58:18.051110712Z",
+          "volumes": [
+            "70a20ead95806ac09c47576de1fa0c5394a8e7e25694b39e6ce96969749c6c32"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T16:58:18.472371+00:00",
+          "id": "e06fd0d5ba466c7daad3dcea90df1dd2e2da1b2b290f23c40e46cdda963a7736",
+          "volumes": [
+            "70a20ead95806ac09c47576de1fa0c5394a8e7e25694b39e6ce96969749c6c32"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 23 tests in 16.500s\n\nOK",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_stderr_sha256": "269cef2eaa24ba6e8f34c8ff765d2ec66b9ac33690ade09c607236770df8d2c8"
+    },
+    {
+      "folder": "living-candidate-consistency-probes-4651-r1",
+      "result": {
+        "started": "2026-09-28T17:03:00.479185+00:00",
+        "child_returncode": 0,
+        "pid": 13166,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 16.192802083009155,
+        "observed": {
+          "5f62991557298208055be04650fe1ac154f5b5c3ae1d62aff5371c027a7d2223": {
+            "name": "/spine-intake-test-pg-82",
+            "created": "2026-09-28T17:03:00.930816968Z",
+            "volumes": [
+              "d47e66bba02084cfa2931820642d6358009cf893050c95628242f562dfcde349"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T17:03:16.756744+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-probes-4651.py"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "5f62991557298208055be04650fe1ac154f5b5c3ae1d62aff5371c027a7d2223",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 5f62991557298208055be04650fe1ac154f5b5c3ae1d62aff5371c027a7d2223\n"
+          },
+          {
+            "kind": "volume",
+            "id": "d47e66bba02084cfa2931820642d6358009cf893050c95628242f562dfcde349",
+            "absent": true,
+            "stderr": "Error response from daemon: get d47e66bba02084cfa2931820642d6358009cf893050c95628242f562dfcde349: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T17:03:00.453746+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-82",
+        "port": 5583
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T17:03:01.291631+00:00",
+          "id": "5f62991557298208055be04650fe1ac154f5b5c3ae1d62aff5371c027a7d2223",
+          "name": "/spine-intake-test-pg-82",
+          "created": "2026-09-28T17:03:00.930816968Z",
+          "volumes": [
+            "d47e66bba02084cfa2931820642d6358009cf893050c95628242f562dfcde349"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T17:03:01.291908+00:00",
+          "id": "5f62991557298208055be04650fe1ac154f5b5c3ae1d62aff5371c027a7d2223",
+          "volumes": [
+            "d47e66bba02084cfa2931820642d6358009cf893050c95628242f562dfcde349"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 9 tests in 15.748s\n\nOK",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_stderr_sha256": "ee7ef2e4e15ae98a8f28ab7215f79760745c064d0407e7193265ba51333f345c"
+    },
+    {
+      "folder": "living-candidate-consistency-current-4651-r1",
+      "result": {
+        "started": "2026-09-28T17:04:18.178827+00:00",
+        "child_returncode": 0,
+        "pid": 13466,
+        "reaped": true,
+        "timeout": false,
+        "elapsed_seconds": 17.022553499991773,
+        "observed": {
+          "04dca434ddee84d2a9f2790244c5524cc03b71648dc9583bde7211935e53bafe": {
+            "name": "/spine-intake-test-pg-82",
+            "created": "2026-09-28T17:04:18.525911087Z",
+            "volumes": [
+              "e0d58afd09cd0c5ba71332d688a2736b32b2bf4392b9a39d0c6d5e5db524c037"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T17:04:35.303777+00:00",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_living_candidate"
+        ],
+        "cleanup": [
+          {
+            "kind": "container",
+            "id": "04dca434ddee84d2a9f2790244c5524cc03b71648dc9583bde7211935e53bafe",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 04dca434ddee84d2a9f2790244c5524cc03b71648dc9583bde7211935e53bafe\n"
+          },
+          {
+            "kind": "volume",
+            "id": "e0d58afd09cd0c5ba71332d688a2736b32b2bf4392b9a39d0c6d5e5db524c037",
+            "absent": true,
+            "stderr": "Error response from daemon: get e0d58afd09cd0c5ba71332d688a2736b32b2bf4392b9a39d0c6d5e5db524c037: no such volume\n"
+          }
+        ],
+        "port_free_after": true,
+        "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+        "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+      },
+      "preflight": {
+        "at": "2026-09-28T17:04:18.157186+00:00",
+        "name_absent": true,
+        "port_free": true,
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "name": "spine-intake-test-pg-82",
+        "port": 5583
+      },
+      "observations": [
+        {
+          "event": "first_observation",
+          "at": "2026-09-28T17:04:18.805443+00:00",
+          "id": "04dca434ddee84d2a9f2790244c5524cc03b71648dc9583bde7211935e53bafe",
+          "name": "/spine-intake-test-pg-82",
+          "created": "2026-09-28T17:04:18.525911087Z",
+          "volumes": [
+            "e0d58afd09cd0c5ba71332d688a2736b32b2bf4392b9a39d0c6d5e5db524c037"
+          ]
+        },
+        {
+          "event": "volume_observation",
+          "at": "2026-09-28T17:04:18.805688+00:00",
+          "id": "04dca434ddee84d2a9f2790244c5524cc03b71648dc9583bde7211935e53bafe",
+          "volumes": [
+            "e0d58afd09cd0c5ba71332d688a2736b32b2bf4392b9a39d0c6d5e5db524c037"
+          ]
+        }
+      ],
+      "unittest_summary": "Ran 23 tests in 16.691s\n\nOK",
+      "recorded_cleanup_identity_match": true,
+      "raw_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_stderr_sha256": "043998b8e9f0952edba6ad1223c89d64e5f31a5c97e93fae9f2c2574145ba2db"
+    }
+  ],
+  "wrapper_derivation": [
+    {
+      "old": "run-reviewed-integration-r13.py",
+      "new": "run-reviewed-integration-r14.py",
+      "only_r13_r14_and_source_pin": true
+    },
+    {
+      "old": "invoke-r13-fulloracle.py",
+      "new": "invoke-r14-fulloracle.py",
+      "only_r13_r14_and_source_pin": true
+    }
+  ],
+  "r14_invocation": {
+    "started": "2026-09-28T17:14:52.740025+00:00",
+    "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+    "argv": [
+      "python3",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r14.py"
+    ],
+    "log": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r14-oracle.log"
+  },
+  "limits": "Recorded historic results/absence responses only; no runtime or live resource probe. Byte metadata of trees only; no source review."
+}

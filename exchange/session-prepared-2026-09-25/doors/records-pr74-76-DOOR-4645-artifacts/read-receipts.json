@@ -1,0 +1,184 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "T0 exact checkpoint preservation/factual qualification only; no source semantic or runtime re-execution",
+  "reads": [
+    {
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 514382,
+      "sha256": "97ad1bb0d61d79d708bf6dfff1e6600e75cc1af12501269a66e352a898ef9367",
+      "coverage": "Whole new append read; earlier byte prefix compared, not re-adjudicated"
+    },
+    {
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 163892,
+      "sha256": "601a6f55a8e1bf85e6492d54992272b7d08d4826ba5adde580377331c85994fc",
+      "coverage": "Whole new append read; earlier byte prefix compared, not re-adjudicated"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 217586,
+      "sha256": "a064db747f1f60ebe283793fb6348384042f827831627a4b90c092ee2a2b8cb1",
+      "coverage": "Whole new append read; earlier byte prefix compared, not re-adjudicated"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-DOOR-4651.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 14579,
+      "sha256": "3709f987d773032a53b698288feee28e0b7f73c90c7907edb00dc985b8ae6d22",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-RECHECK-4651.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 9465,
+      "sha256": "e4c8afad0f263338d40a8c527e2d52aff0d550a05a7ce5150936487b21b38fdf",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-candidate-consistency-MAKER-root.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 3241,
+      "sha256": "289201713cb1824a7b83deb3ff68df3e104b0c32909e6cb0f0c232ec34996502",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-signed-comparison-WITNESSES-4650.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 7606,
+      "sha256": "f6126dafc517e06edbb7efb068bfadcf96d389dbfc5f96830ca89d007aceb17c",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-signed-comparison-WITNESSES-4650-artifacts/receipts.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 4909,
+      "sha256": "ff2344bb56260719780fb0719d69b96efcada8ed934c485ac95e02b257a95a67",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/integration-r14-independent-reviews-read.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 5601,
+      "sha256": "772b00e839536a88afe6f92460d6618935233c3e498036f3b29473e48947a0a5",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/local-integration-inventory-r14.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 9640,
+      "sha256": "fd43d4834ab660ad27fe5b875d5ea5d83b2cf6f56c164de1ae20b7f33b1d888e",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-pr74-76-preflight.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 173,
+      "sha256": "cb00654990dbf4ca567676416d94b24017de0d2f16ec1ec3d070687fa5e2d792",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-pr74-76.py",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 5017,
+      "sha256": "74c512482a2c927fec8f7bd2222a33a526a81fd68f99e93a423a8e06677c58a9",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-pr74-76-finish.py",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 5543,
+      "sha256": "b86c194cd7dbb107db982f2556c3aac9aab75547e2a8a47685de268ace3abc2a",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/preserve-pr76-held-handback.py",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 3381,
+      "sha256": "d042d167c0d45f0898e9f0e4345e8498e2499038b66a610ce27dc8260d279133",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-invocation.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 691,
+      "sha256": "941dafa567d1b4a8f9ed0bffa3611ca6aca5f2d20ac7ae6f580868f3e56deb1b",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/r14-oracle-wrapper-derivation.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 659,
+      "sha256": "57e3fc172f051d00839cb30c99ed3e4e4d86ec45808414c61c86dabcc5495a1a",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/root-usage-candidate-recheck.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 389,
+      "sha256": "1430d06ebf8b0d3a1b46cd6a361384d621afdd094358c2761eb78d98f56ea442",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/root-usage-pr76.json",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 366,
+      "sha256": "9a739ec16559d949f9282c635a3ea17dba802fcea6b7679c404e849d62c3a058",
+      "coverage": "Whole text read as evidence; scripts not imported or executed"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-candidate-next-boundary-DESIGN-4650.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 19271,
+      "sha256": "025053bbef203bf8356139f1231b2485d3a4f3efc7fbbc61fb383fccc0683e56",
+      "coverage": "Prior whole design reading reused by verified byte identity; no new design signature"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-signed-comparison-DESIGN-REVIEW-4645.md",
+      "commit": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "bytes": 15244,
+      "sha256": "f3aedc6dfa44e9be2f62c27cd5bdfc1e55c54c5a0ec9260a5df4f4e132d4fc2c",
+      "coverage": "Prior whole design reading reused by verified byte identity; no new design signature"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/records-pr74-76-DOOR-4645.md",
+      "bytes": 2958,
+      "sha256": "b58e72589022b0ea42d3f4dc435a546dbb164a923bacb9e5039d5bd697db6371",
+      "coverage": "Scratch read receipt; brief/finish result whole prose read, raw whitespace bytes compared or bound as retained outputs"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/checkpoint-pr74-76-finish-result.json",
+      "bytes": 627,
+      "sha256": "55b17ab3f59f983d017ee08180562b1a893b606f1c39a51f5bbbd6fa140121fb",
+      "coverage": "Scratch read receipt; brief/finish result whole prose read, raw whitespace bytes compared or bound as retained outputs"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/checkpoint-pr74-76-raw-whitespace.txt",
+      "bytes": 235825,
+      "sha256": "884cf0aecdcd38b6596d53c5ea9fc6df797a571cc7c6b301a03bbad931771af5",
+      "coverage": "Scratch read receipt; brief/finish result whole prose read, raw whitespace bytes compared or bound as retained outputs"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/checkpoint-pr74-76-finish-raw-whitespace.txt",
+      "bytes": 235825,
+      "sha256": "884cf0aecdcd38b6596d53c5ea9fc6df797a571cc7c6b301a03bbad931771af5",
+      "coverage": "Scratch read receipt; brief/finish result whole prose read, raw whitespace bytes compared or bound as retained outputs"
+    }
+  ],
+  "coverage_companions": [
+    "range-and-copy-audit.json: all 153 Git paths and 150 raw counterpart identities; byte census, not full semantic reading of every file",
+    "copy-reconciliation.json: full-body equality after only declared transformations; initial eight path-only differences retained separately",
+    "manifest-verification.json: all 128 artifact/input entries across six manifests; hashes, not every-stream semantic reread",
+    "facts-audit.json: historical seven child summaries/ID and volume receipts, existing tree metadata, whitespace four-path set and wrapper transformation",
+    "immutable-diff-whitespace.txt: new read-only Git check of exact range; exit2 preserved"
+  ],
+  "operational_notes": [
+    "Initial shorthand result filename did not exist; actual finish-result.json located and read.",
+    "Initial cost path omitted session-prepared prefix and Git returned128; correct immutable cost path then read in full. Neither failure mutated anything.",
+    "One batched runtime-output display truncated; original failing-probe stderr and maker-red result were retrieved separately before final judgment.",
+    "No project import, source evaluation, test, daemon/port probe, source/index/ref mutation, external act or resource lease."
+  ]
+}

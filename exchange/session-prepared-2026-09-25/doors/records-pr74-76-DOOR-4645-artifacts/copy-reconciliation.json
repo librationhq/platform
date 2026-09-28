@@ -1,0 +1,1056 @@
+{
+  "all_150_copies_match": true,
+  "preserves_initial_path_only_8_mismatches": true,
+  "copies": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/living-candidate-consistency-RECHECK-4651.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/living-candidate-next-boundary-DESIGN-4650.md",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/living-signed-comparison-DESIGN-REVIEW-4645.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/living-signed-comparison-WITNESSES-4650.md",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-pr74-76-finish.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 3,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-pr74-76-preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-pr74-76.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 3,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-r13-and-candidate-raw-whitespace.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-r13-and-candidate-result.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/cure-candidate-stage-consistency.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 2,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/all-five.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/all-five.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/brief-original.md",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/diff.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/diff.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/final-source-preservation.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/guards.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/guards.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/initial-preflight-failure-tool-receipt.json",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/living_candidate.py",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/map.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/map.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/root-manifest-verification.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/source-identity.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 4,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/static.json",
+      "full_body_matches": true,
+      "path_redactions": 4,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-4651-evidence/test_living_candidate.py",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-DOOR-4651.manifest.json",
+      "full_body_matches": true,
+      "path_redactions": 52,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-acquisition-DOOR-4651.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/all-five.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/all-five.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/brief-original.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/cure.diff",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/diff.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/diff.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/final-verification.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/guards.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/guards.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/identity.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 2,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/living_candidate.py",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/map.stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/map.stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/static.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/test_living_candidate.py",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/upstream-semantics.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-RECHECK-4651.manifest.json",
+      "full_body_matches": true,
+      "path_redactions": 40,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-RECHECK-4651.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-signed-comparison-DESIGN-REVIEW-4645-artifacts/receipts.json",
+      "full_body_matches": true,
+      "path_redactions": 15,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-signed-comparison-DESIGN-REVIEW-4645.manifest.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/living-signed-comparison-DESIGN-REVIEW-4645.md",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/integration-r14-independent-reviews-read.json",
+      "full_body_matches": true,
+      "path_redactions": 17,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/invoke-r14-fulloracle.py",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/controller-commands.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/invocation.json",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/result.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-current-4651-r1/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-green-r1/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-green-r1/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-green-r1/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-green-r1/result.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-green-r1/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-green-r1/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/controller-commands.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/invocation.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/result.json",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-probes-4651-r1/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-red-r1/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-red-r1/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-red-r1/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-red-r1/result.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-red-r1/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 3,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-red-r1/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-release-4651.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root.manifest.json",
+      "full_body_matches": true,
+      "path_redactions": 30,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/all-five.stderr",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/all-five.stdout",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/conservation.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/cure-commit-message.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 1,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/cure-commit.stdout",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/cure.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/diff.stderr",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/diff.stdout",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/map.stderr",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/map.stdout",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/static-checks.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/witness-commit-message.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 1,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/witness-commit.stdout",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-root/witness.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-consistency-witness-draft.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/controller-commands.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/invocation.json",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/result.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-current-4651-r1/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r1/controller-commands.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/controller-commands.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/invocation.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/result.json",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 4,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/controller-commands.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/invocation.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/observations.jsonl",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/pre-cleanup.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/preflight.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/result.json",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/stderr.txt",
+      "full_body_matches": true,
+      "path_redactions": 3,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651-r1/stdout.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-probes-4651.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-runtime-release-4651.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-runtime-release-r4.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-candidate-runtime-release-r5.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-signed-comparison-contract-draft.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/living-signed-comparison-contract.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/local-integration-inventory-r14.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/local-integration-r14-head.txt",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-candidate-consistency-MAKER-root.md",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-candidate-next-boundary-DESIGN-4650-artifacts/manifest.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-candidate-next-boundary-DESIGN-4650-artifacts/receipts.json",
+      "full_body_matches": true,
+      "path_redactions": 11,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-candidate-next-boundary-DESIGN-4650.md",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-signed-comparison-WITNESSES-4650-artifacts/manifest.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-signed-comparison-WITNESSES-4650-artifacts/receipts.json",
+      "full_body_matches": true,
+      "path_redactions": 9,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/living-signed-comparison-WITNESSES-4650.md",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/preserve-pr76-held-handback.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/r14-oracle-wrapper-derivation.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/record-candidate-conditional-and-witnesses.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 2,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/record-pr76-dispatch-and-preflight.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/release-reviewed-r14.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/release-signed-comparison-witnesses.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-invocation.json",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/root-usage-candidate-recheck.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/root-usage-pr76.json",
+      "full_body_matches": true,
+      "path_redactions": 0,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/run-living-candidate-consistency-owned-4651.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/run-living-candidate-owned-4651.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/run-living-candidate-owned-r4.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/run-living-candidate-owned-r5.py",
+      "full_body_matches": true,
+      "path_redactions": 1,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/run-reviewed-integration-r14.py",
+      "full_body_matches": true,
+      "path_redactions": 2,
+      "vendor_address_redactions": 0,
+      "disclosure_count_matches": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "head": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+  "shortstat": "153 files changed, 10914 insertions(+)",
+  "files": 153,
+  "clean": true,
+  "at": "2026-09-28 22:54:14 IST",
+  "raw_whitespace_preserved_paths": [
+    "exchange/session-prepared-2026-09-25/checkpoint-r13-and-candidate-raw-whitespace.txt",
+    "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/cure.diff",
+    "exchange/session-prepared-2026-09-25/doors/living-candidate-consistency-4651-evidence/upstream-semantics.txt",
+    "exchange/session-prepared-2026-09-25/living-candidate-predecessor-4651-r2/stderr.txt"
+  ]
+}
