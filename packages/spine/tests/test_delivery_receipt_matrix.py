@@ -73,7 +73,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         '{"source":"synthetic fixture","ingestion_run":"receipt"}'))
 
     def _notice(self, organic=False):
-        key = uuid.uuid4().hex
+        key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = f"receipt-{key}"
         space = f"space-{key}"
         with self.conn.cursor() as cur:
@@ -120,15 +120,17 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         return card, notice, ref, outbox
 
     def _insert(self, notice, channel, state, ref=None, receipt=None):
-        key = uuid.uuid4().hex
+        key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = ref or key
         receipt = receipt or "seed-"+key
         endpoint = key+"@example.edu" if channel == "email" else "+15550123"
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.delivery_projections (tenant_id,notice_id,"
-                        "recipient_ref,channel,endpoint,state,receipt_ref) "
-                        "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING delivery_id",
-                        (T1, notice, ref, channel, endpoint, state, receipt))
+                        "recipient_ref,channel,endpoint,state,receipt_ref,accepted_at) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING delivery_id",
+                        (T1, notice, ref, channel, endpoint, state, receipt,
+                         NOW if state in ("dispatched", "gateway_accepted",
+                                          "carrier_delivered") else None))
             delivery = str(cur.fetchone()[0])
         return delivery, receipt, endpoint
 
