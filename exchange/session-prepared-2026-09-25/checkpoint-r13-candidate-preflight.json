@@ -1,0 +1,11 @@
+{
+  "changed": [
+    "exchange/DOCKET-2026-09-26.md",
+    "exchange/PRESUMED_RULINGS.md",
+    "exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md"
+  ],
+  "new_count": 83,
+  "pii_guard_paths": [
+    "exchange/session-prepared-2026-09-25/living-candidate-root/fixture-label-correction.json"
+  ]
+}

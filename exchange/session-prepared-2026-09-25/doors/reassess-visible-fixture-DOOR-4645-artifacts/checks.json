@@ -1,0 +1,65 @@
+[
+  {
+    "label": "pure",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_reassess_identity_visible"
+    ],
+    "pid": 63817,
+    "exit": 0,
+    "wall_seconds": 28.75498608298949,
+    "reaped": true,
+    "timed_out": false
+  },
+  {
+    "label": "map",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "pid": 63841,
+    "exit": 0,
+    "wall_seconds": 1.1125025830115192,
+    "reaped": true,
+    "timed_out": false
+  },
+  {
+    "label": "all-five",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "evals/check_landing.py",
+      "--base",
+      "ee39139f7518002d002ef31a820c6a086024d850",
+      "--head",
+      "88f9603a54e100d2bef1a866c34fa8f033d4a50b"
+    ],
+    "pid": 63883,
+    "exit": 0,
+    "wall_seconds": 0.44227966701146215,
+    "reaped": true,
+    "timed_out": false
+  },
+  {
+    "label": "diff",
+    "argv": [
+      "git",
+      "diff",
+      "--check",
+      "ee39139f7518002d002ef31a820c6a086024d850",
+      "88f9603a54e100d2bef1a866c34fa8f033d4a50b"
+    ],
+    "pid": 63909,
+    "exit": 0,
+    "wall_seconds": 0.01883695798460394,
+    "reaped": true,
+    "timed_out": false
+  }
+]

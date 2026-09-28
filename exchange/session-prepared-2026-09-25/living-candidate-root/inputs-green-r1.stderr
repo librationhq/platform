@@ -1,0 +1,7 @@
+test_empty_seeds_are_a_named_refusal_before_sql (packages.spine.tests.test_living_candidate.LivingCandidateInputs.test_empty_seeds_are_a_named_refusal_before_sql) ... ok
+test_invalid_inputs_refuse_before_any_sql_without_values (packages.spine.tests.test_living_candidate.LivingCandidateInputs.test_invalid_inputs_refuse_before_any_sql_without_values) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.003s
+
+OK

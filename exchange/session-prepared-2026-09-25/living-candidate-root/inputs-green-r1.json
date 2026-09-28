@@ -1,0 +1,12 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_living_candidate.LivingCandidateInputs"
+  ],
+  "exit": 0,
+  "wall_seconds": 0.34847320802509785
+}

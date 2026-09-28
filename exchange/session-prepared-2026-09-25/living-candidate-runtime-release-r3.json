@@ -1,0 +1,10 @@
+{
+  "r13_lease_closed": true,
+  "worker": 81,
+  "name": "spine-intake-test-pg-81",
+  "port": 5582,
+  "source": "6f07959428659a44374206df468f8486053957ea",
+  "at": "2026-09-28T16:36:33.142833+00:00",
+  "scope": "One new20-method run after actual root-cause fixture repair; originalRED unchanged; independent review owed",
+  "prior_attempt_closed": true
+}

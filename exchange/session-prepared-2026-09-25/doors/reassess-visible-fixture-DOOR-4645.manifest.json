@@ -1,0 +1,75 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "SAFE mechanical pure-fixture rename only",
+  "head": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "tree": "a9f2f41a022f32e90dd8f3da91fdd419df127b35",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645.md",
+      "bytes": 7886,
+      "sha256": "9b28c8b8dd4cd67b8fb687e463e3bbd12652b0151aa2cde61366a361eea02894"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/all-five.stdout",
+      "bytes": 770,
+      "sha256": "f0f52e2a3565290fcb50475722bf332598b9d2dc8e81774660c7a6d08f6bae9b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/audit.py",
+      "bytes": 3594,
+      "sha256": "e561e628ecb4fafd80803eed4efe81447dabe0e0be0ed8e3a67a6cf62cf6db20"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/checks.json",
+      "bytes": 1374,
+      "sha256": "c8e19b5b4e050f1d8d5da154207963082d622d298f0ce28ae410597f2fe0b9e8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/combined.diff",
+      "bytes": 1151,
+      "sha256": "c8a8c622cbb6f2391ae443e2511bfc65dfdaf7fe551591a3e699a1431f7ed7c3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/pure.stderr",
+      "bytes": 2433,
+      "sha256": "41d2e618c75914976abba94d8fc1d99e7fd8f3ff00a56e4714357bda8b0f6657"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/pure.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-fixture-DOOR-4645-artifacts/source-audit.json",
+      "bytes": 10060,
+      "sha256": "307a1e10843d84a9063886e8ae5f572670337dad7da171f2045c8971067b5c59"
+    }
+  ],
+  "original_inputs": "Exact original path/bytes/SHA identities in source-audit.json; R12 RED retained."
+}

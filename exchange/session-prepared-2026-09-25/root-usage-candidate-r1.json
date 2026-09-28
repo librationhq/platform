@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-09-28T16:33:57.970Z",
+  "usage": {
+    "input_tokens": 285484247,
+    "cached_input_tokens": 278888064,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1377507,
+    "reasoning_output_tokens": 454549,
+    "total_tokens": 286861754
+  },
+  "basis": "Latest cumulative root token event; cached input is a subset; child usage and dollar cost unavailable here."
+}

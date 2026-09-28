@@ -1,0 +1,57 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "label": "final-pure-guards",
+    "args": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+    ],
+    "exit": 0,
+    "wall_seconds": 28.892185082979267
+  },
+  {
+    "label": "final-map",
+    "args": [
+      "python3",
+      "-B",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "wall_seconds": 1.0838224590115715
+  },
+  {
+    "label": "final-all-five",
+    "args": [
+      "python3",
+      "-B",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/evals/check_landing.py",
+      "--base",
+      "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+      "--head",
+      "6f07959428659a44374206df468f8486053957ea"
+    ],
+    "exit": 0,
+    "wall_seconds": 0.6090179580205586
+  },
+  {
+    "label": "final-diff",
+    "args": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--check",
+      "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+      "HEAD"
+    ],
+    "exit": 0,
+    "wall_seconds": 0.01944529201136902
+  }
+]

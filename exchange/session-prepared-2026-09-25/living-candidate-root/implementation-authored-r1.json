@@ -1,0 +1,47 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T16:31:32.849843+00:00",
+  "witness_head": "aff71b0af4f4a7579242fabd768ec08a255c26fa",
+  "base": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "product_bytes": 21448,
+  "product_sha256": "759716de47f9bb65f67a79f6f32c2db3bfdcc33a106e6a81eb2cbcf7615ef9b0",
+  "pure_input_checks": {
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_living_candidate.LivingCandidateInputs"
+    ],
+    "exit": 0,
+    "wall_seconds": 0.34847320802509785
+  },
+  "checks": [
+    {
+      "command": [
+        "python3",
+        "-B",
+        "~/.codex/worktrees/platform-landing/Libration AI Platform/tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0,
+      "wall_seconds": 1.0733760829898529
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/platform-landing/Libration AI Platform",
+        "diff",
+        "--check"
+      ],
+      "exit": 0,
+      "wall_seconds": 0.022141833003843203
+    }
+  ],
+  "numstat_unstaged": "10\t2\tARCHITECTURE_MAP.md\n",
+  "runtime": "Only two pure input methods; DB acquisition tests await positive fulloracle closure and new lease",
+  "independent_review": "owed"
+}

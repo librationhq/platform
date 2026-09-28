@@ -1,0 +1,9 @@
+{
+  "r13_lease_closed": true,
+  "worker": 81,
+  "name": "spine-intake-test-pg-81",
+  "port": 5582,
+  "source": "747d4ba5dd28e7706e37ebc7aa15bd8ef3b0c958",
+  "at": "2026-09-28T16:33:39.742799+00:00",
+  "scope": "One root candidate20-method acquisition test run on committed source; own child/resource capture and closure. No fullsuite or independent review credit."
+}

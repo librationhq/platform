@@ -1,0 +1,21 @@
+{
+  "base": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "prior": "3d067a4617c6bf95efbb98208d57e70c41c13f8e",
+  "head": "aff71b0af4f4a7579242fabd768ec08a255c26fa",
+  "tree": "defb157bb6068acd26b56b472ddd120c500bb8f7",
+  "picks": [
+    {
+      "source": "4379743df39a9f14cfa2013693ec40c57912a896",
+      "picked": "6898cf51dc21362f82afb9bae5bce526d806d9e7",
+      "stdout": "[codex/living-candidate-acquisition-root-r2 6898cf51] test: define isolated fictional living candidate acquisition\n Date: Mon Sep 28 21:33:12 2026 +0530\n 1 file changed, 554 insertions(+)\n create mode 100644 packages/spine/tests/test_living_candidate.py\n"
+    },
+    {
+      "source": "3d067a4617c6bf95efbb98208d57e70c41c13f8e",
+      "picked": "aff71b0af4f4a7579242fabd768ec08a255c26fa",
+      "stdout": "[codex/living-candidate-acquisition-root-r2 aff71b0a] test: give candidate witnesses explicit database ownership\n Date: Mon Sep 28 21:41:03 2026 +0530\n 1 file changed, 15 insertions(+), 1 deletion(-)\n"
+    }
+  ],
+  "numstat": "568\t0\tpackages/spine/tests/test_living_candidate.py\n",
+  "test_sha256": "2a064ec431b45dab1198d4b5f2389cee1d5bd907daaeed58830f660c2c67cead",
+  "scope": "Witness-only recut onto exact reviewed R13; identical new witness bytes, no product/runtime."
+}

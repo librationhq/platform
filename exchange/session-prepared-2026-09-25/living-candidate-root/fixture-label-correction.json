@@ -1,0 +1,14 @@
+{
+  "at": "2026-09-28T16:36:33.107111+00:00",
+  "original": "747d4ba5dd28e7706e37ebc7aa15bd8ef3b0c958",
+  "head": "6f07959428659a44374206df468f8486053957ea",
+  "tree": "573b3767743b6d186d3925b56932208a8a4c2c7a",
+  "numstat": "11\t6\tpackages/spine/tests/test_living_candidate.py\n",
+  "original_failing_label": "space-d1-candidate-f06b0354e89747759186762ab45b861a",
+  "matched_phone_shape": "8974775918",
+  "mapped_label": "space-dh-candidate-fgmbgjlkeopnknnlphomnmiabklbomha",
+  "bijective_alphabet": "ghijklmnopabcdef",
+  "inverse_exact": true,
+  "assertion_AST_unchanged": true,
+  "product_unchanged_sha256": "759716de47f9bb65f67a79f6f32c2db3bfdcc33a106e6a81eb2cbcf7615ef9b0"
+}

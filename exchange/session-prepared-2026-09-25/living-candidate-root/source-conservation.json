@@ -1,0 +1,16 @@
+{
+  "base": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "head": "6f07959428659a44374206df468f8486053957ea",
+  "tree": "573b3767743b6d186d3925b56932208a8a4c2c7a",
+  "incumbent_paths": 1480,
+  "unchanged_incumbent_paths": 1479,
+  "changed": [
+    "ARCHITECTURE_MAP.md"
+  ],
+  "added": [
+    "packages/spine/notify/living_candidate.py",
+    "packages/spine/tests/test_living_candidate.py"
+  ],
+  "numstat": "10\t2\tARCHITECTURE_MAP.md\n474\t0\tpackages/spine/notify/living_candidate.py\n573\t0\tpackages/spine/tests/test_living_candidate.py\n",
+  "commits": "6898cf51dc21362f82afb9bae5bce526d806d9e7 test: define isolated fictional living candidate acquisition\naff71b0af4f4a7579242fabd768ec08a255c26fa test: give candidate witnesses explicit database ownership\n747d4ba5dd28e7706e37ebc7aa15bd8ef3b0c958 feat: acquire an isolated fictional living audience candidate\n6f07959428659a44374206df468f8486053957ea test: keep random candidate fixture labels outside contact shapes\n"
+}

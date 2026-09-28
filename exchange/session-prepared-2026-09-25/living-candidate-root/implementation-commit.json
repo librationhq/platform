@@ -1,0 +1,14 @@
+{
+  "head": "747d4ba5dd28e7706e37ebc7aa15bd8ef3b0c958",
+  "tree": "b2914a863a465da591e37c00d250153d83195e4a",
+  "at": "2026-09-28T16:33:39.724567+00:00",
+  "checks": [
+    {
+      "label": "implementation-all-five-r1",
+      "exit": 0,
+      "wall_seconds": 0.5667187090148218
+    }
+  ],
+  "numstat": "10\t2\tARCHITECTURE_MAP.md\n474\t0\tpackages/spine/notify/living_candidate.py\n568\t0\tpackages/spine/tests/test_living_candidate.py\n",
+  "status": "Two pure input tests and static checks pass; actual DB tests and independent review owed"
+}

@@ -1,0 +1,188 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 28 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ee39139f7518002d002ef31a820c6a086024d850",
+  "head": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "tree": "a9f2f41a022f32e90dd8f3da91fdd419df127b35",
+  "numstat": "2\t2\tpackages/spine/tests/test_reassess_identity_visible.py\n",
+  "exact_inverse_rename": true,
+  "AST_identical_modulo_local_name": true,
+  "base_paths": 1480,
+  "final_paths": 1480,
+  "all_other_paths_unchanged": 1479,
+  "no_added_or_deleted_paths": true,
+  "four_test_methods": [
+    "test_approved_invisible_only_identity_refuses_without_values",
+    "test_candidate_invisible_only_identity_refuses_without_values",
+    "test_approved_visible_identities_keep_exact_spelling",
+    "test_candidate_visible_identities_keep_exact_spelling"
+  ],
+  "commit": "commit 88f9603a54e100d2bef1a866c34fa8f033d4a50b\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 21:39:49 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 21:39:49 2026 +0530\n\n    test: distinguish pure tenant fixture from database marker\n    \n    Rename the new pure UUID fixture and its sole reference from TENANT to TENANT_UUID. Preserve every input/assertion and product byte. The unchanged suite guard classifies any TENANT attribute as a DB access marker; no database, skip, exemption or scanner change is added. R12 failure and narrow red/green remain recorded.\n    \n    Landing-Basis: unattended \u00b7 ruling100, PR71 \u00b7 mechanical local fixture correction, separate review owed\n    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+  "old_attribute_markers": [
+    {
+      "name": "TENANT",
+      "line": 34
+    }
+  ],
+  "new_attribute_markers": [],
+  "changed_file": {
+    "path": "packages/spine/tests/test_reassess_identity_visible.py",
+    "before_sha256": "0b5bfcc4d3bf81c8fb303087d1c62953baa472bf654be85d003765e0691b8a61",
+    "after_sha256": "64378a2744bd9a93936f323832d42967b8fa6be6cd4d41d35783ca29f8f15fbb",
+    "bytes": 3242
+  },
+  "unchanged_guard": {
+    "path": "packages/spine/tests/test_suite_integrity.py",
+    "blob": "43dc5e83fc83b4756b791d2f17e8e008557c3aab",
+    "sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01"
+  },
+  "original_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/all-five.json",
+      "bytes": 347,
+      "sha256": "10b643cefb1ca600661ee30b6ce24e646bf96317695ef4d894de1d4e78c43bf8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/all-five.stdout",
+      "bytes": 770,
+      "sha256": "f0f52e2a3565290fcb50475722bf332598b9d2dc8e81774660c7a6d08f6bae9b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit-message.txt",
+      "bytes": 599,
+      "sha256": "6e51aa989fb0b35d92bf8f546e0e09bddadabf98ff7d50c3e718c1a0e7b80c67"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit.json",
+      "bytes": 448,
+      "sha256": "767e932eed20730668d2f7e4505e9110d441af96036bab43a26747f1d6515230"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit.stdout",
+      "bytes": 155,
+      "sha256": "03c1c50aaa289d4c67a90f94d3bcbf374fabbe0e0807773f3619152e73840f8f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/diff.json",
+      "bytes": 317,
+      "sha256": "31f0cd5e3bd10fa0fc5f098d0dfd1dc6df5379b943613b1306dd490faf5a98f9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/green.json",
+      "bytes": 464,
+      "sha256": "3b690e5b25882da0e384c99ba859749dc8a47233f0d9f932ad126e5136c0c820"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/green.stderr",
+      "bytes": 4078,
+      "sha256": "cf476f7edb15bd9a2545bfb6cf61c90160ba3958b451b42729bf8d9f00f47e6a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/green.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/map.json",
+      "bytes": 227,
+      "sha256": "1a2055a7a875d09c74c1558258987a2d6f748c55c393191b6af4a7d881d1b094"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/red.json",
+      "bytes": 273,
+      "sha256": "83a26717c39c7bfe36789daed0b41d63122d1131ee6f7e65a33c9fa09d141cde"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/red.stderr",
+      "bytes": 2099,
+      "sha256": "866e9fa4aa2867edda88cb1f97019b261b8a957971daf076620c1c4ef4249de7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/red.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/result.json",
+      "bytes": 2341,
+      "sha256": "bc5f4803c6b2d7072a82e73ea811024c2787e661018b9b82f97df265a5ef355f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/correct-visible-fixture-name.py",
+      "bytes": 3851,
+      "sha256": "cff73af848d44999d6b493ae87db408ba352558c9d24e4a50d0cf792f84a7176"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/reassess-visible-fixture-DOOR-4645.md",
+      "bytes": 2474,
+      "sha256": "3fdb9c3e9d74ce697a76554e0085de4599be4d922fff035907f26235d5ab4363"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r12-closure.json",
+      "bytes": 120247,
+      "sha256": "600b9e2a018987dc7555aaa5fb1155044737b7181da962ea2d8b1c87b673cdb5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r12-invocation-result.json",
+      "bytes": 343,
+      "sha256": "b0a847007bf187306e093558e8e0f4b8cfb07db4e70d1ab939265c6e4a86755b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r12-invocation.json",
+      "bytes": 418,
+      "sha256": "952c9ec326191498da0b71c3ef4861e688b9c864eb482f8594d64e20a44b792b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r12-oracle.log",
+      "bytes": 3532,
+      "sha256": "d1d2b3b14c92f773905069ba43552038e512c2e59121f0de06300242aab758da"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r12-red-parent-closure-audit.json",
+      "bytes": 490,
+      "sha256": "a25ceabfb50827f7d05590700d0df0b26a653e932598b3e6d3d064436036b05c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r12-resources.jsonl",
+      "bytes": 36593,
+      "sha256": "0eadd817a7cd3d82247ff394bb412dce5ae82033135960247ad877868ef140d5"
+    }
+  ],
+  "final_state": {
+    "at": "2026-09-28T16:13:52.681133+00:00",
+    "head": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+    "tree": "a9f2f41a022f32e90dd8f3da91fdd419df127b35",
+    "branch": "codex/reassess-visible-fixture-root",
+    "status": ""
+  }
+}
