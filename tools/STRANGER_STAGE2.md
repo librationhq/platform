@@ -107,3 +107,34 @@ unchanged. Ordinary nonbuilder review, separate bypass, instrument register/reve
 combined gate, concrete backend qualification and a separately authorized real
 ceremony remain owed. This unit is not M5 completion, capability admission or
 readiness for real use.
+
+## Correction — 2026-09-28, PR56
+
+The original b020 model was independently refused. Preserve the preceding text
+as its historical description; these qualifications correct its exact-type,
+symlink and transform scope. No real-completion bypass was found or repaired.
+
+Finite stage indices and values inside their exact declared plans, the Stage1
+false/unmeasured boundary, canonical row positions and original-reference byte
+counts now use type-sensitive JSON equality. Boolean, integer and floating-point
+values are distinct even where Python value equality would treat them as equal.
+The existing strict acknowledgement, exit, resource and summary checks remain.
+
+The expressly supplied `payload_root` anchor must not itself be a symlink.
+Existing raw/derivative subroot, descendant-symlink and traversal checks remain.
+This checks the declared anchor and paths beneath it, not every machine ancestor
+(such as the platform's temporary-directory alias), and is not race-safe
+filesystem containment. Nothing here authorizes an archive or a broader read.
+
+For operational derivatives, `redact-paths-v1` is only a transform declaration.
+The verifier binds the declared original and derivative bytes, but does not
+compute or verify that transformation. Even unrelated replacement bytes can
+satisfy bookkeeping when their declared identities agree. The result explicitly
+sets `operational_redactions_verified=false` and, when copy bookkeeping validates,
+lists each declared operational redaction in `unverified_operational_transforms`
+by logical path and transform. An empty list after a copy refusal is not evidence
+that no transforms were supplied or that they were verified; the false flag and
+copy refusals govern. Identity transformations and public export/CA/proof byte
+equality remain checked. A label proves no privacy review, path removal, secret
+detection, authorized copying or original Stage1 revalidation. No redaction engine
+or new production backend is introduced; all real-completion flags remain false.
