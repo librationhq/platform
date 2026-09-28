@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react'
+import { fireEvent, render, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LateDisposition } from './LateDisposition'
@@ -78,5 +78,37 @@ describe('late disposition facts', () => {
     const { container } = render(<RouterProvider router={router} />)
     await waitFor(() => expect(container.querySelector('[aria-label="Late disposition facts"]')).toBeTruthy())
     expect(fetcher.mock.calls.some(([url]) => String(url) === `/api/console/cards/${CARD}/late-disposition`)).toBe(true)
+  })
+})
+
+
+describe('late disposition across ordinary console sign-in', () => {
+  it('reads the selected card after sign-in without reloading the page', async () => {
+    let signedIn = false
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/login')) {
+        signedIn = true
+        return Promise.resolve(response({}))
+      }
+      if (url.endsWith('/session/whoami')) return Promise.resolve(signedIn
+        ? response({ operator_id: 'fictional-operator', tenant_id: 'fictional-campus',
+          handle: 'dean-rivera', display_name: 'Dean Rivera', seat: 'Dean Rivera' })
+        : response({}, 401))
+      if (url.endsWith('/late-disposition')) return Promise.resolve(signedIn
+        ? response(facts()) : response({}, 401))
+      return Promise.resolve(response({}, 401))
+    })
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD}`] }) })
+    const view = render(<RouterProvider router={router} />)
+    await waitFor(() => expect(view.getByRole('button', { name: 'Sign in' })).toBeTruthy())
+    const readsBefore = fetcher.mock.calls.filter(([url]) => String(url).endsWith('/late-disposition')).length
+    fireEvent.change(view.getByLabelText('Operator handle'), { target: { value: 'dean-rivera' } })
+    fireEvent.change(view.getByLabelText('Password'), { target: { value: 'meridian-sandbox' } })
+    fireEvent.click(view.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(view.getByText('Dean Rivera')).toBeTruthy())
+    await waitFor(() => expect(view.getByText('Late completion is not available.')).toBeTruthy())
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/late-disposition')).length).toBeGreaterThan(readsBefore)
   })
 })
