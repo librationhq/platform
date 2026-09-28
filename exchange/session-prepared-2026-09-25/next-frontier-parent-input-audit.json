@@ -1,0 +1,9 @@
+{
+  "at": "2026-09-28T18:47:12.820839+00:00",
+  "report_sha256": "d41697bcbaed68b9956593de73956cdeb241f80587656d155b5e6ca96782fb5f",
+  "artifacts_verified": 4,
+  "receipt_entries_verified": 56,
+  "source_receipts_verified": 55,
+  "report_original_prefix_verified": true,
+  "qualification": "Hashes bind bytes. Root read whole report; this audit does not assert whole reading of every input."
+}

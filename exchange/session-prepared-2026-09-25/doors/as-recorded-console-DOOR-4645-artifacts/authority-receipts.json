@@ -1,0 +1,29 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "git_path": "exchange/RULINGS_2026-09-25.md",
+    "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+    "blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+    "bytes": 11326,
+    "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+    "read_scope": [
+      [
+        1,
+        42
+      ]
+    ],
+    "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-25.md.txt",
+    "excerpt_sha256": "5feb3a4264868402e5c37bba7d64065cf4e0ee947963010811fbd6761f3c99eb"
+  },
+  {
+    "git_path": "exchange/wording-enactment-2026-09-14/authority-addendum.md",
+    "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+    "blob": "e7d80019ba8f26ea08a33538747af407560a64f3",
+    "bytes": 4032,
+    "sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4",
+    "read_scope": "whole",
+    "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__authority-addendum.md.txt",
+    "excerpt_sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4"
+  }
+]

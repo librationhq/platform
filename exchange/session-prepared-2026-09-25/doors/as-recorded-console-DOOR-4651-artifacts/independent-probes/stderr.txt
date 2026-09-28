@@ -1,0 +1,134 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a non-Error rejected request renders the exact quiet fixed fallback
+TestingLibraryElementError: Unable to find an element with the text: /no ledger.*the read failed/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"ledger-cutoff"[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mfor[39m=[32m"_r_3_"[39m
+          [36m>[39m
+            [0mRecorded on or before[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33maria-describedby[39m=[32m"_r_3_-help"[39m
+            [33mautocomplete[39m=[32m"off"[39m
+            [33mid[39m=[32m"_r_3_"[39m
+            [33mspellcheck[39m=[32m"false"[39m
+            [33mtype[39m=[32m"text"[39m
+            [33mvalue[39m=[32m"2026-01-02T03:04:05.654321-03:30"[39m
+          [36m/>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"who"[39m
+            [33mid[39m=[32m"_r_3_-help"[39m
+          [36m>[39m
+            [0mUse a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.[0m
+          [36m</p>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-cutoff-controls"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"submit"[39m
+            [36m>[39m
+              [0mApply cutoff[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReturn to current ledger[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no ledger[0m
+          [36m</b>[39m
+          [0m — the read failed[0m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"ledger-cutoff"[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mfor[39m=[32m"_r_3_"[39m
+          [36m>[39m
+            [0mRecorded on or before[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33maria-describedby[39m=[32m"_r_3_-help"[39m
+            [33mautocomplete[39m=[32m"off"[39m
+            [33mid[39m=[32m"_r_3_"[39m
+            [33mspellcheck[39m=[32m"false"[39m
+            [33mtype[39m=[32m"text"[39m
+            [33mvalue[39m=[32m"2026-01-02T03:04:05.654321-03:30"[39m
+          [36m/>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"who"[39m
+            [33mid[39m=[32m"_r_3_-help"[39m
+          [36m>[39m
+            [0mUse a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.[0m
+          [36m</p>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-cutoff-controls"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"submit"[39m
+            [36m>[39m
+              [0mApply cutoff[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReturn to current ledger[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no ledger[0m
+          [36m</b>[39m
+          [0m — the read failed[0m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../../../..~/Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../..~/Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/Independent4651.test.tsx:22:183
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

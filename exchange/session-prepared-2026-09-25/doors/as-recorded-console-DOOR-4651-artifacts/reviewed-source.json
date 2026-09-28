@@ -1,0 +1,90 @@
+[
+  {
+    "path": "web/src/console/Ledger.tsx",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "d89f8756360e2e368e89232b587d78fb32b37679",
+    "bytes": 22255,
+    "sha256": "d2b0e6e1dadd89ad251bf5082e1c906239935308033082be68c9d8482b720126",
+    "worktree_equal": true
+  },
+  {
+    "path": "web/src/console/Ledger.test.tsx",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "6c2d6320397559b4b61b8060e356e87c955d095f",
+    "bytes": 42122,
+    "sha256": "a1c654ff3fbf63417be9504e0cb48dad7748bf5b9c671b4e3355d6bd2532385c",
+    "worktree_equal": true
+  },
+  {
+    "path": "web/src/console/console-shell.css",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "f06a62e63929c644f4e49e13130487a3e96b894d",
+    "bytes": 35787,
+    "sha256": "d3c2ea606d940f111cf94563edaaddb404ea9da97a0303f82a32ea3bfdef5a45",
+    "worktree_equal": true
+  },
+  {
+    "path": "packages/spine/console/ledger.py",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+    "bytes": 16645,
+    "sha256": "8df0449cb0d51a752416affe7f0cb7f912fc631c8a8c7384f39b4cbd622e1992",
+    "worktree_equal": true
+  },
+  {
+    "path": "packages/spine/api/console_api.py",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+    "bytes": 191483,
+    "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+    "worktree_equal": true
+  },
+  {
+    "path": "packages/spine/tests/test_console_lexicon.py",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "5ce6fd6b4a8a235e5b7128376599af5c7fcf7d0e",
+    "bytes": 70414,
+    "sha256": "f549812d682447954b7784946aec746ab6507b78225553c5ee7de1ae1bfe7988",
+    "worktree_equal": true
+  },
+  {
+    "path": "packages/spine/tests/test_console_design.py",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "11496a4e8dd30e998cfe62810db0c5bd06bac405",
+    "bytes": 65208,
+    "sha256": "ef5d131f0f5c88cde6bbf213aae3fa77e1559e49b2a7b501c3bffe20ed90733c",
+    "worktree_equal": true
+  },
+  {
+    "path": "packages/spine/tests/test_console_panel_sentences.py",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "9a610b07778075bc1c43b791aa4e7cab77a12b66",
+    "bytes": 77986,
+    "sha256": "6c40193a1f4b7a555efd2c33371d1f3a33c3231b773115645e76172e563e8d0b",
+    "worktree_equal": true
+  },
+  {
+    "path": "packages/spine/tests/test_console_text_boundary.py",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "312bca959660097a4df13655a7840d994d93d586",
+    "bytes": 26933,
+    "sha256": "2c9435439eb01bacab8ddcb19f7755db774fc3c412961cf4c7d81fd309482820",
+    "worktree_equal": true
+  },
+  {
+    "path": "web/vitest.config.ts",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "c321e157a56e4690144c1f476d749727d7fb8c5d",
+    "bytes": 1758,
+    "sha256": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2",
+    "worktree_equal": true
+  },
+  {
+    "path": "web/package.json",
+    "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "blob": "38bc557f3eb00cafd19d6d7ba54c78178fdd5dda",
+    "bytes": 699,
+    "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+    "worktree_equal": true
+  }
+]

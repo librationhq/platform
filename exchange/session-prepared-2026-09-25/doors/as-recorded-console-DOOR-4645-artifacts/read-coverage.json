@@ -1,0 +1,26 @@
+{
+  "whole_source": [
+    "web/src/console/Ledger.tsx",
+    "packages/spine/console/ledger.py"
+  ],
+  "whole_changed_spans": [
+    "web/src/console/Ledger.test.tsx:646-893",
+    "web/src/console/console-shell.css:805-834"
+  ],
+  "source_excerpts": [
+    "packages/spine/api/console_api.py:895-959",
+    "web/src/console/ConsoleShell.tsx:50-80,938-943",
+    "packages/spine/tests/test_console_panel_sentences.py:160-190",
+    "packages/spine/tests/test_console_lexicon.py:963-1016"
+  ],
+  "whole_input_documents": [
+    "briefs/as-recorded-console-DOOR-4645.md",
+    "as-recorded-console-contract.md",
+    "makers/as-recorded-console-ROOT.md",
+    "doors/as-recorded-console-FRONTIER-4651.md"
+  ],
+  "authority": "Ruling100 and bounded routine wording addendum read directly from hash-bound excerpts, independently dispositioned; no reliance on a concurrent4651 verdict",
+  "evidence": "All93 root artifact entries byte/hash verified; root result/source bindings, static failure, test summary and red missing-control failure excerpts, browser harness/DOM/geometry/closure receipts read; two narrow images viewed directly. Original five-file predecessor evidence separately bound because it is not in the93-entry manifest. Hash coverage is not whole semantic rereading of every raw stream.",
+  "truncation": "Large batched source/evidence displays truncated; required API span, frontier final sections, red failure headers and result/summary tails were retrieved separately. No truncated output used as claim that a whole log was read.",
+  "actual_actions": "Read-only Git objects/metadata and stdlib file/hash/JSON checks, local image inspection and scratch report receipts only. No imports of project/draft, tests, build, browser control, server, dependencies, DB/network, resource lease or source/index/ref edits."
+}

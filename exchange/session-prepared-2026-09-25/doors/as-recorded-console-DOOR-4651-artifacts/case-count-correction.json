@@ -1,0 +1,75 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T18:32:38.319583+00:00",
+  "method": "Read-only count of existing exact-final stdout and preserved source; no test rerun.",
+  "log": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt",
+    "bytes": 7080,
+    "sha256": "81e7be7c10f603a14f4d59d2bf2149e67c7f075cd87526d0fc75d5b1d663946d"
+  },
+  "expanded_total": 42,
+  "expanded_PR77": 21,
+  "expanded_incumbent": 21,
+  "incumbent_plain_it_declarations": 19,
+  "incumbent_it_each_declarations": 1,
+  "incumbent_it_each_expanded_cases": 2,
+  "new_source_registration_expressions": 12,
+  "new_expanded_cases": 21,
+  "incumbent_pass_rows": [
+    " \u2713 src/console/Ledger.test.tsx > \u00a77.2 \u2014 loading materializes, it never spins > renders NOTHING while the read is in flight 11ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 the header states the chain's condition > shows entries AND breaks, in the seal register, when clean 13ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 the header states the chain's condition > names WHAT IT DID NOT CHECK, so \"verified\" is not a soft claim 5ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a72.3 \u2014 alarm-red is truth-of-breakage, and here it is true > renders a BREAK as breakage, and REFUSES the sealed mark 5ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 every entry is attributed, in the voice its kind earns > reads a human's act as `act of` and a machine's as `by` 5ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 every entry is attributed, in the voice its kind earns > carries the seal chip with the event id and its sealed time 3ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 every entry is attributed, in the voice its kind earns > renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono 4ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 every entry is attributed, in the voice its kind earns > renders a RATIFIED headline in his words, and drops the machine voice 5ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 every entry is attributed, in the voice its kind earns > renders HIS SENTENCE where he drew one, and drops the machine voice 4ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a77.3 \u2014 a refusal is quiet, and it carries its reason > shows the API\u2019s FLAT refusal without narrowing it 3ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a77.3 \u2014 a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 3ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 the export is the one act that is only asking > points at the export route and downloads a file 5ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 the export is the one act that is only asking > WITHHOLDS the link with a reason when nobody is signed in 3ms",
+    " \u2713 src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders no ledger on a bare /console 16ms",
+    " \u2713 src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders it when `?card=` names one 17ms",
+    " \u2713 src/console/Ledger.test.tsx > axe \u2014 the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken 119ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 the VOICE moves with the answer, in the cascade > an UNMAPPED headline really renders mono, not merely asks to 6ms",
+    " \u2713 src/console/Ledger.test.tsx > \u00a75.7 \u2014 the VOICE moves with the answer, in the cascade > a MAPPED headline really renders Switzer \u2014 the law's other half 4ms",
+    " \u2713 src/console/Ledger.test.tsx > the lexicon answers only what it holds > does not walk Object.prototype for a key the map never had 0ms",
+    " \u2713 src/console/Ledger.test.tsx > W-1 \u2014 a LIST detail is no sentence, never \"[object Object]\" > the ledger read: a LIST detail earns the existing fallback 2ms",
+    " \u2713 src/console/Ledger.test.tsx > W-1 \u2014 a LIST detail is no sentence, never \"[object Object]\" > the ledger read: a STRING detail is still the server's own words 2ms"
+  ],
+  "PR77_pass_rows": [
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps the exact offset and microseconds and displays the returned limits 29ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > shows a cutoff-empty selection without saying nothing was ever sealed 18ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps draft edits separate and clears old rows during an applied read 33ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request:  16ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 2026-08-12T20:13:03 13ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 2026-08-12 12ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > ignores a superseded cutoff success 20ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > ignores a superseded cutoff failure 21ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > returns to current mode and cannot be repopulated by the pending cutoff 19ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > resets scoped data on a card change and ignores its old response 14ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > resets scoped data on a seat change and ignores its old response 15ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: null 13ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: shape 13ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: foreign 12ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: limits 11ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 401 quiet without current fallback 16ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 404 quiet without current fallback 17ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 422 quiet without current fallback 16ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains the guarded detail fallback for cutoff reads 12ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > submits through the labelled form and recovers a network refusal by reset 15ms",
+    " \u2713 src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains a current tenant-tail break and complete limits in a cutoff view 42ms"
+  ],
+  "preserved_original_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4651.before-case-count-correction.md",
+    "bytes": 19142,
+    "sha256": "dd29c93aa059d5e7f8bcd7cec80ec3ea5c537b3164388f6a71482ecd38b4ac8c"
+  },
+  "preserved_original_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4651-manifest.before-case-count-correction.json",
+    "bytes": 72668,
+    "sha256": "0ec999094528768b1089b7799eb95533e3d173d3c588acf225efcc4abcdfd25b"
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "source": "run-reviewed-integration-r14.py",
+    "target": "run-reviewed-integration-r15.py",
+    "source_sha256": "0d18fcdc35d0a458d0572026e99dfa1b66a072ca9b7917bf4ed84968e8abdc18",
+    "target_sha256": "b8db42f85b65d251b57f1024c2a98ea25d885a7b4eebcb85eb2b22124afd1920",
+    "changes": "labels and exact source pin only"
+  },
+  {
+    "source": "invoke-r14-fulloracle.py",
+    "target": "invoke-r15-fulloracle.py",
+    "source_sha256": "48b2a43bd35d67fc17b405ee810072d3c873546d82b9dfa6fc7264f66ca090dc",
+    "target_sha256": "927e91037b2cc8cfc42fca96de6785f3131e0e74d6139957dc4c7fcc1266f593",
+    "changes": "labels and exact source pin only"
+  }
+]

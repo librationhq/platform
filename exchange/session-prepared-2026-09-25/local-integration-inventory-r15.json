@@ -1,0 +1,294 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "units": [
+    {
+      "unit": "worker_cleanup",
+      "source_tip": "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+      "picks": [
+        "95ee7a731b523ee256d4cee7a47c127062472c0d",
+        "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9"
+      ]
+    },
+    {
+      "unit": "fixture_init",
+      "source_tip": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+      "picks": [
+        "891cf74746cf925c23fcc365e54e821fc900d605",
+        "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4"
+      ]
+    },
+    {
+      "unit": "migration_host_docs",
+      "source_tip": "c94da15509e55c16388408bbdad90bb8a08a98c1",
+      "picks": [
+        "c94da15509e55c16388408bbdad90bb8a08a98c1"
+      ]
+    },
+    {
+      "unit": "sms_help",
+      "source_tip": "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+      "picks": [
+        "135bb251bb4976bee029180a64b95d7dd4baca6a",
+        "df88ac684f6e6de9f862e7069f24577d1b846d5d",
+        "4aca85397f849981dc145c7d04ffad0ab2aa355d",
+        "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c"
+      ]
+    },
+    {
+      "unit": "process_export",
+      "source_tip": "dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+      "picks": [
+        "357822db46466816869f3b781f76cf6499c13976",
+        "ef6fd900e23f647b45d5d182ed02e9327a1953e8",
+        "dbbe5a2910bf7052ad40ffe2287202649668c6ab"
+      ]
+    },
+    {
+      "unit": "outage_surface",
+      "source_tip": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "picks": [
+        "54c0e529aca14624fa087eabdb8c544d6af2a158",
+        "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+        "6fffab7bac34c1d6e6ca00048e830e6dafb66699"
+      ]
+    },
+    {
+      "unit": "walked_reach",
+      "source_tip": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+      "picks": [
+        "a71a9b057fc0af32d7ac14c769f3ce2946ac1b9d",
+        "1f6588a9081c8af8e7244c1e72310ac76ec9cd8d",
+        "c41670e7d45219886858db59d3aaa63e4eff506e",
+        "25dc69f71d4402d7a98899a92683f7039a46b3bd",
+        "3314aa485c715f59c51c2bad6fcc1b7603fbc521"
+      ]
+    },
+    {
+      "unit": "tripwire_anchor",
+      "source_tip": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "picks": [
+        "df20d00c81b126c867439400466d26052e532167",
+        "82dce495b6a2b238075d8cdc61611c46000b4da7"
+      ]
+    },
+    {
+      "unit": "readability_allowance",
+      "source_tip": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+      "picks": [
+        "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0"
+      ]
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source_tip": "ae19132e9342c684167a677b56b9b5387204d11e",
+      "picks": [
+        "761497f69795d9a19b325e7ff8e94d9be3cd2f7d",
+        "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+        "24c0c592dd1213c4fe80fca0f30cc7b06b9fca58",
+        "0fcf15946d151e1d9fb27ec49be94ed34f449801",
+        "ae19132e9342c684167a677b56b9b5387204d11e"
+      ]
+    },
+    {
+      "unit": "pending_preflight_word_docket",
+      "source_tip": "4345687966cc149979484ee284f62b080d3c0cf8",
+      "picks": [
+        "4345687966cc149979484ee284f62b080d3c0cf8"
+      ]
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source_tip": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+      "picks": [
+        "ff86d8ef326417b6d90afeda99033c83011e233d",
+        "965030d439d66f352778b9fb145b1ae902554072",
+        "53157fc204496045f2b63f63b1cb1102272c2570",
+        "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+        "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+        "1da5cfba9e62ea1f73e25e80fd98abe544a6671d",
+        "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+        "1296b7a713ce12330c27061ddc690c1bc7cdef22"
+      ]
+    },
+    {
+      "unit": "observed_console_session_reads",
+      "source_tip": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "standalone_reviewed_tip": "b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+      "identity_basis": "Complete byte and ordered-line equivalence independently verified; door4650 appended explicit same-delta qualification for4305-to10c on ae. No combined SAFE.",
+      "picks": [
+        "4305a4e6b5d089e9ecd2a979005f55972748259a",
+        "10c831b2fe4dadd0937f688d24eb10c58ea532d5"
+      ]
+    },
+    {
+      "unit": "direct_preflight_tenant_guard",
+      "source_tip": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+      "picks": [
+        "67b51cf5596c5657f6e7477e726bc81b3ab319ab"
+      ]
+    },
+    {
+      "unit": "accessibility_matrix",
+      "source_tip": "7eb613638f5528fc7c4924041c3501348a40de1d",
+      "picks": [
+        "7eb613638f5528fc7c4924041c3501348a40de1d"
+      ]
+    },
+    {
+      "unit": "server_document_language",
+      "source_tip": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+      "picks": [
+        "f72717b4c8a455beaee9dde87a918c98c0165fab"
+      ]
+    },
+    {
+      "unit": "writer_order_prerequisite",
+      "source_tip": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+      "picks": [
+        "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+        "4189f0503a713be01b0b48aacf3edc07e03606cc"
+      ]
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source_tip": "543f302c7a07b93ed4c2079790d105482acde332",
+      "picks": [
+        "3b7b6c8e2210473439d5beb84f2127016005b101",
+        "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+        "0f714acfc320f50d2660b77162d66d196e4d62cf",
+        "cc50e961636cac641338655e141c9eab8302ec02",
+        "543f302c7a07b93ed4c2079790d105482acde332"
+      ]
+    },
+    {
+      "unit": "stored_terminal_holds_and_truthful_refusal",
+      "source_tip": "95f6558528d88e343dffd000bc9443a0e58533f5",
+      "picks": [
+        "460d809779469c7c66215981dcb2f3e550d1185c",
+        "95f6558528d88e343dffd000bc9443a0e58533f5"
+      ]
+    },
+    {
+      "unit": "stored_hold_integration_compatibility",
+      "source_tip": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+      "picks": [
+        "0ae8471493caf1601b450aa4cb9a6fc67549a374"
+      ]
+    },
+    {
+      "unit": "stranger_explanation_verdict_cure",
+      "source_tip": "77475881def7f3594806c7e94623d0ab50b100c8",
+      "picks": [
+        "77475881def7f3594806c7e94623d0ab50b100c8"
+      ]
+    },
+    {
+      "unit": "bounded_as_recorded_ledger",
+      "source_tip": "7ef5c855734d926c152624986eb66adfa2ca677c",
+      "picks": [
+        "7ef5c855734d926c152624986eb66adfa2ca677c"
+      ]
+    },
+    {
+      "unit": "bounded_synthetic_ceremony_cure",
+      "base": "77475881def7f3594806c7e94623d0ab50b100c8",
+      "source_tip": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "picks": [
+        "73717c117ecbe4a390da078cc785788591c739c0",
+        "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+        "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d"
+      ]
+    },
+    {
+      "unit": "bounded_namespace_source_cure",
+      "base": "77475881def7f3594806c7e94623d0ab50b100c8",
+      "source_tip": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "picks": [
+        "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+        "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+        "452bc9c79443b44a71e70373ec014683884e6b08"
+      ]
+    },
+    {
+      "unit": "delivery_receipt_recovery",
+      "base": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "source_tip": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "picks": [
+        "91b29587481936fd17f5983b4c686d94d83c89c1",
+        "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+        "2e140b58cd1e5432bf1260c780740799262f2356"
+      ]
+    },
+    {
+      "unit": "audience-diagnostic-pr64-65",
+      "source_tip": "9c875128be99377346803c818cdd4c4a1a7d999d",
+      "picks": [
+        "bb61cd084e0a8604e7d5d4635c2ea268266377ed",
+        "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+        "a7c9fb0459c94dd180d309213f3d2ad7daab0820",
+        "9c875128be99377346803c818cdd4c4a1a7d999d"
+      ]
+    },
+    {
+      "unit": "approved-reassess-identity-pr66",
+      "source_tip": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "picks": [
+        "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+        "32a6a0c358982494b8316b4d558a8528207c2086",
+        "425afb52904cb20c3d80e78440d21ded4b5e44f3"
+      ]
+    },
+    {
+      "unit": "reassess-rides-order-pr67",
+      "source_tip": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "picks": [
+        "9c84bd681ccfb23c32489c0913941b653867a7ec",
+        "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01"
+      ]
+    },
+    {
+      "unit": "reassess-visible-identity-pr68",
+      "source_tip": "ee39139f7518002d002ef31a820c6a086024d850",
+      "picks": [
+        "d6538121f89d593065c8cbc95b343cb1233d706f",
+        "ee39139f7518002d002ef31a820c6a086024d850"
+      ]
+    },
+    {
+      "unit": "pure-visible-fixture-pr71",
+      "source_tip": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+      "picks": [
+        "88f9603a54e100d2bef1a866c34fa8f033d4a50b"
+      ]
+    },
+    {
+      "unit": "fictional-candidate-acquisition-pr70-73",
+      "source_tip": "6f07959428659a44374206df468f8486053957ea",
+      "picks": [
+        "6898cf51dc21362f82afb9bae5bce526d806d9e7",
+        "aff71b0af4f4a7579242fabd768ec08a255c26fa",
+        "747d4ba5dd28e7706e37ebc7aa15bd8ef3b0c958",
+        "6f07959428659a44374206df468f8486053957ea"
+      ]
+    },
+    {
+      "unit": "candidate-stage-consistency-pr74",
+      "source_tip": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "picks": [
+        "3bde7fb1a439e55ae717744b22694e3adbbc886e",
+        "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56"
+      ]
+    },
+    {
+      "unit": "bounded-as-recorded-console-pr77",
+      "source_tip": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "picks": [
+        "f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1",
+        "173274fc65f5319a55b01d853965445498bf4ca2"
+      ]
+    }
+  ],
+  "source_boundary": "Exact independently reviewed descendant selected; no product merge. Original RED, static failure and checker-query/count corrections retained.",
+  "preserved_integration_parent": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "verification_head": "173274fc65f5319a55b01d853965445498bf4ca2"
+}

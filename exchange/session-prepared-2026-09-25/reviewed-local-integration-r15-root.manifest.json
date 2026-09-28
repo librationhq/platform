@@ -1,0 +1,53 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-invocation.json",
+      "bytes": 418,
+      "sha256": "ce23aeb4c53c3f782b77548b183f4c14bc852fec4a3e7ee79c59c3b24d764a56"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-invocation-result.json",
+      "bytes": 343,
+      "sha256": "fe0d4771f0b7fd2d0d976945fed90b8a20199a581616c2b3c6850ca44fa897bb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-oracle.log",
+      "bytes": 2334,
+      "sha256": "b90e2b176297c7078dc833408ca804f48a9155cd252547bd1a796e8603c1e250"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-resources.jsonl",
+      "bytes": 36834,
+      "sha256": "832c46ef1018dc9760554262054aeb6a7cebc24ace4aea053157669222f369cc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-closure.json",
+      "bytes": 121091,
+      "sha256": "3d32c321c0d5a2a424dd369c84a8f87ac878fe8e6633d9240650a2c484fccdab"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-green-parent-closure-audit.json",
+      "bytes": 490,
+      "sha256": "c764ed30410fbde1bcf5b76b0be9dc4254985164190eef94f1310fac8e9d45ce"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audit-r15-green-oracle-closure.py",
+      "bytes": 1623,
+      "sha256": "31b95f5d220ec0ec20bb6cffb0ffe83b53485153fa9c04ae2347458ae1b98e9a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/reviewed-local-integration-r15-ROOT.md",
+      "bytes": 3081,
+      "sha256": "6b24c3001d48ad40ac091bf68ace169028d087d9cc89b80e1d67bdc8986ff282"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/preserve-r15-green.py",
+      "bytes": 6917,
+      "sha256": "1fbc9c78e86a82fc4d83b464f50dbf221899d543744cb4769623c2b5d8264d73"
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+/* Design tokens — DERIVED from the Libration Design System lineage (the
+ * demo repo's pulse-tokens.css is the reference; D-008: "faithful reuse;
+ * demo lineage"). This is a minimal seed CITING its source, not a copy —
+ * the full DS integration is its own later work, tracked in the ledger.
+ * AA contrast holds on every pair used here. */
+:root {
+  --lb-bg: #0f1115;
+  --lb-surface: #171a21;
+  --lb-text: #e8eaf0;
+  --lb-text-dim: #a8adba;
+  --lb-accent: #7aa2ff;
+  --lb-danger: #ff8f8f;
+  --lb-danger-bg: #2a1416;
+  --lb-ok: #8fd6a8;
+  --lb-hair: #2a2f3a;
+  --lb-radius: 10px;
+  --lb-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--lb-bg);
+  color: var(--lb-text);
+  font-family: var(--lb-font);
+  line-height: 1.55;
+}
+main { max-width: 40rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+a { color: var(--lb-accent); }
+label { display: block; font-weight: 600; margin: 1rem 0 0.25rem; }
+textarea, input {
+  width: 100%;
+  background: var(--lb-surface);
+  color: var(--lb-text);
+  border: 1px solid var(--lb-hair);
+  border-radius: var(--lb-radius);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+}
+textarea:focus-visible, input:focus-visible, button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--lb-accent);
+  outline-offset: 2px;
+}
+button {
+  margin-top: 1rem;
+  background: var(--lb-accent);
+  color: #0b0d12;
+  border: 0;
+  border-radius: var(--lb-radius);
+  padding: 0.7rem 1.2rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.safety-line {
+  background: var(--lb-danger-bg);
+  border: 1px solid var(--lb-danger);
+  border-radius: var(--lb-radius);
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+.safety-line strong { color: var(--lb-danger); }
+.banner {
+  border: 1px solid var(--lb-hair);
+  border-radius: var(--lb-radius);
+  padding: 0.75rem 1rem;
+  margin-top: 1rem;
+  background: var(--lb-surface);
+}
+.banner--pending { border-color: var(--lb-danger); }
+.banner--ok { border-color: var(--lb-ok); }
+.deflection h1 { color: var(--lb-danger); }
+.dim { color: var(--lb-text-dim); font-size: 0.9rem; }
+
+/* Member intake only: the root strip and locked console keep their layout. */
+.intake-emergency-guidance {
+  background: var(--lb-danger-bg);
+  border: 2px solid var(--lb-danger);
+  border-radius: var(--lb-radius);
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+}
+.intake-emergency-guidance h2 { margin: 0 0 0.75rem; }
+.intake-emergency-guidance .safety-line { border: 0; padding: 0; margin: 0; }

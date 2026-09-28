@@ -1,0 +1,16 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650.md",
+      "bytes": 17529,
+      "sha256": "5b7b523ad685def23e92552c3b859fa3cec09962b41ab49063f439ce76d8cfd7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/inputs.json",
+      "bytes": 13152,
+      "sha256": "d4cedd5f3a898110d3088056822dd6a1761b2e97ad2de9a376db1b9409e69f1b"
+    }
+  ]
+}

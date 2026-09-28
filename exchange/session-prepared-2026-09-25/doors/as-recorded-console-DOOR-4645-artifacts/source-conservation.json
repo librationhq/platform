@@ -1,0 +1,92 @@
+*Landed copy: 4 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "witness": "f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1",
+  "head": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+  "history": "173274fc65f5319a55b01d853965445498bf4ca2 f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1 Codex <[an address-shaped token the person-data guard refuses, redacted]> | Codex <[an address-shaped token the person-data guard refuses, redacted]>\nf50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1 fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56 Codex <[an address-shaped token the person-data guard refuses, redacted]> | Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+  "numstat": "250\t0\tweb/src/console/Ledger.test.tsx\n178\t33\tweb/src/console/Ledger.tsx\n29\t0\tweb/src/console/console-shell.css\n",
+  "old_test_bytes": 29327,
+  "old_test_exact_prefix": true,
+  "whole_appended_tests_unchanged_during_product": true,
+  "sources": [
+    {
+      "path": "web/src/console/Ledger.test.tsx",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "6c2d6320397559b4b61b8060e356e87c955d095f",
+      "bytes": 42122,
+      "sha256": "a1c654ff3fbf63417be9504e0cb48dad7748bf5b9c671b4e3355d6bd2532385c",
+      "base_identical": false
+    },
+    {
+      "path": "web/src/console/Ledger.tsx",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "d89f8756360e2e368e89232b587d78fb32b37679",
+      "bytes": 22255,
+      "sha256": "d2b0e6e1dadd89ad251bf5082e1c906239935308033082be68c9d8482b720126",
+      "base_identical": false
+    },
+    {
+      "path": "web/src/console/console-shell.css",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "f06a62e63929c644f4e49e13130487a3e96b894d",
+      "bytes": 35787,
+      "sha256": "d3c2ea606d940f111cf94563edaaddb404ea9da97a0303f82a32ea3bfdef5a45",
+      "base_identical": false
+    },
+    {
+      "path": "packages/spine/console/ledger.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+      "bytes": 16645,
+      "sha256": "8df0449cb0d51a752416affe7f0cb7f912fc631c8a8c7384f39b4cbd622e1992",
+      "base_identical": true
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "base_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_console_panel_sentences.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "9a610b07778075bc1c43b791aa4e7cab77a12b66",
+      "bytes": 77986,
+      "sha256": "6c40193a1f4b7a555efd2c33371d1f3a33c3231b773115645e76172e563e8d0b",
+      "base_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_console_lexicon.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "5ce6fd6b4a8a235e5b7128376599af5c7fcf7d0e",
+      "bytes": 70414,
+      "sha256": "f549812d682447954b7784946aec746ab6507b78225553c5ee7de1ae1bfe7988",
+      "base_identical": true
+    },
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "f251a70e469b3bfcf0a63c1d9daec784fdf2615f",
+      "bytes": 47919,
+      "sha256": "b75f2ca3972c514a9265f082011d8e38c6b19571526fc44b3c008df2484aa03a",
+      "base_identical": true
+    },
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "5e6e8694b159aeab53a6cba03e29d9f969bf0c35",
+      "bytes": 86236,
+      "sha256": "0d7c04957ef6568a98a164380f603f6b90b8f9721cf03fbcb8b2dce801d4c772",
+      "base_identical": true
+    }
+  ],
+  "backend_identical_to_PR52": {
+    "packages/spine/console/ledger.py": true,
+    "packages/spine/api/console_api.py": true
+  },
+  "instrument_catalog_absent": true
+}

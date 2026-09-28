@@ -1,0 +1,26 @@
+{
+  "head": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+  "shortstat": "138 files changed, 9439 insertions(+)",
+  "files": 138,
+  "clean": true,
+  "at": "2026-09-28 23:55:31 IST",
+  "preserved_raw_whitespace_paths": [
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff",
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stderr.txt",
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt",
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stdout.txt",
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stdout.txt"
+  ],
+  "usage": {
+    "timestamp": "2026-09-28T18:24:05.318Z",
+    "usage": {
+      "input_tokens": 310149173,
+      "cached_input_tokens": 303107584,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1523420,
+      "reasoning_output_tokens": 506384,
+      "total_tokens": 311672593
+    },
+    "scope": "Cumulative root only; cached and reasoning are subsets. No child sum or dollars."
+  }
+}

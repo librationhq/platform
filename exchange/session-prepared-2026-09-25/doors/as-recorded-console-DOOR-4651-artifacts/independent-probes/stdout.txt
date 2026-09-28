@@ -1,0 +1,151 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+ RUN  v4.1.10 /private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4651-artifacts/final-web
+
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > preserves trimmed negative-offset microseconds and sequence order rather than sorting clocks 45ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > reapplying the identical cutoff is a fresh read while old rows disappear 74ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > calendar-invalid syntax stays a server validation question with no current fallback 11ms
+ × src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a non-Error rejected request renders the exact quiet fixed fallback 1017ms
+   → Unable to find an element with the text: /no ledger.*the read failed/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"ledger-cutoff"[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mfor[39m=[32m"_r_3_"[39m
+          [36m>[39m
+            [0mRecorded on or before[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33maria-describedby[39m=[32m"_r_3_-help"[39m
+            [33mautocomplete[39m=[32m"off"[39m
+            [33mid[39m=[32m"_r_3_"[39m
+            [33mspellcheck[39m=[32m"false"[39m
+            [33mtype[39m=[32m"text"[39m
+            [33mvalue[39m=[32m"2026-01-02T03:04:05.654321-03:30"[39m
+          [36m/>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"who"[39m
+            [33mid[39m=[32m"_r_3_-help"[39m
+          [36m>[39m
+            [0mUse a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.[0m
+          [36m</p>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-cutoff-controls"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"submit"[39m
+            [36m>[39m
+              [0mApply cutoff[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReturn to current ledger[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no ledger[0m
+          [36m</b>[39m
+          [0m — the read failed[0m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"ledger-cutoff"[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mfor[39m=[32m"_r_3_"[39m
+          [36m>[39m
+            [0mRecorded on or before[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33maria-describedby[39m=[32m"_r_3_-help"[39m
+            [33mautocomplete[39m=[32m"off"[39m
+            [33mid[39m=[32m"_r_3_"[39m
+            [33mspellcheck[39m=[32m"false"[39m
+            [33mtype[39m=[32m"text"[39m
+            [33mvalue[39m=[32m"2026-01-02T03:04:05.654321-03:30"[39m
+          [36m/>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"who"[39m
+            [33mid[39m=[32m"_r_3_-help"[39m
+          [36m>[39m
+            [0mUse a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.[0m
+          [36m</p>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-cutoff-controls"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"submit"[39m
+            [36m>[39m
+              [0mApply cutoff[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"quiet"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReturn to current ledger[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no ledger[0m
+          [36m</b>[39m
+          [0m — the read failed[0m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing basis truth field refuses 15ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing selection truth field refuses 10ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing chain_scope truth field refuses 12ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing not_established truth field refuses 11ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing recorded_before truth field refuses 11ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing observed_at truth field refuses 10ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing chain_at_read truth field refuses 12ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain checked refuses 8ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain unchecked refuses 8ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain at refuses 6ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain breaks refuses 6ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > non-null seat replacement clears synchronously and ignores an old cutoff failure 9ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > a stale cutoff error after reset cannot remove a recovered current record 13ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > cutoff breakage omits the nonexistent export below; current breakage restores it 17ms
+ ✓ src/console/Independent4651.test.tsx > 4651 independent finite frontend boundaries > unparseable JSON success is a quiet no-record refusal 8ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  23:55:43
+   Duration  1.88s (transform 38ms, setup 0ms, import 95ms, tests 1.30s, environment 347ms)
+

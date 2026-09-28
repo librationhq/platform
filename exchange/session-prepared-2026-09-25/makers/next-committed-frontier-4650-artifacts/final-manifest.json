@@ -1,0 +1,30 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "original_report_prefix": {
+    "bytes": 17529,
+    "sha256": "5b7b523ad685def23e92552c3b859fa3cec09962b41ab49063f439ce76d8cfd7"
+  },
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650.md",
+      "bytes": 22263,
+      "sha256": "d41697bcbaed68b9956593de73956cdeb241f80587656d155b5e6ca96782fb5f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/inputs.json",
+      "bytes": 13152,
+      "sha256": "d4cedd5f3a898110d3088056822dd6a1761b2e97ad2de9a376db1b9409e69f1b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/manifest.json",
+      "bytes": 577,
+      "sha256": "871c491215ea77c39da387257ce986e44a05e5fcf7dcf705b7a7d96c50f3c6cb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/cross-channel-inputs.json",
+      "bytes": 10778,
+      "sha256": "ae992bfc20d176d33f1fb12a0d8641ca58db3f61b30a1b557e3865cd3413f529"
+    }
+  ]
+}

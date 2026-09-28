@@ -1,0 +1,208 @@
+*Landed copy: 25 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_utc": "2026-09-28T18:40:15.287198+00:00",
+  "entries": [
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "web/src/ReportPage.tsx",
+      "bytes": 8878,
+      "sha256": "4e7012b1d368474ae382bfda8479bac7535230438bf59b5a4e1a1e7436e78c51",
+      "read_scope": "1\u2013109 plus previously read174\u2013232; complete result/ID acquisition and callback"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "bytes": 46691,
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "read_scope": "300\u2013323;392\u2013432;588\u2013604; full route-literal search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "bytes": 50222,
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "read_scope": "bounded SMS/web/link/continuation/report-ID search; prior exact approval reads"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "bytes": 32110,
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "read_scope": "305\u2013340 plus prior whole contract header; bounded cross-channel search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "bytes": 33006,
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "read_scope": "bounded SMS/web/link/continuation/report-ID search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "bytes": 20337,
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "read_scope": "bounded SMS/web/link/continuation/report-ID search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_living_loop.py",
+      "bytes": 160940,
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "read_scope": "bounded route and notice-link search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_api.py",
+      "bytes": 34340,
+      "sha256": "a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e",
+      "read_scope": "154\u2013191 plus full deflection-route-literal search and prior controls"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/api/app.py",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "read_scope": "228\u2013278;510\u2013555; prior actual inbound producer/response reads"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "ARCHITECTURE.md",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "read_scope": "77\u2013125;203\u2013236;250\u2013295;792\u2013860; bounded cross-channel search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "GROUNDWORK.md",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "read_scope": "bounded cross-channel search; prior scope reads"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/SEATED_SENTENCES_2026-09-24.md",
+      "bytes": 5527,
+      "sha256": "e7114ed84f84c35d8f33fad0d0b736403c0cc203571065b6adf6d613d668366a",
+      "read_scope": "bounded cross-channel search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/TESTING_DOCTRINE.md",
+      "bytes": 29314,
+      "sha256": "2ee98b56bce0b92f216e1e2b9abdb804248a8c5e841902b51172e5140bbff645",
+      "read_scope": "bounded cross-channel search"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "evidence/maps/journeys-2026-09-24.md",
+      "bytes": 82664,
+      "sha256": "e56e9751200e9b5a3213407d63a64f8f145b810609401ea8545fc1a5eb13e63d",
+      "read_scope": "28\u201333,91\u2013115 and bounded emergency/handoff search; historical evidence only"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-02.md",
+      "bytes": 7758,
+      "sha256": "415fc5f903f9340ac9b5c0bca904fad464cd48718c9eb943b49ba08b85f27ca7",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-03.md",
+      "bytes": 13686,
+      "sha256": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-05.md",
+      "bytes": 6175,
+      "sha256": "746fd5d4c6526bc39cdd1f0e073f19f3b87eca995d3e078dfcd0898baab7d0fa",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-08.md",
+      "bytes": 40577,
+      "sha256": "2af15abbbb987dc16351b406350e8e550052621cea8d30662a4f391b015855bd",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-12.md",
+      "bytes": 20139,
+      "sha256": "c9da669d366df893f085dd46859236c0cbd853600e8594542ba6fb84a8f01c46",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-13.md",
+      "bytes": 6393,
+      "sha256": "b10c87a37cd376fea4d7f719076e459814cce77366e464928dffc4a068b82b02",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-15.md",
+      "bytes": 17489,
+      "sha256": "b428a90075c3e137bbd26f067a2db77c79c9d50e45710e244942f576d3ec00b2",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-23.md",
+      "bytes": 13301,
+      "sha256": "bf0b405f4a2d5419484c7f2fde244abebfb9910865ff0db7c2f33989fbf6676c",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-26.md",
+      "bytes": 7973,
+      "sha256": "45c630dbf0445db525c243a27f001bc8276f25bc6de027a951dea19c2ed7b61a",
+      "read_scope": "bounded cross-channel/continuation/deflection phrase search; not whole-file review"
+    }
+  ],
+  "qualification": "Targeted contract compatibility inquiry, not a fourth capability row or whole-corpus review."
+}

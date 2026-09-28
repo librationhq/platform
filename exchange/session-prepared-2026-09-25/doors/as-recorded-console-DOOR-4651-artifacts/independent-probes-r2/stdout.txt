@@ -1,0 +1,30 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+ RUN  v4.1.10 /private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4651-artifacts/final-web
+
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > preserves trimmed negative-offset microseconds and sequence order rather than sorting clocks 46ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > reapplying the identical cutoff is a fresh read while old rows disappear 75ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > calendar-invalid syntax stays a server validation question with no current fallback 11ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a non-Error rejected request renders the exact quiet fixed fallback 9ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing basis truth field refuses 10ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing selection truth field refuses 8ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing chain_scope truth field refuses 9ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing not_established truth field refuses 8ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing recorded_before truth field refuses 9ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing observed_at truth field refuses 8ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing chain_at_read truth field refuses 8ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain checked refuses 10ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain unchecked refuses 8ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain at refuses 8ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a missing current-chain breaks refuses 7ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > non-null seat replacement clears synchronously and ignores an old cutoff failure 9ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > a stale cutoff error after reset cannot remove a recovered current record 12ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > cutoff breakage omits the nonexistent export below; current breakage restores it 17ms
+ ✓ src/console/Independent4651r2.test.tsx > 4651 independent finite frontend boundaries > unparseable JSON success is a quiet no-record refusal 7ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  23:56:48
+   Duration  1.05s (transform 42ms, setup 0ms, import 123ms, tests 280ms, environment 509ms)
+

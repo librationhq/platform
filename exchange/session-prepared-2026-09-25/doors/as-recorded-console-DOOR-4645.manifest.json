@@ -1,0 +1,674 @@
+*Landed copy: 114 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "review": "PR77 second independent feature/copy truth door4645",
+  "verdict": "SAFE for exact bounded final source and builder-authored ordinary engineering copy; source/evidence-only, no runtime or admission",
+  "head": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/as-recorded-console-contract.md",
+      "bytes": 8047,
+      "sha256": "c09ff300858a890dbb86efe533215e4fb8e1a50668d14cae39b4b0a9a7651b3a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/as-recorded-console-root.manifest.json",
+      "bytes": 26360,
+      "sha256": "f69f96f226d665685f73d5c16f6003a93395f15b52624015ff5c5570ef380c88"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/as-recorded-console-DOOR-4645.md",
+      "bytes": 4445,
+      "sha256": "a090eb60e724754a0417e0621aee29c110c9f9ee6e1672ea2ace80a32c0345bb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/commit-ledger-cutoff-product.py",
+      "bytes": 12976,
+      "sha256": "ddc03bf555e7d2d56439f3a0dfc821fe0030f8b45cace491ed72cdb9babde2c6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/correct-ledger-identity-expression.py",
+      "bytes": 2685,
+      "sha256": "786e46986c57f89c4cbfeb18cd62cfcf206b516d27cfa151e59952ed35c70ed9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645-artifacts/authority-final-binding.json",
+      "bytes": 1353,
+      "sha256": "6ab5018eef002e7963e023100c3cb5d7f15ef20ced11f204fa2a97141921747d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645-artifacts/authority-receipts.json",
+      "bytes": 1293,
+      "sha256": "c914366ac1e4a46e5f969248b3a2cf7135eeffd622a76fbf8443166d59d0873a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645-artifacts/evidence-assessment.json",
+      "bytes": 6206,
+      "sha256": "03885e24dc5c1ce55cdec75bd90a0de9188902dd2f022a8058f266edd6779c6f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645-artifacts/read-coverage.json",
+      "bytes": 1818,
+      "sha256": "62b7bd71bd6f5e9b8c88eb460dcd0533ddf09f224f873b3b5dded2d36809a353"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645-artifacts/root-manifest-verification.json",
+      "bytes": 27829,
+      "sha256": "db9d568dbaf0c717023bdc50d1ca5c998f8ea376825cf6ed8078010a3272700a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645-artifacts/source-conservation.json",
+      "bytes": 3819,
+      "sha256": "5a299daf880ad4ac25a494d486fd53b862bf4982cf3e82ef9b5960db4baefec6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-DOOR-4645.md",
+      "bytes": 18006,
+      "sha256": "6fd2de589f4eeffa71614575296e0aab18ac3530d56f33b6da6d47f51fe45045"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-25.md.txt",
+      "bytes": 6090,
+      "sha256": "5feb3a4264868402e5c37bba7d64065cf4e0ee947963010811fbd6761f3c99eb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__authority-addendum.md.txt",
+      "bytes": 4032,
+      "sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/source-receipts.json",
+      "bytes": 14889,
+      "sha256": "47c4f072619f6d33b50675ac3eee7dd89ee13ed4e11020159b8bc9e6a8d4770e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-manifest.json",
+      "bytes": 8002,
+      "sha256": "9b145ae29199fbbe0c52d8f979e57b1e8f6bf5d05624d978a5185cc8e0552e52"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651.md",
+      "bytes": 17875,
+      "sha256": "42fe47d86fb6293a14d608ad5dc51b651c59cfd739d02be2b5df2fca184dcb57"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/implement-ledger-cutoff.py",
+      "bytes": 13609,
+      "sha256": "a58c70219f4b5a38a5f71725d3da6346289eb636da9bf359ff6abfb89aeeb7ab"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/STOP",
+      "bytes": 23,
+      "sha256": "70c6d62c33ac27c669e862ac4d10d42ddb38547f0b52e961eaffbe8b5da2ca84"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/browser-final.json",
+      "bytes": 1412,
+      "sha256": "bb829a0afee1dbd50eb63748cfa6de38ccc5cb8abe141c6ef0ee48829db69b3f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/browser-tab-closed.json",
+      "bytes": 78,
+      "sha256": "db6b33f3e04a6110ba04ef05e733ab55d985d033748b5c747c282f241e237e2a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/browser-warnings-errors.json",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/desktop-cutoff.png",
+      "bytes": 43223,
+      "sha256": "781c82a68448bed765c30cf69c9ecc69d578d7288d7e4b98068fe3647709539a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/empty-cutoff-dom.txt",
+      "bytes": 1453,
+      "sha256": "37270ff9e19f1567fc0541e4ea50fe89d7512506733a5d41ce466528b1acb0a5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/final-cutoff-dom.txt",
+      "bytes": 1661,
+      "sha256": "222a07f154135965e305f5ba845327bb0e92ad917488e939e888a0d47d6bc188"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/index.html",
+      "bytes": 275,
+      "sha256": "afd5b3845321987b42a29f4d69b81f76237c97fbd5f118afdd15cef8faa21166"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/main.tsx",
+      "bytes": 2921,
+      "sha256": "68a801c33732135a45678d6e6a867ae4ecec86b82d860ba2d01b57ce3d355108"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/naive-refusal-dom.txt",
+      "bytes": 1697,
+      "sha256": "91f5b1e4c311cc9fdc9c3181ae545d405a60a8ba4de37e0f9516b7109949e4ed"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/narrow-cutoff-focus.png",
+      "bytes": 42418,
+      "sha256": "fb706133bf060ffe10f54963cfd92033c7e00d7d98e10ff6884dd3a51258deee"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/narrow-cutoff-limits.png",
+      "bytes": 43742,
+      "sha256": "3511e734ec21dd262979e12e357c275ec8c0fcca0ff3ab3d9ed04fd32315af1e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/narrow-geometry.json",
+      "bytes": 699,
+      "sha256": "56ce911460e6e135f4023d938ab9c88a35f45a89a8b1e7472ef7ee17eefe8647"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/port-followup.json",
+      "bytes": 205,
+      "sha256": "93305e1674e0cfad1960b5703971b78087d767fc54efa76ab75fe91719f6f175"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/reset-dom.txt",
+      "bytes": 1593,
+      "sha256": "ed98712da2231576cc32cd1d5f43c2d6311e8a9ac5a61f4d006b9f880538edc3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/server-invocation.json",
+      "bytes": 463,
+      "sha256": "1a22a286c673647b42d75d9169254f865d8cc1aad77cdcc01bfb07ff2348c27a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/server-refusal-dom.txt",
+      "bytes": 589,
+      "sha256": "d419c05bc21e33974cdd956f3356b273576511159b75bcc5c913a30a64f2b89e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/server-result.json",
+      "bytes": 460,
+      "sha256": "ddf9b3e2db52b119839fb67ccb7e26442ffe8cc6fe2b129b409ea363e82e9b08"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/server.mjs",
+      "bytes": 1073,
+      "sha256": "eb2edda91b274572888db3b185fb7787aad84ea4c9791a6538b7187afd8baf90"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/server.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-browser-r1/server.stdout",
+      "bytes": 43,
+      "sha256": "2a0c5c923931ca2723572b6ac0fa09c67eb07ab5d8a66cd37b2486edb00ac4fe"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-final-checks/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-final-checks/all-five.stdout",
+      "bytes": 864,
+      "sha256": "e9beb4d310c17187bfc651752909df833c0ec7e5ca1d120d1e233210227b1277"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-final-checks/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-final-checks/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-first-product.diff",
+      "bytes": 15093,
+      "sha256": "a33f29e962fa70ed7c172af4a1e7cdab8605ea052f1c40b6c915ca2f10e64c67"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-identity-correction.json",
+      "bytes": 348,
+      "sha256": "8a7748629c9b524cb6fe0ec2d61485234800946dc9508a4e78e2121f4a6f56f2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-predecessor-red-r1/child.json",
+      "bytes": 85,
+      "sha256": "0a8a5c590364b93285b0c185c1ae96e5e8ef70e1e0daa646712149df8c324d7b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-predecessor-red-r1/invocation.json",
+      "bytes": 587,
+      "sha256": "231c47092bd09bf77146aac637a10cdef081f645f1b09e4ebfbff17538bf1198"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-predecessor-red-r1/result.json",
+      "bytes": 489,
+      "sha256": "aa3e2856e14e12a0e7012732e530636c83e388e091e935977db36b29f83a26cd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-predecessor-red-r1/stderr.txt",
+      "bytes": 26844,
+      "sha256": "70fcee50862f211407047799bf4030353f5f98639d884ccd9cde7a5bbaa1af8a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-predecessor-red-r1/stdout.txt",
+      "bytes": 30317,
+      "sha256": "1448ed868e125e200bab630b24a4cf1f6868ec97c88f3426813915b771a365df"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-product-commit.json",
+      "bytes": 914,
+      "sha256": "e7778d83b27c3a25336d17138a203938e35eab261854c70d9ea9d2bc564ce80f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-product-draft.json",
+      "bytes": 354,
+      "sha256": "f88c13304e91cd75acb52d92417a4698b88ae215780eb93dc6c68fba75e0a78e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/archmap/child.json",
+      "bytes": 30,
+      "sha256": "fec3dd1e68d5be7899e9a68f7b523add44048a967ea9a114992aa41bbaf5f573"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/archmap/invocation.json",
+      "bytes": 557,
+      "sha256": "c4a4a4b7769411c21f419bb2b7604f59ba49a173ae5b976c9cf2beb315270ef4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/archmap/result.json",
+      "bytes": 242,
+      "sha256": "05c9d15532d8eef971cb0425bb918fc938cd00cea7ec63bc05126c2acaee89fd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/archmap/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/archmap/stdout.txt",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/console-guards/child.json",
+      "bytes": 30,
+      "sha256": "54e389ce02bdab39523125b13e01ae0a98ded736cd4df6a98650a5a68c9183ff"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/console-guards/invocation.json",
+      "bytes": 708,
+      "sha256": "c63b8d8a3adc63632f4d9467889608d9c792ca5c59ed2d80b839b86879db6302"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/console-guards/result.json",
+      "bytes": 250,
+      "sha256": "9b46529e3811f79c7cfdc47c03210ae3370fa52ba29b2cd9d9dc50c2018c0d26"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/console-guards/stderr.txt",
+      "bytes": 14453,
+      "sha256": "8bba8de5f96b9879106b4719fdd2302bf95f3f0357d1b50bda9a8e23fa13e651"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/console-guards/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/result.json",
+      "bytes": 1722,
+      "sha256": "c04da95172198a59d216af462c9e99290d6683ab3b5f9d4ffddcce82894e5002"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/source.json",
+      "bytes": 315,
+      "sha256": "1ba9210c651339d624bcd383e6cd14f08caaea672a100a5041955b32b2bf99d8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/typescript/child.json",
+      "bytes": 30,
+      "sha256": "0d9b53e94650b45e2d13236865cc57ec1f4bd3b9b18e950eb9a90b6b82fe60ae"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/typescript/invocation.json",
+      "bytes": 657,
+      "sha256": "486c00d40cfb03b108663600d3adc9027dbbedc44aa3c0688adeb8553055a853"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/typescript/result.json",
+      "bytes": 246,
+      "sha256": "8bfadf5d917bb77e4e59db8596a69b287ccd48ab20fa859248afc2b2997ca730"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/typescript/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/typescript/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vite-build/child.json",
+      "bytes": 30,
+      "sha256": "608b8a9ef9173e1001ffa2b964f0eb61c98d5027d3e9c17dd227762cbcb87abd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vite-build/invocation.json",
+      "bytes": 658,
+      "sha256": "4079a0dae7def98614b6fa7027787f13e43eada8f854b20e26ecae6699b0313f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vite-build/result.json",
+      "bytes": 246,
+      "sha256": "8e90248b279d6341559b20a8edaab271e81f816a40b820d3a9212f1bab39a4fa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vite-build/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vite-build/stdout.txt",
+      "bytes": 356,
+      "sha256": "24a473869bf3aef52e43753329375ed9215f86390c5d6f5f21e86156c58e6c03"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vitest/child.json",
+      "bytes": 30,
+      "sha256": "1b1d89281028522947259d1f5b5efa651ddaf313007cf6aa7c115846deecec83"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vitest/invocation.json",
+      "bytes": 683,
+      "sha256": "54644479ae5356a578e933956e073e776b8949f46bf41041f969d6459b6bc4a4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vitest/result.json",
+      "bytes": 241,
+      "sha256": "29fb4f0bab127d64c4a768484267d55ffc359f676e801df3ed820029b3885833"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vitest/stderr.txt",
+      "bytes": 5954,
+      "sha256": "2615106d9295a142271d0ddf22930bd567fdfeff371e4170127a62a22cf72411"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r1/vitest/stdout.txt",
+      "bytes": 59256,
+      "sha256": "829db82b9bd7be110ce7821d0e416b149c6b5980fa9ce132095d65938b14a888"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/archmap/child.json",
+      "bytes": 30,
+      "sha256": "2006fd966d0596a26c620f23a6ff6c3ea49eeb8ea11b0de228f134aa4dbb674a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/archmap/invocation.json",
+      "bytes": 557,
+      "sha256": "93f8fff4f9bfab8f31f007108a2da1ef2d82b794e67246d124a7c541f23ade4e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/archmap/result.json",
+      "bytes": 243,
+      "sha256": "f8635de20cac17a9a29418e8bdc51386d70ac1e7e631a7dfd418311fc6b9f1aa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/archmap/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/archmap/stdout.txt",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/console-guards/child.json",
+      "bytes": 30,
+      "sha256": "1fa83dbab6aeb5483cd34e523e9b9fad28b523241a045c58f3d57a38fddaf21c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/console-guards/invocation.json",
+      "bytes": 708,
+      "sha256": "0f34493fbc500872db08d5441349aea3038d08b4638569f7f134bac367dc4707"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/console-guards/result.json",
+      "bytes": 250,
+      "sha256": "86b055517fe4e0d1a34f0b69b0c1aeadc3a1da9950f5357ef9c5ded46de3494b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/console-guards/stderr.txt",
+      "bytes": 12202,
+      "sha256": "d525639919a4b046e49fb26522de23f9c6a61871ed16b28a14dfe015afbbabcc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/console-guards/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/result.json",
+      "bytes": 1724,
+      "sha256": "e592667d3663f79a140612e3b5ca73ba179590710f0aec34a25093e6038f47bb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/source.json",
+      "bytes": 315,
+      "sha256": "bbf89d0e0e97286e5661b2541a6c4088d74d9f6b3a8ecc47400efd71b1a50b76"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/typescript/child.json",
+      "bytes": 30,
+      "sha256": "5b610e167508b124d45224621a474c8655fa9c57352f5783eb964894b8ac4e92"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/typescript/invocation.json",
+      "bytes": 657,
+      "sha256": "3e4793483df5a834a73cec465fca13e9843e66495190a133015cfd3cf33c2113"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/typescript/result.json",
+      "bytes": 246,
+      "sha256": "6d2861ff8e67f688dcd5c4d016ad4e1cc942c51d7141bba5741010ca48cec1e0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/typescript/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/typescript/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vite-build/child.json",
+      "bytes": 30,
+      "sha256": "8c2403236fe1c4c756d2ebd1cb3aa79ddedc52aee480fcffde6d517bffb2a7c5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vite-build/invocation.json",
+      "bytes": 658,
+      "sha256": "9ca343a97f8dc76a8b35e7efbd6a2bb9311b77b934e1b20b4c3358a03cc4a73f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vite-build/result.json",
+      "bytes": 247,
+      "sha256": "eabcfabf9414ac51281389b2c12eaa3546ebda7936df8ab8a3ba575f5d698faa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vite-build/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vite-build/stdout.txt",
+      "bytes": 356,
+      "sha256": "19e5f0083d0497e90a47b7baab02b1bc7b23c083f2a458ddf34aa2cfb2769652"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vitest/child.json",
+      "bytes": 30,
+      "sha256": "4de9101d0ea41c5ec8b8e7b4efb19ed5f77b7c077a6376722ad5c57bd5909313"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vitest/invocation.json",
+      "bytes": 683,
+      "sha256": "1829a6cce576bf2e8e1b8d8e73e9b6e387bf8d89d3aa47982c410403472cf72e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vitest/result.json",
+      "bytes": 241,
+      "sha256": "841e90903f0193ae6d7879e96a2cc120385cf22fbdf50e8439f635ea074d79d4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vitest/stderr.txt",
+      "bytes": 5954,
+      "sha256": "aa160e6fd5bef2546054b1aab270291da72ad1397753c7c75459df040ce0246b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-cutoff-verification-r2/vitest/stdout.txt",
+      "bytes": 59279,
+      "sha256": "e62444a1ce5be880dca68077027c04aeea58ef041ec35cfd434bb2d24c8b0e0d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/as-recorded-console-ROOT.md",
+      "bytes": 6228,
+      "sha256": "17f51db08b2e0130177ad8517735a9bb31f471691a395f6f8428f37b7a6fae8e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/prepare-ledger-browser.py",
+      "bytes": 4197,
+      "sha256": "a721f6a5670f33a963aa64688eb7e9822ce40cb1d6373f104e946deb525d2574"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-ledger-browser-server-r2.py",
+      "bytes": 3830,
+      "sha256": "e9787619c78670d7c2736f4b232ef6ff3d191c59f0a400614630e6acb52b3c78"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-ledger-browser-server.py",
+      "bytes": 3832,
+      "sha256": "d660bd55d9a46078a2a991a10ac685d68a6975a025625ee804e0cc39da619331"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/verify-ledger-cutoff-r1.py",
+      "bytes": 5443,
+      "sha256": "dae5cef8aabecf3383cafe6683aeccd8805c2b7366dc8a6f7a9b9cd9e275c9c3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/verify-ledger-cutoff-r2.py",
+      "bytes": 5474,
+      "sha256": "f94265848ef631b08bf89514e3d6bbc1c56d621c64743b99dedb27839274f0e6"
+    }
+  ],
+  "immutable_sources": [
+    {
+      "path": "web/src/console/Ledger.test.tsx",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "6c2d6320397559b4b61b8060e356e87c955d095f",
+      "bytes": 42122,
+      "sha256": "a1c654ff3fbf63417be9504e0cb48dad7748bf5b9c671b4e3355d6bd2532385c",
+      "base_identical": false
+    },
+    {
+      "path": "web/src/console/Ledger.tsx",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "d89f8756360e2e368e89232b587d78fb32b37679",
+      "bytes": 22255,
+      "sha256": "d2b0e6e1dadd89ad251bf5082e1c906239935308033082be68c9d8482b720126",
+      "base_identical": false
+    },
+    {
+      "path": "web/src/console/console-shell.css",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "f06a62e63929c644f4e49e13130487a3e96b894d",
+      "bytes": 35787,
+      "sha256": "d3c2ea606d940f111cf94563edaaddb404ea9da97a0303f82a32ea3bfdef5a45",
+      "base_identical": false
+    },
+    {
+      "path": "packages/spine/console/ledger.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+      "bytes": 16645,
+      "sha256": "8df0449cb0d51a752416affe7f0cb7f912fc631c8a8c7384f39b4cbd622e1992",
+      "base_identical": true
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "base_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_console_panel_sentences.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "9a610b07778075bc1c43b791aa4e7cab77a12b66",
+      "bytes": 77986,
+      "sha256": "6c40193a1f4b7a555efd2c33371d1f3a33c3231b773115645e76172e563e8d0b",
+      "base_identical": true
+    },
+    {
+      "path": "packages/spine/tests/test_console_lexicon.py",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "5ce6fd6b4a8a235e5b7128376599af5c7fcf7d0e",
+      "bytes": 70414,
+      "sha256": "f549812d682447954b7784946aec746ab6507b78225553c5ee7de1ae1bfe7988",
+      "base_identical": true
+    },
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "f251a70e469b3bfcf0a63c1d9daec784fdf2615f",
+      "bytes": 47919,
+      "sha256": "b75f2ca3972c514a9265f082011d8e38c6b19571526fc44b3c008df2484aa03a",
+      "base_identical": true
+    },
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "blob": "5e6e8694b159aeab53a6cba03e29d9f969bf0c35",
+      "bytes": 86236,
+      "sha256": "0d7c04957ef6568a98a164380f603f6b90b8f9721cf03fbcb8b2dce801d4c772",
+      "base_identical": true
+    }
+  ],
+  "authority_source_receipts": [
+    {
+      "git_path": "exchange/RULINGS_2026-09-25.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "read_scope": [
+        [
+          1,
+          42
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-25.md.txt",
+      "excerpt_sha256": "5feb3a4264868402e5c37bba7d64065cf4e0ee947963010811fbd6761f3c99eb",
+      "final_blob_equal": true
+    },
+    {
+      "git_path": "exchange/wording-enactment-2026-09-14/authority-addendum.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "e7d80019ba8f26ea08a33538747af407560a64f3",
+      "bytes": 4032,
+      "sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__authority-addendum.md.txt",
+      "excerpt_sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4",
+      "final_blob_equal": true
+    }
+  ],
+  "limits": "Root93 originals hash verified, five separate predecessor files additionally bound; actual reading scopes in read-coverage.json. No reliance on concurrent4651 verdict. PR76 held. This is not a new source/runtime/DB/production/ledger/external grant."
+}

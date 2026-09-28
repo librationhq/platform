@@ -1,0 +1,8 @@
+{
+  "source": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "started": "2026-09-28T18:35:49.224350+00:00",
+  "finished": "2026-09-28T18:51:12.410279+00:00",
+  "exit": 0,
+  "wall_seconds": 923.1866633330064,
+  "scope": "Direct oracle-wrapper subprocess returned. Resource and source closure separately recorded by wrapper and require audit."
+}

@@ -1,0 +1,38 @@
+*Landed copy: 6 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 173274fc65f5319a55b01d853965445498bf4ca2
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 23:50:07 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 23:50:07 2026 +0530
+
+    feat: expose bounded recorded-time Ledger reads
+    
+    Add an explicit aware-time cutoff over the existing authenticated as-recorded read, preserving microseconds and offset input. Keep the returned basis, read time, current tenant-chain scope and limits visible. Clear stale responses across requests/card/seat changes and reserve full export for the current view.
+    
+    Witness-first: three predecessor interactions failed on the absent labelled control. All369 frontend tests and53 static console guards now pass, TypeScript/Vite builds and map check pass. Initial static refusal and equivalent seat-key correction are preserved. Actual component/CSS browser check uses disclosed fictional API fixtures only. Independent implementation/copy reviews remain owed.
+    
+    Work manifest (Git numstat):
+    178     33      web/src/console/Ledger.tsx
+    29      0       web/src/console/console-shell.css
+    
+    Landing-Basis: unattended under the door, ruling100, PR77; local reviewed-candidate preparation, nonbuilder signature owed before landing
+    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 23:23:43 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 23:23:43 2026 +0530
+
+    test: define bounded Ledger cutoff interaction before implementation
+    
+    Append fictional mounted-component contracts for exact cutoff precision, server limits, empty/refusal distinctions, stale response and card/seat isolation, reset/export behavior and finite accessibility. Entire incumbent test file remains a byte prefix; product bytes and derived map are unchanged. Runtime is not yet performed and no missing-import RED is claimed.
+    
+    Work manifest (git numstat):
+    250     0       web/src/console/Ledger.test.tsx
+    
+    Landing-Basis: unattended under the door, ruling100, PR77; witness-first local source, nonbuilder implementation/copy review owed
+    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

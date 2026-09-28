@@ -1,0 +1,10 @@
+{
+  "head": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+  "predecessor_harness_equals_f50_selected_web": true,
+  "final_harness_equals_173_selected_web": true,
+  "worktree_source_matches_frozen": true,
+  "archmap_unchanged": true,
+  "independent_r2_only_matcher_changed": true,
+  "remaining_harness_symlinks": []
+}
