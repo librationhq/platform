@@ -164,6 +164,21 @@ class IntakeSliceTest(unittest.TestCase):
         self.assertTrue(tripwire_hit("tiene armas"))
         self.assertTrue(tripwire_hit("hay fuegos en el techo"))
 
+    def test_ruled_exact_leading_anchor_preserves_other_boundaries(self):
+        # September 2 ruling 14: only EXACT loses its leading boundary.
+        # No other trigger in these texts can mask the formerly missed gas.
+        from packages.spine.intake.tripwire import tripwire_hit
+        for fragment in ("gas", "-gas", "xgas", "9gas", "_gas", "agas"):
+            with self.subTest(fragment=fragment):
+                self.assertTrue(tripwire_hit(
+                    f"I smell {fragment} in the basement"))
+        for fragment in ("gasket", "gasoline", "xfire"):
+            with self.subTest(fragment=fragment):
+                self.assertFalse(tripwire_hit(fragment))
+        for fragment in ("fire", "weapons", "fires"):
+            with self.subTest(fragment=fragment):
+                self.assertTrue(tripwire_hit(fragment))
+
     def test_fold_actor_mapping_door_f7(self):
         # The pass-1 door's F7 (P3): the suite owns what the checker's
         # probes proved — _actor never leaks into the sealed payload and
