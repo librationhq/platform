@@ -1,0 +1,81 @@
+import { render, waitFor } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LateDisposition } from './LateDisposition'
+import { router } from '../router'
+
+const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+const facts = () => ({
+  card_id: CARD, base: 'active', applicable: true,
+  holds: { card_id: CARD, overlay: 'none', live_overlays: [], unserved: [],
+    in_flight: [], open_tasks: [], correction_holds: [], rest_holds: [] },
+  audiences: [], work_orders: [], last_inch: [],
+  capabilities: { finalizer: 'unavailable', reporter_return: 'unavailable',
+    appeal: 'unavailable', late_proof: 'not_evaluated',
+    acceptance_transfer: 'unavailable', same_human_evaluation: 'not_evaluated' },
+})
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+afterEach(() => vi.restoreAllMocks())
+
+describe('late disposition facts', () => {
+  it('empty observed holds never offer closure', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(facts()))
+    const { container, getByText } = render(<LateDisposition cardId={CARD} />)
+    await waitFor(() => expect(getByText('Late completion is not available.')).toBeTruthy())
+    expect(container.textContent).toContain('Reporter return and appeal are not available')
+    expect(container.textContent).toContain('Proof for this disposition has not been evaluated')
+    expect(container.querySelector('button')).toBeNull()
+    expect(fetcher).toHaveBeenCalledWith(`/api/console/cards/${CARD}/late-disposition`)
+  })
+  it.each([401, 404, 503])('a %s refuses without empty facts', async (status) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({}, status))
+    const { container } = render(<LateDisposition cardId={CARD} />)
+    await waitFor(() => expect(container.textContent).toContain('could not be read'))
+    expect(container.textContent).not.toContain('No audience rows')
+  })
+  it('partial successful data remains unknown', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ ...facts(), audiences: [{}] }))
+    const { container } = render(<LateDisposition cardId={CARD} />)
+    await waitFor(() => expect(container.textContent).toContain('could not be read'))
+  })
+  it('history and human claims do not turn into final-update receipts', async () => {
+    const body = { ...facts(), audiences: [{ audience_idx: 2, status: 'served',
+      discharged_by: null, discharge_reason_recorded: false,
+      dispatch_class: 'lifecycle_dispatched', final_update: 'unavailable',
+      notices: [{ notice_id: 'notice-1', state: 'notice_resolved', harm_correction: false,
+        deliveries: [{ channel: 'email', state: 'dispatched', count: 1 }] }] }],
+      work_orders: [{ wo_id: 'order-1', state: 'closed', created_at: '2026-09-01T00:00:00Z',
+        local_close_causes: ['released'], abandoned: false, foreign_provenance: 'unknown' }],
+      last_inch: [{ task_id: 'task-1', notice_id: 'notice-1', high_need: true,
+        opened_at: '2026-09-01T00:00:00Z', resolved_at: '2026-09-02T00:00:00Z',
+        resolved_by: 'dean-rivera', evidence: 'human_claim' }] }
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(body))
+    const { container } = render(<LateDisposition cardId={CARD} />)
+    await waitFor(() => expect(container.textContent).toContain('Final update still needed'))
+    expect(container.textContent).toContain('Foreign cancellation is unknown')
+    expect(container.textContent).toContain('Human resolution claim')
+    expect(container.textContent).toContain('not a delivery receipt')
+  })
+  it('switching cards removes stale facts even when the next read fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response(facts())).mockResolvedValueOnce(response({},503))
+    const { container, rerender } = render(<LateDisposition cardId={CARD} />)
+    await waitFor(() => expect(container.textContent).toContain('Late completion is not available.'))
+    rerender(<LateDisposition cardId="another-card" />)
+    await waitFor(() => expect(container.textContent).toContain('could not be read'))
+    expect(container.textContent).not.toContain('No audience rows')
+  })
+  it('nonactive scope is stated without a close control', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ ...facts(), base: 'received', applicable: false }))
+    const { container } = render(<LateDisposition cardId={CARD} />)
+    await waitFor(() => expect(container.textContent).toContain('This card is not active'))
+    expect(container.querySelector('button')).toBeNull()
+  })
+  it('the real console mounts the panel for its selected card', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(String(input).endsWith('/late-disposition') ? response(facts()) : response({},401)))
+    router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD}`] }) })
+    const { container } = render(<RouterProvider router={router} />)
+    await waitFor(() => expect(container.querySelector('[aria-label="Late disposition facts"]')).toBeTruthy())
+    expect(fetcher.mock.calls.some(([url]) => String(url) === `/api/console/cards/${CARD}/late-disposition`)).toBe(true)
+  })
+})
