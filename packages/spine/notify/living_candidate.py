@@ -17,7 +17,7 @@ from psycopg.pq import TransactionStatus
 
 from packages.spine.criteria.expand import Expansion, Reached, expand
 from packages.spine.criteria.people import (
-    Audience, Person, Recipient, assert_active_card, dedupe, resolve_people,
+    Audience, Person, Recipient, assert_active_card, dedupe, dedupe_recipients, resolve_people,
     union_declared_dependencies,
 )
 from packages.spine.reasons import has_visible_character
@@ -313,6 +313,46 @@ def _reason(reason, expansion):
             **{k: getattr(reason, k) for k in ("stale", "high_need", "declared", "under_doubt")}}
 
 
+def _unchanged_fields(before, after, allowed):
+    # These are the primitive's declared transformations, not a second engine.
+    # Unknown fields have already been refused by the closed record validator.
+    for field in fields(before):
+        if field.name not in allowed:
+            _require(getattr(after, field.name) == getattr(before, field.name))
+
+
+def _union_conserves(before, after):
+    """Declaration union adds reasons; it cannot erase prior observations."""
+    _unchanged_fields(before, after, {
+        "recipients", "people", "possible_ref_case_mismatch",
+        "entities_whose_declarations_were_all_revoked"})
+    _require(before.people is None and after.people is None)
+    _require(all(not r.declared for r in before.recipients))
+    boundary = len(before.recipients)
+    _require(after.recipients[:boundary] == before.recipients)
+    _require(all(r.declared for r in after.recipients[boundary:]))
+    # The declaration-side skew can add warnings; existing ones must survive.
+    _require(set(before.possible_ref_case_mismatch) <= set(after.possible_ref_case_mismatch))
+
+
+def _dedupe_conserves(before, after):
+    """Check summaries using the existing pure aggregator, without new rules.
+
+    This detects contradictory returns at the orchestration boundary. It does
+    not independently prove the aggregator or defend against privileged code
+    replacing both the computation and its validator.
+    """
+    _unchanged_fields(before, after, {"people", "possible_member_ref_case_mismatch"})
+    _require(type(after.people) is tuple)
+    _require(after.people == dedupe_recipients(before.recipients))
+    # Match the existing warning's meaning without folding any actual identity.
+    groups = {}
+    for person in after.people:
+        groups.setdefault(person.member_ref.lower(), set()).add(person.member_ref)
+    expected = tuple(sorted(ref for refs in groups.values() if len(refs) > 1 for ref in refs))
+    _require(after.possible_member_ref_case_mismatch == expected)
+
+
 def _result(args, context, signed, expansion, audience):
     _require(type(audience.people) is tuple)
     people, identities = [], []
@@ -443,12 +483,16 @@ def acquire_candidate(conn, *, tenant_id, card_id, notice_id, seeds,
                                       window_end=args["window_end"], now=args["evaluation_at"],
                                       freshness_threshold=args["freshness_threshold"])
             _audience(audience, args, expansion)
+            membership_audience = audience
             audience = union_declared_dependencies(
                 cur, tenant_id=args["tenant_id"], card_id=args["card_id"], expansion=expansion,
                 audience=audience, ontology_release=signed["ontology_release_ref"])
             _audience(audience, args, expansion)
+            _union_conserves(membership_audience, audience)
+            reason_audience = audience
             audience = dedupe(audience)
             _audience(audience, args, expansion)
+            _dedupe_conserves(reason_audience, audience)
             candidate = _result(args, context, signed, expansion, audience)
         completing = True
         conn.execute("COMMIT")
