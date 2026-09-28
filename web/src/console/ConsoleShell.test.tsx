@@ -21,12 +21,18 @@
 // zero files; that guard now has something to hold. (The last two only
 // reached this directory when the door asked them to: they had been reading
 // the token sheet alone — the one file a builder never writes in.)
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { FREEZE_HOLD_MS } from './ConsoleShell'
+import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
+import type { ComponentProps } from 'react'
+import { Dispatch } from './Dispatch'
+import { Escalations } from './Escalations'
+import { Holds } from './Holds'
+import { Ledger } from './Ledger'
+import { Quarantine } from './Quarantine'
 import { router } from '../router'
 
 // The masthead no longer renders a constant — it renders whatever
@@ -982,6 +988,7 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
     const before = calls.filter(url => url.endsWith('/' + name)).length
     const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
     const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
+    expect(openNodes.every(Boolean)).toBe(true)
     fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -992,5 +999,160 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
     expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
     expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
     expect(calls.filter(url => url.includes('/freeze') || url.includes('/stamp'))).toEqual([])
+  })
+})
+
+
+type ReadSeat = ComponentProps<typeof SessionRead>['session']
+const READ_SEAT: ReadSeat = { at: 'in', who: OPERATOR }
+function siblingView(name: string, session: ReadSeat, cardId = READ_CARD) {
+  const seat = session.at === 'in' ? session.who : null
+  const child = name === 'escalations' ? <Escalations seat={seat} />
+    : name === 'quarantine' ? <Quarantine seat={seat} />
+    : name === 'dispatch' ? <Dispatch seat={seat} />
+    : name === 'holds' ? <Holds cardId={cardId} seat={seat} />
+    : <Ledger cardId={cardId} seat={seat} />
+  return <SessionRead session={session} cardId={name === 'holds' || name === 'ledger' ? cardId : undefined}>
+    {child}
+  </SessionRead>
+}
+function deferredRead() {
+  let resolve!: (r: Response) => void
+  let reject!: (e: Error) => void
+  const promise = new Promise<Response>((yes, no) => { resolve = yes; reject = no })
+  return { promise, resolve, reject }
+}
+
+describe('PR-34 gated read context lifetime', () => {
+  it.each(siblingReads)('%s clears resolved facts across loading, out and error; return refreshes', async (name, _refused, current) => {
+    const fetcher = vi.spyOn(globalThis, 'fetch')
+    let expectedReads = 0
+    const view = render(siblingView(name, { at: 'loading' }))
+    expect(fetcher).not.toHaveBeenCalled()
+    for (const state of ['loading', 'out', 'error'] as const) {
+      fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
+      view.rerender(siblingView(name, READ_SEAT))
+      await waitFor(() => expect(view.container.textContent).toContain(current))
+      expect(fetcher).toHaveBeenCalledTimes(++expectedReads)
+      fetcher.mockResolvedValue(jsonResponse({}, 401))
+      view.rerender(siblingView(name, { at: state }))
+      expect(view.container.textContent).not.toContain(current)
+      if (state === 'out') {
+        expectedReads++
+        await waitFor(() => expect(view.container.textContent).toContain(name === 'ledger' ? '✕ no ledger' : 'no operator is signed in'))
+      }
+      expect(fetcher).toHaveBeenCalledTimes(expectedReads)
+    }
+    fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
+    view.rerender(siblingView(name, READ_SEAT))
+    await waitFor(() => expect(view.container.textContent).toContain(current))
+    expect(fetcher).toHaveBeenCalledTimes(++expectedReads)
+  })
+
+  it.each(siblingReads)('%s ignores an old success after the next seat is refused', async (name, _refused, current) => {
+    const old = deferredRead()
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
+      .mockResolvedValueOnce(jsonResponse({ detail: 'current seat read refused' }, 403))
+    const view = render(siblingView(name, READ_SEAT))
+    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, operator_id: 'fictional-next' } }))
+    await waitFor(() => expect(view.container.textContent).toContain('current seat read refused'))
+    await act(async () => old.resolve(jsonResponse(siblingBody(name))))
+    expect(view.container.textContent).toContain('current seat read refused')
+    expect(view.container.textContent).not.toContain(current)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(siblingReads)('%s ignores an old rejection after the next seat succeeds', async (name, _refused, current) => {
+    const old = deferredRead()
+    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
+      .mockResolvedValueOnce(jsonResponse(siblingBody(name)))
+    const view = render(siblingView(name, READ_SEAT))
+    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, tenant_id: 'fictional-next-campus' } }))
+    await waitFor(() => expect(view.container.textContent).toContain(current))
+    await act(async () => old.reject(new Error('old seat read failed')))
+    expect(view.container.textContent).toContain(current)
+    expect(view.container.textContent).not.toContain('old seat read failed')
+  })
+
+  it.each(siblingReads)('%s clears settled facts before a different identity read resolves', async (name, _refused, current) => {
+    const next = deferredRead()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(siblingBody(name)))
+      .mockReturnValueOnce(next.promise)
+    const view = render(siblingView(name, READ_SEAT))
+    await waitFor(() => expect(view.container.textContent).toContain(current))
+    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, handle: 'fictional-next-handle' } }))
+    expect(view.container.textContent).not.toContain(current)
+    await act(async () => next.resolve(jsonResponse({ detail: 'new read unavailable' }, 503)))
+    expect(view.container.textContent).toContain('new read unavailable')
+    expect(view.container.textContent).not.toContain(current)
+  })
+
+  it.each(['loading', 'out', 'error'] as const)('ignores a pending prior read in %s, then rereads the same identity', async (state) => {
+    const old = deferredRead()
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
+      .mockResolvedValue(jsonResponse({}, 401))
+    const view = render(siblingView('dispatch', READ_SEAT))
+    view.rerender(siblingView('dispatch', { at: state }))
+    await act(async () => old.resolve(jsonResponse(siblingBody('dispatch'))))
+    expect(view.container.textContent).not.toContain('Nothing waits on this lane')
+    fetcher.mockResolvedValue(jsonResponse(siblingBody('dispatch')))
+    view.rerender(siblingView('dispatch', READ_SEAT))
+    await waitFor(() => expect(view.container.textContent).toContain('Nothing waits on this lane'))
+    expect(fetcher).toHaveBeenCalledTimes(state === 'out' ? 3 : 2)
+  })
+
+  it.each(['holds', 'ledger'])('%s clears the previous card and discards its delayed reply', async (name) => {
+    const first = deferredRead()
+    const second = deferredRead()
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const view = render(siblingView(name, READ_SEAT))
+    const nextCard = '22222222-2222-4333-8444-555555555555'
+    view.rerender(siblingView(name, READ_SEAT, nextCard))
+    expect(String(fetcher.mock.calls[1][0])).toContain(nextCard)
+    await act(async () => second.resolve(jsonResponse({ detail: 'selected card unavailable' }, 404)))
+    await act(async () => first.resolve(jsonResponse(siblingBody(name))))
+    expect(view.container.textContent).toContain('selected card unavailable')
+    expect(view.container.textContent).not.toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.')
+    fetcher.mockResolvedValueOnce(jsonResponse(siblingBody(name)))
+    view.rerender(siblingView(name, READ_SEAT))
+    await waitFor(() => expect(view.container.textContent).toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.'))
+    fetcher.mockReturnValueOnce(new Promise(() => {}))
+    view.rerender(siblingView(name, READ_SEAT, nextCard))
+    expect(view.container.textContent).toBe('')
+  })
+
+  it('preserves a dispatch draft and its DOM node across equivalent identity objects', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(siblingBody('dispatch')))
+    const view = render(siblingView('dispatch', READ_SEAT))
+    const input = await screen.findByLabelText('The seat that takes it') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'fictional-facilities-seat' } })
+    view.rerender(siblingView('dispatch', { at: 'in', who: { ...OPERATOR, display_name: 'Dean Rivera (desk)' } }))
+    expect(screen.getByLabelText('The seat that takes it')).toBe(input)
+    expect(input.value).toBe('fictional-facilities-seat')
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps open reads available while the shell seat is unresolved', async () => {
+    const seat = deferredRead()
+    const calls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(input => {
+      const url = String(input)
+      calls.push(url)
+      if (url.endsWith('/session/whoami')) return seat.promise
+      return Promise.resolve(jsonResponse(openReadBody(url)))
+    })
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    const view = await at('/console')
+    await waitFor(() => expect(view.container.querySelector('.caseroom')).toBeTruthy())
+    for (const leaf of ['queue', 'notices', 'send-posture']) {
+      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
+    }
+    expect(calls.some(url => siblingReads.some(([leaf]) => url.endsWith('/' + leaf)))).toBe(false)
+    expect(view.container.querySelector('.storm')).toBeTruthy()
+    expect(view.container.querySelector('.rail')).toBeTruthy()
+    view.unmount()
+    await act(async () => seat.resolve(jsonResponse({}, 401)))
+    window.history.replaceState({}, '', '/')
   })
 })
