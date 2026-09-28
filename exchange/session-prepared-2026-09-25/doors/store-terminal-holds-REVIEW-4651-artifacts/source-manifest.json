@@ -1,0 +1,132 @@
+[
+  {
+    "path": "db/migrations/0003_cards_and_tuple.sql",
+    "bytes": 7770,
+    "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+  },
+  {
+    "path": "db/migrations/0115_the_clock_over_waiting.sql",
+    "bytes": 8159,
+    "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6"
+  },
+  {
+    "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+    "bytes": 4177,
+    "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+  },
+  {
+    "path": "packages/spine/statespec/model.py",
+    "bytes": 45503,
+    "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06"
+  },
+  {
+    "path": "packages/spine/statespec/explore.py",
+    "bytes": 7629,
+    "sha256": "e46b6ea733d768421ba98ceec125ca7201d7a21f973ecf305fa1db63981bb295"
+  },
+  {
+    "path": "packages/spine/route/apply.py",
+    "bytes": 33883,
+    "sha256": "0bfd1c908fae178e3af9e1a977634e22ffd0cccd02e83b8fb3cbf3858480eb3f"
+  },
+  {
+    "path": "packages/spine/notify/draft.py",
+    "bytes": 16035,
+    "sha256": "f6752e27d1f8c4633d86ae705bd21d261ef9ec2d3b7b80625cfb43d4efc306e3"
+  },
+  {
+    "path": "packages/spine/notify/compose.py",
+    "bytes": 52497,
+    "sha256": "6e56ba0d63ae623686c39c2aaf0cc09e3deca422abb96103d73ecf28e3307c99"
+  },
+  {
+    "path": "packages/spine/notify/lifecycle.py",
+    "bytes": 34456,
+    "sha256": "ec4018f3d77ab7c49f2f892f804c6171ffaf863704c46dbea4f50b436f6e8c61"
+  },
+  {
+    "path": "packages/spine/notify/reassess.py",
+    "bytes": 13747,
+    "sha256": "47d5c9194b95585205f424e731878c98226c9b44f6917bf220496ba28874e50f"
+  },
+  {
+    "path": "packages/spine/notify/send.py",
+    "bytes": 99368,
+    "sha256": "c75f048801fc910b142a7f0e90e47eba015cb77a4183c3f53aaa7874451c82ca"
+  },
+  {
+    "path": "packages/spine/notify/confession.py",
+    "bytes": 102311,
+    "sha256": "1ec4c31af1223de93b6b31d894f9cb4900113389a6a4289bc33e7086096b0f45"
+  },
+  {
+    "path": "packages/spine/protect.py",
+    "bytes": 16190,
+    "sha256": "7d5d9df54fd3f5032c76afae678d4e0d3c08966c1a6a145933f9d26e6531989a"
+  },
+  {
+    "path": "packages/spine/api/console_api.py",
+    "bytes": 188374,
+    "sha256": "b01c696035454edae3fd332abc888d3e121f97f4ab76c064fc2a0cc31aae59c3"
+  },
+  {
+    "path": "packages/spine/tests/test_console_holds.py",
+    "bytes": 65040,
+    "sha256": "d2e8934f55975a8973cc42b951b65e0a994fbd8256b3dff91ce39e3e9cd74afe"
+  },
+  {
+    "path": "packages/spine/tests/db_util.py",
+    "bytes": 3843,
+    "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+  },
+  {
+    "path": "exchange/PRESUMED_RULINGS.md",
+    "bytes": 36850,
+    "sha256": "1e800b944bfdabc616e1a1edb3b261baa4a2305ba930be1202706ec27e5dcacb"
+  },
+  {
+    "path": "exchange/RULINGS_2026-09-25.md",
+    "bytes": 11326,
+    "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1"
+  },
+  {
+    "path": "exchange/CAPABILITY_LEDGER.md",
+    "bytes": 122608,
+    "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e"
+  },
+  {
+    "path": "packages/spine/tests/test_terminal_organ.py",
+    "bytes": 91470,
+    "sha256": "4ba75d1573ac6b8ead7b9082b194b311c6de7e2f23d160e7097df4ee97bd177a"
+  },
+  {
+    "path": "packages/spine/tests/test_living_loop.py",
+    "bytes": 160585,
+    "sha256": "8492e30923428080b2e3bc2b8fb5daf7fd1672b451afd1fff85cf0f06387ba20"
+  },
+  {
+    "path": "packages/spine/tests/test_console.py",
+    "bytes": 130807,
+    "sha256": "5e82354fd5d55dc8442b1f9142120131da1f66356bc0b9ceec4d94af66efae46"
+  },
+  {
+    "path": "packages/spine/tests/test_lifecycle.py",
+    "bytes": 88111,
+    "sha256": "d9922a9770e5b99295c535cea7969df219fddbada959d7bfb50dd3f331693697"
+  },
+  {
+    "path": "packages/spine/tests/test_confession.py",
+    "bytes": 190816,
+    "sha256": "d7c7fce7a07ae8a58ee0afbd56fb0587c0de289b45be54fae47f779d29f99614"
+  },
+  {
+    "path": "packages/spine/tests/test_correction.py",
+    "bytes": 8931,
+    "sha256": "8fcc1bfefb1b4e716875825ebba9ca551ea3d9ce683b45bb18f98bf9626d5558"
+  },
+  {
+    "path": "packages/spine/worker.py",
+    "bytes": 137443,
+    "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9"
+  }
+]

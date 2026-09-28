@@ -1,0 +1,50 @@
+{
+  "measured_utc": "2026-09-28T03:40:48.420229+00:00",
+  "source": "7e3afcb876bfcc952b2ae9b8ce07183adfcb832c",
+  "container_absence": [
+    {
+      "name": "spine-intake-test-pg-1",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-1\n"
+    },
+    {
+      "name": "spine-intake-test-pg-2",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-2\n"
+    },
+    {
+      "name": "spine-intake-test-pg-3",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-3\n"
+    },
+    {
+      "name": "spine-intake-test-pg-4",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-4\n"
+    },
+    {
+      "name": "spine-intake-test-pg-5",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-5\n"
+    },
+    {
+      "name": "spine-intake-test-pg-6",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-6\n"
+    },
+    {
+      "name": "spine-intake-test-pg-7000",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-intake-test-pg-7000\n"
+    },
+    {
+      "name": "spine-scratch-pg",
+      "exit_code": 1,
+      "stderr": "Error response from daemon: No such container: spine-scratch-pg\n"
+    }
+  ],
+  "temporary_link_absent": true,
+  "target_retained": true,
+  "status": "",
+  "limit": "Named container absence and dependency link closure only; no separate volume inventory in this parent check."
+}

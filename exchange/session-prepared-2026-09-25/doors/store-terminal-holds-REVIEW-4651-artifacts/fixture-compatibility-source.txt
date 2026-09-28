@@ -1,0 +1,447 @@
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_terminal_organ.py lines 165..195
+165:     @staticmethod
+166:     def _card(conn, tenant, base="active", resolve="verified_resolved",
+167:               protect="protect_complete", overlay="none"):
+168:         """One card carrying ONE staged event for the next beat to fold
+169:         and anchor — a card at the terminal has a history to prove."""
+170:         with conn.cursor() as cur:
+171:             cur.execute(
+172:                 "INSERT INTO spine.cards (tenant_id, base, resolve, "
+173:                 "protect, overlay) VALUES (%s,%s,%s,%s,%s) "
+174:                 "RETURNING card_id::text",
+175:                 (tenant, base, resolve, protect, overlay))
+176:             card = cur.fetchone()[0]
+177:             cur.execute(
+178:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+179:                 "literal, payload) VALUES (%s,%s,"
+180:                 "'understand.pipeline_completed',%s)",
+181:                 (tenant, card, '{"degraded": false, "_actor": '
+182:                  '{"type": "ai_run", "ref": "understand.pipeline"}}'))
+183:         return card
+184: 
+185:     def _gate(self, tenant, slug):
+186:         """A fictional campus with a BYSTANDER card and one card AT THE
+187:         GATE, each carrying one staged event for the next beat to fold and
+188:         anchor. Returns the connection and the two card ids."""
+189:         conn = self._campus(tenant, slug)
+190:         bystander = self._card(conn, tenant, "triaged", "none", "none")
+191:         return conn, bystander, self._card(conn, tenant)
+192: 
+193:     @staticmethod
+194:     def _base(conn, tenant, card):
+195:         with conn.cursor() as cur:
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_terminal_organ.py lines 261..280
+261:     def _notice(conn, tenant, card, state):
+262:         """A notice IN FLIGHT on a SERVED slot, so the notice alone holds
+263:         the card — the triad its CHECKs demand, built rather than dodged
+264:         (`test_console_holds.py::_live_notice`)."""
+265:         with conn.cursor() as cur:
+266:             cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+267:                         "audience_idx, status) VALUES (%s,%s,0,'served')",
+268:                         (tenant, card))
+269:             cur.execute(
+270:                 "INSERT INTO spine.approvals (tenant_id, card_id, "
+271:                 "approver_ref, reason, rendering_hash, artifact) "
+272:                 "VALUES (%s,%s,'dean-rivera','the east wing must be told',"
+273:                 "'\\x00'::bytea,'{}'::jsonb) RETURNING approval_id",
+274:                 (tenant, card))
+275:             cur.execute(
+276:                 "INSERT INTO spine.notices (tenant_id, card_id, "
+277:                 "audience_idx, state, owner_ref, approval_id, expiry) "
+278:                 "VALUES (%s,%s,0,%s,'facilities-day',%s,"
+279:                 "now() + interval '2 days')",
+280:                 (tenant, card, state, cur.fetchone()[0]))
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_terminal_organ.py lines 418..466
+418:     def test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card(self):
+419:         """Door 4470 A4: `_real_state` reads four clauses off the rows, and
+420:         a door's sabotage of two of them left the suite green while a card
+421:         with an approved notice resolved. Each clause holds its own card
+422:         here, at the gate that reads it — `resolve_pending_proof` (the
+423:         notice and the stale axis) or `seal_proof` (all four) — beside a
+424:         CONTROL that resolves, so the export was GREEN and every hold is
+425:         the guard's. The open task leaves `stale_pending` FALSE on purpose:
+426:         the store's own CHECK (0115) cannot hold it; only the read can."""
+427:         tenant = "00000000-0000-4000-8000-0000000000e6"
+428:         conn = self._campus(tenant, "terminal-clauses")
+429:         approved = self._card(conn, tenant)
+430:         self._notice(conn, tenant, approved, "approved")
+431:         tasked = self._card(conn, tenant)
+432:         with conn.cursor() as cur:
+433:             cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, "
+434:                         "card_id, kind) VALUES (%s,%s,'notice_draft')",
+435:                         (tenant, tasked))
+436:         live = self._card(conn, tenant, "resolved_pending_proof")
+437:         self._notice(conn, tenant, live, "notice_active")
+438:         unserved = self._card(conn, tenant, "resolved_pending_proof")
+439:         with conn.cursor() as cur:
+440:             cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+441:                         "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
+442:         engaged = self._card(conn, tenant, "resolved_pending_proof",
+443:                              overlay="engaged")
+444:         control = self._card(conn, tenant)
+445: 
+446:         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+447:                           trusted_ca_pem=self.ca)
+448:         self.assertEqual(out["errors"], {})
+449:         self.assertEqual(out["terminal"]["resolved"], 1)
+450:         self.assertEqual(
+451:             {h["card_id"]: (h["layer"], h["detail"])
+452:              for h in out["terminal"]["held"]},
+453:             {approved: ("guard", "resolve_pending_proof"),
+454:              tasked: ("guard", "resolve_pending_proof"),
+455:              live: ("guard", "seal_proof"),
+456:              unserved: ("guard", "seal_proof"),
+457:              engaged: ("guard", "seal_proof")})
+458:         self.assertEqual(
+459:             {c: self._base(conn, tenant, c) for c in
+460:              (approved, tasked, live, unserved, engaged, control)},
+461:             {approved: "active", tasked: "active",
+462:              live: "resolved_pending_proof",
+463:              unserved: "resolved_pending_proof",
+464:              engaged: "resolved_pending_proof", control: "resolved"})
+465: 
+466:     def test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it(
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_terminal_organ.py lines 763..790
+763:     def _reopened(self, conn, tenant, served_before_reopen=False,
+764:                   prior="resolved", resolve="verified_resolved",
+765:                   overlay="none", reach="gateway_accepted",
+766:                   sealed_before_reopen=False):
+767:         """A card reopened from `prior` as U11g's row writes it — its one
+768:         slot served at the terminal, `card.reopened` sealed by a named human
+769:         — carrying ONE confession served AFTER the reopen, or, with
+770:         `served_before_reopen`, only one served BEFORE it; its one harmed
+771:         resident's row at `reach`. Returns the card and that confession's
+772:         correction id."""
+773:         with conn.cursor() as cur:
+774:             cur.execute(
+775:                 "INSERT INTO spine.cards (tenant_id, base, resolve, protect, "
+776:                 "overlay, prior_terminal) VALUES (%s,'reopened_for_correction',"
+777:                 "%s,'protect_complete',%s,%s) "
+778:                 "RETURNING card_id::text", (tenant, resolve, overlay, prior))
+779:             card = cur.fetchone()[0]
+780:             cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+781:                         "audience_idx, status) VALUES (%s,%s,0,'served')",
+782:                         (tenant, card))
+783:         self._stage(conn, tenant, card, "understand.pipeline_completed", {
+784:             "degraded": False,
+785:             "_actor": {"type": "ai_run", "ref": "understand.pipeline"}})
+786:         if served_before_reopen:
+787:             correction = self._confession(conn, tenant, card, reach=reach)
+788:         if sealed_before_reopen:
+789:             # canon's own trigger (ARCHITECTURE.md:1442): the harm found
+790:             # after the card closed, sealed on the terminal card, and never
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_lifecycle.py lines 976..1040
+976: 
+977:     def _leave_active(self, card, base):
+978:         """Written directly: no production writer commits
+979:         `resolve_pending_proof` or `seal_proof` yet (U11e's organ). The
+980:         resolve track moves with it, as 0003's I3 demands."""
+981:         with self.conn.cursor() as cur:
+982:             cur.execute("UPDATE spine.cards SET base = %s, "
+983:                         "resolve = 'verified_resolved' WHERE tenant_id = %s "
+984:                         "AND card_id = %s", (base, T1, card))
+985: 
+986:     def _rows(self, card):
+987:         """The card and its audience slots, byte for byte."""
+988:         with self.conn.cursor() as cur:
+989:             cur.execute("SELECT c::text FROM spine.cards c WHERE "
+990:                         "c.tenant_id = %s AND c.card_id = %s", (T1, card))
+991:             row = cur.fetchone()[0]
+992:             cur.execute("SELECT a::text FROM spine.audiences a WHERE "
+993:                         "a.tenant_id = %s AND a.card_id = %s "
+994:                         "ORDER BY a.audience_idx", (T1, card))
+995:             return row, [r[0] for r in cur.fetchall()]
+996: 
+997:     def test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen(
+998:             self):
+999:         """Door 4463 A1, probe P3's shape. A completed card leaves `active`
+1000:         for `resolved_pending_proof` (0003's I3 forces its track complete).
+1001:         The statespec enables `audience_added` only on `active`, so the
+1002:         confession's compare-and-swap misses — and before U11g the act went
+1003:         on: it seated an OWED slot under `protect_complete` (I1 broken) and
+1004:         `record_approval`, which refuses only (active, protect_complete),
+1005:         approved a notice the model forbids off `active`. Refused now, BY
+1006:         NAME with the route, and the whole act rolls back."""
+1007:         notice, card, ref = self._completed("offspan", "+15550187")
+1008:         self._leave_active(card, "resolved_pending_proof")
+1009:         snapshot = mint_correction_audience(
+1010:             self.conn, tenant_id=T1, card_id=card,
+1011:             corrected_notice_id=notice, harmed_recipients=[ref])
+1012:         before = self._rows(card)
+1013:         with self.assertRaises(ValueError) as caught:
+1014:             compose_and_approve_confession(
+1015:                 self.conn, tenant_id=T1, card_id=card,
+1016:                 confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+1017:                 reason="the notice sent residents toward the closed stair")
+1018:         self.assertIn("reopen_for_correction", str(caught.exception))
+1019:         self.assertEqual(self._rows(card), before,
+1020:                          "the refused confession moved the card or seated "
+1021:                          "an owed slot")
+1022:         self.assertEqual(self._seal_of(card, "impact.expanded"), [])
+1023:         with self.conn.cursor() as cur:
+1024:             cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+1025:                         "tenant_id = %s AND card_id = %s", (T1, card))
+1026:             self.assertEqual(cur.fetchone()[0], 1,
+1027:                              "the refusal left a confession approval")
+1028:             cur.execute("SELECT count(*) FROM spine.notices WHERE "
+1029:                         "tenant_id = %s AND card_id = %s", (T1, card))
+1030:             self.assertEqual(cur.fetchone()[0], 1,
+1031:                              "the refusal left a confession notice")
+1032:         self._lawful(card)
+1033: 
+1034:     def test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience(self):
+1035:         """Door 4463 A2, settled by the hand on canon's letter (§5.9: *"a
+1036:         fresh notice lifecycle opens on the (frozen) sealed
+1037:         audience-of-record"*). A resolved card is reopened by a named human:
+1038:         the base moves, the prior terminal is kept, and `verified_resolved`
+1039:         and `protect_complete` stay for the return (I3). The confession then
+1040:         composes on the slot the card already carries — no new slot, no
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_lifecycle.py lines 1122..1132
+1122:     def _would_arm(self, notice):
+1123:         """How many rail items `worker._arm_approved` puts up for THIS
+1124:         notice — driven for real, inside a transaction that rolls back, so
+1125:         no other witness's rail moves."""
+1126:         with self.conn.transaction(force_rollback=True):
+1127:             worker._arm_approved(self.conn, tenant_id=T1)
+1128:             with self.conn.cursor() as cur:
+1129:                 cur.execute("SELECT count(*) FROM spine.outbox WHERE "
+1130:                             "tenant_id = %s AND payload_ref->>'notice_id' = "
+1131:                             "%s", (T1, notice))
+1132:                 return cur.fetchone()[0]
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_lifecycle.py lines 1510..1546
+1510:     def test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED(
+1511:             self):
+1512:         """Door 4482 A5: `_arm_approved` read no card, so the one writer of
+1513:         `approved` (`record_approval`, which refuses off the span) was the
+1514:         only wall between an ordinary approved notice and the wire. Here
+1515:         the notice is approved while the card is live — lawful, and the rail
+1516:         would take it — and then the card is written off the span beneath
+1517:         it, the shape a second writer of `approved` or of the base would
+1518:         leave. The rail refuses it for every off-span base, by the same
+1519:         `OFF_SPAN` set `record_approval` reads. RED on the base: armed 1."""
+1520:         draft, card, _ = self._drafted("r1arm", phone="+15550165",
+1521:                                        routed=True)
+1522:         record_approval(self.conn, tenant_id=T1, notice_id=draft,
+1523:                         approver_ref="dean-rivera",
+1524:                         reason="the outage affects the hall")
+1525:         self.assertEqual(self._would_arm(draft), 1,
+1526:                          "the control: an approved notice on a live card is "
+1527:                          "armed")
+1528:         for base in ("resolved_pending_proof", "resolved",
+1529:                      "closed_unverified", "closed_not_campus", "merged"):
+1530:             with self.subTest(base=base):
+1531:                 with self.conn.cursor() as cur:
+1532:                     cur.execute(
+1533:                         "UPDATE spine.cards SET base = %s, resolve = %s, "
+1534:                         "protect = 'protect_complete' WHERE tenant_id = %s "
+1535:                         "AND card_id = %s",
+1536:                         (base, "closed_unverified"
+1537:                          if base == "closed_unverified"
+1538:                          else "verified_resolved", T1, card))
+1539:                 self.assertEqual(
+1540:                     self._would_arm(draft), 0,
+1541:                     f"an approved ordinary notice on a {base!r} card was "
+1542:                     "put on the rail toward the wire")
+1543: 
+1544: 
+1545: if __name__ == "__main__":
+1546:     unittest.main()
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_console_holds.py lines 1105..1145
+1105:     def _resolved(self, *, conn=None, tenant=TENANT):
+1106:         """Written directly: no production writer commits
+1107:         `resolve_pending_proof` or `seal_proof` yet (U11e's organ), and
+1108:         0003's I3 demands verified work and a completed track."""
+1109:         return self._card(conn=conn, tenant=tenant, base="resolved",
+1110:                           resolve="verified_resolved",
+1111:                           protect="protect_complete")
+1112: 
+1113:     def _state(self, card_id, *, conn=None, tenant=TENANT):
+1114:         with (conn or self.conn).cursor() as cur:
+1115:             cur.execute("SELECT base, prior_terminal, resolve, protect FROM "
+1116:                         "spine.cards WHERE tenant_id = %s AND card_id = %s",
+1117:                         (tenant, card_id))
+1118:             return cur.fetchone()
+1119: 
+1120:     def test_the_REOPEN_door_reopens_a_RESOLVED_card_in_the_SESSIONS_name(
+1121:             self):
+1122:         """§5.9's reopen row, performed: the base moves, the prior terminal
+1123:         is kept, `verified_resolved` and `protect_complete` stay where 0003's
+1124:         I3 needs them for the return, and `card.reopened` FOLDS into the
+1125:         chain as a HUMAN act naming the session's operator."""
+1126:         self._sign_in()
+1127:         card = self._resolved()
+1128:         why = "the notice sent residents toward the closed stair"
+1129:         r = self.client.post(f"/api/console/cards/{card}/reopen",
+1130:                              json={"reason": why})
+1131:         self.assertEqual(r.status_code, 200, r.text)
+1132:         self.assertEqual(r.json(), {
+1133:             "card_id": card, "base": "reopened_for_correction",
+1134:             "prior_terminal": "resolved", "reopened_by": HANDLE})
+1135:         self.assertEqual(self._state(card),
+1136:                          ("reopened_for_correction", "resolved",
+1137:                           "verified_resolved", "protect_complete"))
+1138:         self.assertEqual(self._staged(card), ["card.reopened"])
+1139:         self._fold_clean()
+1140:         self.assertEqual(self._sealed(card, "card.reopened"),
+1141:                          [("human", HANDLE,
+1142:                            {"prior_terminal": "resolved", "reason": why})])
+1143: 
+1144:     def test_the_REOPEN_door_refuses_401_422_404_FLAT_409_writing_nothing(
+1145:             self):
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_living_loop.py lines 2548..2566
+2548:                   "override_reason": "no sample send exists yet; the fix "
+2549:                                      "is proven on the panel, not by asking"})
+2550:         self.assertEqual(attested.status_code, 200, attested.text)
+2551:         with self.conn.cursor() as cur:
+2552:             # D-6's law, read off the rows BEFORE the stand-in writes it.
+2553:             cur.execute("SELECT status FROM spine.audiences WHERE "
+2554:                         "tenant_id = %s AND card_id = %s", (T1, card))
+2555:             self.assertEqual({s for (s,) in cur.fetchall()}, {"served"})
+2556:             cur.execute("SELECT state FROM spine.notices WHERE "
+2557:                         "tenant_id = %s AND card_id = %s", (T1, card))
+2558:             self.assertEqual({s for (s,) in cur.fetchall()},
+2559:                              {"notice_resolved"})
+2560:             cur.execute("UPDATE spine.cards SET protect = 'protect_complete' "
+2561:                         "WHERE tenant_id = %s AND card_id = %s "
+2562:                         "AND protect <> 'protect_complete'", (T1, card))
+2563:         self.assertEqual(self._tuple_of(card),
+2564:                          ("active", "verified_resolved", "protect_complete"))
+2565:         return card, notice
+2566: 
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_console.py lines 64..79
+64:     def _seed(self, tenant, text, *, priority, shield="default",
+65:               reporter=None):
+66:         with self.conn.cursor() as cur:
+67:             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+68:                         (tenant,))
+69:             cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+70:                         "RETURNING card_id", (tenant,))
+71:             card = cur.fetchone()[0]
+72:             cur.execute(
+73:                 "INSERT INTO spine.reports (tenant_id, card_id, "
+74:                 "source_channel, reporter_ref, verification_tier, "
+75:                 "shield_level, content_text, provenance, intake_priority) "
+76:                 "VALUES (%s, %s, 'member_web', %s, 'unverified', %s, %s, "
+77:                 "'{}', %s)",
+78:                 (tenant, card, reporter, shield, text, priority))
+79:         return str(card)
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_console.py lines 1184..1220
+1184:         # damper's designed output".
+1185:         for state in ("resolved", "closed_unverified", "closed_not_campus",
+1186:                       "merged"):
+1187:             with self.subTest(state=state):
+1188:                 gone = self._seed(T1, f"this one went {state}",
+1189:                                   priority="normal")
+1190:                 before = {r.card_id for r in read_queue(self.conn,
+1191:                                                         tenant_id=T1).rows}
+1192:                 self.assertIn(gone, before, "the card is not in the queue "
+1193:                                             "to begin with — nothing to "
+1194:                                             "witness")
+1195:                 with self.conn.cursor() as cur:
+1196:                     if state in ("resolved", "closed_unverified"):
+1197:                         # I3/I4: the schema refuses these states unless the
+1198:                         # tracks agree, so the fixture must be lawful.
+1199:                         cur.execute(
+1200:                             "UPDATE spine.cards SET base = %s, resolve = %s, "
+1201:                             "protect = %s WHERE tenant_id = %s AND "
+1202:                             "card_id = %s",
+1203:                             (state,
+1204:                              "verified_resolved" if state == "resolved"
+1205:                              else "closed_unverified",
+1206:                              "protect_complete" if state == "resolved"
+1207:                              else "none", T1, gone))
+1208:                     else:
+1209:                         cur.execute("UPDATE spine.cards SET base = %s WHERE "
+1210:                                     "tenant_id = %s AND card_id = %s",
+1211:                                     (state, T1, gone))
+1212:                 after = read_queue(self.conn, tenant_id=T1)
+1213:                 self.assertNotIn(gone, {r.card_id for r in after.rows})
+1214:                 self.assertEqual(
+1215:                     after.total, len(before) - 1,
+1216:                     "the total still counts the terminal card, so the "
+1217:                     "operator is told the queue is longer than the work "
+1218:                     "in it")
+1219: 
+1220:     def test_a_SHREDDED_card_is_not_an_EMPTY_one(self):
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_confession.py lines 172..199
+172:         `f"{harmed_ref}-b{i}"`), so the harming notice's audience is strictly
+173:         LARGER than the harmed set. Without them "the confession reaches
+174:         exactly the harmed" is a claim about a one-person world, where
+175:         everyone is the harmed person and no narrowing can be observed."""
+176:         type(self)._n += 1
+177:         ref = f"corr-{self._n:03d}"
+178:         with self.conn.cursor() as cur:
+179:             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+180:                         "(%s,'triaged') RETURNING card_id", (T,))
+181:             card = str(cur.fetchone()[0])
+182:         self._seed_member(ref)
+183:         for i in range(bystanders):
+184:             self._seed_member(f"{ref}-b{i}")
+185:         d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
+186:                              entities=["space-corr-1"], owner_ref="ops-lead",
+187:                              now=NOW)
+188:         record_approval(self.conn, tenant_id=T, notice_id=d["notice_id"],
+189:                         approver_ref="dean-rivera",
+190:                         reason="the outage affects Confession Hall")
+191:         with self.conn.cursor() as cur:
+192:             # the snapshot the human actually signed — the mint's borrow source
+193:             cur.execute(
+194:                 "SELECT (a.artifact->>'snapshot_id') FROM spine.approvals a "
+195:                 "JOIN spine.notices n ON n.tenant_id=a.tenant_id "
+196:                 "  AND n.approval_id=a.approval_id "
+197:                 "WHERE n.notice_id=%s", (d["notice_id"],))
+198:             corrected_snap = cur.fetchone()[0]
+199:         return card, d["notice_id"], corrected_snap, ref
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_correction.py lines 59..84
+59:     def _a_sealed_notice_event(self):
+60:         """Walk a card so a real notice.approved event exists to correct."""
+61:         type(self)._n += 1
+62:         ref = f"corr-{self._n:03d}"
+63:         with self.conn.cursor() as cur:
+64:             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+65:                         "(%s,'triaged') RETURNING card_id", (T,))
+66:             card = str(cur.fetchone()[0])
+67:             cur.execute(
+68:                 "INSERT INTO spine.memberships (tenant_id, member_ref, "
+69:                 "entity_ref, relation, valid_from, source, as_of, "
+70:                 "mirrored_at) VALUES (%s,%s,'space-corr-1','residence',"
+71:                 "%s,'sis.housing',%s,%s)",
+72:                 (T, ref, NOW - timedelta(days=30), NOW - timedelta(hours=1),
+73:                  NOW))
+74:         d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
+75:                              entities=["space-corr-1"], owner_ref="ops-lead",
+76:                              now=NOW)
+77:         record_approval(self.conn, tenant_id=T, notice_id=d["notice_id"],
+78:                         approver_ref="dean-rivera",
+79:                         reason="the outage affects Confession Hall")
+80:         fold_staging(self.conn, tenant_id=T)
+81:         with self.conn.cursor() as cur:
+82:             cur.execute("SELECT event_id FROM spine.events WHERE card_id=%s "
+83:                         "AND literal='notice.approved'", (card,))
+84:             return card, str(cur.fetchone()[0]), ref
+
+SOURCE ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/worker.py lines 226..236
+226: ## ONE CAMPUS PER PROCESS, AND THE ISOLATION LAW
+227: 
+228: `intake/worker.py`'s law, verbatim in force here: a worker cannot enumerate
+229: tenants for itself (`spine.tenants` is FORCE-RLS'd), so multi-tenant
+230: scheduling is an orchestrator's job. One tenant, one connection, autocommit
+231: — which is not a preference: `dispatch.py`'s fence, `restore_reach`'s
+232: resolve (ARC-β P2-1) and `confession.py`'s lease ALL refuse a connection
+233: that is not autocommit and idle, because their fail-closed writes must be
+234: durable independently of a caller's transaction.
+235: 
+236: **EVERY ORGAN IS ISOLATED.** One organ raising never ends the beat and

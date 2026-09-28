@@ -1,0 +1,634 @@
+[
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "valid",
+    "card_shape": "valid",
+    "outcome": "OK",
+    "data": {
+      "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+      "base": "active",
+      "applicable": true,
+      "holds": {
+        "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+        "overlay": "none",
+        "live_overlays": [
+          "contact_attempted",
+          "engaged"
+        ],
+        "unserved": [],
+        "in_flight": [],
+        "open_tasks": [],
+        "correction_holds": [],
+        "rest_holds": []
+      },
+      "audiences": [],
+      "work_orders": [],
+      "last_inch": [],
+      "capabilities": {
+        "finalizer": "unavailable",
+        "reporter_return": "unavailable",
+        "appeal": "unavailable",
+        "acceptance_transfer": "unavailable",
+        "late_proof": "not_evaluated",
+        "same_human_evaluation": "not_evaluated"
+      }
+    },
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "valid",
+    "card_shape": "upper",
+    "outcome": "OK",
+    "data": {
+      "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+      "base": "active",
+      "applicable": true,
+      "holds": {
+        "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+        "overlay": "none",
+        "live_overlays": [
+          "contact_attempted",
+          "engaged"
+        ],
+        "unserved": [],
+        "in_flight": [],
+        "open_tasks": [],
+        "correction_holds": [],
+        "rest_holds": []
+      },
+      "audiences": [],
+      "work_orders": [],
+      "last_inch": [],
+      "capabilities": {
+        "finalizer": "unavailable",
+        "reporter_return": "unavailable",
+        "appeal": "unavailable",
+        "acceptance_transfer": "unavailable",
+        "late_proof": "not_evaluated",
+        "same_human_evaluation": "not_evaluated"
+      }
+    },
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "valid",
+    "card_shape": "missing",
+    "outcome": "LookupError",
+    "message": "abcdef02-1234-4567-8901-abcdef012345",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "valid",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "unset",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "unset",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "unset",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "unset",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "empty",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "empty",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "empty",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "empty",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "mismatch",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "mismatch",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "mismatch",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "mismatch",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "malformed",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "malformed",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "malformed",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "postgres",
+    "role_actual": [
+      "postgres",
+      true,
+      true
+    ],
+    "context": "malformed",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "valid",
+    "card_shape": "valid",
+    "outcome": "OK",
+    "data": {
+      "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+      "base": "active",
+      "applicable": true,
+      "holds": {
+        "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+        "overlay": "none",
+        "live_overlays": [
+          "contact_attempted",
+          "engaged"
+        ],
+        "unserved": [],
+        "in_flight": [],
+        "open_tasks": [],
+        "correction_holds": [],
+        "rest_holds": []
+      },
+      "audiences": [],
+      "work_orders": [],
+      "last_inch": [],
+      "capabilities": {
+        "finalizer": "unavailable",
+        "reporter_return": "unavailable",
+        "appeal": "unavailable",
+        "acceptance_transfer": "unavailable",
+        "late_proof": "not_evaluated",
+        "same_human_evaluation": "not_evaluated"
+      }
+    },
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "valid",
+    "card_shape": "upper",
+    "outcome": "OK",
+    "data": {
+      "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+      "base": "active",
+      "applicable": true,
+      "holds": {
+        "card_id": "abcdef01-1234-4567-8901-abcdef012345",
+        "overlay": "none",
+        "live_overlays": [
+          "contact_attempted",
+          "engaged"
+        ],
+        "unserved": [],
+        "in_flight": [],
+        "open_tasks": [],
+        "correction_holds": [],
+        "rest_holds": []
+      },
+      "audiences": [],
+      "work_orders": [],
+      "last_inch": [],
+      "capabilities": {
+        "finalizer": "unavailable",
+        "reporter_return": "unavailable",
+        "appeal": "unavailable",
+        "acceptance_transfer": "unavailable",
+        "late_proof": "not_evaluated",
+        "same_human_evaluation": "not_evaluated"
+      }
+    },
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "valid",
+    "card_shape": "missing",
+    "outcome": "LookupError",
+    "message": "abcdef02-1234-4567-8901-abcdef012345",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "valid",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "unset",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "unset",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "unset",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "unset",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "empty",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "empty",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "empty",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "empty",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "mismatch",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "mismatch",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "mismatch",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "mismatch",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "malformed",
+    "card_shape": "valid",
+    "outcome": "ValueError",
+    "message": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "malformed",
+    "card_shape": "upper",
+    "outcome": "ValueError",
+    "message": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "malformed",
+    "card_shape": "missing",
+    "outcome": "ValueError",
+    "message": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+    "transaction_status": "IDLE"
+  },
+  {
+    "role": "spine_app",
+    "role_actual": [
+      "spine_app",
+      false,
+      false
+    ],
+    "context": "malformed",
+    "card_shape": "malformed",
+    "outcome": "LookupError",
+    "message": "fictional-not-uuid",
+    "transaction_status": "IDLE"
+  }
+]

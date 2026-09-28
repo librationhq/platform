@@ -1,0 +1,235 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "START_HERE.md",
+    "bytes": 10074,
+    "lines": 175,
+    "sha256": "48a59371618b403e188e26754faeaf07b1d6e36391bb22067e77ed633d818e69",
+    "exact_source": true
+  },
+  {
+    "path": "session/harness/codex.md",
+    "bytes": 7967,
+    "lines": 130,
+    "sha256": "7d6394f55cce059d8be25834fbb98cc644d8ab0baec6a6fa2ae02c0c884e41c4",
+    "exact_source": true
+  },
+  {
+    "path": "exchange/THE_HANDOFF.md",
+    "bytes": 149650,
+    "lines": 2558,
+    "sha256": "c497bff92e9ace0797e6413e31836a1a3ffb487927d734bfbb9593ee45bbaf7c",
+    "exact_source": true
+  },
+  {
+    "path": "3_Engineering.md",
+    "bytes": 261483,
+    "lines": 2300,
+    "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+    "exact_source": true
+  },
+  {
+    "path": "1_Vision.md",
+    "bytes": 24786,
+    "lines": 140,
+    "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+    "exact_source": true
+  },
+  {
+    "path": "ARCHITECTURE.md",
+    "bytes": 155474,
+    "lines": 2025,
+    "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+    "exact_source": true
+  },
+  {
+    "path": "exchange/CAPABILITY_LEDGER.md",
+    "bytes": 122608,
+    "lines": 337,
+    "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+    "exact_source": true
+  },
+  {
+    "path": "exchange/investigations/capability-map-INV-4526.md",
+    "bytes": 87747,
+    "lines": 774,
+    "sha256": "4aa0ddfbdd3e77b85556865ba1734d03c44eaeacbcc29be744754f0f67941610",
+    "exact_source": true
+  },
+  {
+    "path": "exchange/RULINGS_2026-09-25.md",
+    "bytes": 11326,
+    "lines": 64,
+    "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+    "exact_source": true
+  },
+  {
+    "path": "exchange/PRESUMED_RULINGS.md",
+    "bytes": 36850,
+    "lines": 462,
+    "sha256": "1e800b944bfdabc616e1a1edb3b261baa4a2305ba930be1202706ec27e5dcacb",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/statespec/model.py",
+    "bytes": 45503,
+    "lines": 854,
+    "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/statespec/explore.py",
+    "bytes": 7629,
+    "lines": 200,
+    "sha256": "e46b6ea733d768421ba98ceec125ca7201d7a21f973ecf305fa1db63981bb295",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/route/apply.py",
+    "bytes": 33883,
+    "lines": 624,
+    "sha256": "0bfd1c908fae178e3af9e1a977634e22ffd0cccd02e83b8fb3cbf3858480eb3f",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/triage/ratify.py",
+    "bytes": 24995,
+    "lines": 436,
+    "sha256": "b5df818a4ebab9b5480e5db380896004af96e2e4d75b324476388fe96fbb4e69",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/worker.py",
+    "bytes": 137443,
+    "lines": 2383,
+    "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/correction.py",
+    "bytes": 27289,
+    "lines": 474,
+    "sha256": "0e9bb4dda6c465188587ff099528075dcecfefae3ce1d261142e3ef45f6b3555",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/lifecycle.py",
+    "bytes": 34456,
+    "lines": 590,
+    "sha256": "ec4018f3d77ab7c49f2f892f804c6171ffaf863704c46dbea4f50b436f6e8c61",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/compose.py",
+    "bytes": 52497,
+    "lines": 884,
+    "sha256": "6e56ba0d63ae623686c39c2aaf0cc09e3deca422abb96103d73ecf28e3307c99",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/confession.py",
+    "bytes": 102311,
+    "lines": 1666,
+    "sha256": "1ec4c31af1223de93b6b31d894f9cb4900113389a6a4289bc33e7086096b0f45",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/draft.py",
+    "bytes": 16035,
+    "lines": 284,
+    "sha256": "f6752e27d1f8c4633d86ae705bd21d261ef9ec2d3b7b80625cfb43d4efc306e3",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/reassess.py",
+    "bytes": 13747,
+    "lines": 244,
+    "sha256": "47d5c9194b95585205f424e731878c98226c9b44f6917bf220496ba28874e50f",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/notify/send.py",
+    "bytes": 99368,
+    "lines": 1758,
+    "sha256": "c75f048801fc910b142a7f0e90e47eba015cb77a4183c3f53aaa7874451c82ca",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/protect.py",
+    "bytes": 16190,
+    "lines": 260,
+    "sha256": "7d5d9df54fd3f5032c76afae678d4e0d3c08966c1a6a145933f9d26e6531989a",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/escalation.py",
+    "bytes": 22458,
+    "lines": 407,
+    "sha256": "bf65735495c78ae77868c6657c2beb2fae75400e132bef0e5f7720af48d914eb",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/walk.py",
+    "bytes": 13401,
+    "lines": 230,
+    "sha256": "a3a2302da83f292abb816ac387052947c411ad8bf14c87c1bfdd5e9430fbc9f3",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/tests/test_console_holds.py",
+    "bytes": 65040,
+    "lines": 1190,
+    "sha256": "d2e8934f55975a8973cc42b951b65e0a994fbd8256b3dff91ce39e3e9cd74afe",
+    "exact_source": true
+  },
+  {
+    "path": "packages/spine/tests/db_util.py",
+    "bytes": 3843,
+    "lines": 82,
+    "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "exact_source": true
+  },
+  {
+    "path": "db/migrations/0003_cards_and_tuple.sql",
+    "bytes": 7770,
+    "lines": 151,
+    "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+    "exact_source": true
+  },
+  {
+    "path": "db/migrations/0115_the_clock_over_waiting.sql",
+    "bytes": 8159,
+    "lines": 162,
+    "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6",
+    "exact_source": true
+  },
+  {
+    "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+    "bytes": 4177,
+    "lines": 83,
+    "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "exact_source": true
+  },
+  {
+    "path": "db/apply_harness.py",
+    "bytes": 157048,
+    "lines": 2499,
+    "sha256": "f2dde030a643d9bfb2e93baf76689be74966fd245c030317ea788b988de1078b",
+    "exact_source": true
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/store-terminal-holds-PLAN-4645.md",
+    "bytes": 3919,
+    "lines": 13,
+    "sha256": "0fd934ac63d2254d1543415ac56aace8f26699e0c2c71d6565b7ff746472579e",
+    "context_only": true
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/late-not-campus-REVIEW-4645.md",
+    "bytes": 31043,
+    "lines": 161,
+    "sha256": "aad6f8c7083b1e5f85ef3326d9f91587db21934efe864ee29c19bf2dfabec14e",
+    "context_only": true
+  }
+]

@@ -1,0 +1,62 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+HEAD is now at ac26388c records: part 13 of 2026-09-26 — the docket and register to the cut, records door 4625's report as evidence
+base ac26388c
+  a conflict in the generated map alone: regenerated at the landing head and the pick continued
+cherry-picked 40 commit(s): the count matches and every original is named once by its -x trailer; the sequence completed
+  blob ids identical for 34 of 35 compared files between the picked commits and the landing head; 0 file(s) differ only by main's own movement since the maker's base and 1 file(s) only because several picked commits from separate branches touch them, the picked hunk lines byte-identical to each maker's; 1 generated file(s) regenerated and checked instead
+check_landing: base origin/main  head HEAD  41 commit(s)  37 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 41 commit(s), parsed by `git interpret-trailers --parse`
+  · 7e3afcb declares: unattended · rulings 64 89 99 100 · local integration after independen
+  · fbd3842 declares: unattended · PR-36 and ruling 100 · bounded direct reader guard under 
+  · 716d4d2 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 5dad5be declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · b415946 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · c3a849c declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · a21e97c declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · 4b754f2 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 5bb0c7e declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 30a13c5 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 5ceb1cc declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 9d4f0ce declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 955194f declares: unattended · rulings 64 89 100 112 · PR-35 local source preparation; i
+  · 8fcfc7a declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 6c9639e declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 548f49e declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 450491a declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 6491467 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · f4f77ea declares: unattended · rulings 64 89 99 100 · PR-33 local instrument maintenance
+  · 8548e48 declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 2c134e6 declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · a7f8c6d declares: unattended · rulings 89 99 100 · PR-31 · maker preparation; independen
+  · b8b2f38 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · e638e15 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · a1fe864 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · ded4d5a declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 2f4cea2 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 1b42db0 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 3882632 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · edf07ff declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 2ef1c0c declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 5f6bcff declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 641f00a declares: unattended · rulings 19 89 99 100 · source preparation; independent fo
+  · b3f0990 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 962553d declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · d8cb494 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 33e74ac declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 1c48125 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 96e80f5 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · a684459 declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+  · 549fd67 declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 4089 added line(s) in 37 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+NOPUSH: the landing is cut and checked at 7e3afcb8 on codex/land-reviewed-local-integration-r5-2026-09-28 (worktree ~/.codex/worktrees/tripwire-anchor/Libration AI Platform); nothing pushed — push with: git -C "~/.codex/worktrees/tripwire-anchor/Libration AI Platform" push -q -u origin codex/land-reviewed-local-integration-r5-2026-09-28
+Integration HEAD 7e3afcb876bfcc952b2ae9b8ce07183adfcb832c
+Generated picks 40 units 14
+Clean source ''

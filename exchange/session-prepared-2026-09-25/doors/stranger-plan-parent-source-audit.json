@@ -1,0 +1,13 @@
+{
+  "source": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "report_bytes": 58129,
+  "report_sha256": "aeed31b56f1558f498eb1613730aa327d6a5f25a9fcce90d3b9765941ef2c177",
+  "five_story_source_hashes_verified": {
+    "test_journey_1_member_reports.py": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847",
+    "test_journey_2_operator_accepts.py": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4",
+    "test_journey_3_recipient_guided.py": "9eca808b95a78756c6cfd4e0f93bab3defd4a248176698db8608f41e0d15cf7d",
+    "test_journey_4_maintainer_recovers.py": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389",
+    "test_journey_5_verifier_establishes.py": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9"
+  },
+  "scope": "Report identity and exact source bindings, not fresh story outcomes or implementation review."
+}

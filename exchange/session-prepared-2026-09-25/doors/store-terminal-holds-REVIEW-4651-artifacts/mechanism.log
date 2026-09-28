@@ -1,0 +1,7 @@
+SERVER ('PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit', 'postgres')
+{"isolation": "REPEATABLE READ", "method": "lock_only", "before": ["(0,1)", "880", 0], "first_snapshot_children": 0, "after_second": ["(0,1)", "880", 0], "first_after_lock_children": 0, "outcome": "stale_admission_committed", "final": [true, 1]}
+{"isolation": "REPEATABLE READ", "method": "noop", "before": ["(0,3)", "883", 0], "first_snapshot_children": 0, "after_second": ["(0,4)", "884", 0], "outcome": "SerializationFailure", "sqlstate": "40001", "message": "could not serialize access due to concurrent update", "final": [false, 1]}
+{"isolation": "REPEATABLE READ", "method": "increment", "before": ["(0,5)", "885", 0], "first_snapshot_children": 0, "after_second": ["(0,6)", "886", 1], "outcome": "SerializationFailure", "sqlstate": "40001", "message": "could not serialize access due to concurrent update", "final": [false, 1]}
+{"isolation": "READ COMMITTED", "method": "noop", "before": ["(0,7)", "887", 0], "first_snapshot_children": 0, "after_second": ["(0,8)", "888", 0], "first_after_lock_children": 1, "outcome": "current_hold_seen_refused", "final": [false, 1]}
+MECHANISM_WITNESS_PASS; toy tables, no production triggers tested
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4651", "volumes": ["b8043194964d23cb26ea85247b8607347ce4105fea13b9e285567281ec2b3010"], "all_absent": true}

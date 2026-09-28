@@ -1,0 +1,64 @@
+{
+  "cases_per_tree": 40,
+  "unchanged_complete_results": 32,
+  "changed_precedence": [
+    {
+      "role": "postgres",
+      "context": "unset",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "postgres",
+      "context": "empty",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "postgres",
+      "context": "mismatch",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "postgres",
+      "context": "malformed",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "spine_app",
+      "context": "unset",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "spine_app",
+      "context": "empty",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "spine_app",
+      "context": "mismatch",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    },
+    {
+      "role": "spine_app",
+      "context": "malformed",
+      "card_shape": "malformed",
+      "before": "LookupError",
+      "after": "ValueError"
+    }
+  ],
+  "successful_results": 4,
+  "all_idle": true
+}

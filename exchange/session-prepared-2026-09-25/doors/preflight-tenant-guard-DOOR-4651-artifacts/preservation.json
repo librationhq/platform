@@ -1,0 +1,8 @@
+{
+  "source": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+  "base": "ae19132e9342c684167a677b56b9b5387204d11e",
+  "numstat": "2\t0\tpackages/spine/console/disposition_read.py\n",
+  "whole_old_bytes_restored_removing_exact_two_additions": true,
+  "baseline_sha256": "dd17d4d0fca88e14008e666c2d7df6cd53caa246c488c781cf19ef68d4ec77af",
+  "final_sha256": "820e0008b0b4c46d830f31a763ea21818929369d2c11083f138eb6fb4e13b956"
+}

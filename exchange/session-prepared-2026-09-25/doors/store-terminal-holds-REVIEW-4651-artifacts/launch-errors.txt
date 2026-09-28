@@ -1,0 +1,7 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+Initial shell redirection failed because artifact directory did not exist; Python was not launched.
+After mkdir, unprivileged launch asserted before acquisition because Docker inspect could not access socket. Follow-up exact container inspection returned exit 1, stdout [], stderr: permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock
+Authorized escalated run then completed exit 0. No auto-review rejection occurred.
+Source lookup errors: db/migrations/0003_cards_audiences_notices.sql, packages/spine/protect/discharge.py, packages/spine/tests/test_console_acts.py, exchange/ENFORCEMENT_MAP.md do not exist at origin/main. Correct paths were found and read: 0003_cards_and_tuple.sql, packages/spine/protect.py, packages/spine/tests/test_console_holds.py, exchange/CAPABILITY_LEDGER.md.
+Some batched source/web outputs were truncated; relevant load-bearing excerpts were reread in bounded calls. No whole-file reading claim is made for source modules from manifest hashing or a grep.

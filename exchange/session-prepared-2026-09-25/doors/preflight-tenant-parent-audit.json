@@ -1,0 +1,51 @@
+{
+  "source": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+  "report_sha256": "c966724c92f6642943e03998eb52cd9d994cb0a47f2ba28976ccb66e9bff7fb8",
+  "before": 40,
+  "after": 40,
+  "raw_identical": 32,
+  "changed": [
+    [
+      "postgres",
+      "unset",
+      "malformed"
+    ],
+    [
+      "postgres",
+      "empty",
+      "malformed"
+    ],
+    [
+      "postgres",
+      "mismatch",
+      "malformed"
+    ],
+    [
+      "postgres",
+      "malformed",
+      "malformed"
+    ],
+    [
+      "spine_app",
+      "unset",
+      "malformed"
+    ],
+    [
+      "spine_app",
+      "empty",
+      "malformed"
+    ],
+    [
+      "spine_app",
+      "mismatch",
+      "malformed"
+    ],
+    [
+      "spine_app",
+      "malformed",
+      "malformed"
+    ]
+  ],
+  "all_transactions_idle": true,
+  "successful_projections": 4
+}

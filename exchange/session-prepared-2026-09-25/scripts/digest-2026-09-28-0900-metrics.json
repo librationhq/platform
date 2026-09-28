@@ -1,0 +1,17 @@
+{
+  "as_of": "2026-09-28 08:59:22 IST",
+  "main": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "integration": "7e3afcb876bfcc952b2ae9b8ce07183adfcb832c",
+  "units": 14,
+  "source_picks": 40,
+  "root_telemetry_time": "2026-09-28T03:28:07.999Z",
+  "root_usage": {
+    "input_tokens": 106059091,
+    "cached_input_tokens": 102835840,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 449672,
+    "reasoning_output_tokens": 142015,
+    "total_tokens": 106508763
+  },
+  "counts": "rows: 212\nclass loop: 16\nclass ac: 72\nclass journey: 25\nclass integration: 19\nclass refusal: 63\nclass scope: 17\nstate GREEN: 59\nstate AMBER: 59\nstate RED: 64\nstate WAITS-FOUNDER: 12\nstate SCOPE-PHASE-2: 12\nstate SCOPE-PHASE-4: 2\nstate SCOPE-PHASE-5: 3\nstate SUPERSEDED: 1"
+}

@@ -1,0 +1,24 @@
+[
+  {
+    "argv": [
+      "docker",
+      "container",
+      "inspect",
+      "spine-intake-test-pg-4651"
+    ],
+    "exit": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg-4651\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "volume",
+      "inspect",
+      "29e517a54dff647ebba914bdcaf0e0b2a46c3b6ab5bc44a4b42094f7baf715a5"
+    ],
+    "exit": 1,
+    "stdout": "[]\n",
+    "stderr": "Error response from daemon: get 29e517a54dff647ebba914bdcaf0e0b2a46c3b6ab5bc44a4b42094f7baf715a5: no such volume\n"
+  }
+]

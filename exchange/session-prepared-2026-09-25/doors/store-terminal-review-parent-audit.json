@@ -1,0 +1,7 @@
+{
+  "source": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "verified_source_count": 19,
+  "four_mechanism_cases_independently_parsed": true,
+  "captured_volume_acquisition_and_absence_verified": true,
+  "scope": "Recorded toy old-snapshot schedule only; not simultaneous waits, app-role RLS or production triggers."
+}
