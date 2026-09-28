@@ -1,0 +1,15 @@
+{
+  "at": "2026-09-29 01:17:02 IST",
+  "head": "7ed14ccb86bc3752f480aae0f57507c441f614e1",
+  "tree": "0a5921c25445142f97cc57e12023767b7a69b3bb",
+  "parent": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+  "shortstat": "191 files changed, 53060 insertions(+)",
+  "paths": 191,
+  "clean": true,
+  "handoff_path": "exchange/HANDOFF-2026-09-29-clean-stop.md",
+  "handoff_sha256": "d3b2d6b9e41d5980802436caf3e44ce8f7899ffb5bea46ffdb4a1b003fca2796",
+  "raw_whitespace_paths": 8,
+  "raw_whitespace_diagnostics": 1868,
+  "external_action": false,
+  "stop": true
+}

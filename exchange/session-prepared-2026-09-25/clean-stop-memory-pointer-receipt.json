@@ -1,0 +1,25 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-29 01:18:57 IST",
+  "checkpoint": "7ed14ccb86bc3752f480aae0f57507c441f614e1",
+  "method": "Append current dated stop pointer, preserving all earlier memory bytes; no vault read/write.",
+  "files": [
+    {
+      "path": "~/.claude/projects/-Users-<user>/memory/libration-resume-point-2026-09-25.md",
+      "old_bytes": 3210,
+      "old_sha256": "45aea3080e93850cd1e7cde99f3c097bef25c031e7edb7e6ddce2eb43e83fe02",
+      "new_bytes": 5805,
+      "new_sha256": "beac0eed8e519f7995e6f7c004938ece9c03d099a738f3acea800fac1f3570d6",
+      "exact_old_prefix": true
+    },
+    {
+      "path": "~/.claude/projects/-Users-<user>/memory/MEMORY.md",
+      "old_bytes": 6294,
+      "old_sha256": "0ffbb221a33a636af966c612f7e33efd24a80cadecb742904512d9e462480ff9",
+      "new_bytes": 6645,
+      "new_sha256": "f3adf3238e196541a71a7b50d4c67db3cc789f67217aa65af6e43efab27d5f23",
+      "exact_old_prefix": true
+    }
+  ]
+}
