@@ -1,0 +1,5 @@
+117	0	packages/spine/tests/stranger_capture.py
+190	39	packages/spine/tests/test_stranger.py
+9	0	tools/STRANGER_STAGE1.md
+20	36	tools/stranger.py
+2	2	tools/stranger_sources.json

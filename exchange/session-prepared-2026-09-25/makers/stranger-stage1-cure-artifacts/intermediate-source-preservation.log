@@ -1,0 +1,91 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["python3", "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage1-artifacts/compare-source.py"], "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform", "classification": "AST and full-byte comparison only", "env": {"PYTHONDONTWRITEBYTECODE": "1", "SPINE_TEST_WORKER": null, "SPINE_WORKER": null}}
+[
+  {
+    "path": "packages/spine/tests/test_living_loop.py",
+    "reverse_plumbing_restores_entire_base_bytes": true,
+    "assertion_ASTs_equal": true,
+    "assertions": 301,
+    "subprocess_run_ASTs_equal": true,
+    "subprocess_run_calls": 1,
+    "HTTP_client_call_ASTs_equal": true,
+    "HTTP_client_calls": 50,
+    "test_method_names_equal": true,
+    "test_methods": 20,
+    "base_sha256": "8492e30923428080b2e3bc2b8fb5daf7fd1672b451afd1fff85cf0f06387ba20",
+    "final_sha256": "6cb8fa4985142e41504f978b0f2539fa804090e8bf9d0ede12961993f6324fe7"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_1_member_reports.py",
+    "reverse_plumbing_restores_entire_base_bytes": true,
+    "assertion_ASTs_equal": true,
+    "assertions": 96,
+    "subprocess_run_ASTs_equal": true,
+    "subprocess_run_calls": 1,
+    "HTTP_client_call_ASTs_equal": true,
+    "HTTP_client_calls": 28,
+    "test_method_names_equal": true,
+    "test_methods": 1,
+    "base_sha256": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847",
+    "final_sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "reverse_plumbing_restores_entire_base_bytes": true,
+    "assertion_ASTs_equal": true,
+    "assertions": 96,
+    "subprocess_run_ASTs_equal": true,
+    "subprocess_run_calls": 1,
+    "HTTP_client_call_ASTs_equal": true,
+    "HTTP_client_calls": 49,
+    "test_method_names_equal": true,
+    "test_methods": 1,
+    "base_sha256": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4",
+    "final_sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "reverse_plumbing_restores_entire_base_bytes": true,
+    "assertion_ASTs_equal": true,
+    "assertions": 55,
+    "subprocess_run_ASTs_equal": true,
+    "subprocess_run_calls": 1,
+    "HTTP_client_call_ASTs_equal": true,
+    "HTTP_client_calls": 12,
+    "test_method_names_equal": true,
+    "test_methods": 1,
+    "base_sha256": "9eca808b95a78756c6cfd4e0f93bab3defd4a248176698db8608f41e0d15cf7d",
+    "final_sha256": "65c1e2f8a1925765a7e8074e67c4972c36aa66dbcea37927d8f29894a20f39b2"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "reverse_plumbing_restores_entire_base_bytes": true,
+    "assertion_ASTs_equal": true,
+    "assertions": 80,
+    "subprocess_run_ASTs_equal": true,
+    "subprocess_run_calls": 1,
+    "HTTP_client_call_ASTs_equal": true,
+    "HTTP_client_calls": 13,
+    "test_method_names_equal": true,
+    "test_methods": 1,
+    "base_sha256": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389",
+    "final_sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "reverse_plumbing_restores_entire_base_bytes": true,
+    "assertion_ASTs_equal": true,
+    "assertions": 36,
+    "subprocess_run_ASTs_equal": true,
+    "subprocess_run_calls": 1,
+    "HTTP_client_call_ASTs_equal": true,
+    "HTTP_client_calls": 8,
+    "test_method_names_equal": true,
+    "test_methods": 1,
+    "base_sha256": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9",
+    "final_sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c"
+  }
+]
+
+exit=0

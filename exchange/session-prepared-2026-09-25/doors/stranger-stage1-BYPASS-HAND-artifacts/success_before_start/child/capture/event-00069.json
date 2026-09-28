@@ -1,0 +1,50 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/verifier/verify_libration_export.py",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/success_before_start/child/capture/blobs/e022887b089b4d38a223f430dd148abce5f68e59ac73ccb210ac74745b57fc57",
+      "--ca",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/success_before_start/child/capture/blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+      "--head",
+      "1:0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "ca_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/success_before_start/child/capture/blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+    "input_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/success_before_start/child/capture/blobs/e022887b089b4d38a223f430dd148abce5f68e59ac73ccb210ac74745b57fc57",
+    "label": "secondary",
+    "mode": "ordinary",
+    "original": {
+      "after_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+      "before_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+      "body": {
+        "$blob": "blobs/e022887b089b4d38a223f430dd148abce5f68e59ac73ccb210ac74745b57fc57",
+        "bytes": 166,
+        "sha256": "e022887b089b4d38a223f430dd148abce5f68e59ac73ccb210ac74745b57fc57"
+      },
+      "ca": {
+        "$blob": "blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+        "bytes": 38,
+        "sha256": "fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49"
+      },
+      "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+      "head_origin": "extra capture-only fixture DB reads bracketing this response",
+      "label": "secondary",
+      "mode": "ordinary",
+      "observed_at": "2026-09-28T04:57:09.320863+00:00",
+      "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+      "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+      "trust_origin": "fictional local test authority; public CA only; validity is time limited",
+      "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    },
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "GREEN: head pinned and reached",
+    "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+  },
+  "kind": "additional-cli",
+  "run_id": "artifact-run",
+  "sequence": 69,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,12 @@
+3	1	ARCHITECTURE_MAP.md
+431	0	packages/spine/tests/stranger_capture.py
+8	1	packages/spine/tests/test_journey_1_member_reports.py
+8	1	packages/spine/tests/test_journey_2_operator_accepts.py
+8	1	packages/spine/tests/test_journey_3_recipient_guided.py
+8	1	packages/spine/tests/test_journey_4_maintainer_recovers.py
+8	1	packages/spine/tests/test_journey_5_verifier_establishes.py
+6	0	packages/spine/tests/test_living_loop.py
+454	0	packages/spine/tests/test_stranger.py
+77	0	tools/STRANGER_STAGE1.md
+329	0	tools/stranger.py
+27	0	tools/stranger_sources.json

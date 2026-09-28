@@ -1,0 +1,26 @@
+{
+  "baseline_records": 99,
+  "store": 89,
+  "races": 10,
+  "baseline_new_refusal_failures": 75,
+  "consistency_failures": 69,
+  "context_failures": 6,
+  "concurrent_inconsistent_commits": 9,
+  "preexisting_controls": [
+    "existing_parent_tenant_fk",
+    "serializable_old_snapshot"
+  ],
+  "candidate_records": 102,
+  "candidate_only_cases": [
+    "I1_child_active",
+    "I1_child_reopened_for_correction",
+    "I1_child_triaged"
+  ],
+  "candidate_constraint_counts": {
+    "<none-or-race>": 23,
+    "card_hold_context": 6,
+    "card_hold_consistency": 72,
+    "audiences_tenant_card_fkey": 1
+  },
+  "qualification": "first candidate17-method pass only; upgrade/API/catalogue/fullgate/independentdoors not established"
+}

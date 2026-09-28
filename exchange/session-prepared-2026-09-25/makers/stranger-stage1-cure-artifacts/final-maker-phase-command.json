@@ -1,0 +1,20 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "python3",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-phase-bypass.py",
+    "--repo",
+    "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "--head",
+    "cc50e961636cac641338655e141c9eab8302ec02",
+    "--output",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage1-cure-artifacts/final-maker-phase-controls"
+  ],
+  "environment_override": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "classification": "Synthetic NamedCase cases with fake connection/verifier results; no real selectors, database, TSA or network. Parent-authored script executed by maker: NOT independent re-review.",
+  "exit": 0,
+  "maximum_error_characters": 926
+}

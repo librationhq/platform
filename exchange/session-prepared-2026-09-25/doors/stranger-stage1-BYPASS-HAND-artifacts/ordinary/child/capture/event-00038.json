@@ -1,0 +1,56 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/verifier/verify_libration_export.py",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/ordinary/input-4-planted.json",
+      "--ca",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/ordinary/public-ca.txt",
+      "--openssl",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/ordinary/ess-shim",
+      "--explain",
+      "--head",
+      "1:0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "body": {
+      "$blob": "blobs/eb66951848e74b56f35ad9c05b8bfe0129dac65cb253d303198f4eb1397540c5",
+      "bytes": 131,
+      "sha256": "eb66951848e74b56f35ad9c05b8bfe0129dac65cb253d303198f4eb1397540c5"
+    },
+    "ca": {
+      "$blob": "blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+      "bytes": 38,
+      "sha256": "fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49"
+    },
+    "expected_returncode": 1,
+    "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "head_origin": "existing argv; J5 controls derive from earlier DB-pinned verified tail",
+    "label": "planted.json",
+    "mode": "ESS-emulation",
+    "openssl_under_shim": {
+      "executable": "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "openssl_path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+      "openssl_sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+      "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+      "python_sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+    },
+    "original": "secondary",
+    "returncode": 1,
+    "shim": {
+      "$blob": "blobs/a6c67d0ef73780009d8d19282e5ca4b9a59457e728278d623cc8970d954f594d",
+      "bytes": 23,
+      "sha256": "a6c67d0ef73780009d8d19282e5ca4b9a59457e728278d623cc8970d954f594d"
+    },
+    "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+    "stderr": "",
+    "stdout": "RED [canonical]: fictional",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "artifact-run",
+  "sequence": 38,
+  "stage": "named-replay-v1"
+}

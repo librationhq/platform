@@ -1,0 +1,9 @@
+{
+  "data": {
+    "test_id": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+  },
+  "kind": "addSuccess",
+  "run_id": "artifact-run",
+  "sequence": 51,
+  "stage": "named-replay-v1"
+}

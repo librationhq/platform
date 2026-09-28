@@ -1,0 +1,29 @@
+{
+  "data": {
+    "after_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "before_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "body": {
+      "$blob": "blobs/a3bbb03582aba6cfddee9c94f435ef1f2ee0b6fb08bfa1e2d73395f1942b802e",
+      "bytes": 163,
+      "sha256": "a3bbb03582aba6cfddee9c94f435ef1f2ee0b6fb08bfa1e2d73395f1942b802e"
+    },
+    "ca": {
+      "$blob": "blobs/1aff799a1915629b98966e2a74d6521536aca2a9de7e1ce335af131fb5bcf650",
+      "bytes": 44,
+      "sha256": "1aff799a1915629b98966e2a74d6521536aca2a9de7e1ce335af131fb5bcf650"
+    },
+    "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "head_origin": "extra capture-only fixture DB reads bracketing this response",
+    "label": "secondary",
+    "mode": "ordinary",
+    "observed_at": "2026-09-28T05:15:28.037618+00:00",
+    "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+    "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+    "trust_origin": "fictional local test authority; public CA only; validity is time limited",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-response",
+  "run_id": "phase-run",
+  "sequence": 15,
+  "stage": "named-replay-v1"
+}

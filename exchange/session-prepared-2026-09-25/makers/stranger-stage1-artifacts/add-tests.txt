@@ -1,0 +1,198 @@
+    def load_fixture(self, source):
+        name = 'stranger_fixture_' + str(len(list(self.root.iterdir())))
+        path = self.root / (name + '.py')
+        path.write_text(source)
+        module = types.ModuleType(name)
+        module.__file__ = str(path)
+        sys.modules[name] = module
+        self.addCleanup(sys.modules.pop, name, None)
+        exec(compile(source, str(path), 'exec'), module.__dict__)
+        return unittest.defaultTestLoader.loadTestsFromModule(module)
+
+    def test_all_fixture_failure_and_skip_shapes_remain_incomplete(self):
+        cases = {
+            'setup_class': '    @classmethod\n    def setUpClass(cls): raise RuntimeError("setup")\n',
+            'skip_class': '    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest("skip")\n',
+            'teardown_class': '    @classmethod\n    def tearDownClass(cls): raise RuntimeError("teardown")\n',
+            'setup': '    def setUp(self): raise RuntimeError("setup")\n',
+            'teardown': '    def tearDown(self): raise RuntimeError("teardown")\n',
+            'cleanup': '    def setUp(self): self.addCleanup(lambda: self.fail("cleanup"))\n',
+            'module_setup': '\ndef setUpModule(): raise RuntimeError("module setup")\n',
+            'module_teardown': '\ndef tearDownModule(): raise RuntimeError("module teardown")\n',
+            'module_cleanup': '\ndef setUpModule(): unittest.addModuleCleanup(lambda: 1/0)\n',
+        }
+        for key, fixture in cases.items():
+            with self.subTest(shape=key):
+                source = 'import unittest\nclass Example(unittest.TestCase):\n    def test_example(self): pass\n' + fixture
+                suite = self.load_fixture(source)
+                required = [next(iter(next(iter(suite)))).id()]
+                report = stranger.run_suite(suite, required,
+                                            capture.Store(self.root / key, 'fixture-run'))
+                self.assertFalse(report['tests_complete'])
+
+    def test_expected_failure_unexpected_success_and_skipped_subtest_are_not_success(self):
+        bodies = [
+            '    @unittest.expectedFailure\n    def test_example(self): self.fail("expected")\n',
+            '    @unittest.expectedFailure\n    def test_example(self): pass\n',
+            '    def test_example(self):\n        with self.subTest(part="fictional"): self.skipTest("skip")\n',
+            '    @unittest.skip("decorator")\n    def test_example(self): pass\n',
+        ]
+        for i, body in enumerate(bodies):
+            with self.subTest(shape=i):
+                suite = self.load_fixture('import unittest\nclass Example(unittest.TestCase):\n' + body)
+                required = [next(iter(next(iter(suite)))).id()]
+                store = capture.Store(self.root / ('result-' + str(i)), 'fixture-run')
+                report = stranger.run_suite(suite, required, store)
+                self.assertFalse(report['tests_complete'])
+                self.assertEqual(report['ordinary_tests_run'], 1)
+
+    def test_observation_preserves_standard_counts_and_successful_subtests(self):
+        source = ('import unittest\nclass Example(unittest.TestCase):\n'
+                  '    def test_example(self):\n'
+                  '        with self.subTest(part="fictional"): self.assertEqual(1,1)\n')
+        suite = self.load_fixture(source)
+        required = [next(iter(next(iter(suite)))).id()]
+        store = capture.Store(self.root / 'observed', 'fixture-run')
+        report = stranger.run_suite(suite, required, store)
+        plain = unittest.TextTestRunner(stream=io.StringIO()).run(self.load_fixture(source))
+        self.assertTrue(report['tests_complete'])
+        self.assertEqual(report['ordinary_tests_run'], plain.testsRun)
+        self.assertEqual(report['ordinary_was_successful'], plain.wasSuccessful())
+        self.assertEqual(sum(e['kind'] == 'addSuccess' for e in store.events), 1)
+        self.assertEqual(sum(e['kind'] == 'addSubTest' for e in store.events), 1)
+
+    def populated_capture(self, suffix='artifacts'):
+        import base64
+        fake = self.root / 'verifier.py'
+        fake.write_text("print('GREEN: head pinned and reached')\n")
+        ca = self.root / 'public-ca.txt'
+        ca.write_bytes(b'fictional public CA, not a private key')
+        shim = self.root / 'ess-shim'
+        shim.write_text('fictional ESS emulation')
+        store = capture.Store(self.root / suffix, 'artifact-run')
+        cap = capture.Capture(store, {'fictional_source': 'one'}, fake, sys.executable)
+        class Cursor:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, sql, args): pass
+            def fetchone(self): return (1, b'\x00' * 32)
+        conn = types.SimpleNamespace(cursor=Cursor)
+        for number, story in enumerate(capture.STORIES):
+            test = types.SimpleNamespace(id=lambda s=story: s, conn=conn)
+            with capture.activated(cap):
+                for label in ('primary', 'secondary'):
+                    raw = json.dumps({'events': [{'seq': 1, 'row_hash': base64.b64encode(b'\x00'*32).decode()}],
+                                      'fictional_story': number, 'response': label}, indent=2).encode() + b'\n'
+                    before = capture.before_response(test, 'fictional-tenant')
+                    capture.response(test, label, types.SimpleNamespace(content=raw, status_code=200), ca, before)
+                for label, (original, code, pinned, mode) in capture.CONTROLS[story].items():
+                    body = store.read_blob(cap.responses[story, original]['body'])
+                    # Primary preserves route bytes; controls deliberately serialize a copy.
+                    if label != 'primary':
+                        body = json.dumps(json.loads(body)).encode()
+                    path = self.root / ('input-' + str(number) + '-' + label)
+                    path.write_bytes(body)
+                    argv = [sys.executable, str(fake), str(path), '--ca', str(ca)]
+                    if pinned:
+                        argv += ['--head', '1:' + '00'*32]
+                    if mode == 'ESS-emulation':
+                        argv += ['--openssl', str(shim), '--explain']
+                    result = subprocess.CompletedProcess(argv, code,
+                              'GREEN: head pinned and reached' if code == 0 else 'RED [canonical]: fictional', '')
+                    capture.invocation(test, label, result)
+        return cap
+
+    def test_original_bytes_are_distinct_from_reserialized_controls_and_all_are_verified(self):
+        cap = self.populated_capture()
+        original = cap.responses[capture.STORIES[0], 'secondary']
+        control = cap.calls[capture.STORIES[0], 'rewrite']
+        self.assertNotEqual(original['body'], control['body'])
+        calls = []
+        def run(argv, **kwargs):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, 'GREEN: head pinned and reached', '')
+        self.assertEqual(cap.complete_exports(run),
+                         {'original_responses': 10, 'original_cli': 14,
+                          'additional_cli': 5, 'originals_verified': 10})
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(sum(c['head'] is None for c in cap.calls.values()), 2)
+        self.assertEqual(sum(c['returncode'] == 0 for c in cap.calls.values()), 6)
+
+    def test_reuse_requires_bytes_trust_head_source_verifier_and_mode_identity(self):
+        cap = self.populated_capture()
+        original = cap.responses[capture.STORIES[0], 'primary']
+        call = cap.calls[capture.STORIES[0], 'primary']
+        self.assertTrue(cap.same_verification(original, call))
+        for key in ('body', 'ca', 'head', 'source_id', 'verifier_sha256', 'mode'):
+            with self.subTest(changed=key):
+                changed = dict(call, **{key: 'different'})
+                self.assertFalse(cap.same_verification(original, changed))
+
+    def test_missing_control_and_failed_additional_verifier_refuse_completion(self):
+        cap = self.populated_capture()
+        removed = cap.calls.pop((capture.STORIES[0], 'rewrite'))
+        with self.assertRaises(capture.Refused):
+            cap.complete_exports(lambda *a, **kw: self.fail('must not run'))
+        cap.calls[capture.STORIES[0], 'rewrite'] = removed
+        def failed(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 2, 'UNUSABLE: fictional failure', '')
+        with self.assertRaises(capture.Refused):
+            cap.complete_exports(failed)
+        self.assertFalse(cap.closed)
+        self.assertEqual(sum(e['kind'] == 'additional-cli' for e in cap.store.events), 1)
+
+    def test_duplicate_original_and_wrong_story_are_refused(self):
+        cap = self.populated_capture()
+        with capture.activated(cap):
+            wrong = types.SimpleNamespace(id=lambda: capture.LEDGER)
+            with self.assertRaises(capture.Refused):
+                capture.before_response(wrong, 'fictional')
+            test = types.SimpleNamespace(id=lambda: capture.STORIES[0])
+            with self.assertRaises(capture.Refused):
+                capture.response(test, 'primary', None, None, None)
+
+    def test_missing_wrong_run_and_changed_event_are_detected(self):
+        for mode in ('missing', 'wrong-run', 'changed'):
+            with self.subTest(mode=mode):
+                store = capture.Store(self.root / mode, 'original-run')
+                store.emit('example', {'fictional': True})
+                event = store.root / 'event-00000.json'
+                if mode == 'missing':
+                    event.unlink()
+                else:
+                    data = json.loads(event.read_text())
+                    data['run_id' if mode == 'wrong-run' else 'kind'] = 'altered'
+                    event.write_text(json.dumps(data))
+                with self.assertRaises(capture.Refused):
+                    store.audit()
+
+    def test_extra_file_and_duplicate_record_path_are_refused(self):
+        store = capture.Store(self.root / 'store', 'run')
+        store.emit('example', {})
+        with self.assertRaises(FileExistsError):
+            store.write('event-00000.json', b'{}')
+        (store.root / 'unexpected').write_text('fictional')
+        with self.assertRaises(capture.Refused):
+            store.audit()
+
+    def test_capture_rejects_head_that_changed_around_original_response(self):
+        cap = self.populated_capture()
+        # Use a fresh session to exercise acquisition, not an already-filled label.
+        fresh = capture.Capture(capture.Store(self.root / 'fresh', 'fresh-run'),
+                                cap.source, cap.verifier, cap.openssl)
+        class Cursor:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, *args): pass
+            def fetchone(self): return (2, b'\x01'*32)
+        test = types.SimpleNamespace(id=lambda: capture.STORIES[0],
+                                     conn=types.SimpleNamespace(cursor=Cursor))
+        with capture.activated(fresh), self.assertRaises(capture.Refused):
+            capture.response(test, 'primary', types.SimpleNamespace(status_code=200), None,
+                             {'story': test.id(), 'tenant': 'fictional', 'head': '1:'+'00'*32})
+
+    def test_source_contract_matches_actual_capture_bindings(self):
+        contract = stranger.check_source()
+        self.assertEqual(contract['required_ids'], list(capture.REQUIRED))
+        self.assertEqual(sum(len(v) for v in capture.CONTROLS.values()), 14)
+        self.assertEqual(len(capture.STORIES), 5)

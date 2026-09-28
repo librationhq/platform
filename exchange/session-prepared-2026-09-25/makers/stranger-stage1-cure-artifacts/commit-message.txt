@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+Reject contradictory stranger replay lifecycle and story phases
+
+Bind original capture to the matching active test, reconcile structured
+ordinary results with ordered callbacks, and reuse the lifecycle validator
+for live recording and retained child evidence. Preserve normal unittest
+failure continuation and the six original fixture files.
+
+Landing-Basis: unattended · PR-43 · prepared bounded Stage 1 semantic cure under the door; independent rechecks/full gate pending
+Codex-Session: maker4651 · stranger-stage1-cure · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

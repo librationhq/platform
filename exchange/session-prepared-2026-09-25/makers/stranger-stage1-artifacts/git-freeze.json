@@ -1,0 +1,80 @@
+*Landed copy: 6 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "rev-parse",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "3a1c4021734d4eb02f7c47e78657bf5be7237631\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "rev-parse",
+      "HEAD^"
+    ],
+    "exit": 0,
+    "stdout": "3b7b6c8e2210473439d5beb84f2127016005b101\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "branch",
+      "--show-current"
+    ],
+    "exit": 0,
+    "stdout": "codex/stranger-replay-stage1\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "status",
+      "--porcelain=v1"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--numstat",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "3\t1\tARCHITECTURE_MAP.md\n431\t0\tpackages/spine/tests/stranger_capture.py\n8\t1\tpackages/spine/tests/test_journey_1_member_reports.py\n8\t1\tpackages/spine/tests/test_journey_2_operator_accepts.py\n8\t1\tpackages/spine/tests/test_journey_3_recipient_guided.py\n8\t1\tpackages/spine/tests/test_journey_4_maintainer_recovers.py\n8\t1\tpackages/spine/tests/test_journey_5_verifier_establishes.py\n6\t0\tpackages/spine/tests/test_living_loop.py\n454\t0\tpackages/spine/tests/test_stranger.py\n77\t0\ttools/STRANGER_STAGE1.md\n329\t0\ttools/stranger.py\n27\t0\ttools/stranger_sources.json\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "log",
+      "--format=fuller",
+      "--no-patch",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3..HEAD"
+    ],
+    "exit": 0,
+    "stdout": "commit 3a1c4021734d4eb02f7c47e78657bf5be7237631\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 10:14:54 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 10:14:54 2026 +0530\n\n    tools: retain bounded stranger replay results and original artifacts\n    \n    Add a normal six-selector unittest child and explicit opt-in artifact capture in LivingLoop and the five whole stories. Retain original response bytes, public trust/head provenance, verifier inputs before invocation, completed original controls and exact additional verification coverage. Preserve original assertions, requests, argv, timeouts and unpinned negative controls. Validate late fixture errors, skips, source identity and retained event completeness without hooks or global patches.\n    \n    Stage 1 only: fresh acquisition, full oracle, resource reservation/closure and complete claim transcript remain owed. Successful evidence never claims a completed ceremony or resource cleanup. Synthetic checks and unchanged static guards pass; no real journey replay performed. One erroneous whole-tenancy check attempted Docker access and failed at setup; full incident and uncertainty are preserved in the maker report. Independent ordinary and bypass review remain pending.\n    \n    Landing-Basis: unattended \u00b7 PR-40 \u00b7 prepared bounded M5 Stage 1 under the door; independent reviews and full gate pending\n    Codex-Session: maker4651 \u00b7 stranger-replay-stage1 \u00b7 2026-09-28\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n\ncommit 3b7b6c8e2210473439d5beb84f2127016005b101\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 09:52:00 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 09:52:00 2026 +0530\n\n    test: define stranger replay evidence refusals before implementation\n    \n    Synthetic Stage 1 expectations only. Baseline fails importing the absent tools.stranger instrument; no platform failure or runtime journey result is claimed. Ordinary and bypass review, source implementation and complete ceremony remain pending.\n    \n    Landing-Basis: unattended \u00b7 PR-40 \u00b7 prepared bounded M5 Stage 1 under the door; independent review and full gate pending\n    Codex-Session: maker4651 \u00b7 stranger-replay-stage1 \u00b7 2026-09-28\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+    "stderr": ""
+  }
+]

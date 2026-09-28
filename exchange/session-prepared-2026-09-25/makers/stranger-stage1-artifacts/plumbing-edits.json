@@ -1,0 +1,132 @@
+[
+  {
+    "path": "packages/spine/tests/test_living_loop.py",
+    "edits": [
+      [
+        "import unittest\n",
+        "import unittest\n\nfrom packages.spine.tests import stranger_capture as capture\n"
+      ],
+      [
+        "        served = self.client.get(f\"/api/console/cards/{card}/export\")\n",
+        "        capture_before = capture.before_response(self, T1)\n        served = self.client.get(f\"/api/console/cards/{card}/export\")\n"
+      ],
+      [
+        "        self.assertEqual(served.status_code, 200, served.text)\n",
+        "        self.assertEqual(served.status_code, 200, served.text)\n        capture.response(self, \"primary\", served, ca_path, capture_before)\n"
+      ],
+      [
+        "        skeptic = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        skeptic = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n        capture.invocation(self, \"primary\", skeptic)\n"
+      ],
+      [
+        "        skeptic = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        capture.before_invocation(self, \"primary\", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])\n        skeptic = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n"
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_1_member_reports.py",
+    "edits": [
+      [
+        "import unittest\n",
+        "import unittest\n\nfrom packages.spine.tests import stranger_capture as capture\n"
+      ],
+      [
+        "        bundle = self.client.get(f\"/api/console/cards/{first}/export\").json()\n",
+        "        capture_before = capture.before_response(self, T1)\n        captured_response = self.client.get(f\"/api/console/cards/{first}/export\")\n        capture.response(self, \"secondary\", captured_response, ca_path, capture_before)\n        bundle = captured_response.json()\n"
+      ],
+      [
+        "        refused = subprocess.run(\n            [sys.executable, VERIFIER, forged_path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        refused = subprocess.run(\n            [sys.executable, VERIFIER, forged_path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n        capture.invocation(self, \"rewrite\", refused)\n"
+      ],
+      [
+        "        refused = subprocess.run(\n            [sys.executable, VERIFIER, forged_path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        capture.before_invocation(self, \"rewrite\", [sys.executable, VERIFIER, forged_path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])\n        refused = subprocess.run(\n            [sys.executable, VERIFIER, forged_path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n"
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "edits": [
+      [
+        "import unittest\n",
+        "import unittest\n\nfrom packages.spine.tests import stranger_capture as capture\n"
+      ],
+      [
+        "        bundle = self.client.get(f\"/api/console/cards/{card}/export\").json()\n",
+        "        capture_before = capture.before_response(self, T1)\n        captured_response = self.client.get(f\"/api/console/cards/{card}/export\")\n        capture.response(self, \"secondary\", captured_response, ca_path, capture_before)\n        bundle = captured_response.json()\n"
+      ],
+      [
+        "        refused = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        refused = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n        capture.invocation(self, \"rewrite\", refused)\n"
+      ],
+      [
+        "        refused = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        capture.before_invocation(self, \"rewrite\", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])\n        refused = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n"
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "edits": [
+      [
+        "import unittest\n",
+        "import unittest\n\nfrom packages.spine.tests import stranger_capture as capture\n"
+      ],
+      [
+        "        bundle = self.client.get(f\"/api/console/cards/{card}/export\").json()\n",
+        "        capture_before = capture.before_response(self, T1)\n        captured_response = self.client.get(f\"/api/console/cards/{card}/export\")\n        capture.response(self, \"secondary\", captured_response, ca_path, capture_before)\n        bundle = captured_response.json()\n"
+      ],
+      [
+        "        stranger = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        stranger = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n        capture.invocation(self, \"rewrite\", stranger)\n"
+      ],
+      [
+        "        stranger = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n",
+        "        capture.before_invocation(self, \"rewrite\", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])\n        stranger = subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)\n"
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "edits": [
+      [
+        "import unittest\n",
+        "import unittest\n\nfrom packages.spine.tests import stranger_capture as capture\n"
+      ],
+      [
+        "        bundle = self.client.get(f\"/api/console/cards/{card}/export\").json()\n",
+        "        capture_before = capture.before_response(self, loop.T1)\n        captured_response = self.client.get(f\"/api/console/cards/{card}/export\")\n        capture.response(self, \"secondary\", captured_response, ca_path, capture_before)\n        bundle = captured_response.json()\n"
+      ],
+      [
+        "        r = subprocess.run([sys.executable, tpv.VERIFIER, path,\n                            \"--ca\", ca_path],\n                           capture_output=True, text=True, timeout=600)\n",
+        "        r = subprocess.run([sys.executable, tpv.VERIFIER, path,\n                            \"--ca\", ca_path],\n                           capture_output=True, text=True, timeout=600)\n        capture.invocation(self, \"rewrite\", r)\n"
+      ],
+      [
+        "        r = subprocess.run([sys.executable, tpv.VERIFIER, path,\n                            \"--ca\", ca_path],\n                           capture_output=True, text=True, timeout=600)\n",
+        "        capture.before_invocation(self, \"rewrite\", [sys.executable, tpv.VERIFIER, path, '--ca', ca_path])\n        r = subprocess.run([sys.executable, tpv.VERIFIER, path,\n                            \"--ca\", ca_path],\n                           capture_output=True, text=True, timeout=600)\n"
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "edits": [
+      [
+        "import unittest\n",
+        "import unittest\n\nfrom packages.spine.tests import stranger_capture as capture\n"
+      ],
+      [
+        "        bundle = self.client.get(f\"/api/console/cards/{card}/export\").json()\n",
+        "        capture_before = capture.before_response(self, loop.T1)\n        captured_response = self.client.get(f\"/api/console/cards/{card}/export\")\n        capture.response(self, \"secondary\", captured_response, self.ca_path, capture_before)\n        bundle = captured_response.json()\n"
+      ],
+      [
+        "        r = subprocess.run(\n            [sys.executable, tpv.VERIFIER, path, \"--ca\", self.ca_path, *args],\n            capture_output=True, text=True, timeout=600)\n",
+        "        r = subprocess.run(\n            [sys.executable, tpv.VERIFIER, path, \"--ca\", self.ca_path, *args],\n            capture_output=True, text=True, timeout=600)\n        capture.invocation(self, name, r)\n"
+      ],
+      [
+        "        r = subprocess.run(\n            [sys.executable, tpv.VERIFIER, path, \"--ca\", self.ca_path, *args],\n            capture_output=True, text=True, timeout=600)\n",
+        "        capture.before_invocation(self, name, [sys.executable, tpv.VERIFIER, path, '--ca', self.ca_path, *args])\n        r = subprocess.run(\n            [sys.executable, tpv.VERIFIER, path, \"--ca\", self.ca_path, *args],\n            capture_output=True, text=True, timeout=600)\n"
+      ]
+    ]
+  }
+]

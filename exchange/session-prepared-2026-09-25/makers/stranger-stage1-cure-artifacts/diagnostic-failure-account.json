@@ -1,0 +1,34 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "0f714acfc320f50d2660b77162d66d196e4d62cf",
+  "command": [
+    "python3",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-phase-bypass.py",
+    "--repo",
+    "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "--head",
+    "0f714acfc320f50d2660b77162d66d196e4d62cf",
+    "--output",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage1-cure-artifacts/maker-phase-controls"
+  ],
+  "environment_override": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "exit": 0,
+  "case": "run_stop_before_tests",
+  "exact_first_512_error_characters": "Refused: incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all required tests finish; incomplete lifecycle: run stop before all requir",
+  "raw_artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage1-cure-artifacts/maker-phase-controls.log",
+      "bytes": 28050550,
+      "sha256": "75b3e848422b7fc94c4a5c13034c3bbeecc6a8ffb16365879b4e0835bf755b2c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage1-cure-artifacts/maker-phase-controls/observations.json",
+      "bytes": 28050903,
+      "sha256": "b6f3c14f799fa7f849b6fd44d898fba9e2750f94223d12a3ea63b4e0d7e20fca"
+    }
+  ],
+  "disposition": "Scratch working output retained whole. Repeated joined diagnostic strings carry no additional event identity or outcome; campaign evidence can retain this bounded exact excerpt, source, command, lengths and hashes plus summary instead of copying the redundant amplification. Full unique fixture/event/blob evidence remains here."
+}

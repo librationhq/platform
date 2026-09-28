@@ -1,0 +1,18 @@
+*Landed copy: 6 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "cc50e961636cac641338655e141c9eab8302ec02",
+  "tree": "abebd4e317d4b76d910db149af6fc68855c0f5ab",
+  "branch": "codex/stranger-replay-stage1",
+  "base": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+  "status_porcelain": "",
+  "commits": "commit cc50e961636cac641338655e141c9eab8302ec02\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 10:55:26 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 10:55:26 2026 +0530\n\n    Keep invalid replay completion diagnostics bounded\n    \n    Latch a constant completion-phase error instead of recursively retaining\n    all earlier lifecycle errors. Preserve the measured intermediate source\n    and add size assertions to the rehashed semantic controls.\n    \n    Landing-Basis: unattended \u00b7 PR-43 \u00b7 bounded Stage 1 diagnostic cure; independent rechecks/full gate pending\n    Codex-Session: maker4651 \u00b7 stranger-stage1-cure \u00b7 2026-09-28\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n\ncommit 0f714acfc320f50d2660b77162d66d196e4d62cf\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 10:53:05 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 10:53:05 2026 +0530\n\n    Reject contradictory stranger replay lifecycle and story phases\n    \n    Bind original capture to the matching active test, reconcile structured\n    ordinary results with ordered callbacks, and reuse the lifecycle validator\n    for live recording and retained child evidence. Preserve normal unittest\n    failure continuation and the six original fixture files.\n    \n    Landing-Basis: unattended \u00b7 PR-43 \u00b7 prepared bounded Stage 1 semantic cure under the door; independent rechecks/full gate pending\n    Codex-Session: maker4651 \u00b7 stranger-stage1-cure \u00b7 2026-09-28\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+  "numstat": "119\t0\tpackages/spine/tests/stranger_capture.py\n194\t39\tpackages/spine/tests/test_stranger.py\n9\t0\ttools/STRANGER_STAGE1.md\n20\t36\ttools/stranger.py\n2\t2\ttools/stranger_sources.json\n",
+  "changed_paths": [
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_stranger.py",
+    "tools/STRANGER_STAGE1.md",
+    "tools/stranger.py",
+    "tools/stranger_sources.json"
+  ]
+}

@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: define stranger replay evidence refusals before implementation
+
+Synthetic Stage 1 expectations only. Baseline fails importing the absent tools.stranger instrument; no platform failure or runtime journey result is claimed. Ordinary and bypass review, source implementation and complete ceremony remain pending.
+
+Landing-Basis: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; independent review and full gate pending
+Codex-Session: maker4651 · stranger-replay-stage1 · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

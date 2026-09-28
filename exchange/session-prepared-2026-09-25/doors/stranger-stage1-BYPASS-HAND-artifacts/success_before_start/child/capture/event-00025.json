@@ -1,0 +1,29 @@
+{
+  "data": {
+    "after_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "before_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "body": {
+      "$blob": "blobs/8f79573ae3682c26c0d82c0807ad7f3f5917ef5e98c2642a03f0090a2c9cf991",
+      "bytes": 164,
+      "sha256": "8f79573ae3682c26c0d82c0807ad7f3f5917ef5e98c2642a03f0090a2c9cf991"
+    },
+    "ca": {
+      "$blob": "blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+      "bytes": 38,
+      "sha256": "fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49"
+    },
+    "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "head_origin": "extra capture-only fixture DB reads bracketing this response",
+    "label": "primary",
+    "mode": "ordinary",
+    "observed_at": "2026-09-28T04:57:09.323458+00:00",
+    "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "trust_origin": "fictional local test authority; public CA only; validity is time limited",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-response",
+  "run_id": "artifact-run",
+  "sequence": 25,
+  "stage": "named-replay-v1"
+}

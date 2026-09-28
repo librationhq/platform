@@ -1,0 +1,27 @@
+[
+  {
+    "path": "makers/stranger-stage1-MAKER-4651.md",
+    "bytes": 52813,
+    "sha256": "283cd0c22288aad7366ff0e97013f876d2a458f38b83dc0127100ad55dc01763"
+  },
+  {
+    "path": "makers/stranger-reproduction-PLAN-4650.md",
+    "bytes": 58129,
+    "sha256": "aeed31b56f1558f498eb1613730aa327d6a5f25a9fcce90d3b9765941ef2c177"
+  },
+  {
+    "path": "doors/stranger-reproduction-REVIEW-4651.md",
+    "bytes": 41615,
+    "sha256": "4548e265abdbc8f67c46d4a99c064c90dfb862f0e18daadf2e2d0c9b82562aa9"
+  },
+  {
+    "path": "briefs/stranger-stage1-DOOR-4645.md",
+    "bytes": 4891,
+    "sha256": "4b0c9898865508260db946c98b43435d35e4b4850e2739f9c4ff085636b08f60"
+  },
+  {
+    "path": "doors/stranger-stage1-parent-bypass.py",
+    "bytes": 3736,
+    "sha256": "ed2c46159c7fccd52e0d7e9e1957f6858502051e62417787e4f96eeec1cc9f56"
+  }
+]

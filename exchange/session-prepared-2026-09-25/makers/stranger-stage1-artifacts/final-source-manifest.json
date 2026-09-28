@@ -1,0 +1,62 @@
+[
+  {
+    "path": "ARCHITECTURE_MAP.md",
+    "bytes": 82021,
+    "sha256": "970bcb0e49bad8addee03db89ee8dc5182c4637b786eb7bc76e36c856dd230d2"
+  },
+  {
+    "path": "packages/spine/tests/stranger_capture.py",
+    "bytes": 22140,
+    "sha256": "79d5adbce89ac7acd5e4f700896f2d63d57a9dba45a7a99224573358dd94a5da"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_1_member_reports.py",
+    "bytes": 46691,
+    "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "bytes": 50222,
+    "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "bytes": 31670,
+    "sha256": "65c1e2f8a1925765a7e8074e67c4972c36aa66dbcea37927d8f29894a20f39b2"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "bytes": 33006,
+    "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "bytes": 20337,
+    "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c"
+  },
+  {
+    "path": "packages/spine/tests/test_living_loop.py",
+    "bytes": 160986,
+    "sha256": "6cb8fa4985142e41504f978b0f2539fa804090e8bf9d0ede12961993f6324fe7"
+  },
+  {
+    "path": "packages/spine/tests/test_stranger.py",
+    "bytes": 24845,
+    "sha256": "fb3019d300ff8084a1ae0459bbadb5234fa3f7c449e0f1682f3fdd1230b85f40"
+  },
+  {
+    "path": "tools/STRANGER_STAGE1.md",
+    "bytes": 4807,
+    "sha256": "aeec1062e00b17a4c2923a15b9101f332afaa64c9064d7efd4e7be0f2aa3786b"
+  },
+  {
+    "path": "tools/stranger.py",
+    "bytes": 15220,
+    "sha256": "54de03938bd4aaf40c6781694f53df7618f3441eabf1d6d0c9db252a1069d9fb"
+  },
+  {
+    "path": "tools/stranger_sources.json",
+    "bytes": 2603,
+    "sha256": "628f290fb6bfd489d38433502c748ebe1643bfa4e6c00313ee57f18647e4857c"
+  }
+]

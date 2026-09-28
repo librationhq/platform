@@ -1,0 +1,2905 @@
+[
+  {
+    "variant": "ordinary",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_records": [
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "stream": [
+      {
+        "sequence": 0,
+        "kind": "provenance",
+        "test_or_story": null
+      },
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 39,
+        "kind": "startTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 40,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 41,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 42,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 43,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 44,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 45,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 46,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 47,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 48,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 49,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 50,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 51,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 52,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 53,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 54,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 55,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 56,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 57,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 58,
+        "kind": "stopTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 59,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 60,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 61,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 62,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 63,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 64,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 65,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 66,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 67,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 68,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 69,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 70,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 71,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 72,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 73,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "summary": {
+      "ordinary_tests_run": 6,
+      "ordinary_was_successful": true,
+      "named_success_callbacks": [
+        "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+        "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+        "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+        "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+        "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+        "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      ],
+      "tests_complete": true,
+      "evidence_complete": true
+    }
+  },
+  {
+    "variant": "run_stop_before_tests",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_records": [
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "stream": [
+      {
+        "sequence": 0,
+        "kind": "provenance",
+        "test_or_story": null
+      },
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 39,
+        "kind": "startTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 40,
+        "kind": "stopTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 41,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 42,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 43,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 44,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 45,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 46,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 47,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 48,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 49,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 50,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 51,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 52,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 53,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 54,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 55,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 56,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 57,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 58,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 59,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 60,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 61,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 62,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 63,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 64,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 65,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 66,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 67,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 68,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 69,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 70,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 71,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 72,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 73,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "summary": {
+      "ordinary_tests_run": 6,
+      "ordinary_was_successful": true,
+      "named_success_callbacks": [
+        "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+        "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+        "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+        "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+        "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+        "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      ],
+      "tests_complete": true,
+      "evidence_complete": true
+    }
+  },
+  {
+    "variant": "success_before_start",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_records": [
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "stream": [
+      {
+        "sequence": 0,
+        "kind": "provenance",
+        "test_or_story": null
+      },
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 39,
+        "kind": "startTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 40,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 41,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 42,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 43,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 44,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 45,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 46,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 47,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 48,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 49,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 50,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 51,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 52,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 53,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 54,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 55,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 56,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 57,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 58,
+        "kind": "stopTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 59,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 60,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 61,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 62,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 63,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 64,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 65,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 66,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 67,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 68,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 69,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 70,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 71,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 72,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 73,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "summary": {
+      "ordinary_tests_run": 6,
+      "ordinary_was_successful": true,
+      "named_success_callbacks": [
+        "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+        "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+        "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+        "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+        "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+        "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      ],
+      "tests_complete": true,
+      "evidence_complete": true
+    }
+  },
+  {
+    "variant": "contradictory_summary",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_records": [
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "stream": [
+      {
+        "sequence": 0,
+        "kind": "provenance",
+        "test_or_story": null
+      },
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 39,
+        "kind": "startTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 40,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 41,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 42,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 43,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 44,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 45,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 46,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 47,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 48,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 49,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 50,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 51,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 52,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 53,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 54,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 55,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 56,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 57,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 58,
+        "kind": "stopTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 59,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 60,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 61,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 62,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 63,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 64,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 65,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 66,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 67,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 68,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 69,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 70,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 71,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 72,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 73,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "summary": {
+      "ordinary_tests_run": 0,
+      "ordinary_was_successful": false,
+      "named_success_callbacks": [],
+      "tests_complete": true,
+      "evidence_complete": true
+    }
+  },
+  {
+    "variant": "missing_success_control",
+    "outcome": "REFUSED",
+    "error": "Refused: child stream does not substantiate complete evidence",
+    "out_of_active_story_records": [
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "stream": [
+      {
+        "sequence": 0,
+        "kind": "provenance",
+        "test_or_story": null
+      },
+      {
+        "sequence": 1,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 2,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 3,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 4,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 5,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 6,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 7,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 8,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 9,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 10,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 11,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 12,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 13,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 14,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 15,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 16,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 17,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 18,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 19,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 20,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 21,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 22,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 23,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 24,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 25,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 26,
+        "kind": "original-response",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 27,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 28,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 29,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 30,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 31,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 32,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 33,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 34,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 35,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 36,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 37,
+        "kind": "cli-start",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 38,
+        "kind": "original-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 39,
+        "kind": "startTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 40,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 41,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 42,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 43,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 44,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 45,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 46,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 47,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 48,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 49,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 50,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 51,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 52,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 53,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 54,
+        "kind": "startTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 55,
+        "kind": "addSuccess",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 56,
+        "kind": "stopTest",
+        "test_or_story": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      },
+      {
+        "sequence": 57,
+        "kind": "stopTestRun",
+        "test_or_story": null
+      },
+      {
+        "sequence": 58,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 59,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 60,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+      },
+      {
+        "sequence": 61,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 62,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 63,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+      },
+      {
+        "sequence": 64,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 65,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 66,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+      },
+      {
+        "sequence": 67,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 68,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 69,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+      },
+      {
+        "sequence": 70,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 71,
+        "kind": "additional-cli",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      },
+      {
+        "sequence": 72,
+        "kind": "original-verified",
+        "test_or_story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+      }
+    ],
+    "summary": {
+      "ordinary_tests_run": 6,
+      "ordinary_was_successful": true,
+      "named_success_callbacks": [
+        "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+        "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+        "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+        "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+        "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+        "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      ],
+      "tests_complete": true,
+      "evidence_complete": true
+    }
+  }
+]

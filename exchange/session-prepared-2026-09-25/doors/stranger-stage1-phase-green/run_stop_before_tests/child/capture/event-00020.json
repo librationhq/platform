@@ -1,0 +1,11 @@
+{
+  "data": {
+    "error": null,
+    "subtest": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT (fictional='ordinary_success')",
+    "test_id": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+  },
+  "kind": "addSubTest",
+  "run_id": "phase-run",
+  "sequence": 20,
+  "stage": "named-replay-v1"
+}

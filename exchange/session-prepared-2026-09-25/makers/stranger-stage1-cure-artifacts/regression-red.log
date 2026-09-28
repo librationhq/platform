@@ -1,0 +1,102 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) ... 
+  test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='early_run_stop') ... FAIL
+  test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='early_success') ... FAIL
+  test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='summary') ... FAIL
+  test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='post_run') ... FAIL
+  test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='unknown') ... FAIL
+test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) ... 
+  test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='before_run') ... FAIL
+  test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='after_stop') ... FAIL
+  test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='wrong_story') ... FAIL
+test_capture_refuses_before_start_after_stop_and_another_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_capture_refuses_before_start_after_stop_and_another_active_story) ... ERROR
+
+======================================================================
+ERROR: test_capture_refuses_before_start_after_stop_and_another_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_capture_refuses_before_start_after_stop_and_another_active_story)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 553, in test_capture_refuses_before_start_after_stop_and_another_active_story
+    capture.before_response(test, 'fictional')
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 416, in before_response
+    return {'story': story, 'tenant': tenant, 'head': _head(test.conn, tenant)}
+                                                            ^^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'conn'
+
+======================================================================
+FAIL: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='early_run_stop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 522, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='early_success')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 522, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='summary')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 522, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='post_run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 522, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='unknown')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 522, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='before_run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 543, in test_rehashed_original_capture_must_belong_to_the_active_story
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='after_stop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 543, in test_rehashed_original_capture_must_belong_to_the_active_story
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='wrong_story')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 543, in test_rehashed_original_capture_must_belong_to_the_active_story
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.836s
+
+FAILED (failures=8, errors=1)

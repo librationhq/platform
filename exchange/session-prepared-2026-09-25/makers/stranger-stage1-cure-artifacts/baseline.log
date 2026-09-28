@@ -1,0 +1,33 @@
+[
+  {
+    "variant": "ordinary",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_count": 38
+  },
+  {
+    "variant": "run_stop_before_tests",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_count": 38
+  },
+  {
+    "variant": "success_before_start",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_count": 38
+  },
+  {
+    "variant": "contradictory_summary",
+    "outcome": "ACCEPTED",
+    "error": null,
+    "out_of_active_story_count": 38
+  },
+  {
+    "variant": "missing_success_control",
+    "outcome": "REFUSED",
+    "error": "Refused: child stream does not substantiate complete evidence",
+    "out_of_active_story_count": 38
+  }
+]
+Original source reproduces both semantic gaps; no product fixtures, real verifier or Docker executed.

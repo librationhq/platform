@@ -1,0 +1,41 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/verifier/verify_libration_export.py",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-phase-green/run_stop_before_tests/input-3-primary",
+      "--ca",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-phase-green/run_stop_before_tests/public-ca.txt",
+      "--head",
+      "1:0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "body": {
+      "$blob": "blobs/246a4b19dd0503ac76a8a8f60dec9ad7f8ee9ef801c94d4f77476094920a3f03",
+      "bytes": 161,
+      "sha256": "246a4b19dd0503ac76a8a8f60dec9ad7f8ee9ef801c94d4f77476094920a3f03"
+    },
+    "ca": {
+      "$blob": "blobs/1aff799a1915629b98966e2a74d6521536aca2a9de7e1ce335af131fb5bcf650",
+      "bytes": 44,
+      "sha256": "1aff799a1915629b98966e2a74d6521536aca2a9de7e1ce335af131fb5bcf650"
+    },
+    "expected_returncode": 0,
+    "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "head_origin": "existing argv, unchanged",
+    "label": "primary",
+    "mode": "ordinary",
+    "original": "primary",
+    "returncode": 0,
+    "source_id": "15eab9a5cc3ca5e27e63cd94861b88aab75ced143cd2d97cc816f37a5c6ec39e",
+    "stderr": "",
+    "stdout": "GREEN: head pinned and reached",
+    "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "phase-run",
+  "sequence": 37,
+  "stage": "named-replay-v1"
+}

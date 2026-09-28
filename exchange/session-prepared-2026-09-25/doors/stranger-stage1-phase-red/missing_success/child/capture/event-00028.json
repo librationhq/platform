@@ -1,0 +1,11 @@
+{
+  "data": {
+    "error": null,
+    "subtest": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them (fictional='ordinary_success')",
+    "test_id": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+  },
+  "kind": "addSubTest",
+  "run_id": "phase-run",
+  "sequence": 28,
+  "stage": "named-replay-v1"
+}

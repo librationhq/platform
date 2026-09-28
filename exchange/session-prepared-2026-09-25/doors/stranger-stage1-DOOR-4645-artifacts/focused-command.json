@@ -1,0 +1,16 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_stranger",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_tenancy_guard.CensusDetectionTest",
+    "-v"
+  ],
+  "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+  "elapsed": 28.0148890420096,
+  "exit": 0
+}

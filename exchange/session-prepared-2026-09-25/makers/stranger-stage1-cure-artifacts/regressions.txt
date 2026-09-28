@@ -1,0 +1,99 @@
+    def completed_child(self, name):
+        output = self.root / name
+        output.mkdir()
+        cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                     stranger.ROOT / 'verifier/verify_libration_export.py')
+        report = dict(cap.test_report)
+        report['exports'] = cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
+            argv, 0, 'GREEN: head pinned and reached', ''))
+        report.update(evidence_complete=True, files=cap.store.audit())
+        stranger.write_json(output / 'result.json', report)
+        return output
+
+    def rewrite_synthetic_stream(self, output, mutate, summary=None):
+        report = json.loads((output / 'result.json').read_text())
+        root = output / 'capture'
+        names = sorted(n for n in report['files'] if n.startswith('event-'))
+        events = [json.loads((root / n).read_text()) for n in names]
+        mutate(events)
+        for name in names:
+            (root / name).unlink()
+            del report['files'][name]
+        for i, event in enumerate(events):
+            event['sequence'] = i
+            name = f'event-{i:05d}.json'
+            data = capture.encoded(event)
+            (root / name).write_bytes(data)
+            report['files'][name] = capture.digest(data)
+        if summary:
+            report.update(summary)
+        (output / 'result.json').write_bytes(capture.encoded(report))
+        # The semantic regression starts AFTER the integrity boundary passes.
+        for name, sha in report['files'].items():
+            self.assertEqual(capture.digest((root / name).read_bytes()), sha)
+
+    def test_rehashed_lifecycle_and_summary_contradictions_are_refused(self):
+        def move_before(events, kind, before):
+            event = next(e for e in events if e['kind'] == kind)
+            events.remove(event)
+            events.insert(next(i for i, e in enumerate(events) if e['kind'] == before), event)
+        def append_callback(events):
+            events.append({'kind': 'addSubTest', 'data': {'test_id': capture.STORIES[0],
+                           'subtest': 'fictional post-run', 'error': None},
+                           'stage': capture.STAGE, 'run_id': 'artifact-run'})
+        def unknown_callback(events):
+            index = next(i for i, e in enumerate(events) if e['kind'] == 'addSuccess')
+            events.insert(index, {'kind': 'unknownCallback', 'data': {},
+                                  'stage': capture.STAGE, 'run_id': 'artifact-run'})
+        variants = [
+            ('early_run_stop', lambda es: move_before(es, 'stopTestRun', 'startTest'), None),
+            ('early_success', lambda es: move_before(es, 'addSuccess', 'startTest'), None),
+            ('summary', lambda es: None, {'ordinary_tests_run': 0,
+              'ordinary_was_successful': False, 'named_success_callbacks': []}),
+            ('post_run', append_callback, None), ('unknown', unknown_callback, None),
+            ('missing_success', lambda es: es.remove(next(e for e in es if e['kind'] == 'addSuccess')), None),
+        ]
+        for name, mutate, summary in variants:
+            with self.subTest(variant=name):
+                output = self.completed_child(name)
+                self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
+                self.rewrite_synthetic_stream(output, mutate, summary)
+                with self.assertRaises(capture.Refused):
+                    stranger.validate_child(output, 'artifact-run')
+
+    def test_rehashed_original_capture_must_belong_to_the_active_story(self):
+        for phase in ('before_run', 'after_stop', 'wrong_story'):
+            with self.subTest(phase=phase):
+                output = self.completed_child(phase)
+                def move(events):
+                    group = [e for e in events if e['kind'] in
+                             ('original-response', 'cli-start', 'original-cli')
+                             and e['data']['story'] == capture.STORIES[0]]
+                    events[:] = [e for e in events if e not in group]
+                    if phase == 'before_run':
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'startTestRun')
+                    elif phase == 'after_stop':
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'stopTest') + 1
+                    else:
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'startTest'
+                                     and e['data']['test_id'] == capture.STORIES[1]) + 1
+                    events[index:index] = group
+                self.rewrite_synthetic_stream(output, move)
+                with self.assertRaises(capture.Refused):
+                    stranger.validate_child(output, 'artifact-run')
+
+    def test_capture_refuses_before_start_after_stop_and_another_active_story(self):
+        cap = self.populated_capture()
+        fresh = capture.Capture(capture.Store(self.root / 'active-binding', 'phase-run'),
+                                cap.source, cap.verifier, cap.openssl)
+        test = types.SimpleNamespace(id=lambda: capture.STORIES[0])
+        with capture.activated(fresh):
+            with self.assertRaisesRegex(capture.Refused, 'active'):
+                capture.before_response(test, 'fictional')
+            def wrong_story_body(case):
+                with self.assertRaisesRegex(capture.Refused, 'active'):
+                    capture.before_response(test, 'fictional')
+            report = self.run_named_body(fresh.store, wrong_story_body, [capture.STORIES[1]])
+            self.assertTrue(report['tests_complete'])
+            with self.assertRaisesRegex(capture.Refused, 'active'):
+                capture.before_response(test, 'fictional')

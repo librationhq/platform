@@ -1,0 +1,29 @@
+{
+  "data": {
+    "after_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "before_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "body": {
+      "$blob": "blobs/e0f294f2dd2f88d296221dd1ecd7c78411b2cf7d2e53ca8796d2ee10f974b4b3",
+      "bytes": 163,
+      "sha256": "e0f294f2dd2f88d296221dd1ecd7c78411b2cf7d2e53ca8796d2ee10f974b4b3"
+    },
+    "ca": {
+      "$blob": "blobs/1aff799a1915629b98966e2a74d6521536aca2a9de7e1ce335af131fb5bcf650",
+      "bytes": 44,
+      "sha256": "1aff799a1915629b98966e2a74d6521536aca2a9de7e1ce335af131fb5bcf650"
+    },
+    "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "head_origin": "extra capture-only fixture DB reads bracketing this response",
+    "label": "secondary",
+    "mode": "ordinary",
+    "observed_at": "2026-09-28T05:15:28.317723+00:00",
+    "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+    "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+    "trust_origin": "fictional local test authority; public CA only; validity is time limited",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-response",
+  "run_id": "phase-run",
+  "sequence": 34,
+  "stage": "named-replay-v1"
+}

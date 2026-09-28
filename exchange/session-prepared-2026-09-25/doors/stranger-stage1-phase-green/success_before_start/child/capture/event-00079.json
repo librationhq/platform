@@ -1,0 +1,11 @@
+{
+  "data": {
+    "additional_cli": true,
+    "label": "secondary",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+  },
+  "kind": "original-verified",
+  "run_id": "phase-run",
+  "sequence": 79,
+  "stage": "named-replay-v1"
+}

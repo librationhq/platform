@@ -1,0 +1,14 @@
+{
+  "data": {
+    "existing_cli": [
+      "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "primary"
+    ],
+    "label": "primary",
+    "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+  },
+  "kind": "original-verified",
+  "run_id": "artifact-run",
+  "sequence": 58,
+  "stage": "named-replay-v1"
+}

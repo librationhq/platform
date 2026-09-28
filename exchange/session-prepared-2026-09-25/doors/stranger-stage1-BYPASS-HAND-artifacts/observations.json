@@ -1,0 +1,46 @@
+{
+  "source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+  "cases": [
+    {
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "error": null,
+      "source_unchanged": true,
+      "ordinary_fixture_count": 6,
+      "synthetic_only": true
+    },
+    {
+      "case": "run_stop_before_tests",
+      "outcome": "ACCEPTED",
+      "error": null,
+      "source_unchanged": true,
+      "ordinary_fixture_count": 6,
+      "synthetic_only": true
+    },
+    {
+      "case": "success_before_start",
+      "outcome": "ACCEPTED",
+      "error": null,
+      "source_unchanged": true,
+      "ordinary_fixture_count": 6,
+      "synthetic_only": true
+    },
+    {
+      "case": "contradictory_summary",
+      "outcome": "ACCEPTED",
+      "error": null,
+      "source_unchanged": true,
+      "ordinary_fixture_count": 6,
+      "synthetic_only": true
+    },
+    {
+      "case": "missing_success_control",
+      "outcome": "REFUSED",
+      "error": "Refused: child stream does not substantiate complete evidence",
+      "source_unchanged": true,
+      "ordinary_fixture_count": 6,
+      "synthetic_only": true
+    }
+  ],
+  "limits": "All response/control/CA data are synthetic. No platform fixture, Docker/TSA/network, actual verifier, full oracle, or production source mutation. Source-hash contract unchanged; evidence variants are rehashed to test semantic validation rather than hash corruption."
+}

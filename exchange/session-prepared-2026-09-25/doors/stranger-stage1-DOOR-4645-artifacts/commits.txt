@@ -1,0 +1,31 @@
+*Landed copy: 6 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 3b7b6c8e2210473439d5beb84f2127016005b101
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 09:52:00 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 09:52:00 2026 +0530
+
+    test: define stranger replay evidence refusals before implementation
+    
+    Synthetic Stage 1 expectations only. Baseline fails importing the absent tools.stranger instrument; no platform failure or runtime journey result is claimed. Ordinary and bypass review, source implementation and complete ceremony remain pending.
+    
+    Landing-Basis: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; independent review and full gate pending
+    Codex-Session: maker4651 · stranger-replay-stage1 · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit 3a1c4021734d4eb02f7c47e78657bf5be7237631
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 10:14:54 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 10:14:54 2026 +0530
+
+    tools: retain bounded stranger replay results and original artifacts
+    
+    Add a normal six-selector unittest child and explicit opt-in artifact capture in LivingLoop and the five whole stories. Retain original response bytes, public trust/head provenance, verifier inputs before invocation, completed original controls and exact additional verification coverage. Preserve original assertions, requests, argv, timeouts and unpinned negative controls. Validate late fixture errors, skips, source identity and retained event completeness without hooks or global patches.
+    
+    Stage 1 only: fresh acquisition, full oracle, resource reservation/closure and complete claim transcript remain owed. Successful evidence never claims a completed ceremony or resource cleanup. Synthetic checks and unchanged static guards pass; no real journey replay performed. One erroneous whole-tenancy check attempted Docker access and failed at setup; full incident and uncertainty are preserved in the maker report. Independent ordinary and bypass review remain pending.
+    
+    Landing-Basis: unattended · PR-40 · prepared bounded M5 Stage 1 under the door; independent reviews and full gate pending
+    Codex-Session: maker4651 · stranger-replay-stage1 · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

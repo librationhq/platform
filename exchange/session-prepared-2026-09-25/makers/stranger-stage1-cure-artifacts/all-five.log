@@ -1,0 +1,13 @@
+check_landing: base 3a1c4021734d  head HEAD  2 commit(s)  5 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  · cc50e96 declares: unattended · PR-43 · bounded Stage 1 diagnostic cure; independent rech
+  · 0f714ac declares: unattended · PR-43 · prepared bounded Stage 1 semantic cure under the 
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 344 added line(s) in 5 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+exit=0

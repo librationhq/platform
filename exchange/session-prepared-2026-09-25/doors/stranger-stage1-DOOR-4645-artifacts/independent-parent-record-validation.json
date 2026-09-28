@@ -1,0 +1,37 @@
+[
+  {
+    "mode": "ordinary",
+    "status": "ACCEPTED",
+    "error": null,
+    "seconds": 0.02025037500425242,
+    "retained_result_sha256": "76338fead828dea7be104306658d551c1c309f731575dff8de4d2ad3ec30ddd3"
+  },
+  {
+    "mode": "run_stop_before_tests",
+    "status": "ACCEPTED",
+    "error": null,
+    "seconds": 0.020371750026242808,
+    "retained_result_sha256": "38824da94b0fe225372f39c2b5967a24b80e897d0c5268c2bfefc4b57d52c089"
+  },
+  {
+    "mode": "success_before_start",
+    "status": "ACCEPTED",
+    "error": null,
+    "seconds": 0.0156867079786025,
+    "retained_result_sha256": "8cdf23f3c19ab5ce801622f7e7c5127d2afcd8bcc336d97fdd817e6c0b1876d6"
+  },
+  {
+    "mode": "contradictory_summary",
+    "status": "ACCEPTED",
+    "error": null,
+    "seconds": 0.015566208021482453,
+    "retained_result_sha256": "171b6e9a655874f9924d0d130f46713c9d1a46b6abc407c465aabe382f435ea3"
+  },
+  {
+    "mode": "missing_success_control",
+    "status": "REFUSED",
+    "error": "Refused: child stream does not substantiate complete evidence",
+    "seconds": 0.010995333024766296,
+    "retained_result_sha256": "219518c6a638aa852039edc7006b34d2bf3efcd891251e7aeb6d36a7f9274e2e"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "data": {
+    "test_id": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+  },
+  "kind": "startTest",
+  "run_id": "phase-run",
+  "sequence": 22,
+  "stage": "named-replay-v1"
+}

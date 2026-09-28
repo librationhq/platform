@@ -1,0 +1,29 @@
+{
+  "data": {
+    "after_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "before_head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "body": {
+      "$blob": "blobs/d46aa9ecf5088593577d7ea852e5711338b695a69065189f1200ac7809523fc9",
+      "bytes": 164,
+      "sha256": "d46aa9ecf5088593577d7ea852e5711338b695a69065189f1200ac7809523fc9"
+    },
+    "ca": {
+      "$blob": "blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+      "bytes": 38,
+      "sha256": "fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49"
+    },
+    "head": "1:0000000000000000000000000000000000000000000000000000000000000000",
+    "head_origin": "extra capture-only fixture DB reads bracketing this response",
+    "label": "primary",
+    "mode": "ordinary",
+    "observed_at": "2026-09-28T04:57:09.400375+00:00",
+    "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+    "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+    "trust_origin": "fictional local test authority; public CA only; validity is time limited",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-response",
+  "run_id": "artifact-run",
+  "sequence": 1,
+  "stage": "named-replay-v1"
+}

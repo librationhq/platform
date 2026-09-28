@@ -1,0 +1,89 @@
+
+def audit_exports(events, read_blob, source):
+    """Reconstruct coverage from retained events, not headline result counts."""
+    provenances = [e['data'] for e in events if e['kind'] == 'provenance']
+    if len(provenances) != 1 or provenances[0]['source'] != source:
+        raise Refused('missing or changed source provenance')
+    provenance = provenances[0]
+    source_id = digest(encoded(source))
+    if provenance['source_id'] != source_id:
+        raise Refused('wrong source identity')
+    responses, calls, extras, verified = {}, {}, {}, {}
+    for event in events:
+        kind, data = event['kind'], event['data']
+        if kind not in ('original-response', 'original-cli', 'additional-cli', 'original-verified'):
+            continue
+        key = (data['story'], data['label'])
+        table = {'original-response': responses, 'original-cli': calls,
+                 'additional-cli': extras, 'original-verified': verified}[kind]
+        if key in table:
+            raise Refused('duplicate retained coverage record')
+        if kind == 'original-response':
+            if key[0] not in STORIES or key[1] not in ('primary', 'secondary'):
+                raise Refused('unexpected original response')
+            if (data['source_id'] != source_id or data['mode'] != 'ordinary' or
+                    data['verifier_sha256'] != provenance['verifier_sha256'] or
+                    data['head'] != data['before_head'] or data['head'] != data['after_head']):
+                raise Refused('original trust/source/head identity differs')
+            raw = read_blob(data['body'])
+            read_blob(data['ca'])
+            tail = max(json.loads(raw)['events'], key=lambda e: e['seq'])
+            if f"{tail['seq']}:{base64.b64decode(tail['row_hash'], validate=True).hex()}" != data['head']:
+                raise Refused('retained original does not reach observed head')
+        elif kind == 'original-cli':
+            if key[0] not in CONTROLS or key[1] not in CONTROLS[key[0]]:
+                raise Refused('unexpected original CLI')
+            label, expected, pinned, mode = CONTROLS[key[0]][key[1]]
+            original = responses.get((key[0], label))
+            if original is None:
+                raise Refused('CLI precedes original')
+            if (data['original'] != label or data['expected_returncode'] != expected or
+                    data['returncode'] != expected or data['mode'] != mode or
+                    data['source_id'] != source_id or data['ca'] != original['ca'] or
+                    data['verifier_sha256'] != original['verifier_sha256'] or
+                    data['head'] != (original['head'] if pinned else None) or
+                    not data['stdout'].startswith('GREEN:' if expected == 0 else 'RED [')):
+                raise Refused('retained CLI result/trust/control mismatch')
+            read_blob(data['body']); read_blob(data['ca'])
+            argv = data['argv']
+            if (argv[0] != provenance['toolchain']['executable'] or
+                    str(Path(argv[1]).resolve()) != provenance['verifier_path']):
+                raise Refused('retained CLI source path mismatch')
+            expected_argv = argv[:3] + ['--ca', _option(argv, '--ca')]
+            if mode == 'ESS-emulation':
+                read_blob(data['shim'])
+                expected_argv += ['--openssl', _option(argv, '--openssl'), '--explain']
+                if data['openssl_under_shim'] != provenance['toolchain']:
+                    raise Refused('ESS underlying toolchain differs')
+            if pinned:
+                expected_argv += ['--head', original['head']]
+            if argv != expected_argv:
+                raise Refused('retained argv differs from existing control')
+        elif kind == 'additional-cli':
+            original = responses.get(key)
+            if (original is None or data['original'] != original or data['mode'] != 'ordinary' or
+                    data['returncode'] != 0 or not data['stdout'].startswith('GREEN:') or
+                    'head pinned and reached' not in data['stdout'] or
+                    _option(data['argv'], '--head') != original['head']):
+                raise Refused('additional original verification is not successful')
+        else:
+            original = responses.get(key)
+            if original is None:
+                raise Refused('verification has no original')
+            if 'existing_cli' in data:
+                call = calls.get(tuple(data['existing_cli']))
+                if call is None or call['returncode'] != 0 or not Capture.same_verification(original, call):
+                    raise Refused('reused invocation does not verify exact original')
+            elif data.get('additional_cli') is not True or key not in extras:
+                raise Refused('original verification lacks a successful invocation')
+        table[key] = data
+    expected_responses = {(s, label) for s in STORIES for label in ('primary', 'secondary')}
+    expected_calls = {(s, label) for s in STORIES for label in CONTROLS[s]}
+    if (set(responses) != expected_responses or set(calls) != expected_calls or
+            set(verified) != expected_responses or len(extras) > 5):
+        raise Refused('incomplete retained export coverage')
+    for story in STORIES:
+        if not Capture.same_verification(responses[story, 'primary'], calls[story, 'primary']):
+            raise Refused('primary CLI input is not original bytes')
+    return True
+

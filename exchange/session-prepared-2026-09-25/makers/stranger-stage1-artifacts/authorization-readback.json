@@ -1,0 +1,13 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "user_attachment_path": "~/.codex/attachments/1d183a83-816c-4674-a50a-89a768893f0e/Pasted text.txt",
+  "bytes": 16377,
+  "sha256": "860c42c901de37c8dc65cdb7da4242fa22cf0c9880f3a525cc847a3136ef3e96",
+  "explicit_maker_instruction": "parallelize independent makers with ownership assigned so no two edit the same files; keep makers and doors separate",
+  "goal_excerpt": "build the complete, committed Libration AI Platform — coherent, capable, beautiful, maintainable, trustworthy — under his delegated authority.",
+  "AGENTS_path": "~/.codex/worktrees/platform-landing/Libration AI Platform/AGENTS.md",
+  "AGENTS_superseding_passage": "**Superseded 2026-09-12** — `exchange/RULINGS_2026-09-12.md`, rulings 12 and 13.\nRuling 12, in the words of the option he selected: *\"Set required approving reviews to\nzero. The door still runs on every PR and posts its verdict publicly.\"* Ruling 13, in\nthe words of the option he selected: *\"A landing merges when the suite is green, a\nchecker that did not build it has signed, and the landing declares its basis in its\nown commit.\"* A delegated, scheduled or unattended session is the accountable hand\n**only when its landing declares its basis in its own commit** — his word by date, or\nunattended under the door — the suite is green, and a checker that did not build it\nhas signed. Absent that declaration it stays report-only, exactly as above. The\nmechanism of 2026-09-08 is retired; its principle is not, and the closing sentence\nsurvives unchanged.",
+  "reviewer_context": "Not observable; rationale did not address these passages.",
+  "action": "No further source attempt."
+}

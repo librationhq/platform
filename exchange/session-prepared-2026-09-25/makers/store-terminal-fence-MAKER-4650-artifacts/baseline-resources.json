@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "RESOURCE_CLOSURE",
+    "container": "spine-intake-test-pg-4650",
+    "volumes": [],
+    "all_absent": true
+  },
+  {
+    "kind": "RESOURCE_ACQUIRED",
+    "container": "spine-intake-test-pg-4650",
+    "id": "260900f56ad6c8fe334454ca3327d775910ef0d0d9cf37169f8c1f0690b6feb3",
+    "volumes": [
+      "b7712e0846b3e7930e14f55f67365dc167d88794a2eba7198d539923f31d8429"
+    ]
+  },
+  {
+    "kind": "RESOURCE_CLOSURE",
+    "container": "spine-intake-test-pg-4650",
+    "volumes": [
+      "b7712e0846b3e7930e14f55f67365dc167d88794a2eba7198d539923f31d8429"
+    ],
+    "all_absent": true
+  }
+]

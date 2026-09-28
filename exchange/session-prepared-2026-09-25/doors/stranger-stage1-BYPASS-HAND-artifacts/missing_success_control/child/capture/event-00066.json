@@ -1,0 +1,11 @@
+{
+  "data": {
+    "additional_cli": true,
+    "label": "secondary",
+    "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+  },
+  "kind": "original-verified",
+  "run_id": "artifact-run",
+  "sequence": 66,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,13 @@
+{
+  "startTestRun": 1,
+  "stopTestRun": 1,
+  "startTest": 1,
+  "stopTest": 1,
+  "addSuccess": 1,
+  "addError": 1,
+  "addFailure": 1,
+  "addSkip": 1,
+  "addExpectedFailure": 1,
+  "addUnexpectedSuccess": 1,
+  "addSubTest": 1
+}

@@ -1,0 +1,33 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/verifier/verify_libration_export.py",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/contradictory_summary/input-4-flipped.json",
+      "--ca",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage1-BYPASS-HAND-artifacts/contradictory_summary/public-ca.txt",
+      "--head",
+      "1:0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "body": {
+      "$blob": "blobs/eb66951848e74b56f35ad9c05b8bfe0129dac65cb253d303198f4eb1397540c5",
+      "bytes": 131,
+      "sha256": "eb66951848e74b56f35ad9c05b8bfe0129dac65cb253d303198f4eb1397540c5"
+    },
+    "ca": {
+      "$blob": "blobs/fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49",
+      "bytes": 38,
+      "sha256": "fcf626e1d23d93faba03d84f653474a06bade8e821c4fb03a0ef1092e3762a49"
+    },
+    "label": "flipped.json",
+    "source_id": "84697c185675432f0dbb69640138173156ee2eefd699efcbfa55faee1675a41f",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "cli-start",
+  "run_id": "artifact-run",
+  "sequence": 29,
+  "stage": "named-replay-v1"
+}

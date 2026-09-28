@@ -1,0 +1,100 @@
+
+class ReplayLifecycle:
+    """One public-event protocol, used live and when re-reading retained evidence.
+
+Observation latches errors rather than changing unittest's control flow. Fixture
+errors remain normal recorded results; they can never finalize complete evidence.
+"""
+    ORIGINAL = frozenset({'original-response', 'cli-start', 'original-cli'})
+    COMPLETION = frozenset({'additional-cli', 'original-verified'})
+    NEGATIVE = frozenset({'addError', 'addFailure', 'addSkip',
+                          'addExpectedFailure', 'addUnexpectedSuccess'})
+
+    def __init__(self, required):
+        self.required = list(required)
+        if not self.required or len(set(self.required)) != len(self.required):
+            raise Refused('invalid required lifecycle selection')
+        self.phase = 'setup'
+        self.active = None
+        self.outcome = False
+        self.next_test = 0
+        self.successes = []
+        self.errors = []
+        self.provenance_seen = False
+
+    def require_active(self, story):
+        if (self.errors or self.phase != 'running' or self.active != story or
+                self.outcome):
+            raise Refused('capture/result lacks its matching active test')
+
+    def observe(self, event):
+        try:
+            self._step(event['kind'], event['data'])
+        except (Refused, KeyError, TypeError, IndexError, AttributeError) as exc:
+            self.errors.append(str(exc))
+
+    def _step(self, kind, data):
+        if kind == 'provenance':
+            if self.phase != 'setup' or self.provenance_seen:
+                raise Refused('provenance is setup metadata only')
+            self.provenance_seen = True
+        elif kind == 'startTestRun':
+            if self.phase != 'setup':
+                raise Refused('duplicate or misplaced run start')
+            self.phase = 'running'
+        elif kind == 'startTest':
+            if (self.phase != 'running' or self.active is not None or
+                    self.next_test >= len(self.required) or
+                    data['test_id'] != self.required[self.next_test]):
+                raise Refused('test start outside exact ordered lifecycle')
+            self.active = data['test_id']
+            self.outcome = False
+        elif kind in ('addSuccess', 'addSubTest'):
+            self.require_active(data['test_id'])
+            if kind == 'addSubTest':
+                if data['error'] is not None:
+                    raise Refused('failed subtest')
+            else:
+                self.successes.append(data['test_id'])
+                self.outcome = True
+        elif kind == 'stopTest':
+            if (self.phase != 'running' or self.active != data['test_id'] or
+                    not self.outcome):
+                raise Refused('test stop without matching start and success')
+            self.active = None
+            self.next_test += 1
+        elif kind == 'stopTestRun':
+            if (self.phase != 'running' or self.active is not None or
+                    self.next_test != len(self.required)):
+                raise Refused('run stop before all required tests finish')
+            self.phase = 'finished'
+        elif kind in self.NEGATIVE:
+            raise Refused('negative or fixture callback: ' + kind)
+        elif kind in self.ORIGINAL:
+            if data['story'] not in STORIES:
+                raise Refused('original capture is not a named story')
+            self.require_active(data['story'])
+        elif kind in self.COMPLETION:
+            self.finish()
+        else:
+            raise Refused('unknown replay event: ' + str(kind))
+
+    def finish(self, summary=None):
+        if (self.errors or self.phase != 'finished' or self.active is not None or
+                self.next_test != len(self.required) or self.successes != self.required):
+            raise Refused('incomplete lifecycle: ' + '; '.join(self.errors))
+        if summary is not None and (
+                type(summary.get('ordinary_tests_run')) is not int or
+                summary['ordinary_tests_run'] != self.next_test or
+                summary.get('ordinary_was_successful') is not True or
+                summary.get('named_success_callbacks') != self.successes):
+            raise Refused('structured ordinary summary contradicts lifecycle')
+        return True
+
+
+def validate_lifecycle(events, required, summary=None):
+    state = ReplayLifecycle(required)
+    for event in events:
+        state.observe(event)
+    return state.finish(summary)
+

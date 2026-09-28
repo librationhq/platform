@@ -1,0 +1,13 @@
+test_child_exit_zero_without_a_complete_matching_report_is_incomplete (packages.spine.tests.test_stranger.StrangerInstrument.test_child_exit_zero_without_a_complete_matching_report_is_incomplete) ... ok
+test_child_timeout_preserves_partial_output_and_refuses (packages.spine.tests.test_stranger.StrangerInstrument.test_child_timeout_preserves_partial_output_and_refuses) ... ok
+test_disabled_capture_does_not_inspect_any_argument (packages.spine.tests.test_stranger.StrangerInstrument.test_disabled_capture_does_not_inspect_any_argument) ... ok
+test_late_class_cleanup_cannot_leave_a_successful_stage (packages.spine.tests.test_stranger.StrangerInstrument.test_late_class_cleanup_cannot_leave_a_successful_stage) ... ok
+test_runtime_skip_xfail_and_failed_subtest_never_fill_success (packages.spine.tests.test_stranger.StrangerInstrument.test_runtime_skip_xfail_and_failed_subtest_never_fill_success) ... ok
+test_selection_refuses_duplicates_missing_and_extra (packages.spine.tests.test_stranger.StrangerInstrument.test_selection_refuses_duplicates_missing_and_extra) ... ok
+test_store_refuses_reuse_corruption_and_missing_events (packages.spine.tests.test_stranger.StrangerInstrument.test_store_refuses_reuse_corruption_and_missing_events) ... ok
+test_success_is_named_but_never_a_ceremony_or_cleanup_claim (packages.spine.tests.test_stranger.StrangerInstrument.test_success_is_named_but_never_a_ceremony_or_cleanup_claim) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.284s
+
+OK

@@ -1,0 +1,3281 @@
+[
+  {
+    "kind": "STORE_WITNESS",
+    "case": "owner_removes_debt_and_parent",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "bee9490a-3f6a-496a-95e1-e9169e9fa7fe": {
+        "card": null,
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "empty_parent_moves_tenant",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "1e784485-e40f-415d-8f70-d35ec04e3a74": {
+        "card": [
+          "00000000-0000-4000-8000-000000000002",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "deferred_context_postgres_",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "0f9b1dbd-758b-4093-84ac-58497ee08662": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "deferred_context_postgres_not-a-tenant",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "18532e44-0835-4208-a07e-ffb90f4850bc": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "deferred_context_postgres_00000000-0000-4000-8000-000000000002",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "5ca15058-a759-4779-a2ff-4a0ecf6d6600": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "deferred_context_spine_app_",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c264c5e0-d44d-469f-8b34-90ed939dc04b": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "deferred_context_spine_app_not-a-tenant",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "abbebbb6-ebff-4641-b0a5-a06374de9711": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "deferred_context_spine_app_00000000-0000-4000-8000-000000000002",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "090f4fea-02c0-4866-84d5-5c775a3527f1": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_resolved_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "bb985648-7afd-46ac-a80e-2b105a1803c5": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_resolved_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "6f8b2c70-9e64-48a6-b1d3-802fda480d56": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "16a95733-16b9-48db-bd53-6b7b7dcceebe",
+            "approved",
+            "c81e9dc6-6b85-4d35-bcdd-cd03a322dfbf"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_resolved_dispatching",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c4699c17-9bbb-4fed-88dd-08a733e262fc": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "d5c122ca-0a91-4ddc-aaf9-831b1360c6a7",
+            "dispatching",
+            "a2dc4164-e4de-408d-b7a1-584660c6bcba"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_resolved_notice_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c5f60fd4-602c-4fb9-abe2-954c18268105": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "d1373f7d-64fc-49b4-810b-0ce7c4229897",
+            "notice_active",
+            "77a2af1c-50fd-444b-8522-d10c9a1ae253"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_unverified_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "bb421a48-2068-4ac8-8292-2a4e492ab9eb": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_unverified_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "6c9e5101-2f0f-4e48-a5e1-e504cb9fe092": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "5a35ae50-a01a-48bb-8725-cb960c7e76c0",
+            "approved",
+            "b2ef32e7-2dd4-4505-a816-1acffc0f5f30"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_unverified_dispatching",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "358b6d6d-5210-4d58-8573-f87002c48a82": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "61badcbc-80bb-4aea-bd5c-5fdc6051a3f6",
+            "dispatching",
+            "48a7dfcf-efc1-424b-b534-2c92c29bfb34"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_unverified_notice_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "59b1ee01-f9aa-4f9a-8adb-272df260ad3e": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "1f26e066-8ee4-48cd-b139-eebe66679fe3",
+            "notice_active",
+            "07cf5f76-37a2-4a7a-8de7-9d1e0941d620"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_not_campus_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "042dbc51-06de-458f-b437-46b7b4fdf430": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_not_campus_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "a8371787-d223-4633-ba65-22e11077edbd": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "1c8b67b8-f1f0-452f-89fb-a9b7526a17e3",
+            "approved",
+            "b38ca852-9304-48e7-aba8-9861d40965f0"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_not_campus_dispatching",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "9f1288e3-160c-4af9-ba64-42ab9af92d5e": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "358ba215-3588-4468-b9e7-b1d7630e14e6",
+            "dispatching",
+            "5ab25ef6-c3b3-4214-848c-3589bde725da"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_closed_not_campus_notice_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "7b01182a-23ca-4727-be49-65c33d1dfff8": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "71e0dc63-7ea4-40f6-9b43-5fb588c3f364",
+            "notice_active",
+            "a25a1c3f-b019-4c3d-ad50-50ad971c279a"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_merged_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "4ccd2098-a8a7-4e4e-a820-81cb2011ea4e": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_merged_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "a875f7cd-4338-4123-83f4-770698c29add": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "7a9588f8-e70c-422b-9aba-5d086806d9de",
+            "approved",
+            "0551c72f-1cb0-4209-b065-cbc3522f0335"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_merged_dispatching",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "71a842de-f7e1-4433-9331-986847e183df": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "524f281c-445c-43d3-ad96-6af0175fe30d",
+            "dispatching",
+            "a72bc762-6c0e-4b41-b68e-58b315397dd4"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "parent_update_merged_notice_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "1e7631b1-3e68-4597-8b50-fce0221c7acc": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "5503e03b-7a81-4681-8bb7-8353b157c7ae",
+            "notice_active",
+            "6cbbf201-a9f2-4da0-bc57-ca2cb90e42f4"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "existing_parent_tenant_fk",
+    "committed": false,
+    "error": "ForeignKeyViolation",
+    "sqlstate": "23503",
+    "constraint": "audiences_tenant_card_fkey",
+    "message": "update or delete on table \"cards\" violates foreign key constraint \"audiences_tenant_card_fkey\" on table \"audiences\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, da1fb2eb-748e-4c44-95b7-20828ec97af5) is still referenced from table \"audiences\".",
+    "durable": {
+      "da1fb2eb-748e-4c44-95b7-20828ec97af5": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_final_owed_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "024e1704-f728-4b83-92a9-7971c43e3607": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_final_flight_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "e9aa9a3b-58c0-47db-aa48-8f43fd670980": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "ecbd9633-f7fd-4c62-acf8-92cf51ba2427",
+            "notice_resolved",
+            "e33a5d5e-b16f-48fc-9224-244dc6fddd84"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_final_owed_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "0c30ea48-057c-4c57-b550-49c02c965590": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_final_flight_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "d0336ee6-e8d8-442b-8645-12bc67ce2016": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "266d5cee-2e05-4dfb-9f14-ddb1db2f5da7",
+            "notice_resolved",
+            "361d8d94-11bd-49ba-ad56-eb5e4523683d"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "immediate_child_insert",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "57d08a2f-048b-430a-ab84-7852c554fd09": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "outer_commit_after_savepoint",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "4cdfd91a-9d6c-4e63-8f5a-8ac30dd0d820": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "80eb4a41-8c98-420d-a01d-83a0cce0a9b4",
+            "draft",
+            null
+          ]
+        ],
+        "approvals": 1,
+        "seals": [
+          [
+            "notice.drafted",
+            1
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "pending_proof_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "694428ee-df4b-4ca5-874c-153d29cb7103": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved_pending_proof",
+          "verified_resolved",
+          "protect_complete",
+          "engaged"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "pending_proof_notice_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "7c6c86fe-c0b5-43ef-879f-9dc1473fe566": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved_pending_proof",
+          "verified_resolved",
+          "protect_complete",
+          "engaged"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "f9f57277-9b3e-444d-ace3-7f8f2a09928d",
+            "notice_active",
+            "38b9ff16-a77b-4553-a7da-bcffabe0af3a"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "pending_proof_overlay_allowed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "784633ce-e254-47fb-a7ee-5d18e651ed65": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved_pending_proof",
+          "verified_resolved",
+          "protect_complete",
+          "engaged"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "I1_parent_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "7f5f5082-b1e2-48e7-b09b-860c179f883c": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "I1_parent_triaged",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "ba184024-8a2d-4d0f-a7c1-ec5d20794f51": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "triaged",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "I1_parent_reopened_for_correction",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "b0a1029d-ea4f-4fbb-8b18-4a913b02f5e3": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "reopened_for_correction",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RC_owed_True",
+    "outcomes": {
+      "first": {
+        "value": null,
+        "done": true
+      },
+      "second": {
+        "value": null,
+        "done": true
+      }
+    },
+    "progress": "finished",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RC_owed_False",
+    "outcomes": {
+      "first": {
+        "value": null,
+        "done": true
+      },
+      "second": {
+        "value": null,
+        "done": true
+      }
+    },
+    "progress": "finished",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RC_flight_True",
+    "outcomes": {
+      "first": {
+        "value": null,
+        "done": true
+      },
+      "second": {
+        "value": null,
+        "done": true
+      }
+    },
+    "progress": "finished",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "served"
+        ]
+      ],
+      "notices": [
+        [
+          "6cfbddc4-585a-47a8-bc87-b2d842d02aa3",
+          "approved",
+          "ac40e641-8077-48b8-a36c-638ff07084a5"
+        ]
+      ],
+      "approvals": 1,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RC_flight_False",
+    "outcomes": {
+      "first": {
+        "value": null,
+        "done": true
+      },
+      "second": {
+        "value": null,
+        "done": true
+      }
+    },
+    "progress": "finished",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "served"
+        ]
+      ],
+      "notices": [
+        [
+          "3c396179-d47a-47a9-b927-3f776b940449",
+          "approved",
+          "0014695b-ef6f-456f-bdaf-5caca628f191"
+        ]
+      ],
+      "approvals": 1,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RC_complete_True",
+    "outcomes": {
+      "first": {
+        "value": null,
+        "done": true
+      },
+      "second": {
+        "value": null,
+        "done": true
+      }
+    },
+    "progress": "finished",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "active",
+        "owner_assigned",
+        "protect_complete",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RC_complete_False",
+    "outcomes": {
+      "first": {
+        "value": null,
+        "done": true
+      },
+      "second": {
+        "value": null,
+        "done": true
+      }
+    },
+    "progress": "finished",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "active",
+        "owner_assigned",
+        "protect_complete",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RR_old_snapshot_owed",
+    "outcomes": {
+      "older": {
+        "committed": true
+      },
+      "fresh": {
+        "committed": true
+      }
+    },
+    "progress": "older_snapshot_then_fresh_commit",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RR_old_snapshot_flight",
+    "outcomes": {
+      "older": {
+        "committed": true
+      },
+      "fresh": {
+        "committed": true
+      }
+    },
+    "progress": "older_snapshot_then_fresh_commit",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "closed_not_campus",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "served"
+        ]
+      ],
+      "notices": [
+        [
+          "e41cae65-e1e7-470d-883b-55557ba273dc",
+          "approved",
+          "dd7b985e-aa60-47c1-abe2-310acbc2ae01"
+        ]
+      ],
+      "approvals": 1,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "RR_old_snapshot_complete",
+    "outcomes": {
+      "older": {
+        "committed": true
+      },
+      "fresh": {
+        "committed": true
+      }
+    },
+    "progress": "older_snapshot_then_fresh_commit",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "active",
+        "owner_assigned",
+        "protect_complete",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reparent_audiences",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c4bb09e2-ee5f-4944-ad81-41dd8575f3a0": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      },
+      "1ffab5e1-8245-4022-859a-f685b86d95a7": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reparent_notices",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "f67007b0-7964-4057-b2ca-317d9153d0af": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [],
+        "approvals": 1,
+        "seals": []
+      },
+      "5ebe2dde-8fe9-484c-83e9-40f6c9f479fb": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "de96a9cd-7080-4afb-a57a-a2f6e5f35b0b",
+            "approved",
+            "da7b4afa-586c-41e8-984e-b20cf648f5eb"
+          ]
+        ],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_resolved_None",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "5a3fabc9-d0dd-481e-8254-ea3705941440": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_resolved_served",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "f4a24023-b3ef-4ecc-bacc-67f01c939e39": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_resolved_discharged",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "578ef9ff-ec86-4313-863f-f9d1f37667be": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_closed_unverified_None",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "f3acc51d-477e-4b87-9676-04b576e2540e": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_closed_unverified_served",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "4433ace4-0c59-4546-8cdb-4d1de32383d1": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_closed_unverified_discharged",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c616063d-0510-4b54-8bc4-0e1e093e6bc2": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_closed_not_campus_None",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "8f74ec19-39ce-4436-bbf7-ea473c0336f6": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_closed_not_campus_served",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c57bfa70-74d0-4dca-b408-186c821cf308": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_closed_not_campus_discharged",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "92a853b4-ee1a-4af2-9423-09cc520b9868": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_merged_None",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "f0886418-5b43-4352-859e-ac6a57e50e7d": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_merged_served",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "8833661f-98e1-49a8-90f1-746b63dbb0f2": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_audience_merged_discharged",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "276b99a0-e74a-4312-8935-3dedf1c7a775": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_resolved_approved_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "b87cab53-6fd8-491d-a3d0-e7d75998366e": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "c1b6c9ed-894c-417a-866c-726346492717",
+            "approved",
+            "ec84c246-8a2c-4070-9d20-a4156b207756"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_resolved_approved_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "a2134709-2c82-45ac-9755-75b37dff081b": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "e6ac0965-0e27-4392-9b0c-4d80d7e70050",
+            "approved",
+            "f8e75bfb-d6b5-4a94-a6fc-ce2becd3dd3e"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_resolved_dispatching_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "fd75deba-f999-4bf3-b1bd-4770b6089915": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "b9f4c70e-5aa3-402a-8df4-477d1901ce96",
+            "dispatching",
+            "22c25fa1-ffec-46a9-acbf-8d1c3b54d96d"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_resolved_dispatching_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "75510bea-a00e-4374-8ac5-32f840b58945": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "c731b367-8999-47b7-a440-70d0eb06d5ea",
+            "dispatching",
+            "a7314894-cb89-49db-a496-bda9840fc21a"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_resolved_notice_active_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "1a2dfafd-5466-42f9-af1b-2d8d17654670": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "1c9e6092-e98e-4206-a979-13ec6f7c1785",
+            "notice_active",
+            "300e4350-1ada-4fdd-a4fa-c9e1893c4646"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_resolved_notice_active_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "295bea5c-513c-4fc2-8e94-86b5b8145b0f": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "89cce0ff-bebd-425a-b8ce-a6cc453bfbc5",
+            "notice_active",
+            "698e485e-347e-4cb2-a313-1db82e7e0e62"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_unverified_approved_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "11a5c88a-8a99-486b-9f91-2c1892e6ad38": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "1af02ffb-41ea-4fca-afc3-bb0337fabc49",
+            "approved",
+            "d413dabb-7e93-4a3c-9e75-42cc5950e639"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_unverified_approved_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "c04c7089-6ddb-4785-a7f0-8a93347fe2d4": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "9f4513b1-adc0-46b6-ae73-bea59333222b",
+            "approved",
+            "99abf8dc-2979-45e5-bcfd-2d57079c57e8"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_unverified_dispatching_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "b2e9b52f-0d51-46aa-8116-ad2225d56eca": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "0caa0fe7-730a-422d-8b0d-d37257f2c6f2",
+            "dispatching",
+            "369f9988-624c-4f28-bcfe-9f76cebd3469"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_unverified_dispatching_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "ec6f19bb-f1cd-4e72-a8b0-60dd7a3a4ceb": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "cded609a-5b18-4cf9-9fe5-267ffa9451f1",
+            "dispatching",
+            "f6fd01bb-2204-4da1-8510-058338c4b15c"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_unverified_notice_active_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "32f201f2-5b3f-4283-9072-621a62a7aae9": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "58a37dbb-de25-4bfc-a25e-f19a528aab87",
+            "notice_active",
+            "05839b89-d5a3-4973-a4ae-161ddd17e753"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_unverified_notice_active_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "55f49cbb-dfa2-41b2-a90e-2647e9d232d2": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "a9ab5fcf-36f3-458f-a78a-515bb22160e3",
+            "notice_active",
+            "4541420c-3322-4bc0-a082-1f7ac3c90caa"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_not_campus_approved_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "92ed4a06-f676-4a14-b11d-8aaba3e55aae": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "4401f643-4e10-4e41-927a-e3424501992c",
+            "approved",
+            "04a5b460-09ce-469a-84b7-7cbff8dddeac"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_not_campus_approved_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "05ba8117-64d3-45e1-b3b2-5e4c5db3e521": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "4a828543-5f0d-44dc-8921-b4b2e02b0696",
+            "approved",
+            "868dedc1-ab6c-4df4-b08f-a84aae448a21"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_not_campus_dispatching_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "1faad10b-11fe-414c-a06e-3d47bd23c718": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "ab892997-df65-49cd-a80c-f316da2f7b4f",
+            "dispatching",
+            "47ae0e4d-0273-44aa-9e58-6b29d1f40709"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_not_campus_dispatching_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "0becb63e-e1b9-4c20-b8fb-366b283d25c4": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "f1295a8f-e12b-4ff7-a38e-2109ae01e299",
+            "dispatching",
+            "57d64dbb-5ab2-4ea2-9c5c-cb7d55153a23"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_not_campus_notice_active_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "46978e5e-d9e0-4f22-9450-4dbbab39b4d6": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "84d72643-a900-4bae-8c31-17bebbab1934",
+            "notice_active",
+            "fc23b27a-2cea-449e-9797-5b940ce705a2"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_closed_not_campus_notice_active_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "04f49394-1f65-404c-af2e-b2605b437bf3": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "ed842a42-1a18-4815-9d0f-757b0b9f5d3d",
+            "notice_active",
+            "1fb1b38c-3692-447e-9f75-34629631956d"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_merged_approved_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "373b8fcd-3e08-4279-a6dd-dab6676a1ac1": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "1be59ead-3aad-42cd-85ca-5951a94cc7f3",
+            "approved",
+            "b5f48b74-d9ec-4a25-bf02-a393161d00fd"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_merged_approved_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "90f47caf-76b2-439c-a850-27f905f6130f": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "987b9eb2-c29e-4908-9ccf-b7c1b8afbd52",
+            "approved",
+            "a6228fe5-2e17-439e-8d88-5baaca5ae8eb"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_merged_dispatching_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "4ed9141c-50bf-471d-82d4-38ae83aa9e1a": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "dd5b681b-900e-43a7-b268-7a5d66b20a8f",
+            "dispatching",
+            "04539d6e-c179-453b-8b1c-82c42b13df44"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_merged_dispatching_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "a171ccde-06f7-4b9a-b1f5-93ac2328ba9f": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "f1be545e-68a9-40db-9455-37f177cc3c3c",
+            "dispatching",
+            "6f24d5db-c2d9-4efb-b5d8-9472f87b90b9"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_merged_notice_active_False",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "433448e3-ab3a-426b-80d4-538563914c21": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "77a4b850-3d5e-4c5a-a109-2ca401305a8c",
+            "notice_active",
+            "897455f9-3d19-4702-b3c0-61ac70bb63c8"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "reverse_notice_merged_notice_active_True",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "e080bd08-151d-4894-8cb6-9a0345472715": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "5fb3b0bb-8712-4ba7-a9c8-30feff8497ac",
+            "notice_active",
+            "49175245-9e9e-4967-a83a-89979eb10612"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_RACE",
+    "case": "serializable_old_snapshot",
+    "outcomes": {
+      "older": {
+        "error": "SerializationFailure",
+        "sqlstate": "40001",
+        "constraint": null,
+        "message": "could not serialize access due to read/write dependencies among transactions\nDETAIL:  Reason code: Canceled on identification as a pivot, during write.\nHINT:  The transaction might succeed if retried."
+      },
+      "fresh": {
+        "committed": true
+      }
+    },
+    "progress": "older_snapshot_then_fresh_commit",
+    "durable": {
+      "card": [
+        "00000000-0000-4000-8000-000000000001",
+        "active",
+        "owner_assigned",
+        "guiding",
+        "none"
+      ],
+      "audiences": [
+        [
+          0,
+          "unserved"
+        ]
+      ],
+      "notices": [],
+      "approvals": 0,
+      "seals": []
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_resolved_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "b5462bd2-167a-48d7-939d-b8395778eeb3": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_resolved_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "6dd82e34-2b48-4689-bcb8-53e579160db1": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "resolved",
+          "verified_resolved",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "550e1b81-18d4-45d8-b897-fa604d3995e1",
+            "approved",
+            "30ec70db-f980-439d-a5bb-8d5ac428fbfd"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_closed_unverified_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "b6570250-e5b7-4c86-8114-530ece4c7861": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_closed_unverified_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "e9cd4275-3ae3-4ef5-b0fd-5b67f43fa52c": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_unverified",
+          "closed_unverified",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "7cd780c5-850a-4cbe-b887-7ec24620da28",
+            "approved",
+            "9d3371f2-83ec-4f50-81bc-963f437063fb"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_closed_not_campus_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "0de0b755-99c0-497b-bf33-7d63f0dd1696": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_closed_not_campus_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "e9815b70-380f-43d0-9b4b-611e3f7f4563": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "closed_not_campus",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "3ac7d6e4-aa65-4484-9be5-09ac737bb596",
+            "approved",
+            "129c6061-db9f-40b1-b7db-8280705e08e4"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_merged_owed",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "475fcde4-abbb-470d-81e6-6697cf727fba": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [],
+        "approvals": 0,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "terminal_insert_merged_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "5bfad8f0-a51b-4413-86d1-609bde504e52": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "merged",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "73f3ec96-1c72-4161-86b0-4900dd0c3b2f",
+            "approved",
+            "770e8e6a-2eac-4678-bdd5-8569c51908e2"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_triaged_none_unserved_draft",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "e84d457d-cf83-48ef-a255-4cc3ec1ab512": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "triaged",
+          "owner_assigned",
+          "none",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "bc94082b-00da-4c22-bd85-ad04d459522b",
+            "draft",
+            null
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_active_guiding_unserved_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "f0b3241f-5a52-4cff-bebe-bb98c35dff8c": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "guiding",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "1ed74394-cd59-416f-953a-7c941f7f0834",
+            "approved",
+            "738fcca7-e2f0-4b18-a731-d82179dadec0"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_active_protect_complete_served_draft",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "a29167f0-879b-4632-8c66-39105205f256": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "0563a62e-d406-496a-b95d-d523dec2692f",
+            "draft",
+            null
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_active_protect_complete_served_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "fd903208-a1c7-4113-a07f-f768688597a8": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "active",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "e1b352c1-d0ca-4619-aee5-42b6dbcc98c6",
+            "approved",
+            "57661c31-bcd7-412d-88be-2082199b4589"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_reopened_for_correction_protect_complete_served_notice_active",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "7c2dc87d-8590-4643-a482-8f9ae5f44645": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "reopened_for_correction",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "a2cb779c-4d03-45e9-885c-7299f63d6b56",
+            "notice_active",
+            "7feb4ed0-d1e9-4a84-81b6-fbb4ae784e18"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  },
+  {
+    "kind": "STORE_WITNESS",
+    "case": "lawful_reopened_for_correction_protect_complete_discharged_approved",
+    "committed": true,
+    "error": null,
+    "sqlstate": null,
+    "constraint": null,
+    "message": null,
+    "durable": {
+      "197506d3-c60e-4cbf-8bd6-caaaa280f9b3": {
+        "card": [
+          "00000000-0000-4000-8000-000000000001",
+          "reopened_for_correction",
+          "owner_assigned",
+          "protect_complete",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "discharged"
+          ]
+        ],
+        "notices": [
+          [
+            "22caa664-28dd-456d-b3b9-9ec33af0b533",
+            "approved",
+            "272a2cec-fb20-4c81-8445-f18b2bd51bc4"
+          ]
+        ],
+        "approvals": 1,
+        "seals": []
+      }
+    }
+  }
+]

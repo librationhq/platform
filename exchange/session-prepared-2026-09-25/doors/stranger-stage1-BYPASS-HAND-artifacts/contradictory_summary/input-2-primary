@@ -1,0 +1,10 @@
+{
+  "events": [
+    {
+      "seq": 1,
+      "row_hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    }
+  ],
+  "fictional_story": 2,
+  "response": "primary"
+}

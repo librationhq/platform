@@ -1,0 +1,56 @@
+{
+  "source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+  "cases": [
+    {
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "run_stop_before_tests",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "success_before_start",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "capture_before_run",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "capture_wrong_active_story",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "summary_count",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "summary_success",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "summary_callbacks",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "unknown_event",
+      "outcome": "ACCEPTED",
+      "error": null
+    },
+    {
+      "case": "missing_success",
+      "outcome": "REFUSED",
+      "error": "Refused: child stream does not substantiate complete evidence"
+    }
+  ],
+  "scope": "standard synthetic cases, lawful baseline capture inside matching test, fake verifier results only; source/contract unchanged, rehashed semantic variants, no DB/TSA/network"
+}

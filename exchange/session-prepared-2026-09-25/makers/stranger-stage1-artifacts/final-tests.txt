@@ -1,0 +1,96 @@
+    def test_retained_export_audit_refuses_identity_and_coverage_substitutions(self):
+        import copy
+        cap = self.populated_capture()
+        cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
+            argv, 0, 'GREEN: head pinned and reached', ''))
+        capture.audit_exports(cap.store.events, cap.store.read_blob, cap.source)
+        variants = []
+        def changed(kind, key, value):
+            events = copy.deepcopy(cap.store.events)
+            next(e['data'] for e in events if e['kind'] == kind)[key] = value
+            return events
+        variants += [changed('original-response', 'source_id', 'different'),
+                     changed('original-cli', 'mode', 'ESS-emulation'),
+                     changed('original-cli', 'returncode', 2),
+                     changed('additional-cli', 'ca_path', '/fictional/wrong-ca'),
+                     changed('original-verified', 'existing_cli', [capture.STORIES[0], 'rewrite'])]
+        variants.append([e for e in cap.store.events if e['kind'] != 'additional-cli'])
+        variants.append(cap.store.events + [next(e for e in cap.store.events if e['kind'] == 'original-response')])
+        for i, events in enumerate(variants):
+            with self.subTest(substitution=i), self.assertRaises(capture.Refused):
+                capture.audit_exports(events, cap.store.read_blob, cap.source)
+
+    def test_no_partial_or_wrong_run_child_report_can_clear_the_supervisor(self):
+        for i, report in enumerate(({}, {'run_id': 'another', 'evidence_complete': True},
+                                   {'run_id': 'child-run', 'stage': capture.STAGE,
+                                    'evidence_complete': True, 'tests_complete': True,
+                                    'ceremony_complete': False, 'resource_cleanup': 'unmeasured',
+                                    'required_ids': list(capture.REQUIRED), 'files': {}})):
+            with self.subTest(report=i):
+                output = self.root / ('child-report-' + str(i))
+                code = ('from pathlib import Path; '
+                        f'Path({str(output / "result.json")!r}).write_text({json.dumps(report)!r})')
+                result = stranger.supervise([sys.executable, '-c', code], output, 'child-run', 5)
+                self.assertEqual(result['child_exit'], 0)
+                self.assertFalse(result['evidence_complete'])
+
+    def test_source_drift_and_loader_error_refuse_before_execution(self):
+        import shutil
+        contract = stranger.check_source()
+        clone = self.root / 'source'
+        for name in ['tools/stranger_sources.json', *contract['files']]:
+            target = clone / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(stranger.ROOT / name, target)
+        (clone / 'packages/spine/tests/test_journey_1_member_reports.py').write_text('changed')
+        with self.assertRaises(capture.Refused):
+            stranger.check_source(clone)
+        loader = unittest.TestLoader()
+        suite = loader.loadTestsFromNames(['fictional_missing_module.Test.test_example'])
+        self.assertTrue(loader.errors)
+        with self.assertRaises(capture.Refused):
+            stranger.check_selection(suite, ['fictional_missing_module.Test.test_example'])
+
+    def test_enabled_response_checks_do_not_trust_a_bundle_head(self):
+        cap = self.populated_capture()
+        fresh = capture.Capture(capture.Store(self.root / 'forged-head', 'head-run'),
+                                cap.source, cap.verifier, cap.openssl)
+        class Cursor:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, *args): pass
+            def fetchone(self): return (1, b'\x00'*32)
+        test = types.SimpleNamespace(id=lambda: capture.STORIES[0],
+                                     conn=types.SimpleNamespace(cursor=Cursor))
+        raw = b'{"events":[{"seq":2,"row_hash":"AA=="}]}'
+        with capture.activated(fresh):
+            before = capture.before_response(test, 'fictional')
+            with self.assertRaises(capture.Refused):
+                capture.response(test, 'primary', types.SimpleNamespace(content=raw, status_code=200), None, before)
+
+    def test_completed_synthetic_child_manifest_is_revalidated_then_corruption_refused(self):
+        # Exercise the parent validator over a complete synthetic stream, never
+        # load or execute the six platform fixtures. IDs model its contract.
+        output = self.root / 'complete-child'
+        output.mkdir()
+        cap = self.populated_capture('complete-child/capture', stranger.check_source(),
+                                     stranger.ROOT / 'verifier/verify_libration_export.py')
+        fresh = cap.store
+        source = ('import unittest\nclass Example(unittest.TestCase):\n'
+                  '    def id(self): return self.label\n'
+                  '    def test_example(self): pass\n')
+        fixture_suite = self.load_fixture(source)
+        cls = type(next(iter(next(iter(fixture_suite)))))
+        cases = []
+        for label in capture.REQUIRED:
+            case = cls('test_example'); case.label = label; cases.append(case)
+        report = stranger.run_suite(unittest.TestSuite(cases), list(capture.REQUIRED), fresh)
+        report['exports'] = cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
+            argv, 0, 'GREEN: head pinned and reached', ''))
+        report.update(evidence_complete=True, files=fresh.audit())
+        stranger.write_json(output / 'result.json', report)
+        self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
+        first = output / 'capture/event-00000.json'
+        first.write_bytes(first.read_bytes() + b' ')
+        with self.assertRaises(capture.Refused):
+            stranger.validate_child(output, 'artifact-run')

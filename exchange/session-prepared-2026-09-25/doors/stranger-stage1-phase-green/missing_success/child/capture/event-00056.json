@@ -1,0 +1,11 @@
+{
+  "data": {
+    "error": null,
+    "subtest": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE (fictional='ordinary_success')",
+    "test_id": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+  },
+  "kind": "addSubTest",
+  "run_id": "phase-run",
+  "sequence": 56,
+  "stage": "named-replay-v1"
+}

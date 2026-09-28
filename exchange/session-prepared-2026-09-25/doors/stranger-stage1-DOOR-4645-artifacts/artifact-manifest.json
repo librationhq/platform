@@ -1,0 +1,77 @@
+[
+  {
+    "path": "archmap.log",
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  {
+    "path": "commits.txt",
+    "bytes": 2314,
+    "sha256": "f8fc05be38b33d5ea95dde1136c3fd67f6aef7213e386e0d0282966c78388766"
+  },
+  {
+    "path": "conservation.json",
+    "bytes": 3054,
+    "sha256": "15c90e6de77a992ccebb5c78dfb4fe9d8e9425fc3f233a2410241265b164e979"
+  },
+  {
+    "path": "contract-source-audit.json",
+    "bytes": 2368,
+    "sha256": "dcc5aed2007fcf5c0972d5f9de977dfe1187dcf800ce28703eec98717536d1ce"
+  },
+  {
+    "path": "diff-check.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "focused-command.json",
+    "bytes": 359,
+    "sha256": "91444a61b125a070f323e7f688b02e385f7c4afa389e3420b765737a1db35651"
+  },
+  {
+    "path": "focused.log",
+    "bytes": 6783,
+    "sha256": "6c76cbabc80a326389407a69022010562254e0a9121300506ee13c10dcd4d89b"
+  },
+  {
+    "path": "gate-commands.json",
+    "bytes": 1059,
+    "sha256": "6e7a1b490352a31b685c6449950fb4339a4e9a872990a8e204adf0403bfcca0c"
+  },
+  {
+    "path": "independent-parent-record-validation.json",
+    "bytes": 1171,
+    "sha256": "ff32465c54fda6588984ce79c009385d0a783cdec0925039f80afea01d3e44b5"
+  },
+  {
+    "path": "landing.log",
+    "bytes": 871,
+    "sha256": "454f8788be5b056c97e41a0d816610aaba6a208be47a9e427ab109ec3859cc54"
+  },
+  {
+    "path": "public-callbacks.json",
+    "bytes": 225,
+    "sha256": "f10813f85a8c3cdfb938b2e26f0c17371cf4a6b41f97971d1d57262c28482f5b"
+  },
+  {
+    "path": "read-inputs.json",
+    "bytes": 823,
+    "sha256": "68d53383f1cee7743db44da7cbb271c272795aa324bec9689878ddf79e13c95a"
+  },
+  {
+    "path": "release-state.json",
+    "bytes": 1706,
+    "sha256": "86ed9f2977dbee993e23e06a1ca1cb897cc59cefbbf233670a7bdd3a1a613071"
+  },
+  {
+    "path": "scope-numstat.txt",
+    "bytes": 552,
+    "sha256": "6043130816d43237c2685a5618a1ecc5d4799f4da02130c6b7b0283e234d5ebc"
+  },
+  {
+    "path": "scope.diff",
+    "bytes": 85059,
+    "sha256": "5a8cf542c4812f134137477bbc7b22f8015fe69025f9fcc2fa8676b4ea1f833a"
+  }
+]

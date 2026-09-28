@@ -1,0 +1,9 @@
+{
+  "data": {
+    "complete": true
+  },
+  "kind": "unknown-success-shaped-evidence",
+  "run_id": "phase-run",
+  "sequence": 80,
+  "stage": "named-replay-v1"
+}

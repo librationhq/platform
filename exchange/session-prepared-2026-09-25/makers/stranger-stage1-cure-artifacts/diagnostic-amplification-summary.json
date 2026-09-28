@@ -1,0 +1,52 @@
+[
+  {
+    "case": "ordinary",
+    "outcome": "ACCEPTED",
+    "error_characters": 0
+  },
+  {
+    "case": "run_stop_before_tests",
+    "outcome": "REFUSED",
+    "error_characters": 2129927
+  },
+  {
+    "case": "success_before_start",
+    "outcome": "REFUSED",
+    "error_characters": 3768327
+  },
+  {
+    "case": "capture_before_run",
+    "outcome": "REFUSED",
+    "error_characters": 9961479
+  },
+  {
+    "case": "capture_wrong_active_story",
+    "outcome": "REFUSED",
+    "error_characters": 9961479
+  },
+  {
+    "case": "summary_count",
+    "outcome": "REFUSED",
+    "error_characters": 58
+  },
+  {
+    "case": "summary_success",
+    "outcome": "REFUSED",
+    "error_characters": 58
+  },
+  {
+    "case": "summary_callbacks",
+    "outcome": "REFUSED",
+    "error_characters": 58
+  },
+  {
+    "case": "unknown_event",
+    "outcome": "REFUSED",
+    "error_characters": 84
+  },
+  {
+    "case": "missing_success",
+    "outcome": "REFUSED",
+    "error_characters": 2228231
+  }
+]

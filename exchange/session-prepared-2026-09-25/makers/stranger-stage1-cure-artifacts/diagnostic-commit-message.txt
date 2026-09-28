@@ -1,0 +1,11 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+Keep invalid replay completion diagnostics bounded
+
+Latch a constant completion-phase error instead of recursively retaining
+all earlier lifecycle errors. Preserve the measured intermediate source
+and add size assertions to the rehashed semantic controls.
+
+Landing-Basis: unattended · PR-43 · bounded Stage 1 diagnostic cure; independent rechecks/full gate pending
+Codex-Session: maker4651 · stranger-stage1-cure · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
