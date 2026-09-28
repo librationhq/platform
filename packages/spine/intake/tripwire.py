@@ -32,7 +32,11 @@ import unicodedata
 # on). Gating leaks BY CONSTRUCTION: it covers the inflections listed
 # and no others, so this list is never "done" — it widens at every
 # touch, and a cheap recall gain always beats carrying a known miss.
-TRIPWIRE_VERSION = "v1.5"
+# v1.6 — 2026-09-28, September 2 ruling 14 / PR-29: EXACT loses only
+# its leading boundary. Its trailing boundary, STEMS and fold are unchanged.
+# The seed description below records the pre-ruling two-boundary behavior;
+# now xgas reaches the floor, while gasket still does not.
+TRIPWIRE_VERSION = "v1.6"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -288,8 +292,13 @@ def _fold(text: str) -> str:
 # structurally blind to every one of them. The predicate-shaped sweep
 # is in the header above `_script_evidence` in `damper.py`, with its
 # results, including the two legs it found that a `\b`-grep does not.
+# 2026-09-28 correction to the historical measurements and untaken fork
+# above: September 2 ruling 14 now removes EXACT's leading boundary only.
+# The measured prefix misses/counts describe the prior matcher; they have
+# not been remeasured here. STEMS still have a leading boundary and EXACT
+# retains its trailing boundary, so Unicode-table dependencies remain.
 _PATTERN = re.compile(
-    "|".join([r"\b" + re.escape(_fold(t)) + r"\b" for t in _EXACT]
+    "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
              + [r"\b" + re.escape(_fold(t)) for t in _STEMS]))
 
 
