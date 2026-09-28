@@ -367,14 +367,19 @@ def _conn():
         if exc.diag.constraint_name not in {
                 "card_hold_consistency", "card_hold_context"}:
             raise
-        raise HTTPException(status_code=409, detail=_a_refusal(exc)) from None
+        # A caller may already have committed earlier steps. This boundary
+        # refuses the current step; it does not promise request-wide rollback.
+        raise HTTPException(
+            status_code=409,
+            detail="the current step could not complete. "
+                   "Refresh and review the card before acting again.") from None
     except psycopg.errors.SerializationFailure:
         # A relevant child really writes its parent tuple: an older snapshot
         # must abort. Never replay a named human's act automatically.
         raise HTTPException(
             status_code=409,
-            detail="the card changed while this act was being recorded. "
-                   "Nothing was written. Refresh the card before acting again.") from None
+            detail="the current step could not complete. "
+                   "Refresh and review the card before acting again.") from None
     finally:
         conn.close()
 
