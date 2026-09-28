@@ -46,6 +46,26 @@ class Refused(Exception):
     """Evidence could not establish the bounded replay claim."""
 
 
+def verifier_verdict(stdout, returncode, expected):
+    """One anchored conclusion; --explain diagnostics may precede it.
+
+    The bound CLI emits GREEN, RED with one of these layers, or UNUSABLE.
+    Detail lines may follow the conclusion. Never normalize retained output.
+    """
+    if type(returncode) is not int or returncode != expected or expected not in (0, 1):
+        raise Refused('verifier status does not match control')
+    conclusions = [line for line in stdout.splitlines()
+                   if re.match(r'(?:GREEN|RED|UNUSABLE)\b', line.lstrip(), re.IGNORECASE)]
+    if len(conclusions) != 1:
+        raise Refused('missing or multiple verifier conclusions')
+    line = conclusions[0]
+    grammar = (r'GREEN: \S[^\r\n]*' if expected == 0 else
+               r'RED \[(?:canonical|chain|truncation|merkle|timestamp|coverage)\]: \S[^\r\n]*')
+    if re.fullmatch(grammar, line) is None:
+        raise Refused('malformed or contradictory verifier conclusion')
+    return line
+
+
 class ReplayLifecycle:
     """One public-event protocol, used live and when re-reading retained evidence.
 
@@ -371,9 +391,7 @@ class Capture:
         if set(self.responses) != expected_responses or set(self.calls) != expected_calls:
             raise Refused('incomplete ten-response/fourteen-invocation coverage')
         for call in self.calls.values():
-            prefix = 'GREEN:' if call['expected_returncode'] == 0 else 'RED ['
-            if call['returncode'] != call['expected_returncode'] or not call['stdout'].startswith(prefix):
-                raise Refused('original CLI outcome does not match control')
+            verifier_verdict(call['stdout'], call['returncode'], call['expected_returncode'])
         # Primary inputs must be the raw route bytes, not only another successful control.
         for story in STORIES:
             if not self.same_verification(self.responses[story, 'primary'], self.calls[story, 'primary']):
@@ -401,7 +419,8 @@ class Capture:
                              'stdout': result.stdout, 'stderr': result.stderr,
                              'original': original, 'mode': 'ordinary',
                              'input_path': argv[2], 'ca_path': argv[4]})
-            if result.returncode != 0 or not result.stdout.startswith('GREEN:') or 'head pinned and reached' not in result.stdout:
+            verdict = verifier_verdict(result.stdout, result.returncode, 0)
+            if 'head pinned and reached' not in verdict:
                 raise Refused('additional original-export verification failed')
             self.store.emit('original-verified', {'story': key[0], 'label': key[1],
                                                  'additional_cli': True})
@@ -462,9 +481,9 @@ def audit_exports(events, read_blob, source):
                     data['returncode'] != expected or data['mode'] != mode or
                     data['source_id'] != source_id or data['ca'] != original['ca'] or
                     data['verifier_sha256'] != original['verifier_sha256'] or
-                    data['head'] != (original['head'] if pinned else None) or
-                    not data['stdout'].startswith('GREEN:' if expected == 0 else 'RED [')):
+                    data['head'] != (original['head'] if pinned else None)):
                 raise Refused('retained CLI result/trust/control mismatch')
+            verifier_verdict(data['stdout'], data['returncode'], expected)
             read_blob(data['body']); read_blob(data['ca'])
             argv = data['argv']
             if (argv[0] != provenance['toolchain']['executable'] or
@@ -483,8 +502,8 @@ def audit_exports(events, read_blob, source):
         elif kind == 'additional-cli':
             original = responses.get(key)
             if (original is None or data['original'] != original or data['mode'] != 'ordinary' or
-                    data['returncode'] != 0 or not data['stdout'].startswith('GREEN:') or
-                    'head pinned and reached' not in data['stdout'] or
+                    'head pinned and reached' not in verifier_verdict(
+                        data['stdout'], data['returncode'], 0) or
                     data['argv'] != [provenance['toolchain']['executable'], provenance['verifier_path'],
                                      data['input_path'], '--ca', data['ca_path'], '--head', original['head']] or
                     not data['input_path'].endswith('/' + original['body']['$blob']) or
