@@ -15,7 +15,7 @@ const facts = () => ({
     acceptance_transfer: 'unavailable', same_human_evaluation: 'not_evaluated' },
 })
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => { vi.restoreAllMocks(); window.history.replaceState({}, '', '/') })
 
 describe('late disposition facts', () => {
   it('empty observed holds never offer closure', async () => {
@@ -73,6 +73,7 @@ describe('late disposition facts', () => {
   it('the real console mounts the panel for its selected card', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
       Promise.resolve(String(input).endsWith('/late-disposition') ? response(facts()) : response({},401)))
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
     router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD}`] }) })
     const { container } = render(<RouterProvider router={router} />)
     await waitFor(() => expect(container.querySelector('[aria-label="Late disposition facts"]')).toBeTruthy())
