@@ -84,63 +84,67 @@ class Adapter:
         return f"SM-{client_ref[:8]}"
 
 
+def initialize_lifecycle(cls):
+    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_TENANT_ID"] = T1
+    # A FIXED signing secret so the acting-route tests (withdraw-from-
+    # approved behind require_operator) can sign in deterministically.
+    os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+    from fastapi.testclient import TestClient
+
+    from packages.spine.api.app import app
+    cls.client = TestClient(app)
+    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    with cls.conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        cur.execute("SELECT release_id FROM spine.ontology_types "
+                    "WHERE kind='edge' LIMIT 1")
+        cls.ontology = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+            "ratified_at, note) VALUES (%s,'graph','founder (D6)',"
+            "'2026-08-07','the lifecycle campus') ON CONFLICT DO NOTHING",
+            (RELEASE,))
+        cur.execute(
+            "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+            "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+            "ON CONFLICT DO NOTHING",
+            (T1, RELEASE, cls.ontology,
+             '{"source":"synthetic fixture","ingestion_run":"d6"}'))
+        for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard",
+                    # safety fork #1 (withdraw-from-approved) fixtures:
+                    "wfa", "fly", "cas1", "cas2", "blank", "route",
+                    "noauth", "bodyname", "route409", "route422",
+                    "forbidbody",
+                    # D-6 (the protect track): "nobody" is a place no
+                    # member is attached to — a zero-audience estimate.
+                    "served", "fx1", "nobody", "offtrack",
+                    # U11f (the protect track's remaining laws).
+                    "apprv", "conf", "confg", "rerun",
+                    # U11g (off the live span, the reopen, reassess).
+                    "offspan", "reopen", "reas",
+                    # U11h (a draft off the span; the orphan; P6).
+                    "livectl", "left0", "left1", "orphan", "p6",
+                    # U11j (a reopened card's stale draft; the race).
+                    "reop0", "reop1", "race0", "race1",
+                    # R-1 (the rail's card predicate).
+                    "r1arm"):
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s) "
+                "ON CONFLICT DO NOTHING",
+                (T1, RELEASE, cls.ontology, f"space-d6-{sfx}",
+                 f"Lifecycle Hall {sfx}",
+                 '{"source_document": "plan.pdf"}'))
+
+
 class Lifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
-        os.environ["SPINE_TENANT_ID"] = T1
-        # A FIXED signing secret so the acting-route tests (withdraw-from-
-        # approved behind require_operator) can sign in deterministically.
-        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
-        from fastapi.testclient import TestClient
-
-        from packages.spine.api.app import app
-        cls.client = TestClient(app)
-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
-        with cls.conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-            cur.execute("SELECT release_id FROM spine.ontology_types "
-                        "WHERE kind='edge' LIMIT 1")
-            cls.ontology = cur.fetchone()[0]
-            cur.execute(
-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
-                "ratified_at, note) VALUES (%s,'graph','founder (D6)',"
-                "'2026-08-07','the lifecycle campus') ON CONFLICT DO NOTHING",
-                (RELEASE,))
-            cur.execute(
-                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
-                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
-                "ON CONFLICT DO NOTHING",
-                (T1, RELEASE, cls.ontology,
-                 '{"source":"synthetic fixture","ingestion_run":"d6"}'))
-            for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard",
-                        # safety fork #1 (withdraw-from-approved) fixtures:
-                        "wfa", "fly", "cas1", "cas2", "blank", "route",
-                        "noauth", "bodyname", "route409", "route422",
-                        "forbidbody",
-                        # D-6 (the protect track): "nobody" is a place no
-                        # member is attached to — a zero-audience estimate.
-                        "served", "fx1", "nobody", "offtrack",
-                        # U11f (the protect track's remaining laws).
-                        "apprv", "conf", "confg", "rerun",
-                        # U11g (off the live span, the reopen, reassess).
-                        "offspan", "reopen", "reas",
-                        # U11h (a draft off the span; the orphan; P6).
-                        "livectl", "left0", "left1", "orphan", "p6",
-                        # U11j (a reopened card's stale draft; the race).
-                        "reop0", "reop1", "race0", "race1",
-                        # R-1 (the rail's card predicate).
-                        "r1arm"):
-                cur.execute(
-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
-                    "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s) "
-                    "ON CONFLICT DO NOTHING",
-                    (T1, RELEASE, cls.ontology, f"space-d6-{sfx}",
-                     f"Lifecycle Hall {sfx}",
-                     '{"source_document": "plan.pdf"}'))
+        initialize_lifecycle(cls)
 
     @classmethod
     def tearDownClass(cls):
