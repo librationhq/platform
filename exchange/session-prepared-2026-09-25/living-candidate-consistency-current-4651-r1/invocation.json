@@ -1,0 +1,28 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_living_candidate"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "SPINE_TEST_WORKER": "82",
+  "SPINE_WORKER_present": false,
+  "SPINE_WORKER": null,
+  "PYTHONDONTWRITEBYTECODE": "1",
+  "child_bound_seconds": 600,
+  "termination_grace_seconds": 10,
+  "release": {
+    "worker": 82,
+    "exact_name": "spine-intake-test-pg-82",
+    "port": 5583,
+    "root_leases_closed": true,
+    "authority": "Fresh parent PR74 recheck brief grants sole worker82 for all23 and unchanged9; prior checker and root leases closed",
+    "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+    "limits": "600s child and exact ID/Created/volume observation and positive closure; no fulloracle or other lease"
+  }
+}

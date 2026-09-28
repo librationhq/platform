@@ -1,0 +1,18 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "task": "PR76 living-signed-comparison-WITNESSES-4650",
+  "status": "blocked before new source creation; no tests or commit",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-signed-comparison-WITNESSES-4650.md",
+      "bytes": 7338,
+      "sha256": "8341402b7bb3a3386168ee5b26ec7a073f835551cb8e17cb25028362a0dcc40a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-signed-comparison-WITNESSES-4650-artifacts/receipts.json",
+      "bytes": 4733,
+      "sha256": "6451b9329173ffc2dc3aa96b19f1f90fcf671819b7559c30841d1671696e9f63"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: preserve candidate evidence across primitive boundaries
+
+Add three regressions for the independent C3 consistency findings, using actual primitive computation before deliberately corrupting only returned values. Preserve every existing test method and original review failures. Product remains unchanged for the first red run.
+
+Landing-Basis: unattended · ruling100, PR74 · witness first, independent review owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

@@ -1,0 +1,94 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "status": "BLOCKED BEFORE SOURCE CREATION; no witness commit",
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/living-signed-comparison-WITNESSES-4650.md",
+      "bytes": 4903,
+      "sha256": "9fbc1dd136adb287fbfc1429f3aaf3d98fec8f098514511edb5076184db5b06e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-next-boundary-DESIGN-4650.md",
+      "bytes": 19003,
+      "sha256": "db8972369e4069db7c0da2a5ae6998e3056e45c2cb8ae9c8970d9a8e7f4a4a41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-signed-comparison-DESIGN-REVIEW-4645.md",
+      "bytes": 14964,
+      "sha256": "c1b7aa27ad2d98cac66fd8ad8c91583651fdf6c39fcc3ad4b1b0e9b850b4cfbc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-consistency-RECHECK-4651.md",
+      "bytes": 9465,
+      "sha256": "e4c8afad0f263338d40a8c527e2d52aff0d550a05a7ce5150936487b21b38fdf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-signed-comparison-contract.md",
+      "bytes": 6789,
+      "sha256": "5976d7173d66a5856be2cb483e79039642146afd9ee19bec7e015e2c198877ff"
+    }
+  ],
+  "unchanged_source": [
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/notify/living_candidate.py",
+      "bytes": 23664,
+      "sha256": "9395fdc8c099a2c2b6cf30c1c26c6f6f0a6e5efd77c32f04caac32b52bd38659",
+      "equals_frozen_base": true
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/notify/reassess.py",
+      "bytes": 20422,
+      "sha256": "0009fb0aa6079a170e81a1c2362a93432b9be058b6d801084edcbb0631f93768",
+      "equals_frozen_base": true
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_living_candidate.py",
+      "bytes": 33510,
+      "sha256": "eba4554dcfd60417ccbad45dee8cb1b4dd9e54978af52483fee08cc9b16814b1",
+      "equals_frozen_base": true,
+      "test_method_count": 23,
+      "test_methods": [
+        "test_invalid_inputs_refuse_before_any_sql_without_values",
+        "test_empty_seeds_are_a_named_refusal_before_sql",
+        "test_changed_identities_and_reasons_leave_signed_newest_console_unchanged",
+        "test_fractional_freshness_keeps_actual_precision_and_declaration_rule",
+        "test_unknown_mixed_and_observed_empty_are_distinct",
+        "test_exact_case_and_multiple_reasons_remain_visible",
+        "test_window_is_consumed_explicitly",
+        "test_real_repeatable_read_view_survives_a_second_connection_commit",
+        "test_actual_read_only_write_refusal_rolls_back_owned_transaction",
+        "test_inherited_work_and_failed_transaction_are_never_cleaned_by_reader",
+        "test_healthy_success_preserves_connection_defaults",
+        "test_actual_disconnect_never_returns_a_candidate_or_driver_values",
+        "test_wrong_context_refuses_before_people_resolution",
+        "test_nested_evidence_is_immutable_opaque_and_input_copy_is_independent",
+        "test_pinned_graph_survives_a_newer_ratification",
+        "test_zero_depth_reports_truncation_and_keeps_stored_edge_direction",
+        "test_known_unpopulated_entity_differs_from_revoked_declarations",
+        "test_changed_primitive_threshold_contract_refuses_instead_of_dropping_it",
+        "test_simulated_lost_completion_ack_discards_candidate_and_closes_owned_connection",
+        "test_cancellation_rolls_back_owned_work_without_returning_a_candidate",
+        "test_union_cannot_remove_membership_reasons_already_observed",
+        "test_union_cannot_drop_a_previously_observed_stale_source_warning",
+        "test_person_summary_cannot_contradict_its_preserved_reasons"
+      ]
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform/ARCHITECTURE_MAP.md",
+      "bytes": 86236,
+      "sha256": "0d7c04957ef6568a98a164380f603f6b90b8f9721cf03fbcb8b2dce801d4c772",
+      "equals_frozen_base": true
+    }
+  ],
+  "git_state": {
+    "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+    "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+    "branch": "codex/living-signed-comparison-4650",
+    "porcelain": "",
+    "numstat": "",
+    "commits_since_base": "",
+    "new_test_exists": false
+  },
+  "checks": "stdlib AST inventory only; no project imports/tests/map execution/DB or resources"
+}

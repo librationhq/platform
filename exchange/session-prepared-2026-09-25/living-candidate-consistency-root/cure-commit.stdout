@@ -1,0 +1,2 @@
+[codex/living-candidate-consistency-root fe19e2b5] fix: conserve candidate evidence across primitive stages
+ 1 file changed, 45 insertions(+), 1 deletion(-)

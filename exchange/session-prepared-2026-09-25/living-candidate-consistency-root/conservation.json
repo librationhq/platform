@@ -1,0 +1,13 @@
+{
+  "base": "6f07959428659a44374206df468f8486053957ea",
+  "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+  "changed": [
+    "packages/spine/notify/living_candidate.py",
+    "packages/spine/tests/test_living_candidate.py"
+  ],
+  "unchanged_incumbent_paths": 1480,
+  "original20methodASTsunchanged": true,
+  "all23testmethodsunchangedduringcure": true,
+  "numstat": "45\t1\tpackages/spine/notify/living_candidate.py\n49\t0\tpackages/spine/tests/test_living_candidate.py\n"
+}

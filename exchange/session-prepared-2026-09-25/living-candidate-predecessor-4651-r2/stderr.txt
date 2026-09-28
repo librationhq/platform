@@ -1,0 +1,79 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) ... 
+  test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='impact_snapshots') ... FAIL
+  test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='event_staging') ... FAIL
+  test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='newest') ... FAIL
+  test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='console') ... FAIL
+
+======================================================================
+FAIL: test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='impact_snapshots')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-collision.py", line 45, in test_completed_assessment_cannot_be_an_isolated_candidate
+    self.assertEqual(after[key],before[key],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        'completed-assessment writer violates proposed isolated-reader conservation')
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [({'c[1750 chars]0}},), ({'card_id': 'a89ddf2a-0c78-4566-9e61-a[1925 chars]}},)] != [({'c[1750 chars]0}},)]
+
+First list contains 1 additional elements.
+First extra element 1:
+({'card_id': 'a89ddf2a-0c78-4566-9e61-a22c79f3780f', 'tenant_id': '00000000-0000-4000-8000-000000000001', 'created_at': '2026-09-28T16:43:58.134504+00:00', 'snapshot_id': '0443f9c8-e4e3-4df0-a975-8dbdb4c9edfc', 'harm_correction': False, 'recipient_count': 3, 'criteria_version': 'criteria/v1', 'inclusion_traces': [{'stale': False, 'declared': False, 'high_need': False, 'edge_types': [], 'reason_refs': ['cefe8fd0-9fa7-4f99-aee9-e94109668978'], 'under_doubt': False, 'reason_count': 1, 'corroborated_by_one_reason': True}, {'stale': False, 'declared': False, 'high_need': False, 'edge_types': [], 'reason_refs': ['b929b0b3-f62d-47f0-a571-773f7baf329e'], 'under_doubt': False, 'reason_count': 1, 'corroborated_by_one_reason': True}, {'stale': False, 'declared': False, 'high_need': False, 'edge_types': [], 'reason_refs': ['031ec630-13a0-42e1-9834-3a3b89306a13'], 'under_doubt': False, 'reason_count': 1, 'corroborated_by_one_reason': True}], 'graph_release_ref': 'send-worker-graph/v1', 'memberships_digest': '\\x9a1a0749f970bd72252653784f88d94893dc71a3e55d9d2ad28b771cec9e7ede', 'threshold_versions': {'depth_bound': 4, 'rules_applied': [], 'doubt_expansion': {'doubt': False, 'relations': None}, 'magnitude_seeds': {'why': 'the B-2 living-audience guard that would consume it is §5.5 machinery and is unbuilt; this computation measures no audience against those bands', 'consumed': False, 'ratified_value': 'GROUNDWORK §7d row 6 — living-audience magnitude guard, >5% or >25 members parks (ratified wholesale, D-048)'}, 'ontology_release': 'synthetic-campus-ontology/v0', 'doubt_expansion_ceiling': {'why': 'nothing in this engine measures an expansion against a tenant population; §5.6 states the ceiling as a check on the RESOLVED SET before send, and that machinery is unbuilt', 'consumed': False, 'ratified_value': 'GROUNDWORK §7d row 9 — doubt-expansion ceiling, 10% of tenant population (ratified wholesale, D-048)'}, 'freshness_threshold_seconds': 172800}},)
+
+Diff is 10946 characters long. Set self.maxDiff to None to see it. : completed-assessment writer violates proposed isolated-reader conservation
+
+======================================================================
+FAIL: test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='event_staging')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-collision.py", line 45, in test_completed_assessment_cannot_be_an_isolated_candidate
+    self.assertEqual(after[key],before[key],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        'completed-assessment writer violates proposed isolated-reader conservation')
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [({'f[2193 chars]d': '0443f9c8-e4e3-4df0-a975-8dbdb4c9edfc', 'c[3067 chars]2},)] != [({'f[2193 chars]d': '57ceb572-217b-434b-8271-0e19ff9f8b65', 'c[2184 chars]2},)]
+
+First differing element 4:
+({'fo[196 chars]d': '0443f9c8-e4e3-4df0-a975-8dbdb4c9edfc', 'c[629 chars] 9},)
+({'fo[196 chars]d': '57ceb572-217b-434b-8271-0e19ff9f8b65', 'c[629 chars] 1},)
+
+First list contains 1 additional elements.
+First extra element 8:
+({'folded': False, 'card_id': 'a89ddf2a-0c78-4566-9e61-a22c79f3780f', 'literal': 'notice.drafted', 'payload': {'_actor': {'ref': 'notify.compose', 'type': 'system_job'}, 'notice_id': 'b0de97b5-88ca-4fcd-a481-e1022e67a2ff', 'audience_idx': 0}, 'tenant_id': '00000000-0000-4000-8000-000000000001', 'created_at': '2026-09-28T16:43:58.088842+00:00', 'staging_id': '0d619a21-0544-413c-bf4d-6af1e04eb5ec', 'staging_seq': 2},)
+
+Diff is 6988 characters long. Set self.maxDiff to None to see it. : completed-assessment writer violates proposed isolated-reader conservation
+
+======================================================================
+FAIL: test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='newest')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-collision.py", line 45, in test_completed_assessment_cannot_be_an_isolated_candidate
+    self.assertEqual(after[key],before[key],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        'completed-assessment writer violates proposed isolated-reader conservation')
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (UUID('0443f9c8-e4e3-4df0-a975-8dbdb4c9edfc'), 3) != (UUID('57ceb572-217b-434b-8271-0e19ff9f8b65'), 2)
+
+First differing element 0:
+UUID('0443f9c8-e4e3-4df0-a975-8dbdb4c9edfc')
+UUID('57ceb572-217b-434b-8271-0e19ff9f8b65')
+
+- (UUID('0443f9c8-e4e3-4df0-a975-8dbdb4c9edfc'), 3)
++ (UUID('57ceb572-217b-434b-8271-0e19ff9f8b65'), 2) : completed-assessment writer violates proposed isolated-reader conservation
+
+======================================================================
+FAIL: test_completed_assessment_cannot_be_an_isolated_candidate (__main__.PredecessorCollision.test_completed_assessment_cannot_be_an_isolated_candidate) (conservation='console')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-collision.py", line 45, in test_completed_assessment_cannot_be_an_isolated_candidate
+    self.assertEqual(after[key],before[key],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        'completed-assessment writer violates proposed isolated-reader conservation')
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CardN[508 chars]ount=3, deliveries=[DeliveryRung(channel='sms'[423 chars]e))]) != CardN[508 chars]ount=2, deliveries=[DeliveryRung(channel='sms'[423 chars]e))]) : completed-assessment writer violates proposed isolated-reader conservation
+
+----------------------------------------------------------------------
+Ran 1 test in 15.448s
+
+FAILED (failures=4)

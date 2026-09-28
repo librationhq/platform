@@ -1,0 +1,9 @@
+{
+  "worker": 82,
+  "exact_name": "spine-intake-test-pg-82",
+  "port": 5583,
+  "root_leases_closed": true,
+  "authority": "Fresh parent PR74 recheck brief grants sole worker82 for all23 and unchanged9; prior checker and root leases closed",
+  "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "limits": "600s child and exact ID/Created/volume observation and positive closure; no fulloracle or other lease"
+}

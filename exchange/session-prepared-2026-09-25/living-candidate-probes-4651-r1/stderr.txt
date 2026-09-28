@@ -1,0 +1,43 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_inherited_active_and_unhealthy_entry_never_touches_sql_or_cleanup (__main__.InputAndOpacity.test_inherited_active_and_unhealthy_entry_never_touches_sql_or_cleanup) ... ok
+test_mapping_views_slices_and_default_failures_are_opaque (__main__.InputAndOpacity.test_mapping_views_slices_and_default_failures_are_opaque) ... ok
+test_probe_dropped_membership_reasons_are_refused (__main__.IndependentDB.test_probe_dropped_membership_reasons_are_refused) ... FAIL
+test_probe_dropped_stale_warning_is_refused (__main__.IndependentDB.test_probe_dropped_stale_warning_is_refused) ... FAIL
+test_probe_extra_primitive_field_is_refused (__main__.IndependentDB.test_probe_extra_primitive_field_is_refused) ... ok
+test_probe_inconsistent_person_flag_is_refused (__main__.IndependentDB.test_probe_inconsistent_person_flag_is_refused) ... FAIL
+test_probe_nondefault_session_settings_survive_local_override (__main__.IndependentDB.test_probe_nondefault_session_settings_survive_local_override) ... ok
+test_probe_simulated_rollback_failure_closes_only_owned_connection (__main__.IndependentDB.test_probe_simulated_rollback_failure_closes_only_owned_connection) ... ok
+test_probe_tenant_mismatch_stops_before_people (__main__.IndependentDB.test_probe_tenant_mismatch_stops_before_people) ... ok
+
+======================================================================
+FAIL: test_probe_dropped_membership_reasons_are_refused (__main__.IndependentDB.test_probe_dropped_membership_reasons_are_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-probes-4651.py", line 135, in test_probe_dropped_membership_reasons_are_refused
+    self.fail('union dropped all previously read membership reasons without refusal')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: union dropped all previously read membership reasons without refusal
+
+======================================================================
+FAIL: test_probe_dropped_stale_warning_is_refused (__main__.IndependentDB.test_probe_dropped_stale_warning_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-probes-4651.py", line 147, in test_probe_dropped_stale_warning_is_refused
+    self.fail('previously observed stale-source warning lost without refusal')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: previously observed stale-source warning lost without refusal
+
+======================================================================
+FAIL: test_probe_inconsistent_person_flag_is_refused (__main__.IndependentDB.test_probe_inconsistent_person_flag_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-probes-4651.py", line 123, in test_probe_inconsistent_person_flag_is_refused
+    self.fail('inconsistent aggregate stale flag accepted despite all reasons stale')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: inconsistent aggregate stale flag accepted despite all reasons stale
+
+----------------------------------------------------------------------
+Ran 9 tests in 15.634s
+
+FAILED (failures=3)

@@ -1,0 +1,3 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["docker", "ps", "-a", "--filter", "name=^/spine-intake-test-pg-82$", "--format", "{{.ID}}"], "returncode": 1, "stdout": "", "stderr": "permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock\n"}

@@ -1,0 +1,18 @@
+{
+  "head": "6f07959428659a44374206df468f8486053957ea",
+  "tree": "573b3767743b6d186d3925b56932208a8a4c2c7a",
+  "scope_diff_argv": [
+    "git",
+    "diff",
+    "--exit-code",
+    "HEAD",
+    "--",
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/notify/living_candidate.py",
+    "packages/spine/tests/test_living_candidate.py"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "",
+  "limits": "No git status or source/index/ref writes; reviewed paths byte-identical to frozen objects. No assertion about unrelated untracked contents."
+}

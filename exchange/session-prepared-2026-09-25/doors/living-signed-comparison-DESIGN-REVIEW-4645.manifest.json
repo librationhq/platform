@@ -1,0 +1,19 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "SAFE bounded design only, acquisition cure/recheck and final seam reconciliation prerequisite",
+  "immutable_basis": "6f07959428659a44374206df468f8486053957ea",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-signed-comparison-DESIGN-REVIEW-4645.md",
+      "bytes": 14964,
+      "sha256": "c1b7aa27ad2d98cac66fd8ad8c91583651fdf6c39fcc3ad4b1b0e9b850b4cfbc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-signed-comparison-DESIGN-REVIEW-4645-artifacts/receipts.json",
+      "bytes": 7567,
+      "sha256": "c06b9326c2fff43eeb7865ccf1b41a012029a0935d4c92c6b878f3e350a48029"
+    }
+  ],
+  "runtime": "none; no implementation/runtime authority"
+}

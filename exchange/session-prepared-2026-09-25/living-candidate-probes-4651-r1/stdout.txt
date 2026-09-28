@@ -1,0 +1,3 @@
+{"probe": "dropped_membership_reasons", "accepted": true, "observed_count": 0, "actual_memberships": 2, "fault": "deliberately corrupted output after real union"}
+{"probe": "dropped_stale_warning", "accepted": true, "stale_sources": [], "people_stale": [true, true], "fault": "deliberately corrupted output after real union"}
+{"probe": "inconsistent_person_flag", "accepted": true, "person_stale": false, "reason_stale": [true], "fault": "deliberately corrupted output after real dedupe"}

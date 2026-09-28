@@ -1,0 +1,22 @@
+{
+  "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+  "root_manifest_entries_verified": 30,
+  "root_manifest_sha256": "24e56445b6b1952ea58df28ee74190426e03f8f0763bf3f1be83a80b535f1896",
+  "original_review_all_artifacts_and_inputs_still_match": true,
+  "unchanged_probe_sha256": "738a4fb1085c0ed06d3155f8736191cad8b4a866333d5e17fdc21abbd19b86f9",
+  "source_paths": {
+    "packages/spine/notify/living_candidate.py": {
+      "bytes": 23664,
+      "sha256": "9395fdc8c099a2c2b6cf30c1c26c6f6f0a6e5efd77c32f04caac32b52bd38659"
+    },
+    "packages/spine/tests/test_living_candidate.py": {
+      "bytes": 33510,
+      "sha256": "eba4554dcfd60417ccbad45dee8cb1b4dd9e54978af52483fee08cc9b16814b1"
+    },
+    "ARCHITECTURE_MAP.md": {
+      "bytes": 86236,
+      "sha256": "0d7c04957ef6568a98a164380f603f6b90b8f9721cf03fbcb8b2dce801d4c772"
+    }
+  }
+}

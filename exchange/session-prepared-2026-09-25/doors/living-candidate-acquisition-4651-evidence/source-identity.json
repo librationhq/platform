@@ -1,0 +1,36 @@
+*Landed copy: 4 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "6f07959428659a44374206df468f8486053957ea",
+  "tree": "573b3767743b6d186d3925b56932208a8a4c2c7a",
+  "base": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "changed_incumbent": [
+    "ARCHITECTURE_MAP.md"
+  ],
+  "added": [
+    "packages/spine/notify/living_candidate.py",
+    "packages/spine/tests/test_living_candidate.py"
+  ],
+  "unchanged_incumbent_count": 1479,
+  "sources": {
+    "ARCHITECTURE_MAP.md": {
+      "bytes": 86236,
+      "sha256": "0d7c04957ef6568a98a164380f603f6b90b8f9721cf03fbcb8b2dce801d4c772",
+      "blob": "5e6e8694b159aeab53a6cba03e29d9f969bf0c35"
+    },
+    "packages/spine/notify/living_candidate.py": {
+      "bytes": 21448,
+      "sha256": "759716de47f9bb65f67a79f6f32c2db3bfdcc33a106e6a81eb2cbcf7615ef9b0",
+      "blob": "c582b4a42a4fc9870160a6fabed67849b2f25453"
+    },
+    "packages/spine/tests/test_living_candidate.py": {
+      "bytes": 30647,
+      "sha256": "09a8179278a5db4ced0a0766f7377ed669c686c2cbfd86623916a1c561618104",
+      "blob": "036579522cad77ed6ef6f4e1e8e0575d94824c9c"
+    }
+  },
+  "all_assertion_ASTs_unchanged_by_label_cure": true,
+  "inverse_label_change_exact": true,
+  "product_unchanged_by_label_cure": true,
+  "history": "6898cf51dc21362f82afb9bae5bce526d806d9e7 Codex <[an address-shaped token the person-data guard refuses, redacted]> test: define isolated fictional living candidate acquisition\naff71b0af4f4a7579242fabd768ec08a255c26fa Codex <[an address-shaped token the person-data guard refuses, redacted]> test: give candidate witnesses explicit database ownership\n747d4ba5dd28e7706e37ebc7aa15bd8ef3b0c958 Codex <[an address-shaped token the person-data guard refuses, redacted]> feat: acquire an isolated fictional living audience candidate\n6f07959428659a44374206df468f8486053957ea Codex <[an address-shaped token the person-data guard refuses, redacted]> test: keep random candidate fixture labels outside contact shapes\n"
+}

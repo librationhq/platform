@@ -1,0 +1,16 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "maker_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-acquisition-MAKER-root.md",
+    "bytes": 5883,
+    "sha256": "c2a247759d6bb57fb9daa0858dd25ea9783a81270e3194267837c8dc7a2d444a"
+  },
+  "manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-acquisition-root.manifest.json",
+    "bytes": 15819,
+    "sha256": "ff300c1fc7ba3eeb3f6964d891d9e1165b006469b46de2dc58140db8b2233e28"
+  },
+  "verified_entries": 57,
+  "qualification": "All artifact identities verified. Full maker account/source/tests read, load-bearing runtime/static/failure receipts inspected; this is not a claim to read every line of every historical raw stream."
+}

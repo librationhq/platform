@@ -1,0 +1,8 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "Retained exact initial tool output transcribed after the attempt; contemporaneous Docker stderr is separately in the r1 controller command journal",
+  "exit_code": 1,
+  "output": "Traceback (most recent call last):\n  File \"/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-living-candidate-owned-4651.py\", line 17, in <module>\n    pre=run(['docker','ps','-a','--filter',f'name=^/{name}$','--format','{{.ID}}']);assert pre.returncode==0 and not pre.stdout.strip()\n                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n",
+  "classification": "Sandbox socket denial during read-only preflight, before child creation; no approval-review rejection. Subsequent explicitly escalated controller invocation approved; unique output folder preserved failed attempt."
+}

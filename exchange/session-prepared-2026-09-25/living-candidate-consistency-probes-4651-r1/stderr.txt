@@ -1,0 +1,14 @@
+test_inherited_active_and_unhealthy_entry_never_touches_sql_or_cleanup (__main__.InputAndOpacity.test_inherited_active_and_unhealthy_entry_never_touches_sql_or_cleanup) ... ok
+test_mapping_views_slices_and_default_failures_are_opaque (__main__.InputAndOpacity.test_mapping_views_slices_and_default_failures_are_opaque) ... ok
+test_probe_dropped_membership_reasons_are_refused (__main__.IndependentDB.test_probe_dropped_membership_reasons_are_refused) ... ok
+test_probe_dropped_stale_warning_is_refused (__main__.IndependentDB.test_probe_dropped_stale_warning_is_refused) ... ok
+test_probe_extra_primitive_field_is_refused (__main__.IndependentDB.test_probe_extra_primitive_field_is_refused) ... ok
+test_probe_inconsistent_person_flag_is_refused (__main__.IndependentDB.test_probe_inconsistent_person_flag_is_refused) ... ok
+test_probe_nondefault_session_settings_survive_local_override (__main__.IndependentDB.test_probe_nondefault_session_settings_survive_local_override) ... ok
+test_probe_simulated_rollback_failure_closes_only_owned_connection (__main__.IndependentDB.test_probe_simulated_rollback_failure_closes_only_owned_connection) ... ok
+test_probe_tenant_mismatch_stops_before_people (__main__.IndependentDB.test_probe_tenant_mismatch_stops_before_people) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 15.748s
+
+OK

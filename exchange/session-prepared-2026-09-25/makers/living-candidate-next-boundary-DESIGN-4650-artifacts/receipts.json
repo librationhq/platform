@@ -1,0 +1,106 @@
+*Landed copy: 11 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "source-only next-boundary design; no implementation signature; no executable drafts or runtime",
+  "worktree_used_read_only": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "commit": "6f07959428659a44374206df468f8486053957ea",
+  "tree": "573b3767743b6d186d3925b56932208a8a4c2c7a",
+  "source_receipts": [
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/living_candidate.py",
+      "inspected": "whole 1\u2013474",
+      "bytes": 21448,
+      "sha256": "759716de47f9bb65f67a79f6f32c2db3bfdcc33a106e6a81eb2cbcf7615ef9b0",
+      "blob": "c582b4a42a4fc9870160a6fabed67849b2f25453"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/audience_delta.py",
+      "inspected": "whole 1\u2013709",
+      "bytes": 33828,
+      "sha256": "1e1b96d009bede2e51541c91f0ff1f5d39ec3018487113e0d300fd348de06172",
+      "blob": "23f70ff7090444b450aeb7c3245397c945e1a705"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/reassess.py",
+      "inspected": "50\u2013176;219\u2013312",
+      "bytes": 20422,
+      "sha256": "0009fb0aa6079a170e81a1c2362a93432b9be058b6d801084edcbb0631f93768",
+      "blob": "6d39399cf53c662a15f5b92548ed683169a6b902"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "inspected": "1\u2013120;154\u2013246;338\u2013379",
+      "bytes": 21056,
+      "sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48",
+      "blob": "58b9f2a289e5472d232582ca8b99e808972c0924"
+    }
+  ],
+  "complete_input_document_receipts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/living-candidate-next-boundary-DESIGN-4650.md",
+      "bytes": 4245,
+      "sha256": "b258425e0aa5d8e096e25e76e7b8dfefdbd0c7865c6c3cef4975951ace9e13c0",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651.md",
+      "bytes": 36123,
+      "sha256": "1d5c598b7d62bb49c1d63303ede42b4d9361a662c40be48a0508513e1a158845",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-CLARIFICATION-4651.md",
+      "bytes": 6006,
+      "sha256": "eafdeacc6f00730834c038ce3fd83324b615ff82e224ea023128a538628c56c6",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-REVIEW-4645.md",
+      "bytes": 20450,
+      "sha256": "a54321e0eb189528cfcd5109c8646d17d5f0919abcf04d981cb990d31c2700e5",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-CLARIFICATION-VERIFY-4645.md",
+      "bytes": 5367,
+      "sha256": "9b0539f0242cca7fbe8258f352366b4c6cffbef40f852c7719c45a4ad08c14ae",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-DESIGN-4650.md",
+      "bytes": 23911,
+      "sha256": "55940801e1c22ce5e3aca05d0353aa13b67d84998583e673b3387a2b25f87d12",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-CLARIFICATION-4650.md",
+      "bytes": 25241,
+      "sha256": "ec70d156867783394cbbcfd91d89856c6cf82d24f48dee4ebadde436f9f8b709",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-isolation-DESIGN-REVIEW-4651.md",
+      "bytes": 18334,
+      "sha256": "24e8c60f0f7c19f1af97a338bcca32f4a6b65dc78cc376af5f235ba1ed603bd6",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-acquisition-MAKER-root.md",
+      "bytes": 5883,
+      "sha256": "c2a247759d6bb57fb9daa0858dd25ea9783a81270e3194267837c8dc7a2d444a",
+      "read_scope": "whole report, previously read where applicable"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-acquisition-root.manifest.json",
+      "bytes": 15819,
+      "sha256": "ff300c1fc7ba3eeb3f6964d891d9e1165b006469b46de2dc58140db8b2233e28",
+      "read_scope": "full JSON parsed; reported 57 artifact inventory; runtime streams not re-reviewed"
+    }
+  ],
+  "runtime": "none; source-only, no resource acquisition/probe; maker runtime claims attributed, not rerun",
+  "pending_review_update": "Parent reported current20green and three injected-primitive C3 consistency gaps. No stock-primitive failure claimed; parent/reviewer own this separate cure and verdict."
+}

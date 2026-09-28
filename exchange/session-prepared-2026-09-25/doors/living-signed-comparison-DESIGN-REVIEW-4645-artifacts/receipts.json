@@ -1,0 +1,149 @@
+*Landed copy: 15 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "source/report-only; Git/hash analysis only; no code draft/import/test/runtime or resource lease",
+  "at": "2026-09-28T16:58:38.897972+00:00",
+  "immutable_commit": "6f07959428659a44374206df468f8486053957ea",
+  "immutable_tree": "573b3767743b6d186d3925b56932208a8a4c2c7a",
+  "working_tree_state": "not qualified: W2 belongs to a separate moving cure; no checkout/status/ref mutation",
+  "proposal_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-next-boundary-DESIGN-4650-artifacts/manifest.json",
+    "bytes": 755,
+    "sha256": "f2fb2965c4c0619ec4cd8327b9a2813a1543f42dbcc04bc4400dda24b373552a"
+  },
+  "proposal_and_receipt_entries_verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-next-boundary-DESIGN-4650.md",
+      "bytes": 19003,
+      "sha256": "db8972369e4069db7c0da2a5ae6998e3056e45c2cb8ae9c8970d9a8e7f4a4a41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-next-boundary-DESIGN-4650-artifacts/receipts.json",
+      "bytes": 5587,
+      "sha256": "b87fd04f2c2687af6471e27edcb743520a02be337a5024b686c457f51f1ad9a4"
+    }
+  ],
+  "four_exact_source_receipts_verified": [
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/living_candidate.py",
+      "inspected": "whole 1\u2013474",
+      "bytes": 21448,
+      "sha256": "759716de47f9bb65f67a79f6f32c2db3bfdcc33a106e6a81eb2cbcf7615ef9b0",
+      "blob": "c582b4a42a4fc9870160a6fabed67849b2f25453"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/audience_delta.py",
+      "inspected": "whole 1\u2013709",
+      "bytes": 33828,
+      "sha256": "1e1b96d009bede2e51541c91f0ff1f5d39ec3018487113e0d300fd348de06172",
+      "blob": "23f70ff7090444b450aeb7c3245397c945e1a705"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/reassess.py",
+      "inspected": "50\u2013176;219\u2013312",
+      "bytes": 20422,
+      "sha256": "0009fb0aa6079a170e81a1c2362a93432b9be058b6d801084edcbb0631f93768",
+      "blob": "6d39399cf53c662a15f5b92548ed683169a6b902"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "inspected": "1\u2013120;154\u2013246;338\u2013379",
+      "bytes": 21056,
+      "sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48",
+      "blob": "58b9f2a289e5472d232582ca8b99e808972c0924"
+    }
+  ],
+  "additional_immutable_source_receipts": [
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/notify/compose.py",
+      "bytes": 53354,
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452",
+      "blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "read_scope": "relevant source spans only; full blob hashed"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/criteria/people.py",
+      "bytes": 68081,
+      "sha256": "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808",
+      "blob": "0315e371865c118d27314115d2eecb1bf4b089b6",
+      "read_scope": "relevant source spans only; full blob hashed"
+    },
+    {
+      "commit": "6f07959428659a44374206df468f8486053957ea",
+      "path": "packages/spine/tests/test_living_candidate.py",
+      "bytes": 30647,
+      "sha256": "09a8179278a5db4ced0a0766f7377ed669c686c2cbfd86623916a1c561618104",
+      "blob": "036579522cad77ed6ef6f4e1e8e0575d94824c9c",
+      "read_scope": "relevant source spans only; full blob hashed"
+    }
+  ],
+  "ten_prior_input_hashes_verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/living-candidate-next-boundary-DESIGN-4650.md",
+      "bytes": 4245,
+      "sha256": "b258425e0aa5d8e096e25e76e7b8dfefdbd0c7865c6c3cef4975951ace9e13c0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651.md",
+      "bytes": 36123,
+      "sha256": "1d5c598b7d62bb49c1d63303ede42b4d9361a662c40be48a0508513e1a158845"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-CLARIFICATION-4651.md",
+      "bytes": 6006,
+      "sha256": "eafdeacc6f00730834c038ce3fd83324b615ff82e224ea023128a538628c56c6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-REVIEW-4645.md",
+      "bytes": 20450,
+      "sha256": "a54321e0eb189528cfcd5109c8646d17d5f0919abcf04d981cb990d31c2700e5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-CLARIFICATION-VERIFY-4645.md",
+      "bytes": 5367,
+      "sha256": "9b0539f0242cca7fbe8258f352366b4c6cffbef40f852c7719c45a4ad08c14ae"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-DESIGN-4650.md",
+      "bytes": 23911,
+      "sha256": "55940801e1c22ce5e3aca05d0353aa13b67d84998583e673b3387a2b25f87d12"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-CLARIFICATION-4650.md",
+      "bytes": 25241,
+      "sha256": "ec70d156867783394cbbcfd91d89856c6cf82d24f48dee4ebadde436f9f8b709"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-isolation-DESIGN-REVIEW-4651.md",
+      "bytes": 18334,
+      "sha256": "24e8c60f0f7c19f1af97a338bcca32f4a6b65dc78cc376af5f235ba1ed603bd6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-acquisition-MAKER-root.md",
+      "bytes": 5883,
+      "sha256": "c2a247759d6bb57fb9daa0858dd25ea9783a81270e3194267837c8dc7a2d444a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-acquisition-root.manifest.json",
+      "bytes": 15819,
+      "sha256": "ff300c1fc7ba3eeb3f6964d891d9e1165b006469b46de2dc58140db8b2233e28"
+    }
+  ],
+  "current_conditional_dependency": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-acquisition-DOOR-4651.md",
+    "bytes": 14579,
+    "sha256": "3709f987d773032a53b698288feee28e0b7f73c90c7907edb00dc985b8ae6d22"
+  },
+  "review_brief": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/living-signed-comparison-DESIGN-REVIEW-4645.md",
+    "bytes": 3651,
+    "sha256": "6fcbe53d5b71a3342775fc56ba0a1255cd38f2352ac0ed67406a297cbec32972"
+  },
+  "read_scope": "Whole current proposal, receipt/manifest and CONDITIONAL account; whole C1-C3 clarification and A supplemental clarification/own verification reread. Prior remaining input hashes verified as custody; no assertion of a new full reread or historical-runtime review."
+}

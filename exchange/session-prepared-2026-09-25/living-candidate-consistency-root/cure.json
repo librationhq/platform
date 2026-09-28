@@ -1,0 +1,9 @@
+{
+  "at": "2026-09-28T16:57:47.091847+00:00",
+  "witness": "3bde7fb1a439e55ae717744b22694e3adbbc886e",
+  "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+  "numstat": "45\t1\tpackages/spine/notify/living_candidate.py\n",
+  "source_sha256": "9395fdc8c099a2c2b6cf30c1c26c6f6f0a6e5efd77c32f04caac32b52bd38659",
+  "runtime": "Fresh23-method runtime released only now; actual result unknown; separate nonbuilder recheck owed"
+}

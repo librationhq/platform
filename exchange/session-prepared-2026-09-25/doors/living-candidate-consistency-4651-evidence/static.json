@@ -1,0 +1,57 @@
+[
+  {
+    "label": "map",
+    "argv": [
+      "python3",
+      "-B",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "returncode": 0,
+    "seconds": 1.0932999170036055,
+    "classification": "source/static, no database setup"
+  },
+  {
+    "label": "all-five",
+    "argv": [
+      "python3",
+      "-B",
+      "evals/check_landing.py",
+      "--base",
+      "6f07959428659a44374206df468f8486053957ea",
+      "--head",
+      "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56"
+    ],
+    "returncode": 0,
+    "seconds": 0.469199250015663,
+    "classification": "source/static, no database setup"
+  },
+  {
+    "label": "diff",
+    "argv": [
+      "git",
+      "diff",
+      "--check",
+      "6f07959428659a44374206df468f8486053957ea",
+      "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56"
+    ],
+    "returncode": 0,
+    "seconds": 0.01753062501666136,
+    "classification": "source/static, no database setup"
+  },
+  {
+    "label": "guards",
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+    ],
+    "returncode": 0,
+    "seconds": 29.028943375014933,
+    "classification": "source/static, no database setup"
+  }
+]

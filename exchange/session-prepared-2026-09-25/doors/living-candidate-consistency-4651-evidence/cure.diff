@@ -1,0 +1,134 @@
+diff --git a/packages/spine/notify/living_candidate.py b/packages/spine/notify/living_candidate.py
+index c582b4a4..27af47d4 100644
+--- a/packages/spine/notify/living_candidate.py
++++ b/packages/spine/notify/living_candidate.py
+@@ -17,7 +17,7 @@ from psycopg.pq import TransactionStatus
+ 
+ from packages.spine.criteria.expand import Expansion, Reached, expand
+ from packages.spine.criteria.people import (
+-    Audience, Person, Recipient, assert_active_card, dedupe, resolve_people,
++    Audience, Person, Recipient, assert_active_card, dedupe, dedupe_recipients, resolve_people,
+     union_declared_dependencies,
+ )
+ from packages.spine.reasons import has_visible_character
+@@ -313,6 +313,46 @@ def _reason(reason, expansion):
+             **{k: getattr(reason, k) for k in ("stale", "high_need", "declared", "under_doubt")}}
+ 
+ 
++def _unchanged_fields(before, after, allowed):
++    # These are the primitive's declared transformations, not a second engine.
++    # Unknown fields have already been refused by the closed record validator.
++    for field in fields(before):
++        if field.name not in allowed:
++            _require(getattr(after, field.name) == getattr(before, field.name))
++
++
++def _union_conserves(before, after):
++    """Declaration union adds reasons; it cannot erase prior observations."""
++    _unchanged_fields(before, after, {
++        "recipients", "people", "possible_ref_case_mismatch",
++        "entities_whose_declarations_were_all_revoked"})
++    _require(before.people is None and after.people is None)
++    _require(all(not r.declared for r in before.recipients))
++    boundary = len(before.recipients)
++    _require(after.recipients[:boundary] == before.recipients)
++    _require(all(r.declared for r in after.recipients[boundary:]))
++    # The declaration-side skew can add warnings; existing ones must survive.
++    _require(set(before.possible_ref_case_mismatch) <= set(after.possible_ref_case_mismatch))
++
++
++def _dedupe_conserves(before, after):
++    """Check summaries using the existing pure aggregator, without new rules.
++
++    This detects contradictory returns at the orchestration boundary. It does
++    not independently prove the aggregator or defend against privileged code
++    replacing both the computation and its validator.
++    """
++    _unchanged_fields(before, after, {"people", "possible_member_ref_case_mismatch"})
++    _require(type(after.people) is tuple)
++    _require(after.people == dedupe_recipients(before.recipients))
++    # Match the existing warning's meaning without folding any actual identity.
++    groups = {}
++    for person in after.people:
++        groups.setdefault(person.member_ref.lower(), set()).add(person.member_ref)
++    expected = tuple(sorted(ref for refs in groups.values() if len(refs) > 1 for ref in refs))
++    _require(after.possible_member_ref_case_mismatch == expected)
++
++
+ def _result(args, context, signed, expansion, audience):
+     _require(type(audience.people) is tuple)
+     people, identities = [], []
+@@ -443,12 +483,16 @@ def acquire_candidate(conn, *, tenant_id, card_id, notice_id, seeds,
+                                       window_end=args["window_end"], now=args["evaluation_at"],
+                                       freshness_threshold=args["freshness_threshold"])
+             _audience(audience, args, expansion)
++            membership_audience = audience
+             audience = union_declared_dependencies(
+                 cur, tenant_id=args["tenant_id"], card_id=args["card_id"], expansion=expansion,
+                 audience=audience, ontology_release=signed["ontology_release_ref"])
+             _audience(audience, args, expansion)
++            _union_conserves(membership_audience, audience)
++            reason_audience = audience
+             audience = dedupe(audience)
+             _audience(audience, args, expansion)
++            _dedupe_conserves(reason_audience, audience)
+             candidate = _result(args, context, signed, expansion, audience)
+         completing = True
+         conn.execute("COMMIT")
+diff --git a/packages/spine/tests/test_living_candidate.py b/packages/spine/tests/test_living_candidate.py
+index 03657952..2f635932 100644
+--- a/packages/spine/tests/test_living_candidate.py
++++ b/packages/spine/tests/test_living_candidate.py
+@@ -571,3 +571,52 @@ class LivingCandidateAcquisition(unittest.TestCase):
+         self.assertEqual(str(caught.exception),"candidate acquisition cancelled")
+         self.assertIsNone(caught.exception.__context__)
+         self.assertEqual(conn.info.transaction_status,TransactionStatus.IDLE)
++
++    def test_union_cannot_remove_membership_reasons_already_observed(self):
++        case = self._case(); original = api().union_declared_dependencies
++        observed = []
++        def lose_reasons(*args, **kwargs):
++            value = original(*args, **kwargs)
++            observed.append(tuple(r.member_ref for r in value.recipients))
++            return replace(value, recipients=())
++        before = self._conserved(case)
++        # Inject a malformed return after the actual union's database reads.
++        with patch.object(api(), "union_declared_dependencies", side_effect=lose_reasons):
++            with self.assertRaises(api().CandidateUnavailable) as caught:
++                self._acquire(case)
++        self.assertEqual(set(observed[0]), set(case["members"]))
++        self.assertEqual(caught.exception.code, "computation-unavailable")
++        self.assertIsNone(caught.exception.__context__)
++        self.assertEqual(self.conn.info.transaction_status, TransactionStatus.IDLE)
++        self.assertEqual(self._conserved(case), before)
++
++    def test_union_cannot_drop_a_previously_observed_stale_source_warning(self):
++        case = self._case(); original = api().union_declared_dependencies
++        observed = []
++        def lose_warning(*args, **kwargs):
++            value = original(*args, **kwargs)
++            observed.append(value.stale_sources)
++            return replace(value, stale_sources=())
++        with patch.object(api(), "union_declared_dependencies", side_effect=lose_warning):
++            with self.assertRaises(api().CandidateUnavailable) as caught:
++                self._acquire(case, freshness_threshold=timedelta(seconds=1))
++        self.assertEqual(observed, [("sis.housing",)])
++        self.assertEqual(caught.exception.code, "computation-unavailable")
++        self.assertIsNone(caught.exception.__context__)
++        self.assertEqual(self.conn.info.transaction_status, TransactionStatus.IDLE)
++
++    def test_person_summary_cannot_contradict_its_preserved_reasons(self):
++        case = self._case(); original = api().dedupe
++        observed = []
++        def contradict_reasons(audience):
++            value = original(audience)
++            person = value.people[0]
++            observed.append((person.stale, tuple(r.stale for r in person.reasons)))
++            return replace(value, people=(replace(person, stale=False),) + value.people[1:])
++        with patch.object(api(), "dedupe", side_effect=contradict_reasons):
++            with self.assertRaises(api().CandidateUnavailable) as caught:
++                self._acquire(case, freshness_threshold=timedelta(seconds=1))
++        self.assertEqual(observed, [(True, (True,))])
++        self.assertEqual(caught.exception.code, "computation-unavailable")
++        self.assertIsNone(caught.exception.__context__)
++        self.assertEqual(self.conn.info.transaction_status, TransactionStatus.IDLE)

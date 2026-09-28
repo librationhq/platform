@@ -1,0 +1,208 @@
+HEAD fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56; unchanged people.py SHA256 2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808
+476: def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
+477:                                 expansion, audience: Audience,
+478:                                 ontology_release: str) -> Audience:
+479:     """§5.5 step 4 — *"Union declared dependencies (their holders are
+480:     flagged `high_need` where the declaration says the failure blocks
+481:     them)"*.
+482: 
+483:     **WHAT THIS IS NOT.** It does not dedupe (step 5 — a person reached
+484:     BOTH by a membership and by their own declaration appears twice, and
+485:     a door already pinned that duplicate); it seals nothing (step 6).
+486: 
+487:     **A REVOKED DECLARATION DOES NOT NOTIFY.** E10.6 makes the
+488:     declaration the member's own to see and revoke, and `0054` makes the
+489:     revocation something the system cannot undo. Revocation is checked
+490:     here as a live filter, not as a nicety.
+491: 
+492:     **`target_kind` IS DELIBERATELY NOT IN THE WHERE CLAUSE, AND THAT
+493:     DECISION IS RECORDED HERE RATHER THAN LEFT TO BE INFERRED.** It is
+494:     `0006`'s four-value type domain (`asset|route|space|service`), and
+495:     the ontology's entity types are a different, larger vocabulary —
+496:     joining them would need a mapping **nobody ratified**. A door
+497:     checked whether ignoring it can notify the wrong person and found it
+498:     **cannot today**: `spine.graph_nodes`' primary key makes one ref one
+499:     entity within a release, so a declaration on `service X` and a space
+500:     reached as `X` cannot both exist. The residual is honest and small:
+501:     a declaration asserting a kind the release contradicts is accepted
+502:     as a hit, and that is a transparency defect, not a mis-notification.
+503: 
+504:     **`high_need` IS READ FROM THE ONTOLOGY, NOT DECIDED HERE.** §5.5
+505:     says holders are flagged where *the declaration says the failure
+506:     blocks them*, and the ratified `declared_depends_on` rule carries
+507:     `high_need_on_blocks`. The declaration's own `relation` is FREE TEXT
+508:     — D-047's examples are illustrations and **no ratified relation
+509:     vocabulary exists** — so inferring "blocks" from a member's phrasing
+510:     would decide their urgency by a rule nobody wrote.
+511:     """
+512:     assert_session_tenant(cur, tenant_id)
+513:     assert_active_card(cur, tenant_id, card_id)
+514:     reached = {r.node: r for r in expansion.reached}
+515:     if not reached:
+516:         raise ValueError(
+517:             "the expansion reached nothing, so no declaration can be "
+518:             "unioned — an empty union returned cleanly is a silent zero")
+519: 
+520:     # **§5.5 PINS THE RELEASE PER ASSESSMENT.** A door ran step 4 under
+521:     # one ontology while the expansion had pinned another — so step 1
+522:     # and step 4 could lawfully disagree about which law was in force,
+523:     # and every holder's `high_need` would come from the unpinned one.
+524:     pinned = getattr(expansion, "ontology_release", "")
+525:     if pinned and pinned != ontology_release:
+526:         raise ValueError(
+527:             f"the expansion pinned ontology {pinned!r} and this union "
+528:             f"was handed {ontology_release!r}: §5.5 pins the release for "
+529:             "the whole assessment, and `high_need` would come from a "
+530:             "law the reached set was never computed under")
+531:     rules = expansion_rules(cur, ontology_release)
+532:     rule = rules.get("declared_depends_on")
+533:     if rule is None:
+534:         raise ValueError(
+535:             f"ontology {ontology_release!r} ratifies no "
+536:             "`declared_depends_on` rule, so §5.5 step 4's `high_need` "
+537:             "flag has no law behind it and every holder would be "
+538:             "silently flagged NOT high-need")
+539:     if "high_need_on_blocks" not in rule:
+540:         raise ValueError(
+541:             "the ratified `declared_depends_on` rule carries no "
+542:             "`high_need_on_blocks` key, so every holder would be "
+543:             "silently flagged NOT high-need — a person's urgency "
+544:             "downgraded by a MISSING dict key. `ontology_types.meta` is "
+545:             "`jsonb NOT NULL DEFAULT '{}'` with no key constraint, so a "
+546:             "release may lawfully ratify the rule without it")
+547:     blocks = bool(rule["high_need_on_blocks"])
+548: 
+549:     cur.execute(
+550:         "SELECT target_ref, member_ref, relation, placed_at, target_kind, "
+551:         "dep_id FROM "
+552:         "spine.declared_dependencies "
+553:         "WHERE tenant_id = %s AND target_ref = ANY(%s) "
+554:         "  AND revoked_at IS NULL "
+555:         # **`target_kind` IS IN THE SORT.** It is in `0056`'s live-uniqueness
+556:         # key and was the one key column absent here, so two live
+557:         # declarations differing only in kind TIED — and unlike step
+558:         # 3's tie (proved unobservable, the rows being byte-identical)
+559:         # these differ in `placed_at → as_of`, so their order in
+560:         # `Person.reasons` was the planner's. The trace is sealed
+561:         # immutable; a proof whose order is a plan is not replayable.
+562:         "ORDER BY target_ref, member_ref, target_kind, relation",
+563:         (tenant_id, sorted(reached)))
+564:     added = []
+565:     hit = set()
+566:     for target_ref, member_ref, relation, placed_at, _kind, dep in cur.fetchall():
+567:         hit.add(target_ref)
+568:         step = reached[target_ref]
+569:         added.append(Recipient(
+570:             member_ref=member_ref, entity_ref=target_ref,
+571:             entity_path=step.path, relation=relation,
+572:             source="member.declaration",
+573:             # **`placed_at` IS the declaration's currency stamp**
+574:             # and was being thrown away for a hardcoded `None`.
+575:             # `stale` stays False, and that is a STATED reading:
+576:             # a member's own standing statement does not age out
+577:             # of truth the way a batch SIS mirror does — **only
+578:             # they revoke it** (E10.6). A freshness threshold
+579:             # here would expire a person's own request on a clock
+580:             # nobody told them about.
+581:             as_of=placed_at,
+582:             stale=False, high_need=blocks, declared=True,
+583:             membership_ref=str(dep),
+584:             under_doubt=step.under_doubt))
+585:     # **THE SAME SILENT MISS THE SIBLING ALREADY REPORTS.** Nothing
+586:     # gives `graph.nodes.node_id` and `declared_dependencies.target_ref`
+587:     # a shared normalization law, so a case-skewed declaration dropped a
+588:     # member who ASKED to be told — with zero signal — on the very class
+589:     # §5.5 flags `high_need`. Reported, never joined case-insensitively.
+590:     unmatched = sorted(set(reached) - hit)
+591:     # ④ which of those have declarations that were ALL revoked, asked
+592:     # WITHOUT the revocation predicate — the same shape step 3 uses.
+593:     all_revoked = ()
+594:     if unmatched:
+595:         cur.execute(
+596:             "SELECT DISTINCT target_ref FROM spine.declared_dependencies "
+597:             "WHERE tenant_id = %s AND target_ref = ANY(%s) ORDER BY 1",
+598:             (tenant_id, unmatched))
+599:         all_revoked = tuple(r[0] for r in cur.fetchall())
+600:     skew = ()
+601:     if unmatched:
+602:         cur.execute(
+603:             "SELECT DISTINCT target_ref FROM spine.declared_dependencies "
+604:             "WHERE tenant_id = %s AND revoked_at IS NULL "
+605:             "  AND lower(target_ref) = ANY(%s) ORDER BY 1",
+606:             (tenant_id, [e.lower() for e in unmatched]))
+607:         skewed = {r[0].lower() for r in cur.fetchall()}
+608:         skew = tuple(e for e in unmatched if e.lower() in skewed)
+609:     return replace(
+610:         audience,
+611:         # **A MUTATION OF THE REASONS INVALIDATES THE DEDUPED SET.** A
+612:         # door ran `dedupe()` and then this `replace()` and `people`
+613:         # stayed silently STALE — missing exactly the declaration
+614:         # holder, the `high_need` class §5.5 calls the people most at
+615:         # risk. `None` again means "not computed", which the type now
+616:         # distinguishes from "nobody".
+617:         people=None,
+618:         recipients=audience.recipients + tuple(added),
+619:         possible_ref_case_mismatch=tuple(
+620:             sorted(set(audience.possible_ref_case_mismatch) | set(skew))),
+621:         entities_whose_declarations_were_all_revoked=all_revoked)
+690: def dedupe_recipients(recipients) -> tuple[Person, ...]:
+691:     """Step 5, as a PURE function of the rows — no database, no card,
+692:     no session.
+693: 
+694:     Pure on purpose: two doors ago a defect could not be reached because
+695:     the only way to provoke it was to mutate ratified state. **A law
+696:     that can be exercised on hand-built values is a law whose sabotage
+697:     is cheap**, and this one decides how many people an operator is told
+698:     about.
+699: 
+700:     Order is by `member_ref`, and each person's reasons keep the order
+701:     they arrived in — the traces are a PROOF, and a proof whose order
+702:     depends on a dict's iteration is not replayable.
+703:     """
+704:     by_person: dict[str, list[Recipient]] = {}
+705:     for r in recipients:
+706:         by_person.setdefault(r.member_ref, []).append(r)
+707:     people = []
+708:     for member_ref in sorted(by_person):
+709:         rs = tuple(by_person[member_ref])
+710:         people.append(Person(
+711:             member_ref=member_ref,
+712:             high_need=any(r.high_need for r in rs),
+713:             under_doubt=all(r.under_doubt for r in rs),
+714:             stale=all(r.stale for r in rs),
+715:             declared=any(r.declared for r in rs),
+716:             corroborated_by_one_reason=any(
+717:                 not r.under_doubt and not r.stale for r in rs),
+718:             reasons=rs))
+719:     return tuple(people)
+720: 
+721: 
+722: def dedupe(audience: Audience) -> Audience:
+723:     """§5.5 step 5 on a whole audience. The raw `recipients` stay — they
+724:     are the reasons — and `people` is the recipient SET the magnitude
+725:     bands are measured against."""
+726:     # **THE BINDING MUST BE PRESENT.** An audience with no card is
+727:     # either hand-assembled or spliced from two assessments, and this
+728:     # function's whole purpose is to say how many PEOPLE one incident
+729:     # affects. `dedupe_recipients` stays pure — rows in, people out —
+730:     # so the law lives here, where the assessment is.
+731:     if not audience.card_id or not audience.tenant_id:
+732:         raise ValueError(
+733:             "this audience names no card and no tenant, so it is not an "
+734:             "assessment of one incident: §5.5 binds a person-membership "
+735:             "read to an active card context, and a deduped count "
+736:             "spliced from two cards would tell an operator how many "
+737:             "people a campus has, not how many this failure reached")
+738:     people = dedupe_recipients(audience.recipients)
+739:     # The member-ref skew, computed HERE rather than left as a field
+740:     # nobody writes: a registrar `AB1234` and the member's own `ab1234`
+741:     # dedupe to TWO people, one phantom, in the function whose whole
+742:     # purpose is one person one recipient. Named, never folded.
+743:     by_lower: dict[str, set] = {}
+744:     for person in people:
+745:         by_lower.setdefault(person.member_ref.lower(), set()).add(
+746:             person.member_ref)
+747:     skew = tuple(sorted(
+748:         ref for refs in by_lower.values() if len(refs) > 1 for ref in refs))
+749:     return replace(audience, people=people,
+750:                    possible_member_ref_case_mismatch=skew)

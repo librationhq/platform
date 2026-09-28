@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: conserve candidate evidence across primitive stages
+
+Refuse shape-correct returns that lose previously read membership reasons or unchanged stage metadata. Check final summaries against the existing pure reason aggregator and conserve warnings. Keep original primitives, public acquisition contract and all test methods unchanged. This is bounded local consistency validation, not a second criteria engine or proof against privileged code replacement.
+
+Landing-Basis: unattended · ruling100, PR74 · local consistency cure, independent recheck owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

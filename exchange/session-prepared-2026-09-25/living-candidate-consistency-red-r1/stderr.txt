@@ -1,0 +1,37 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_union_cannot_remove_membership_reasons_already_observed (packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_remove_membership_reasons_already_observed) ... FAIL
+test_union_cannot_drop_a_previously_observed_stale_source_warning (packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_drop_a_previously_observed_stale_source_warning) ... FAIL
+test_person_summary_cannot_contradict_its_preserved_reasons (packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_person_summary_cannot_contradict_its_preserved_reasons) ... FAIL
+
+======================================================================
+FAIL: test_union_cannot_remove_membership_reasons_already_observed (packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_remove_membership_reasons_already_observed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_living_candidate.py", line 585, in test_union_cannot_remove_membership_reasons_already_observed
+    with self.assertRaises(api().CandidateUnavailable) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CandidateUnavailable not raised
+
+======================================================================
+FAIL: test_union_cannot_drop_a_previously_observed_stale_source_warning (packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_drop_a_previously_observed_stale_source_warning)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_living_candidate.py", line 601, in test_union_cannot_drop_a_previously_observed_stale_source_warning
+    with self.assertRaises(api().CandidateUnavailable) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CandidateUnavailable not raised
+
+======================================================================
+FAIL: test_person_summary_cannot_contradict_its_preserved_reasons (packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_person_summary_cannot_contradict_its_preserved_reasons)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_living_candidate.py", line 617, in test_person_summary_cannot_contradict_its_preserved_reasons
+    with self.assertRaises(api().CandidateUnavailable) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CandidateUnavailable not raised
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.334s
+
+FAILED (failures=3)

@@ -1,0 +1,14 @@
+{
+  "at": "2026-09-28T16:53:36.491344+00:00",
+  "base": "6f07959428659a44374206df468f8486053957ea",
+  "head": "3bde7fb1a439e55ae717744b22694e3adbbc886e",
+  "tree": "460380631a4a887fcec2b0250657d04d5f9c3da5",
+  "numstat": "49\t0\tpackages/spine/tests/test_living_candidate.py\n",
+  "original20methodASTsunchanged": true,
+  "new_test_methods": [
+    "test_person_summary_cannot_contradict_its_preserved_reasons",
+    "test_union_cannot_drop_a_previously_observed_stale_source_warning",
+    "test_union_cannot_remove_membership_reasons_already_observed"
+  ],
+  "product_unchanged": true
+}

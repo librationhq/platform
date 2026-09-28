@@ -1,0 +1,22 @@
+{
+  "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "checks": [
+    {
+      "label": "map",
+      "exit": 0,
+      "wall_seconds": 1.1206172920065
+    },
+    {
+      "label": "all-five",
+      "exit": 0,
+      "wall_seconds": 0.6015891669958364
+    },
+    {
+      "label": "diff",
+      "exit": 0,
+      "wall_seconds": 0.019166500016581267
+    }
+  ],
+  "diff": "45\t1\tpackages/spine/notify/living_candidate.py\n49\t0\tpackages/spine/tests/test_living_candidate.py\n",
+  "original_probe_sha256": "738a4fb1085c0ed06d3155f8736191cad8b4a866333d5e17fdc21abbd19b86f9"
+}

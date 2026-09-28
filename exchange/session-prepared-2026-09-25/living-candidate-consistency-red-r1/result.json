@@ -1,0 +1,46 @@
+{
+  "started": "2026-09-28T16:54:10.413641+00:00",
+  "child_returncode": 1,
+  "pid": 12322,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 15.723319791984977,
+  "observed": {
+    "a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4": {
+      "name": "/spine-intake-test-pg-81",
+      "created": "2026-09-28T16:54:10.806365542Z",
+      "volumes": [
+        "14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "completed": "2026-09-28T16:54:26.219922+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_remove_membership_reasons_already_observed",
+    "packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_union_cannot_drop_a_previously_observed_stale_source_warning",
+    "packages.spine.tests.test_living_candidate.LivingCandidateAcquisition.test_person_summary_cannot_contradict_its_preserved_reasons"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: a425652fd3160210a2e7577c0a53d6048973c1d1a28e0b4353d02477d8658ce4\n"
+    },
+    {
+      "kind": "volume",
+      "id": "14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a",
+      "absent": true,
+      "stderr": "Error response from daemon: get 14b73bbff67e086a721b3f02a205ec731632250228f7e6d4bedc656724a8b17a: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "3bde7fb1a439e55ae717744b22694e3adbbc886e",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}
