@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.console.holds import CardHolds, read_holds
 from packages.spine.notify.correction import DISPATCHED
+from packages.spine.tenancy import assert_session_tenant
 
 
 class Fact(BaseModel):
@@ -95,6 +96,7 @@ def read_disposition_facts(conn, *, tenant_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            assert_session_tenant(cur, tenant_id)
         holds = read_holds(conn, tenant_id=tenant_id, card_id=card_id)
         wanted = holds.card_id
         with conn.cursor() as cur:
