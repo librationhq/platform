@@ -571,3 +571,52 @@ class LivingCandidateAcquisition(unittest.TestCase):
         self.assertEqual(str(caught.exception),"candidate acquisition cancelled")
         self.assertIsNone(caught.exception.__context__)
         self.assertEqual(conn.info.transaction_status,TransactionStatus.IDLE)
+
+    def test_union_cannot_remove_membership_reasons_already_observed(self):
+        case = self._case(); original = api().union_declared_dependencies
+        observed = []
+        def lose_reasons(*args, **kwargs):
+            value = original(*args, **kwargs)
+            observed.append(tuple(r.member_ref for r in value.recipients))
+            return replace(value, recipients=())
+        before = self._conserved(case)
+        # Inject a malformed return after the actual union's database reads.
+        with patch.object(api(), "union_declared_dependencies", side_effect=lose_reasons):
+            with self.assertRaises(api().CandidateUnavailable) as caught:
+                self._acquire(case)
+        self.assertEqual(set(observed[0]), set(case["members"]))
+        self.assertEqual(caught.exception.code, "computation-unavailable")
+        self.assertIsNone(caught.exception.__context__)
+        self.assertEqual(self.conn.info.transaction_status, TransactionStatus.IDLE)
+        self.assertEqual(self._conserved(case), before)
+
+    def test_union_cannot_drop_a_previously_observed_stale_source_warning(self):
+        case = self._case(); original = api().union_declared_dependencies
+        observed = []
+        def lose_warning(*args, **kwargs):
+            value = original(*args, **kwargs)
+            observed.append(value.stale_sources)
+            return replace(value, stale_sources=())
+        with patch.object(api(), "union_declared_dependencies", side_effect=lose_warning):
+            with self.assertRaises(api().CandidateUnavailable) as caught:
+                self._acquire(case, freshness_threshold=timedelta(seconds=1))
+        self.assertEqual(observed, [("sis.housing",)])
+        self.assertEqual(caught.exception.code, "computation-unavailable")
+        self.assertIsNone(caught.exception.__context__)
+        self.assertEqual(self.conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_person_summary_cannot_contradict_its_preserved_reasons(self):
+        case = self._case(); original = api().dedupe
+        observed = []
+        def contradict_reasons(audience):
+            value = original(audience)
+            person = value.people[0]
+            observed.append((person.stale, tuple(r.stale for r in person.reasons)))
+            return replace(value, people=(replace(person, stale=False),) + value.people[1:])
+        with patch.object(api(), "dedupe", side_effect=contradict_reasons):
+            with self.assertRaises(api().CandidateUnavailable) as caught:
+                self._acquire(case, freshness_threshold=timedelta(seconds=1))
+        self.assertEqual(observed, [(True, (True,))])
+        self.assertEqual(caught.exception.code, "computation-unavailable")
+        self.assertIsNone(caught.exception.__context__)
+        self.assertEqual(self.conn.info.transaction_status, TransactionStatus.IDLE)
