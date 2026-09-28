@@ -127,8 +127,22 @@ class LivingCandidateAcquisition(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
-        fixture.SendWorker.setUpClass.__func__(cls)
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
+        cls.conn.execute("SELECT set_config('app.tenant_id',%s,false), "
+                         "set_config('app.freeze_actor','candidate-fixture',false), "
+                         "set_config('app.freeze_reason','fictional fixture',false)", (T1,))
+        cls.ontology = cls.conn.execute(
+            "SELECT release_id FROM spine.ontology_types WHERE kind='edge' LIMIT 1").fetchone()[0]
+        cls.conn.execute(
+            "INSERT INTO spine.releases (release_id,kind,ratified_by,ratified_at,note) "
+            "VALUES (%s,'graph','fixture-owner','2026-08-06','fictional candidate fixture')",
+            (RELEASE,))
+        cls.conn.execute(
+            "INSERT INTO spine.graph_releases (tenant_id,release_id,ontology_release,compiled_from) "
+            "VALUES (%s,%s,%s,'{\"source\":\"fictional candidate fixture\"}')",
+            (T1,RELEASE,cls.ontology))
 
     setUp = fixture.SendWorker.setUp
     _authorized = fixture.SendWorker._authorized
