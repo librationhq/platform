@@ -122,7 +122,10 @@ restarts may defer detection; this is a limit for independent supervision.
 Startup grace preserves configured `expected_since` and cumulative continuously
 observed NULL seconds across runs. A consistent source-clock pair can anchor
 elapsed grace against `expected_since`; otherwise only saved observed coverage
-counts. Gaps do not create coverage. Configuration changes are recorded and
+counts. A future expectation does not spend startup grace. A return to NULL
+after a known completion is a rebaseline/absent-mark condition, never a claim
+that no completion was ever recorded. That prior-completion fact survives
+restart within the configured epoch. Gaps do not create coverage. Configuration changes are recorded and
 start a new expectation/policy epoch, rather than silently renewing grace.
 
 One open episode is retained for the configured tenant. Reason changes do not
@@ -131,12 +134,13 @@ credible mark strictly newer than the opening baseline, and current age
 **strictly below** the stale bound. A larger still-old mark is progress only.
 The confirming sample may repeat a fresh mark first seen during reacquisition;
 an extra completion is not required. A NULL baseline can be resolved by a first
-credible fresh completion; an unavailable probe uses the last good mark as
-baseline when one exists. This is completion/observation resumption, never
+credible fresh completion; an unavailable probe uses the last recorded nonnull mark as
+baseline when one exists, preserving it even after a NULL rebaseline. This is completion/observation resumption, never
 whole-system recovery.
 
 Generation/policy/expectation changes and disablement do not recover an open
-incident. An old-epoch episode remains visibly unresolved; this first unit has
+incident. An old-epoch episode remains visibly unresolved with
+`recovery_status=suspended_configuration_changed`; this first unit has
 no administrative-close operation or automatic migration of the baseline.
 Returning to the original epoch allows credible recovery under its original
 policy. A deliberate future reconciliation workflow is needed if that epoch is
@@ -162,7 +166,7 @@ boundary kind and payload digest. Generic success is unknown. There is no
 exactly-once external, delivery, device receipt or human acknowledgement claim.
 
 Artifact version 1 contains `identity`, `runs`, `observations`, `episodes`,
-`messages`, `attempts`, `last_good_sample`, full ordered `events`,
+`messages`, `attempts`, `last_good_sample`, `last_recorded_sample`, full ordered `events`,
 `source_condition`, `alerting_state` and explicit `limits`. Observations contain
 raw DB/mark facts, wall/monotonic brackets, policy/config identity, decision and
 coverage state. Runs retain config snapshots, prior-run links and unknown gaps.
