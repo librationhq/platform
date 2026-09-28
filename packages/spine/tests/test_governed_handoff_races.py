@@ -219,3 +219,34 @@ class GovernedFakeReceiptTest(unittest.TestCase):
             self.fake.send(endpoint="555-0142", body="Fictional SMS",
                            client_ref="fictional-ref")
         self.assertEqual(len(self.rows()["receipts"]), 0)
+
+    def test_corrupt_original_entry_digest_refuses_lookup_and_accept(self):
+        # This owned-file fault injection tests inconsistent evidence, not an
+        # application writer's ability to bypass immutable-history triggers.
+        lawful = self.accept()
+        self.assertEqual(lawful.status, "accepted")
+        self.assertEqual(self.lookup().receipt, lawful.receipt)
+        corrupted = json.loads(encoded(lawful.receipt))
+        corrupted["entry"]["entry_at_db"] = "2026-01-01T00:00:30Z"
+        self.assertEqual(corrupted["receipt_sha256"],
+                         lawful.receipt["receipt_sha256"])
+        self.assertNotEqual(corrupted["entry"], lawful.receipt["entry"])
+        with closing(sqlite3.Connection(self.path)) as conn:
+            trigger_sql = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' "
+                "AND name='receipts_update_refused'").fetchone()[0]
+            conn.execute("DROP TRIGGER receipts_update_refused")
+            conn.execute("UPDATE receipts SET receipt=? WHERE attempt_id=?",
+                         (encoded(corrupted), self.request["attempt_id"]))
+            conn.execute(trigger_sql)
+            conn.commit()
+            self.assertEqual(conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' "
+                "AND name='receipts_update_refused'").fetchone()[0], trigger_sql)
+        before = self.rows()
+        for name, operation in (("lookup", self.lookup), ("accept", self.accept)):
+            with self.subTest(operation=name):
+                result = operation()
+                self.assertEqual(result.status, "conflict")
+                self.assertIsNone(result.receipt)
+                self.assertEqual(self.rows(), before)
