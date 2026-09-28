@@ -1532,18 +1532,23 @@ class Lifecycle(unittest.TestCase):
         for base in ("resolved_pending_proof", "resolved",
                      "closed_unverified", "closed_not_campus", "merged"):
             with self.subTest(base=base):
-                with self.conn.cursor() as cur:
-                    cur.execute(
-                        "UPDATE spine.cards SET base = %s, resolve = %s, "
-                        "protect = 'protect_complete' WHERE tenant_id = %s "
-                        "AND card_id = %s",
-                        (base, "closed_unverified"
-                         if base == "closed_unverified"
-                         else "verified_resolved", T1, card))
-                self.assertEqual(
-                    self._would_arm(draft), 0,
-                    f"an approved ordinary notice on a {base!r} card was "
-                    "put on the rail toward the wire")
+                # PR-42: this state is now uncommittable. Retain the real
+                # rail guard witness in a rollback-only enclosing transaction;
+                # _would_arm already supports a nested savepoint. Direct-store
+                # tests separately require each final commit to refuse.
+                with self.conn.transaction(force_rollback=True):
+                    with self.conn.cursor() as cur:
+                        cur.execute(
+                            "UPDATE spine.cards SET base = %s, resolve = %s, "
+                            "protect = 'protect_complete' WHERE tenant_id = %s "
+                            "AND card_id = %s",
+                            (base, "closed_unverified"
+                             if base == "closed_unverified"
+                             else "verified_resolved", T1, card))
+                    self.assertEqual(
+                        self._would_arm(draft), 0,
+                        f"an approved ordinary notice on a {base!r} card was "
+                        "put on the rail toward the wire")
 
 
 if __name__ == "__main__":

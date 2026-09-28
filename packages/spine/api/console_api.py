@@ -361,6 +361,20 @@ def _conn():
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (os.environ["SPINE_TENANT_ID"],))
         yield conn
+    except psycopg.errors.CheckViolation as exc:
+        # Includes a performer's final outer COMMIT, after nested savepoints
+        # returned. Match schema identity, never echo database row values.
+        if exc.diag.constraint_name not in {
+                "card_hold_consistency", "card_hold_context"}:
+            raise
+        raise HTTPException(status_code=409, detail=_a_refusal(exc)) from None
+    except psycopg.errors.SerializationFailure:
+        # A relevant child really writes its parent tuple: an older snapshot
+        # must abort. Never replay a named human's act automatically.
+        raise HTTPException(
+            status_code=409,
+            detail="the card changed while this act was being recorded. "
+                   "Nothing was written. Refresh the card before acting again.") from None
     finally:
         conn.close()
 
