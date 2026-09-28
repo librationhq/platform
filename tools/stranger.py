@@ -102,32 +102,31 @@ class ReplayResult(unittest.TextTestResult):
 
 def run_suite(suite, required, store):
     actual = check_selection(suite, required)
-    start = len(store.events)
+    if store.lifecycle is not None:
+        raise capture.Refused('store already has a replay lifecycle')
+    store.lifecycle = capture.ReplayLifecycle(actual)
+    for event in store.events:
+        store.lifecycle.observe(event)
     stream = io.StringIO()
     runner = unittest.TextTestRunner(
         stream=stream, verbosity=2,
         resultclass=lambda *a, **kw: ReplayResult(*a, store=store, **kw))
     result = runner.run(suite)
-    events = store.events[start:]
-    bad = {'addError', 'addFailure', 'addSkip', 'addExpectedFailure', 'addUnexpectedSuccess'}
-    errors = [e for e in events if e['kind'] in bad or
-              (e['kind'] == 'addSubTest' and e['data']['error'] is not None)]
-    starts = [e['data']['test_id'] for e in events if e['kind'] == 'startTest']
-    stops = [e['data']['test_id'] for e in events if e['kind'] == 'stopTest']
-    successes = [e['data']['test_id'] for e in events if e['kind'] == 'addSuccess']
-    complete = (result.wasSuccessful() and not errors and starts == actual and
-                stops == actual and successes == actual and
-                events[0]['kind'] == 'startTestRun' and events[-1]['kind'] == 'stopTestRun' and
-                sum(e['kind'] == 'startTestRun' for e in events) == 1 and
-                sum(e['kind'] == 'stopTestRun' for e in events) == 1)
+    report = {'stage': capture.STAGE, 'run_id': store.run_id,
+              'tests_complete': False, 'required_ids': actual,
+              'named_success_callbacks': [e['data']['test_id'] for e in store.events
+                                          if e['kind'] == 'addSuccess'],
+              'ordinary_tests_run': result.testsRun,
+              'ordinary_was_successful': result.wasSuccessful(),
+              'text_output': stream.getvalue(),
+              'ceremony_complete': False, 'resource_cleanup': 'unmeasured'}
+    try:
+        capture.validate_lifecycle(store.events, actual, report)
+        report['tests_complete'] = True
+    except capture.Refused as exc:
+        report['lifecycle_error'] = str(exc)
     store.audit()
-    return {'stage': capture.STAGE, 'run_id': store.run_id,
-            'tests_complete': complete, 'required_ids': actual,
-            'named_success_callbacks': successes,
-            'ordinary_tests_run': result.testsRun,
-            'ordinary_was_successful': result.wasSuccessful(),
-            'text_output': stream.getvalue(),
-            'ceremony_complete': False, 'resource_cleanup': 'unmeasured'}
+    return report
 
 
 def check_source(root=ROOT):
@@ -222,22 +221,7 @@ def validate_child(output, run_id):
                     event['stage'] != capture.STAGE or event['run_id'] != run_id):
                 raise capture.Refused('incomplete or wrong-run event stream')
             events.append(event)
-    kinds = [e['kind'] for e in events]
-    successes = [e['data']['test_id'] for e in events if e['kind'] == 'addSuccess']
-    verified = [(e['data']['story'], e['data']['label']) for e in events
-                if e['kind'] == 'original-verified']
-    expected = {(s, label) for s in capture.STORIES for label in ('primary', 'secondary')}
-    if (successes != list(capture.REQUIRED) or len(verified) != 10 or set(verified) != expected or
-            kinds.count('startTestRun') != 1 or kinds.count('stopTestRun') != 1 or
-            kinds.count('original-response') != 10 or kinds.count('original-cli') != 14 or
-            any(k in kinds for k in ('addError', 'addFailure', 'addSkip',
-                                    'addExpectedFailure', 'addUnexpectedSuccess')) or
-            any(e['kind'] == 'addSubTest' and e['data']['error'] is not None for e in events)):
-        raise capture.Refused('child stream does not substantiate complete evidence')
-    starts = [e['data']['test_id'] for e in events if e['kind'] == 'startTest']
-    stops = [e['data']['test_id'] for e in events if e['kind'] == 'stopTest']
-    if starts != list(capture.REQUIRED) or stops != list(capture.REQUIRED):
-        raise capture.Refused('child lifecycle stream is incomplete')
+    capture.validate_lifecycle(events, list(capture.REQUIRED), report)
     def read_blob(ref):
         sha = ref['sha256']
         if ref['$blob'] != 'blobs/' + sha or ref['$blob'] not in files:
