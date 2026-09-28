@@ -1,0 +1,268 @@
+[
+  {
+    "path": "packages/spine/tests/test_reassess.py",
+    "sha256": "9ee8629e88c04f9ca1f7a3cc5873eea9dc8b87ecf536d0c67dedf3806c22116b",
+    "tests": [
+      {
+        "line": 108,
+        "definition": "def test_a_WITHIN_BAND_addition_RIDES_the_standing_approval(self):"
+      },
+      {
+        "line": 152,
+        "definition": "def test_OUT_OF_BAND_growth_RETOUCHES_the_approver(self):"
+      },
+      {
+        "line": 185,
+        "definition": "def test_a_CRITERIA_change_INVALIDATES(self):"
+      },
+      {
+        "line": 198,
+        "definition": "def test_REFUSALS_are_loud_and_named(self):"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_writer_order.py",
+    "sha256": "5c83804285cd74bbf3280ce90941447628b5efbc89be9d2954a5befb01aef2b8",
+    "tests": [
+      {
+        "line": 230,
+        "definition": "def test_a_terminal_wins_before_initial_seating(self):"
+      },
+      {
+        "line": 233,
+        "definition": "def test_completed_protect_wins_before_initial_seating(self):"
+      },
+      {
+        "line": 306,
+        "definition": "def test_parent_then_approval_has_no_lock_cycle_or_orphan(self):"
+      },
+      {
+        "line": 309,
+        "definition": "def test_parent_then_ending_has_no_lock_cycle_or_orphan(self):"
+      },
+      {
+        "line": 312,
+        "definition": "def test_parent_then_reassessment_has_no_lock_cycle_or_orphan(self):"
+      },
+      {
+        "line": 315,
+        "definition": "def test_the_same_notice_acts_under_the_ordinary_app_role(self):"
+      },
+      {
+        "line": 321,
+        "definition": "def test_initial_seating_wins_before_terminal_or_completion(self):"
+      },
+      {
+        "line": 350,
+        "definition": "def test_notice_writers_acquire_first_and_parent_evaluation_waits(self):"
+      },
+      {
+        "line": 397,
+        "definition": "def test_changed_parent_after_locator_refuses_without_a_new_seal(self):"
+      },
+      {
+        "line": 447,
+        "definition": "def test_seat_and_protect_move_roll_back_as_one_act(self):"
+      },
+      {
+        "line": 468,
+        "definition": "def test_app_role_seat_refuses_completed_parent_but_keeps_frozen_slot(self):"
+      },
+      {
+        "line": 483,
+        "definition": "def test_reassessment_cannot_replace_a_newer_baseline_approval(self):"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_memberships.py",
+    "sha256": "d96a951ca25c20e3da25bc36bd36923532385a9e115ec33fc5fe9828dacc4413",
+    "tests": [
+      {
+        "line": 90,
+        "definition": "def test_A_MEMBERSHIP_CARRIES_ITS_SOURCE_AND_ITS_AS_OF(self):"
+      },
+      {
+        "line": 102,
+        "definition": "def test_A_VALIDITY_WINDOW_RUNS_FORWARD(self):"
+      },
+      {
+        "line": 113,
+        "definition": "def test_A_SOURCE_CANNOT_CLAIM_FRESHNESS_FROM_THE_FUTURE(self):"
+      },
+      {
+        "line": 131,
+        "definition": "def test_THE_WORLD_CLOCKS_ARE_REAL_WORLD_CLOCKS(self):"
+      },
+      {
+        "line": 146,
+        "definition": "def test_THE_RELATION_IS_A_CLOSED_SET(self):"
+      },
+      {
+        "line": 182,
+        "definition": "def test_NO_RELATION_ANYWHERE_DEPENDS_ON_THIS_TABLE_AT_ANY_DEPTH(self):"
+      },
+      {
+        "line": 247,
+        "definition": "def test_NO_ROLE_A_DEPLOYMENT_CREATES_READS_THIS_TABLE_AT_ALL(self):"
+      },
+      {
+        "line": 291,
+        "definition": "def test_EVERY_COLUMN_ON_THIS_TABLE_IS_RULED_ON_WHATEVER_ITS_TYPE(self):"
+      },
+      {
+        "line": 324,
+        "definition": "def test_EACH_ASSERTION_CLOCK_IS_WITNESSED_ALONE(self):"
+      },
+      {
+        "line": 342,
+        "definition": "def test_THE_ALPHABET_LAW_BINDS_ALL_THREE_NAME_COLUMNS(self):"
+      },
+      {
+        "line": 352,
+        "definition": "def test_A_RE_RUN_BATCH_DOES_NOT_DOUBLE_COUNT_A_PERSON(self):"
+      },
+      {
+        "line": 365,
+        "definition": "def test_A_BELIEF_IS_SUPERSEDED_NEVER_REWRITTEN_OR_DELETED(self):"
+      },
+      {
+        "line": 387,
+        "definition": "def test_A_SOURCE_CANNOT_CLAIM_FRESHNESS_FROM_THE_FUTURE_FOR_REAL(self):"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_notify_token.py",
+    "sha256": "4c0563da5b422bd89037be81fb41579f0258835d0d83ea820d5269acb1c59868",
+    "tests": [
+      {
+        "line": 86,
+        "definition": "def test_A_TOKEN_CANNOT_BE_BUILT_BY_AN_ORDINARY_CALLER(self):"
+      },
+      {
+        "line": 120,
+        "definition": "def test_A_TOKEN_COMES_FROM_A_PERSISTED_ROW(self):"
+      },
+      {
+        "line": 130,
+        "definition": "def test_A_REVOKED_TOKEN_DOES_NOT_LOAD(self):"
+      },
+      {
+        "line": 141,
+        "definition": "def test_THE_UNION_IS_ENFORCED_AT_CONSTRUCTION_NOT_ONLY_IN_THE_DB(self):"
+      },
+      {
+        "line": 154,
+        "definition": "def test_A_TOKEN_CANNOT_BE_RE_KEYED_BY_dataclasses_replace(self):"
+      },
+      {
+        "line": 195,
+        "definition": "def test_THE_DIGEST_IS_THE_APPROVALS_OWN_AND_ROUND_TRIPS(self):"
+      },
+      {
+        "line": 218,
+        "definition": "def test_AN_EMPTY_DIGEST_BINDS_NOTHING_AND_IS_REFUSED(self):"
+      },
+      {
+        "line": 229,
+        "definition": "def test_AN_ADDITION_POLICY_CARRIES_WHAT_THE_HUMAN_SIGNED(self):"
+      },
+      {
+        "line": 277,
+        "definition": "def test_THE_UNION_IS_ENFORCED_BY_THE_TYPE_ITSELF(self):"
+      },
+      {
+        "line": 294,
+        "definition": "def test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT(self):"
+      },
+      {
+        "line": 357,
+        "definition": "def test_A_TOKEN_CANNOT_BE_ISSUED_BESIDE_AN_APPROVAL(self):"
+      },
+      {
+        "line": 368,
+        "definition": "def test_ONE_LIVE_TOKEN_PER_AUTHORIZATION(self):"
+      },
+      {
+        "line": 408,
+        "definition": "def test_THE_POLICY_TOKEN_NEVER_CARRIES_THE_FROZEN_SET_DIGEST(self):"
+      },
+      {
+        "line": 441,
+        "definition": "def test_WHAT_THE_HUMAN_SIGNED_CANNOT_BE_REWRITTEN(self):"
+      },
+      {
+        "line": 462,
+        "definition": "def test_A_DRIFTED_TOKEN_DIGEST_IS_REFUSED_AGAINST_THE_SEALED_ROW(self):"
+      },
+      {
+        "line": 480,
+        "definition": "def test_A_POLICY_CANNOT_NAME_A_HUMAN_WHO_DID_NOT_APPROVE(self):"
+      },
+      {
+        "line": 496,
+        "definition": "def test_THE_SNAPSHOT_COMMITMENT_HAS_A_PINNED_BYTE_VECTOR(self):"
+      },
+      {
+        "line": 526,
+        "definition": "def test_THE_COMMITMENT_HAS_A_PINNED_BYTE_VECTOR(self):"
+      },
+      {
+        "line": 548,
+        "definition": "def test_THE_COMMITMENT_BINDS_ALL_FOUR_SNAPSHOT_COLUMNS(self):"
+      },
+      {
+        "line": 608,
+        "definition": "def test_THE_ENCODING_CANNOT_COLLIDE_ACROSS_FIELD_BOUNDARIES(self):"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_epoch_hold.py",
+    "sha256": "88472e99b44e0cdedf8c2af625ecb9ca117d63e1f2e3068380af445c6f8d0ee8",
+    "tests": [
+      {
+        "line": 193,
+        "definition": "def test_a_CAP_LOWERED_MID_HOLD_refuses_the_release(self):"
+      },
+      {
+        "line": 221,
+        "definition": "def test_a_REVOCATION_MID_HOLD_refuses_the_release(self):"
+      },
+      {
+        "line": 250,
+        "definition": "def test_the_sweep_CONTINUES_past_a_refused_notice(self):"
+      },
+      {
+        "line": 272,
+        "definition": "def test_RESUME_verifies_the_epoch_too(self):"
+      },
+      {
+        "line": 347,
+        "definition": "def test_the_STATE_leg_refuses_an_ENDED_notice_directly(self):"
+      },
+      {
+        "line": 408,
+        "definition": "def test_the_HEADS_OWN_FREEZE_LEG_refuses_DIRECTLY_BOTH_HALVES(self):"
+      },
+      {
+        "line": 493,
+        "definition": "def test_an_EXPIRY_THAT_PASSED_UNDER_THE_HOLD_refuses_AT_THE_HEAD(self):"
+      },
+      {
+        "line": 540,
+        "definition": "def test_the_FREEZE_leg_refuses_at_the_HEAD_and_records(self):"
+      },
+      {
+        "line": 578,
+        "definition": "def test_revoking_the_CASE_token_refuses_even_with_a_LIVE_policy_token("
+      },
+      {
+        "line": 661,
+        "definition": "def test_a_NULL_clock_row_on_an_ACTIVE_notice_is_swept(self):"
+      }
+    ]
+  }
+]

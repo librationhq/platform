@@ -1,0 +1,345 @@
+{
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "sources": [
+    {
+      "path": "ARCHITECTURE.md",
+      "blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "ranges": [
+        [
+          394,
+          512
+        ],
+        [
+          534,
+          542
+        ],
+        [
+          578,
+          620
+        ],
+        [
+          630,
+          707
+        ],
+        [
+          729,
+          742
+        ],
+        [
+          1105,
+          1117
+        ]
+      ]
+    },
+    {
+      "path": "GROUNDWORK.md",
+      "blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "ranges": [
+        [
+          247,
+          247
+        ],
+        [
+          315,
+          319
+        ],
+        [
+          768,
+          803
+        ]
+      ]
+    },
+    {
+      "path": "DECISIONS.md",
+      "blob": "a8cd2704536e655268dc7f36c1129cdc7ac027d5",
+      "bytes": 295869,
+      "sha256": "c019219bf6b2ff93295db27222681da1a250f307137f3aea8e793705512be0ec",
+      "ranges": [
+        [
+          993,
+          1012
+        ],
+        [
+          1038,
+          1051
+        ]
+      ]
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "ranges": [
+        [
+          425,
+          460
+        ]
+      ]
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "ranges": [
+        [
+          194,
+          194
+        ]
+      ]
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "ranges": [
+        [
+          66,
+          66
+        ]
+      ]
+    },
+    {
+      "path": "evidence/maps/acceptance-2026-09-24.md",
+      "blob": "844626636ef4be10b0ba7ec915f67e5dc8e1e722",
+      "bytes": 62929,
+      "sha256": "744509a9b9e597d987b1e6e87c29d8d100b82d317360414d368bbc9007e1c1b8",
+      "ranges": [
+        [
+          100,
+          100
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "blob": "56635f38318c140a0d6a97fdf7d7db36016b6699",
+      "bytes": 14666,
+      "sha256": "d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d",
+      "ranges": [
+        [
+          1,
+          258
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "blob": "3e6e51925861d1680e8eacedbc520013353ae469",
+      "bytes": 17207,
+      "sha256": "1414913a3e0b7c754ca476a5be6f4fc038cd8358fee0d4567b6cbd2a04ea4ff1",
+      "ranges": [
+        [
+          213,
+          301
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "bytes": 53354,
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452",
+      "ranges": [
+        [
+          100,
+          113
+        ],
+        [
+          573,
+          619
+        ],
+        [
+          675,
+          747
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+      "bytes": 62901,
+      "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c",
+      "ranges": [
+        [
+          102,
+          132
+        ],
+        [
+          244,
+          333
+        ],
+        [
+          455,
+          490
+        ],
+        [
+          525,
+          550
+        ],
+        [
+          600,
+          633
+        ],
+        [
+          874,
+          910
+        ],
+        [
+          1004,
+          1023
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/send.py",
+      "blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "bytes": 100466,
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec",
+      "ranges": [
+        [
+          418,
+          488
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/correction.py",
+      "blob": "dd148895d83b6270ba7190d1567f41cf3962db1c",
+      "bytes": 27289,
+      "sha256": "0e9bb4dda6c465188587ff099528075dcecfefae3ce1d261142e3ef45f6b3555",
+      "ranges": [
+        [
+          1,
+          105
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/notify/locking.py",
+      "blob": "ae3aefc99ac5755425cb60da39c81060df98a50f",
+      "bytes": 1901,
+      "sha256": "47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133",
+      "ranges": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "blob": "0315e371865c118d27314115d2eecb1bf4b089b6",
+      "bytes": 68081,
+      "sha256": "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808",
+      "ranges": [
+        [
+          49,
+          151
+        ],
+        [
+          337,
+          411
+        ],
+        [
+          722,
+          799
+        ],
+        [
+          950,
+          985
+        ],
+        [
+          1014,
+          1072
+        ],
+        [
+          1190,
+          1260
+        ]
+      ]
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "blob": "6b2080f11ccdad5b82f44d6f2e20917ba59db3dd",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "ranges": [
+        [
+          112,
+          141
+        ]
+      ]
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "ranges": [
+        [
+          18,
+          69
+        ],
+        [
+          133,
+          150
+        ]
+      ]
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "ranges": [
+        [
+          48,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "blob": "f0fa5ede66b86f63daf19b5df887d8c7375e2486",
+      "bytes": 8782,
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+      "ranges": [
+        [
+          75,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "blob": "7835f052dde16d5089f61ecd25f8ea8e73f052aa",
+      "bytes": 45503,
+      "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+      "ranges": [
+        [
+          578,
+          661
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "blob": "a77f25b050fe57cbd9e15982dfb0ac3801868557",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+      "ranges": [
+        [
+          1306,
+          1351
+        ]
+      ]
+    }
+  ]
+}

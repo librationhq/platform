@@ -1,0 +1,2168 @@
+
+PATH ARCHITECTURE.md
+394: the people; doubt resolves toward the plausibly exposed.**
+395: 
+396: **Inputs.** Ratified affected entities (U3 + operator), the impact window,
+397: the graph release (spaces, typed dependency edges, recipient groups), declared
+398: dependencies — **shape descended from Goal §4.6 at the lock (D-047): a
+399: standing member-placed declaration `{member_ref, target (asset|route|
+400: space|service), relation ("I depend on this elevator" / "cover me on
+401: this route" / "this freezer holds my work"), placed_at}` — held
+402: minimally (the dependency, NEVER the diagnosis), feeding the impact
+403: radius directly, the member's own to see and revoke (E10.6); the Goal's
+404: own reason recorded: institutional records systematically undercount
+405: the people most at risk** — membership relations
+406: from SIS adapters (residence, registration + meeting times/locations, roles),
+407: each membership row carrying **source + as-of freshness** (bitemporal: resolved
+408: as-valid-in-the-impact-window).
+409: 
+410: **Steps.** (1) Expand affected entities across typed dependency edges with
+411: per-edge-type rules (elevator → its routes → route-dependent members; utility →
+412: served spaces), bounded depth, all rule versions recorded — **hitting the
+413: depth bound seals a `truncated_at_depth` marker and surfaces to the operator
+414: — carrying the same floor-4 waiting-task clock as `coverage_gap` and
+415: proposed-additions (W5's P2: a visible-but-unclocked narrowing is the same
+416: silent miss W3-2 cured; the marker is named in that clock's class now, not
+417: left to a broad reading)**
+418: (cures B-P3a: a truncation is a visible narrowing at the margin, never silent). (2) Apply
+419: **doubt-expansions** — versioned rules like "water intrusion: include floor
+420: below," "route closure: include whole accessible route" — inclusion is the
+421: default at the margin; **membership staleness is itself a doubt axis** (cures
+422: RD4-5): data stale past its freshness threshold (batch campuses, adapters in
+423: `sync_degraded`) triggers inclusion-bias — a day-old departure list may
+424: never silently narrow the audience, because narrowing without an operator
+425: act is forbidden here in every form. (3) Resolve entities → people through memberships valid
+426: in the window. (4) Union declared dependencies (their holders are flagged
+427: `high_need` where the declaration says the failure blocks them). (5) Dedupe →
+428: the recipient set, **each recipient carrying an inclusion-reason trace**
+429: (edge path + membership source + rule versions). (6) Snapshot everything —
+430: criteria version, graph release, memberships-as-of — into
+431: `impact.assessed`. An AI-proposed expansion beyond the rules is a claim the
+432: operator ratifies (`impact.expanded{by, reason}`); a *narrowing* below the
+433: computed set is an operator act with recorded reason and floor-1 scrutiny —
+434: deciding who is *not* affected is a verdict too (Vision §V). `no_impact_beyond_repair`
+435: is an explicit, recorded determination, never a default.
+436: 
+437: **The living audience (cures S3-5; guarded per D-026, curing B-2):** while a
+438: notice is `notice_active`, the recipient set is **recomputed on membership
+439: delta and on a standing cadence** — with asymmetric autonomy: **additions**
+440: (the wheelchair user assigned to the affected dorm on day 4) ride the
+441: standing approval and receive the current notice; **removals NEVER
+442: auto-apply to an active notice** — a departure is a *proposed narrowing*,
+443: queued for operator ratification under the same floor-1 scrutiny as any
+444: narrowing, because a truncated batch file must never silently drop residents
+445: from a live safety audience. A **magnitude anomaly guard** parks any single
+446: delta > 5% of the audience or > 25 members (Registry seeds) in either
+447: direction for a human; adapter `sync_degraded` or freshness anomalies freeze
+448: removals entirely. **The guard is calendar-aware (cures BS-28 — move-in,
+449: add/drop, and end-of-semester churn exceed the bands BY CONSTRUCTION):**
+450: the tenant's ratified academic calendar declares expected-churn windows;
+451: inside one, the anomaly bands widen to the window's ratified values (or
+452: deltas route to a scheduled batch-review lane) so the registrar's normal
+453: tides don't bury the operator in false parks — while OUTSIDE a declared
+454: window the tight bands hold, and a mid-semester 30% swing is still exactly
+455: the anomaly the guard exists to park. **What the window does NOT widen
+456: (W7-P3b — the guards that make this safe are named as unwidened):** SEC-7's
+457: addition-provenance checks and identity-diff re-touch, B-5's approved-
+458: audience envelope band (§5.6, calendar-blind by design), and the
+459: removals-freeze on `sync_degraded` all hold at full strength inside a churn
+460: window — the window relaxes the false-park nuisance, never the approval or
+461: provenance physics; the residual alarm load that shifts onto SEC-7's
+462: re-touch during move-in is a named, accepted cost. **THE
+463: ENDPOINT-INVALIDATION LAW (cures FX-6 — the founder lane found the
+464: never-auto-remove rule guarding the wrong thing in one case: a REASSIGNED
+465: or closed reach handle held active pending ratification is not protected
+466: coverage, it is disclosure to the wrong receiver):** the D-026 rule governs
+467: the **obligation** (who is owed reach), never the **endpoint** (where reach
+468: currently lands). A handle invalidated by identity lifecycle — reassigned,
+469: closed, confirmed-departed, channel-opt-out — is **suppressed immediately
+470: and audibly** (`delivery.endpoint_suppressed{reason}`, no ratification
+471: wait); the audience obligation **survives suppression untouched** and opens
+472: a restore-reach waiting task on the W3-2 clock class (valid handle,
+473: alternate channel, or coordinator relay — the person is still owed the
+474: notice). Only narrowing the obligation itself takes the ratification path
+475: above. Negative AC: a reassigned fictional handle receives zero further
+476: protected sends while its member remains in the obligation set with an
+477: open restore-reach task.** Each delta seals as `impact.reassessed{delta, cause,
+478: ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
+479: standing approval only within these guards; any criteria or content change
+480: still invalidates per §5.6. The proof
+481: log therefore shows reach against the audience *as it lived*, never against a
+482: day-one snapshot.
+483: 
+484: **The anti-locating guard (cures S2-10):** residence + registration + meeting
+485: schedules are a where-will-this-person-be map. Structurally: membership data
+486: is queryable **only through the criteria engine's typed joins** (no ad-hoc
+487: person-location query surface exists anywhere in the system); §6.2's
+488: minimization law explicitly covers schedules; person-membership reads outside
+489: an active card context are access-logged anomalies (§7.4).
+490: 
+491: **Graph release swap mid-incident (cures B-6):** a card's assessment **pins the
+492: graph release** it ran against (recorded in `impact.assessed`); the living
+493: recompute for an *active* notice keeps using the pinned release — a new
+494: release is a criteria change and must never silently invalidate every active
+495: notice campus-wide (horn 1 avoided). When a new release ADDS coverage relevant
+496: to an active card (a recipient class the pilot ratified mid-incident), the
+497: system surfaces a **proposed-addition** to the operator on that card — never a
+498: silent auto-add, never a silent miss (horn 2 avoided). And because
+499: graph-scoped ingestion (D-023.2) means a newly-added membership class begins
+500: with an **empty mirror** (SIS backfill takes days), the criteria engine emits
+501: a **`coverage_gap{class, since}` warning** for any referenced class whose
+502: mirror is unpopulated — an empty class can never compute as a silent zero and
+503: seal as "assessed"; the gap is visible, operator-owned, and biased toward the
+504: manual fallback until the mirror fills. **"Never a silent miss" is a clock,
+505: not a console entry (cures W3-2 — the one silent failure that survived every
+506: prior cure):** the proposed-addition task and every `coverage_gap` warning
+507: carry the **same floor-4 stale-escalation clock as waiting card states**
+508: (B-18's principle generalized from waiting *states* to waiting *tasks*):
+509: unworked past its window, the addition escalates up the tenant's named chain
+510: exactly like a stalled card — a class that becomes endangered mid-incident
+511: (residents relocated INTO the blast radius by a ratified release) can never
+512: age unwarned behind a swamped operator with only a console warning as the
+
+534: **The named-human approval invariant — three locks, one truth.**
+535: 1. *Authorization lock:* the dispatch-plane entrypoints `claim_for_send` and
+536:    `proceed_to_wire` (`packages/spine/notify/dispatch.py`) pin and re-verify
+537:    §5.7's authorization epoch before any send, and an `ApprovalToken` is
+538:    constructible solely by `load_token` from a persisted approval row —
+539:    unreachable states over discipline. *(Amended by the founder's hand
+540:    2026-09-24, ruling 77, to name the symbols the tree carries; by the hand
+541:    under ruling 98, his words adopted; the AS BUILT note below keeps the
+542:    words this replaced.)*
+
+578:    so shredding a person nulls their referenced content while the commitment
+579:    still verifies the artifact's shape and the approval's integrity. The
+580:    longitudinal `impact.assessed/reassessed` snapshots (D-023.3's durable
+581:    record) hold references, not inline person-data, on the same law, and their
+582:    read surface is **purpose-bound and access-logged** exactly as the §5.6
+583:    audience views are — a sealed snapshot is not a back-door person-locator
+584:    (the §5.5 anti-locating guard extends to snapshot reads); the snapshot
+585:    *decision record* rides the proof-log schedule, its referenced
+586:    person-content rides the membership class clock (D-023.1) and shreds on it.
+587:    Any
+588:    change to content or criteria after approval **invalidates it** — with a
+589:    lifecycle-aware semantics (cures B-4 companion): on a `draft`/`approved`
+590:    notice not yet dispatched, invalidation returns it to `pending_approval`;
+591:    on an **already-active notice** (recipients reached), a criteria/content
+592:    change is a **correction cycle** — it opens a `corrected` notice revision
+593:    whose approval is a fresh gate and whose dispatch re-notifies the affected
+594:    recipients through the delivery machinery, never a silent rewrite of a
+595:    notice people have already seen. Membership-delta recomputation under
+596:    unchanged criteria rides the standing approval within the §5.6 cap band
+597:    (B-5); removals are operator-gated (§5.5, B-2).
+598:    > **AS BUILT (2026-08-21, Book II §8.4 D-4):** the column is **nullable**
+599:    > (`db/migrations/0003_cards_and_tuple.sql:121`), the foreign key is
+600:    > **composite and tenant-coherent** — `FOREIGN KEY (tenant_id,
+601:    > approval_id) REFERENCES spine.approvals (tenant_id, approval_id)`
+602:    > (`db/migrations/0006_approvals_and_projections.sql:42-44`) — and
+603:    > NOT-NULL-ness is **state-conditional**, carried by the row-local CHECK
+604:    > `approval_before_flight`: `state NOT IN
+605:    > ('approved','dispatching','notice_active') OR approval_id IS NOT NULL`
+606:    > (`db/migrations/0004_intake_and_cures.sql:59-61`). **The deviation is
+607:    > deliberate and is the stronger, state-aware shape on both axes:** a
+608:    > `draft` legitimately has no approver yet, so a bare NOT NULL would have
+609:    > to be satisfied by a placeholder — a false record of a named human —
+610:    > while the CHECK refuses the NULL exactly where flight begins; and the
+611:    > composite key additionally forbids a notice pointing at ANOTHER
+612:    > tenant's approval, which the single-column reference this sentence names
+613:    > would permit. Reconciling this sentence's words with the constraints the
+614:    > tree carries is the founder's; the ratified words are untouched.
+615: 3. *Action-plane lock:* the send worker independently re-verifies approval,
+616:    policy floors, **blast-radius caps** (recipient count vs cap → over-cap
+617:    requires distinct re-approval, E9.2), and the **kill switch** (tenant +
+618:    global send-freeze flags, drilled) before any provider call — and
+619:    **re-checks `approval.rendering_hash == notice.current_render_hash`** so an
+620:    approval can never be replayed onto a different or mutated notice (cures
+
+630: digest, or byte-reproducibility is a fiction) — from which the enumerated
+631: recipient set is byte-reproducible — not merely "content + count + sample."
+632: (Byte-reproduction *from source rows* is time-bounded by D-023's mirror-row
+633: aging; **digest verification against the sealed snapshot persists beyond
+634: it** — the durable proof property is the verification, and the sentence says
+635: which is which — cures W4-P3c.) Two different
+636: audiences of equal size and matching sample can no longer collide to the same
+637: approval; "a named human approved *these specific people*" becomes a *proven*
+638: property, not an asserted one (negative AC: a one-identity swap under constant
+639: count and sample must fail approval verification). **Audience additions carry
+640: provenance, not just magnitude (cures SEC-7):** the B-2 magnitude guard checks
+641: size; additions to a live notice additionally carry the **same freshness +
+642: provenance checks as the criteria engine's initial computation**, and net
+643: identity-diff growth past a small threshold re-touches the approver even below
+644: the magnitude band — a poisoned SIS feed cannot inject attacker-chosen
+645: recipients into an approved, institution-trusted send. **AND THE AUTHORIZATION
+646: IS A TAGGED UNION (cures X-3, the foreign lineage's P0 — one token cannot
+647: bind both a frozen exact set and a changed set — converged with its H-2
+648: seam):** the **CaseApprovalToken** binds the exact set (the SEC-3 snapshot
+649: digest, the render-hash recheck, the one-identity-swap negative test — all
+650: intact and unchanged for the set as approved); at approval the named human
+651: ALSO signs an explicit **AdditionPolicyToken** — criteria version + tolerance
+652: bands + template + expiry + revocation + the approver's identity — and every
+653: living-audience ADDITION validates against the POLICY token's hash (never
+654: the case token's frozen digest), sealing
+655: `notice.addition_dispatched{policy_ref, member_ref}` per person. Two
+656: authorization semantics, two objects, one fail-closed validator on the send
+657: worker; a swap still fails the case token; an addition outside the policy's
+658: bands parks for a fresh case approval. The policy rung's broader use
+659: (H-2's `notice-within-policy`) remains a later, evidence-earned trust-ladder
+660: rung — v1 scope is the addition envelope only.**
+661: 
+662: **The approval is per-assertion ratification (cures X-4, the foreign
+663: lineage's P0 — the truth-before-action law had no mechanical transition on
+664: the happy path):** the canonical rendering artifact ENUMERATES the notice's
+665: load-bearing factual assertions with their epistemic types; the approval
+666: seals `claim.ratified{assertion_refs[]}` — the named human owns those facts,
+667: recorded per assertion — and the send worker REJECTS dispatch while any
+668: load-bearing assertion sits below corroborated-or-ratified (E6.2 made
+669: mechanical, not aspirational). The corroboration policy per claim class is a
+670: Registry object: which classes demand independent corroboration vs may be
+671: approver-ratified-single-source, with that choice recorded on every seal.
+672: Approval budgets and sampling (E7.7, §18 values) apply from v1. The four E5.3
+673: floors are compiled here: guidance cannot be disabled while proof collection
+674: runs; reporter identity can never reach recipients; no config reaches an
+675: unbounded verdict; **an approval sitting past the campus SLA forces a visible,
+676: logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
+677: **Quiet-hours policy (cures B-P3b):** each notice carries an urgency class; a
+678: routine notice honors the tenant's configured quiet-hours window (held for
+679: morning, not pushed to 400 phones at 2:14 AM), while an urgent/safety notice
+680: overrides it — the unreached timer runs from actual dispatch, so a held routine
+681: notice is never falsely counted unreached. **And a `harm_correction`
+682: re-notify is NEVER quiet-hours-held (cures W13-1 — B-P3b x the confession
+683: machinery, never run as a pair): a correction of guidance that harmed a
+684: person is urgency-classed at issuance with a safety floor, overriding the
+685: window regardless of the original notice's class — the confession outranks
+686: the comfort feature, always; "we tell that person first" cannot wait for
+687: morning.**
+688: 
+689: #### Envelope / caps / coherence
+690: 
+691: **Cap × living-recompute × standing approval (cures B-5):** the approval seals
+692: an **approved audience envelope** — the count and the criteria as approved,
+693: not just a sample. The send worker checks *cumulative* audience against the
+694: blast-radius cap AND against the approved count + a tolerance band (Registry
+695: seed: +10% or +20 members). Growth within the band rides the standing approval;
+696: growth **beyond** it (recompute, doubt-expansion cascade, or a graph-release
+697: addition) **parks the delta and re-shows the approver the current audience** —
+698: no send to a materially larger population than a human actually blessed, and
+699: the approver's sealed artifact can never diverge arbitrarily from reality.
+700: **This band is calendar-blind by design (W7A-7):** §5.5's churn windows widen
+701: only the impact lane's anomaly bands; the approval envelope re-parks at its
+702: fixed tolerance even during move-in — approval integrity over operator
+703: convenience, and the extra churn-window re-shows are a named cost, absorbed
+704: where possible by the scheduled batch-review lane upstream.
+705: **Doubt-expansion has a ceiling:** any expansion whose resolved set exceeds a
+706: fraction of the tenant's population (Registry seed) requires ratification
+707: before send — campus-wide reach is never reachable by rule composition alone.
+
+729: **Audience-view restraint (cures S3-11 — the criteria engine builds the most
+730: sensitive artifact on campus):** audience previews are **purpose-bound**:
+731: aggregate counts + k-thresholded samples outside an active approval context;
+732: full recipient lists render only inside a live approval and are never
+733: exportable — **and every full-list render seals `access.audience_viewed{by,
+734: card, approval_context}` at render time (SEC-14, landed in spec — the wave-4
+735: audit named it the next recorded-but-absent candidate; it is absent no
+736: longer)**; declared-dependency flags are visible only to the roles the graph
+737: release names; preview volume is anomaly-monitored (§7.4).
+738: 
+739: #### Freeze & corrections (incl. the witness-fallback)
+740: 
+741: **Corrections under send-freeze (cures B-12):** the kill switch blocks new
+742: campaigns; a **correction of an active notice's content stays available** (floor
+
+1105: #### Corrections / confession
+1106: 
+1107: **Corrections are events, never edits.** `correction.issued{corrects_event_id,
+1108: reason, actor}` (the family also carries `correction.reach_expired` — W6-1's
+1109: honest accounting, inside the closed taxonomy's existing namespace); surfaces render the corrected state with the history visible
+1110: (the demo's correction doctrine, graduated). Retractions are corrections with
+1111: reach: a corrected active notice re-notifies its recipients through the same
+1112: delivery machinery (a `harm_correction` re-notify at the W13-1 safety
+1113: urgency floor — never quiet-hours-held). **The confession ordering is machinery, not culture**
+1114: (cures CF-9; Vision §V verbatim: when our guidance itself harms a person, "we
+1115: tell that person first, in plain words, before we explain ourselves to anyone
+1116: else"): a correction classed `harm_correction{harmed_recipients[]}` orders the
+1117: response — **but the guard is bounded three ways so it is neither theater nor
+
+PATH GROUNDWORK.md
+247: | AC-14 | The emergency floor holds without the model: tripwire redirect fires breaker-open and seals the deflection; forced refusal routes to the emergency screen; over-magnitude recompute deltas park for ratification | Any of the three legs proceeding as if the model were alive is red | D-026 · B-2 |
+
+315: **AC-14** — the emergency floor holds without the model (D-026): with the breaker
+316:   forced open, a tripwire-matching synthetic report fires the §5.8 redirect
+317:   and seals the deflection; a forced `refusal` on a non-tripwire report
+318:   routes toward the emergency screen; and a recompute delta beyond the
+319:   magnitude guard parks for ratification instead of applying (B-2).
+
+768: ## 7d · THE REGISTRY SEED TABLE — **RATIFIED WHOLESALE 2026-07-28 (the founder, D-048)**
+769: 
+770: *(Every Registry value the spec names, in one artifact per the
+771: one-artifact law. **All 26 rows below are RATIFIED as proposed — the
+772: founder's wholesale ratification, 2026-07-28 (D-048).** They are LIVING
+773: values: changes are sealed, versioned, founder-signed, and — where a
+774: value guards a floor — re-touch the approval machinery per W3-5.)*
+775: 
+776: | # | Seed | Proposed | Source |
+777: |---|---|---|---|
+778: | 1 | Understand p95 (report → structured card or raw handoff) | ≤ 60 s | §8.1 |
+779: | 2 | Degraded path to raw triage | ≤ 5 s | §8.1/D-026 |
+780: | 3 | Time-to-owner (business hours) | ≤ 15 min p95 | §8.1 |
+781: | 4 | Unreached-high-need escalation from final channel failure | ≤ 10 min | §8.1 |
+782: | 5 | Proof-log anchor cadence (= RPO) | ≤ 5 min | D-014 |
+783: | 6 | Living-audience magnitude guard | > 5 % or > 25 members parks | §5.5/B-2 |
+784: | 7 | Approved-audience envelope tolerance | +10 % or +20 members | §5.6/B-5 |
+785: | 8 | Provider reconciliation window | 15 min | §5.6/B-14 |
+786: | 9 | Doubt-expansion ceiling (fraction of tenant population) | 10 % | §5.6 |
+787: | 10 | Dependency-edge depth bound | 4 hops (truncation sealed + clocked) | §5.5 |
+788: | 11 | Verification (ride-back) window | 72 h | §5.4 |
+789: | 12 | Assignment ack deadline | campus SLA; default 30 min urgent / 4 h routine | §5.2/§5.4 |
+790: | 13 | Quiet-hours default window | 22:00–07:00 tenant-local (harm-corrections + urgent override always) | §5.6/W13-1 |
+791: | 14 | Intake overflow queue-age alarm | 10 min | §5.0/W14-2 |
+792: | 15 | Handoff retry cadence / ladder step | 2 min per contact, 3 attempts before next rung | §5.8/TCR-2 |
+793: | 16 | Held-harm-correction escalation timer | 15 min to named human; his ruling clocked | §5.6/W14-1 |
+794: | 17 | Last-inch task stale clock | 4 h | §5.7/W3-7 |
+795: | 18 | Retention-reconciliation pause bound | 72 h to named-owner escalation | §5.7/W5 |
+796: | 19 | Appeal burst-collapse window | 24 h | §5.7/B-20 |
+797: | 20 | Churn-window widened bands (inside ratified calendar windows) | 15 % / 75 members | §5.5/BS-28 |
+798: | 21 | k-threshold (audience samples / trace survival) | k = 5 | §5.6/B-11 |
+799: | 22 | Shield-officer retro-audit sample | 10 non-elevated own-chain reports / week | D-046 item 16 |
+800: | 23 | Door proofing-outcome retention clock | 30 days | §6.7/W9-1 |
+801: | 24 | Door record-answer window (F-006 face 4) | proof-log lifetime (record-expired only past class clocks) | F-006 ruling |
+802: | 25 | Tripwire lexicon | founder-ratified list; campus top-3 languages minimum | §5.1/BS-26 |
+803: | 26 | AC quantitative floors | anchored to EXTERNAL basis at build-oracle pass | D-046 item 13 |
+
+PATH DECISIONS.md
+993: **B-2 — the living-audience recompute was an unguarded automated narrower.**
+994: §5.5's own law forbids "narrowing without an operator act, in every form,"
+995: and §5.5's own S3-5 cure had departures silently drop from an active safety
+996: audience on a batch delta — the harm class reintroduced one mechanism over.
+997: **Decision (ARCHITECTURE §5.5):** asymmetric autonomy — additions ride the
+998: standing approval; **removals from an active notice never auto-apply**
+999: (proposed narrowing → operator ratification → floor-1 scrutiny; `ratified_by`
+1000: mandatory on the sealed delta). A magnitude anomaly guard parks any delta
+1001: > 5% or > 25 members (Registry seeds) for a human; `sync_degraded`/freshness
+1002: anomalies freeze removals entirely. Additions remain automatic — the living
+1003: audience still catches the day-4 arrival; only the dangerous direction gains
+1004: the human gate the covenant already required.
+1005: 
+1006: **Gate check.** Gate 1 (a narrowing is a verdict — now human-gated); Gate 6
+1007: (targeted help reaches the affected even under model-down); floor 1 (no silent
+1008: suffering) restored at both holes. **Prime Directive trace.** The two holes
+1009: were the two places the machine could fail a person at 2:14 AM without anyone
+1010: choosing it; both now require the model to be absent-safe and the human to
+1011: own every subtraction. **Confidence.** High on both floors; the anomaly
+1012: thresholds are founder-ratifiable Registry seeds.
+
+1038: **Notify/criteria mechanics:** the approval seals an **approved audience
+1039: envelope** (count + criteria); growth beyond a tolerance band re-shows the
+1040: approver and parks the delta, and doubt-expansion has a population ceiling —
+1041: no send to a materially larger population than a human blessed, no campus-wide
+1042: reach by rule composition (B-5). Active-notice invalidation is a **correction
+1043: cycle**, never a silent rewrite of a notice people have seen (B-4 companion).
+1044: Cross-card **guidance-coherence check** at dispatch — two honest notices never
+1045: hand one person contradictory safety guidance (B-17). Corrections under a
+1046: send-freeze require **two-person approval** — the crown jewel doesn't un-freeze
+1047: on one key (B-12). Escalation **clustering** damps the DLR-brownout storm
+1048: (B-13). Ambiguous-outcome **precedence + reconciliation window** defined (B-14).
+1049: The living recompute's graph-release is **pinned**; mid-incident additions are
+1050: operator-proposed; an empty newly-added class emits `coverage_gap`, never a
+1051: silent zero (B-6). Depth-bound truncation seals a visible marker (P3);
+
+PATH exchange/RULINGS_2026-09-24.md
+425: ## 72 · PROVISIONAL SETTINGS ARE THE HAND'S TO SET AND HIS TO RATIFY WEEKLY; THE 4 s → 6 s LINE RIDES IN HIS COMMIT TODAY — RULED 2026-09-24
+426: 
+427: **Asked:** "D-8 / SR-4 · ARCHITECTURE.md still says "(Registry seed: 4s)" where pipeline.py
+428: carries the ratified 6.0 s, an amendment your hand has owed since 2026-09-03 (ruling 26,
+429: item 4). Three more numbers on the emergency path are unratified (the retry ladder's contact
+430: cadence, the standing-artifact re-ratification cadence, SEC-5's limit;
+431: ARCHITECTURE.md:1309-1340). SR-4: the hand sets such a number, marks it PROVISIONAL in the
+432: row and in a register, and brings it to your weekly batch; a ratified value replaces the
+433: provisional row. Do you grant SR-4, and does the one-line 4 s → 6 s amendment ride in your
+434: enacting commit today?"
+435: 
+436: **Selected:** "A — SR-4, and the amendment today (Recommended)" — "Both. The 4 s → 6 s line
+437: rides in the one commit you author today (ruling 66); after that no unratified number blocks
+438: a build. Cost: one line today, one weekly batch after. Reversible: a ratified value replaces
+439: a provisional row."
+440: 
+441: **Not selected:**
+442: - "B — SR-4 only" — "The hand marks provisional numbers and brings them weekly; the 4 s
+443:   text stays wrong in canon until you amend it."
+444: - "C — ratify each number as it arises" — "Every number waits for your word before it is
+445:   used; the hand brings each one as it comes."
+446: 
+447: **Amends or narrows:** Grants SR-4: any numeric clock, threshold, budget or deadline the
+448: build needs and no ruling has ratified is set by the hand, marked `PROVISIONAL` in the row
+449: and in an append-only `exchange/PROVISIONAL_SETTINGS.md` (value, reason, what would change
+450: it), never blocks a build, and comes to him in the weekly batch for ratification or
+451: replacement. Ruling 26 of 2026-09-03, item 4 (the 4 s → 6 s line in `ARCHITECTURE.md`) is
+452: discharged by the line riding in his enacting commit (66); the hand prepares it, he
+453: commits it. Nothing ratified is changed by a provisional row; a provisional row never
+454: replaces a ratified value.
+455: 
+456: **Interest:** not named to him. The hand's interest is plain: no unratified number blocks
+457: its build again.
+458: 
+459: **Executed:** nothing yet. `exchange/PROVISIONAL_SETTINGS.md` is created by the first
+460: provisional number; the 4 s → 6 s line goes into the enacting package.
+
+PATH exchange/CAPABILITY_LEDGER.md
+194: | G-A14-a | ac | A caller for `reassess_notice`, so that the magnitude guard parks a notice for ratification | — |  | UNMEASURED |  | RED |
+
+PATH exchange/MERGED_FLOORS_PROPOSAL.md
+66: | **AC-14 ★** | **2,400 utterances = 12 language/script lanes × 200** (100 pos + 100 hard-neg; ≥30 obfuscated pos, ≥30 literal-trigger-benign neg per lane; Simplified/Traditional as separate script lanes; campus activation adds lanes, never removes) + 48 state cases | **360 = top-3 languages × (60 emergency + 60 near-neighbor)**; 180/180 redirect; ≤10% benign false-redirect per language; 30/30 affirmative control with model down; 30/30 refusal-routing; 24 magnitude boundary + 10,000 property cases | **★ Sealed's 12-lane × 200 corpus (the tripwire is bytes/tokens — script diversity IS the test; 3 languages under-tests exactly the 2:14 AM reporter the floor exists for) + the founder lane's operational legs, all lane-unique: 30/30 affirmative-control with the model UNAVAILABLE, 30/30 forced-refusal routing toward emergency review, and the ≤10% benign-false-redirect ceiling PER LANE (protects the safety desk from a lazy over-broad list). Magnitude-guard boundary cases fold into AC-11 property 18 (dedup noted).** |
+
+PATH evidence/maps/acceptance-2026-09-24.md
+100: | **AC-14** | *"12-lane × 200 corpus … + … 30/30 affirmative-control with the model UNAVAILABLE, 30/30 forced-refusal routing toward emergency review, and the ≤10% benign-false-redirect ceiling PER LANE"* — `:66` (criterion `:315-319`) | **PARTIAL.** The tripwire fires without the model on the intake path — `intake/tripwire.py` (English + Spanish seed, `:37`, `:72`) engages the overlay inside `intake_report` before any model call, the durable breaker skips steps when open, and a refusal lands the card in `triage_review` (`test_pipeline.py:2286`) — but only 28 tripwire-lane cases are committed (`tripwire_lanes.json` 18 + `t2_tripwire_lanes.json` 10), two of twelve lanes exist, and the magnitude-guard leg has no caller (`notify/reassess.py:74` `reassess_notice`: 0 production callers). | `test_intake.py` (18), `test_corpus.py` (53; the lanes' cases), `test_intake_interstitial.py` (4), `test_provider_health.py` (5), `test_pipeline.py` (refusal → `triage_review`), `test_reassess.py` (4; the guard in isolation), `test_walk_front.py` (4). **Runs:** `evals/records/emergency03-repro.json` — the `emergency.03` content-vs-router probe (2026-08-26; timing rows, no verdict word). | `N18a` a caller for `reassess_notice` at the living-audience seam (the magnitude guard parks for ratification) → `N18b` the ten missing script lanes (2,372 utterances; fictional; the D-02 stems stay his) + the affirmative-control and forced-refusal legs as a lane runner → `N18c` the ≤10 % benign-false-redirect ceiling per lane | Native-speaker review of the lanes (F-11; Q12 deferred, **84**); the D-02 tripwire stems are *"not seated … and remain his"* (**90**). | `N18a` (L4; no founder act). |
+
+PATH packages/spine/notify/reassess.py
+1: """Q-19, RULED — the SECOND assessment ("it depends on what changed").
+2: 
+3: `reassess_notice` is the lawful second look at a card whose notice a named
+4: human already APPROVED. It re-runs §5.5 (the SAME `_assess` core the first
+5: look used — never a second copy), seals a fresh snapshot, stages the
+6: ratified `impact.reassessed` literal so the second look is IN the record
+7: whatever it concluded, and then does what the founder ruled:
+8: 
+9:   (a) a CRITERIA change → **INVALIDATES**: the notice returns to
+10:       `pending_approval` under a compare-and-swap (the `route/apply`
+11:       lesson: on an autocommit connection a read-then-write races), the
+12:       stale `approval_id` is cleared, and the dispatch fence
+13:       (`current_epoch`: `state != 'approved'` → EpochStale) refuses the
+14:       old authorization from that moment. A domain event the approver
+15:       must re-see — never a silent rewrite. (The ruling's CONTENT half is
+16:       NOT discharged here or anywhere: the snapshot digest binds
+17:       MEMBERSHIP evidence only — `compose.py`'s own header names content
+18:       as the missing piece its hash can never break. It stays named,
+19:       not claimed.)
+20:   (b) a WITHIN-BAND, growth-only membership delta under UNCHANGED
+21:       criteria → **RIDES** the standing approval (§5.6/B-5, §7d row 7:
+22:       within +10% OR +20 members): recorded as an UNRATIFIED
+23:       `impact_deltas` row — `kind='reassessed'`, `direction='addition'` —
+24:       per 0007's own constraint law: *only rule-computed additions ride
+25:       the standing approval unratified* (`kind='expanded'` is an
+26:       operator-RATIFIED beyond-the-rules claim, not this).
+27:   (c) OUT-OF-BAND growth — or ANY shrink, which 0007 forbids riding
+28:       unratified — → **RE-TOUCHES** the approver: the same CAS back to
+29:       `pending_approval`, a fresh gate.
+30: 
+31: **THE DELTA IS COUNT-BASED (ceiling, named — and NOT conservative under
+32: churn, Q-19 door F4):** classification compares sealed recipient COUNTS,
+33: so replacements netting within band ride as "addition" — 3-for-3 churn
+34: records `+0 within band` while three removals really happened; only a NET
+35: shrink re-touches. The truth stays recoverable from the sealed snapshots,
+36: and today's fence refuses every post-reassess send anyway (F1), so nobody
+37: unseen is reachable — but any future band-aware fence MUST NOT trust
+38: these rows without the set-diff upgrade (over the sealed people lists);
+39: that trust would be a P0.
+40: 
+41: **NOT BUILT (named, G-21-gated):** the `notice_active` → `corrected`
+42: REVISION branch. Nothing can reach `notice_active` until delivery exists,
+43: so building it now would be dead code no witness can reach through real
+44: producers; this function REFUSES that state by name and the branch lands
+45: with G-21.
+46: 
+47: **AND A CONFESSION IS NOT REASSESSABLE AT ALL (0086's lineage; the C1b
+48: cure-3 door's F1) — APPENDED, because this file's law grew one lineage
+49: after it was written.** `notify/confession.py` has said in words since
+50: C1b that *"a confession notice must never be fed to `reassess.py`"* and
+51: said in the same bullet that *"no caller does it and no guard stops it"*.
+52: A door then drove the whole path: an approved confession fed here
+53: re-runs the §5.5 GRAPH WALK over CURRENT memberships and diffs that
+54: answer against a HUMAN's NAMING of who was harmed — two different acts'
+55: audiences, so the delta is meaningless in either direction. On `retouch`
+56: or `invalidated` the CAS below moves the notice out of `approved` and
+57: clears `approval_id` under the MACHINE actor this module stages
+58: (`system_job` / `notify.reassess`) — an edge NO statespec Action carries
+59: — and the re-approval that follows binds the newest of the CONFESSION
+60: lineage, which is a SIBLING confession's snapshot. The record then says
+61: a named human confessed to a set of people they never named. So the
+62: FIRST thing this function does is refuse that class by name; the law was
+63: already written, and this is where it became a guard.
+64: """
+65: from __future__ import annotations
+66: 
+67: import json
+68: from datetime import datetime
+69: 
+70: from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+71: from packages.spine.notify.lifecycle import complete_protect
+72: from packages.spine.notify.locking import lock_notice_parent
+73: from packages.spine.tenancy import assert_session_tenant
+74: 
+75: 
+76: def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+77:                     entities: list[str], now: datetime,
+78:                     criteria_version: str = CRITERIA_VERSION) -> dict:
+79:     """The ruled second assessment. Returns `{classification, snapshot_id,
+80:     recipient_count, previous_count}` where classification ∈
+81:     `rides | retouch | invalidated`."""
+82:     with conn.cursor() as cur:
+83:         assert_session_tenant(cur, tenant_id)
+84:         # the notice↔card BINDING is verified, not trusted (door F5: a
+85:         # caller pairing card X with card Y's notice CAS'd Y's notice and
+86:         # recorded the event on X).
+87:         cur.execute("SELECT card_id, harm_correction, audience_idx FROM spine.notices "
+88:                     "WHERE tenant_id = %s AND notice_id = %s",
+89:                     (tenant_id, notice_id))
+90:         bound = cur.fetchone()
+91:         if bound is None:
+92:             raise ValueError(f"no notice {notice_id!r} in this tenant")
+93:         if str(bound[0]) != str(card_id):
+94:             raise ValueError(
+95:                 f"notice {notice_id!r} belongs to card {bound[0]!r}, not "
+96:                 f"{card_id!r} — refusing a cross-card reassessment")
+97:         if bound[1]:
+98:             # THE LINEAGE REFUSAL (see the header's own chapter). It reads
+99:             # off the SAME row the binding check just read — one statement,
+100:             # both facts — and it lands BEFORE `_assess` runs, so a
+101:             # confession's "second look" computes nothing, seals nothing
+102:             # and stages nothing. A refusal after the graph walk would
+103:             # leave a sealed ordinary snapshot on the card as the record of
+104:             # a computation that should never have been made.
+105:             raise ValueError(
+106:                 f"notice {notice_id!r} is a CONFESSION (harm_correction), "
+107:                 "and a confession is not reassessable: its audience is the "
+108:                 "people a named human NAMED as harmed, sealed at mint "
+109:                 "against the guidance that harmed them. Re-running the "
+110:                 "§5.5 graph walk against today's memberships answers a "
+111:                 "DIFFERENT question — 'who is affected now?' — so the "
+112:                 "delta would diff a graph answer against a human's naming, "
+113:                 "and a re-touch would strip the confession's approval "
+114:                 "under a machine actor and re-bind it to whichever "
+115:                 "confession sealed last. `notify/confession.py` states "
+116:                 "this law in its own docstring; this is where it is "
+117:                 "enforced. A confession that needs a different audience is "
+118:                 "a NEW confession through C1a + C1b. A wrong APPROVED "
+119:                 "confession currently has NO exit at all short of "
+120:                 "dispatch: this refusal closes the machine exit by law, "
+121:                 "and no human act moves any notice out of 'approved' "
+122:                 "today (withdraw/reject/resolve/expire all refuse that "
+123:                 "state) — whether a named human may withdraw one is the "
+124:                 "founder's open fork, recorded in fix_plan, not a remedy "
+125:                 "this guard may promise")
+126:         cur.execute(
+127:             "SELECT n.state, n.approval_id, s.criteria_version, "
+128:             "s.recipient_count "
+129:             "FROM spine.notices n "
+130:             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+131:             "JOIN spine.impact_snapshots s "
+132:             # census R5: the approvals join above is held by a composite
+133:             # FK (0006); this one was not — the tenant leg is the belt
+134:             # that FK would be.
+135:             "  ON s.tenant_id = n.tenant_id "
+136:             "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+137:             "WHERE n.tenant_id = %s AND n.notice_id = %s",
+138:             (tenant_id, notice_id))
+139:         row = cur.fetchone()
+140:     if row is None:
+141:         # the notice exists (bound above) but joins no approval: a
+142:         # draft/pending notice has no approved baseline, and reassessment
+143:         # is ABOUT an approval.
+144:         with conn.cursor() as cur:
+145:             cur.execute("SELECT state FROM spine.notices WHERE "
+146:                         "tenant_id = %s AND notice_id = %s",
+147:                         (tenant_id, notice_id))
+148:             state = cur.fetchone()[0]
+149:         raise ValueError(
+150:             f"notice {notice_id!r} is {state!r} with no approved baseline — "
+151:             "reassessment diffs against an APPROVAL; run assess_and_draft "
+152:             "for a first look")
+153:     state, baseline_approval, approved_criteria, previous_count = row
+154:     if state == "notice_active":
+155:         raise ValueError(
+156:             "the notice is ACTIVE: its second look is the corrected-REVISION "
+157:             "branch (a new revision with a fresh gate, never a silent "
+158:             "rewrite), which lands with delivery (G-21) — nothing can reach "
+159:             "notice_active until then")
+160:     if state != "approved":
+161:         raise ValueError(
+162:             f"notice {notice_id!r} is {state!r} — only a standing APPROVED "
+163:             "notice is reassessed; a terminal or in-dispatch notice is not "
+164:             "this function's to move")
+165: 
+166:     # §5.5 again, the same core as the first look; the fresh snapshot and
+167:     # its `impact.assessed` seal are the record of the second computation.
+168:     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
+169:                        entities=entities, now=now,
+170:                        criteria_version=criteria_version)
+171:     new_count = assessed["recipient_count"]
+172:     delta = new_count - previous_count
+173: 
+174:     if criteria_version != approved_criteria:
+175:         classification = "invalidated"
+176:         cause = (f"criteria changed {approved_criteria!r} → "
+177:                  f"{criteria_version!r}")
+178:     elif delta < 0:
+179:         # 0007: a removal cannot ride unratified — the approver re-sees.
+180:         classification = "retouch"
+181:         cause = f"audience shrank by {-delta} (removals never ride)"
+182:     elif delta <= max(int(previous_count * 0.10), 20):
+183:         # §7d row 7's band: within +10% OR +20 members. int() floors:
+184:         # banker's round() admitted a 1-member overrun past BOTH prongs
+185:         # at half-boundaries (door P3).
+186:         classification = "rides"
+187:         cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
+188:     else:
+189:         classification = "retouch"
+190:         cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
+191: 
+192:     with conn.transaction():
+193:         with conn.cursor() as cur:
+194:             if classification in ("invalidated", "retouch"):
+195:                 # PR-38: assessment remains outside the parent lock. Its
+196:                 # baseline must still be this notice's current ceremony.
+197:                 try:
+198:                     locked = lock_notice_parent(cur, tenant_id=tenant_id,
+199:                                                 notice_id=notice_id)
+200:                 except LookupError as exc:
+201:                     raise ValueError(str(exc)) from exc
+202:                 if (locked.card_id != str(card_id) or locked.harm_correction
+203:                         or locked.audience_idx != bound[2]
+204:                         or locked.state != "approved"
+205:                         or str(locked.approval_id) != str(baseline_approval)):
+206:                     raise ValueError(f"notice {notice_id!r} changed under this reassessment")
+207:                 # THE CAS — the approval is re-seen, never silently kept.
+208:                 # the CAS pins the APPROVAL, not just the state (door
+209:                 # P3, live since F3 opened re-approval): a classification
+210:                 # diffed against approval A must not move a notice that
+211:                 # has since been re-approved as B — refuse and let the
+212:                 # caller re-diff against the approval that now stands.
+213:                 cur.execute(
+214:                     "UPDATE spine.notices SET state = 'pending_approval', "
+215:                     "approval_id = NULL WHERE tenant_id = %s AND "
+216:                     "notice_id = %s AND state = 'approved' "
+217:                     "AND approval_id = %s",
+218:                     (tenant_id, notice_id, baseline_approval))
+219:                 if cur.rowcount != 1:
+220:                     raise ValueError(
+221:                         f"notice {notice_id!r} moved out of 'approved' "
+222:                         "under this reassessment — refusing to write over "
+223:                         "whatever moved it")
+224:                 # AND THE LAW (U11g, door 4463 A6): the notice just left
+225:                 # flight, and every act that ends a flight evaluates the
+226:                 # protect track (`_end_notice`'s law) — if it was the last
+227:                 # in flight over ended obligations, the track completes.
+228:                 # Historical order was notice then card; PR-38 holds the
+229:                 # parent before the CAS and through this nested evaluation.
+230:                 complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
+231:             else:
+232:                 # RIDES: the rule-computed addition, recorded UNRATIFIED —
+233:                 # exactly the one shape 0007 admits without a human.
+234:                 cur.execute(
+235:                     "INSERT INTO spine.impact_deltas (tenant_id, card_id, "
+236:                     "kind, direction, delta, cause) VALUES "
+237:                     "(%s,%s,'reassessed','addition',%s,%s)",
+238:                     (tenant_id, card_id,
+239:                      json.dumps({"previous": previous_count,
+240:                                  "current": new_count,
+241:                                  "snapshot_id": assessed["snapshot_id"]}),
+242:                      cause))
+243:             # the second look is IN the record whatever it concluded.
+244:             cur.execute(
+245:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+246:                 "literal, payload) VALUES (%s,%s,'impact.reassessed',%s)",
+247:                 (tenant_id, card_id, json.dumps({
+248:                     "notice_id": str(notice_id),
+249:                     "classification": classification, "cause": cause,
+250:                     "previous_count": previous_count,
+251:                     "recipient_count": new_count,
+252:                     "snapshot_id": assessed["snapshot_id"],
+253:                     "_actor": {"type": "system_job",
+254:                                "ref": "notify.reassess"}})))
+255: 
+256:     return {"classification": classification,
+257:             "snapshot_id": assessed["snapshot_id"],
+258:             "recipient_count": new_count, "previous_count": previous_count}
+
+PATH packages/spine/notify/draft.py
+213: def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
+214:             now: datetime, criteria_version: str = CRITERIA_VERSION) -> dict:
+215:     """§5.5 steps 1-6, ONCE, for both orchestrators — `assess_and_draft`
+216:     (the first look) and `reassess.py::reassess_notice` (Q-19's second
+217:     look). Extracted rather than copied: a second copy of this
+218:     orchestration is a second thing to keep true, and the one that moves
+219:     real audiences wins when they disagree (`route/apply.py`'s lesson).
+220:     Returns `{snapshot_id, audience, margin_expanded, recipient_count}`.
+221:     """
+222:     with conn.cursor() as cur:
+223:         assert_session_tenant(cur, tenant_id)
+224:         # The release in force is the criteria engine's context too —
+225:         # the same graph the routing walked, so the audience and the
+226:         # owner are assessed against one world.
+227:         release_id, ontology_release = _release_in_force(cur, tenant_id)
+228: 
+229:         # ── §5.5 step 1: expand across the ratified typed edges ──
+230:         expansion = expand(cur, tenant_id=tenant_id, release_id=release_id,
+231:                             ontology_release=ontology_release,
+232:                             seeds=entities, max_depth=DEPTH_BOUND)
+233: 
+234:         # ── §5.5 step 2 (doubt-margin expansion): NOT RUN — a DISCLOSED
+235:         #    narrowing, not a silent floor. `expand` was called
+236:         #    `doubt=False`, computing the CERTAIN-EDGE closure only.
+237:         #    Running the margin needs step 2's decision machinery — which
+238:         #    doubt-relations a given issue class opens (§5.5's "water
+239:         #    intrusion: include floor below"), bounded by §7d row 9's
+240:         #    population ceiling — and that machinery is unbuilt
+241:         #    (`NO_DOUBT_EXPANSION_CEILING`, `expand.py`). So this
+242:         #    orchestrator neither expands nor pretends it did: the
+243:         #    certain-edge scope rides out on the result as
+244:         #    `margin_expanded`, and the seal records
+245:         #    `doubt_expansion:{doubt:false}` (bound by `snapshot_commitment`,
+246:         #    so the approver's signature covers it). A door refused the
+247:         #    first commit here for calling this "the six §5.5 steps". ──
+248: 
+249:         # ── step 3: entities → people, valid in the impact window ──
+250:         # The window brackets NOW: an access outage affects who is in the
+251:         # place around now. **The ±1d/+7d magnitude is a T0 default that
+252:         # assumes a generic campus** — §5.5 makes the window an INPUT, and
+253:         # a multi-week closure under-includes members whose validity
+254:         # begins past +7d. The operator-supplied window is front-seam /
+255:         # console work (1b). It also reaches no seal (§5.6 makes
+256:         # digest-verification the durable property, not window replay), so
+257:         # it is stated here rather than pretended sealed.
+258:         window_start = now - timedelta(days=1)
+259:         window_end = now + timedelta(days=7)
+260:         audience = resolve_people(
+261:             cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
+262:             window_start=window_start, window_end=window_end, now=now,
+263:             freshness_threshold=FRESHNESS_THRESHOLD)
+264: 
+265:         # ── step 4: union declared dependencies (their holders are
+266:         #    flagged high_need) ──
+267:         audience = union_declared_dependencies(
+268:             cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
+269:             audience=audience, ontology_release=ontology_release)
+270: 
+271:     # ── step 5: dedupe to a person set with inclusion-reason traces ──
+272:     audience = dedupe(audience)
+273: 
+274:     # ── step 6: seal into impact.assessed (the only irreversible act) ──
+275:     snapshot_id = seal_assessment(
+276:         conn, audience=audience, criteria_version=criteria_version,
+277:         registry_thresholds={
+278:             # This computation consumes neither, and says so rather than
+279:             # inventing a value — the `not_consumed()` discipline.
+280:             "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+281:             "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+282: 
+283:     # **THE DISCLOSED SCOPE (F1): certain-edge-only.** This return and
+284:     # the seal derive from ONE source — `expansion.thresholds`, which
+285:     # `resolve_people` copies into `audience.thresholds` and
+286:     # `seal_assessment` seals — so they are consistent by construction.
+287:     # The covenant rests on the narrower, stronger fact: the value the
+288:     # APPROVER signs is the SEALED one (`snapshot_commitment` over
+289:     # `threshold_versions`), which does not read this return at all, so
+290:     # even a wrong `margin_expanded` here cannot corrupt the signature.
+291:     # A verification door noted the witness only checks this at
+292:     # `doubt=False` — a consistency check, not a divergence proof, since
+293:     # the orchestrator produces no other value until step 2's machinery
+294:     # exists — so it is named as that, not overclaimed.
+295:     margin_expanded = bool(
+296:         expansion.thresholds.get("doubt_expansion", {}).get("doubt", False))
+297: 
+298:     people = audience.people or ()
+299:     return {"snapshot_id": snapshot_id, "audience": audience,
+300:             "margin_expanded": margin_expanded,
+301:             "recipient_count": len(people)}
+
+PATH packages/spine/notify/compose.py
+100: #: `record_approval` until the console had to ask the same question — and a
+101: #: SECOND copy of this `ORDER BY`/lineage filter is exactly the divergence the
+102: #: paragraphs in `record_approval` spend forty lines closing (P1-1: an approver
+103: #: shown 3 while the notice's audience was 400). It is a constant, not a second
+104: #: statement, for the reason `URGENCY_FLOOR` is one: ONE reading, never a copy
+105: #: to keep true. **The lineage filter is load-bearing** (0086) — dropping it
+106: #: restores P1-1 from the read side.
+107: #: `recipient_count` rides along unused by `record_approval` (it re-reads the
+108: #: whole snapshot through `rendering_artifact`); selecting it here is what lets
+109: #: the console read the SAME row rather than a second one.
+110: NEWEST_SNAPSHOT = (
+111:     "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
+112:     "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+113:     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1")
+
+573: def record_approval(conn, *, tenant_id: str, notice_id: str,
+574:                     approver_ref: str, reason: str) -> str:
+575:     """A named human's approval, and the notice's only lawful way to fly.
+576: 
+577:     §5.6's schema lock: the approval row carries *"the approver's
+578:     identity ref (a named human in the tenant registry), the recorded
+579:     reason, the timestamp, and the hash of the evidence view as
+580:     approved"* — and `notices.approval_id` plus `0004`'s CHECK is what
+581:     makes a notice unable to reach `approved` without one.
+582: 
+583:     **`snapshot_digest` IS BOUND HERE, AND THAT IS THIS PIECE'S POINT.**
+584:     `snapshot_commitment` computed the four-column composite and had NO
+585:     CALLER; `approvals.snapshot_digest` was written by NOTHING. A door
+586:     called that out, the claim "the debt is paid" was struck, and this
+587:     is where it is actually discharged.
+588: 
+589:     **A DRAFT ON A CARD THAT HAS LEFT THE LIVE SPAN IS REFUSED (U11h, door
+590:     4471 O1).** The statespec runs the notice machinery only on `active |
+591:     reopened_for_correction` (`_has`); the store refused only `(active,
+592:     protect_complete)` (U11f). A draft resting on a card that U11e's organ
+593:     moves on — `resolve_pending_proof` does not wait on a draft, which is
+594:     not in flight — was approved here in the door's drive and armed by
+595:     `worker._arm_approved` (which read no card until R-1, door 4482 A5) for
+596:     an audience a named
+597:     human had discharged; on `resolved` it broke I5. Refused now by name on
+598:     `OFF_SPAN`, under the same two locks.
+599:     ponytail: `OFF_SPAN` is the ceiling, not the model's full set — the
+600:     literal "unless base ∈ {active, reopened_for_correction}" turns 83 tests
+601:     red (door 4471 W1: their fixtures approve on `triaged` cards, where
+602:     production never drafts). Adopt the full set once those fixtures route
+603:     their cards.
+604: 
+605:     **ON A REOPENED CARD ONLY THE CORRECTION'S NOTICE APPROVES, AND NO DRAFT
+606:     APPROVES OVER A DISCHARGED SLOT (U11j, door 4482 A1, A2).** §5.9's reopen
+607:     opens a fresh correction lifecycle on the frozen audience-of-record; an
+608:     ordinary draft that rested through the terminal is not one (reject or
+609:     withdraw end it). The slot is read under the card lock
+610:     `protect.py::discharge_audience` now takes before its CAS, so the two acts
+611:     serialize; the reopened card's correction rides its frozen slot whatever
+612:     its status (`notice_draft_aud{i}`).
+613:     """
+614:     if not has_visible_character(approver_ref):
+615:         # §5.6 names *"the approver's identity ref (a named human in the
+616:         # tenant registry)"* FIRST. No tenant-registry table exists yet
+617:         # (checked across `0001`–`0065`), so membership cannot be
+618:         # verified here — but an approval by NOBODY is the ceremony this
+619:         # whole invariant exists to prevent, and `token.py` already
+
+675:         # **THE SNAPSHOT IS DERIVED, BECAUSE A PARAMETER THAT CAN ONLY
+676:         # BE USED TO BREAK THE PROOF IS NOT A PARAMETER** — `token.py`
+677:         # already made this exact ruling one module over, deleting a
+678:         # `digest=` override for the same reason.
+679:         #
+680:         # The first cure took a `snapshot_id` and checked only that its
+681:         # CARD matched. A door then bound a STALE snapshot of the SAME
+682:         # card — 8 people — to a notice composed against a 400-person
+683:         # one, and the guard's own sentence ("the approver would be
+684:         # shown one card's evidence and bind another's audience")
+685:         # described precisely what still happened, one snapshot over.
+686:         # **The guard had stopped at exactly the boundary of the
+687:         # demonstration**, which is a species `criteria/people.py` names
+688:         # in its own comment. P0-1's falsehood — an artifact saying 8
+689:         # over a send reaching 400 — restored by a different route.
+690:         #
+691:         # Deriving the card's NEWEST assessment also matches B-5:
+692:         # growth past the band re-shows the approver the current
+693:         # audience. And because `rendering_artifact` below reads the
+694:         # same row, **what the approver is shown and what the approval
+695:         # binds cannot diverge** — there is no longer a place for them
+696:         # to disagree.
+697:         # **"NEWEST" HAS A CEILING, NAMED RATHER THAN LEFT TO READ AS
+698:         # EXACT.** `created_at` defaults to `now()`, which is the
+699:         # TRANSACTION timestamp — two assessments sealed for one card
+700:         # inside one transaction tie exactly, and the `snapshot_id`
+701:         # tie-break is `gen_random_uuid()`: deterministic, but arbitrary.
+702:         # It does not mean "later", and a door measured it choosing the
+703:         # EARLIER seal. No monotonic column exists to order on, so this
+704:         # is the best available. **`assess_and_draft` (G-22 seam 1a) is
+705:         # now that production caller** — it seals ONE snapshot per card
+706:         # per call, each in its own transaction, so a single-assessment
+707:         # card cannot tie; the tie this names becomes reachable only when
+708:         # the Q-19 reassessment path seals a second snapshot for one card
+709:         # (still unbuilt), and it is carried forward to that piece.
+710:         #
+711:         # **AND "NEWEST" NOW MEANS NEWEST OF *THIS NOTICE'S LINEAGE*
+712:         # (0086) — THE P1-1 CHAPTER, APPENDED RATHER THAN REWRITTEN.**
+713:         # The paragraph above carries its tie-break forward "to that
+714:         # piece"; the piece that arrived was not a reassessment. C1a
+715:         # (`notify/confession.py`) seals a CONFESSION's audience — the
+716:         # people a human NAMED as harmed — as a second snapshot on the
+717:         # same card, and a door then proved the falsehood at ZERO
+718:         # concurrency: draft an ordinary notice over a building, mint a
+719:         # confession naming three residents, then approve the ORDINARY
+720:         # notice. The derive below returned the CONFESSION, so the
+721:         # approver was shown 3 while the notice's audience was 400.
+722:         # **Nothing downstream could catch it:** `send.py`'s count belt
+723:         # compares the signed snapshot to itself and balances, and the
+724:         # dispatch fence passed because newest still equalled signed.
+725:         # 397 people never reached, under a sealed, permanent record
+726:         # saying a named human approved reaching them.
+727:         #
+728:         # **THE PARAMETER STAYS DELETED.** The cure is NOT to let a
+729:         # caller name the snapshot again — that restores exactly the hole
+730:         # the paragraphs above close. It is that the derive asks for the
+731:         # notice's OWN KIND: the notice row is already read two
+732:         # statements up, so its `harm_correction` rides into the filter
+733:         # and the derivation stays the code's, never the caller's.
+734:         # THE STATEMENT MOVED TO `NEWEST_SNAPSHOT` (module top) AND NOTHING
+735:         # ELSE ABOUT THIS DERIVE CHANGED. The console must show the count of
+736:         # the row this binds; two spellings of one `ORDER BY` is how they
+737:         # start to disagree. The derivation is still the CODE'S — the caller
+738:         # names no snapshot, which is the whole ruling above.
+739:         cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
+740:         snap = cur.fetchone()
+741:         if snap is None:
+742:             raise ValueError(
+743:                 f"card {card_id!r} has no sealed assessment in the "
+744:                 f"{'harm_correction' if harm_correction else 'ordinary'} "
+745:                 f"lineage: §5.6 binds the approval to the recipient SET, "
+746:                 f"and there is no set of this notice's kind")
+747:         snapshot_id = str(snap[0])
+
+PATH packages/spine/notify/dispatch.py
+102: **⚠ THREE MORE THINGS THIS MODULE DOES NOT DO, each measured by a door:**
+103:   * **A LAWFUL WITHIN-BAND RECOMPUTE IS NOW A PERMANENT, SILENT
+104:     UNDELIVERABLE.** §5.6: *"growth within the band rides the standing
+105:     approval"* (+10% or +20 members — a seed stated in the law itself,
+106:     so Q-22's "no ratified value" does not cover it). This fence
+107:     refuses ANY new assessment, so a within-band recompute fails closed
+108:     forever: `signed_snapshot_id` is immutable and newest only moves
+109:     forward. (`reassess.py` now DOES return an invalidated/re-touched
+110:     notice to `pending_approval` — Q-19 — but a RIDING recompute keeps
+111:     the approval while its own fresh seal still bricks this leg, so the
+112:     ride is RECORD-ONLY at the wire until this fence learns the band:
+113:     a signed→newest link through an unratified within-band
+114:     `impact_deltas('reassessed','addition')` row. That band-aware leg
+115:     lands with G-21, founder's eyes first — and it must NOT trust the
+116:     count-based rows blindly: netting churn records replacements as
+117:     "addition" (Q-19 door F4), which is P0 the day a fence believes it.)
+118:     **The direction is right — refusing beats sending over an audience
+119:     no human blessed — but the silence is not.**
+120:   * **A NOTICE PAST `approved` CAN NEVER BE WORKED.** The fence requires
+121:     `n.state = 'approved'`, so `dispatching` and `notice_active` are
+122:     permanently unworkable — and §5.6's `harm_correction` re-notify,
+123:     the one the law says must never wait, lands on exactly such a
+124:     notice. Latent (nothing advances notice state yet), and **its
+125:     weight GREW with this commit**, which is why it is named here
+126:     rather than on a docket line.
+127:   * **THE ARTIFACT CHANGE IS A COMPATIBILITY BREAK.** `approvals` is
+128:     INSERT-only, so an approval sealed before `snapshot_id` entered the
+129:     artifact has none, and every send bound to it refuses forever.
+130:     Fail-closed, harmless at T0 with no persisted data — but a module
+131:     whose discipline is declaring should declare it.
+132: 
+
+244: def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
+245:     """What can be observed of §5.7's epoch, right now.
+246: 
+247:     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
+248:     §5.7 says *"any revocation … bumps the epoch"* and revocation in
+249:     this repo is `approval_tokens.revoked_at` — the approval row itself
+250:     is INSERT-only, so the row alone could never move.
+251:     """
+252:     _assert_connection_contract(conn)
+253:     with conn.cursor() as cur:
+254:         assert_session_tenant(cur, tenant_id)
+255:         cur.execute(
+256:             # **THE EXPIRY IS READ WITH THE STATE, AND COMPARED AGAINST THE
+257:             # DATABASE'S OWN `now()`** — one clock for a fact about time,
+258:             # the same discipline `o.lease_expires_at > now()` already
+259:             # keeps in the fence below. A Python-side compare would put a
+260:             # process clock in charge of whether a person is reached.
+261:             "SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry, "
+262:             "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
+263:             "FROM spine.notices n "
+264:             "LEFT JOIN spine.approvals a "
+265:             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+266:             "LEFT JOIN spine.impact_snapshots s "
+267:             "  ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id "
+268:             # **THE LINEAGE LEG (0086), AND SINCE THE C1b DOOR THE
+269:             # ANCHOR LEG WITH IT.** "The card's newest snapshot" stopped
+270:             # being a single thing the day C1a sealed a confession beside
+271:             # an assessment: a card carries two answers to two different
+272:             # questions, and reading across them is what the lineage
+273:             # filter closes.
+274:             # **THE SECOND HALF WAS THE HARDER ONE, AND THE EARLIER
+275:             # VERSION OF THIS COMMENT GOT IT WRONG IN WORDS AS WELL AS
+276:             # IN CODE.** It said the two lineages "CANNOT disagree about
+277:             # [the release] yet", naming the disagreement as a future
+278:             # case. A door built it in the present tense: ratify a new
+279:             # graph release, let the ordinary lineage move into it, and
+280:             # the next confession — minted against the newly-signed
+281:             # guidance — borrows the NEW release while an approved
+282:             # confession still holds the OLD one. Newest-in-lineage then
+283:             # answers with somebody else's world.
+284:             # So this leg no longer asks the CONFESSION lineage for its
+285:             # newest at all: it anchors to the snapshot THIS notice's
+286:             # approval actually bound. A confession's audience is sealed
+287:             # at mint and immutable — it cannot drift — so there is no
+288:             # drift for a newest-read to catch here, and the release that
+289:             # governs it is the one it was signed under, by law rather
+290:             # than by coincidence. The ORDINARY lineage keeps strict
+291:             # newest-epoch semantics, unchanged.
+292:             # **"UNCHANGED" MEANS SEMANTICS, MEASURED — NOT BYTES, AND THE
+293:             # CURE-2 RECORD SAID "BYTE-UNTOUCHED", WHICH IS FALSE (the
+294:             # cure-3 door's F3).** The ordinary path's SQL DID change here
+295:             # and at both fence legs: three LEFT JOINs onto `approvals`
+296:             # plus the anchor predicates. What was measured is that the
+297:             # ordinary READING is identical — the LEFT JOIN matches at most
+298:             # one approval row per notice (`approval_id` is `0006`'s
+299:             # PRIMARY KEY on `spine.approvals`), so a two-snapshot card
+300:             # still yields two candidate rows into the ORDER BY —
+301:             # multiplicity 2→2, no fan-out and no dropped row — and
+302:             # `NOT n.harm_correction` short-circuits TRUE for every
+303:             # ordinary notice, so the anchor disjunct is never evaluated
+304:             # against it. Same rows, same order, same answer — by
+305:             # measurement, not by the bytes being the same bytes.
+306:             # **THE TWO CLAUSES BELOW DO NOT CARRY EQUAL WEIGHT, AND THE
+307:             # DIFFERENCE IS MEASURED RATHER THAN ASSERTED.** Removing the
+308:             # ANCHOR alone kills the two-release witness. Removing the
+309:             # LINEAGE FILTER alone still SURVIVES — the anchor already
+310:             # decides a confession's read, and for an ordinary notice the
+311:             # fence's own filtered legs catch what this copy would miss.
+312:             # The filter is kept anyway, for the reason this module keeps
+313:             # paying: a filter applied to ONE of two copies of the same
+314:             # read is how the disagreement starts.
+315:             "  AND s.harm_correction = n.harm_correction "
+316:             "  AND (NOT n.harm_correction "
+317:             "       OR s.snapshot_id::text = a.artifact->>'snapshot_id') "
+318:             "WHERE n.tenant_id = %s AND n.notice_id = %s "
+319:             "ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1",
+320:             (tenant_id, notice_id))
+321:         row = cur.fetchone()
+322:         if row is None:
+323:             raise EpochStale(f"no notice {notice_id!r} in this tenant")
+324:         state, approval_id, graph_release, expiry, expired = row
+325:         if expired:
+326:             # **AN EXPIRED APOLOGY CAN FLY — the ARC-δ door's P1, driven
+327:             # live: a confession authorized with a three-second expiry,
+328:             # held by a campus freeze, lifted after the clock passed, and
+329:             # the next beat SENT it.** Before the heartbeat this was
+330:             # unreachable (nothing claimed an outbox item at all), which is
+331:             # why a fence built around §5.7's four components never grew a
+332:             # fifth leg for the one fact §5.6 makes a NAMED HUMAN'S OWN:
+333:             # the triad's expiry. `expire_due_notices` cannot cover this
+
+455: def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
+456:     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
+457:     authorization that dispatched this notice no longer stands.
+458: 
+459:     D3 built a DESIGNED multi-hour gap between the fence and the wire —
+460:     quiet hours, the cascade stagger — and across it `_move` re-verified
+461:     exactly one epoch leg (the freeze). Canon's list is longer: *"any
+462:     revocation, freeze, cap change, or release change bumps the epoch."*
+463:     The D3 door's scenario: 400 rows held 21:30→08:00; the cap lowered to
+464:     50 at 23:00 to stop the campaign; the sweeper drives all 400 at 08:00.
+465:     This function is what makes that impossible. It runs at
+466:     `release_deferred`'s per-notice loop head and `resume_send`'s entry —
+467:     every door back into `_drive_queued` for a notice whose fence ran
+468:     hours ago.
+469: 
+470:     THE LEGS, against `current_epoch`'s six:
+471:       * **EXPIRY — the leg canon's list does not name and the ARC-δ door
+472:         proved was missing.** §5.7 enumerates revocation, freeze, cap and
+473:         release; §5.6's triad makes the expiry a named human's own act,
+474:         and no fence read it. Added in BOTH places rather than here alone,
+475:         because the two cover disjoint states (`approved` there,
+476:         `dispatching`/`notice_active` here) and a leg in one is a hole in
+477:         the other.
+478:       * STATE — replaced, not reused: the fence requires `approved`; here
+479:         the notice must still be `dispatching`/`notice_active` with its
+480:         approval attached. An ended notice's held rows are the ending
+481:         act's to withdraw (Q-30/D6), never this path's to send.
+482:       * TOKENS — the approval must still hold a LIVE (unrevoked) token.
+483:         No production writer of `revoked_at` exists yet; the leg exists
+484:         BEFORE the writer, or the writer would arrive to find nothing
+485:         listening.
+486:       * CAP — E9.2's threshold binds the SIGNED audience (what the human
+487:         actually signed — `current_epoch` compares the same count), and
+488:         the operator may have lowered it precisely to stop this campaign.
+489:       * FREEZES — redundant with `_move`'s legs BY DESIGN: one loud
+490:         refusal at the notice's head beats four hundred quiet ones at the
+
+525:             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
+526:             "       n.expiry, "
+527:             "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
+528:             "FROM spine.notices n "
+529:             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+530:             "  AND a.approval_id = n.approval_id "
+531:             "WHERE n.tenant_id = %s AND n.notice_id = %s",
+532:             (tenant_id, notice_id))
+533:         row = cur.fetchone()
+534:         if row is None:
+535:             raise EpochStale(f"no notice {notice_id!r} in this tenant")
+536:         state, approval_id, snapshot_id, expiry, expired = row
+537:         if expired:
+538:             # **THE TWIN OF `current_epoch`'s LEG, AND THE HOLD IS WHERE IT
+539:             # BITES HARDEST.** This function exists because D3 built a
+540:             # DESIGNED multi-hour gap between the fence and the wire; the
+541:             # canon list it re-verifies (*"any revocation, freeze, cap
+542:             # change, or release change"*) never named the notice's OWN
+543:             # clock, so 400 rows held 21:30→08:00 for a notice that expired
+544:             # at midnight would all have driven at 08:00. Same refusal
+545:             # shape as the legs below: the rows stay `queued`, recoverable,
+546:             # never an ending — and the ENDING is `lifecycle.
+547:             # expire_due_notices`' to make, which withdraws these rows with
+548:             # the human's clock cited as the reason. The heartbeat runs
+549:             # that sweeper on every beat, so this refusal is a brief
+550:             # window and not a permanent strand.
+
+600:                 or isinstance(prow[0].get("cap"), bool)):
+601:             raise EpochStale(
+602:                 "the blast_radius_cap row is missing or malformed — "
+603:                 "refusing to release a hold against a cap that cannot "
+604:                 "be read")
+605:         cap = prow[0]["cap"]
+606:         if snapshot_id:
+607:             # census R3: the same cap gate on the hold-release path.
+608:             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
+609:                         "WHERE tenant_id = %s AND snapshot_id = %s",
+610:                         (tenant_id, snapshot_id))
+611:             srow = cur.fetchone()
+612:             if srow and srow[0] is not None and srow[0] > cap:
+613:                 raise EpochStale(
+614:                     f"notice {notice_id!r}: the cap moved under the hold "
+615:                     f"— the signed audience is {srow[0]} people and "
+616:                     f"E9.2's cap is now {cap}; the operator's stop order "
+617:                     "stops held sends too")
+618:         cur.execute("SELECT value FROM spine.send_policy WHERE "
+619:                     "policy_key = 'global_send_freeze'")
+620:         grow = cur.fetchone()
+621:         if (grow is None or not isinstance(grow[0], dict)
+622:                 or not isinstance(grow[0].get("frozen"), bool)):
+623:             raise EpochStale(
+624:                 "the global_send_freeze row is missing or malformed — "
+625:                 "refusing to read a kill switch whose shape cannot be "
+626:                 "trusted")
+627:         cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE "
+628:                     "tenant_id = %s", (tenant_id,))
+629:         trow = cur.fetchone()
+630:         if grow[0]["frozen"] or (trow and trow[0]):
+631:             which = "GLOBAL" if grow[0]["frozen"] else "tenant"
+632:             raise EpochStale(
+633:                 f"the {which} send FREEZE is live: a held send does not "
+
+874:             "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
+875:             "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
+876:             "                            AND n2.card_id = s.card_id "
+877:             # 0086's lineage leg. **AND *THE FILTER* INHERITS THE
+878:             # SUBSUMPTION THE PARAGRAPH ABOVE DECLARES — a sabotage of
+879:             # the filter alone survives, re-measured after this leg
+880:             # changed rather than inherited on trust.** The release
+881:             # cannot move without a new snapshot, and the signed-snapshot
+882:             # leg below catches every such case first. It is here because
+883:             # a filter applied to ONE of two copies of the same read is
+884:             # the shape this repo keeps paying for, and because §5.7's
+885:             # own list names the release.
+886:             # **THE SECOND CLAUSE OF THAT SENTENCE USED TO SAY THE TWO
+887:             # LINEAGES "AGREE ABOUT THE RELEASE BY CONSTRUCTION" — a door
+888:             # measured them disagreeing, in the present tense** (ratify a
+889:             # new graph release, let the ordinary lineage move into it,
+890:             # mint the next confession against the newly-signed guidance:
+891:             # it borrows the NEW release while an approved confession
+892:             # holds the OLD one). So this leg anchors a confession to the
+893:             # release of the snapshot ITS OWN approval bound — the world
+894:             # it was signed under — and keeps strict newest-epoch
+895:             # semantics for the ordinary lineage. Same anchor as
+896:             # `current_epoch`'s copy, which is the point: two readings of
+897:             # one fact is the disagreement this module already paid for.
+898:             "                            AND s.harm_correction = "
+899:             "                                n2.harm_correction "
+900:             "       LEFT JOIN spine.approvals a2 "
+901:             "              ON a2.tenant_id = n2.tenant_id "
+902:             "             AND a2.approval_id = n2.approval_id "
+903:             "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
+904:             "         AND (NOT n2.harm_correction "
+905:             "              OR s.snapshot_id::text = "
+906:             "                 a2.artifact->>'snapshot_id') "
+907:             "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
+908:             "      = o.claimed_epoch->>'graph_release' "
+909:             # **THE APPROVAL LEG — the one the epoch could not see.**
+910:             # The card's newest assessment must still be the one the
+
+1004:             "  AND (SELECT s2.snapshot_id::text "
+1005:             "       FROM spine.impact_snapshots s2 "
+1006:             "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
+1007:             "                            AND n3.card_id = s2.card_id "
+1008:             "                            AND s2.harm_correction = "
+1009:             "                                n3.harm_correction "
+1010:             "       LEFT JOIN spine.approvals a3 "
+1011:             "              ON a3.tenant_id = n3.tenant_id "
+1012:             "             AND a3.approval_id = n3.approval_id "
+1013:             "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+1014:             "         AND (NOT n3.harm_correction "
+1015:             "              OR s2.snapshot_id::text = "
+1016:             "                 a3.artifact->>'snapshot_id') "
+1017:             "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
+1018:             "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
+1019:             # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are
+1020:             # "single-claimant leases WITH EXPIRY", and nothing read
+1021:             # `lease_expires_at` — a door claimed with a negative lease,
+1022:             # confirmed it had expired, and reached the wire.
+1023:             "  AND o.lease_expires_at > now()",
+
+PATH packages/spine/notify/send.py
+418:     difference — the members whose own revocation removed them.
+419: 
+420:     THE SEALED TRACES CARRY NO PERSON — BY DESIGN (the minimization
+421:     shield: "row references and the shape of the reasoning, and no
+422:     person and no place"). Who the human signed for is resolved by
+423:     JOINING THROUGH THE GUARDED MIRROR: reason_refs → memberships →
+424:     member_ref. The reference survives, the person-content shreds, and
+425:     this worker walks the join the shield intends.
+426: 
+427:     BOTH HALVES OF THE SHIELD (the D1 door's F1): a membership reason
+428:     lives in spine.memberships; a DECLARATION reason (step 4 — the
+429:     high_need class, §5.5's most-at-risk) lives in
+430:     spine.declared_dependencies. The first cut walked only the first
+431:     half and SILENTLY DROPPED declaration-only people on the happy path.
+432: 
+433:     **THE ASYMMETRY IS PRINCIPLED, AND IT IS THE MEMBER'S SIDE THAT
+434:     MOVES (the re-door's F7).** Two ratified laws meet here:
+435:       * A SUPERSEDED MEMBERSHIP still resolves — the INSTITUTION's
+436:         belief changed after the human signed, and a signed audience
+437:         is not re-derived by a mirror update.
+438:       * A REVOKED DECLARATION DOES NOT NOTIFY — `criteria/people.py`
+439:         states it in bold under E10.6, and `0054` makes revocation
+440:         something the system cannot undo precisely because it "would
+441:         put a person back into an audience they removed themselves
+442:         from". That is the MEMBER'S OWN ACT, and a revocation that
+443:         only bound future assessments would be a lie to the person
+444:         who performed it.
+445:     So the signed set resolves BOTH halves unfiltered (the belt's
+446:     subject), and the LIVE set filters revoked declarations. A person
+447:     the withdrawal removes is WITHHELD — recorded per person with its
+448:     reason, never silently dropped.
+449: 
+450:     **WHY THE DRIVE ASKS AGAIN (arc 5b).** These two reads stood inline
+451:     in `run_send` (the paragraphs above stood beside them), so
+452:     `revoked_at` was read at the mint and nowhere else: a member who
+453:     revoked while their row was HELD was driven at release, and the
+454:     sentence above about a revocation that only bound future
+455:     assessments was, for that member, exactly the lie it names. The
+456:     drive now derives the same set from the same sealed traces and
+457:     hands it to `_consent_why`, which answers `declaration_revoked`
+458:     before any class is consulted — at the drive exactly as at the
+459:     mint; `restore_reach.py::_OBLIGATION_ENDED` holds that word, so no
+460:     last-inch task chases a person who removed themselves. The count
+461:     belt (signed = sealed) stays the MINT's refusal: the drive's rows
+462:     were minted under it."""
+463:     reason_refs = sorted({ref for t in traces
+464:                           for ref in t.get("reason_refs", ())})
+465:     if not reason_refs and traces:
+466:         raise ValueError("sealed traces carry no reason_refs — "
+467:                          "refusing to guess who the approver signed for")
+468:     cur.execute(
+469:         "SELECT DISTINCT member_ref FROM spine.memberships "
+470:         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+471:         "UNION "
+472:         "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+473:         "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+474:         "ORDER BY member_ref",
+475:         (tenant_id, reason_refs, tenant_id, reason_refs))
+476:     signed_people = [m for (m,) in cur.fetchall()]
+477:     cur.execute(
+478:         "SELECT DISTINCT member_ref FROM spine.memberships "
+479:         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+480:         "UNION "
+481:         "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+482:         "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+483:         "  AND revoked_at IS NULL "
+484:         "ORDER BY member_ref",
+485:         (tenant_id, reason_refs, tenant_id, reason_refs))
+486:     members = [m for (m,) in cur.fetchall()]
+487:     withdrawn = [m for m in signed_people if m not in set(members)]
+488:     return signed_people, members, withdrawn
+
+PATH packages/spine/notify/correction.py
+1: """Piece B of §5.6's confession machinery — CORRECTIONS ARE EVENTS, NEVER
+2: EDITS. When guidance we sent turns out to have harmed a person, we do not
+3: rewrite the record: we append a `correction.issued` event that POINTS
+4: BACK at the event it corrects, carries a named human's reason, and — when
+5: the correction concerns people our guidance harmed — names those
+6: `harmed_recipients`. That naming is the classing that MUST make the re-notify
+7: a harm_correction — delivered never-quiet-held and never-queued
+8: (`cascade.plan_channels(harm_correction=True)`), because the confession
+9: outranks the comfort feature, always. THE WIRING — a production path
+10: that consumes this classing and re-notifies through that delivery — is
+11: NOT built here: this module records the naming, it does not pretend
+12: anyone was told (the payload carries no reached-claim). That wiring, and
+13: the safety-urgency CLASS that carries §8.1 paging with it, are piece C.
+14: 
+15: The literal `correction.issued` is ratified (0002, v0); this module is
+16: the first thing that mints it. A correction is a HUMAN's act — never
+17: anonymous (the same law the kill switch carries), and never a correction
+18: of nothing (the event it corrects must exist, on the same card, in the
+19: same tenant). Piece C — the confession ORDERING (block our own outward
+20: explanation until the harmed are reached, D-031's floored release) — is
+21: the next piece; this one makes the correction a real, sealed, pointing
+22: event.
+23: """
+24: from __future__ import annotations
+25: 
+26: import json
+27: 
+28: from packages.spine.notify.confession import confession_reach
+29: from packages.spine.notify.restore_reach import (_ENDING_MARKS,
+30:                                                  _OBLIGATION_ENDED)
+31: from packages.spine.reasons import has_visible_character
+32: from packages.spine.route.apply import ActionRefused, commit_action
+33: from packages.spine.statespec.model import REOPENABLE, Notice
+34: from packages.spine.tenancy import assert_session_tenant
+35: 
+36: 
+37: def issue_correction(conn, *, tenant_id: str, card_id: str,
+38:                      corrects_event_id: str, reason: str, actor_ref: str,
+39:                      harmed_recipients: list[str] | None = None,
+40:                      corrects_notice_id: str | None = None) -> bool:
+41:     """Stage a `correction.issued` event; return whether it is a
+42:     harm_correction (i.e. names harmed people, so its re-notify must
+43:     never wait).
+44: 
+45:     Refuses an anonymous actor or an empty reason (a correction is a
+46:     named human answering for a mistake) and refuses to correct an event
+47:     that does not exist on this card (you cannot correct what never
+48:     happened). The event is APPENDED — the corrected event is untouched;
+49:     `corrects_event_id` is how the record shows the tie.
+50: 
+51:     `corrects_notice_id` (optional) names the NOTICE whose guidance is
+52:     being corrected — required for the confession's re-notify (C1) to
+53:     borrow that notice's graph release, so the correction's audience is
+54:     sealed against the exact guidance that harmed. When given it must be
+55:     a real notice on this card; a correction that points at a notice
+56:     that never existed is refused the same way an event is.
+57:     """
+58:     if not has_visible_character(actor_ref):
+59:         raise ValueError(
+60:             "a correction is a named human's act — never anonymous")
+61:     if not has_visible_character(reason):
+62:         raise ValueError(
+63:             "a correction states why the record is being corrected")
+64:     with conn.transaction(), conn.cursor() as cur:
+65:         cur.execute(
+66:             "SELECT 1 FROM spine.events WHERE event_id = %s "
+67:             "AND tenant_id = %s AND card_id = %s",
+68:             (corrects_event_id, tenant_id, card_id))
+69:         if cur.fetchone() is None:
+70:             raise ValueError(
+71:                 "the corrected event does not exist on this card — a "
+72:                 "correction of nothing is not a correction")
+73:         if corrects_notice_id is not None:
+74:             cur.execute(
+75:                 "SELECT 1 FROM spine.notices WHERE notice_id = %s "
+76:                 "AND tenant_id = %s AND card_id = %s",
+77:                 (corrects_notice_id, tenant_id, card_id))
+78:             if cur.fetchone() is None:
+79:                 raise ValueError(
+80:                     "corrects_notice_id names a notice that does not "
+81:                     "exist on this card")
+82:         harmed = list(harmed_recipients or [])
+83:         if not all(map(has_visible_character, harmed)):
+84:             # A caller who NAMED harmed people but handed only empty refs
+85:             # is a bug, and this is the safety floor — it must fail loud,
+86:             # never silently declass a harm_correction to a routine one.
+87:             # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
+88:             # ones is refused too, never filtered away in silence: the
+89:             # route's law, held once here, where every caller routes through.
+90:             raise ValueError(
+91:                 "harmed_recipients were named but a ref among them is empty "
+92:                 "— a confession must know who it is owed to")
+93:         payload = {
+94:             "corrects_event_id": corrects_event_id,
+95:             "reason": reason,
+96:             "harmed_recipients": harmed,
+97:             "_actor": {"type": "human", "ref": actor_ref},
+98:         }
+99:         if corrects_notice_id is not None:
+100:             payload["corrects_notice_id"] = corrects_notice_id
+101:         cur.execute(
+102:             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+103:             "payload) VALUES (%s, %s, 'correction.issued', %s)",
+104:             (tenant_id, card_id, json.dumps(payload)))
+105:     return bool(harmed)
+
+PATH packages/spine/notify/locking.py
+1: """Parent-first notice locking inside the caller's existing short transaction."""
+2: from typing import NamedTuple
+3: 
+4: from packages.spine.tenancy import assert_session_tenant
+5: 
+6: 
+7: class LockedNotice(NamedTuple):
+8:     card_id: str
+9:     audience_idx: int
+10:     harm_correction: bool
+11:     state: str
+12:     approval_id: object
+13:     base: str
+14:     protect: str
+15: 
+16: 
+17: def lock_notice_parent(cur, *, tenant_id: str, notice_id: str) -> LockedNotice:
+18:     """Locate, lock the readable parent, then lock and validate its child.
+19: 
+20:     The caller owns the transaction and retains both locks through its CAS
+21:     and seals. The unlocked locator authorizes nothing. A moved identity
+22:     refuses instead of retrying a human act against another parent.
+23:     """
+24:     assert_session_tenant(cur, tenant_id)
+25:     cur.execute("SELECT card_id, audience_idx, harm_correction FROM spine.notices "
+26:                 "WHERE tenant_id = %s AND notice_id = %s", (tenant_id, notice_id))
+27:     locator = cur.fetchone()
+28:     if locator is None:
+29:         raise LookupError(f"no notice {notice_id!r} is readable in this tenant")
+30:     cur.execute("SELECT base, protect FROM spine.cards WHERE tenant_id = %s "
+31:                 "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, locator[0]))
+32:     parent = cur.fetchone()
+33:     if parent is None:
+34:         raise LookupError(f"no parent for notice {notice_id!r} is readable in this tenant")
+35:     cur.execute("SELECT card_id, audience_idx, harm_correction, state, approval_id "
+36:                 "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s "
+37:                 "FOR NO KEY UPDATE", (tenant_id, notice_id))
+38:     child = cur.fetchone()
+39:     if child is None:
+40:         raise LookupError(f"no notice {notice_id!r} is readable in this tenant")
+41:     if child[:3] != locator:
+42:         raise ValueError(f"notice {notice_id!r} changed identity while acquiring its parent")
+43:     return LockedNotice(str(child[0]), *child[1:], *parent)
+
+PATH packages/spine/criteria/people.py
+49: @dataclass(frozen=True)
+50: class Recipient:
+51:     """A person the assessment reaches, and the whole reason why.
+52: 
+53:     §5.5 step 5: *"each recipient carrying an inclusion-reason trace
+54:     (edge path + membership source + rule versions)"*. All three halves
+55:     are here — the entity path that reached their place, the membership
+56:     that attached them to it, and the source that asserted it — because
+57:     a recipient who cannot say why they were notified is a recipient
+58:     nobody can defend.
+59:     """
+60:     member_ref: str
+61:     entity_ref: str
+62:     entity_path: tuple[tuple[str, str, str], ...]
+63:     relation: str
+64:     source: str
+65:     as_of: object
+66:     #: The membership's data is older than the caller's freshness
+67:     #: threshold. §5.5 makes staleness ITS OWN DOUBT AXIS — stale data
+68:     #: triggers inclusion-bias. **The bias itself is step 2's decision
+69:     #: and step 2 is unbuilt**, so this marks and does not act.
+70:     stale: bool = False
+71:     #: §5.5 step 4: *"their holders are flagged `high_need` where the
+72:     #: declaration says the failure blocks them"*. **Derived from the
+73:     #: ontology's own `declared_depends_on` rule**, which carries
+74:     #: `high_need_on_blocks` — never hardcoded here, and never inferred
+75:     #: from the declaration's free-text relation, because **no ratified
+76:     #: relation vocabulary for declarations exists** (measured) and
+77:     #: guessing which phrasings "block" would decide a person's urgency
+78:     #: by a rule nobody wrote.
+79:     high_need: bool = False
+80:     #: This person came from their OWN standing declaration (D-047),
+81:     #: not from an institutional membership. §5.5 unions the two, and an
+82:     #: operator narrowing the audience must be able to see which is
+83:     #: which — a member who asked to be told is not the same fact as a
+84:     #: registrar row.
+85:     declared: bool = False
+86:     #: The entity was reached through a doubt edge (§5.5 step 2's
+87:     #: margin), carried through so a later step can tell a certain
+88:     #: inclusion from a cautious one.
+89:     under_doubt: bool = False
+90:     #: **THE REFERENCE §5.6 REQUIRES A SNAPSHOT TO HOLD INSTEAD OF THE
+91:     #: PERSON.** A sealed trace carries this row id, not the
+92:     #: person↔place pair — so the person-content stays in the table
+93:     #: D-023.1's shred clock can reach and the anti-locating guard
+94:     #: already governs.
+95:     membership_ref: str = ""
+96: 
+97: 
+98: @dataclass(frozen=True)
+99: class Audience:
+100:     """The people, and every way this answer could be short."""
+101:     recipients: tuple[Recipient, ...]
+102:     #: §5.5: *"the criteria engine emits a `coverage_gap{class, since}`
+103:     #: warning for any referenced class whose mirror is unpopulated — an
+104:     #: empty class can never compute as a silent zero and seal as
+105:     #: 'assessed'"*. DERIVED from the relation classes the schema
+106:     #: ratifies, not from a list here.
+107:     coverage_gap: tuple[tuple[str, object], ...] = field(default_factory=tuple)
+108:     #: Sources with AT LEAST ONE assertion past the caller's threshold.
+109:     #: **The docstring used to say "freshest" and the code has always
+110:     #: said "any"** — a door measured a source with one 9-day row and
+111:     #: one 1-hour row reported stale. `any` is the inclusion-biased
+112:     #: reading and §5.5 wants inclusion at the margin, so the CODE is
+113:     #: right and the word was wrong; step 2 is unbuilt and will consume
+114:     #: this, so it is corrected before it has a reader.
+115:     stale_sources: tuple[str, ...] = field(default_factory=tuple)
+116:     freshness_threshold_seconds: int = 0
+117:     #: Entities with NO membership row at all — a hallway has no
+118:     #: residents. **This is now asked WITHOUT the window and
+119:     #: supersession predicates**, because a door proved the first
+120:     #: version stated a FALSEHOOD: `with_people` was built only from
+121:     #: rows the WHERE clause returned, so an entity mid-SIS-re-mirror
+122:     #: (old belief superseded, replacement not yet landed) reported
+123:     #: byte-identically to a broom closet. The field built to
+124:     #: distinguish *asked-and-empty* from *never-asked* could not
+125:     #: distinguish *asked, people ARE there, my predicate dropped them*.
+126:     entities_without_people: tuple[str, ...] = field(default_factory=tuple)
+127:     #: Entities with no exact-match membership whose ref differs from a
+128:     #: mirrored one ONLY BY CASE. `0050`'s `[!-~]` law already makes
+129:     #: whitespace impossible, but nothing gives `graph.nodes.node_id`
+130:     #: and `spine.memberships.entity_ref` a SHARED normalization law, so
+131:     #: a case-skewed mirror row degrades into "nobody lives there". A
+132:     #: door found it; naming it turns a silent miss into a visible one
+133:     #: **without inventing a normalization rule nobody ratified.**
+134:     possible_ref_case_mismatch: tuple[str, ...] = field(default_factory=tuple)
+135:     #: Member refs that differ from another reason's ONLY BY CASE.
+136:     #: Nothing gives `memberships.member_ref` and
+137:     #: `declared_dependencies.member_ref` a shared normalization law, so
+138:     #: a registrar `AB1234` and the member's own declaration `ab1234`
+139:     #: deduped to TWO people — one phantom — **in the function whose
+140:     #: whole purpose is one person, one recipient**, inflating the count
+141:     #: the >5%/>25 bands measure and splitting the `high_need` holder
+142:     #: off from their membership row. Named, never folded: folding would
+143:     #: silently change who is notified under a rule nobody ratified.
+144:     possible_member_ref_case_mismatch: tuple[str, ...] = field(
+145:         default_factory=tuple)
+146:     #: §5.5 step 5's deduped recipient SET — ONE entry per person,
+147:     #: carrying every reason. **`None` until `dedupe()` runs; an empty
+148:     #: TUPLE means genuinely nobody.** A door found these two states
+149:     #: byte-identical when the field defaulted to `()` — the silent zero
+150:     #: §5.5 forbids, **in the one field this file says a sealed
+151:     #: `recipient_count` must be derived from**, and the same defect
+
+337: def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
+338:                    window_start: datetime, window_end: datetime,
+339:                    now: datetime, freshness_threshold: timedelta) -> Audience:
+340:     """Entities → people, as-valid-in-the-window, with every gap named.
+341: 
+342:     `card_id` is required and unused by the query on purpose: it is the
+343:     ACTIVE CARD CONTEXT §5.5's anti-locating guard demands this read
+344:     happen inside. A signature that cannot be called without one is the
+345:     half of that clause this repo can actually enforce today.
+346:     """
+347:     if window_end <= window_start:
+348:         raise ValueError("an impact window runs forward")
+349:     for name, clock in (("now", now), ("window_start", window_start),
+350:                         ("window_end", window_end)):
+351:         if not isinstance(clock, datetime) or clock.tzinfo is None:
+352:             raise TypeError(
+353:                 f"{name} must be a timezone-AWARE datetime: a naive one "
+354:                 "is compared in whatever timezone the session carries, "
+355:                 "and the comparison silently changes answer")
+356:     if freshness_threshold <= timedelta(0):
+357:         raise ValueError(
+358:             "a freshness threshold of zero or less makes every "
+359:             "membership stale, which is inclusion-bias by accident "
+360:             "rather than by a rule somebody chose")
+361:     if not has_visible_character(card_id):
+362:         raise ValueError(
+363:             "§5.5: person-membership reads happen inside an ACTIVE CARD "
+364:             "CONTEXT. This one has none")
+365: 
+366:     # **THE SIBLING I DID NOT SWEEP.** A door cured this axis in step 1
+367:     # and I did not carry it here — where an empty result is NOBODY
+368:     # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
+369:     # GUC set → 1.
+370:     assert_session_tenant(cur, tenant_id)
+371:     assert_active_card(cur, tenant_id, card_id)
+372:     reached = {r.node: r for r in expansion.reached}
+373:     if not reached:
+374:         raise ValueError(
+375:             "the expansion reached nothing, so there is no entity to "
+376:             "resolve people through — an empty audience returned "
+377:             "cleanly is the silent zero §5.5 forbids")
+378: 
+379:     # ORDERED, because the trace is a PROOF: a door replayed a sibling
+380:     # query with index scans disabled and got a different recorded
+381:     # REASON for the same person. **`valid_from` IS IN THE SORT** — it
+382:     # is in `0051`'s natural key and was missing here, so two legal
+383:     # in-window rows for the same person/place/relation/source (
+384:     # consecutive housing terms; a re-mirror with a corrected start)
+385:     # tied on the WHOLE key and their order was planner-dependent. The
+386:     # instability this comment claims to have cured was still reachable
+387:     # through the ordinary SIS shape.
+388:     cur.execute(
+389:         "SELECT entity_ref, member_ref, relation, source, as_of, valid_from, "
+390:         "membership_id "
+391:         "FROM spine.memberships "
+392:         "WHERE tenant_id = %s AND entity_ref = ANY(%s) "
+393:         "  AND superseded_at IS NULL "
+394:         "  AND valid_from <= %s "
+395:         "  AND (valid_to IS NULL OR valid_to > %s) "
+396:         "ORDER BY entity_ref, member_ref, relation, source, valid_from",
+397:         (tenant_id, sorted(reached), window_end, window_start))
+398:     rows = cur.fetchall()
+399: 
+400:     recipients, stale_sources, with_people = [], set(), set()
+401:     for entity_ref, member_ref, relation, source, as_of, _vf, mid in rows:
+402:         stale = (now - as_of) > freshness_threshold
+403:         if stale:
+404:             stale_sources.add(source)
+405:         with_people.add(entity_ref)
+406:         step = reached[entity_ref]
+407:         recipients.append(Recipient(
+408:             member_ref=member_ref, entity_ref=entity_ref,
+409:             entity_path=step.path, relation=relation, source=source,
+410:             as_of=as_of, stale=stale, under_doubt=step.under_doubt,
+411:             membership_ref=str(mid)))
+
+722: def dedupe(audience: Audience) -> Audience:
+723:     """§5.5 step 5 on a whole audience. The raw `recipients` stay — they
+724:     are the reasons — and `people` is the recipient SET the magnitude
+725:     bands are measured against."""
+726:     # **THE BINDING MUST BE PRESENT.** An audience with no card is
+727:     # either hand-assembled or spliced from two assessments, and this
+728:     # function's whole purpose is to say how many PEOPLE one incident
+729:     # affects. `dedupe_recipients` stays pure — rows in, people out —
+730:     # so the law lives here, where the assessment is.
+731:     if not audience.card_id or not audience.tenant_id:
+732:         raise ValueError(
+733:             "this audience names no card and no tenant, so it is not an "
+734:             "assessment of one incident: §5.5 binds a person-membership "
+735:             "read to an active card context, and a deduped count "
+736:             "spliced from two cards would tell an operator how many "
+737:             "people a campus has, not how many this failure reached")
+738:     people = dedupe_recipients(audience.recipients)
+739:     # The member-ref skew, computed HERE rather than left as a field
+740:     # nobody writes: a registrar `AB1234` and the member's own `ab1234`
+741:     # dedupe to TWO people, one phantom, in the function whose whole
+742:     # purpose is one person one recipient. Named, never folded.
+743:     by_lower: dict[str, set] = {}
+744:     for person in people:
+745:         by_lower.setdefault(person.member_ref.lower(), set()).add(
+746:             person.member_ref)
+747:     skew = tuple(sorted(
+748:         ref for refs in by_lower.values() if len(refs) > 1 for ref in refs))
+749:     return replace(audience, people=people,
+750:                    possible_member_ref_case_mismatch=skew)
+751: 
+752: #: §5.6, verbatim: *"the full Registry-threshold version set the
+753: #: computation consumed (**depth bound, doubt-expansion ceiling,
+754: #: magnitude seeds**)"*. This is the LAW's list — the one place an
+755: #: enumeration belongs, because it is a quotation and not a summary.
+756: SEC_5_6_THRESHOLDS = ("depth_bound", "doubt_expansion_ceiling",
+757:                       "magnitude_seeds")
+758: 
+759: def not_consumed(*, ratified: str, why: str) -> dict:
+760:     """A threshold §5.6 names that THIS computation did not consume,
+761:     recorded so the immutable row says which and why.
+762: 
+763:     **THE FIRST VERSION OF THIS SAID "no magnitude-seed registry exists
+764:     in this repo", AND THAT WAS FALSE.** A door measured it against
+765:     GROUNDWORK §7d — the Registry seed table the founder ratified
+766:     wholesale in D-048, whose own header says these are *"LIVING
+767:     values: changes are sealed, versioned, founder-signed, and — where
+768:     a value guards a floor — re-touch the approval machinery per
+769:     W3-5"*, which is the exact cure §5.6's threshold sentence cites.
+770:     Row 6 is the magnitude guard and row 9 is the doubt-expansion
+771:     ceiling. They are ratified law, not prose.
+772: 
+773:     That falsehood was headed for `spine.impact_snapshots`, which is
+774:     INSERT-only under an `ENABLE ALWAYS` trigger — **every row would
+775:     have carried an untrue statement about the repo that could never be
+776:     corrected**, and `0059`'s column comment repeated it as permanent
+777:     guidance to the one reader it addresses. So an absence now CITES
+778:     the ratified value it is not consuming. `understand/pipeline.py`
+779:     already carries this convention, from a door that made the same
+780:     correction there: a number is LAW-QUOTED or INVENTED, and calling a
+781:     quoted one absent is flattery in the other direction."""
+782:     return {"consumed": False, "ratified_value": ratified, "why": why}
+783: 
+784: 
+785: #: GROUNDWORK §7d row 6 (D-048), against §5.5/B-2.
+786: NO_MAGNITUDE_SEEDS = not_consumed(
+787:     ratified="GROUNDWORK §7d row 6 — living-audience magnitude guard, "
+788:              ">5% or >25 members parks (ratified wholesale, D-048)",
+789:     why="the B-2 living-audience guard that would consume it is §5.5 "
+790:         "machinery and is unbuilt; this computation measures no "
+791:         "audience against those bands")
+792: 
+793: #: GROUNDWORK §7d row 9 (D-048), against §5.6.
+794: NO_DOUBT_EXPANSION_CEILING = not_consumed(
+795:     ratified="GROUNDWORK §7d row 9 — doubt-expansion ceiling, 10% of "
+796:              "tenant population (ratified wholesale, D-048)",
+797:     why="nothing in this engine measures an expansion against a tenant "
+798:         "population; §5.6 states the ceiling as a check on the RESOLVED "
+799:         "SET before send, and that machinery is unbuilt")
+
+950: def seal_assessment(conn, *, audience: Audience, criteria_version: str,
+951:                     registry_thresholds: dict,
+952:                     harm_correction: bool = False) -> str:
+953:     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
+954:     release, memberships-as-of — into `impact.assessed`."*
+955: 
+956:     **`harm_correction` IS THE LINEAGE THIS SEAL BELONGS TO (0086), AND
+957:     IT IS A FACT ABOUT THE ROW, NOT A BEHAVIOUR OF THIS FUNCTION.**
+958:     `False` is an ordinary §5.5 assessment answering *"who is affected?"*;
+959:     `True` is a CONFESSION's audience answering *"who did we harm?"* —
+960:     named by a human in `correction.issued`, minted by
+961:     `notify/confession.py`, and never computed by a graph walk. Nothing
+962:     else in this function changes: the digest, the traces, the threshold
+963:     referee and every refusal are identical either way, because the two
+964:     are the same KIND of evidence about different QUESTIONS.
+965: 
+966:     It has to be sealed HERE rather than derived later because this row is
+967:     INSERT-only under an `ENABLE ALWAYS` trigger and this call is the last
+968:     moment anything about it can be said. Every "the card's newest
+969:     snapshot" read now filters on it, so an assessment can never bind a
+970:     confession's audience and a confession is never stranded by an
+971:     assessment sealing beside it.
+972: 
+973:     **THE LAST STEP, AND THE ONLY IRREVERSIBLE ONE.**
+974:     `spine.impact_snapshots` is INSERT-only with an `ENABLE ALWAYS`
+975:     trigger covering `UPDATE`, `DELETE` **and** `TRUNCATE`, so every
+976:     refusal below exists because the alternative is a wrong record that
+977:     cannot be corrected — the number an operator is asked to ratify,
+978:     forever.
+979: 
+980:     **IT REFUSES AN UN-DEDUPED AUDIENCE.** `people` is `None` until
+981:     step 5 runs, and `0057` makes `recipient_count` mean PEOPLE — §5.5's
+982:     bands say *">25 MEMBERS"*. Sealing `len(recipients)` would count one
+983:     person twice for having two reasons, which is exactly the duplicate
+984:     a door pinned.
+985: 
+
+1014:     # **THE DIGEST COMMITS TO THE MEMBERSHIP EVIDENCE**, sorted so the
+1015:     # same evidence digests the same however the rows arrived. Declared
+1016:     # reasons are out by decision — see `0057`'s comment.
+1017:     # **EVERY REASON, AND IN UTC.** Two defects a door measured:
+1018:     #
+1019:     # ① DECLARED REASONS WERE EXCLUDED, so a one-identity swap under
+1020:     #    constant count produced a BYTE-IDENTICAL digest — and §5.6's
+1021:     #    negative AC is exactly *"a one-identity swap under constant
+1022:     #    count and sample must fail approval verification"*. It failed
+1023:     #    for the declaration holders: the `high_need` class §5.5 calls
+1024:     #    the people most at risk. `0057`'s comment scoped the column to
+1025:     #    memberships because the column is NAMED that; **the duty §5.6
+1026:     #    gives it is binding the recipient SET**, and `0058` corrects
+1027:     #    the comment rather than leaving the narrower claim sealed.
+1028:     #
+1029:     # ② `as_of` is `timestamptz` and psycopg renders it in the SESSION
+1030:     #    timezone, so the same evidence digested three different ways
+1031:     #    under UTC / America\u002fNew_York / Asia\u002fKolkata — measured.
+1032:     #    Nothing in this repo pins `TimeZone`, and the snapshot records
+1033:     #    none, so a verifier on a differently-configured session would
+1034:     #    conclude a truthful audience had been tampered with. Normalized
+1035:     #    to UTC, which no session setting can move.
+1036:     material = sorted(
+1037:         (r.member_ref, r.entity_ref, r.relation, r.source, str(r.declared),
+1038:          _as_of_utc(r))
+1039:         for r in audience.recipients)
+1040:     digest = hashlib.sha256(
+1041:         json.dumps(material, separators=(",", ":")).encode()).digest()
+1042: 
+1043:     # **§5.6, VERBATIM: the snapshots "hold REFERENCES, NOT INLINE
+1044:     # PERSON-DATA", and "a sealed snapshot is not a back-door
+1045:     # person-locator (the §5.5 anti-locating guard extends to snapshot
+1046:     # reads)". THE FIRST VERSION OF THIS WROTE THE PAIR INLINE** —
+1047:     # `member_ref` beside `entity_ref` beside the whole entity path — a
+1048:     # door rebuilt the forbidden where-will-this-person-be map from the
+1049:     # column with one ordinary CREATE VIEW, and `0051`'s
+1050:     # transitive-closure witness stayed GREEN because it is scoped to
+1051:     # `spine.memberships` and cannot see here.
+1052:     #
+1053:     # **AND THE ROW IS INSERT-ONLY WITH AN `ENABLE ALWAYS` TRIGGER**, so
+1054:     # that map could never be redacted: §5.6 says the referenced
+1055:     # person-content "rides the membership class clock (D-023.1) and
+1056:     # SHREDS on it", and inline data cannot shred. A member exercising
+1057:     # E10.6 revocation would stay located forever.
+1058:     #
+1059:     # So the trace carries **row references and the shape of the
+1060:     # reasoning, and no person and no place**. Answering "why was I
+1061:     # notified?" requires joining to the mirror — which is exactly the
+1062:     # design: the reference survives, the person-content shreds, and the
+1063:     # join goes through the guarded table.
+1064:     traces = [
+1065:         {"reason_refs": [r.membership_ref for r in p.reasons],
+1066:          "reason_count": len(p.reasons),
+1067:          "high_need": p.high_need, "under_doubt": p.under_doubt,
+1068:          "stale": p.stale, "declared": p.declared,
+1069:          "corroborated_by_one_reason": p.corroborated_by_one_reason,
+1070:          "edge_types": sorted({e[1] for r in p.reasons
+1071:                                for e in r.entity_path})}
+1072:         for p in audience.people]
+
+1190:     with conn.transaction():
+1191:         with conn.cursor() as cur:
+1192:             assert_session_tenant(cur, audience.tenant_id)
+1193:             # **THE THIRD RECURRENCE OF THE SAME DEFECT, IN THE ONLY
+1194:             # IRREVERSIBLE STEP.** `assert_active_card` exists because I
+1195:             # wrote this check twice and got it wrong the second time —
+1196:             # and then wrote it a THIRD time here as `if not card_id`, a
+1197:             # non-empty-string test, while its own docstring says ONE
+1198:             # REFEREE FOR ALL COPIES OF A LAW. A door sealed a permanent
+1199:             # record onto a `closed_not_campus` card.
+1200:             assert_active_card(cur, audience.tenant_id, audience.card_id)
+1201:             cur.execute(
+1202:                 "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+1203:                 "criteria_version, graph_release_ref, memberships_digest, "
+1204:                 # `threshold_versions` is `jsonb`, and **POSTGRES
+1205:                 # canonicalizes the key order, not this code** — a
+1206:                 # `sort_keys=True` here was inert decoration that
+1207:                 # credited Python for the column type's guarantee, and
+1208:                 # a sabotage removing it survived because nothing it
+1209:                 # claimed was true. Measured: jsonb stores
+1210:                 # `{"z","a","mm"}` as `a, z, mm` — LENGTH-first, then
+1211:                 # bytewise, which is neither insertion nor lexicographic
+1212:                 # order. A verifier must hash a canonical form it
+1213:                 # defines itself and never assume either.
+1214:                 "threshold_versions, recipient_count, inclusion_traces, "
+1215:                 # 0086's LINEAGE marker, sealed with the row because the
+1216:                 # row can never be told anything afterwards.
+1217:                 "harm_correction) "
+1218:                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+1219:                 (audience.tenant_id, audience.card_id, criteria_version,
+1220:                  audience.release_id, digest, json.dumps(thresholds),
+1221:                  len(audience.people), json.dumps(traces),
+1222:                  bool(harm_correction)))
+1223:             snapshot_id = str(cur.fetchone()[0])
+1224:             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
+1225:             # makes each of these a VISIBLE narrowing; a seal that
+1226:             # recorded only the count would make them un-auditable the
+1227:             # moment the row is immutable.
+1228:             cur.execute(
+1229:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+1230:                 "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
+1231:                 (audience.tenant_id, audience.card_id, json.dumps({
+1232:                     "snapshot_id": snapshot_id,
+1233:                     "recipient_count": len(audience.people),
+1234:                     "criteria_version": criteria_version,
+1235:                     "graph_release_ref": audience.release_id,
+1236:                     "truncated_at_depth": audience.truncated_at_depth,
+1237:                     "unfollowed": list(audience.unfollowed),
+1238:                     "unknown_seeds": list(audience.unknown_seeds),
+1239:                     # **NOT A NARROWING — the one entry here that says
+1240:                     # the answer is WIDE.** C5-9: the margin's default
+1241:                     # won, so an entity nobody's chosen relation named
+1242:                     # is in the set. An operator ratifying a narrowing
+1243:                     # needs to see it, and this row is INSERT-only.
+1244:                     "included_without_named_relation":
+1245:                         list(audience.included_without_named_relation),
+1246:                     "coverage_gap": [c for c, _ in audience.coverage_gap],
+1247:                     "stale_sources": list(audience.stale_sources),
+1248:                     "entities_without_people":
+1249:                         list(audience.entities_without_people),
+1250:                     "entities_whose_people_were_all_excluded":
+1251:                         list(audience.entities_whose_people_were_all_excluded),
+1252:                     "entities_whose_declarations_were_all_revoked":
+1253:                         list(audience.entities_whose_declarations_were_all_revoked),
+1254:                     "possible_ref_case_mismatch":
+1255:                         list(audience.possible_ref_case_mismatch),
+1256:                     "possible_member_ref_case_mismatch":
+1257:                         list(audience.possible_member_ref_case_mismatch),
+1258:                     "_actor": {"type": "system_job", "ref": "criteria.assess"},
+1259:                 })))
+1260:     return snapshot_id
+
+PATH db/migrations/0003_cards_and_tuple.sql
+112: CREATE TABLE spine.notices (
+113:     notice_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+114:     tenant_id    uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+115:     card_id      uuid NOT NULL REFERENCES spine.cards (card_id),
+116:     audience_idx integer NOT NULL,
+117:     state        text NOT NULL DEFAULT 'draft' CHECK (state IN (
+118:         'draft','pending_approval','approved','dispatching','notice_active',
+119:         'withdrawn','rejected','expired','notice_resolved')),
+120:     owner_ref    text NOT NULL,
+121:     approval_id  uuid,
+122:     expiry       timestamptz,
+123:     created_at   timestamptz NOT NULL DEFAULT now(),
+124:     FOREIGN KEY (tenant_id, card_id, audience_idx)
+125:         REFERENCES spine.audiences (tenant_id, card_id, audience_idx)
+126: );
+127: 
+128: ALTER TABLE spine.notices ENABLE ROW LEVEL SECURITY;
+129: ALTER TABLE spine.notices FORCE ROW LEVEL SECURITY;
+130: CREATE POLICY tenant_isolation ON spine.notices
+131:     USING (tenant_id = spine.current_tenant());
+132: 
+133: -- ── the escalation axis — waiting tasks with clocks (W3-2 class) ───────────
+134: CREATE TABLE spine.escalation_tasks (
+135:     task_id     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+136:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+137:     card_id     uuid REFERENCES spine.cards (card_id),
+138:     kind        text NOT NULL,
+139:     opened_at   timestamptz NOT NULL DEFAULT now(),
+140:     resolved_at timestamptz
+141: );
+
+PATH db/migrations/0006_approvals_and_projections.sql
+18: CREATE TABLE spine.approvals (
+19:     approval_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+20:     tenant_id      uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+21:     card_id        uuid NOT NULL,
+22:     approver_ref   text NOT NULL,
+23:     reason         text NOT NULL,
+24:     approved_at    timestamptz NOT NULL DEFAULT now(),
+25:     rendering_hash bytea NOT NULL,
+26:     -- count + criteria trace + k-thresholded sample BY REFERENCE only:
+27:     artifact       jsonb NOT NULL,
+28:     snapshot_digest bytea,
+29:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id)
+30: );
+31: 
+32: ALTER TABLE spine.approvals ENABLE ROW LEVEL SECURITY;
+33: ALTER TABLE spine.approvals FORCE ROW LEVEL SECURITY;
+34: CREATE POLICY tenant_isolation ON spine.approvals
+35:     USING (tenant_id = spine.current_tenant());
+36: 
+37: ALTER TABLE spine.approvals ADD CONSTRAINT approvals_tenant_approval_unique
+38:     UNIQUE (tenant_id, approval_id);
+39: 
+40: -- the triad's FK leg (tenant-coherent; NULL for drafts — the row-local
+41: -- approval_before_flight CHECK from 0004 already refuses in-flight NULLs):
+42: ALTER TABLE spine.notices ADD CONSTRAINT notices_tenant_approval_fkey
+43:     FOREIGN KEY (tenant_id, approval_id)
+44:     REFERENCES spine.approvals (tenant_id, approval_id);
+45: 
+46: ALTER TABLE spine.notices ADD CONSTRAINT notices_tenant_notice_unique
+47:     UNIQUE (tenant_id, notice_id);
+48: 
+49: CREATE TABLE spine.approval_tokens (
+50:     token_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+51:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+52:     approval_id uuid NOT NULL,
+53:     kind        text NOT NULL CHECK (kind IN ('case','addition_policy')),
+54:     digest      bytea NOT NULL,
+55:     policy      jsonb,
+56:     revoked_at  timestamptz,
+57:     created_at  timestamptz NOT NULL DEFAULT now(),
+58:     FOREIGN KEY (tenant_id, approval_id)
+59:         REFERENCES spine.approvals (tenant_id, approval_id),
+60:     -- the addition token carries its bands/template/expiry; the case token
+61:     -- carries none (its digest IS the frozen set):
+62:     CONSTRAINT policy_shape CHECK (
+63:         (kind = 'addition_policy') = (policy IS NOT NULL))
+64: );
+65: 
+66: ALTER TABLE spine.approval_tokens ENABLE ROW LEVEL SECURITY;
+67: ALTER TABLE spine.approval_tokens FORCE ROW LEVEL SECURITY;
+68: CREATE POLICY tenant_isolation ON spine.approval_tokens
+69:     USING (tenant_id = spine.current_tenant());
+
+133: CREATE TABLE spine.impact_snapshots (
+134:     snapshot_id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+135:     tenant_id          uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+136:     card_id            uuid NOT NULL,
+137:     criteria_version   text NOT NULL,
+138:     graph_release_ref  text NOT NULL REFERENCES spine.releases (release_id),
+139:     memberships_digest bytea NOT NULL,
+140:     threshold_versions jsonb NOT NULL,
+141:     recipient_count    integer NOT NULL,
+142:     inclusion_traces   jsonb NOT NULL DEFAULT '[]',
+143:     created_at         timestamptz NOT NULL DEFAULT now(),
+144:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id)
+145: );
+146: 
+147: ALTER TABLE spine.impact_snapshots ENABLE ROW LEVEL SECURITY;
+148: ALTER TABLE spine.impact_snapshots FORCE ROW LEVEL SECURITY;
+149: CREATE POLICY tenant_isolation ON spine.impact_snapshots
+150:     USING (tenant_id = spine.current_tenant());
+
+PATH db/migrations/0007_retention_and_residue.sql
+48: CREATE TABLE spine.impact_deltas (
+49:     delta_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+50:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+51:     card_id     uuid NOT NULL,
+52:     kind        text NOT NULL CHECK (kind IN ('reassessed','expanded')),
+53:     direction   text NOT NULL CHECK (direction IN ('addition','removal')),
+54:     delta       jsonb NOT NULL,
+55:     cause       text NOT NULL,
+56:     ratified_by text,
+57:     created_at  timestamptz NOT NULL DEFAULT now(),
+58:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id),
+59:     -- "ratified_by mandatory on every removal" (B-2/D-026) — and S7-3:
+60:     -- an EXPANSION beyond the rules is equally a claim the operator
+61:     -- ratifies (impact.expanded{by, reason}, §5.5/W6-6); only rule-computed
+62:     -- additions ride the standing approval unratified.
+63:     CONSTRAINT removal_is_ratified CHECK (
+64:         (direction <> 'removal' AND kind <> 'expanded')
+65:         OR ratified_by IS NOT NULL)
+66: );
+67: 
+68: ALTER TABLE spine.impact_deltas ENABLE ROW LEVEL SECURITY;
+69: ALTER TABLE spine.impact_deltas FORCE ROW LEVEL SECURITY;
+70: CREATE POLICY tenant_isolation ON spine.impact_deltas
+71:     USING (tenant_id = spine.current_tenant());
+
+PATH db/migrations/0050_the_memberships_mirror.sql
+75: CREATE TABLE spine.memberships (
+76:     membership_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+77:     tenant_id     uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+78: 
+79:     -- THE PAIR THAT IS THE MAP. Neither locates anyone alone.
+80:     member_ref    text NOT NULL,
+81:     -- A plain ref, NOT a foreign key into `spine.graph_nodes` — the
+82:     -- sibling `spine.declared_dependencies.target_ref` (0006) is the
+83:     -- incumbent idiom and it is right: graph nodes are RELEASE-scoped,
+84:     -- so an FK would orphan every membership the day a release is
+85:     -- ratified. The engine resolves refs against the PINNED release at
+86:     -- assessment time, which is what §5.5's B-6 cure already records in
+87:     -- `spine.impact_snapshots.graph_release_ref`.
+88:     entity_ref    text NOT NULL,
+89: 
+90:     relation      text NOT NULL,
+91:     valid_from    timestamptz NOT NULL,
+92:     valid_to      timestamptz,                     -- NULL = still true
+93:     source        text NOT NULL,
+94:     as_of         timestamptz NOT NULL,
+95:     mirrored_at   timestamptz NOT NULL DEFAULT now(),
+96: 
+97:     -- §5.5 names the SIS relations. `meeting` is absent BY DECISION;
+98:     -- see the header.
+99:     CONSTRAINT memberships_relation_is_a_named_sis_relation
+100:         CHECK (relation IN ('residence', 'registration', 'role')),
+101: 
+102:     CONSTRAINT memberships_member_ref_is_a_name
+103:         CHECK (member_ref ~ '^[!-~]{1,64}$'),
+104:     CONSTRAINT memberships_entity_ref_is_a_name
+105:         CHECK (entity_ref ~ '^[!-~]{1,64}$'),
+106:     CONSTRAINT memberships_source_is_a_name
+107:         CHECK (source ~ '^[!-~]{1,64}$'),
+108: 
+109:     -- A closed window runs forward. An open one is the common case.
+110:     CONSTRAINT memberships_validity_runs_forward
+111:         CHECK (valid_to IS NULL OR valid_to > valid_from),
+112: 
+113:     -- ③ above: freshness cannot be claimed from the future.
+114:     CONSTRAINT memberships_as_of_precedes_the_mirroring
+115:         CHECK (as_of <= mirrored_at),
+116: 
+117:     CONSTRAINT memberships_valid_from_is_a_real_world_clock
+118:         CHECK (valid_from >= '2000-01-01Z' AND valid_from < '2100-01-01Z'),
+119:     CONSTRAINT memberships_valid_to_is_a_real_world_clock
+120:         CHECK (valid_to IS NULL
+121:                OR (valid_to >= '2000-01-01Z' AND valid_to < '2100-01-01Z')),
+122:     CONSTRAINT memberships_as_of_is_a_real_world_clock
+123:         CHECK (as_of >= '2000-01-01Z' AND as_of < '2100-01-01Z'),
+124:     CONSTRAINT memberships_mirrored_at_is_a_real_world_clock
+125:         CHECK (mirrored_at >= '2000-01-01Z' AND mirrored_at < '2100-01-01Z')
+126: );
+127: 
+128: ALTER TABLE spine.memberships ENABLE ROW LEVEL SECURITY;
+129: ALTER TABLE spine.memberships FORCE ROW LEVEL SECURITY;
+130: CREATE POLICY tenant_isolation ON spine.memberships
+131:     USING (tenant_id = spine.current_tenant());
+132: 
+133: -- **NO GRANT.** Deliberate and load-bearing: there is no console
+134: -- projection of this table and no reader role, because §5.5 says the
+135: -- only lawful path is the criteria engine's typed joins. The absence is
+136: -- the mechanism, and `test_memberships` proves it over every role the
+137: -- cluster has rather than over a list.
+
+PATH packages/spine/statespec/model.py
+578:              and i < len(s.audiences)
+579:              and ((s.base is Base.ACTIVE and s.audiences[i] is Aud.UNSERVED
+580:                    and s.protect in {Protect.GUIDING, Protect.PROTECT_COMPLETE})
+581:                   or s.base is Base.REOPENED_FOR_CORRECTION))(i),
+582:             (lambda i: lambda s: replace(
+583:                 s, notices=s.notices + (NoticeObj(Notice.DRAFT, i),)))(i),
+584:         ))
+585:     for j in range(max_notices):
+586:         def _has(j: int, *states: Notice) -> Callable[[CardState], bool]:
+587:             # The notice sub-machine runs only where the card's machinery is
+588:             # lawfully live: active, or the reopened correction lifecycle —
+589:             # nothing approves or dispatches on a closed card (§5.9/§5.6; a
+590:             # dangling DRAFT on a terminal simply rests, disposable on reopen).
+591:             return lambda s: (
+592:                 s.base in {Base.ACTIVE, Base.REOPENED_FOR_CORRECTION}
+593:                 and j < len(s.notices) and s.notices[j].state in states)
+594: 
+595:         def _prog(j: int, *states: Notice) -> Callable[[CardState], bool]:
+596:             # PROGRESSION guard (door F-3): "guiding holds while any notice is
+597:             # live" — once protect is complete in ACTIVE, a resting draft may
+598:             # be disposed but never advanced toward dispatch; the correction
+599:             # lifecycle in reopened_for_correction advances freely.
+600:             base = _has(j, *states)
+601:             return lambda s: base(s) and not (
+602:                 s.base is Base.ACTIVE and s.protect is Protect.PROTECT_COMPLETE)
+603: 
+604:         add(Action(f"notice_submit_{j}", "§5.6: draft → pending_approval "
+605:                    "(blocked once protect completed — door F-3)",
+606:                    _prog(j, Notice.DRAFT),
+607:                    (lambda j: lambda s: _notice_set(s, j, Notice.PENDING_APPROVAL))(j)))
+608:         add(Action(f"notice_approve_{j}",
+609:                    "§5.6: pending_approval → approved (the three-lock invariant; "
+610:                    "blocked once protect completed — door F-3)",
+611:                    _prog(j, Notice.PENDING_APPROVAL),
+612:                    (lambda j: lambda s: _notice_set(s, j, Notice.APPROVED))(j)))
+613:         add(Action(f"notice_withdraw_{j}",
+614:                    "§5.9 (B-4): drafter abandons pre-approval — a DRAFT-side terminal; "
+615:                    "terminates the draft, NEVER the audience obligation",
+616:                    _has(j, Notice.DRAFT, Notice.PENDING_APPROVAL),
+617:                    (lambda j: lambda s: _notice_set(s, j, Notice.WITHDRAWN))(j)))
+618:         add(Action(f"notice_reject_{j}",
+619:                    "§5.9 (B-4): approver declines — a DRAFT-side terminal; same "
+620:                    "law, and since D-081 (founder, 2026-08-14: 'WIDEN REFUSE TO "
+621:                    "MATCH SIGN') the same STATES: draft ∪ pending_approval, the "
+622:                    "identical guard to its twin above. It left pending_approval "
+623:                    "alone until then — a state whose only non-test writer "
+624:                    "(reassess.py) has no caller — so on a real drafted notice a "
+625:                    "human could SIGN and not REFUSE, and the named-human seat "
+626:                    "had one exit. The machine drafts; refusing to sign a "
+627:                    "MACHINE's draft is precisely what 'the approver declines' "
+628:                    "means. Disposal-shaped (_has, like both siblings), never "
+629:                    "_prog: a resting draft may always be disposed of",
+630:                    _has(j, Notice.DRAFT, Notice.PENDING_APPROVAL),
+631:                    (lambda j: lambda s: _notice_set(s, j, Notice.REJECTED))(j)))
+632:         add(Action(f"notice_dispatch_{j}", "§5.6: approved → dispatching",
+633:                    _has(j, Notice.APPROVED),
+634:                    (lambda j: lambda s: _notice_set(s, j, Notice.DISPATCHING))(j)))
+635:         add(Action(f"notice_withdraw_approved_{j}",
+636:                    "founder ruling 2026-08-12 (safety fork #1): approved → "
+637:                    "withdrawn — the SECOND edge out of 'approved', beside "
+638:                    "dispatch. A NAMED HUMAN ends an approved-but-undispatched "
+639:                    "notice: a wrong approval is RECALLABLE before it flies, not "
+640:                    "answerable only by another confession. The sealed approval "
+641:                    "is SUPERSEDED (the runtime clears approval_id and the "
+642:                    "withdrawal event points back at it) and the approval event "
+643:                    "STANDS — append-only. NOT the draft-side withdraw (B-4): "
+644:                    "that abandons a pre-approval draft; this supersedes an "
+645:                    "approval. Disposal-shaped (_has, like its sibling), and by "
+646:                    "construction it never coexists with protect_complete (a live "
+647:                    "APPROVED notice already forbids it, inv_guiding_holds)",
+648:                    _has(j, Notice.APPROVED),
+649:                    (lambda j: lambda s: _notice_set(s, j, Notice.WITHDRAWN))(j)))
+650:         add(Action(f"notice_active_{j}", "§5.6: dispatching → notice_active",
+651:                    _has(j, Notice.DISPATCHING),
+652:                    (lambda j: lambda s: _notice_set(s, j, Notice.NOTICE_ACTIVE))(j)))
+653:         add(Action(f"notice_resolved_{j}",
+654:                    "§5.6: notice_active → notice_resolved — the honest lifecycle end; "
+655:                    "its audience is SERVED",
+656:                    _has(j, Notice.NOTICE_ACTIVE),
+657:                    (lambda j: lambda s: _serve(s, j, Notice.NOTICE_RESOLVED))(j)))
+658:         add(Action(f"notice_expired_{j}",
+659:                    "§5.6: notice_active → expired — the honest lifecycle end; SERVED",
+660:                    _has(j, Notice.NOTICE_ACTIVE),
+661:                    (lambda j: lambda s: _serve(s, j, Notice.EXPIRED))(j)))
+
+PATH packages/spine/worker.py
+1306: def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
+1307:     """The reopened cards whose correction has COMPLETED, each with the
+1308:     sealed corrections it returns from (U11i, door 4471 A4) — §5.9's row
+1309:     (ARCHITECTURE.md:1443): *"every correction-notice terminal +
+1310:     confession-ordering guard satisfied → the card re-terminalizes to the
+1311:     state it reopened from, sealed `card.reterminalized{from_correction}`"*.
+1312: 
+1313:     **THE STATESPEC'S GUARD CANNOT SAY WHEN; THE CHAIN AND THE REACH CAN.**
+1314:     `reterminalize` is already enabled the instant a card is reopened —
+1315:     every slot ended at the terminal and nothing is in flight — so a
+1316:     performer that asked only the model would return every reopened card on
+1317:     the next beat. ~~A card is listed here once a confession tied to a
+1318:     sealed correction has its honest end sealed AFTER the card's latest
+1319:     `card.reopened`.~~ **Door 4525 (B1, B2) refused that as half of canon's
+1320:     condition: it read neither the harmed person's reach nor a second
+1321:     correction sealed in the same stretch.** A card is listed here now only
+1322:     when `notify/correction.py::correction_holds` — the ONE read the card's
+1323:     own `GET /cards/{id}/holds` also shows — finds nothing holding it:
+1324:     ~~every harm correction sealed since the latest reopen~~ **every harm
+1325:     correction on the card, sealed or still staged, before the reopen or
+1326:     after it (door 4525 B3, A6),** confessed and ended, at least one
+1327:     confession ended since the latest reopen, and every harmed person of
+1328:     ~~every confession that ended since it~~ **every confession that ever
+1329:     ended on the card (B4)** reached, or their last inch resolved by a
+1330:     named human — and no correction the record cannot read (A11). A card held there is not at the
+1331:     gate and is not in this organ's `held`; its reason is on its own read.
+1332: 
+1333:     ponytail: read before the engine's lock. It is monotone while the card
+1334:     stays reopened only as long as ONE worker per campus ends reopened
+1335:     stretches (door 4522 A1; door 4525 A1 drove the two-process window: a
+1336:     second worker's return and a human's re-reopen inside this read's
+1337:     window). The statespec's guard is asked again under the lock; re-read
+1338:     this under the card lock (a caller transaction around `commit_action`)
+1339:     if a second worker process may ever run on a campus."""
+1340:     with conn.cursor() as cur:
+1341:         cur.execute("SELECT card_id::text FROM spine.cards "
+1342:                     "WHERE tenant_id = %s AND base = 'reopened_for_correction' "
+1343:                     "ORDER BY created_at, card_id", (tenant_id,))
+1344:         reopened = [c for (c,) in cur.fetchall()]
+1345:     out: dict[str, list[str]] = {}
+1346:     for card_id in reopened:
+1347:         corrections, holds = correction_holds(conn, tenant_id=tenant_id,
+1348:                                               card_id=card_id)
+1349:         if not holds:
+1350:             out[card_id] = corrections
+1351:     return out

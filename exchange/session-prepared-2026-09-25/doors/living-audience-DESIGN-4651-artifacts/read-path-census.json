@@ -1,0 +1,261 @@
+{
+  "method": "metadata-first allowlist followed by lexical Git-object search; not dynamic callgraph proof",
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "allowed_paths": [
+    "packages/spine/__init__.py",
+    "packages/spine/api/__init__.py",
+    "packages/spine/api/app.py",
+    "packages/spine/api/console_api.py",
+    "packages/spine/api/oidc.py",
+    "packages/spine/api/session.py",
+    "packages/spine/assign/__init__.py",
+    "packages/spine/assign/store.py",
+    "packages/spine/console/__init__.py",
+    "packages/spine/console/dispatch_read.py",
+    "packages/spine/console/disposition_read.py",
+    "packages/spine/console/escalation_read.py",
+    "packages/spine/console/holds.py",
+    "packages/spine/console/ledger.py",
+    "packages/spine/console/notice_read.py",
+    "packages/spine/console/posture.py",
+    "packages/spine/console/quarantine_read.py",
+    "packages/spine/console/queue.py",
+    "packages/spine/criteria/__init__.py",
+    "packages/spine/criteria/expand.py",
+    "packages/spine/criteria/people.py",
+    "packages/spine/escalation.py",
+    "packages/spine/intake/__init__.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/intake/intake.py",
+    "packages/spine/intake/tripwire.py",
+    "packages/spine/intake/worker.py",
+    "packages/spine/notify/__init__.py",
+    "packages/spine/notify/cascade.py",
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/confession.py",
+    "packages/spine/notify/correction.py",
+    "packages/spine/notify/dispatch.py",
+    "packages/spine/notify/draft.py",
+    "packages/spine/notify/email.py",
+    "packages/spine/notify/freeze.py",
+    "packages/spine/notify/lifecycle.py",
+    "packages/spine/notify/locking.py",
+    "packages/spine/notify/provider.py",
+    "packages/spine/notify/reassess.py",
+    "packages/spine/notify/restore_reach.py",
+    "packages/spine/notify/send.py",
+    "packages/spine/notify/sms.py",
+    "packages/spine/notify/templates.py",
+    "packages/spine/notify/token.py",
+    "packages/spine/operations/__init__.py",
+    "packages/spine/operations/alert_port.py",
+    "packages/spine/operations/beat_watch.py",
+    "packages/spine/paging.py",
+    "packages/spine/pii.py",
+    "packages/spine/proof/__init__.py",
+    "packages/spine/proof/export.py",
+    "packages/spine/proof/tsa.py",
+    "packages/spine/proof/verify.py",
+    "packages/spine/protect.py",
+    "packages/spine/reasons.py",
+    "packages/spine/route/__init__.py",
+    "packages/spine/route/apply.py",
+    "packages/spine/route/resolve.py",
+    "packages/spine/statespec/__init__.py",
+    "packages/spine/statespec/explore.py",
+    "packages/spine/statespec/model.py",
+    "packages/spine/statespec/table.py",
+    "packages/spine/store/__init__.py",
+    "packages/spine/store/anchor.py",
+    "packages/spine/store/envelope.py",
+    "packages/spine/store/fold.py",
+    "packages/spine/store/merkle.py",
+    "packages/spine/tenancy.py",
+    "packages/spine/triage/__init__.py",
+    "packages/spine/triage/order.py",
+    "packages/spine/triage/ratify.py",
+    "packages/spine/triage/release.py",
+    "packages/spine/understand/__init__.py",
+    "packages/spine/understand/client.py",
+    "packages/spine/understand/contracts.py",
+    "packages/spine/understand/health_store.py",
+    "packages/spine/understand/pipeline.py",
+    "packages/spine/understand/prompts.py",
+    "packages/spine/understand/provider.py",
+    "packages/spine/understand/replay.py",
+    "packages/spine/understand/router.py",
+    "packages/spine/understand/runs.py",
+    "packages/spine/understand/spend.py",
+    "packages/spine/understand/taxonomy.py",
+    "packages/spine/verification.py",
+    "packages/spine/walk.py",
+    "packages/spine/window.py",
+    "packages/spine/worker.py",
+    "packages/spine/workorder/__init__.py",
+    "packages/spine/workorder/contract.py",
+    "packages/spine/workorder/store.py",
+    "packages/spine/workorder/stub.py"
+  ],
+  "hits": [
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 973,
+      "text": "    (`compose.NEWEST_SNAPSHOT`, one home). \u00a75.8's freeze switch is BUILT since"
+    },
+    {
+      "path": "packages/spine/console/notice_read.py",
+      "line": 98,
+      "text": "from packages.spine.notify.compose import NEWEST_SNAPSHOT"
+    },
+    {
+      "path": "packages/spine/console/notice_read.py",
+      "line": 271,
+      "text": "    #: `NEWEST_SNAPSHOT` derivation so the shown number and the bound number"
+    },
+    {
+      "path": "packages/spine/console/notice_read.py",
+      "line": 401,
+      "text": "        # nothing else. Asked through `compose.NEWEST_SNAPSHOT` rather than a"
+    },
+    {
+      "path": "packages/spine/console/notice_read.py",
+      "line": 407,
+      "text": "            cur.execute(NEWEST_SNAPSHOT, (tenant_id, wanted, lineage))"
+    },
+    {
+      "path": "packages/spine/escalation.py",
+      "line": 39,
+      "text": "lane: its writer `reassess_notice` has no production caller today, but"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "line": 110,
+      "text": "NEWEST_SNAPSHOT = ("
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "line": 111,
+      "text": "    \"SELECT snapshot_id, recipient_count FROM spine.impact_snapshots \""
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "line": 172,
+      "text": "            \"FROM spine.impact_snapshots WHERE tenant_id = %s AND \""
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "line": 519,
+      "text": "        cur.execute(\"SELECT 1 FROM spine.impact_snapshots WHERE \""
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "line": 734,
+      "text": "        # THE STATEMENT MOVED TO `NEWEST_SNAPSHOT` (module top) AND NOTHING"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "line": 739,
+      "text": "        cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))"
+    },
+    {
+      "path": "packages/spine/notify/confession.py",
+      "line": 139,
+      "text": "            \"JOIN spine.impact_snapshots s \""
+    },
+    {
+      "path": "packages/spine/notify/confession.py",
+      "line": 411,
+      "text": "        `reassess_notice` now REFUSES a harm_correction notice by name,"
+    },
+    {
+      "path": "packages/spine/notify/confession.py",
+      "line": 1541,
+      "text": "        cur.execute(\"SELECT inclusion_traces FROM spine.impact_snapshots \""
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 266,
+      "text": "            \"LEFT JOIN spine.impact_snapshots s \""
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 432,
+      "text": "            cur.execute(\"SELECT recipient_count FROM spine.impact_snapshots \""
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 608,
+      "text": "            cur.execute(\"SELECT recipient_count FROM spine.impact_snapshots \""
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 874,
+      "text": "            \"  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s \""
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 988,
+      "text": "            # One thing does: the CAS in `reassess.py::reassess_notice`"
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 1000,
+      "text": "            # path is now refused at the top of `reassess_notice`: a"
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 1005,
+      "text": "            \"       FROM spine.impact_snapshots s2 \""
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "line": 216,
+      "text": "    (the first look) and `reassess.py::reassess_notice` (Q-19's second"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "line": 3,
+      "text": "`reassess_notice` is the lawful second look at a card whose notice a named"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "line": 76,
+      "text": "def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "line": 131,
+      "text": "            \"JOIN spine.impact_snapshots s \""
+    },
+    {
+      "path": "packages/spine/notify/restore_reach.py",
+      "line": 627,
+      "text": "        \"JOIN spine.impact_snapshots s \""
+    },
+    {
+      "path": "packages/spine/notify/send.py",
+      "line": 561,
+      "text": "            \"JOIN spine.impact_snapshots s \""
+    },
+    {
+      "path": "packages/spine/notify/send.py",
+      "line": 937,
+      "text": "        cur.execute(\"SELECT inclusion_traces FROM spine.impact_snapshots \""
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "line": 445,
+      "text": "            \"threshold_versions::text FROM spine.impact_snapshots WHERE \""
+    },
+    {
+      "path": "packages/spine/protect.py",
+      "line": 218,
+      "text": "                # `notify/reassess.py::reassess_notice`'s"
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "line": 708,
+      "text": "    \"notice.dispatched\", \"notice.updated\", \"notice.corrected\", \"notice.expired\","
+    }
+  ]
+}
