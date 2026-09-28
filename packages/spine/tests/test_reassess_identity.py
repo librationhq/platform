@@ -287,9 +287,19 @@ class ReassessIdentity(unittest.TestCase):
                              {"member-d"}, "invalidated")
 
     def test_another_cards_approval_is_not_this_notices_baseline(self):
-        case, other = self._make(), self._make()
-        self.conn.execute("UPDATE spine.notices SET approval_id=%s WHERE "
-                          "tenant_id=%s AND notice_id=%s",
+        import psycopg
+        signed, other = self._make(), self._make()
+        # The immutable-content guard forbids replacing an existing signature.
+        # Keep that measured protection; never disable it to forge the fixture.
+        with self.assertRaises(psycopg.errors.RaiseException):
+            self.conn.execute("UPDATE spine.notices SET approval_id=%s WHERE "
+                              "tenant_id=%s AND notice_id=%s",
+                              (other["approval"], T1, signed["notice"]))
+        # Malformed association at the mutable draft boundary, using an actual
+        # other-card approval. This SQL fixture is not a normal approval act.
+        case = self._make(approve=False)
+        self.conn.execute("UPDATE spine.notices SET state='approved', approval_id=%s "
+                          "WHERE tenant_id=%s AND notice_id=%s",
                           (other["approval"], T1, case["notice"]))
         before = self.conn.execute("SELECT count(*) FROM spine.impact_snapshots "
                                   "WHERE tenant_id=%s AND card_id=%s", (T1, case["card"])).fetchone()[0]
