@@ -399,99 +399,108 @@ class FakeProvider:
                 pass
 
 
+def prepare_living_campus(cls):
+    """Seed clients and fictional campus after the owning class starts its DB.
+
+    Database lifetime belongs to each TestCase, so its real start_db call
+    stays explicit to the suite integrity check. This helper starts no DB.
+    """
+    # The TestClient's process IS this process, so the routes read the
+    # same database the worker beats against. A FIXED signing secret
+    # makes sign-in deterministic (`test_console_approve.py`'s protocol).
+    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+    os.environ["SPINE_TENANT_ID"] = T1
+    os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+    from fastapi.testclient import TestClient
+
+    from packages.spine.api.app import app
+    cls.client = TestClient(app)
+    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    with cls.conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        cur.execute("SELECT release_id FROM spine.ontology_types "
+                    "WHERE kind='edge' LIMIT 1")
+        cls.ontology = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+            "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
+            "'2026-08-13','the living-loop campus')", (RELEASE,))
+        cur.execute(
+            "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+            "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+            (T1, RELEASE, cls.ontology,
+             '{"source":"synthetic fixture","ingestion_run":"arc-delta"}'))
+        for node, kind, label in ((HALL, "space", "Loop Hall"),
+                                  (ANNEX, "space", "Loop Annex"),
+                                  (DESK, "duty_seat", "Loop Facilities")):
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}')",
+                (T1, RELEASE, cls.ontology, node, kind, label))
+        cur.execute(
+            "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+            "ontology_release, edge_type, src_node, dst_node, "
+            "epistemic_class, provenance, attrs) VALUES "
+            "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+            "'{\"source_document\":\"plan.pdf\"}',"
+            "'{\"issue_class\":\"utility.electric_power\"}')",
+            (T1, RELEASE, cls.ontology, HALL, DESK))
+        for ref in (WREN, OKAFOR, NADIA, TAM):
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                "'sis.housing',%s,%s)",
+                (T1, ref, HALL, NOW - timedelta(days=30),
+                 NOW - timedelta(hours=1), NOW))
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, "
+                "member_ref, channel, endpoint, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                "%s,%s)",
+                (T1, ref, EP[ref], NOW - timedelta(hours=1), NOW))
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, "
+                "member_ref, channel, endpoint, source, as_of, "
+                "mirrored_at, opted_out) VALUES (%s,%s,'email',%s,"
+                "'sis.contacts',%s,%s,%s)",
+                (T1, ref, MAIL[ref], NOW - timedelta(hours=1), NOW,
+                 ref == NADIA))
+        # **THE CAMPUS'S OWN CLOCK (Q-31), and it is a FIXTURE fact
+        # like the roster.** `run_send` REFUSES to evaluate the
+        # ratified quiet-hours window without it — *"refusing to send
+        # a holdable notice on a guessed clock"* — which is the
+        # system being right: activation configures this, not a
+        # default. Measured live while writing the held leg below,
+        # which could not hold a row until the campus had a clock.
+        cur.execute("UPDATE spine.tenants SET timezone = %s "
+                    "WHERE tenant_id = %s",
+                    ("America/Los_Angeles", T1))
+        # §5.5 step 4 — the resident who DECLARED that this building
+        # blocks them. The most-at-risk mark is the person's own
+        # statement about their own life, never our assignment.
+        cur.execute(
+            "INSERT INTO spine.declared_dependencies (tenant_id, "
+            "member_ref, target_ref, target_kind, relation, placed_at) "
+            "VALUES (%s,%s,%s,'space','depends on it',%s)",
+            (T1, WREN, HALL, NOW - timedelta(days=5)))
+    # ⓪ …and the resident who texted STOP, long before any of this —
+    # HER OWN ACT, through the route she would really use.
+    stopped = cls.client.post("/webhooks/sms/inbound",
+                              json={"from_number": EP[NADIA],
+                                    "body": "STOP"})
+    assert stopped.status_code == 200, stopped.text
+    assert stopped.json()["disposition"] == "consent", stopped.text
+
+
 class LivingLoop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        # The TestClient's process IS this process, so the routes read the
-        # same database the worker beats against. A FIXED signing secret
-        # makes sign-in deterministic (`test_console_approve.py`'s protocol).
-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
-        os.environ["SPINE_TENANT_ID"] = T1
-        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
-        from fastapi.testclient import TestClient
-
-        from packages.spine.api.app import app
-        cls.client = TestClient(app)
-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
-        with cls.conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-            cur.execute("SELECT release_id FROM spine.ontology_types "
-                        "WHERE kind='edge' LIMIT 1")
-            cls.ontology = cur.fetchone()[0]
-            cur.execute(
-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
-                "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
-                "'2026-08-13','the living-loop campus')", (RELEASE,))
-            cur.execute(
-                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
-                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
-                (T1, RELEASE, cls.ontology,
-                 '{"source":"synthetic fixture","ingestion_run":"arc-delta"}'))
-            for node, kind, label in ((HALL, "space", "Loop Hall"),
-                                      (ANNEX, "space", "Loop Annex"),
-                                      (DESK, "duty_seat", "Loop Facilities")):
-                cur.execute(
-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
-                    "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
-                    "'{\"source_document\":\"plan.pdf\"}')",
-                    (T1, RELEASE, cls.ontology, node, kind, label))
-            cur.execute(
-                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
-                "ontology_release, edge_type, src_node, dst_node, "
-                "epistemic_class, provenance, attrs) VALUES "
-                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
-                "'{\"source_document\":\"plan.pdf\"}',"
-                "'{\"issue_class\":\"utility.electric_power\"}')",
-                (T1, RELEASE, cls.ontology, HALL, DESK))
-            for ref in (WREN, OKAFOR, NADIA, TAM):
-                cur.execute(
-                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
-                    "entity_ref, relation, valid_from, source, as_of, "
-                    "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
-                    "'sis.housing',%s,%s)",
-                    (T1, ref, HALL, NOW - timedelta(days=30),
-                     NOW - timedelta(hours=1), NOW))
-                cur.execute(
-                    "INSERT INTO spine.member_contacts (tenant_id, "
-                    "member_ref, channel, endpoint, source, as_of, "
-                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
-                    "%s,%s)",
-                    (T1, ref, EP[ref], NOW - timedelta(hours=1), NOW))
-                cur.execute(
-                    "INSERT INTO spine.member_contacts (tenant_id, "
-                    "member_ref, channel, endpoint, source, as_of, "
-                    "mirrored_at, opted_out) VALUES (%s,%s,'email',%s,"
-                    "'sis.contacts',%s,%s,%s)",
-                    (T1, ref, MAIL[ref], NOW - timedelta(hours=1), NOW,
-                     ref == NADIA))
-            # **THE CAMPUS'S OWN CLOCK (Q-31), and it is a FIXTURE fact
-            # like the roster.** `run_send` REFUSES to evaluate the
-            # ratified quiet-hours window without it — *"refusing to send
-            # a holdable notice on a guessed clock"* — which is the
-            # system being right: activation configures this, not a
-            # default. Measured live while writing the held leg below,
-            # which could not hold a row until the campus had a clock.
-            cur.execute("UPDATE spine.tenants SET timezone = %s "
-                        "WHERE tenant_id = %s",
-                        ("America/Los_Angeles", T1))
-            # §5.5 step 4 — the resident who DECLARED that this building
-            # blocks them. The most-at-risk mark is the person's own
-            # statement about their own life, never our assignment.
-            cur.execute(
-                "INSERT INTO spine.declared_dependencies (tenant_id, "
-                "member_ref, target_ref, target_kind, relation, placed_at) "
-                "VALUES (%s,%s,%s,'space','depends on it',%s)",
-                (T1, WREN, HALL, NOW - timedelta(days=5)))
-        # ⓪ …and the resident who texted STOP, long before any of this —
-        # HER OWN ACT, through the route she would really use.
-        stopped = cls.client.post("/webhooks/sms/inbound",
-                                  json={"from_number": EP[NADIA],
-                                        "body": "STOP"})
-        assert stopped.status_code == 200, stopped.text
-        assert stopped.json()["disposition"] == "consent", stopped.text
+        prepare_living_campus(cls)
 
     @classmethod
     def tearDownClass(cls):
