@@ -106,6 +106,19 @@ def _need(condition, reason):
         raise Refused(reason)
 
 
+def _same_json(actual, expected):
+    """Exact JSON value and types; Python treats False == 0 == 0.0."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(
+            _same_json(actual[key], value) for key, value in expected.items())
+    if isinstance(expected, list):
+        return len(actual) == len(expected) and all(
+            _same_json(a, e) for a, e in zip(actual, expected))
+    return actual == expected
+
+
 def _file(root, path):
     _need(isinstance(path, str) and path and '\\' not in path, 'invalid payload path')
     rel = PurePosixPath(path)
@@ -130,20 +143,20 @@ def _stages(report):
     chain = digest(report['source'])
     for i, (record, plan) in enumerate(zip(records, plans)):
         r = _data(record)
-        _need(r == {'index': i, 'id': plan['id'], 'run_id': report['run_id'],
+        _need(_same_json(r, {'index': i, 'id': plan['id'], 'run_id': report['run_id'],
                     'source': digest(report['source']), 'input': chain,
-                    'plan': plan, 'exit': 0, 'kind': 'simulated'} and type(r['exit']) is int,
+                    'plan': plan, 'exit': 0, 'kind': 'simulated'}) and type(r['exit']) is int,
               'failed, unknown, reordered, changed or foreign stage')
         chain = record['sha256']
 
 
 def _claims(report, snapshot):
-    _need(_data(report['ledger']) == snapshot, 'source ledger/residues changed')
+    _need(_same_json(_data(report['ledger']), snapshot), 'source ledger/residues changed')
     claims = _data(report['claims'])
     _need(len(claims) == len(snapshot['rows']), 'missing/extra claim')
     stories = _story_selectors()
     for claim, row in zip(claims, snapshot['rows']):
-        _need(set(claim) == {'row', 'witnesses', 'reproduced'} and claim['row'] == row
+        _need(set(claim) == {'row', 'witnesses', 'reproduced'} and _same_json(claim['row'], row)
               and claim['reproduced'] is False, 'claim identity/state/promotion')
         wits = claim['witnesses']
         _need([w['selector'] for w in wits] == row['selectors'], 'witness loss or duplication')
@@ -181,6 +194,9 @@ def _resources(report):
 
 
 def _copies(report, root):
+    # The supplied anchor and its descendants, not all machine ancestors.
+    _need(not root.is_symlink(), 'symlink payload anchor')
+    unverified = []
     c = report['copy']; frozen = _data(c['payload']); receipt = _data(c['receipt'])
     _need(set(c) == {'payload', 'receipt', 'derivatives', 'original_stage1_revalidation_from_this_copy'},
           'copy shape')
@@ -203,7 +219,7 @@ def _copies(report, root):
     _need([d['path'] for d in derived] == paths, 'missing/duplicate derivative accounting')
     for original, d in zip(files, derived):
         _need(set(d) == {'path', 'original', 'bytes', 'sha256', 'transform', 'omission_reason'}
-              and d['original'] == original, 'original/derivative identity changed')
+              and _same_json(d['original'], original), 'original/derivative identity changed')
         if d['sha256'] is None:
             _need(d['bytes'] is None and isinstance(d['omission_reason'], str) and
                   bool(d['omission_reason']) and d['transform'] == 'omitted', 'undeclared omission')
@@ -218,8 +234,11 @@ def _copies(report, root):
                 if d['transform'] == 'identity':
                     _need(d['sha256'] == original['sha256'] and d['bytes'] == original['bytes'],
                           'derivative relabelled original')
+                else:
+                    unverified.append({'path': d['path'], 'transform': d['transform']})
     _need(c['original_stage1_revalidation_from_this_copy'] is False,
           'derivative cannot carry original Stage1 validation')
+    return unverified
 
 
 def verify_report(report, *, expected_source, ledger_text, payload_root):
@@ -233,7 +252,9 @@ def verify_report(report, *, expected_source, ledger_text, payload_root):
               'observed_resource_absence': False, 'normal_run_closure': False,
               'ceremony_complete': False, 'readiness_claimed': False,
               'production_refusals': ['unsupported resource backend'], 'refusals': [],
-              'stage_exits': [], 'source_counts': {}}
+              'stage_exits': [], 'source_counts': {},
+              'operational_redactions_verified': False,
+              'unverified_operational_transforms': []}
     def check(name, fn):
         try:
             fn(); return True
@@ -249,7 +270,8 @@ def verify_report(report, *, expected_source, ledger_text, payload_root):
               report['source'] == expected_source and report['finalized'] is True and
               report['ceremony_complete'] is False and report['readiness_claimed'] is False,
               'source, mode, finalization or summary claim differs')
-        _need(report['stage1'] == {'ceremony_complete': False, 'resource_cleanup': 'unmeasured'},
+        _need(_same_json(report['stage1'],
+                         {'ceremony_complete': False, 'resource_cleanup': 'unmeasured'}),
               'Stage1 scope promotion')
     check('identity', identity)
     def stages():
@@ -265,7 +287,9 @@ def verify_report(report, *, expected_source, ledger_text, payload_root):
                                    'story': len(story), 'nonstory': len(selectors - story)}
     result['claims_accounted_for'] = check('claims', claims)
     check('resources', lambda: _resources(report))
-    check('copy', lambda: _copies(report, Path(payload_root)))
+    def copies():
+        result['unverified_operational_transforms'] = _copies(report, Path(payload_root))
+    check('copy', copies)
     result['model_valid'] = not result['refusals']
     return result
 
