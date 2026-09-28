@@ -131,13 +131,17 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
                     db_time=row[2].isoformat())
 
     def test_real_stopped_worker_receipt_recovery_restart_second_episode(self):
+        # Explicit margin: the first finite run ends after recovery but before
+        # a second stale interval; the new episode must arise after restart.
+        self.config['policy']['stale_seconds'] = 3.5
+        self.save_config()
         # This exact public-entry assertion is the initial committed red.
         self.observer('init')
         receiver = self.receiver(seconds=20, refuse=1)
         self.run_child('packages.spine.worker', '--once')
         first = self.sample()
         self.assertIsNotNone(first['mark'])
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 7)
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 6)
         opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted')
         self.assertEqual(opened['episodes'][0]['opening_mark'], first['mark'])
         self.assertGreaterEqual(len(opened['attempts']), 2)
@@ -152,7 +156,9 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         watcher.wait(timeout=12)
         self.assertEqual(watcher.returncode, 0)
         before = self.exported()
-        self.observer('run', '--samples', 12, '--run-budget', 3)
+        self.assertEqual(len(before['episodes']), 1)
+        self.assertEqual(before['episodes'][0]['state'], 'completion_resumed')
+        self.observer('run', '--samples', 22, '--run-budget', 4)
         final = self.exported()
         self.assertGreaterEqual(len(final['episodes']), 2)
         self.assertNotEqual(final['episodes'][0]['episode_id'], final['episodes'][1]['episode_id'])
@@ -212,6 +218,19 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         expected = self.exported()
         self.assertEqual(expected['episodes'][0]['reason'], 'no_first_completion_observed')
         self.assertEqual(expected['runs'][0]['config']['expected_since'], expected['runs'][-1]['config']['expected_since'])
+        self.observer('run', '--samples', 12)
+        capped = self.exported()
+        self.assertEqual(capped['messages'][0]['attempt_count'], self.config['policy']['max_attempts'])
+        self.assertEqual(capped['messages'][0]['status'], 'exhausted')
+        self.observer('run', '--once')
+        self.assertEqual(self.exported()['messages'][0]['attempt_count'], capped['messages'][0]['attempt_count'])
+        self.config['configured_generation'] = 'fictional-generation-2'
+        self.save_config()
+        self.observer('run', '--samples', 2)
+        changed = self.exported()
+        self.assertEqual(changed['episodes'][0]['episode_id'], expected['episodes'][0]['episode_id'])
+        self.assertEqual(changed['episodes'][0]['recovery_status'], 'suspended_configuration_changed')
+        self.assertTrue(any(e['kind'] == 'config_change' for e in changed['events']))
         # A separate initialized observer identity for a nonexistent visible tenant.
         state = self.directory / 'missing'
         state.mkdir()
@@ -448,6 +467,26 @@ class BeatWatchJournal(ProcessFixture, unittest.TestCase):
         self.close_children()
         self.assertEqual(receiver.returncode, 0)
         self.save_evidence('unknown-order-exhaustion', observer=exhausted, receiver=received)
+
+    def test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline(self):
+        from packages.spine.operations import beat_watch as bw
+        self.observer('init')
+        config = bw.load_config(self.config_path)
+        journal = bw.Journal(config)
+        self.addCleanup(journal.close)
+        mark = '2026-01-01T00:00:00+00:00'
+        first = dict(outcome='read', observed_tenant_id=FICTIONAL_TENANT,
+                     mark=mark, db_time=mark, mono_start=0, mono_end=.01)
+        timing = bw.record_observation(journal, config, 'fixture', first, {})
+        null = {**first, 'mark': None, 'db_time': '2026-01-01T00:00:01+00:00',
+                'mono_start': 1, 'mono_end': 1.01}
+        timing = bw.record_observation(journal, config, 'fixture', null, timing)
+        unavailable = {**null, 'outcome': 'source_unreadable', 'observed_tenant_id': None,
+                       'db_time': None, 'mono_start': 2, 'mono_end': 2.01}
+        bw.record_observation(journal, config, 'fixture', unavailable, timing)
+        view = self.exported()
+        self.assertEqual(view['episodes'][0]['opening_mark'], mark)
+        self.assertIsNone(view['last_good_sample']['mark'])
 
     def test_receipt_identity_validation_and_invalid_success_remain_unknown(self):
         from packages.spine.operations.alert_port import BOUNDARY, payload_digest, validate_receipt
