@@ -2314,7 +2314,19 @@ class GovernedHandoffCutBRemaining(unittest.TestCase):
         baseline=counts()
         response=self.client.get('/api/console/cards/'+other_card+'/emergency-handoff')
         self.assertEqual(response.status_code,200,response.text)
-        self.assertEqual(response.json()['eligibility'],'source_incompatible')
+        self.assertEqual(response.json()['overlay'],'engaged')
+        self.assertEqual(response.json()['eligibility'],'no_compatible_predecessor')
+        self.assertEqual(counts(),baseline)
+        # Engaged public reads intentionally stop before source classification.
+        # Exercise the deliberately wrong relationship at both actual lower-level
+        # readers without rendering, deleting history or weakening that gate.
+        from packages.spine.triage.handoff import _source_read
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            self._app()
+            self.assertEqual(_source_read(cur, db_util.TENANT, other_card), ('source_incompatible', None))
+            classified = cur.execute('SELECT spine.eh_predecessor(%s,%s)', (db_util.TENANT, other_card)).fetchone()[0]
+            self.assertEqual(classified['status'], 'source_incompatible')
+            self.assertIsNone(classified['predecessor'])
         self.assertEqual(counts(),baseline)
         self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s',(db_util.TENANT,)).fetchone()[0],0)
 
