@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**97 modules · 476 public symbols**
+**97 modules · 475 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -557,7 +557,6 @@ Independent, explicitly configured observation of recorded beat completion.
 THE PAGE LANE — the law runs and records; no page reaches anyone yet.
 
 - `def acknowledge_page` — `page.acknowledged` — the on-call human answers, by name.
-- `def page_emergency_handoffs` — THE EMERGENCY HANDOFF PAGES — the performer's pass 5 (PR-117 Cut C;
 - `def sweep_pages` — One pass of the page lane. Returns counts:
 
 ### `packages/spine/pii.py`
@@ -1390,7 +1389,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 | # | Organ | Runs | Seam | The seam, as `beat` names it |
 |---|---|---|---|---|
-| 1 | `emergency_handoff` | `sweep` | — | — |
+| 1 | `emergency_handoff` | `_handoff` | — | — |
 | 2 | `understanding` | `_understand` | `understanding` | understanding (call · prompts · model · release · breaker) |
 | 3 | `lifecycle` | `_expire` | — | — |
 | 4 | `dispatch` | `_dispatch` | `sms_adapter` | adapter (the SMS seam — no provider exists at T0) |
