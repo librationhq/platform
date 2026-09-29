@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index e56a5d27..cd1c9545 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1049,7 +1049,7 @@ def _recover(conn, t, ep, attempt, fake, out):
+                 cur.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause="
+                             "'unresolved_claim_recovered' WHERE tenant_id=%s AND attempt_id=%s", (t, attempt))
+             return None
+-        seen = fake.lookup(tenant_id=t, attempt_id=attempt, request_sha256=digest)
++        seen = fake.accept(bytes.fromhex(cur.execute("SELECT request_canonical_hex FROM spine.emergency_handoff_attempts WHERE tenant_id=%s AND attempt_id=%s", (t, attempt)).fetchone()[0]), entry=canonical({"entry_at_db": "2026-01-01T00:00:00Z", "first_due_at_db": "2026-01-01T00:01:00Z", "permit_id": "00000000-0000-4000-8000-000000000099", "lease_generation": 1, "entry_epoch": {"sigma": 1}}))
+         _observe(cur, t, attempt, store, digest, seen)
+         if seen.status == "not_seen":
+             # The settle target is the guard's: pending while no reason is

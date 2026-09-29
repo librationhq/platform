@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG (packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG) ... J1W_BEAT 1 {'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [] | episodes: [] | sealed: 0 | quarantined: 0
+J1W_BEAT 2 {'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [] | episodes: [] | sealed: 0 | quarantined: 0
+J1W_BEAT 3 {'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [] | episodes: [] | sealed: 0 | quarantined: 0
+J1W_BEAT 4 {'discovered': 1, 'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [('discovered', None, 'waiting_proof', None)] | episodes: [('waiting_proof', None, 'not_due', 'callback_stage')] | sealed: 1 | quarantined: 0
+J1W_BEAT 5 {'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [('discovered', None, 'waiting_proof', None), ('human_confirmed', 'waiting_proof', 'human_confirmed', None)] | episodes: [('human_confirmed', None, 'not_due', 'callback_stage')] | sealed: 2 | quarantined: 0
+J1W_BEAT 6 {'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [('discovered', None, 'waiting_proof', None), ('human_confirmed', 'waiting_proof', 'human_confirmed', None)] | episodes: [('human_confirmed', None, 'not_due', 'callback_stage')] | sealed: 2 | quarantined: 0
+J1W_BEAT 7 {'held': {'drift': 0, 'cap': 0}, 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}} | err: None | progress: [('discovered', None, 'waiting_proof', None), ('human_confirmed', 'waiting_proof', 'human_confirmed', None)] | episodes: [('human_confirmed', None, 'not_due', 'callback_stage')] | sealed: 2 | quarantined: 0
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 20.303s
+
+OK

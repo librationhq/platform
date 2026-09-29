@@ -1,0 +1,4 @@
+drive rc=1 wall=118s
+j1w rc=0 wall=22s
+scratch tree clean after: exit=0
+DONE

@@ -1,0 +1,26 @@
+test_governed_handoff rc=0 wall=630s | Ran 91 tests in 628.985s | OK
+test_governed_handoff_races rc=0 wall=237s | Ran 32 tests in 236.601s | OK
+test_living_loop rc=0 wall=35s | Ran 20 tests in 33.917s | OK
+test_journey_1_member_reports rc=0 wall=20s | Ran 1 test in 19.610s | OK
+test_archmap rc=0 wall=5s | Ran 13 tests in 4.959s | OK
+test_confession rc=0 wall=23s | Ran 53 tests in 22.220s | OK
+test_journey_2_operator_accepts rc=0 wall=20s | Ran 1 test in 19.146s | OK
+test_journey_3_recipient_guided rc=0 wall=28s | Ran 1 test in 27.940s | OK
+test_journey_4_maintainer_recovers rc=0 wall=26s | Ran 1 test in 25.567s | OK
+test_journey_5_verifier_establishes rc=0 wall=19s | Ran 1 test in 18.686s | OK
+test_paging rc=0 wall=17s | Ran 12 tests in 15.834s | OK
+test_process_export rc=0 wall=18s | Ran 1 test in 18.293s | OK
+test_terminal_organ rc=0 wall=24s | Ran 28 tests in 22.944s | OK
+test_triage_exits rc=0 wall=16s | Ran 36 tests in 16.151s | OK
+test_walked_reach rc=0 wall=19s | Ran 7 tests in 18.279s | OK
+test_worker_seams rc=0 wall=105s | Ran 19 tests in 104.495s | OK
+test_migrations rc=0 wall=1s | Ran 10 tests in 0.406s | OK
+test_tenancy_guard rc=0 wall=16s | Ran 11 tests in 16.579s | OK
+test_suite_integrity rc=0 wall=35s | Ran 6 tests in 34.015s | OK
+test_access_matrix rc=0 wall=16s | Ran 6 tests in 15.780s | OK
+test_assignment_words rc=0 wall=15s | Ran 5 tests in 15.695s | OK
+test_console_lexicon rc=0 wall=1s | Ran 17 tests in 0.375s | OK
+test_console_design rc=0 wall=0s | Ran 20 tests in 0.140s | OK
+test_human_act_actor rc=0 wall=17s | Ran 10 tests in 16.511s | OK
+test_notice_templates rc=0 wall=96s | Ran 47 tests in 95.416s | OK
+DONE

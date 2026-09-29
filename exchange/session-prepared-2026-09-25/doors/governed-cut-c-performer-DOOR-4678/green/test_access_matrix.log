@@ -1,0 +1,17 @@
+test_NO_application_role_may_WRITE_anywhere (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_NO_application_role_may_WRITE_anywhere)
+Every application role in this system is a READER. A writer ... ok
+test_every_GRANTED_cell_is_PINNED_with_a_reason (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_every_GRANTED_cell_is_PINNED_with_a_reason)
+The granted set, exactly. A new grant cannot appear silently, ... ok
+test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through)
+The matrix's own witness that the gate is structural. ... ok
+test_the_RUNTIME_role_holds_exactly_its_RULE (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_RUNTIME_role_holds_exactly_its_RULE)
+**THE FIFTH ROLE, RULED BY RULE — generated, both directions.** ... ok
+test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one)
+**THIS IS THE CLAUSE THAT EARNS "CANNOT STALE".** ... ok
+test_the_matrix_is_NOT_VACUOUS (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_matrix_is_NOT_VACUOUS)
+A matrix computed over an empty registry passes every other ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 15.780s
+
+OK

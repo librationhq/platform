@@ -1,0 +1,53 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept)
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker. ... 
+  test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept) (campus='908ec6a6-212f-47ea-a136-a6f8a0e9aa28')
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker. ... FAIL
+  test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept) (campus='58885c1a-ac96-45bd-8cbf-0cd15853702e')
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker. ... FAIL
+  test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept) (campus='efd9241b-8da2-4222-90a3-62cdc1a9e5a9')
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker. ... FAIL
+
+======================================================================
+FAIL: test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept) (campus='908ec6a6-212f-47ea-a136-a6f8a0e9aa28')
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff_races.py", line 597, in test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept
+    self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'accepted': 1, 'replay': 1} != {'accepted': 1}
+- {'accepted': 1, 'replay': 1}
++ {'accepted': 1}
+
+======================================================================
+FAIL: test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept) (campus='58885c1a-ac96-45bd-8cbf-0cd15853702e')
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff_races.py", line 597, in test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept
+    self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'accepted': 1, 'replay': 1} != {'accepted': 1}
+- {'accepted': 1, 'replay': 1}
++ {'accepted': 1}
+
+======================================================================
+FAIL: test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept) (campus='efd9241b-8da2-4222-90a3-62cdc1a9e5a9')
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff_races.py", line 597, in test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept
+    self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'accepted': 1, 'replay': 1} != {'accepted': 1}
+- {'accepted': 1, 'replay': 1}
++ {'accepted': 1}
+
+----------------------------------------------------------------------
+Ran 1 test in 29.563s
+
+FAILED (failures=3)

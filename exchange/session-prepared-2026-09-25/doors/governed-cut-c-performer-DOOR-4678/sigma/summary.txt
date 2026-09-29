@@ -1,0 +1,26 @@
+applied w16a
+w16a witness rc=1 wall=30s | Ran 1 test in 30.057s | FAILED (failures=4)
+w16a j1 rc=0 wall=21s | Ran 1 test in 20.081s | OK
+w16a loop rc=0 wall=35s | Ran 20 tests in 34.170s | OK
+w16a restored: diff --quiet exit=0
+applied w11
+w11 witness rc=1 wall=18s | Ran 1 test in 17.194s | FAILED (failures=1)
+w11 j1 rc=0 wall=21s | Ran 1 test in 20.925s | OK
+w11 loop rc=0 wall=36s | Ran 20 tests in 34.552s | OK
+w11 restored: diff --quiet exit=0
+applied w29
+w29 witness rc=1 wall=79s | Ran 1 test in 79.113s | FAILED (failures=1)
+w29 j1 rc=0 wall=22s | Ran 1 test in 20.308s | OK
+w29 loop rc=0 wall=34s | Ran 20 tests in 33.987s | OK
+w29 restored: diff --quiet exit=0
+applied w8
+w8 witness rc=1 wall=30s | Ran 1 test in 29.563s | FAILED (failures=3)
+w8 j1 rc=0 wall=21s | Ran 1 test in 20.116s | OK
+w8 loop rc=0 wall=35s | Ran 20 tests in 34.358s | OK
+w8 restored: diff --quiet exit=0
+applied w13
+w13 witness rc=1 wall=18s | Ran 1 test in 17.047s | FAILED (failures=2)
+w13 j1 rc=0 wall=21s | Ran 1 test in 20.049s | OK
+w13 loop rc=0 wall=35s | Ran 20 tests in 34.265s | OK
+w13 restored: diff --quiet exit=0
+DONE

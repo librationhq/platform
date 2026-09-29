@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index e56a5d27..a9317386 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1057,7 +1057,7 @@ def _recover(conn, t, ep, attempt, fake, out):
+             reason = cur.execute("SELECT spine.eh_invalid_reason(h) FROM spine.emergency_handoffs h"
+                                  " WHERE h.tenant_id=%s AND h.episode_id=%s", (t, ep)).fetchone()[0]
+             cur.execute("UPDATE spine.emergency_handoff_outbox SET state=%s WHERE tenant_id=%s AND attempt_id=%s",
+-                        ("pending" if reason is None else "cancelled", t, attempt))
++                        ("pending", t, attempt))
+         elif seen.status in ("accepted", "refused") and pending:
+             # S5a: the known outcome and the close of its recovery, one commit.
+             cur.execute("UPDATE spine.emergency_handoffs SET recovery_pending=false"

@@ -1,0 +1,215 @@
+*Landed copy: 16 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt) ... CUT_B_BEFORE_TARGET_ASSERTION {"authority_ready": true, "predecessor_seq": 3, "worker_result": {"errors": {}, "understanding": {"unconfigured": "understanding (call \u00b7 prompts \u00b7 model \u00b7 release \u00b7 breaker)"}, "lifecycle": {"expired": 0}, "dispatch": {"armed": 0, "dispatched": [], "refused": [], "released": []}, "last_inch": {"opened": 0, "standing": 0, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "terminal": {"unconfigured": "sign + trusted_ca_pem (the anchor, and the authority the export is verified against)"}, "ratified": {"unconfigured": "calendar_window (which seat answers now)"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"unconfigured": "calendar_window (the page fires after hours)"}}, "receipt_count": 0, "accepted_calls": 0}
+FAIL
+test_C_W24_a_clean_refusal_keeps_the_cadence (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W24_a_clean_refusal_keeps_the_cadence)
+C-W24 — R15, a clean refusal (plan v2 §5). ... FAIL
+test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts)
+C-W2 — the bounded ladder (plan v2 §6), through the worker's beat. ... FAIL
+test_C_W3_discovery_needs_no_adapter_window_or_configuration (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W3_discovery_needs_no_adapter_window_or_configuration)
+C-W3 — discovery is unconditional (plan v2 §1, §3.1 pass 1). ... FAIL
+test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat)
+C-W4 — the two-beat fold boundary (Contract "Actual worker order"). ... FAIL
+test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract)
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... 
+  test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='intrans')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... FAIL
+  test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='autocommit_off')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... FAIL
+  test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='session_repeatable_read')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... FAIL
+  test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='session_serializable')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... FAIL
+  test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='psycopg_repeatable_read')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... FAIL
+  test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='psycopg_serializable')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6. ... FAIL
+test_C_W28_only_the_concrete_fake_is_recognised_in_the_seam (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W28_only_the_concrete_fake_is_recognised_in_the_seam)
+C-W28 — seam recognition (plan v2 §1; Contract §5 "recognized by ... FAIL
+test_C_W30_an_injected_now_has_no_authority_over_due_times (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W30_an_injected_now_has_no_authority_over_due_times)
+C-W30 — Contract §8 family 6, "worker injected now has no authority". ... FAIL
+test_C_W15_emergency_pages_need_no_calendar_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W15_emergency_pages_need_no_calendar_window)
+C-W15 — F9 and Contract §4's page rule ("without calendar_window/ ... FAIL
+test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one)
+C-W29 — R20, starvation (plan v2 §3.1, B3), both variants. ... FAIL
+
+======================================================================
+FAIL: test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 769, in test_cut_b_ready_folded_authority_requires_first_fake_receipt
+    self.assertEqual(len(rows), 1, 'Ready governed work needs its first durable fake receipt')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : Ready governed work needs its first durable fake receipt
+
+======================================================================
+FAIL: test_C_W24_a_clean_refusal_keeps_the_cadence (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W24_a_clean_refusal_keeps_the_cadence)
+C-W24 — R15, a clean refusal (plan v2 §5).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3575, in test_C_W24_a_clean_refusal_keeps_the_cadence
+    self.assertEqual([(a['status'], a['outcome']) for a in attempts], [('observed', 'refused')], first)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('observed', 'refused')]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('observed', 'refused')
+
+- []
++ [('observed', 'refused')] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts)
+C-W2 — the bounded ladder (plan v2 §6), through the worker's beat.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3438, in test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts
+    self.assertEqual(cutc_store(path, db_util.TENANT)[1].get('accepted', 0), 1, first)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W3_discovery_needs_no_adapter_window_or_configuration (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W3_discovery_needs_no_adapter_window_or_configuration)
+C-W3 — discovery is unconditional (plan v2 §1, §3.1 pass 1).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3503, in test_C_W3_discovery_needs_no_adapter_window_or_configuration
+    self.assertEqual(rows, [(card,)], first)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('95a717c5-c3fc-4537-8aec-3e0c544f2d95',)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('95a717c5-c3fc-4537-8aec-3e0c544f2d95',)
+
+- []
++ [('95a717c5-c3fc-4537-8aec-3e0c544f2d95',)] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 1, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat)
+C-W4 — the two-beat fold boundary (Contract "Actual worker order").
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3545, in test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat
+    self.assertEqual(episode.get('phase'), 'waiting_proof', first)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'waiting_proof' : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 3, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='intrans')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3652, in test_C_W13_the_performer_refuses_a_connection_outside_its_contract
+    self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This act requires an idle autocommit connection.' : {'errors': {'last_inch': 'ValueError: open_restore_reach_tasks requires an idle AUTOCOMMIT connection: each task needs its own transaction and fresh closure reads'}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='autocommit_off')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3652, in test_C_W13_the_performer_refuses_a_connection_outside_its_contract
+    self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This act requires an idle autocommit connection.' : {'errors': {'last_inch': 'ValueError: open_restore_reach_tasks requires an idle AUTOCOMMIT connection: each task needs its own transaction and fresh closure reads'}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='session_repeatable_read')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3652, in test_C_W13_the_performer_refuses_a_connection_outside_its_contract
+    self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This act requires READ COMMITTED.' : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='session_serializable')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3652, in test_C_W13_the_performer_refuses_a_connection_outside_its_contract
+    self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This act requires READ COMMITTED.' : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='psycopg_repeatable_read')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3652, in test_C_W13_the_performer_refuses_a_connection_outside_its_contract
+    self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This act requires READ COMMITTED.' : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W13_the_performer_refuses_a_connection_outside_its_contract (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W13_the_performer_refuses_a_connection_outside_its_contract) (case='psycopg_serializable')
+C-W13 — R18 (plan v2 §2), with door 4659's v1 A5 and A6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3652, in test_C_W13_the_performer_refuses_a_connection_outside_its_contract
+    self.assertEqual(out['errors'].get('emergency_handoff'), expected, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This act requires READ COMMITTED.' : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W28_only_the_concrete_fake_is_recognised_in_the_seam (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W28_only_the_concrete_fake_is_recognised_in_the_seam)
+C-W28 — seam recognition (plan v2 §1; Contract §5 "recognized by
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3689, in test_C_W28_only_the_concrete_fake_is_recognised_in_the_seam
+    self.assertEqual(out.get('dispatch'), {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'armed': 0, 'dispatched': [], 'refused': [], 'released': []} != {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}
+- {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}
++ {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'} : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W30_an_injected_now_has_no_authority_over_due_times (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCOrganBoundaries.test_C_W30_an_injected_now_has_no_authority_over_due_times)
+C-W30 — Contract §8 family 6, "worker injected now has no authority".
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3721, in test_C_W30_an_injected_now_has_no_authority_over_due_times
+    self.assertEqual(len(cutc_store(path, db_util.TENANT)[0]), 1, past)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W15_emergency_pages_need_no_calendar_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W15_emergency_pages_need_no_calendar_window)
+C-W15 — F9 and Contract §4's page rule ("without calendar_window/
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3783, in test_C_W15_emergency_pages_need_no_calendar_window
+    self.assertEqual(len(pages), 1, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one)
+C-W29 — R20, starvation (plan v2 §3.1, B3), both variants.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/wt/packages/spine/tests/test_governed_handoff.py", line 3879, in test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one
+    self.assertEqual([r['request']['episode_id'] for r in receipts],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [(cutc_episode(self, card) or {}).get('episode_id')], out)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [None]
+
+Second list contains 1 additional elements.
+First extra element 0:
+None
+
+- []
++ [None] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+----------------------------------------------------------------------
+Ran 10 tests in 127.460s
+
+FAILED (failures=15)

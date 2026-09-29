@@ -1,0 +1,17 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index e56a5d27..358e35db 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1125,11 +1125,7 @@ def _intent(conn, t, ep, fake, claimant, out):
+                 " LEFT JOIN spine.emergency_handoff_attempts a"
+                 " ON (a.tenant_id,a.episode_id,a.contact_index)=(h.tenant_id,h.episode_id,h.contact_index)"
+                 " LEFT JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
+-                " WHERE h.tenant_id=%s AND h.episode_id=%s AND h.phase IN ('queued','awaiting_human')"
+-                " AND NOT h.recovery_pending AND h.next_due_at<=clock_timestamp() AND NOT EXISTS("
+-                "SELECT 1 FROM spine.emergency_handoff_attempts y JOIN spine.emergency_handoff_outbox z"
+-                " ON (z.tenant_id,z.attempt_id)=(y.tenant_id,y.attempt_id) WHERE y.tenant_id=h.tenant_id"
+-                " AND y.episode_id=h.episode_id AND z.state IN ('claimed','reconcile'))", (t, ep)).fetchone()
++                " WHERE h.tenant_id=%s AND h.episode_id=%s", (t, ep)).fetchone()
+             if row is None:
+                 return None
+             phase, index, artifact, reason, contacts, attempt, status, store, state = row

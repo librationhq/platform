@@ -1,0 +1,32 @@
+test_both_themes_actually_redeclare_tokens (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_both_themes_actually_redeclare_tokens) ... ok
+test_every_declared_pair_meets_its_floor (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_every_declared_pair_meets_its_floor) ... ok
+test_every_light_pair_is_mirrored_in_dark (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_every_light_pair_is_mirrored_in_dark) ... ok
+test_the_THREE_CURED_defects_are_still_CATCHABLE (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_the_THREE_CURED_defects_are_still_CATCHABLE) ... ok
+test_the_TIGHTEST_translucent_pair_is_pinned_to_its_VALUE (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_the_TIGHTEST_translucent_pair_is_pinned_to_its_VALUE) ... ok
+test_the_ledger_is_wired_at_all (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_the_ledger_is_wired_at_all) ... ok
+test_ACT_PANELS_names_only_files_the_console_HAS (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_ACT_PANELS_names_only_files_the_console_HAS)
+A census entry for a file that is gone is a floor nobody will ever ... ok
+test_NO_DECLARED_PANEL_HAS_STOPPED_MATCHING_THE_MARKER (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_NO_DECLARED_PANEL_HAS_STOPPED_MATCHING_THE_MARKER)
+**COMPLETENESS, DIRECTION TWO — and this is the direction the ... ok
+test_NO_PANEL_COLLECTS_A_TYPED_REASON_WITHOUT_BEING_DECLARED (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_NO_PANEL_COLLECTS_A_TYPED_REASON_WITHOUT_BEING_DECLARED)
+**THE COMPLETENESS HALF, DIRECTION ONE — the reason the list is ... ok
+test_a_console_COMPONENT_never_carries_an_inline_style (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_a_console_COMPONENT_never_carries_an_inline_style)
+§2.0's "the palette has exactly one home", and §3.2's closed ... ok
+test_colour_literals_live_ONLY_in_the_token_sheet (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_colour_literals_live_ONLY_in_the_token_sheet) ... ok
+test_every_font_size_comes_from_the_closed_ladder (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_every_font_size_comes_from_the_closed_ladder) ... ok
+test_font_family_is_only_ever_one_of_the_two_voices (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_font_family_is_only_ever_one_of_the_two_voices) ... ok
+test_no_console_act_commits_on_an_INLINED_setTimeout_literal (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_no_console_act_commits_on_an_INLINED_setTimeout_literal)
+R2 door F1: the hold guards bind the CONSTANT, but the act commits ... ok
+test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws) ... ok
+test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE)
+**C5-8's ONE REAL DECISION, MADE MACHINE-CHECKABLE** (the fifth ... ok
+test_the_UNREACHED_row_is_amber_attention_NEVER_alarm (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_UNREACHED_row_is_amber_attention_NEVER_alarm) ... ok
+test_the_font_guards_CATCH_the_three_sneaks_they_now_claim_to (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_font_guards_CATCH_the_three_sneaks_they_now_claim_to)
+**THE DOOR ON THE TWO GUARDS ABOVE AND BELOW, and it is not ... ok
+test_the_literal_guard_CATCHES_every_form_it_claims_to (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_literal_guard_CATCHES_every_form_it_claims_to) ... ok
+test_the_two_SAFETY_durations_survive_REDUCED_MOTION (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_two_SAFETY_durations_survive_REDUCED_MOTION) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.140s
+
+OK
