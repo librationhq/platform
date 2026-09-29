@@ -302,6 +302,10 @@ class CutCWatch(psycopg.Connection):
     (COMMIT is sent and its result read, then the socket is closed and the
     caller gets a connection error: the acknowledgment is lost, U8 / F8).
     """
+    # ponytail: rides psycopg's private `_exec_command` (3.3.4, the version CI
+    # pins). If an upgrade renames it, no hook fires, the child finishes its
+    # fence normally and the witness fails loudly on its expected state; the
+    # upgrade path is a local TCP relay that withholds the COMMIT reply.
     cutc_before_statement = cutc_before_begin = cutc_at_commit = None
 
     def _exec_command(self, command, result_format=psycopg.pq.Format.TEXT):
@@ -342,6 +346,10 @@ def cutc_barrier(act):
     call between B's acknowledged intent and the fence (plan v2 §3.5) — runs
     `act` once, first. Patched on `packages.spine.triage.handoff`, the plan's
     performer module (§7 row 2); on B no beat calls it, so it never fires."""
+    # ponytail: patches the module global the plan's performer calls (§7 row
+    # 2). A performer that binds load_authority under another name never
+    # meets the barrier, and the witness fails at its first assertion; patch
+    # that name instead.
     from packages.spine.triage import handoff
     real, fired = handoff.load_authority, []
 
@@ -354,6 +362,9 @@ def cutc_barrier(act):
         yield fired
 
 
+# ponytail: B's intent transaction is recognised by its permit INSERT's text
+# (plan v2 §3.4: SI's typed row); a performer that composes the statement
+# with psycopg.sql still matches, since str() of a Composed keeps the SQL.
 _CUTC_INTENT = re.compile(r'INSERT\s+INTO\s+spine\.emergency_handoff_permits', re.I)
 CUTC_CHILD = ('import sys; from packages.spine.tests.test_governed_handoff_races import cutc_child_main; '
               'sys.exit(cutc_child_main(sys.argv[1]))')
