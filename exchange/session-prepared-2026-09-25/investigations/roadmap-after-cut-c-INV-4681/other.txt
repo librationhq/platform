@@ -1,0 +1,120 @@
+=== L171 G-A6-c [ac] WAITS-FOUNDER
+CAP: The graded runs on the real provider
+MECH: —
+
+=== L175 G-A7-d [ac] WAITS-FOUNDER
+CAP: The 72 manual runs by the professional auditor, over 4 assistive-technology pairs
+MECH: —
+
+=== L189 G-A13-a [ac] WAITS-FOUNDER
+CAP: Member session, and the member's own record and status door (U7). Member authentication beyond `unverified` (Q-36) is his
+MECH: —
+
+=== L195 G-A14-b [ac] WAITS-FOUNDER
+CAP: The ten missing script lanes (2,372 utterances), and the affirmative-control and forced-refusal legs as a lane runner. The native-speaker review is his (ruling 84)
+MECH: —
+
+=== L201 G-A15-e [ac] WAITS-FOUNDER
+CAP: The tenant-exit ceremony with the held/discovery carve-out (W8-1). The KEK act is his
+MECH: —
+
+=== L204 G-A16-b [ac] WAITS-FOUNDER
+CAP: The shield-officer seat and its named-backup seat. Both are his to create (ruling 75)
+MECH: —
+
+=== L207 G-J1-b [journey] SUPERSEDED→G-J1-b2
+CAP: An email opt-out door for a member before any first email. Whether an SMS STOP also withholds email is his (ruling 102: STOP across channels)
+MECH: —
+
+=== L212 G-I-1g [integration] WAITS-FOUNDER
+CAP: [absent] The Twilio adapter behind `SmsAdapter`, witnessed against a local fake that stalls, refuses and dies. It waits on his Twilio account and toll-free verification (ruling 85)
+MECH: —
+
+=== L214 G-I-3g [integration] WAITS-FOUNDER
+CAP: [absent] The SES adapter, with fictional mail to his verified recipient only (ruling 97). It waits on his domain (ruling 85)
+MECH: —
+
+=== L216 G-I-6g [integration] WAITS-FOUNDER
+CAP: [absent] A production signer: RFC-3161 over HTTP to the authority he names, with the CA pin. It waits on the TSA pair (F-7), and on the ceiling and the authority's name under ruling 111
+MECH: —
+
+=== L217 G-I-7g [integration] WAITS-FOUNDER
+CAP: [absent] The real mind in a running process, with one rehearsal recorded under law 2. It waits on the funded key and the monthly ceiling (F-5)
+MECH: —
+
+=== L218 G-FM-1 [ac] WAITS-FOUNDER
+CAP: The AC-5 campaign: a separate load generator, a fault-injecting provider (five shapes, two modes), and 200 timed reports × 3 runs with the worst graded, on the pinned box whose pins are his
+MECH: —
+
+=== L219 G-FM-2 [ac] WAITS-FOUNDER
+CAP: The AC-12 throughput and contention run: 2,000 ev/s × 60 min on a hot tenant while 3 others hold their rate, with preload, 3 runs, on the pinned box whose pins are his
+MECH: —
+
+=== L247 I-9 [integration] SCOPE-PHASE-2
+CAP: [unconfigured] Operator SSO (OIDC): "UNCONFIGURED — which is this whole tree today". Phase 1 is local auth; SSO is Phase 2 (SC-P2.sso)
+MECH: packages.spine.api.session::oidc_start
+
+=== L250 I-12 [integration] SCOPE-PHASE-2
+CAP: [absent] Cloud (AWS/ECS, Gate A): "REVIEWED TEXT, NOT AN ACT". It is not an integration in Phase 1 (ruling 85)
+MECH: —
+
+=== L251 I-13 [integration] SCOPE-PHASE-2
+CAP: [absent] SIS membership adapters and push: Phase 2, pulled by demand (SC-P2.sis, SC-P2.reach)
+MECH: —
+
+=== L316 SC-P2.sso [scope] SCOPE-PHASE-2
+CAP: SSO: SAML2 + MDQ + bilateral Entra (I-9 is the OIDC crossing built today)
+MECH: —
+
+=== L317 SC-P2.cmms-live [scope] SCOPE-PHASE-2
+CAP: The first CMMS adapter live against a vendor sandbox
+MECH: —
+
+=== L318 SC-P2.sis [scope] SCOPE-PHASE-2
+CAP: SIS membership adapters, pulled by demand (D-023.4)
+MECH: —
+
+=== L319 SC-P2.reach [scope] SCOPE-PHASE-2
+CAP: SMS and push reach: CSP selection against the six criteria, 10DLC, the Capacitor member app
+MECH: —
+
+=== L320 SC-P2.redaction-eval [scope] SCOPE-PHASE-2
+CAP: The D-015 pre-model-redaction fidelity eval (adopt or decline, recorded either way)
+MECH: —
+
+=== L321 SC-P2.criteria-v2 [scope] SCOPE-PHASE-2
+CAP: Criteria engine v2: freshness stamps and ratified doubt-expansion rules
+MECH: —
+
+=== L322 SC-P2.graph-pipeline [scope] SCOPE-PHASE-2
+CAP: The graph-compilation pipeline v1. Its real-document runs are T2, not fictional
+MECH: —
+
+=== L323 SC-P2.hecvat-vpat [scope] SCOPE-PHASE-2
+CAP: HECVAT 4 and the VPAT ACR, produced
+MECH: —
+
+=== L324 SC-P2.threat-model [scope] SCOPE-PHASE-2
+CAP: Threat-model tests and drills, wired
+MECH: —
+
+=== L325 SC-P4.kill-drill [scope] SCOPE-PHASE-4
+CAP: The kill switch and the serious-event transition, drilled
+MECH: —
+
+=== L326 SC-P4.live-delivery [scope] SCOPE-PHASE-4
+CAP: Live delivery-state measurement: per-carrier DLR fidelity, in the field
+MECH: —
+
+=== L327 SC-P5.wedges [scope] SCOPE-PHASE-5
+CAP: Adjacent wedges (research utilities, residence life) on the same four objects
+MECH: —
+
+=== L328 SC-P5.perception [scope] SCOPE-PHASE-5
+CAP: Perception, begun only on the founder's wedge-proof judgment
+MECH: —
+
+=== L329 SC-P5.multilingual [scope] SCOPE-PHASE-5
+CAP: Multilingual intake. It is a Phase 5 expansion row by ruling 113 of 2026-09-25, not built before the completion claim
+MECH: —
+

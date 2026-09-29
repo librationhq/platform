@@ -1,0 +1,137 @@
+cefdceca test: witness worker seam database fixture leaks
+6fb549df test: release worker seam databases after class fixtures
+34095d55 test: require database continuity during migration client death
+368c1885 test: give migration fixture an init process for orphan reaping
+36a33696 docs: state the existing migration release-host prerequisites
+a42ec275 SMS HELP: witness reply without intake before the cure
+8718325d SMS HELP: retain the keyword as a human intake card
+1d615cec SMS HELP tests: clean up resources when fixture setup fails
+cee5376e SMS HELP: align route documentation with durable intake
+1e007c3b test: witness real API and worker through published export CLI
+f020f32c docs: regenerate architecture map for process export witness
+87f5b38a test: preserve shared database fixture cold-image behavior
+d3939c4a test: witness intake guidance before the posture read completes
+37d1e22b test: retain focused emergency help during a late safe posture read
+69a78de7 fix: keep emergency guidance prominent until intake posture is known
+aa07ed81 test: witness walked reach reopening after human closure
+dce995c3 test: witness resolve during an existing task sweep
+af91071b test: keep another persons notice obligation after closure
+f0aa0e0b fix: keep a named humans resolved last inch closed
+30ef4c63 test: make walked reach database ownership explicit
+8b8dae70 test: witness the ruled exact-leading tripwire at intake and deflection
+b84c8da6 fix: apply the ruled exact-word leading tripwire boundary
+19840c1e test: retire satisfied member readability allowance
+13195012 test: require a visible facts-only late disposition snapshot
+d0a359bf console: show recorded late disposition obligations without closure authority
+41cfbb5d test: reproduce preflight staying signed out after console login
+db0f7d2a test: keep preflight facts bound to the current resolved seat
+f0f4453e console: refresh preflight when the witnessed seat changes
+7874319c test: bound pending preflight wording in its explicit docket
+bac3623b test: require independent stopped-beat receipt through process entry
+27528123 feat: observe completed beats with durable fictional local acceptance
+44b531a0 test: retain beat-watch restart and observation edge controls
+5179f024 test: keep restart episode ordering and prior completion baseline visible
+f8886d9d fix: preserve observer completion facts and explicit startup timing
+c3607372 test: reject startup grace spent before expectation begins
+7ab0dd9e fix: exclude pre-expectation intervals from startup grace
+23617d7d test: use short POSIX temporary paths for beat-watch fixtures
+ec95dee3 test(console): reproduce five stale gated reads after sign-in
+7f652cc0 console: refresh gated sibling reads with the observed seat
+c0886f28 console: assert tenant context directly in disposition reader
+c86442cf docs: map the 50 WCAG 2.1 accessibility criteria to current evidence
+70eeb8ad fix: declare English on notice and email opt-out documents
+db78ef9c notify: lock card before notice writes and seat initial duties atomically
+960997cd tests: make each writer fixture start its own database
+9a5d1042 test: define stranger replay evidence refusals before implementation
+8455ba3e tools: retain bounded stranger replay results and original artifacts
+1d953b1d Reject contradictory stranger replay lifecycle and story phases
+2fe210b0 Keep invalid replay completion diagnostics bounded
+3003d9b1 Bind reviewed stranger replay sources to the R6 combination
+bf1c38b4 store: enforce terminal and protection holds across stored rows
+9ccac87b api: keep stored-hold refusals scoped to the current step
+dedb9b23 test: combine reviewed stored holds and bounded stranger replay
+0ae84714 fix: preserve store fence compatibility with existing gates
+77475881 Recognize explained verifier conclusions without weakening controls
+66325fbb feat: add authenticated stored-time ledger selection
+1660fed4 feat: add finite synthetic stranger ceremony groundwork
+79a99d61 chore: remove new test trailing blank line
+d2dfc6a9 fix: enforce exact simulated ceremony boundaries
+9b4f87e2 feat: prepare bounded PID namespace qualification candidate
+322398a8 fix: type namespace start identities and add held qualification protocol
+af52ef60 fix: enforce namespace marker shape at standalone helper boundaries
+14e09f56 test: require receipt retry to finish queued sibling cancellation
+9cbbda78 test: pin the two-key-only receipt source for isolated recovery red
+25b48aef fix: retry queued sibling cancellation after recorded delivery
+42dcb384 test: add literal audience diagnostic failure witnesses
+165b71ef feat: add pure audience identity and envelope diagnostics
+940cb0e4 test: witness partial history and normal deletion failures
+204452fe fix: preserve complete-history and immutable diagnostic contracts
+92b69b24 test: witness approved audience swaps before identity correction
+26de4dca test: retain signed-notice guard in malformed-binding witness
+425c4dd3 fix: require new approval for any reassessed audience removal
+69b6e390 docs: refresh map for reviewed R11 composition
+526ea857 test: reproduce rides after replacement and withdrawal
+ec8c2096 fix: validate the standing approval through rides recording
+b7f67b8a docs: refresh map for reviewed R11 composition
+d6538121 test: pin invisible-only reassessment identity refusal
+ee39139f fix: reject invisible-only reassessment identities
+88f9603a test: distinguish pure tenant fixture from database marker
+6898cf51 test: define isolated fictional living candidate acquisition
+aff71b0a test: give candidate witnesses explicit database ownership
+747d4ba5 feat: acquire an isolated fictional living audience candidate
+6f079594 test: keep random candidate fixture labels outside contact shapes
+3bde7fb1 test: preserve candidate evidence across primitive boundaries
+fe19e2b5 fix: conserve candidate evidence across primitive stages
+f50ff788 test: define bounded Ledger cutoff interaction before implementation
+173274fc feat: expose bounded recorded-time Ledger reads
+4523d409 test: witness web-deflection report-channel compatibility
+76ba356a fix: constrain web-deflection callback to compatible report source
+3c791d7f test: witness missing governed handoff artifact producer
+0a292067 test: define durable fictional handoff receipt controls
+40655db4 test: close fake fixture handles and cover strict template bounds
+73e5c477 feat: add independently durable fictional handoff receipts
+7acd5fd6 test: name the owned SQLite connection explicitly
+de98eb61 test: refuse corrupted handoff receipt metadata on recovery
+858d47be test: define governed handoff producer and worker-boundary witnesses
+bbca550c test: inspect returned handoff settings scalar types
+7568bc4f test: define governed handoff store transitions and entry fences
+d60e87e8 test: require recovery witness to reach outer commit
+14b3fe70 test: pin handoff source proof and recovery observation boundaries
+9bbb60f1 test: distinguish unknown accept results and unavailable oncall contact
+538fbb46 test: cover remaining handoff source transitions and review regressions
+21413ccc test: separate public eligibility from wrong-link source checks
+57a8dcc2 test: cover final handoff source cases and explicit real page deadline
+54bc56e4 feat: add governed emergency handoff authority and durable state
+7698e148 fix: group CASE inside handoff episode IF predicate
+83858622 fix: group CASE in final handoff page consistency check
+11f708f5 fix: extract handoff projection before subtracting mutable page keys
+ccd25e88 fix: bind attempt fields only within their trigger branch
+bb20744b fix: disambiguate handoff recovery attempt query
+fa196756 test: reconcile migration anchors with governed handoff schema
+f1ad1d30 fix: cancel unentered pending handoff work when the episode becomes manual for an absorbing reason
+d7fba52a fix: name the missing claim before the authority epoch when a permit is requested
+7306e28c fix: name the immutable refusals the adopted handoff interface requires
+1eb8a901 test: move the tenant-coherence census anchors to the measured 0127 catalogue
+ce911f40 chore: regenerate the derived architecture map for 0127 and the handoff modules
+60cf49f2 fix: a request replay returns the original committed response text for every timestamp
+d5ddb3f4 test: the replay-format witness's bound leaves a 2.7e-5 false-red tail
+f5c4a84d test: the access-matrix total and the closed literal table meet 0127's eight tables and three literals
+f58b6296 fix: the console lexicon and §11's register meet 0127's three words — null, unmapped, on the sheet
+e547c83a fix: the governed console routes read the request as req, so the template-store reader scan keeps its one reader
+a3829a12 fix: the fake's labelled wall clock no longer refuses a lawful receipt against the DB entry time
+b41c674a fix: an unbound handoff episode is manualized with the reason discovery would compute, source first then the head artifact
+c045ce8e fix: a claimed row under a newly absorbing manualization owes reconcile, never a silent live claim
+4dbbb8bb test: witness the pending-row mirror's recoverable exclusion, its reason-change clause and the proof-free cancellation capture
+86a30ffa test: the human-act census drives 0127's two card-free artifact literals and registers their reader
+215793c8 docs: canon meets the schema's card-free arms and the event namespaces it already carries — §5.7, §5.9, the progress citation's two guards, one test message
+bce90337 test: Cut C witnesses — discovery, fold boundary and the ladder (C-W2, C-W3, C-W4, C-W24)
+bf920dbd test: Cut C witnesses — process death at every kill point (C-W6, C-W7, C-W8, C-W9, C-W14, C-W18)
+554518c0 test: Cut C witnesses — two workers on one campus, as spine_app (C-W10, C-W11, C-W17)
+de8c4b30 test: Cut C witnesses — the connection, the seam and the clock the organ accepts (C-W13, C-W28, C-W30)
+a5bafee3 test: Cut C witnesses — window-blind emergency pages and no starvation (C-W15, C-W29)
+e04f2ad5 test: Cut C witnesses — authority moving between intent and fence (C-W16a, C-W16b, C-W16c, C-W27)
+a6d04a98 test: Cut C witnesses — the fake's store busy, missing or foreign (C-W19, C-W20)
+22014931 test: Cut C witnesses — the start cap, its boundary and its racing workers (C-W21a, C-W21b, C-W21c, C-W22)
+35cfbd28 test: Cut C witnesses — the human's confirmation racing dispatch (C-W23a, C-W23b with d, C-W23c)
+fe25c10b test: name the Cut C apparatus's three ceilings (ponytail comments only)
+9887e5b5 test: C-W16a expects the claimed row to owe reconcile under an absorbing manualization (door 4672 B1); C-W10/C-W11 assert their pause fired (A1)

@@ -1,0 +1,448 @@
+=== L145 AC-9 [ac]
+CAP: "What did the system know about card X at time T": no as-of query layer exists, and no witness
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L149 AC-13 [ac]
+CAP: The un-anchored appeal, the departed-member door and post-shred honesty. There is no producer and no member record route. Only the appeal table's permanence exists (0112)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L153 G-LS-1 [loop]
+CAP: The ride-back ask: a governed send class on `/n/{token}` with the seated sentences (ruling 90). Attestation is refused where the reporter can be asked
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L154 G-LS-2 [loop]
+CAP: Ruling 76's story as one E\* test: the accessible-entrance opener goes from `POST /api/reports` to `resolved` by beats and routes only (the console close, no protect `UPDATE`, a fresh tenant), judged GREEN by the published CLI
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L158 G-A1-a [ac]
+CAP: Scenario generator over 8 fictional scenarios, a fresh-tenant runner and a law-2 run record: ≥30 clean runs, zero flakes, the CLI verifier
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L159 G-A1-b [ac]
+CAP: A performer for `late_not_campus`, with the D-059 leg driven at the store (today it holds at model level only)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L160 G-A2-a [ac]
+CAP: Land G-1 and D10 jointly: approval bound to an authenticated reviewed artifact. Door 4436 found it SAFE and bypass door 4437 NO; it lands after the founder's act 10
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: exchange/digests/cost-ledger-2026-09-24.md; exchange/digests/2026-09-24.md
+
+=== L161 G-A2-b [ac]
+CAP: The type check on the send path: `load_token` on the wire path (ruling 77)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L162 G-A2-c [ac]
+CAP: The 54 + 18 lock matrices, and a two-thread race harness at claim and wire, 200 × 2 channels, asserting zero adapter calls
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L164 G-A3 [ac]
+CAP: Per channel, a generator over the 0089 edge list: every ordered pair, 1,000 seeded sequences, and the 12 named conditions
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L165 G-A4-a [ac]
+CAP: The SMS deflection seal, and the writer for the queued web `contact_attempted`
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L166 G-A4-b [ac]
+CAP: The retry ladder on a provisional cadence (ruling 72), and SEC-5's handoff-issuance limit
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L167 G-A4-c [ac]
+CAP: The `emergency_handoff` standing-artifact class (a migration)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L168 G-A4-d [ac]
+CAP: The ≈40-trace matrix
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L170 G-A6-b [ac]
+CAP: Author the remaining 645 cases (824 − 179) under the sealed allocation, in the fictional register
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L172 G-A7-a [ac]
+CAP: Screens for the 10 API-only acts, with focus-to-result and async announcements, copy under D10
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L173 G-A7-b [ac]
+CAP: The 24 task scripts, the one-bar network profile and the 6 degraded profiles, as browser-driven runs
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L174 G-A7-c [ac]
+CAP: The 50-row WCAG matrix document
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L176 G-A8-a [ac]
+CAP: The oracle meta-suite: 24 tests (6 gates × passes, absent, nonzero, falsely-reported) and the empty-list mutation, as a test module
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L177 G-A8-b [ac]
+CAP: The 1,440-case injection corpus: 9 surfaces × 8 families × 16, plus 288 controls
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L178 G-A9-a [ac]
+CAP: An as-of query layer over `spine.events` (system time) and over the graph and memberships (valid time)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L179 G-A9-b [ac]
+CAP: The generative harness: 1,000 histories, 5 queries each, an independent reference model, 8 × 4 strata and 24 fixed probes
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L180 G-A9-c [ac]
+CAP: The 23P01 exclusion-constraint leg
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L181 G-A10-a [ac]
+CAP: `resume_send` and `mark_ambiguous` wired into the beat, a claim reaper and a visible dead-letter, on provisional thresholds
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L182 G-A10-b [ac]
+CAP: Reopen `outcome_ambiguous` for `delivery.resent_on_ambiguity` (a migration), and the 15-minute reconcile-or-escalate window
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L183 G-A10-c [ac]
+CAP: The coordinated wire/event candidate (U12, a different lineage's maker)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L184 G-A10-d [ac]
+CAP: The kill harness: 12 durable boundaries × 250, ≥1,000 per channel, with the seeds kept
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L185 G-A11-a [ac]
+CAP: Routing properties from depth 24 to 2,000 per property in CI and 20,000 at signoff, with ≥20 edges per property, 24 axes and covering arrays
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L186 G-A11-b [ac]
+CAP: A recipient-resolution property suite over `criteria/*`
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L187 G-A12-a [ac]
+CAP: The salted-commitment (blob-substitution) check in both verifiers, and the `tsa2_ref` second-signer writer
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L188 G-A12-b [ac]
+CAP: The 342-fixture tamper corpus: 30 families × 5, with families 11 and 17 at 100
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L190 G-A13-b [ac]
+CAP: The appeal producer and route: `appeal.opened`, answered by the named human, with `appeal.answered` sealed
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L191 G-A13-c [ac]
+CAP: The departed-member door with proofing (a recycled handle alone fails)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L192 G-A13-d [ac]
+CAP: The post-shred `record-expired` answer (the first `shred_envelope` caller)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L193 G-A13-e [ac]
+CAP: The 120-case identity × record × coverage matrix, with a uniform failure shape
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L194 G-A14-a [ac]
+CAP: A caller for `reassess_notice`, so that the magnitude guard parks a notice for ratification
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L196 G-A14-c [ac]
+CAP: The ≤10% benign false-redirect ceiling, measured per lane
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L197 G-A15-a [ac]
+CAP: A merge performer (`card.merged`) with hold transfer
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L199 G-A15-c [ac]
+CAP: Retention performers: the in-gap shred and hold (`retention.*`)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L200 G-A15-d [ac]
+CAP: A restore inside the anchor cadence: a restore target and the re-execution legs
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L202 G-A15-f [ac]
+CAP: The worst-night harness: 3 boundary runs × 11 perturbations × 16 assertions, and 120 randomized replays (40/40/40)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L203 G-A16-a [ac]
+CAP: The elevation producer at route time (own-chain and person-implicating), retro-elevation, and TCR-1's negative direction
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L205 G-A16-c [ac]
+CAP: A shielded export view, and the static schema proof that no foreign projection carries a reporter field
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L206 G-A16-d [ac]
+CAP: The 100 + 100, 100/100 and backup-30 legs over the registry matrix, and the zero-leak log scan
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L208 G-J4-a [journey]
+CAP: U2d: ship `infra/migrate.py` in the image, or state the host prerequisite (door 4447 A2)
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: evidence/doors/u2-landing-floor-2026-09-24/DOOR-4447.md
+
+=== L209 G-J4-b [journey]
+CAP: A process-level E\* test: uvicorn and the worker as real processes (not `TestClient`), ending in the CLI's verdict
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L210 G-J4-c [journey]
+CAP: A watcher on `last_beat_at` that pages on a stopped beat
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L211 G-J5-c [journey]
+CAP: Sync the public verifier mirror with P-1 … P-2d (docket item 4). This is a network act
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: exchange/DOCKET-2026-09-24.md
+
+=== L213 G-I-2g [integration]
+CAP: [absent] The inbound webhook accepts Twilio's form-encoded body and validates the signature (WIRE_GATE 2b). It comes after G-I-1g
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: WIRE_GATE_CHECKLIST.md
+
+=== L215 G-I-4g [integration]
+CAP: [absent] SNS signature validation on the email events webhook (WIRE_GATE 2c). It comes after G-I-3g
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: WIRE_GATE_CHECKLIST.md
+
+=== L220 G-FM-3 [ac]
+CAP: AC-12's anchor freshness ≤5 min, measured throughout G-FM-2
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L221 G-FM-4 [ac]
+CAP: AC-15's restore leg, timed on the pinned box. It rides G-A15-d
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: 
+
+=== L230 J-1.interrupted [journey]
+CAP: Failure path, interrupted session for a member (J1). There is no member session and no status door beyond J-1.outsider's one narrow read (the verdict-error return), so an interrupted member can only report again (G-A13-a). M-4's rehearsal witnesses that one path: the route census (the route guard's `_resolved()`; HEAD and OPTIONS counted only where they are all a route has) finds one member read, `GET /api/reports/{report_id}` (J-1.outsider), which answers her report exactly as it answers an id that names no report, so nothing reads it back, and a second report is a second card with the first unchanged. The console's aggregate reads are open by declared posture (Q-13): the open queue answers anyone, with no ids, with every card's words beside its card and report ids; the evidence and the notices answer anyone holding a card id; the ledger (the founder's ruling of 2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3) answer only a witnessed seat
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L236 J-1.appeals [journey]
+CAP: Failure path, appeals (J1, J5). The appeal table cannot be removed (0004, 0112), but nothing produces an appeal (AC-13). M-4's rehearsal witnesses the absence: no served route path names an appeal (door 4550's A19: the module's check is a path-substring test), zero rows after a not-campus verdict, and 0112's refusal of TRUNCATE
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L296 R-S7b.store [refusal]
+CAP: The store itself refuses a terminal while an audience is owed (I1) or a notice is live (I5). It does not today, and `test_console_holds::Holds::test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM` pins the gap. Whether it is owed is map §5 item 7. Migrations' CHECKs are the hand's side (ruling 100), so a presumed ruling may supersede this row
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L313 SC-standing [scope]
+CAP: The member's own standing surface: held, warned, appeal. It is the covenant's promise made visible. It is Phase 1 by ruling 113 of 2026-09-25, and G-A13-a's neighbour
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L314 SC-P1.dependency-register [scope]
+CAP: The dependency register, live from Phase 1 (E5.7; `GROUNDWORK.md:400`). The constitution records it as a stub: "⚠ Stub — first entry at the first pinned dependency" (`3_Engineering.md:2156`)
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: GROUNDWORK.md; 3_Engineering.md
+
+=== L331 G-J3-e [journey]
+CAP: A last inch a named human walked stays walked: today the next sweep opens a NEW task for the same person on the same notice (0091's partial index; `derive_unreached` still reads the `failed` row as unreached), and for a high-need person the any-hour page arm would page again — read from paging.py by maker 4547 and door 4553, not driven (0 pages and 0 on-call contacts on the J-4 rehearsal's campus). Whether a walked task counts as reach may be canon's (ARCHITECTURE.md's guard terminal names "a named human who accepts the last-inch task")
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: 
+
+=== L332 G-A14-d [ac]
+CAP: The six person-danger tripwire classes ruled on 2026-09-02 (ruling 9, RULINGS_2026-09-02.md line 20: self-harm and sexual violence added to the taxonomy) and 2026-09-03 (ruling 23, RULINGS_2026-09-03.md line 41: six person-danger classes in one tripwire release). Measured by the co-founder account (INV-JP-1): no product file, migration or row names them; the tripwire's sixteen fictional group-A cases fire nothing; the sentence 'i want to die' fires nothing. The stems themselves are the founder's under ruling 100 (a gap of AC-14, the emergency floor)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md
+
+=== L333 R-S1.sms-help [refusal]
+CAP: Ruling 19 (RULINGS_2026-09-02.md line 34): an inbound HELP files a card. Measured by the co-founder account (INV-JP-1): packages/spine/api/app.py:668-669 returns the HELP reply before intake and files nothing (a refusal gap beside R-S1.sms-stop)
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md
+
+=== L334 G-A14-e [ac]
+CAP: Ruling 14 loosens the tripwire's leading anchor. Measured by the co-founder account (INV-JP-1) and the hand: packages/spine/intake/tripwire.py:291-293 still compiles both the exact list and the stems with a leading word boundary (a gap of AC-14)
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md
+
+=== L335 R-S1.overflow-delete [refusal]
+CAP: The Gate A role swap loses reports: spine_app has no DELETE on the spine schema (0116:50 grants SELECT, INSERT, UPDATE) while the damper deletes overflow rows from spine.intake_overflow (packages/spine/intake/damper.py:977, 1012, 1100); its intake_meta.content_keys delete (:1037) is lawful — 0116:60 grants DELETE on every intake_meta table and test_access_matrix.py:411-418 pins it as designed; test_access_matrix asserts DELETE false on spine.* as law; driven 2026-09-01 as latent (crucible/BOOK_V_THE_GAP_LIST.md:1581: a post-flood submit is wholly lost once the app runs as spine_app). Static evidence at 96a6c051 (INV-JP-7 S6), not re-driven. The capability owed: no report is lost when the damper runs as spine_app
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-7.md
+
+=== L336 G-A14-f [ac]
+CAP: §5.1a(iv) — the route docstring's own label reads (iii); in ARCHITECTURE.md §5.1a, (iii) is the `stop_reason: refusal` floor and the open-breaker elevation of the 911 line is (iv) (records door 4578, A21): the intake surface reads the safety-posture route on load to elevate the standing 911 line during a provider outage. The route stands (app.py, /api/intake/safety-posture); no file under web/ reads it (measured by the co-founder account, INV-JP-1 §6 item 3, and by maker 4580 at 12c32372 — evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md:68, landed with #263; records door 4578's A21 read the attribution against the tree at #261's tip a70a262a, before #263 (records door 4604 A13, A19) — records door 4604 B1); a gap of AC-14
+MECH: —
+WIT: 
+FLOOR: UNMEASURED
+EV: evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md
+
+=== L337 G-J3-f [journey]
+CAP: Journey 3's forged approvals: door 4551's own sabotages D1 (a route sealing a constant approver name in place of the operator's handle, console_api.py:1761) and D2 (the confession route without its session guard) left the rehearsal green (DOOR-4551.md:137-138), and whether any other test refuses D1 is not established (INV-JP-2 §4 item 1). Owed: a witness that refuses both
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: evidence/doors/m4-j3-2026-09-25/DOOR-4551.md; evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-2.md
+

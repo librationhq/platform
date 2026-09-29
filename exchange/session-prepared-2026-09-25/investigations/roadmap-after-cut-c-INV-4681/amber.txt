@@ -1,0 +1,413 @@
+=== L127 L-S2 [loop]
+CAP: Understand: the U1–U8 pipeline on pinned models, driven by the worker's beat, with the durable breaker. Witnessed only on a stand-in: the loop test's mind is stubbed (`test_living_loop.py:58-59`). The last real-provider record is evals/records/the-47-split-2026-08-28.json (its ran_at, cases_run and passed are the record's, not restated here)
+MECH: organ:understanding; packages.spine.walk::understand_and_route; packages.spine.understand.pipeline::run_pipeline
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT
+FLOOR: n/a
+EV: evals/records/the-62-final.json; evidence/doors/u11e-terminal-organ-2026-09-24/DOOR-4470.md; evals/records/the-47-split-2026-08-28.json
+
+=== L130 L-S4.close [loop]
+CAP: Work order closed by the console's close route. The loop test closes by a direct `record_poll` call instead, a stand-in with no production caller. Doors 4482 and 4495 could not verify the resolve road to `work_done`: "written, not walked" (G-LS-2)
+MECH: route:POST /api/console/work-orders/{wo_id}/close; packages.spine.workorder.store::close_work_order
+WIT: tests/test_console_dispatch.py::Dispatch::test_the_CLOSE_route_seals_the_SESSIONS_human_and_refuses_like_its_siblings
+FLOOR: n/a
+EV: evidence/doors/u11h-offspan-draft-2026-09-24/DOOR-4482.md; evidence/doors/u11j-reopened-drafts-2026-09-24/DOOR-4495.md
+
+=== L132 L-S5.verify [loop]
+CAP: The verification floor. Operator attestation is built and witnessed. The reporter ride-back and the sample sends are missing (G-LS-1), and AC-1 asks for the ride-back on ruling 76's report
+MECH: route:POST /api/console/cards/{card_id}/attest-verification; packages.spine.verification::attest_verification
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_verification.py::Attestation::test_the_ROUTE_seals_the_SESSIONS_human_and_refuses_like_its_siblings
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L133 L-S6 [loop]
+CAP: Assess impact: the deterministic criteria engine runs five of §5.5's six steps and drafts the notice. Step 2, the doubt-margin expansion, is not invoked (G-LS-3)
+MECH: packages.spine.notify.draft::assess_and_draft
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L134 L-S7 [loop]
+CAP: Notify: approval, arm, dispatch under the three locks, the notice page and the ESP webhook. This runs over the fake wires only (ruling 71); a running process wires no provider
+MECH: route:POST /api/console/notices/{notice_id}/approve; organ:dispatch; packages.spine.notify.dispatch::proceed_to_wire; route:GET /n/{token}
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT
+FLOOR: n/a
+EV: evidence/doors/n2-fake-wires-2026-09-24/DOOR-4448.md; evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L136 L-S8 [loop]
+CAP: Prove: the per-tenant chain, the per-card Merkle and the anchoring by the beat. The terminal organ exports, verifies against the pinned authority and seals. The published verifier judges the route's export GREEN in its own process. All of this runs under the local test authority only (the production signer is G-I-6g). AMBER because no door could verify a real TSA. The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version)
+MECH: organ:chain; organ:terminal; route:GET /api/console/cards/{card_id}/export; packages.spine.proof.verify::verify_export
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_z_the_UNTAMPERED_bundle_is_GREEN
+FLOOR: n/a
+EV: evidence/doors/u11e-terminal-organ-2026-09-24/DOOR-4470.md; evidence/doors/u11ec-verified-seal-2026-09-24/DOOR-4493.md; evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L137 AC-1 [ac]
+CAP: The whole loop reaches `resolved` and `protect_complete`, judged by the shipped verifier in a separate process. One scenario runs once today. β (ruling 76's entrance opener with the ride-back) is not walked. There is no real understanding pass and no real wire
+MECH: organ:terminal; packages.spine.notify.lifecycle::complete_protect
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_lifecycle.py::Lifecycle::test_REJECTING_every_draft_NEVER_completes_the_protect_track
+FLOOR: UNMEASURED
+EV: evidence/doors/u11e-terminal-organ-2026-09-24/DOOR-4470.md; evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L138 AC-2 [ac]
+CAP: No dispatch without approval at the three locks: the epoch fence, the schema lock, and the freeze and cap in the epoch. Lock 1's type check is not on the send path (G-A2-b). G-1 is not on `main` (G-A2-a). The policy floors are not built (G-A2-d)
+MECH: packages.spine.notify.dispatch::current_epoch; packages.spine.notify.dispatch::proceed_to_wire; migration:0067_the_kill_switch_and_the_cap_are_stored.sql
+WIT: tests/test_notify_dispatch.py::AuthorizationEpoch::test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED; tests/test_epoch_hold.py::LegWitnesses::test_the_FREEZE_leg_refuses_at_the_HEAD_and_records
+FLOOR: UNMEASURED
+EV: evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; evals/records/redoor-d122-2026-08-24.md
+
+=== L139 AC-3 [ac]
+CAP: Delivery states never coerce upward: the lawful-move trigger (0089) and the honesty ceiling, with the wire sealed on every move. The schema admits an email row at `gateway_accepted` (docket A3)
+MECH: migration:0089_the_accept_moment_stops_moving.sql; packages.spine.notify.send::record_dlr
+WIT: tests/test_send_worker.py::SendWorker::test_the_CEILING_holds_an_sms_row_can_never_claim_read; tests/test_cascade_cancel.py::CascadeCancel::test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row
+FLOOR: UNMEASURED
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L140 AC-4 [ac]
+CAP: Emergency redirect, the sealed web deflection, and the hold until a named human confirms the handoff. The retry ladder is owed. SEC-5 is open (`damper.py:34`)
+MECH: route:POST /api/reports/{report_id}/deflection-rendered; route:POST /api/console/cards/{card_id}/handoff-confirmed; packages.spine.triage.release::confirm_handoff
+WIT: tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES; tests/test_overlay_release.py::OverlayRelease::test_the_handoff_refuses_every_WRONG_state_with_the_state_NAMED
+FLOOR: UNMEASURED
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L141 AC-5 [ac]
+CAP: Model-down landing within 5 s: the landing budget (4.5 s) and the durable breaker. It is timed only in isolation, on a stubbed call
+MECH: packages.spine.understand.pipeline::run_pipeline
+WIT: tests/test_pipeline.py::DegradedLandingTest::test_AC5_a_raw_report_reaches_the_operator_under_5_SECONDS
+FLOOR: UNMEASURED
+EV: evidence/maps/worker-latency-analysis-2026-09-24.md
+
+=== L142 AC-6 [ac]
+CAP: The eval harness's golden set in CI: 179 of 824 cases authored (13 corpus files and 1 golden). The last graded run is the one evals/records/the-47-split-2026-08-28.json records (its ran_at, cases_run and passed are the record's, not restated here). The grading law's standing is G-A6-a
+MECH: packages.spine.tests.corpus_harness::grade
+WIT: tests/test_corpus.py::TheGradingLaw::test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN
+FLOOR: UNMEASURED
+EV: evidence/maps/acceptance-2026-09-24.md; evals/records/the-47-split-2026-08-28.json
+
+=== L143 AC-7 [ac]
+CAP: Accessibility by task completion. The automated layer exists: axe on every surface, and the CDC readability floor on the templates. Ten console acts have an API route and no screen. No assistive-technology run has been made
+MECH: packages.spine.notify.templates::render_body; route:GET /n/{token}
+WIT: tests/test_readability_floor.py::ReadabilityFloorTest::test_BOTH_surfaces_meet_AC7s_READING_GRADE_floor
+FLOOR: UNMEASURED
+EV: evidence/doors/w1b-reader-guard-2026-09-24/DOOR-4514.md
+
+=== L144 AC-8 [ac]
+CAP: The full oracle, including the six GATE_CHECKS executed. Four are wired; two are waived by the founder and not removed. Whether the full oracle is green at `2a52b6a9` was not established by the map
+MECH: evals.run_evals::GATE_CHECKS
+WIT: tests/test_gate_shards.py::RunnerVerdictTest::test_a_FAILING_shard_makes_the_runner_exit_NONZERO
+FLOOR: UNMEASURED
+EV: evidence/maps/acceptance-2026-09-24.md
+
+=== L146 AC-10 [ac]
+CAP: Mid-fan-out crash replay. The create lease holds: 100 concurrent creates give 1 row, measured in isolation. Resume, the reaper and the dead-letter are not wired
+MECH: packages.spine.workorder.store::draft_work_order
+WIT: tests/test_workorder.py::WorkOrderTest::test_ONE_HUNDRED_concurrent_creates_yield_EXACTLY_ONE_row
+FLOOR: UNMEASURED
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L147 AC-11 [ac]
+CAP: Property suites. Routing runs at 24 examples per property against a floor of 2,000; the suite pins the shortfall. The recipient-resolution suite is missing
+MECH: packages.spine.route.apply::route_card
+WIT: tests/test_route_properties.py::RoutePropertyTest::test_the_depth_is_BELOW_the_ratified_floor_TRIPWIRE
+FLOOR: UNMEASURED
+EV: evidence/maps/acceptance-2026-09-24.md
+
+=== L148 AC-12 [ac]
+CAP: Sequencer throughput, and a verifier that detects withholding and substitution. The tamper refusals are built. The salted commitment, the second signer and every load leg are missing
+MECH: packages.spine.proof.verify::verify_export
+WIT: tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_CHAIN_tamper_is_refused_by_name; tests/test_proof_verify.py::ProofVerify::test_a_TAIL_card_drop_WITH_the_head_pinned_is_REFUSED
+FLOOR: UNMEASURED
+EV: evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md
+
+=== L150 AC-14 [ac]
+CAP: The emergency floor without the model: the tripwire covers 2 of 12 lanes (English and Spanish), 28 of 2,400 utterances. `reassess_notice` has no production caller
+MECH: packages.spine.intake.tripwire::tripwire_hit
+WIT: tests/test_intake.py::IntakeSliceTest::test_tripwire_is_multilingual
+FLOOR: UNMEASURED
+EV: evidence/maps/acceptance-2026-09-24.md
+
+=== L151 AC-15 [ac]
+CAP: The worst-night composition trace. The reopen performer and the H-5 co-gate exist (the explorer gives 7144 · 29492 · 45, 0 never fired). Merge, retention, restore and the exit ceremony do not
+MECH: packages.spine.notify.correction::reopen_for_correction
+WIT: tests/test_statespec.py::TestExhaustiveModelCheck::test_no_invariant_violations
+FLOOR: UNMEASURED
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L152 AC-16 [ac]
+CAP: The reporter shield end to end. The read half withholds. Nothing sets `shield_level = 'elevated'`. The export carries the whole tenant chain
+MECH: route:GET /api/console/cards/{card_id}/evidence; packages.spine.console.quarantine_read::read_quarantine
+WIT: tests/test_api.py::ApiEvidenceTest::test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write; tests/test_access_matrix.py::AccessMatrixTest::test_the_matrix_is_NOT_VACUOUS
+FLOOR: UNMEASURED
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L155 G-LS-3 [loop]
+CAP: §5.5 step 2, the doubt-margin expansion
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: unsettled: whether step 2 is Phase-1 scope (map §5 item 14: Phase 1 names criteria engine v1, Phase 2 names ratified doubt-expansion rules)
+
+=== L156 L-S4.machine-done [loop]
+CAP: Machine-`done` stays (ruling 115): a `system_job` may assert `work_done` with itself named as the actor, and the proof records that no human asserted the completion. Built and witnessed (maker 4598, door 4610): the store's close with no `actor_ref` seals `workorder.closed` under `system_job` / `workorder.close` — clause one, which held on main, is now read from the sealed row; that seal's payload carries `human_asserted: false` inside the canonical bytes, so the export a stranger verifies with the published CLI records it — clause two; verifier/EXPORT_FORMAT.md's dated section says how a stranger reads the key and its two absences. The console's close still seals the session's human and carries no such key. No production caller asserts a machine done (the console always passes its human), so the witness drives the store. AMBER because the capability's two clauses rest on a store-entry witness outside E* and the carve-out list (the console close test is named E* by G2a and G4b and guards only the human branch), and that witness's published-CLI run rests on this machine's OpenSSL (door 4610 A1, A2). Ceilings: THEIR close relayed by `record_poll` states nothing about a human — whether ruling 115 reaches a relayed foreign close is the hand's conservative reading (it does not), a fork for the founder; the witness exports through `export_card` + `write_export`, not the console's export route
+MECH: packages.spine.workorder.store::close_work_order
+WIT: tests/test_workorder.py::WorkOrderTest::test_a_MACHINE_DONE_seals_system_job_and_the_VERIFIED_PROOF_says_NO_HUMAN_asserted_it; tests/test_console_dispatch.py::Dispatch::test_the_CLOSE_route_seals_the_SESSIONS_human_and_refuses_like_its_siblings
+FLOOR: n/a
+EV: exchange/RULINGS_2026-09-25.md; evidence/doors/machine-done-2026-09-26/DOOR-4610.md
+
+=== L157 L-S7.zero-audience [loop]
+CAP: The zero-audience rest (ruling 118): a card whose audience count is zero after `protect_complete` (read as no audience slot served) rests as `resolved_pending_proof` only when no draft is armed and no recall is in flight on §5.7's rail — a live `notice.dispatch` item of a `pending_approval`, `withdrawn` or `rejected` notice; otherwise the terminal organ holds it `active` at layer `rest`, and the card's holds read names the reason and the notice, evaluated on every beat and every read (U11f part 2's shape). Built (maker 4600, door 4613). The rail completes a recall: `complete_recalls` runs in the terminal organ, per tenant and not gated on the SMS seam, ending every pending item of every withdrawn or rejected notice as `dead_letter` before the drain — wider than the rest (door 4613 A4) — and the next beat rests the card; the console panel's calm sentence no longer renders over a held rest (door 4613 A1; the reason sentences an operator would read are the founder's to seat). The proof carries no protection claim of its own; a recalled notice's chain is its approval and the withdrawal superseding it, with no dispatch, serving end or delivery. AMBER because both witnesses are isolated (neither in E* nor a carve-out). Ceilings: the rest read happens before the engine's lock (a `belt=` under the lock is the upgrade); `dead_letter` is shared with failing items until a `superseded` state exists (a migration), and the future dead-letter page must key on the notice's state (door 4613 A6); a dead dispatcher's claim keeps its recall in flight (no reaper); `draft_armed` is reachable in production only through `reassess.py`'s retouch, which has no production caller; the web surface does not render `rest_holds`
+MECH: packages.spine.notify.lifecycle::rest_holds; packages.spine.notify.lifecycle::complete_recalls; organ:terminal; organ:dispatch; route:GET /api/console/cards/{card_id}/holds
+WIT: tests/test_terminal_organ.py::TheTerminalHolds::test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY; tests/test_terminal_organ.py::TheTerminalHolds::test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH; tests/test_terminal_organ.py::TheTerminalHolds::test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM
+FLOOR: n/a
+EV: exchange/RULINGS_2026-09-25.md; evidence/doors/zero-audience-2026-09-26/DOOR-4613.md
+
+=== L163 G-A2-d [ac]
+CAP: Policy floors in the epoch ("NEITHER BUILT", `dispatch.py:36-39`), AC-2's lock 3
+MECH: —
+WIT: tests/test_policy_floors.py::PolicyFloors::test_the_FOUR_fail_closed_AS_A_SET
+FLOOR: UNMEASURED
+EV: unsettled: the map records the policy floors in the epoch NEITHER BUILT, but `test_policy_floors.py` witnesses E5.3's four floors failing closed as a set; whether that is AC-2's lock-3 policy floor is not settled
+
+=== L169 G-A6-a [ac]
+CAP: The grading law as the floor states it. Partly built: `grade()` computes a Wilson interval per stratum, and the zero-tolerance, macro ≥0.95, stratum ≥0.90, adversarial-share and language legs (`test_corpus::TheGradingLaw`). No confusion matrix is computed. The map recorded it NOT BUILT; the bytes differ (door 4533 A6)
+MECH: packages.spine.tests.corpus_harness::grade
+WIT: tests/test_corpus.py::TheGradingLaw::test_no_stratum_may_sit_below_NINETY_percent
+FLOOR: UNMEASURED
+EV: 
+
+=== L198 G-A15-b [ac]
+CAP: The reterminalize performer (U11i). It landed on `main` in #233 (worker.py, holds.py, correction.py, migration 0125; maker 4523; door 4525 SAFE at its fourth round on 27eca118 after three refusals; #233 was the landing's second cut), which the row said was in flight until records part 9 corrected it. AMBER: door 4525's report is the one door on these witnesses and this records landing cites it without a re-run; the witnesses drive the local test authority's openssl path in test_terminal_organ and test_living_loop, which the HEDGED pin does not list (records door 4578 B5 corrected the first draft's reason)
+MECH: packages.spine.notify.correction::correction_holds; migration:0125_the_return_reads_a_notices_seals_by_its_id.sql
+WIT: tests/test_terminal_organ.py::TheTerminalHolds::test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after; tests/test_living_loop.py::LivingLoop::test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED
+FLOOR: UNMEASURED
+EV: exchange/DOCKET-2026-09-24.md; evidence/doors/u11i-reterminalize-2026-09-24/DOOR-4525.md
+
+=== L222 J-1 [journey]
+CAP: Member, reporting a problem (essential journey 1). The member can report by web or by SMS and gets a receipt. The member cannot follow up beyond one read: one member route (`GET /api/reports/{report_id}`, J-1.outsider) reads back one state, the verdict-error return, and nothing else (door 4611 A5). M-4's rehearsal walks the journey as one story, from both receipts to the route's export verified by the published verifier in its own process; it drives the verifier's OpenSSL path. The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_journey_1_member_reports`
+MECH: route:POST /api/reports; route:POST /webhooks/sms/inbound
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG
+FLOOR: n/a
+EV: evidence/maps/journeys-2026-09-24.md; evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/m4-j1-2026-09-25/DOOR-4550.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L223 J-2 [journey]
+CAP: Operator, accepting responsibility (essential journey 2). The journey can be walked by API. Ten console acts have no screen. The journey can be walked by API, and one rehearsal walks it on the campus's real window: the routed card and its work order, the page, the assignment, the redirect, the assignee's acknowledgment, the work closed and attested, ending in an export the published CLI verifies in its own process. Every witness drives the published verifier's OpenSSL path. The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_console_dispatch` or `test_journey_2_operator_accepts`
+MECH: route:POST /api/console/session/login; route:POST /api/console/cards/{card_id}/assign
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_console_dispatch.py::Dispatch::test_the_ASSIGN_act_lands_row_seal_and_the_ack_clock; tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT
+FLOOR: n/a
+EV: evidence/maps/journeys-2026-09-24.md; evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/m4-j2-2026-09-25/DOOR-4552.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L224 J-3 [journey]
+CAP: Recipient, receiving protective guidance (essential journey 3). It runs over the fake wires in tests only. A running process wires no provider, so no recipient can receive anything. There is no reply path. The J-3 rehearsal walks one notice from a named human's signature to the phones (the signed words byte-equal to what the seat was shown and to what is on the wire; the reached recipient's own link equal to her own token path — the seat is never shown the link, which send.py:957-963 (the comment; the lines moved with maker 4599's unit — door 4612 A4) appends outside the signed bytes; one of the four residents is reached: a refused, a lost and a stopped send leave no body on the wire), the page that link opens (the triad; a prefetch not counted, a later tap counted and never a read), and the route's export GREEN in the published CLI's own process with the CA and the head pinned. The page carries no content ("not published here yet"). Its witnesses drive the published verifier's OpenSSL path; that path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_notice_page` or `test_journey_3_recipient_guided`
+MECH: route:GET /n/{token}; organ:dispatch
+WIT: tests/test_notice_page.py::NoticePage::test_the_page_RENDERS_the_triad_and_RECORDS_a_fetch_never_a_read; tests/test_journey_3_recipient_guided.py::RecipientGuided::test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them
+FLOOR: n/a
+EV: evidence/maps/journeys-2026-09-24.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; evidence/doors/m4-j3-2026-09-25/DOOR-4551.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L225 J-4 [journey]
+CAP: Maintainer, recovering a failed system (essential journey 4). The process names the unconfigured seams its boot line lists, and a model outage is handled; a database restart under a standing worker is not (door 4553 drove it: a killed connection and a restarted server, past BACKOFF_SECONDS = 30). A send crash and a restore are not. No door ran a uvicorn process. The worker process (python3 -m packages.spine.worker) names three unconfigured seams at boot (anchoring, the wires, understanding; the page lane's on-call contact is not named — door 4553 A6) and refuses a broken authority; a model outage lands every card for a human and opens the durable breaker; a worker killed mid-pass is carried by the next beat; a stalled claimant is refused the wire; a standing worker stops clean on SIGTERM and its mark is a field the operator reads. A database restart under a standing worker is not recovered (maker 4547's probe, re-derived by door 4553 on the real worker for a killed connection and a restarted server: beat isolates the world failure, so run_forever never reconnects). A send crash, a reaper, a dead-letter, a watcher on the mark and a restore are not built. Its witnesses drive the published verifier's OpenSSL path; that path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED` or `test_journey_4_maintainer_recovers`
+MECH: packages.spine.worker::main; route:GET /api/console/health; route:GET /healthz
+WIT: tests/test_living_loop.py::LivingLoop::test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED; tests/test_journey_4_maintainer_recovers.py::MaintainerRecovers::test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night
+FLOOR: n/a
+EV: evidence/maps/journeys-2026-09-24.md; evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/m4-j4-2026-09-25/DOOR-4553.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L226 J-5 [journey]
+CAP: Verifier, establishing what happened (essential journey 5). A stranger verifies an operator-fetched export with the published CLI in its own process, the CA and the head pinned; the J-5 rehearsal walks a returned card (U11i) to that verdict, reads the return from the bundle alone, establishes every approval on the card under its human's name from the bundle, and the CLI refuses a flipped byte, a rewritten tail event and a planted imprint. The as-of question cannot be asked (AC-9). Every witness drives the published verifier's OpenSSL. The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_journey_5_verifier_establishes`
+MECH: route:GET /api/console/cards/{card_id}/export; route:GET /api/console/cards/{card_id}/ledger
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_z_the_UNTAMPERED_bundle_is_GREEN; tests/test_journey_5_verifier_establishes.py::VerifierEstablishes::test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE
+FLOOR: n/a
+EV: evidence/maps/journeys-2026-09-24.md; evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md; evidence/doors/m4-j5-2026-09-25/DOOR-4549.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L227 J-1.distress [journey]
+CAP: Failure path, distress (J1). Built: the tripwire (English and Spanish), the standing 911 line, the web deflection seal and the handoff hold. Missing: the retry ladder, the SMS deflection seal, ten lanes and SEC-5 — so an SMS tripwire card keeps `engaged` and can reach no terminal by any lawful path (the journeys map's "SMS: dead end"); door 4550 read, and did not drive, that the session-less render route, keyed by a `report_id` the open queue serves, could advance one and seal a false `surface: member_web` deflection. M-4's rehearsal walks the built half from real reports: English on the web through the seal, the hold's refusal of a terminal and the handoff; Spanish by SMS to the reply's redirect
+MECH: route:POST /api/reports/{report_id}/deflection-rendered; route:POST /api/console/cards/{card_id}/handoff-confirmed; packages.spine.intake.tripwire::tripwire_hit
+WIT: tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES; tests/test_sms_inbound.py::SmsInbound::test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md; evidence/doors/m4-j1-2026-09-25/DOOR-4550.md
+
+=== L228 J-1.ambiguity [journey]
+CAP: Failure path, ambiguity (J1, J2). U3's ambiguity or abstention lands in `triage_review`, and a human ratifies or routes by API; there is no screen. M-4's rehearsal walks the ambiguity half from a real report on a stub model's answer: `triage_review`, ratified by the route, carried on by the next beat's `ratified` organ; U3 abstention is not walked
+MECH: route:POST /api/console/cards/{card_id}/ratify; organ:ratified
+WIT: tests/test_triage_exits.py::TriageExits::test_the_ratify_route_REFUSES_without_a_witnessed_session; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG; tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/m4-j1-2026-09-25/DOOR-4550.md; evidence/doors/m4-j2-2026-09-25/DOOR-4552.md
+
+=== L229 J-all.inaccessible [journey]
+CAP: Failure path, inaccessible interfaces (every journey). There is automated axe and readability only. Ten acts have no screen. No assistive-technology run exists (AC-7). Ten acts have no screen, each pinned by the J-2 rehearsal's scan of web/src
+MECH: packages.spine.notify.templates::render_body
+WIT: tests/test_readability_floor.py::ReadabilityFloorTest::test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor; tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT
+FLOOR: n/a
+EV: evidence/doors/w1b-reader-guard-2026-09-24/DOOR-4514.md; evidence/doors/m4-j2-2026-09-25/DOOR-4552.md
+
+=== L231 J-2.interrupted [journey]
+CAP: Failure path, interrupted session for an operator (J2). A 12-hour stateless cookie and re-sign-in; server-side revocation is a seam. A 12-hour stateless cookie and re-sign-in; no cookie, an expired token, a changed signature and a token signed with another key are refused alike, and the refused act writes nothing; a seat the directory disables stops resolving at once; server-side revocation is a seam (a copied token outlives logout)
+MECH: route:POST /api/console/session/login; packages.spine.api.session::mint_token
+WIT: tests/test_session.py::SessionSeamTest::test_an_EXPIRED_session_token_is_refused; tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT
+FLOOR: n/a
+EV: evidence/doors/u2g-console-text-2026-09-24/DOOR-4472.md; evidence/doors/m4-j2-2026-09-25/DOOR-4552.md
+
+=== L232 J-2.unavailable [journey]
+CAP: Failure path, unavailable staff (J2, J3). Stale clocks open escalation tasks. The after-hours page is a seam with no pager wire. The shield officer's backup seat is missing (G-A16-b). Stale clocks open escalation tasks (the routed-unassigned arm is walked by rehearsal; the assignment-ack arm needs a real minute and is not). The after-hours page is a seam with no pager wire, and any witnessed seat may answer a page addressed to the on-call contact (no seat binding). A named dispatcher redirects an unanswered hand-off
+MECH: organ:stale; organ:page; route:POST /api/console/escalations/{task_id}/resolve; route:POST /api/console/stale/{task_id}/resolve; route:POST /api/console/assignments/{assignment_id}/reassign
+WIT: tests/test_console_escalations.py::Escalations::test_a_SECOND_close_refuses_409_and_NAMES_THE_OPERATOR_not_the_person; tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/m4-j2-2026-09-25/DOOR-4552.md
+
+=== L233 J-3.stale-approval [journey]
+CAP: Failure path, stale approvals (J3). The epoch fence re-derives at the wire, and an expired notice never flies. The fence is witnessed in isolation. G-1 is not on `main` The epoch fence re-derives at the wire, and an expired notice never flies (the J-3 rehearsal: an apology with a three-second expiry held at T0 is refused by name once its clock has passed and stays `approved`).
+MECH: packages.spine.notify.dispatch::current_epoch; organ:lifecycle
+WIT: tests/test_living_loop.py::LivingLoop::test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it; tests/test_revoked_during_hold.py::RevokedDuringHold::test_a_declaration_REVOKED_during_the_hold_WITHHOLDS_at_RELEASE; tests/test_journey_3_recipient_guided.py::RecipientGuided::test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; evidence/doors/m4-j3-2026-09-25/DOOR-4551.md
+
+=== L234 J-3.delivery [journey]
+CAP: Failure path, delivery failures (J3, J4). A refusal lands `failed` and opens a last-inch task. An ambiguous send is terminal with no reconcile. There is no reaper and no dead-letter (AC-10) An ambiguous send is terminal with no reconcile, and the last-inch sweep opens no task for a person whose only row is ambiguous (restore_reach.py: "NOT ruled"; pinned by the J-3 rehearsal). U11i's `never_sent`, `no_last_inch` and `correction_unreadable` holds have no running-process producer; they are witnessed by fixture only.
+MECH: organ:last_inch; packages.spine.notify.send::run_send
+WIT: tests/test_send_worker.py::SendWorker::test_a_REFUSAL_is_failed_never_dressed_as_delivered; tests/test_journey_3_recipient_guided.py::RecipientGuided::test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/m4-j3-2026-09-25/DOOR-4551.md
+
+=== L235 J-all.privacy [journey]
+CAP: Failure path, privacy boundaries (every journey). Built: RLS and the tenancy guard, the shield's read half, the no-echo refusals and the shred home (0124). Missing: an elevation producer. The export is the whole tenant chain. M-4's rehearsal walks J1's member-side boundaries from real reports: both intake doors refuse flat and echo nothing; the SMS receipt is the same to a stranger's number; every session-less route the route guard's census classifies (its `_resolved()` rows; HEAD and OPTIONS counted only where they are all a route has, so a HEAD- or OPTIONS-only route is pinned) is pinned by method and path, the census's opaque mounts must be none but the console build's `/assets`, and the SPA shell's key must be the build's alone; the contents of a mount are not seen, and a HEAD or OPTIONS beside another method of a route is counted under that method's row (door 4550's A15, cured for HEAD- and OPTIONS-only routes by maker 4594, doors 4605 and 4606); the pinned GETs are asked with a member's ids, none names a reporter's contact, and only the open queue serves her words (it serves every card's `report_id` and `content_text`, Q-13); of the pinned POSTs, the member's two doors and the render seal have their answers pinned (the web receipt by its fields, the SMS reply and the render answers whole), while sign-in, sign-out and the mail provider's callback are not probed for what they return; the ledger and the export refuse a caller with no session. Door 4550 measured the gated export carrying, to any seat, each reporter's contact, SMS `endpoint_matched` and `tripwire.hit`
+MECH: migration:0124_a_shreddable_home_for_ai_prose.sql; packages.spine.store.envelope::shred_envelope
+WIT: tests/test_tenancy_guard.py::TenancyGuard::test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED; tests/test_notice_page.py::NoticePage::test_the_page_carries_NO_OTHER_PERSONS_ANYTHING; tests/test_journey_5_verifier_establishes.py::VerifierEstablishes::test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG; tests/test_journey_3_recipient_guided.py::RecipientGuided::test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; evidence/doors/m4-j1-2026-09-25/DOOR-4550.md; evidence/doors/m4-j3-2026-09-25/DOOR-4551.md; evidence/doors/census-head-options-2026-09-26/DOOR-4605.md; evidence/doors/census-head-options-2026-09-26/BYPASS-4606.md
+
+=== L237 G-J1-b2 [journey]
+CAP: Email opt-out is per channel, as today (ruling 116): "email opt-out arrives with the first email's own link". Built (maker 4599, door 4612): every email the worker drives carries a per-recipient opt-out link (an HMAC token of the campus's and the email row's ids; no address or person in it; outside the signed bytes as the page link is) on the first email and every later one; its GET confirms and writes nothing (mail scanners fetch links), and its POST records one email suppression for that address in channel_suppressions — the SMS STOP's store and idiom — so routine and elevated email to that address is withheld while urgent and critical still go per the law, and texts and other people are untouched; a forged, used or already-stopped link is refused flat and writes nothing. AMBER because the act (the POST withholds email and nothing else) is witnessed only in isolation and the one E* witness (journey 3) opens the link only (door 4612 A4). Not built: the member's standing surface (ruling 113; SC-standing RED), an email START, List-Unsubscribe with the SES adapter. Ceilings: the link's key is SPINE_SESSION_SECRET — unset or rotated, a genuine link is refused (a dedicated link key with a keyring is the upgrade); two racing POSTs of one link met the flat refusal after the maker's second commit (door 4612 A1); the stop keys on the address's exact bytes (0081's one store, shared with the ESP complaint); a fresh link's holder can tell from the GET whether the address is already stopped (A8). The member-facing words are a hand's draft modelled on the seated SMS STOP reply, put to the founder to seat; fixed opt-out prose riding outside the signed words is his reading of D-086 (2) (A3). Supersedes G-J1-b (ruling 116 answered the question that row waited on) — supersedes G-J1-b (ruling 116 answered the question that row waited on)
+MECH: packages.spine.notify.send::email_stop_token; packages.spine.notify.send::stop_email_by_link; route:GET /stop-email/{token}; route:POST /stop-email/{token}
+WIT: tests/test_notice_page.py::EmailStopLink::test_a_FIRST_EMAIL_carries_a_WORKING_link_and_so_does_the_NEXT; tests/test_notice_page.py::EmailStopLink::test_the_link_withholds_ROUTINE_EMAIL_to_that_address_and_NOTHING_ELSE; tests/test_notice_page.py::EmailStopLink::test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING; tests/test_journey_3_recipient_guided.py::RecipientGuided::test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them
+FLOOR: n/a
+EV: exchange/RULINGS_2026-09-25.md; evidence/doors/first-email-optout-2026-09-26/DOOR-4612.md
+
+=== L238 J-1.outsider [journey]
+CAP: Failure path, the outside reporter (ruling 117): a card with no dispatched audience re-enters triage with the reporter told so. Built (maker 4596, door 4611): a named human reopens a `closed_not_campus` card on which no notice was ever dispatched (Guard note G-4's predicate); the terminal organ returns it to `triaged` by the statespec's own `reopen_verdict_error`, through the proof gate, sealed `card.reterminalized{verdict_error}`; the ratification the wrong verdict followed is disowned (`_LIVE_RATIFICATION`), so the card waits `unclaimed` until a named human ratifies afresh. The reporter's read (`GET /api/reports/{report_id}`, no session, keyed by the receipt's id — the open queue's existing posture, door 4611 §4) says the report is back, in the hand's words seated under ruling 100 and put to the founder to strike or amend, and is one flat 404 otherwise. M-4's rehearsal walks it (journey 1's ⑥b). AMBER because the reporter-facing words await the founder's word and no screen links to the read and no SMS or email carries it; once the card leaves triage the read says nothing (the seated reporter's-return rows are another unit); the holds read says `returns_to_triage` for such a card until the return (door 4611 A10; the maker's second commit)
+MECH: packages.spine.worker::_verdict_errors; packages.spine.worker::_terminal; packages.spine.worker::_ratified_claims; route:GET /api/reports/{report_id}
+WIT: tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG; tests/test_verification.py::Attestation::test_a_card_RE_ENTERED_by_the_ACT_attests_on_its_FRESH_ratification
+FLOOR: n/a
+EV: exchange/RULINGS_2026-09-25.md; evidence/doors/outsider-2026-09-26/DOOR-4611.md
+
+=== L239 I-1 [integration]
+CAP: [seam] SMS outbound (Twilio). In the code's words, "NOTHING in this repo can reach a phone"; fakes exist only under tests
+MECH: packages.spine.notify.sms::SmsAdapter
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT
+FLOOR: n/a
+EV: evidence/doors/n2-fake-wires-2026-09-24/DOOR-4448.md
+
+=== L240 I-2 [integration]
+CAP: [fake] SMS inbound webhook: "fake-Twilio shape", "UNAUTHENTICATED IN THE SANDBOX". It takes JSON, not Twilio's form-encoded body
+MECH: route:POST /webhooks/sms/inbound; packages.spine.api.app::SmsInboundIn
+WIT: tests/test_sms_inbound.py::SmsInbound::test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too
+FLOOR: n/a
+EV: evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md
+
+=== L241 I-3 [integration]
+CAP: [seam] Email outbound (SES): "The real SES adapter lands at the wire gate"; fakes exist only under tests
+MECH: packages.spine.notify.email::EmailAdapter
+WIT: tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT
+FLOOR: n/a
+EV: evidence/doors/n2-fake-wires-2026-09-24/DOOR-4448.md
+
+=== L242 I-4 [integration]
+CAP: [sandbox] The ESP delivery-event webhook: "UNAUTHENTICATED IN THE SANDBOX". SES has never driven it
+MECH: route:POST /webhooks/email/events; packages.spine.api.app::email_events
+WIT: tests/test_cascade_cancel.py::CascadeCancel::test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L244 I-6 [integration]
+CAP: [charter] The public TSAs (DigiCert, Sectigo): "exactly TWO authorities", reached by the chartered act, by hand. No production signer posts to either. The recorded tokens of 2026-08-25 are re-verified offline
+MECH: packages.spine.proof.tsa::verify
+WIT: tests/test_tsa_charter.py::TheTsaCharterHolds::test_both_captured_tokens_verify_against_the_recorded_digest
+FLOOR: n/a
+EV: evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md; evals/records/tsa/digicert.txt
+
+=== L245 I-7 [integration]
+CAP: [unconfigured] The model providers (anthropic, moonshot, fireworks): "The mind stays unconfigured, by name, until both rows are his". Real calls were last recorded on 2026-08-29 (59 run, 28 passed: evals/records/the-47-split-2026-08-28.json, ran_at 2026-08-29T04:42Z; the 2026-08-26 run had 12 of 59)
+MECH: packages.spine.understand.router::route_in_force
+WIT: tests/test_living_loop.py::LivingLoop::test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key
+FLOOR: n/a
+EV: evals/records/the-62-final.json; evals/records/the-47-split-2026-08-28.json
+
+=== L246 I-8 [integration]
+CAP: [stub] CMMS: "THE STUB CAN NEVER RETURN `Created`", which is Phase 1's scope. Our own store is the production port. The stub's witness is isolated
+MECH: packages.spine.workorder.stub::StubbedVendor
+WIT: tests/test_workorder.py::WorkOrderTest::test_the_STUB_can_never_return_Created_and_the_OUTAGE_is_SEALED
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L248 I-10 [integration]
+CAP: [seam] The on-call pager: "THE CHANNEL IS THE SEAM … A page row therefore claims only that the LAW ran"
+MECH: packages.spine.paging::sweep_pages
+WIT: tests/test_paging.py::PageLane::test_j_the_beat_carries_the_page_organ
+FLOOR: n/a
+EV: evals/records/door-page-lane-2026-08-28.md
+
+=== L249 I-11 [integration]
+CAP: [standalone] The published verifier, the in-tree CLI: "STANDALONE ON PURPOSE: python3 stdlib + the openssl CLI". The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). AMBER because the public mirror's sync is not established (G-J5-c; the map's 'mirror sync NOT ESTABLISHED')
+MECH: verifier.verify_libration_export::main
+WIT: tests/test_third_party_verifier.py::TheStandaloneVerifier::test_z_the_UNTAMPERED_bundle_is_GREEN; tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT
+FLOOR: n/a
+EV: evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md; evidence/doors/p2c-pathone-strict-2026-09-24/DOOR-4506.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md
+
+=== L257 R-S1.handoff-state [refusal]
+CAP: A handoff in the wrong state is refused with the state named, and a second confirmation is never resealed. The witnesses are isolated
+MECH: packages.spine.triage.release::confirm_handoff
+WIT: tests/test_overlay_release.py::OverlayRelease::test_the_handoff_refuses_every_WRONG_state_with_the_state_NAMED; tests/test_overlay_release.py::OverlayRelease::test_a_SECOND_confirmation_is_refused_not_resealed
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L259 R-S1.sms-body [refusal]
+CAP: SMS inbound refuses every validation failure with the fixed 400, echoing nothing. The witness is isolated: it is not in E\* and not carved out
+MECH: route:POST /webhooks/sms/inbound
+WIT: tests/test_sms_inbound.py::SmsInbound::test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too; tests/test_sms_inbound.py::SmsInbound::test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written
+FLOOR: n/a
+EV: evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md
+
+=== L263 R-S2.pin [refusal]
+CAP: A missing model pin or prompt is refused, never defaulted. The witness is isolated
+MECH: packages.spine.understand.pipeline::run_pipeline
+WIT: tests/test_pipeline.py::PipelineTest::test_a_missing_model_pin_or_prompt_is_REFUSED_not_defaulted
+FLOOR: n/a
+EV: evals/records/door-dispatch-lane-2026-08-29.md
+
+=== L290 R-S7.ceiling [refusal]
+CAP: A delivery row never claims more than its channel can know: an SMS row can never claim read, and a bounce demotes. The witnesses are isolated; the exhaustive matrix is G-A3
+MECH: packages.spine.notify.send::record_dlr; migration:0089_the_accept_moment_stops_moving.sql
+WIT: tests/test_send_worker.py::SendWorker::test_the_CEILING_holds_an_sms_row_can_never_claim_read; tests/test_cascade_cancel.py::CascadeCancel::test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row
+FLOOR: n/a
+EV: evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md
+
+=== L297 R-S8.tamper [refusal]
+CAP: The published verifier refuses a chain, Merkle, timestamp or unanchored tamper by name. Every witness drives OpenSSL. The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_journey_5_verifier_establishes`, and this row's evidence holds no line the test's rule 13 reads as that module's green run Each refusal is one verdict line whatever string an event's `seq` or a card's `card_id` holds: the seq is printed as its repr, and a card_id too unless it is a UUID's text (maker 4623; door 4621 A5), and a checkpoint_id by the card_id's rule (maker 4626; door 4624 A2), in the published and in-tree verifiers alike (maker 4617; door 4607 A4; door 4621). A field whose shape the layer reading it cannot use — an event missing a canonical-envelope field other than `seq`, a card_id neither a string nor null, an event_id that is not a string — is that layer's one-line refusal (RED [canonical] or RED [merkle], exit 1), never a stack trace, in both verifiers alike (maker 4623; door 4621 A9; door 4624 A3 narrowed the sentence: a missing `seq` is UNUSABLE, and a leaf row of the wrong shape is passed over, not refused). A bundle nested more than 100 arrays and objects deep, or past the reading Python's own JSON parser, is one UNUSABLE line before any layer reads it, never a traceback — through the published CLI (exit 2); in-tree, from `verify_export` on any export, and from `read_export` except where the depth sits in a base64 field, which it refuses by raising, as it refuses any non-string there (door 4628 A9); an event without `seq`, or seqs of two types at the bundle's first sort, is `unusable` in-tree as it is UNUSABLE in the CLI, while a card's own sort can still raise on seqs the first sort never compared, on main and at the tip alike (door 4628 A8; a cure owed); a `tenant_id`, `literal` or `actor_type` that is not a string, or an `actor_ref` neither a string nor null, is RED [canonical] on one line, however the canonical bytes were derived (it was GREEN), while `seq`'s type is not checked; a missing or non-string `event_id` is named in its card's leaf refusal (maker 4626; door 4624 A1, A4, A5, A6; door 4628).
+MECH: verifier.verify_libration_export::verify_export; packages.spine.proof.verify::verify_export
+WIT: tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_CHAIN_tamper_is_refused_by_name; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_MERKLE_tamper_is_refused_by_name; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_TIMESTAMP_tamper_is_refused_by_name; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_an_UNANCHORED_event_is_refused_by_name; tests/test_journey_5_verifier_establishes.py::VerifierEstablishes::test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_seq_or_card_id_holding_a_LINE_BREAK_forges_no_verdict_line; tests/test_proof_verify.py::ProofVerify::test_a_seq_or_card_id_holding_a_LINE_BREAK_forges_no_verdict_line; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_WRONG_SHAPE_is_one_line_and_only_a_UUID_card_is_bare; tests/test_proof_verify.py::ProofVerify::test_a_WRONG_SHAPE_is_one_line_and_only_a_UUID_card_is_bare; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_DEEPLY_NESTED_file_is_ONE_UNUSABLE_line_never_a_traceback; tests/test_proof_verify.py::ProofVerify::test_a_DEEPLY_NESTED_bundle_is_ONE_UNUSABLE_line_never_a_raise; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_TYPE_the_table_forbids_is_one_line_and_every_id_is_bare_only_as_a_UUID; tests/test_proof_verify.py::ProofVerify::test_a_TYPE_the_table_forbids_is_one_line_and_every_id_is_bare_only_as_a_UUID
+FLOOR: n/a
+EV: evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md; evidence/doors/raw-seq-verdicts-2026-09-26/DOOR-4621.md; evidence/doors/verdict-shapes-2026-09-26/DOOR-4624.md; evidence/doors/verifier-nesting-2026-09-26/DOOR-4628.md
+
+=== L298 R-S8.truncation [refusal]
+CAP: A pinned head that is not reached is refused as truncation, in both verifiers, in the same words, which name the field that missed — a dropped tail (the last seq short of the pin) or a row hash at the pinned seq that is not the pinned one — the head, or an earlier event with the chain re-derived after it, was rewritten (maker 4595, door 4607; door 4549 A4). Every witness drives OpenSSL. The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version). That run did not include `test_journey_5_verifier_establishes`, and this row's evidence holds no line the test's rule 13 reads as that module's green run A pin the in-tree verifier is handed that is not an integer is printed as its repr in both truncation lines, so a string pin equal to a hostile seq stays one line (maker 4623; door 4621 A8).
+MECH: verifier.verify_libration_export::verify_export; packages.spine.proof.verify::verify_export
+WIT: tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_pinned_head_NOT_REACHED_is_refused_as_truncation; tests/test_proof_verify.py::ProofVerify::test_a_TAIL_card_drop_WITH_the_head_pinned_is_REFUSED; tests/test_journey_5_verifier_establishes.py::VerifierEstablishes::test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE; tests/test_third_party_verifier.py::TheStandaloneVerifier::test_a_MISSED_head_is_SAID_as_what_was_COMPARED_in_both_verifiers; tests/test_proof_verify.py::ProofVerify::test_a_PIN_equal_to_a_hostile_seq_is_said_on_one_line
+FLOOR: n/a
+EV: evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md; evidence/doors/walkjoin-truncation-2026-09-26/DOOR-4607.md; evidence/doors/verdict-shapes-2026-09-26/DOOR-4624.md
+
+=== L300 R-S8.immutable [refusal]
+CAP: Every insert-only table refuses UPDATE, DELETE and TRUNCATE, in replica mode too. No tracked record shows this module green by name: redoor-d124 (`:67`) ran "the three modules" without listing them
+MECH: migration:0006_approvals_and_projections.sql
+WIT: tests/test_schema_immutability.py::ImmutableAtRest::test_EVERY_INSERT_ONLY_TABLE_REFUSES_UPDATE_DELETE_AND_TRUNCATE; tests/test_schema_immutability.py::ImmutableAtRest::test_the_INSERT_ONLY_REFUSAL_SURVIVES_REPLICA_MODE
+FLOOR: n/a
+EV: evals/records/redoor-d124-2026-08-25.md
+
+=== L315 SC-P1.judge-charter [scope]
+CAP: The Judge-Agent charter, written before any feature that judges a person
+MECH: —
+WIT: 
+FLOOR: n/a
+EV: unsettled: no judging feature exists in Phases 1–4 by design (GROUNDWORK §6 cross-phase items); the absence is a named waiver at `evals/run_evals.py:158`
+
+=== L330 G-J4-d [journey]
+CAP: Was RED at journey 4's landing; the probe and its re-derivation on the real worker are door 4553's record (evidence/doors/m4-j4-2026-09-25/DOOR-4553.md). A standing worker survives a database restart: a world failure inside a beat reaches run_forever's reconnect. Built (f3051bc2, carried by maker 4572 and named by the cherry-pick line of the landed commit): beat's organ() raises OperationalError out of the beat when its connection is closed, so run_forever reconnects after BACKOFF_SECONDS; every other exception, a live connection's OperationalError included, stays one organ's error. AMBER: the witnesses are real worker processes whose mark, exit code and log are read back (no §2 artifact), its three tests were not in door 4579's recorded run (they landed after its tree `e04556f5`), and a half-open socket is not detected (the ponytail ceiling). A stop during the reconnect backoff is honoured (door 4564 A1; maker 4583, door 4588): the backoff sleeps in one-second slices and checks the stop between them and before reconnecting, witnessed by StandingWorkerReconnects's third test (SIGTERM with the database down; exit 0 within 10 s). A stop between beats is honoured too (door 4588 A1; maker 4592, door 4603): both of run_forever's sleeps go through one helper that sleeps in one-second slices and returns within one slice (up to a second) of a stop being asked for, so a SIGTERM in the sleep between beats exits 0 without another beat and the mark stays at the last completed beat, witnessed by StandingWorkerReconnects's fourth test (--interval 20; exit 0 within 5 s; the mark re-read by SQL unchanged; no further beat line); the backoff witness under the slices-blind mutation was measured red by door 4603 (its A7), lifting the maker's could-not-verify. Dated correction, 2026-09-26: the identity that door 4588's A2 scoped to the exit code ('"Identical to a stop between beats" holds for the exit code, not for the mark') holds for the mark too after d6008485 — neither path runs a beat after the stop; only the exit line and run_forever's discarded return differ by path
+MECH: packages.spine.worker::beat; packages.spine.worker::run_forever
+WIT: tests/test_worker_seams.py::StandingWorkerReconnects::test_a_KILLED_connection_then_a_RESTARTED_server_RECONNECT; tests/test_worker_seams.py::StandingWorkerReconnects::test_an_ERROR_on_a_LIVE_connection_stays_ONE_ORGANS; tests/test_worker_seams.py::StandingWorkerReconnects::test_a_STOP_during_the_BACKOFF_EXITS_0_with_the_server_DOWN; tests/test_worker_seams.py::StandingWorkerReconnects::test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS
+FLOOR: n/a
+EV: evidence/doors/worker-db-restart-2026-09-25/DOOR-4564.md; evidence/doors/worker-stop-2026-09-26/DOOR-4588.md; evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md; evidence/doors/worker-beat-stop-2026-09-26/DOOR-4603.md
+
