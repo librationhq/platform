@@ -1,0 +1,19 @@
+{
+  "at": "2026-09-28T23:42:17.135487+00:00",
+  "head": "0b591e927c95ecb1ea8723bc1672ae61d61c2537",
+  "tree": "027a3f0c323e56473ddcaad8c0184699c611df02",
+  "shortstat": "30 files changed, 3912 insertions(+)",
+  "clean": true,
+  "product_head": "bbca550c1878246894873f4f7d4b409ec36fad63",
+  "usage": {
+    "timestamp": "2026-09-28T23:42:04.201Z",
+    "total_token_usage": {
+      "input_tokens": 383204329,
+      "cached_input_tokens": 374692608,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1832433,
+      "reasoning_output_tokens": 607164,
+      "total_tokens": 385036762
+    }
+  }
+}

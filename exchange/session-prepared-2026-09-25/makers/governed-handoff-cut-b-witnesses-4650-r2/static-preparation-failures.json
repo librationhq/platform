@@ -1,0 +1,9 @@
+[
+  {
+    "step": "instrument patch assembly",
+    "exit": 1,
+    "error": "ValueError: substring not found",
+    "cause": "searched unannotated ALLOWED_WEAKENINGS assignment; immutable source has a type annotation",
+    "effect": "harness probe and patch were saved; migration declaration patch not yet saved; no imports/runtime or RED credit"
+  }
+]

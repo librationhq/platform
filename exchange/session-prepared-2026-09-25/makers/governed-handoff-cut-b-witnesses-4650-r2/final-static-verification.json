@@ -1,0 +1,56 @@
+{
+  "scope": "stdlib AST/compile, hashes and immutable Git reads only; no import/test/runtime",
+  "inputs_verified": 28,
+  "prior_frozen_manifest_members_verified": 11,
+  "candidate_bytes": 112128,
+  "candidate_sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d",
+  "exact_bbca_prefix": true,
+  "append_and_patch_equal_candidate": true,
+  "test_methods_by_class": {
+    "GovernedHandoffProducer": 1,
+    "GovernedHandoffCutBProducer": 20,
+    "GovernedHandoffCutBWalking": 1,
+    "GovernedHandoffCutBStore": 13,
+    "GovernedHandoffCutBProofShapes": 8,
+    "GovernedHandoffCutBFence": 5,
+    "GovernedHandoffCutBHistory": 3,
+    "GovernedHandoffCutBOrigin": 3
+  },
+  "total_methods": 54,
+  "instrument_candidates": {
+    "db/apply_harness.py": {
+      "bytes": 165603,
+      "sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2",
+      "unchanged_top_level_functions_classes": [
+        "run",
+        "psql"
+      ],
+      "changed_old_functions": [
+        "main"
+      ],
+      "new_functions": [
+        "probe_0127_governed_handoff"
+      ],
+      "syntax_compile_only": true
+    },
+    "packages/spine/tests/test_migrations.py": {
+      "bytes": 118986,
+      "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a",
+      "unchanged_top_level_functions_classes": [
+        "_authorization_comments",
+        "TestMigrationCorpus"
+      ],
+      "changed_old_functions": [],
+      "new_functions": [],
+      "syntax_compile_only": true,
+      "only_changed_assignments": [
+        "GLOBAL_TABLES",
+        "ALLOWED_WEAKENINGS",
+        "KNOWN_WIDENINGS"
+      ]
+    }
+  },
+  "tests_executed": 0,
+  "resources_acquired": 0,
+  "source_and_live_census": "unmeasured"
+}

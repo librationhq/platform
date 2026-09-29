@@ -1,0 +1,111 @@
+
+
+class GovernedHandoffCutBFence(unittest.TestCase):
+    """SOURCE INTERFACE REQUIRED: spine.eh_validate_entry is a proposed
+    domain-specific SQL predicate boundary, not an existing/future Python worker.
+    No callback or send follows this function in these B fixtures. Tests cannot
+    earn RED from absent function/column/setup. See SOURCE-INTERFACES.md.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):handoff_isolated_store_fixture(self)
+    _row=GovernedHandoffCutBStore._row
+    _facts=GovernedHandoffCutBStore._facts
+    _new_episode=GovernedHandoffCutBStore._new_episode
+    _prepare=GovernedHandoffCutBStore._prepare
+    _claim=GovernedHandoffCutBStore._claim
+    _permit=GovernedHandoffCutBStore._permit
+    _prepared_claim=GovernedHandoffCutBStore._prepared_claim
+    _execution_uncertain=GovernedHandoffCutBStore._execution_uncertain
+    _observation=GovernedHandoffCutBStore._observation
+    _append_observation=GovernedHandoffCutBStore._append_observation
+    _wait_old_lease=GovernedHandoffCutBStore._wait_old_lease
+    _settle=GovernedHandoffCutBStore._settle
+
+    def _entry(self,attempt,permit,*,claimant='fictional-store-claimant',conn=None):
+        conn=conn or self.conn
+        observation=self._observation(attempt,'not_seen')
+        return conn.execute('SELECT spine.eh_validate_entry(%s,%s,%s,%s,%s::jsonb)',
+            (db_util.TENANT,attempt,permit,claimant,json.dumps(observation))).fetchone()[0]
+
+    def test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            with self.conn.transaction():
+                attempt=self._prepare(episode);self._claim(attempt);permit=self._permit(attempt)
+            with handoff_named(self,'eh_committed_intent'):
+                self._entry(attempt,permit['permit_id'])
+        # Lawful opposite: actual committed rows, independent top-level boundary.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            entry=self._entry(attempt,permit['permit_id'])
+            self.assertEqual(entry['permit_id'],permit['permit_id'])
+            self.assertEqual(entry['lease_generation'],1)
+            self.assertEqual(set(entry),{'entry_at_db','first_due_at_db','permit_id','lease_generation','entry_epoch'})
+        # No fake callback: this does not witness client ACK or real transport.
+
+    def test_committed_intent_but_new_permit_in_entry_transaction_refuses(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():
+            attempt=self._prepare(episode);self._claim(attempt)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            permit=self._permit(attempt)
+            with handoff_named(self,'eh_committed_permit'):
+                self._entry(attempt,permit['permit_id'])
+        with self.conn.transaction():
+            self.assertEqual(self._entry(attempt,permit['permit_id'])['permit_id'],permit['permit_id'])
+
+    def test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        self._execution_uncertain(attempt);self._settle(episode,card,attempt)
+        # Both the old lease and permit may now be expired. This paired test
+        # proves current-state/generation rejection, NOT isolated stale-generation
+        # refusal while an old permit is still live; that concurrent C case is owed.
+        with handoff_named(self,'eh_entry_claim'):
+            self._entry(attempt,permit['permit_id'])
+        with self.conn.transaction():
+            new=self._claim(attempt);fresh=self._permit(attempt)
+        self.assertEqual(new['lease_generation'],2)
+        with handoff_named(self,'eh_entry_claim'):
+            self._entry(attempt,permit['permit_id'])
+        with handoff_named(self,'eh_entry_claim'):
+            self._entry(attempt,fresh['permit_id'],claimant='fictional-old-claimant')
+        with self.conn.transaction():
+            self.assertEqual(self._entry(attempt,fresh['permit_id'])['lease_generation'],2)
+
+    def test_real_freeze_and_revocation_block_current_entry_without_receipt_claim(self):
+        from packages.spine.notify.freeze import set_freeze
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        with self.conn.transaction():self._entry(attempt,permit['permit_id'])
+        set_freeze(self.conn,actor_ref='dean-rivera',reason='Fictional freeze witness.',frozen=True,tenant_id=db_util.TENANT)
+        try:
+            with handoff_named(self,'eh_entry_authority'):self._entry(attempt,permit['permit_id'])
+        finally:
+            set_freeze(self.conn,actor_ref='dean-rivera',reason='End fictional freeze witness.',frozen=False,tenant_id=db_util.TENANT)
+        artifact=self._row('emergency_handoffs','episode_id',episode)['artifact_id']
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional current authority revoked.'})
+        self.assertEqual(r.status_code,200,r.text)
+        with handoff_named(self,'eh_entry_authority'):self._entry(attempt,permit['permit_id'])
+        self.assertEqual(self._row('emergency_handoff_attempts','attempt_id',attempt)['outcome'],None)
+
+    def test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant(self):
+        # This is actual app permission/locking shape, not the timed two-actor race.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.assertEqual(self.conn.execute('SELECT current_user').fetchone()[0],'spine_app')
+            for name in ['emergency_handoff_settings','send_policy','tenant_send_freeze',
+                         'releases','graph_releases','operators','tenants',
+                         'emergency_handoff_heads','emergency_handoff_revocations']:
+                self.conn.execute('LOCK TABLE spine.'+name+' IN SHARE MODE')
+            locks=self.conn.execute("SELECT c.relname,l.mode FROM pg_locks l JOIN pg_class c ON c.oid=l.relation "
+                "WHERE l.pid=pg_backend_pid() AND l.granted AND c.relname='tenant_send_freeze'").fetchall()
+            self.assertIn(('tenant_send_freeze','ShareLock'),locks)
+        # Actual first-freeze INSERT contender and converse serialized outcome
+        # stay in the future C concurrency schedule, with bounded lock timeout.

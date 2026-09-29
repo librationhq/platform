@@ -1,0 +1,8 @@
+exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch:111: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch:112: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch:123: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch:128: trailing whitespace.
++ 

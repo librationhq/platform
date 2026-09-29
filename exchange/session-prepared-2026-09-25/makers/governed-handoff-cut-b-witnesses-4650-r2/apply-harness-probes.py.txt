@@ -1,0 +1,93 @@
+
+
+def probe_0127_governed_handoff():
+    """PR83 paired predicate probes; no canonical/export claim for dummy bytes.
+
+    SOURCE INTERFACE: adopted typed INSERTs must derive complete records/proofs.
+    Run only in the root-owned unchanged fixed harness, never a child worker.
+    """
+    import json
+    from uuid import uuid4
+    def quoted(value):
+        return "'" + str(value).replace("'", "''") + "'"
+    def js(value):
+        return quoted(json.dumps(value,sort_keys=True,separators=(',',':')))+'::jsonb'
+    actor=json.loads(psql("SELECT json_build_object('id',operator_id,'handle',handle) FROM spine.operators "
+                         "WHERE tenant_id='"+TENANT+"' AND handle='dean-rivera' AND active;",tenant=TENANT))
+    graph=psql("SELECT g.release_id FROM spine.graph_releases g JOIN spine.releases r USING(release_id) "
+               "WHERE g.tenant_id='"+TENANT+"' AND r.kind='graph' ORDER BY r.ratified_at DESC,r.release_id DESC LIMIT 1;",tenant=TENANT)
+    assert graph and actor['id'], '0127 producer prerequisites must actually exist'
+    prior=psql("SELECT artifact_id FROM spine.emergency_handoff_heads WHERE tenant_id='"+TENANT+"';",tenant=TENANT)
+    body={'request_id':str(uuid4()),'replaces_artifact_id':prior or None,'reason':'Fictional harness authority.',
+          'owner_handle':actor['handle'],'contacts':[{'contact_ref':'fictional-harness-desk','endpoint':'555-0142'}],
+          'template_id':'fictional_referral_v1','mode':'fake_auto'}
+    request={'action':'ratify','tenant_id':TENANT,'actor_id':actor['id'],'body':body,'graph_release_ref':graph}
+    declaration="SELECT set_config('app.handoff_actor_id',"+quoted(actor['id'])+",false);"
+    # set_config SELECT would add a result line; SET preserves one JSON result.
+    declaration='SET app.handoff_actor_id='+quoted(actor['id'])+';'
+    made=json.loads(psql('SET ROLE spine_app; '+declaration+
+        'INSERT INTO spine.emergency_handoff_artifacts(tenant_id,request_id,request_snapshot) VALUES('
+        +quoted(TENANT)+','+quoted(body['request_id'])+','+js(request)+') '
+        "RETURNING json_build_object('artifact_id',artifact_id,'proof',ratification_proof);",tenant=TENANT))
+    ratified={k:v for k,v in made['proof'].items() if k!='_actor'}
+    revoke={'request_id':str(uuid4()),'reason':'End fictional harness authority.','artifact_id':made['artifact_id']}
+    request={'action':'revoke','tenant_id':TENANT,'actor_id':actor['id'],'body':revoke}
+    revoked=json.loads(psql('SET ROLE spine_app; '+declaration+
+        'INSERT INTO spine.emergency_handoff_revocations(tenant_id,artifact_id,request_id,request_snapshot) VALUES('
+        +quoted(TENANT)+','+quoted(made['artifact_id'])+','+quoted(revoke['request_id'])+','+js(request)+'); '
+        "SELECT payload FROM spine.event_staging WHERE tenant_id="+quoted(TENANT)+
+        " AND literal='emergency_handoff.artifact_revoked' AND payload->>'request_id'="+quoted(revoke['request_id'])+';',tenant=TENANT))
+    revoked={k:v for k,v in revoked.items() if k!='_actor'}
+    card=psql('INSERT INTO spine.cards(tenant_id,overlay) VALUES('+quoted(TENANT)+",'engaged') RETURNING card_id;",tenant=TENANT)
+    for offset,(literal,payload) in enumerate([('emergency_handoff.artifact_ratified',ratified),
+                                              ('emergency_handoff.artifact_revoked',revoked)]):
+        def event(cid,content):
+            return ('INSERT INTO spine.events(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash) VALUES('
+                +quoted(TENANT)+','+str(127000+offset)+','+('NULL' if cid is None else quoted(cid))+','+quoted(literal)
+                +",'human',"+quoted(actor['handle'])+','+js(content)+",decode('00','hex'),decode('00','hex')); ")
+        got=psql('BEGIN; SET LOCAL ROLE spine_app; '+event(None,payload)+
+            'SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM spine.events WHERE tenant_id='+quoted(TENANT)+
+            ' AND seq='+str(127000+offset)+'; ROLLBACK;',tenant=TENANT)
+        assert got=='1', '0127 positive artifact predicate inserted no real row'
+        psql('SET ROLE spine_app; '+event(None,{k:v for k,v in payload.items() if k!='scope'}),
+             tenant=TENANT,expect_fail=True,named='card_scope')
+        psql('SET ROLE spine_app; '+event(None,{**payload,'scope':'system'}),
+             tenant=TENANT,expect_fail=True,named='eh_artifact_event_shape')
+        psql('SET ROLE spine_app; '+event(card,payload),
+             tenant=TENANT,expect_fail=True,named='eh_artifact_event_shape')
+    # A legitimate store-discovered manual episode, not fabricated send authority.
+    episode=psql('SET ROLE spine_app; INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES('
+                 +quoted(TENANT)+','+quoted(card)+') RETURNING episode_id;',tenant=TENANT)
+    assert episode, '0127 page needs a real episode'
+    psql('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES('+quoted(TENANT)+
+         ",'fictional-harness-oncall') ON CONFLICT DO NOTHING;",tenant=TENANT)
+    contact=psql('SELECT contact_ref FROM spine.oncall_contacts WHERE tenant_id='+quoted(TENANT)+';',tenant=TENANT)
+    minutes=psql("SELECT value->>'minutes' FROM spine.send_policy WHERE policy_key='oncall_page_ack' ORDER BY version DESC LIMIT 1;")
+    assert minutes.isdecimal() and contact
+    # Match incumbent _page's source writes exactly, then force deferred checks.
+    page_sql=("WITH made AS (INSERT INTO spine.pages(tenant_id,subject_kind,subject_id,card_id,contact_ref,channel,ack_deadline) VALUES("
+        +quoted(TENANT)+",'emergency_handoff',"+quoted(episode)+','+quoted(card)+','+quoted(contact)
+        +",'seam',now()+make_interval(mins=>"+minutes+")) RETURNING *) INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) "
+        "SELECT tenant_id,card_id,'page.sent',jsonb_build_object('page_id',page_id::text,'subject_kind',subject_kind,"
+        "'subject_id',subject_id::text,'contact',contact_ref,'channel',channel,'ack_deadline',ack_deadline::text,"
+        "'_actor',jsonb_build_object('type','system_job','ref','paging.sweep')) FROM made; ")
+    got=psql('BEGIN; SET LOCAL ROLE spine_app; '+page_sql+'SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM spine.pages WHERE tenant_id='
+             +quoted(TENANT)+" AND subject_kind='emergency_handoff' AND subject_id="+quoted(episode)+'; ROLLBACK;',tenant=TENANT)
+    assert got=='1', '0127 new page predicate positive did not exist'
+    for kind in ('escalation_task','fold_quarantine','restore_reach_high_need'):
+        got=psql('BEGIN; SET LOCAL ROLE spine_app; INSERT INTO spine.pages(tenant_id,subject_kind,subject_id,card_id,contact_ref,channel,ack_deadline) VALUES('
+            +quoted(TENANT)+','+quoted(kind)+',gen_random_uuid(),'+quoted(card)+','+quoted(contact)
+            +",'seam',now()+interval '30 minutes') RETURNING subject_kind; SET CONSTRAINTS ALL IMMEDIATE; ROLLBACK;",tenant=TENANT)
+        assert got==kind, '0127 changed an incumbent page subject'
+    psql('SET ROLE spine_app; INSERT INTO spine.pages(tenant_id,subject_kind,subject_id,card_id,contact_ref,channel,ack_deadline) VALUES('
+         +quoted(TENANT)+",'bogus_kind',gen_random_uuid(),"+quoted(card)+','+quoted(contact)+",'seam',now()+interval '30 minutes');",
+         tenant=TENANT,expect_fail=True,named='pages_subject_kind_check')
+    settings=json.loads(psql('SET ROLE spine_app; SELECT settings FROM spine.emergency_handoff_settings WHERE version=1 AND provisional;'))
+    assert type(settings) is dict and all(type(v) is int and v>0 for v in settings.values())
+    assert 'tenant_id' not in settings and 'contact_ref' not in settings
+    psql('SET ROLE spine_app; UPDATE spine.emergency_handoff_settings SET provisional=false WHERE version=1;',
+         expect_fail=True,named='eh_immutable')
+    for bad in ({**settings,'extra':1},{**settings,'max_starts':True}):
+        psql('SET ROLE spine_app; INSERT INTO spine.emergency_handoff_settings(version,provisional,settings) VALUES(1,true,'+js(bad)+');',
+             expect_fail=True,named='eh_settings_shape')
+    print('• 0127: real complete artifact proofs satisfy the card-free predicates; missing/wrong scope and card attachment refuse by their named guards. Four page subjects admit real rows and bogus_kind refuses. Global settings remain typed and immutable. Predicate evidence only, no canonical/export or delivery claim.')

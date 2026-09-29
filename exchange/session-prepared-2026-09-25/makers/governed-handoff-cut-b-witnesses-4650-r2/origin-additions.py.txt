@@ -1,0 +1,98 @@
+
+
+class GovernedHandoffCutBOrigin(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api=importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):handoff_isolated_store_fixture(self)
+    _row=GovernedHandoffCutBStore._row
+    _facts=GovernedHandoffCutBStore._facts
+
+    def test_later_visible_earlier_transaction_stage_corrects_origin_once(self):
+        handoff_ratify(self);handoff_fold(self)
+        r=self.client.post('/api/reports',json={'content_text':'There is a fire near the fictional library'})
+        self.assertEqual(r.status_code,200,r.text)
+        report,card=r.json()['report_id'],r.json()['card_id']
+        with psycopg.connect(db_util.DSN,autocommit=True) as producer:
+            producer.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
+            with producer.transaction():
+                early=producer.execute('SELECT transaction_timestamp()').fetchone()[0]
+                episode=str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
+                    'VALUES(%s,%s) RETURNING episode_id',(db_util.TENANT,card)).fetchone()[0])
+                before=self._row('emergency_handoffs','episode_id',episode)
+                self.assertEqual(before['origin_basis'],'discovery_only')
+                self.assertIsNotNone(before['origin_at']);self.assertIsNone(before['first_due_at'])
+                self.assertLess(early,datetime.fromisoformat(before['origin_at']))
+                @contextmanager
+                def borrowed_connection():
+                    yield producer
+                # Actual incumbent callback writer inside a deliberately earlier
+                # caller transaction. This is a timing fixture, not ordinary HTTP
+                # autocommit evidence; no timestamp is edited or invented.
+                with patch.object(self.api,'_conn',borrowed_connection):
+                    response=self.api.deflection_rendered(UUID(report))
+                self.assertTrue(response.sealed)
+            source=self.conn.execute("SELECT staging_id,staging_seq,created_at FROM spine.event_staging WHERE tenant_id=%s "
+                "AND card_id=%s AND literal='redirect.contact_attempted'",(db_util.TENANT,card)).fetchone()
+            self.assertEqual(source[2],early)
+        oldfacts=self._facts(episode)
+        with self.conn.transaction():
+            self.conn.execute("UPDATE spine.emergency_handoffs SET origin_at=%s,origin_basis='callback_stage',"
+                "first_due_at=%s+interval '60 seconds' WHERE tenant_id=%s AND episode_id=%s",
+                (early,early,db_util.TENANT,episode))
+        new=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual(new['phase'],before['phase'])
+        self.assertEqual(datetime.fromisoformat(new['origin_at']),early)
+        fact=self._facts(episode)[len(oldfacts)]
+        self.assertEqual(fact['operation'],'origin_corrected')
+        self.assertEqual(fact['data']['old_origin_basis'],'discovery_only')
+        self.assertEqual(fact['data']['new_origin_basis'],'callback_stage')
+        self.assertEqual(fact['data']['staging_id_transport'],str(source[0]))
+        self.assertEqual(fact['data']['staging_seq'],source[1])
+        self.assertIsNone(fact['data']['old_first_due_at'])
+        self.assertEqual(datetime.fromisoformat(fact['data']['new_origin_at']),early)
+        with handoff_named(self,'eh_episode_immutable'):
+            self.conn.execute("UPDATE spine.emergency_handoffs SET origin_at=origin_at+interval '1 second',"
+                "first_due_at=first_due_at+interval '1 second' WHERE episode_id=%s",(episode,))
+        # No assertion that this short fixture crossed the first deadline; the
+        # true before/at/after and late-fold miss schedules remain C timing work.
+
+    def test_legacy_false_sms_stage_cannot_become_web_predecessor(self):
+        handoff_ratify(self);handoff_fold(self)
+        card=str(self.conn.execute("INSERT INTO spine.cards(tenant_id,overlay) VALUES(%s,'contact_attempted') RETURNING card_id",
+                                   (db_util.TENANT,)).fetchone()[0])
+        report=str(self.conn.execute("INSERT INTO spine.reports(tenant_id,card_id,source_channel,verification_tier,content_text,provenance,intake_priority) "
+            "VALUES(%s,%s,'member_sms','unverified','Fictional old incompatible source','{}','tripwire_lexicon') RETURNING report_id",
+            (db_util.TENANT,card)).fetchone()[0])
+        payload={'surface':'member_web','report_ref':report,'_actor':{'type':'system_job','ref':'member_web_surface'}}
+        for literal in ['redirect.deflection_sealed','redirect.contact_attempted']:
+            self.conn.execute('INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,%s,%s)',
+                              (db_util.TENANT,card,literal,json.dumps(payload)))
+        handoff_fold(self)
+        handoff_chain(self,'redirect.contact_attempted',card=card)
+        # Explicit historical wrong-source declaration fixture, not the current
+        # SMS/web producer, which already rejects this callback.
+        read=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+        self.assertEqual(read.status_code,200,read.text)
+        self.assertEqual(read.json()['eligibility'],'source_incompatible')
+        episode=str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES(%s,%s) RETURNING episode_id',
+                                      (db_util.TENANT,card)).fetchone()[0])
+        ep=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((ep['phase'],ep['manual_reason']),('manual_required','source_incompatible'))
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE episode_id=%s',(episode,)).fetchone()[0],0)
+
+    def test_literal_version_and_legacy_web_shape_remain_disjoint(self):
+        from packages.spine.statespec.model import CLOSED_LITERALS
+        words={'emergency_handoff.artifact_ratified','emergency_handoff.artifact_revoked','redirect.handoff_progress'}
+        self.assertTrue(words <= set(CLOSED_LITERALS))
+        rows=self.conn.execute('SELECT literal,added_version FROM spine.event_literals WHERE literal=ANY(%s)',(list(words),)).fetchall()
+        self.assertEqual({r[0] for r in rows},words)
+        self.assertTrue(all(r[1]=='0127-emergency-handoff/v1' for r in rows))
+        report,card=handoff_web(self);handoff_fold(self)
+        row=handoff_chain(self,'redirect.contact_attempted',card=card)[0]
+        self.assertEqual(row[4],{'surface':'member_web','report_ref':report})
+        self.assertNotIn('variant',row[4]);self.assertNotIn('schema',row[4])
+        self.assertEqual(row[2:4],('system_job','member_web_surface'))

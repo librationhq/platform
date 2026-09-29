@@ -1,0 +1,38 @@
+{
+  "at": "2026-09-28T23:51:58.801180+00:00",
+  "base": "bbca550c1878246894873f4f7d4b409ec36fad63",
+  "candidate_bytes": 112128,
+  "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d",
+  "prefix_exact": true,
+  "old_classes_ast_exact": [
+    "GovernedHandoffProducer",
+    "GovernedHandoffCutBProducer",
+    "GovernedHandoffCutBWalking"
+  ],
+  "patch_checks": [
+    {
+      "patch": "later-witnesses.patch",
+      "sha256": "9ff45f5c3f58784d6a5c763d3b2a67bc425b772f4f2befca840bfd4178405f2c",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "patch": "migration-instrument-declarations.patch",
+      "sha256": "b6ada946870c4f67e8d54b489e6e558c3109a782293743f274fb6737b95294c3",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "patch": "apply-harness-witness.patch",
+      "sha256": "1cfa0a48828a98ab19ed51f60a524a84a3a5cc785e11dd4ff950fbe935c51c8d",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "project_runtime": false,
+  "imports": false,
+  "resource_acquisitions": 0
+}

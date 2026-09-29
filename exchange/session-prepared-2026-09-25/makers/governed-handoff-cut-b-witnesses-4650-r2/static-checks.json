@@ -1,0 +1,60 @@
+{
+  "scope": "AST/compile only; zero project imports/tests/runtime",
+  "base": "bbca550c1878246894873f4f7d4b409ec36fad63",
+  "base_witness_bytes": 46397,
+  "base_witness_sha256": "7196e3a98af468dc2ac0f1dfb8356d0c38bd063e882c2f094a1c5ec07bd3d429",
+  "base_prefix_exact": true,
+  "existing_classes_ast_exact": [
+    "GovernedHandoffProducer",
+    "GovernedHandoffCutBProducer",
+    "GovernedHandoffCutBWalking"
+  ],
+  "total_selectors": 54,
+  "later_selectors": 32,
+  "classes": [
+    {
+      "class": "GovernedHandoffProducer",
+      "count": 1
+    },
+    {
+      "class": "GovernedHandoffCutBProducer",
+      "count": 20
+    },
+    {
+      "class": "GovernedHandoffCutBWalking",
+      "count": 1
+    },
+    {
+      "class": "GovernedHandoffCutBStore",
+      "count": 13
+    },
+    {
+      "class": "GovernedHandoffCutBProofShapes",
+      "count": 8
+    },
+    {
+      "class": "GovernedHandoffCutBFence",
+      "count": 5
+    },
+    {
+      "class": "GovernedHandoffCutBHistory",
+      "count": 3
+    },
+    {
+      "class": "GovernedHandoffCutBOrigin",
+      "count": 3
+    }
+  ],
+  "harness_old_helpers_ast_exact": [
+    "run",
+    "psql"
+  ],
+  "harness_old_main_except_new_call_and_factual_log_ast_exact": true,
+  "races_bytes": 12954,
+  "races_sha256": "e0402aa41a6a6a35d458351bb0185e6415d2281c8fbc9235f3f9fba534e3c53d",
+  "candidate_python_nul_string_constants": 0,
+  "resource_acquisitions": 0,
+  "executed_tests": 0,
+  "source_census": "unmeasured; no completed0127 product supplied",
+  "live_census": "unmeasured"
+}

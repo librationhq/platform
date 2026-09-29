@@ -1,0 +1,34 @@
+--- a/packages/spine/tests/test_migrations.py
++++ b/packages/spine/tests/test_migrations.py
+@@ -54,6 +54,8 @@
+ #: policy for its global rows — the reviewed law change is seated in
+ #: db/apply_harness.py (step 3b), where the predicate is pinned.
+ GLOBAL_TABLES = {
++    "spine.emergency_handoff_settings",  # PR83: fixed GLOBAL provisional version data only
++
+     # 0085 (Q-20 seeded): the six send classes — platform reference rows.
+     "spine.send_classes",
+     "spine.schema_migrations", "spine.event_literals",
+@@ -132,6 +134,13 @@
+ #: which is the tripwire working: it flags, a human rules, the reason is
+ #: written down. It does not judge intent, and it must not.
+ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
++    # PR83/PR87: 0127 restates events.card_scope (two exact tenant artifact
++    # literals only) and pages_subject_kind_check (+ emergency_handoff).
++    # Re-witnessed in db/apply_harness.py: named="card_scope",
++    # named="eh_artifact_event_shape", named="pages_subject_kind_check".
++    # Each negative has a complete-row lawful positive; no parser change.
++    "0127": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
++
+     # 0009 re-defines spine.current_tenant() to be resolution-proof
+     # (schema-qualified body + pinned search_path) after the fourth door
+     # hijacked the old one without touching a byte of its source. The
+@@ -1414,6 +1423,8 @@
+ #: `ALLOWED_WEAKENINGS` entry naming the added word — which is the whole
+ #: ceremony the founder's C5-10 ruling asked for.
+ KNOWN_WIDENINGS = {
++    ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
++
+     ("0031", "spine.releases.kind", "0005", ("graph",)),
+     ("0070", "spine.delivery_projections.state", "0006",
+      ("carrier_delivered", "queued", "sending")),

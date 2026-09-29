@@ -1,0 +1,20 @@
+{
+  "at": "2026-09-28T23:59:15.583110+00:00",
+  "base": "bbca550c1878246894873f4f7d4b409ec36fad63",
+  "head": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+  "tree": "d0ba0971814ccc51d2793a78228f9f31a8013bf0",
+  "numstat": "101\t2\tdb/apply_harness.py\n981\t0\tpackages/spine/tests/test_governed_handoff.py\n11\t0\tpackages/spine/tests/test_migrations.py",
+  "shortstat": "3 files changed, 1093 insertions(+), 2 deletions(-)",
+  "changed": [
+    "db/apply_harness.py",
+    "packages/spine/tests/test_governed_handoff.py",
+    "packages/spine/tests/test_migrations.py"
+  ],
+  "candidate_sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d",
+  "methods_total": 54,
+  "methods_added": 32,
+  "runtime": false,
+  "clean": true,
+  "product_unchanged": true,
+  "source_or_live_census": "unmeasured"
+}

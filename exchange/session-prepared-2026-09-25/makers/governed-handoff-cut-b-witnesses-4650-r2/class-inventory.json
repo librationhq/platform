@@ -1,0 +1,104 @@
+[
+  {
+    "class": "GovernedHandoffProducer",
+    "methods": [
+      "test_cut_a_authenticated_artifact_is_committed_with_named_proof"
+    ],
+    "count": 1
+  },
+  {
+    "class": "GovernedHandoffCutBProducer",
+    "methods": [
+      "test_z_strict_body_refusals_are_not_artifacts",
+      "test_z_all_new_routes_require_actual_session",
+      "test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding",
+      "test_z_replay_is_original_committed_response_even_after_revocation",
+      "test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact",
+      "test_z_loader_refuses_an_explicit_machine_counterexample_after_folding",
+      "test_z_nested_transaction_refusal_does_not_commit_callers_work",
+      "test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof",
+      "test_z_independent_canonical_snapshot_and_unicode_request",
+      "test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls",
+      "test_body_uuid_spelling_is_canonical_before_replay",
+      "test_extra_actor_tenant_and_nested_duplicate_keys_refuse",
+      "test_strict_contact_template_and_reason_boundaries",
+      "test_disabled_session_and_unavailable_owner_do_not_ratify",
+      "test_stale_head_conflict_leaves_original_head_and_proof",
+      "test_unknown_ids_and_invalid_list_selection_are_typed",
+      "test_acquisition_failure_is_typed_separately_from_body_sql_failure",
+      "test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named",
+      "test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses",
+      "test_connection_modes_refuse_without_changing_caller_transaction"
+    ],
+    "count": 20
+  },
+  {
+    "class": "GovernedHandoffCutBWalking",
+    "methods": [
+      "test_cut_b_ready_folded_authority_requires_first_fake_receipt"
+    ],
+    "count": 1
+  },
+  {
+    "class": "GovernedHandoffCutBStore",
+    "methods": [
+      "test_discovery_slots_and_origin_are_derived_and_immutable",
+      "test_wrong_slot_refuses_and_same_slot_preparation_is_read_back",
+      "test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level",
+      "test_permit_requires_current_claim_and_derives_time_settings_generation",
+      "test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance",
+      "test_settlement_keeps_generation_then_reclaim_emits_historical_name",
+      "test_free_settlement_tuple_and_wrong_observation_refuse",
+      "test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop",
+      "test_cancelled_is_terminal_after_real_revocation_of_unentered_pending",
+      "test_attempt_read_distinguishes_preparation_queue_and_destination",
+      "test_new_relations_tenant_isolation_and_global_settings_are_distinct",
+      "test_progress_payload_corruption_and_outer_rollback_are_observable",
+      "test_disabled_ownership_claim_replay_and_cursor_use_real_rows"
+    ],
+    "count": 13
+  },
+  {
+    "class": "GovernedHandoffCutBProofShapes",
+    "methods": [
+      "test_settled_pending_backend_loss_does_not_reopen_uncertainty",
+      "test_actual_declared_conflict_is_absorbing_and_not_seen_cancels",
+      "test_owner_replica_keeps_new_immutable_and_relationship_guards",
+      "test_settings_exact_types_and_closed_keys_with_real_seed_positive",
+      "test_card_free_artifact_shape_constraints_use_full_real_proof",
+      "test_page_link_and_ack_use_existing_real_page_writes_without_confirmation",
+      "test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic",
+      "test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context"
+    ],
+    "count": 8
+  },
+  {
+    "class": "GovernedHandoffCutBFence",
+    "methods": [
+      "test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry",
+      "test_committed_intent_but_new_permit_in_entry_transaction_refuses",
+      "test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work",
+      "test_real_freeze_and_revocation_block_current_entry_without_receipt_claim",
+      "test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant"
+    ],
+    "count": 5
+  },
+  {
+    "class": "GovernedHandoffCutBHistory",
+    "methods": [
+      "test_known_history_and_recovery_are_distinct_ordered_atomic_facts",
+      "test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome",
+      "test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit"
+    ],
+    "count": 3
+  },
+  {
+    "class": "GovernedHandoffCutBOrigin",
+    "methods": [
+      "test_later_visible_earlier_transaction_stage_corrects_origin_once",
+      "test_legacy_false_sms_stage_cannot_become_web_predecessor",
+      "test_literal_version_and_legacy_web_shape_remain_disjoint"
+    ],
+    "count": 3
+  }
+]

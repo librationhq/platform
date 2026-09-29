@@ -1,0 +1,86 @@
+*Landed copy: 12 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "review": "PR87 later Cut-B ordinary source-witness review",
+  "disposition": "bounded SOURCE-WITNESS SAFE; full Cut-B NOT READY; all runtime unrun",
+  "created_utc": "2026-09-28T23:58:53.615853+00:00",
+  "files": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.md",
+      "bytes": 11545,
+      "sha256": "54ea040dfb1391d605112e3e49819b40e81e978e2878c3d49646f3df389e6cc5",
+      "scope": "complete authoritative ordinary source-witness report"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.static.json",
+      "bytes": 23871,
+      "sha256": "5f7bba548692b52aef1790d3220455ce4bc0f59770482c135f3b3430ce1cca3b",
+      "scope": "complete independent static receipt"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/HANDOFF.md",
+      "bytes": 10886,
+      "sha256": "621d1a4b64de0c584cb65c2eedaf5155e700bd121d98eff9870a7955ab5d4d24",
+      "scope": "whole substantive read (candidate later append whole; exact incumbent prefix retained from earlier review)"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/COVERAGE-AND-SCHEDULES.md",
+      "bytes": 10724,
+      "sha256": "152e26da7a91217ad7f4ca1c2528ec232f20f4655b667b03ba0397ea22014c15",
+      "scope": "whole substantive read (candidate later append whole; exact incumbent prefix retained from earlier review)"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+      "bytes": 13870,
+      "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486",
+      "scope": "whole substantive read (candidate later append whole; exact incumbent prefix retained from earlier review)"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/test_governed_handoff.final-candidate.py.txt",
+      "bytes": 112128,
+      "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d",
+      "scope": "whole substantive read (candidate later append whole; exact incumbent prefix retained from earlier review)"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/migration-instrument-declarations.patch",
+      "bytes": 1771,
+      "sha256": "b6ada946870c4f67e8d54b489e6e558c3109a782293743f274fb6737b95294c3",
+      "scope": "whole substantive read (candidate later append whole; exact incumbent prefix retained from earlier review)"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch",
+      "bytes": 10154,
+      "sha256": "1cfa0a48828a98ab19ed51f60a524a84a3a5cc785e11dd4ff950fbe935c51c8d",
+      "scope": "whole substantive read (candidate later append whole; exact incumbent prefix retained from earlier review)"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/FINAL-FILES-MANIFEST.json",
+      "bytes": 18098,
+      "sha256": "07e81bdb572d5bce4eeaf85a5e1e21637c22cd99ff71a82174f31aa714c58f79",
+      "scope": "whole identity record read and all declared entries verified"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/FINAL-IDENTITY.json",
+      "bytes": 3164,
+      "sha256": "39587f696fa49fc026531046778a8a3a289a4a8145eb649903498d59507cb062",
+      "scope": "whole identity record read and all declared entries verified"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-first-witness-ORDINARY-4651.md",
+      "bytes": 11353,
+      "sha256": "025fd6905973d724dd4b025599eee632f6e4ebdedb805647db5cb3f9b1833d04",
+      "scope": "prior review preserved; not rewritten"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-W1-SUPPLEMENT-4651.md",
+      "bytes": 3967,
+      "sha256": "66fdb4af6f6c825278bb7fffef0517f35fdfe9e8b28f2d2df6900f726cd7a9bb",
+      "scope": "prior review preserved; not rewritten"
+    }
+  ],
+  "package_members_and_git_sources": "See path-indexed .static.json receipt: 40 package members verified; substantive read scope limited as report states.",
+  "resources_acquired": 0,
+  "tests_executed": 0,
+  "project_imports": 0,
+  "prior_records_modified": false
+}

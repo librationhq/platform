@@ -1,0 +1,113 @@
+
+
+class GovernedHandoffCutBHistory(unittest.TestCase):
+    """Declared receipt models exercise SQL truth bindings only. They are not
+    durable fake receipts, real callbacks or authenticated external observations.
+    Concrete SQLite/worker recovery remains C-only. No guards are disabled.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api=importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):handoff_isolated_store_fixture(self)
+    _row=GovernedHandoffCutBStore._row
+    _facts=GovernedHandoffCutBStore._facts
+    _new_episode=GovernedHandoffCutBStore._new_episode
+    _prepare=GovernedHandoffCutBStore._prepare
+    _claim=GovernedHandoffCutBStore._claim
+    _permit=GovernedHandoffCutBStore._permit
+    _prepared_claim=GovernedHandoffCutBStore._prepared_claim
+    _execution_uncertain=GovernedHandoffCutBStore._execution_uncertain
+    _observation=GovernedHandoffCutBStore._observation
+    _entry=GovernedHandoffCutBFence._entry
+
+    def _receipt_model(self,attempt,permit,outcome):
+        a=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        with self.conn.transaction():entry=self._entry(attempt,permit['permit_id'])
+        decided=datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00','Z')
+        receipt={'store_uuid':a['expected_store_uuid'],'request':a['request_snapshot'],
+            'request_sha256':a['request_sha256'],'outcome':outcome,
+            'accepted_at_fake':decided if outcome=='accepted' else None,
+            'decided_at_fake':decided,'entry':{**entry,'backend_decided_at':decided}}
+        receipt['receipt_sha256']=hashlib.sha256(handoff_bytes(receipt)).hexdigest()
+        return receipt
+
+    def _known(self,attempt,receipt):
+        # Minimal source interface: receipt plus its actual declared provenance.
+        # Guard independently derives canonical bytes/hash/outcome/entry mirrors.
+        self.conn.execute("UPDATE spine.emergency_handoff_attempts SET receipt_snapshot=%s::jsonb,"
+                          "result_provenance='lookup_result' WHERE tenant_id=%s AND attempt_id=%s",
+                          (json.dumps(receipt),db_util.TENANT,attempt))
+
+    def test_known_history_and_recovery_are_distinct_ordered_atomic_facts(self):
+        for outcome in ['accepted','refused']:
+            with self.subTest(outcome=outcome):
+                episode,card,attempt,claim,permit=self._prepared_claim()
+                receipt=self._receipt_model(attempt,permit,outcome)
+                self._execution_uncertain(attempt)
+                before=len(self._facts(episode))
+                with self.conn.transaction():
+                    self.conn.execute('SET LOCAL ROLE spine_app')
+                    self._known(attempt,receipt)
+                    # SOURCE INTERFACE: caller closes only the derived final
+                    # projection, after the immutable known outcome exists.
+                    middle=self._row('emergency_handoffs','episode_id',episode)
+                    self.assertTrue(middle['recovery_pending'])
+                    self.assertEqual(self._facts(episode)[-1]['operation'],'outcome_observed')
+                    self.conn.execute('UPDATE spine.emergency_handoffs SET recovery_pending=false '
+                                      'WHERE episode_id=%s',(episode,))
+                    self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
+                facts=self._facts(episode)[before:]
+                self.assertEqual([f['operation'] for f in facts],['outcome_observed','recovery_completed'])
+                self.assertEqual(facts[0]['data'],{'outcome':outcome,'receipt_sha256':receipt['receipt_sha256'],'provenance':'lookup_result'})
+                self.assertEqual(facts[1]['data'],{'outcome':outcome})
+                self.assertEqual(facts[1]['revision'],facts[0]['revision']+1)
+                known=self._row('emergency_handoff_attempts','attempt_id',attempt)
+                self.assertEqual(known['receipt_snapshot'],receipt)
+                self.assertEqual(known['receipt_canonical_hex'],handoff_bytes(receipt).hex())
+                self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'observed')
+                count=self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s "
+                    "AND card_id=%s AND literal='redirect.contact_attempted' AND payload->>'variant'='governed_staff_fake'",
+                    (db_util.TENANT,card)).fetchone()[0]
+                self.assertEqual(count,1 if outcome=='accepted' else 0)
+                # Read replay has no delta; actor/worker recovery replay still C.
+                snapshot=self._facts(episode)
+                r=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+                self.assertEqual(r.status_code,200,r.text)
+                self.assertEqual(self._facts(episode),snapshot)
+                changed={**receipt,'outcome':'refused' if outcome=='accepted' else 'accepted'}
+                with handoff_named(self,'eh_attempt_immutable'):self._known(attempt,changed)
+
+    def test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        receipt=self._receipt_model(attempt,permit,'accepted')
+        self._execution_uncertain(attempt)
+        facts=self._facts(episode)
+        with self.assertRaises(psycopg.Error) as got:
+            with self.conn.transaction():
+                self._known(attempt,receipt)
+                self.assertEqual(self._facts(episode)[-1]['operation'],'outcome_observed')
+                # No SET CONSTRAINTS: refusal must really fire at outer COMMIT.
+        self.assertEqual(got.exception.sqlstate,'23514')
+        self.assertEqual(got.exception.diag.constraint_name,'eh_recovery_consistency')
+        self.assertEqual(self._facts(episode),facts)
+        self.assertIsNone(self._row('emergency_handoff_attempts','attempt_id',attempt)['receipt_snapshot'])
+
+    def test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        receipt=self._receipt_model(attempt,permit,'accepted')
+        self._execution_uncertain(attempt)
+        artifact=self._row('emergency_handoffs','episode_id',episode)['artifact_id']
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional historical observation after revoke.'})
+        self.assertEqual(r.status_code,200,r.text)
+        before=self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_permits WHERE attempt_id=%s',(attempt,)).fetchone()[0]
+        with self.conn.transaction():
+            self._known(attempt,receipt)
+            self.conn.execute('UPDATE spine.emergency_handoffs SET recovery_pending=false WHERE episode_id=%s',(episode,))
+        self.assertEqual(self._row('emergency_handoff_attempts','attempt_id',attempt)['receipt_snapshot'],receipt)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_permits WHERE attempt_id=%s',(attempt,)).fetchone()[0],before)
+        # No call occurred in this declared-model test, so no 'fake accepted'
+        # claim follows merely from the SQL history acceptance.

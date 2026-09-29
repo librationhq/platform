@@ -1,0 +1,426 @@
+*Landed copy: 58 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "source-only independent local Git/hash/AST inspection; zero project imports/tests/resources",
+  "base": "bbca550c1878246894873f4f7d4b409ec36fad63",
+  "maker_manifest_entries_verified": 40,
+  "maker_members": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/COVERAGE-AND-SCHEDULES.md",
+      "bytes": 10724,
+      "sha256": "152e26da7a91217ad7f4ca1c2528ec232f20f4655b667b03ba0397ea22014c15",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/HANDOFF.md",
+      "bytes": 10886,
+      "sha256": "621d1a4b64de0c584cb65c2eedaf5155e700bd121d98eff9870a7955ab5d4d24",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/PR87-receipt.txt",
+      "bytes": 3833,
+      "sha256": "9fe9e5ab2c30cf4379f36ef477385f10dd1268acded7e67d12476410c0c96097",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+      "bytes": 13870,
+      "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-probes.py.txt",
+      "bytes": 8403,
+      "sha256": "fe0a9c2a2413d13d0055c3efa2f17386a6e7b081a94397b119cb5bdaba8e0146",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-probes.py.txt.before-byte-literal-correction",
+      "bytes": 8381,
+      "sha256": "5eaf44891d9ecf3288f1c9876250a4eeb7c959afbaadcda057d1877fe60cf15f",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch",
+      "bytes": 10154,
+      "sha256": "1cfa0a48828a98ab19ed51f60a524a84a3a5cc785e11dd4ff950fbe935c51c8d",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/class-inventory.json",
+      "bytes": 4737,
+      "sha256": "837c5d7becf934530d72fa9e101867e881cd2838843469f1a9052685013e147c",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/fence-additions.py.txt",
+      "bytes": 6704,
+      "sha256": "c469b52095c5e28590eae6b0dac48c6426e761f9018cd9f6fb9dadcd412998eb",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/final-inputs.json",
+      "bytes": 8763,
+      "sha256": "4f94f8f1a1094e777bead65c602d3a9565dbc95797d58c25421af8096ff3d395",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/final-static-verification.json",
+      "bytes": 1740,
+      "sha256": "5cbe804393834dea5d77d9fc436ac1f55d720f6c7a44472efef866e727aaebbd",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/history-additions.py.txt",
+      "bytes": 7409,
+      "sha256": "7c36723e803fa4f486d2a1afec7cef07f5c82868e0a37dcd19e0b901789f8c6c",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/inputs.json",
+      "bytes": 7077,
+      "sha256": "776283a188257eae70ff5d59e97f962db506c039a76ced1b741d87b7b577db1a",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/later-witnesses.append.py.txt",
+      "bytes": 65731,
+      "sha256": "4efec415a9b7f1a2ff714bb547ce5a62e061bc83f1a67db9798a8fae85b3d8f5",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/later-witnesses.patch",
+      "bytes": 67062,
+      "sha256": "9ff45f5c3f58784d6a5c763d3b2a67bc425b772f4f2befca840bfd4178405f2c",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/migration-instrument-declarations.patch",
+      "bytes": 1771,
+      "sha256": "b6ada946870c4f67e8d54b489e6e558c3109a782293743f274fb6737b95294c3",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/origin-additions.py.txt",
+      "bytes": 6857,
+      "sha256": "cf2b54912aaa2b58bc1b021beff3d057a7766c64d9546f79597fead06b0fd46d",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-additions.py.txt",
+      "bytes": 39540,
+      "sha256": "ec960a3a4a888dea428bea6063441fb3b80a258b7ad37eb9cf12c3978e63e0c2",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/HANDOFF.md",
+      "bytes": 4201,
+      "sha256": "3b332bd3d29f13961b36f0740f8b6a6cfd9eb50ee7f1c0e65e165d2d59914e24",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/append.py.txt",
+      "bytes": 39540,
+      "sha256": "ec960a3a4a888dea428bea6063441fb3b80a258b7ad37eb9cf12c3978e63e0c2",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/files-manifest.json",
+      "bytes": 1541,
+      "sha256": "d763fbf8c4069ec97dcbf4bd84bd3643495a5e5489a95bd70179bf70756354d0",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/inputs.json",
+      "bytes": 7077,
+      "sha256": "776283a188257eae70ff5d59e97f962db506c039a76ced1b741d87b7b577db1a",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/selectors.json",
+      "bytes": 3042,
+      "sha256": "1b862be453701dbfb02d3a7f2ba8412ec83eec9c8c030a96fc4e02d5b2a60394",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/test_governed_handoff.candidate.py.txt",
+      "bytes": 44796,
+      "sha256": "3f32ef94b29934d93fc41eea88b1bded76192d81aa76dd010ed454f15dd775f8",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/HANDOFF.md",
+      "bytes": 1872,
+      "sha256": "5ef070b632bb70c2936e6cc075da46c51b5ac8f7f7ac8e91d551246a50e13b07",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/append.py.txt",
+      "bytes": 41088,
+      "sha256": "966954f18ea4aa0d2d072a20de2392c410533c72a9fb2beb29ad78ef118ee58f",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/correction.patch",
+      "bytes": 3971,
+      "sha256": "73a9295ea86b9fd820afbb8b33b8df8db640460b4e1e03c60a6c81f8f18f80ba",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/files-manifest.json",
+      "bytes": 1907,
+      "sha256": "8f54a9154b4b2c94034802740609d14c85c41df82b60e2236f84d6d59fad8405",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/inputs.json",
+      "bytes": 7077,
+      "sha256": "776283a188257eae70ff5d59e97f962db506c039a76ced1b741d87b7b577db1a",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/selectors.json",
+      "bytes": 3042,
+      "sha256": "1b862be453701dbfb02d3a7f2ba8412ec83eec9c8c030a96fc4e02d5b2a60394",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-corrected-FROZEN/test_governed_handoff.candidate.py.txt",
+      "bytes": 46344,
+      "sha256": "5cbb790f7df81e4a70d9abf867c85bbb3ce632910e28a82ff5bd0b0134b03d95",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/proof-shapes-additions.py.txt",
+      "bytes": 15172,
+      "sha256": "fbf635ca6f104a1de6df2742b2b60ad3ad27e5f53478827003dddae2f11b826a",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/proof-shapes-additions.py.txt.before-byte-literal-correction",
+      "bytes": 15150,
+      "sha256": "5320f698b609d1948f998d235990d3e26670eb335afa3fc359fad924bd837538",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/selectors.json",
+      "bytes": 7592,
+      "sha256": "2fe635999493bd3212d4038355623132ab0ae97eafdd554591ec7477b280030f",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/static-checks.json",
+      "bytes": 1525,
+      "sha256": "b74810b631acecd466d6c6d4e0ce7b67504d6e6c6062eae7780cf3b79801ac70",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/static-preparation-failures.json",
+      "bytes": 351,
+      "sha256": "fcac3d3dcb1438e1a8d5246907959437c792d8c40d3c89e1c84509b6473ff7a5",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/store-additions.py.txt",
+      "bytes": 29589,
+      "sha256": "e003cf99b7cfbded2102c5d04f4cba0241ff29af61081f196ff462cc3fdf94a3",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/store-before-rls-correction.py.txt",
+      "bytes": 28481,
+      "sha256": "e09f72f500ea8dacf87bfef44e4d7bc2e30d15ef738d440f240cdc3bf1da27ba",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/test_governed_handoff.candidate.py.txt",
+      "bytes": 5256,
+      "sha256": "f5c2b829792ba7d70ddb3368fe718faea433bb17a2ad0aa76f3aca477cb16aee",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/test_governed_handoff.final-candidate.py.txt",
+      "bytes": 112128,
+      "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d",
+      "scope": "identity verified; substantive whole-read only where separately declared"
+    }
+  ],
+  "final_identity": {
+    "bytes": 3164,
+    "sha256": "39587f696fa49fc026531046778a8a3a289a4a8145eb649903498d59507cb062"
+  },
+  "core_members_verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/HANDOFF.md",
+      "bytes": 10886,
+      "sha256": "621d1a4b64de0c584cb65c2eedaf5155e700bd121d98eff9870a7955ab5d4d24"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/COVERAGE-AND-SCHEDULES.md",
+      "bytes": 10724,
+      "sha256": "152e26da7a91217ad7f4ca1c2528ec232f20f4655b667b03ba0397ea22014c15"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+      "bytes": 13870,
+      "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/test_governed_handoff.final-candidate.py.txt",
+      "bytes": 112128,
+      "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/later-witnesses.patch",
+      "bytes": 67062,
+      "sha256": "9ff45f5c3f58784d6a5c763d3b2a67bc425b772f4f2befca840bfd4178405f2c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/apply-harness-witness.patch",
+      "bytes": 10154,
+      "sha256": "1cfa0a48828a98ab19ed51f60a524a84a3a5cc785e11dd4ff950fbe935c51c8d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/migration-instrument-declarations.patch",
+      "bytes": 1771,
+      "sha256": "b6ada946870c4f67e8d54b489e6e558c3109a782293743f274fb6737b95294c3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/final-inputs.json",
+      "bytes": 8763,
+      "sha256": "4f94f8f1a1094e777bead65c602d3a9565dbc95797d58c25421af8096ff3d395"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/final-static-verification.json",
+      "bytes": 1740,
+      "sha256": "5cbe804393834dea5d77d9fc436ac1f55d720f6c7a44472efef866e727aaebbd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/FINAL-FILES-MANIFEST.json",
+      "bytes": 18098,
+      "sha256": "07e81bdb572d5bce4eeaf85a5e1e21637c22cd99ff71a82174f31aa714c58f79"
+    }
+  ],
+  "prefix": {
+    "bytes": 46397,
+    "sha256": "7196e3a98af468dc2ac0f1dfb8356d0c38bd063e882c2f094a1c5ec07bd3d429"
+  },
+  "exact_prefix": true,
+  "append_bytes": 65731,
+  "append_patch_equal": true,
+  "old_methods_conserved": 22,
+  "added_methods": 32,
+  "total_methods": 54,
+  "class_counts": {
+    "GovernedHandoffProducer": 1,
+    "GovernedHandoffCutBProducer": 20,
+    "GovernedHandoffCutBWalking": 1,
+    "GovernedHandoffCutBStore": 13,
+    "GovernedHandoffCutBProofShapes": 8,
+    "GovernedHandoffCutBFence": 5,
+    "GovernedHandoffCutBHistory": 3,
+    "GovernedHandoffCutBOrigin": 3
+  },
+  "literal_NUL_constants": 0,
+  "patch_reconstruction": [
+    {
+      "path": "db/apply_harness.py",
+      "base": {
+        "bytes": 157059,
+        "sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875"
+      },
+      "proposed": {
+        "bytes": 165603,
+        "sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2"
+      },
+      "unchanged_old_functions_classes": [
+        "run",
+        "psql"
+      ],
+      "changed_old_functions_classes": [
+        "main"
+      ],
+      "new_functions_classes": [
+        "probe_0127_governed_handoff"
+      ],
+      "parsed_only": true
+    },
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "base": {
+        "bytes": 118406,
+        "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a"
+      },
+      "proposed": {
+        "bytes": 118986,
+        "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a"
+      },
+      "unchanged_old_functions_classes": [
+        "_authorization_comments",
+        "TestMigrationCorpus"
+      ],
+      "changed_old_functions_classes": [],
+      "new_functions_classes": [],
+      "parsed_only": true
+    }
+  ],
+  "git_sources": [
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 46397,
+      "sha256": "7196e3a98af468dc2ac0f1dfb8356d0c38bd063e882c2f094a1c5ec07bd3d429"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "bytes": 12954,
+      "sha256": "e0402aa41a6a6a35d458351bb0185e6415d2281c8fbc9235f3f9fba534e3c53d"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "db/apply_harness.py",
+      "bytes": 157059,
+      "sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/tests/test_migrations.py",
+      "bytes": 118406,
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "bytes": 11411,
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/api/app.py",
+      "bytes": 86409,
+      "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/paging.py",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/notify/freeze.py",
+      "bytes": 9486,
+      "sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75"
+    }
+  ]
+}
