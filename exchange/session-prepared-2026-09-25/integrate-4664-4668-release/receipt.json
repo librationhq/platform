@@ -1,0 +1,46 @@
+{
+  "started": "2026-09-29T13:18:29.025567+00:00",
+  "base": "e547c83a63109f4faf221214153d2063cb6890f2",
+  "picked": [
+    {
+      "branch": "claude/gh-0127-amendments-4664",
+      "source": "d20d61184506ab0b41a05d81ad60a64ae053f8d7",
+      "integrated": "a3829a121061473f6e3900dac312a74bf6d48fde",
+      "subject": "fix: the fake's labelled wall clock no longer refuses a lawful receipt against the DB entry time"
+    },
+    {
+      "branch": "claude/gh-0127-amendments-4664",
+      "source": "780067e3c3d51272afc9509fb02051426e2e52a8",
+      "integrated": "b41c674aa030b99475be4d93f63ae20b7365bfa6",
+      "subject": "fix: an unbound handoff episode is manualized with the reason discovery would compute, source first then the head artifact"
+    },
+    {
+      "branch": "claude/gh-0127-amendments-4664",
+      "source": "7c622f8ccaab327bd62b056757333431104df827",
+      "integrated": "c045ce8e431eebcb2af83dba212922fc098fdc4c",
+      "subject": "fix: a claimed row under a newly absorbing manualization owes reconcile, never a silent live claim"
+    },
+    {
+      "branch": "claude/gh-0127-amendments-4664",
+      "source": "0c8a6c3874acf9402d095b574e99a67ea2d499b3",
+      "integrated": "4dbbb8bb0e9180dba9caed50c73749f3e59cb043",
+      "subject": "test: witness the pending-row mirror's recoverable exclusion, its reason-change clause and the proof-free cancellation capture"
+    },
+    {
+      "branch": "claude/gh-human-act-census-4668",
+      "source": "2373b9a606499b9c39d125bd1d32fedfad815eb3",
+      "integrated": "86a30ffaa9ce860748c4ffe0fe7660e02004ec5e",
+      "subject": "test: the human-act census drives 0127's two card-free artifact literals and registers their reader"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "86a30ffaa9ce860748c4ffe0fe7660e02004ec5e",
+  "tree": "2f216ee86e59f46412c98c23421dbadd1f901a76",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T13:18:33.294634+00:00"
+}

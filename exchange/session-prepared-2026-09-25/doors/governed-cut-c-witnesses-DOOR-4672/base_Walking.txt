@@ -1,0 +1,95 @@
+class GovernedHandoffCutBWalking(unittest.TestCase):
+    """One fresh class, one selected walking RED after B prerequisites pass.
+
+    Worker signature is incumbent. No future sweep API. Until product B is
+    present, failed setup/import/authority/fake checks are NOT the target RED.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        handoff_fixture(self)
+
+    def test_cut_b_ready_folded_authority_requires_first_fake_receipt(self):
+        from packages.spine.worker import beat
+        from packages.spine.triage.handoff import load_authority
+        # Fresh class fixture: ordinary rail traffic cannot explain fake activity.
+        for table in ('notices', 'outbox', 'emergency_handoff_attempts'):
+            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.'+table+
+                ' WHERE tenant_id=%s', (db_util.TENANT,)).fetchone()[0], 0, table)
+        report, card = handoff_web(self)
+        stage = self.conn.execute("SELECT staging_id,staging_seq,created_at,payload FROM spine.event_staging "
+            "WHERE tenant_id=%s AND card_id=%s AND literal='redirect.contact_attempted'",
+            (db_util.TENANT, card)).fetchall()
+        self.assertEqual(len(stage), 1)
+        self.assertEqual(stage[0][3], {'surface':'member_web','report_ref':report,
+            '_actor':{'type':'system_job','ref':'member_web_surface'}})
+        handoff_fold(self)
+        predecessor = handoff_chain(self, 'redirect.contact_attempted', card=card)
+        deflection = handoff_chain(self, 'redirect.deflection_sealed', card=card)
+        self.assertEqual(len(predecessor), 1)
+        self.assertEqual(predecessor[0][2:5], ('system_job','member_web_surface',
+                                            {'surface':'member_web','report_ref':report}))
+        self.assertLess(deflection[0][0], predecessor[0][0])
+        self.assertEqual(self.conn.execute('SELECT source_channel FROM spine.reports WHERE tenant_id=%s '
+            'AND card_id=%s AND report_id=%s', (db_util.TENANT, card, report)).fetchone()[0], 'member_web')
+        _, artifact = handoff_ratify(self)
+        before = self.client.get('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id'])
+        self.assertEqual(before.json()['proof_status'], 'pending')
+        handoff_fold(self)
+        proof = handoff_chain(self, 'emergency_handoff.artifact_ratified', artifact=artifact['artifact_id'])
+        self.assertEqual(len(proof), 1)
+        self.assertIsNone(proof[0][1])
+        self.assertEqual(proof[0][2:4], ('human','dean-rivera'))
+        self.assertEqual(proof[0][4]['artifact_sha256'], artifact['artifact_sha256'])
+        ready = self.client.get('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id'])
+        self.assertEqual(ready.status_code, 200, ready.text)
+        self.assertEqual((ready.json()['effective_status'],ready.json()['proof_status']), ('valid','sealed'))
+        authority = load_authority(self.conn, tenant_id=db_util.TENANT, artifact_id=artifact['artifact_id'])
+        self.assertEqual(authority.artifact_id, artifact['artifact_id'])
+        path, fake = handoff_owned_fake(self)
+        with closing(sqlite3.Connection(path)) as observer:
+            self.assertEqual(observer.execute('SELECT count(*) FROM receipts').fetchone()[0], 0)
+            self.assertEqual(observer.execute('SELECT count(*) FROM calls').fetchone()[0], 0)
+        result = beat(self.conn, tenant_id=db_util.TENANT, adapter=fake,
+                      claimant='fictional-handoff-walking')
+        self.assertEqual(result['errors'], {}, result)
+        self.assertIn('unconfigured', result['understanding'])
+        self.assertIn('unconfigured', result['page'])
+        self.assertIn('chain', result)  # folds even with sign=None
+        with closing(sqlite3.Connection(path)) as observer:
+            rows = observer.execute('SELECT attempt_id,request,receipt FROM receipts WHERE tenant_id=?',
+                                    (db_util.TENANT,)).fetchall()
+            calls = observer.execute("SELECT count(*) FROM calls WHERE observation='accepted'").fetchone()[0]
+        print('CUT_B_BEFORE_TARGET_ASSERTION', json.dumps({
+            'authority_ready':True,'predecessor_seq':predecessor[0][0],
+            'worker_result':result,'receipt_count':len(rows),'accepted_calls':calls}, default=str), flush=True)
+        # Meaningful B RED target: actual incumbent beat ran, ready setup held,
+        # no ordinary work was present; it produced zero governed acceptances.
+        self.assertEqual(len(rows), 1, 'Ready governed work needs its first durable fake receipt')
+        self.assertEqual(calls, 1)
+        attempt_id, request_bytes, receipt_bytes = rows[0]
+        request, receipt = json.loads(request_bytes), json.loads(receipt_bytes)
+        self.assertEqual(request['artifact_id'], artifact['artifact_id'])
+        self.assertEqual(request['artifact_sha256'], artifact['artifact_sha256'])
+        self.assertEqual(request['rendered_text'], f'Fictional emergency handoff for card {card}; report {report}. Use the campus manual safety protocol.')
+        self.assertEqual(receipt['outcome'], 'accepted')
+        self.assertEqual(receipt['receipt_sha256'], hashlib.sha256(handoff_bytes(
+            {k:v for k,v in receipt.items() if k!='receipt_sha256'})).hexdigest())
+        governed = self.conn.execute("SELECT payload FROM spine.event_staging WHERE tenant_id=%s "
+            "AND card_id=%s AND literal='redirect.contact_attempted' AND payload->>'variant'='governed_staff_fake'",
+            (db_util.TENANT, card)).fetchall()
+        self.assertEqual(len(governed), 1)
+        payload = governed[0][0]
+        self.assertEqual(payload['attempt_id'], attempt_id)
+        self.assertEqual(payload['receipt_sha256'], receipt['receipt_sha256'])
+        self.assertEqual(payload['predecessor_seq'], predecessor[0][0])
+        self.assertEqual(payload['predecessor_row_hash'], bytes(predecessor[0][7]).hex())
+        self.assertNotIn('surface', payload)
+        self.assertEqual(self.conn.execute('SELECT overlay FROM spine.cards WHERE tenant_id=%s AND card_id=%s',
+            (db_util.TENANT, card)).fetchone()[0], 'contact_attempted')
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.notices WHERE tenant_id=%s',
+            (db_util.TENANT,)).fetchone()[0], 0)

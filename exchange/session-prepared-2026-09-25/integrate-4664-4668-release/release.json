@@ -1,0 +1,9 @@
+{
+  "base": "e547c83a63109f4faf221214153d2063cb6890f2",
+  "branches": [
+    ["claude/gh-0127-amendments-4664", "0c8a6c3874acf9402d095b574e99a67ea2d499b3"],
+    ["claude/gh-human-act-census-4668", "2373b9a606499b9c39d125bd1d32fedfad815eb3"]
+  ],
+  "doors": {"4664": "door 4670 SAFE (none blocking; A1/A3/A4/A6 decided by PR-123)", "4668": "door 4674 SAFE (none blocking; five advisories)"},
+  "scope": "PR-117/PR-120: cherry-pick the two signed units onto W2 at e547c83a — 4664 (four commits: U1 E-3, U2 E-2, U3 the claimed→reconcile mirror, U4 witnesses) then 4668 (one commit: the census extension). 4663 (door 4672 REFUSED on B1 — cure by maker 4676, re-check pending) and 4673 (door 4675 pending) follow separately. The map is expected unchanged."
+}
