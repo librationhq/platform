@@ -1,0 +1,32 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt) ... ERROR
+
+======================================================================
+ERROR: test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-0127-amendments-4664/packages/spine/tests/test_governed_handoff.py", line 1695, in test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt
+    self._known(attempt,receipt)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-0127-amendments-4664/packages/spine/tests/test_governed_handoff.py", line 1602, in _known
+    self.conn.execute("UPDATE spine.emergency_handoff_attempts SET receipt_snapshot=%s::jsonb,"
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      "result_provenance='lookup_result' WHERE tenant_id=%s AND attempt_id=%s",
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      (json.dumps(receipt),db_util.TENANT,attempt))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: eh_observation_binding
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_observation_binding')"
+PL/pgSQL function spine.eh_receipt(spine.emergency_handoff_attempts,jsonb) line 31 at PERFORM
+PL/pgSQL function spine.eh_attempt_guard() line 113 at assignment
+
+----------------------------------------------------------------------
+Ran 1 test in 16.279s
+
+FAILED (errors=1)

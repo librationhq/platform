@@ -211,3 +211,5 @@ driver; this one now has both.
 **Spent 2026-09-29 17:56 IST by the same session, appended:** **4667** (maker: PR-120 reader-scan respelling, console_api.py), **4668** (maker: PR-120 human-act census extension). **Next free id for a new agent here: 4669.**
 
 **Spent 2026-09-29 18:00 IST by the same session, appended:** **4669** (door: maker 4666's console lexicon reconciliation, commit 7b3456e4). **Next free id for a new agent here: 4670.**
+
+**Spent 2026-09-29 18:11 IST by the same session, appended:** **4670** (door: maker 4664's 0127 amendment unit, tip 0c8a6c38), **4671** (door: maker 4667's reader-scan respelling, commit 00bbd5a1). **Next free id for a new agent here: 4672.**

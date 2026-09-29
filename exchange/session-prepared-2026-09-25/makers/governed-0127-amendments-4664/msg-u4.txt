@@ -1,0 +1,10 @@
+test: witness the pending-row mirror's recoverable exclusion, its reason-change clause and the proof-free cancellation capture
+
+U4 (PR-117; door 4655 A6, ruling 99): four parts of the pending-row mirror no default-discovery test caught. GovernedHandoffCutBStore.test_recoverable_manual_keeps_pending_and_a_later_absorbing_reason_cancels_it_proof_free: (i) a pending row under a direct adapter_missing manualization stays pending (TRANSITION-CORRECTION U0), (ii) a later change to the absorbing artifact_revoked after a real revocation cancels it with one proof, the episode's own (contract section 4, pending: invalid authority before any possible call to cancelled), (iv) the cancelled row's capture has proofs [] and equal before/after revisions. GovernedHandoffCutBStore.test_outbox_cancellation_while_queued_carries_the_one_manual_required_proof: (iii) an outbox-initiated cancellation under revoked authority while the episode is still queued yields exactly one manual_required proof, carried by the outbox capture; the mirror finds the row already cancelled. No product change: both are green on this branch. Each bites a named sabotage, run and restored: dropping adapter_missing from the mirror's recoverable list reds (i) (the guard refuses eh_outbox_transition); dropping the reason-change clause reds (ii) ('pending' != 'cancelled'); letting the outbox guard re-prove an already-manual episode reds (ii)/(iv) (two manual_required proofs); never manualizing from the outbox guard reds (iii) ('queued' != 'manual_required'). Maker 4664, Claude Opus 5.5.
+
+Work manifest:
+53	0	packages/spine/tests/test_governed_handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117 0127 amendment unit under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

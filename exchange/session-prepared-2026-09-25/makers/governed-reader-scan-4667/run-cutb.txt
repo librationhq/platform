@@ -1,0 +1,31 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_acquisition_failure_is_typed_separately_from_body_sql_failure (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_acquisition_failure_is_typed_separately_from_body_sql_failure) ... ok
+test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named) ... ok
+test_body_uuid_spelling_is_canonical_before_replay (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_body_uuid_spelling_is_canonical_before_replay) ... ok
+test_connection_modes_refuse_without_changing_caller_transaction (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_connection_modes_refuse_without_changing_caller_transaction) ... ok
+test_disabled_session_and_unavailable_owner_do_not_ratify (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_disabled_session_and_unavailable_owner_do_not_ratify) ... ok
+test_extra_actor_tenant_and_nested_duplicate_keys_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_extra_actor_tenant_and_nested_duplicate_keys_refuse) ... ok
+test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses) ... ok
+test_stale_head_conflict_leaves_original_head_and_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_stale_head_conflict_leaves_original_head_and_proof) ... ok
+test_strict_contact_template_and_reason_boundaries (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_strict_contact_template_and_reason_boundaries) ... ok
+test_unknown_ids_and_invalid_list_selection_are_typed (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_unknown_ids_and_invalid_list_selection_are_typed) ... ok
+test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof) ... ok
+test_z_all_new_routes_require_actual_session (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_all_new_routes_require_actual_session) ... ok
+test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact) ... ok
+test_z_independent_canonical_snapshot_and_unicode_request (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_independent_canonical_snapshot_and_unicode_request) ... ok
+test_z_loader_refuses_an_explicit_machine_counterexample_after_folding (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_loader_refuses_an_explicit_machine_counterexample_after_folding) ... ok
+test_z_nested_transaction_refusal_does_not_commit_callers_work (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_nested_transaction_refusal_does_not_commit_callers_work) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant)
+Door 4655's A3, witnessed by maker 4660 on 2026-09-29. ... ok
+test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding) ... ok
+test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls) ... ok
+test_z_strict_body_refusals_are_not_artifacts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_strict_body_refusals_are_not_artifacts) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 22.769s
+
+OK

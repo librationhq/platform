@@ -1,0 +1,11 @@
+fix: an unbound handoff episode is manualized with the reason discovery would compute, source first then the head artifact
+
+U2, E-2 both sides (PR-113, PR-117; C-PLAN-v2 section 9.2 E-2 first recommendation): spine.eh_invalid_reason returned artifact_missing for any null artifact_id, so a waiting_proof episode (null artifact because its stage still awaited the fold at discovery) could not be manualized with its true reason, and the manual_required branch of eh_episode_guard refuses every other reason. For a null artifact it now computes what the discovery INSERT branch computes, in the same order: the source status first (spine.eh_predecessor; a final non-eligible status is the reason; awaiting_fold yields NULL, nothing to record yet), then the tenant's head artifact (artifact_missing when no head; artifact_revoked, artifact_expired, owner_unavailable, shadow_relay exactly as the INSERT derives them, owner checked as the artifact's owner). Every branch for a non-null artifact is byte-identical. Consequence, disclosed: a waiting_proof episode with an eligible source under a valid head can no longer be manualized as artifact_missing, and one whose source still awaits the fold has no manual reason until it seals. Witnesses, source-first: GovernedHandoffCutBFinalCases.test_waiting_proof_stage_quarantined_after_discovery_is_manualized_with_its_true_reason (the module's quarantine marker recipe after discovery) and GovernedHandoffCutBRemaining.test_waiting_proof_whose_source_seals_under_a_revoked_head_is_manualized_as_revoked, each red on the untouched function (CheckViolation eh_episode_transition, eh_episode_guard line 156) and green after with one manual_required proof and no outbox row; the opposite, GovernedHandoffCutBRemaining.test_waiting_proof_under_a_valid_sealed_head_is_never_manualized_as_artifact_missing, red before (the false reason was admitted: AssertionError: Error not raised) and green after. Maker 4664, Claude Opus 5.5.
+
+Work manifest:
+15	1	db/migrations/0127_governed_emergency_handoff.sql
+80	0	packages/spine/tests/test_governed_handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117 0127 amendment unit under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

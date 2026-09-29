@@ -1,0 +1,27 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history) ... ok
+test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source) ... HANDOFF_ACTUAL_CATALOGUE {"server_version": "18.6 (Debian 18.6-1.pgdg12+2)", "noninternal_spine_ALWAYS": 99, "spine_ordinary_tables": 74, "ENABLE_RLS": 59, "FORCE_RLS": 59}
+ok
+test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled) ... ok
+test_waiting_proof_stage_quarantined_after_discovery_is_manualized_with_its_true_reason (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_waiting_proof_stage_quarantined_after_discovery_is_manualized_with_its_true_reason) ... ok
+test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation) ... ok
+test_all_seven_tenant_writers_have_reachable_scope_opposites (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_all_seven_tenant_writers_have_reachable_scope_opposites) ... ok
+test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals) ... ok
+test_current_permit_and_current_authority_fences_have_actual_app_role_opposites (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_current_permit_and_current_authority_fences_have_actual_app_role_opposites) ... HANDOFF_APP_ENTRY_ENGINE 18.6 (Debian 18.6-1.pgdg12+2)
+ok
+test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation) ... ok
+test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity) ... ok
+test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows) ... ok
+test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation) ... ok
+test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity) ... ok
+test_two_proof_capture_survives_immediate_checks_and_nested_rollback (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_two_proof_capture_survives_immediate_checks_and_nested_rollback) ... ok
+test_waiting_proof_under_a_valid_sealed_head_is_never_manualized_as_artifact_missing (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_waiting_proof_under_a_valid_sealed_head_is_never_manualized_as_artifact_missing) ... ok
+test_waiting_proof_whose_source_seals_under_a_revoked_head_is_manualized_as_revoked (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_waiting_proof_whose_source_seals_under_a_revoked_head_is_manualized_as_revoked) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 59.606s
+
+OK

@@ -1,0 +1,11 @@
+fix: the fake's labelled wall clock no longer refuses a lawful receipt against the DB entry time
+
+U1, E-3 (PR-113, PR-117): spine.eh_receipt refused decided<entered, comparing the fake's host wall clock (handoff_fake.py stamps decided_at_fake from datetime.now(timezone.utc)) with the database's entry_at_db. Contract section 6: all authority/lease/cap decisions use PostgreSQL clock_timestamp(), never worker now, a caller timestamp, fake backend wall clock or transaction-start now(); section 7: fake wall-clock timestamps are labeled as such and never used for authorization or deadline compliance. The one comparison is dropped; every DB-clock and format check stays (entered<p.reserved_at, entered>=p.enter_before, both eh_time round-trips, both RFC3339 shapes, decided_at_fake equal to entry.backend_decided_at). Witness, source-first: GovernedHandoffCutBHistory.test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt, a lawful receipt model whose decided_at_fake precedes entry_at_db by one second; red on the untouched migration (CheckViolation eh_observation_binding from spine.eh_receipt via eh_attempt_guard), green after, with the existing receipt witnesses still green. Maker 4664, Claude Opus 5.5.
+
+Work manifest:
+3	1	db/migrations/0127_governed_emergency_handoff.sql
+24	0	packages/spine/tests/test_governed_handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117 0127 amendment unit under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
