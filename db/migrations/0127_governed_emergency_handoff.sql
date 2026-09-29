@@ -881,6 +881,7 @@ BEGIN
     OR a.expires_at<=moment OR a.mode<>'fake_auto' OR NEW.manual_reason IS NOT NULL
     OR EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations WHERE tenant_id=NEW.tenant_id AND artifact_id=a.artifact_id)
     OR NOT spine.eh_authority_actors(a,coalesce(OLD.owner_operator_id,a.owner_operator_id))
+    OR (OLD.artifact_id IS NOT NULL AND a.artifact_id IS DISTINCT FROM OLD.artifact_id)
     THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
    NEW.predecessor:=src->'predecessor';NEW.predecessor_seq:=(src->'predecessor'->>'seq')::bigint;
    NEW.artifact_id:=a.artifact_id;NEW.artifact_sha256:=a.artifact_sha256;
@@ -924,7 +925,7 @@ BEGIN
     OR NEW.manual_reason IS NOT NULL OR EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts WHERE tenant_id=NEW.tenant_id
        AND episode_id=NEW.episode_id AND outcome='accepted') THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
    attempt:=(SELECT x FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id
-       ORDER BY contact_index DESC LIMIT 1);
+       AND x.contact_index=OLD.contact_index);
    box:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=attempt.attempt_id);
    IF attempt.attempt_id IS NULL THEN
     IF NEW.phase<>'queued' THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;reason:='no_intent';
