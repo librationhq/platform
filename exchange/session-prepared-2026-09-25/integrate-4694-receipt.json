@@ -1,0 +1,30 @@
+{
+  "started": "2026-09-29T21:49:57.667506+00:00",
+  "base": "1be34465a26686865a02027b66069b2bfc4de706",
+  "picked": [
+    {
+      "branch": "claude/gh-witness-words-4694",
+      "source": "a2a0b71eaad9a3c9377a89634a65502076ac8df5",
+      "integrated": "a2a0b71eaad9a3c9377a89634a65502076ac8df5",
+      "fast_forward": true,
+      "subject": "test: four handoff witnesses say what they prove, and P-W1 fails where it errored (door 4690 A1, A3, A4, A5; PR-127)"
+    },
+    {
+      "branch": "claude/gh-witness-words-4694",
+      "source": "0425c9f981a8cb5e9e357b9ec8c92dd5ebb8d3a5",
+      "integrated": "0425c9f981a8cb5e9e357b9ec8c92dd5ebb8d3a5",
+      "fast_forward": true,
+      "subject": "test: P-W4 says its state is constructed, and names the witness of the real case (door 4690 A5)"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "0425c9f981a8cb5e9e357b9ec8c92dd5ebb8d3a5",
+  "tree": "0d02499a5070649507042c486ed2c5c3cb32dbc3",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T21:50:01.525244+00:00"
+}

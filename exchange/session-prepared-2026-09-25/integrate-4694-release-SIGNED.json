@@ -1,0 +1,8 @@
+{
+  "base": "1be34465a26686865a02027b66069b2bfc4de706",
+  "ff": ["claude/gh-witness-words-4694", "0425c9f981a8cb5e9e357b9ec8c92dd5ebb8d3a5"],
+  "doors": {
+    "4694": "door 4700 — SAFE at 0425c9f9 (2026-09-30), no blocking finding, five advisories (A1 the watch-read of PR-133 (3) is not done; A2 the scope of 'no sabotage of the organ alone'; A3 the new presence check is reached only by the counted-but-not-written class; A4 the citation of door 4678's words; A5 C-W9 is itself a construction)"
+  },
+  "scope": "PR-139: the witness-words unit (maker 4694, two commits, tests only: +32/-1 in packages/spine/tests/test_governed_handoff_races.py), integrated by FAST-FORWARD so the shas the door signed are the shas integrated; local only, no push."
+}
