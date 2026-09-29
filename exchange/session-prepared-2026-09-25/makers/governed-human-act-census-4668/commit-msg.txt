@@ -1,0 +1,82 @@
+test: the human-act census drives 0127's two card-free artifact literals and registers their reader
+
+Both failures, re-established at f5c4a84d before any edit (maker 4668,
+`env -C <WT> SPINE_TEST_WORKER=4668 python3 -B -m unittest -v
+packages.spine.tests.test_human_act_actor` -> `Ran 10 tests in 15.841s` /
+`FAILED (failures=1, errors=1)`):
+- tooth one `test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one`:
+  `KeyError: 'emergency_handoff.artifact_ratified'` at
+  `_HUMAN_ACT_PAYLOADS[literal]`;
+- tooth two `test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED`: the AST
+  sweep found `triage/handoff.py`, which `HUMAN_ACTOR_SITES` did not list.
+
+The registry entry. `HUMAN_ACTOR_SITES` gains `"triage/handoff.py": (2,
+("emergency_handoff.artifact_ratified", "emergency_handoff.artifact_revoked"))`
+in the non-writer section. The count is the AST's: 2 `"human"` constants, at
+handoff.py lines 355 and 381, both in `_proof_status`, a reader of the sealed
+proof and not a producer. The producer is 0127's own SQL
+(`eh_artifact_record`, `eh_revocation_record`), which stages both facts
+card-free with the human's `_actor` in the payload. The `*.py` sweep cannot
+see it (the docstring's class D), so the literals are listed by hand. Their
+human is held at the fold by `fold.py`'s `HUMAN_ACT_LITERALS`, and the
+ratification's also by `eh_artifact_proof`.
+
+The card-free arm. `_CARD_FREE_HUMAN_ACTS` is the literal list of 0127's own
+`card_scope` arm, which is exactly these two. Tooth one sends those two to
+`_card_free_legs` and runs every other member through the unchanged loop.
+The arm drives the production path on the module's tenant T:
+`ratify_artifact` and then `revoke_artifact`, as a `WitnessedOperator`. The
+ratified literal sorts first and makes the artifact that the revoke leg
+needs. If that artifact is missing, the revoke leg fails by name.
+setUpClass copies one active seat (dean-rivera) and the graph release rows
+from the 0001 seed campus onto T. T was already `synthetic`. The legs run
+human first because the producer stages that one; the generic loop runs the
+other way. With its human, the fold returns {"sealed": 1, "quarantined": 0}
+and a card-free read returns (literal, "human", dean-rivera). Without its
+human, the same payload is staged card-free with `_actor` removed. The
+staging guard admits it, the fold returns {"sealed": 0, "quarantined": 1}
+with reason `human-act literal without its human: <literal>`, and no second
+event is sealed. The counts are exact because the arm asserts, before the
+fold, that the pending list is exactly the producer's one card-free
+human-actored row.
+
+A fixture change the brief did not name. 0127's staging guard refuses to
+DELETE either artifact fact (`eh_proof_immutable`). With setUp's old DELETE,
+every test after tooth one errored: `Ran 10 tests in 16.350s` /
+`FAILED (errors=9)`, each `psycopg.errors.CheckViolation: eh_proof_immutable`.
+setUp now leaves those two literals, which are folded and so inert to every
+later fold.
+
+Sigma (scratch only; no file in the worktree changed for either):
+(a) `emergency_handoff.artifact_ratified` removed in memory from
+    `fold.HUMAN_ACT_LITERALS` and from the test module's binding. Tooth two
+    goes RED at its classification `assertIn`: "triage/handoff.py seals
+    'emergency_handoff.artifact_ratified' with a human actor and the literal
+    is in neither set". Tooth one also goes RED, on the arm's named fail for
+    the revoke leg. `Ran 10 tests in 19.868s` / `FAILED (failures=2)`.
+(b) The no-human copy was staged with `_actor = {"type": "system_job",
+    "ref": "x"}`. The brief predicted the fold would still quarantine it. It
+    did NOT: the fold SEALED it, `{'sealed': 1, 'quarantined': 0}`, for both
+    literals, `Ran 1 test in 17.457s` / `FAILED (failures=2)`. This is ruling
+    P-5's line in `fold.py` (an explicit machine declaration folds and a
+    missing actor is refused), the same line the governed module's
+    `test_z_loader_refuses_an_explicit_machine_counterexample_after_folding`
+    asserts. The no-human leg therefore witnesses an ABSENT actor, and a
+    declared machine turns it RED.
+
+Green on the committed bytes: the module `Ran 10 tests in 18.349s` / `OK`
+(the count is unchanged; the arm adds subtests, not methods);
+test_suite_integrity `Ran 6 tests in 35.895s` / `OK`; test_tenancy_guard
+`Ran 11 tests in 19.027s` / `OK`; `tools/archmap.py --check`: "ARCHITECTURE_MAP.md
+is byte-equal to regeneration", exit 0.
+
+Made by maker 4668 (Claude Opus 5.5), on a branch off f5c4a84d. Committed
+locally and not pushed.
+
+Work manifest:
+180	3	packages/spine/tests/test_human_act_actor.py
+
+Landing-Basis: founder 2026-09-29 · PR120 human-act census extension under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

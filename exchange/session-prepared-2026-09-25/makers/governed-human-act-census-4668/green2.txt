@@ -1,0 +1,25 @@
+test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (packages.spine.tests.test_human_act_actor.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one)
+**TOOTH ONE.** Each member of the set, driven both ways on its ... ok
+test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED (packages.spine.tests.test_human_act_actor.HumanActActor.test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED)
+**TOOTH TWO, and the hard one.** Tooth one proves the set behaves; ... ok
+test_a_BLANK_human_ref_is_REFUSED_like_a_MISSING_one (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_BLANK_human_ref_is_REFUSED_like_a_MISSING_one)
+`spine.events.actor_ref` is NOT NULL and the empty string ... ok
+test_a_MACHINE_literal_with_NO_actor_still_SEALS_as_SYSTEM_JOB (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_MACHINE_literal_with_NO_actor_still_SEALS_as_SYSTEM_JOB)
+A worker's own act honestly IS a system job, and the default that ... ok
+test_a_WHITESPACE_reporter_ref_lands_as_ANONYMOUS_and_SEALS (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_WHITESPACE_reporter_ref_lands_as_ANONYMOUS_and_SEALS)
+**THE ONE LEG OF THIS CURE THAT COULD HAVE COST A REAL REPORT.** ... ok
+test_a_WIDER_actor_is_REFUSED_rather_than_SEALED_UNVERIFIABLE (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_WIDER_actor_is_REFUSED_rather_than_SEALED_UNVERIFIABLE)
+**ONE EXTRA KEY MAKES THE SHIPPED VERIFIER CALL A LAWFUL CHAIN ... ok
+test_an_EXPLICIT_MACHINE_actor_FOLDS_and_is_LEFT_FOR_THE_BOUNDARY (packages.spine.tests.test_human_act_actor.HumanActActor.test_an_EXPLICIT_MACHINE_actor_FOLDS_and_is_LEFT_FOR_THE_BOUNDARY)
+**THE OTHER SIDE OF THE LINE, AND IT WAS DRAWN BY A WITNESS.** ... ok
+test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT (packages.spine.tests.test_human_act_actor.HumanActActor.test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT)
+The docket's own drive, re-run. It sealed green; it must not. ... ok
+test_the_QUARANTINE_SURFACE_shows_the_REFUSAL_in_the_MACHINES_VOICE (packages.spine.tests.test_human_act_actor.HumanActActor.test_the_QUARANTINE_SURFACE_shows_the_REFUSAL_in_the_MACHINES_VOICE)
+C4-3's reader, on a row the REAL fold composed — not a hand-typed ... ok
+test_the_VERIFICATION_words_are_REFUSED_without_their_human_BY_NAME (packages.spine.tests.test_human_act_actor.HumanActActor.test_the_VERIFICATION_words_are_REFUSED_without_their_human_BY_NAME)
+Tooth one iterates the set, so DROPPING a member does not redden ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 17.070s
+
+OK

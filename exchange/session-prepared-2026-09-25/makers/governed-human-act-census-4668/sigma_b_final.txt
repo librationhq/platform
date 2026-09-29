@@ -1,0 +1,57 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (test_sigma_b.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one)
+**TOOTH ONE.** Each member of the set, driven both ways on its ... 
+  test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (test_sigma_b.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one) (literal='emergency_handoff.artifact_ratified', human=False)
+**TOOTH ONE.** Each member of the set, driven both ways on its ... FAIL
+  test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (test_sigma_b.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one) (literal='emergency_handoff.artifact_revoked', human=False)
+**TOOTH ONE.** Each member of the set, driven both ways on its ... FAIL
+
+======================================================================
+FAIL: test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (test_sigma_b.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one) (literal='emergency_handoff.artifact_ratified', human=False)
+**TOOTH ONE.** Each member of the set, driven both ways on its
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4668/sigma_b/test_sigma_b.py", line 610, in _card_free_legs
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        fold_staging(self.conn, tenant_id=T),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        {"sealed": 0, "quarantined": 1},
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"{literal} folded with no human behind it")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'sealed': 1, 'quarantined': 0} != {'sealed': 0, 'quarantined': 1}
+- {'quarantined': 0, 'sealed': 1}
+?                 ^            ^
+
++ {'quarantined': 1, 'sealed': 0}
+?                 ^            ^
+ : emergency_handoff.artifact_ratified folded with no human behind it
+
+======================================================================
+FAIL: test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (test_sigma_b.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one) (literal='emergency_handoff.artifact_revoked', human=False)
+**TOOTH ONE.** Each member of the set, driven both ways on its
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4668/sigma_b/test_sigma_b.py", line 610, in _card_free_legs
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        fold_staging(self.conn, tenant_id=T),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        {"sealed": 0, "quarantined": 1},
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"{literal} folded with no human behind it")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'sealed': 1, 'quarantined': 0} != {'sealed': 0, 'quarantined': 1}
+- {'quarantined': 0, 'sealed': 1}
+?                 ^            ^
+
++ {'quarantined': 1, 'sealed': 0}
+?                 ^            ^
+ : emergency_handoff.artifact_revoked folded with no human behind it
+
+----------------------------------------------------------------------
+Ran 1 test in 17.457s
+
+FAILED (failures=2)
