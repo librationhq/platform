@@ -912,6 +912,11 @@ BEGIN
     IF OLD.contact_index<>jsonb_array_length(a.artifact_snapshot->'contacts')-1 OR OLD.phase<>'awaiting_human'
       OR OLD.recovery_pending OR OLD.next_due_at>moment THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
    ELSIF NEW.manual_reason IS DISTINCT FROM reason THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
+   -- A claimed or reconcile row may have entered: recovery stays owed, as on
+   -- confirmation; zz_eh_episode_mirrors then moves a claimed row to reconcile.
+   NEW.recovery_pending:=EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts aa JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)
+    WHERE aa.tenant_id=NEW.tenant_id AND aa.episode_id=NEW.episode_id AND oo.state IN ('claimed','reconcile'));
+   permitted_columns:=permitted_columns||ARRAY['recovery_pending'];
    op:='manual_required';
   ELSIF OLD.phase='manual_required' AND NEW.phase IN ('queued','awaiting_human') THEN
    permitted_columns:=ARRAY['phase','manual_reason'];
@@ -1242,8 +1247,11 @@ BEGIN
   NEW.settled_generation:=NULL;NEW.settled_lookup_index:=NULL;NEW.settled_revision:=NULL;
   NEW.transition_snapshot:=OLD.transition_snapshot;RETURN NEW;
  END IF;
- IF NEW.state='reconcile' AND OLD.state='claimed' AND e.phase='human_confirmed' AND e.recovery_pending
-   AND EXISTS(SELECT 1 FROM jsonb_array_elements(e.transition_snapshot->'proofs') x WHERE x->>'operation'='human_confirmed') THEN
+ -- The mirror of a confirmation or of a newly absorbing manualization, each on
+ -- its own staged proof: a claimed row that may have entered owes reconcile.
+ IF NEW.state='reconcile' AND OLD.state='claimed' AND e.recovery_pending
+   AND (e.phase='human_confirmed' OR e.phase='manual_required' AND e.manual_reason NOT IN ('adapter_missing','backend_unavailable'))
+   AND EXISTS(SELECT 1 FROM jsonb_array_elements(e.transition_snapshot->'proofs') x WHERE x->>'operation'=e.phase) THEN
   NEW.claimant:=OLD.claimant;RETURN NEW;
  END IF;
  IF OLD.state IN ('observed','cancelled') THEN PERFORM spine.eh_refuse('eh_outbox_transition'); END IF;
@@ -1495,9 +1503,10 @@ END $$;
 -- episode, so the cancellation carries no proof. AFTER, not in
 -- eh_episode_guard: a BEFORE trigger's nested outbox write re-updates this
 -- row and PostgreSQL refuses the outer UPDATE.
--- ponytail: pending only; a claimed row under invalid authority (it must
--- become reconcile, never cancelled) is unmirrored until a source-first
--- witness exists.
+-- A claimed row may already have entered, so it becomes reconcile, never
+-- cancelled (contract section 4, cancelled row): eh_episode_guard has set
+-- recovery_pending and eh_outbox_guard admits the move on this episode's own
+-- manual_required proof, the confirmation mirror's shape.
 CREATE FUNCTION spine.eh_episode_mirrors() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE box spine.emergency_handoff_outbox;
 BEGIN
@@ -1505,7 +1514,9 @@ BEGIN
   AND (OLD.phase IS DISTINCT FROM 'manual_required' OR OLD.manual_reason IS DISTINCT FROM NEW.manual_reason) THEN
   FOR box IN SELECT o.* FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)
     WHERE a.tenant_id=NEW.tenant_id AND a.episode_id=NEW.episode_id ORDER BY o.attempt_id FOR UPDATE OF o LOOP
-   IF box.state='pending' THEN UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=box.tenant_id AND attempt_id=box.attempt_id; END IF;
+   IF box.state='pending' THEN UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=box.tenant_id AND attempt_id=box.attempt_id;
+   ELSIF box.state='claimed' THEN UPDATE spine.emergency_handoff_outbox SET state='reconcile' WHERE tenant_id=box.tenant_id AND attempt_id=box.attempt_id;
+   END IF;
   END LOOP;
  END IF;
  RETURN NULL;
