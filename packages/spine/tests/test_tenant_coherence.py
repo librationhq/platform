@@ -282,8 +282,24 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 35,
-            f"the governed foreign-key count moved to {governed} (33 → 35 "
+            governed, 50,
+            f"the governed foreign-key count moved to {governed} (35 → 50 "
+            "on 2026-09-29: 0127's governed emergency handoff added FIFTEEN "
+            "tenancy-carrying edges, every one composite (tenant_id, …) per "
+            "the law: emergency_handoff_artifacts→itself (replaces), "
+            "→operators twice (ratifier, owner) and →graph_releases; "
+            "emergency_handoff_heads→artifacts; emergency_handoff_revocations"
+            "→artifacts twice (artifact, replacement) and →operators "
+            "(revoker); emergency_handoffs→cards, →artifacts, →operators "
+            "(owner) and →pages (`eh_episode_page_fkey`); "
+            "emergency_handoff_attempts→emergency_handoffs; "
+            "emergency_handoff_outbox→attempts; emergency_handoff_permits"
+            "→attempts. Its other nine FKs are not counted here: seven "
+            "tenant_id→tenants edges, one per new tenant-scoped table (the "
+            "registry is the law's one exception), and two settings_version "
+            "edges into the GLOBAL spine.emergency_handoff_settings, which "
+            "has no tenant_id (0103's reason: an edge INTO a table with no "
+            "tenant_id is not a tenancy-carrying edge). Before: 33 → 35 "
             "on 2026-09-15: 0124's `spine.ai_prose` added TWO tenancy-carrying "
             "edges — composite (tenant_id, card_id) into `spine.cards`, the "
             "ANCESTOR report's card rather than the run's, and composite "
@@ -362,9 +378,21 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 348,
+            len(triggers), 440,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(336 → 348 on 2026-09-15: 0124's `spine.ai_prose` added THREE "
+            "(348 → 440 on 2026-09-29: 0127's governed emergency handoff "
+            "added TWENTY-FOUR FKs from its seven new tenant-scoped tables. "
+            "Twenty-two reach tenant-scoped tables, ×4 each = +88 — seven "
+            "tenant_id→tenants, one per table (emergency_handoff_artifacts, "
+            "_heads, _revocations, emergency_handoffs, _attempts, _outbox, "
+            "_permits), and the fifteen composite (tenant_id, …) edges that "
+            "move the governed-edge pin 35 → 50 — each RI ENABLE ALWAYS like "
+            "all. Two — artifacts' and permits' settings_version→"
+            "spine.emergency_handoff_settings(version) — add +2 each = +4, "
+            "and not +4 each, for 0103's reason: the settings table is GLOBAL "
+            "with no tenant_id, so only the REFERENCING side's two RI triggers "
+            "are in this census. 88 + 4 = 92. Before: "
+            "336 → 348 on 2026-09-15: 0124's `spine.ai_prose` added THREE "
             "FKs ×4 — tenant_id→tenants, the composite (tenant_id, card_id)"
             "→cards, and the composite (tenant_id, run_id)→ai_runs, each RI "
             "ENABLE ALWAYS like all. The third is composite because "
