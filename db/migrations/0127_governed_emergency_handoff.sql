@@ -1758,7 +1758,7 @@ BEGIN
  -- Captured NEW requires its original proof; the final row owns final mirrors.
  p:=(SELECT x FROM spine.pages x WHERE x.tenant_id=NEW.tenant_id AND x.page_id=NEW.page_id);
  IF e.page_id IS DISTINCT FROM p.page_id OR e.page_status IS DISTINCT FROM
-  CASE WHEN p.acked_at IS NULL THEN 'recorded_seam' ELSE 'acknowledged_seam' END
+  (CASE WHEN p.acked_at IS NULL THEN 'recorded_seam' ELSE 'acknowledged_seam' END)
  THEN PERFORM spine.eh_refuse('eh_page_binding'); END IF;
  RETURN NULL;
 END $$;
