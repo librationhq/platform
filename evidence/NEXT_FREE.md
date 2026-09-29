@@ -255,3 +255,5 @@ driver; this one now has both.
 **Spent 2026-09-30 02:53 IST by the same session, appended:** **4700** (door: the witness-words unit of maker 4694). **Next free id for a new agent here: 4701.**
 
 **Spent 2026-09-30 02:54 IST by the same session, appended:** **4701** (door: the plan for the as-of question's valid-time half). **Next free id for a new agent here: 4702.**
+
+**Spent 2026-09-30 03:13 IST by the same session, appended:** **4702** (maker: send-crash recovery's witnesses). **Next free id for a new agent here: 4703.**
