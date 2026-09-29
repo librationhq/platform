@@ -1,0 +1,5 @@
+{
+  "base": "9887e5b5f7db25fbf9efd8c1d5be397813971d72",
+  "ff": ["claude/gh-cut-c-performer-cure-4680", "276fde735d2e0a0aef960a2f956c703a3ca380c2"],
+  "scope": "DRY RUN on a detached scratch worktree, never W2: the performer's four commits and the cure's three, by fast-forward."
+}

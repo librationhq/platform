@@ -1,0 +1,6 @@
+{
+  "base": "9887e5b5f7db25fbf9efd8c1d5be397813971d72",
+  "ff": ["claude/gh-cut-c-performer-cure-4680", "276fde735d2e0a0aef960a2f956c703a3ca380c2"],
+  "doors": {"4677+4680": "ordinary door 4678 re-check — PENDING; bypass door 4679 re-check — PENDING"},
+  "scope": "PR-117/PR-119/PR-125: the Cut C performer (maker 4677, four commits) and its cure (maker 4680, three commits) are one linear stack on W2's tip and are integrated by FAST-FORWARD, so the shas the doors sign are the shas integrated; local only, no push. RUN ONLY AFTER BOTH DOORS SIGN SAFE ON 276fde73. Supersedes runs/integrate-4677-release.json, which was gated on the uncured performer and never run. Dry run on a detached scratch worktree 2026-09-30: head 276fde73, tree dd4372a7ce6a727b1219271ec1a81d9fd0cf5a29, map byte-equal, nothing to commit."
+}
