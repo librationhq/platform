@@ -2216,6 +2216,49 @@ class GovernedHandoffCutBRemaining(unittest.TestCase):
             self._app()
             with handoff_named(self, 'eh_outbox_transition'): self._claim(attempt)
 
+    def test_claimed_row_under_newly_absorbing_manualization_owes_reconcile_then_settles_cancelled(self):
+        # Contract section 4, cancelled: "if an earlier possible entry exists it
+        # must be reconcile instead". A claimed row may already have entered, so
+        # a newly absorbing manualization owes recovery; it never stays a live claim.
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        artifact=self._row('emergency_handoffs','episode_id',episode)['artifact_id']
+        response=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional authority withdrawn during a live claim.'})
+        self.assertEqual(response.status_code,200,response.text)
+        before=self._source_state(episode,card,attempt)
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='artifact_revoked' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        owed=self._source_state(episode,card,attempt)
+        self.assertEqual(owed['outbox']['state'],'reconcile')
+        self.assertEqual((owed['episode']['phase'],owed['episode']['manual_reason'],owed['episode']['recovery_pending']),
+            ('manual_required','artifact_revoked',True))
+        new=[r[1]['operation'] for r in owed['progress'][len(before['progress']):]]
+        self.assertEqual((new[0],new.count('manual_required')),('manual_required',1))
+        self.assertEqual((owed['outbox']['claimant'],owed['outbox']['lease_generation']),
+            (claim['claimant'],claim['lease_generation']))
+        self.assertEqual(owed['permits'],before['permits']);self.assertEqual(owed['contacts'],[])
+        self._wait_old_lease(attempt)
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE',(db_util.TENANT,card))
+            self.conn.execute('SELECT episode_id FROM spine.emergency_handoffs WHERE tenant_id=%s AND episode_id=%s FOR UPDATE',
+                (db_util.TENANT,episode))
+            self.conn.execute('SELECT attempt_id FROM spine.emergency_handoff_outbox WHERE tenant_id=%s AND attempt_id=%s FOR UPDATE',
+                (db_util.TENANT,attempt))
+            self._append_observation(attempt,self._observation(attempt,'not_seen'))
+            self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=%s AND attempt_id=%s",
+                (db_util.TENANT,attempt))
+        after=self._source_state(episode,card,attempt)
+        self.assertEqual(after['outbox']['state'],'cancelled')
+        self.assertEqual((after['episode']['phase'],after['episode']['manual_reason'],after['episode']['recovery_pending']),
+            ('manual_required','artifact_revoked',False))
+        delta=[r[1] for r in after['progress'][len(owed['progress']):]]
+        self.assertEqual([f['operation'] for f in delta],['recovery_completed'])
+        self.assertEqual(delta[0]['data'],{'outcome':'not_seen'})
+        with handoff_named(self,'eh_outbox_transition'):self._claim(attempt)
+
     def test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation(self):
         for later in ['revoke', 'confirm']:
             with self.subTest(later=later):
