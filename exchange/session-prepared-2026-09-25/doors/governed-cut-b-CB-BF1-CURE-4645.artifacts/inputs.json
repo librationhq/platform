@@ -1,0 +1,45 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.py",
+    "bytes": 3497,
+    "sha256": "af08fa62ea9efe17890471988c5057c51b6b2dbaa207b8327391b45a90babe24"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-handoff-timing-control-model.py",
+    "bytes": 1480,
+    "sha256": "91e24d8a109700eca5f3bfde2ee32a821482514674bdfa3f91496713bde93aee"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.stdout",
+    "bytes": 1730,
+    "sha256": "9a52eb70e08c8e1ce83a87d515fc48dd2907338d6b8ce026b56d8cb6a393f54c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.run.json",
+    "bytes": 734,
+    "sha256": "55bc657cb411d8683ca4ff5d852256903c7bbbdb455ea64e3cb12bde4a37fce4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.md",
+    "bytes": 18334,
+    "sha256": "d2c2b98fe85a92a9c888727c8b33831f6862fa96ef3102ec28983e6559426a47"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.manifest.json",
+    "bytes": 3567,
+    "sha256": "b2b752bf0568c1ad0429a10d90485e2ba7187199948b968e5cafdb3264c4523a"
+  },
+  {
+    "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md",
+    "bytes": 201155,
+    "sha256": "2244deebd13acfcb3a00923340f9639b5e5dd10f058a73fe3df8f7b16674967f",
+    "read_scope": "PR90 whole only"
+  }
+]

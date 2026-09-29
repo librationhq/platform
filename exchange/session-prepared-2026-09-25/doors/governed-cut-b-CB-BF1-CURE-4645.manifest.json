@@ -1,0 +1,39 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-CURE-4645.md",
+    "bytes": 7679,
+    "sha256": "35379cc450a40c491d967a59684eb8b515f43e678d3c1b7f1bbb031df50eef0e"
+  },
+  "artifact_count": 5,
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-CURE-4645.artifacts/PR90.read.txt",
+      "bytes": 1737,
+      "sha256": "c7cd0ceeabb27adc771b86cd7c427b42464d4f35cd81c5fa0705486afbb2735e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-CURE-4645.artifacts/candidate.diff",
+      "bytes": 1163,
+      "sha256": "ccfbdbf89de431746591f31797dd0ff82283629523730e4788eb7f7f0e8275ac"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-CURE-4645.artifacts/corrected-method.source.txt",
+      "bytes": 1094,
+      "sha256": "66a7c0187f51c6a93b75e779a994893ff64e3014a54750143d56d04fc939a4c8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-CURE-4645.artifacts/inputs.json",
+      "bytes": 2093,
+      "sha256": "c0ea897086efe15558d050862ffe2ebfb064cc90ccd67f36f66f6d6a39061aaa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-CURE-4645.artifacts/source-receipt.json",
+      "bytes": 851,
+      "sha256": "8a84cf80fe09aae67f036e8510a43130c9a66c6a5766ff9ddfb6d571ca4702ea"
+    }
+  ],
+  "verdict": "Bounded SOURCE-CURE SAFE: CB-BF1 only",
+  "own_runtime": "none; root saved synthetic result read, not rerun"
+}

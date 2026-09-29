@@ -1,0 +1,1737 @@
+"""PR81 Cut A: real authenticated standing-artifact producer, before product.
+
+The first assertion on the new route must fail at HTTP404 on76ba, after a
+successful incumbent sandbox login. Future table reads run only after201;
+no future imports, SQL-seeded authority, mock route or missing-import credit.
+This owner-connected fixture alone does not establish spine_app privileges,
+institutional ratification, folded proof or any handoff delivery.
+"""
+import importlib
+import json
+import os
+import unittest
+from unittest.mock import patch
+from uuid import UUID, uuid4
+
+import psycopg
+from fastapi.testclient import TestClient
+
+from packages.spine.tests import db_util
+
+
+class GovernedHandoffProducer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def setUp(self):
+        env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+                         SPINE_TENANT_ID=db_util.TENANT,
+                         SPINE_SESSION_SECRET="fictional-handoff-cut-a-key")
+        env.start()
+        self.addCleanup(env.stop)
+        self.client = TestClient(self.api.app)
+        self.addCleanup(self.client.close)
+        self.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(self.conn.close)
+        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                          (db_util.TENANT,))
+
+    def test_cut_a_authenticated_artifact_is_committed_with_named_proof(self):
+        login = self.client.post("/api/console/session/login", json={
+            "handle": "dean-rivera", "password": "meridian-sandbox"})
+        self.assertEqual(login.status_code, 200, login.text)
+        who = self.client.get("/api/console/session/whoami")
+        self.assertEqual(who.status_code, 200, who.text)
+        self.assertEqual(who.json()["handle"], "dean-rivera")
+        request_id = str(uuid4())
+        body = {
+            "request_id": request_id,
+            "replaces_artifact_id": None,
+            "reason": "Fictional campus approves its simulated safety ladder.",
+            "owner_handle": "dean-rivera",
+            "contacts": [{"contact_ref": "fictional-safety-desk",
+                          "endpoint": "555-0142"}],
+            "template_id": "fictional_referral_v1",
+            "mode": "fake_auto",
+        }
+        response = self.client.post(
+            "/api/console/emergency-handoff/artifacts", json=body)
+        print("GOVERNED_HANDOFF_CUT_A", json.dumps({
+            "login_status": login.status_code,
+            "witnessed_handle": who.json()["handle"],
+            "request": body, "status": response.status_code,
+            "response": response.json()}), flush=True)
+        self.assertEqual(response.status_code, 201, response.text)
+        artifact = response.json()
+        self.assertEqual(artifact["request_id"], request_id)
+        self.assertEqual(artifact["class"], "emergency_handoff")
+        self.assertIs(artifact["simulation"], True)
+        self.assertEqual(artifact["mode"], "fake_auto")
+        self.assertEqual(artifact["ratified_by"], "dean-rivera")
+        self.assertEqual(artifact["owner_handle"], "dean-rivera")
+        self.assertEqual(str(UUID(artifact["artifact_id"])),
+                         artifact["artifact_id"])
+        self.assertRegex(artifact["artifact_sha256"], r"^[0-9a-f]{64}$")
+        # Independent connection: response must mean committed, not a savepoint.
+        rows = self.conn.execute(
+            "SELECT to_jsonb(a) FROM spine.emergency_handoff_artifacts a "
+            "WHERE tenant_id=%s AND artifact_id=%s",
+            (db_util.TENANT, artifact["artifact_id"])).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0]["request_id"], request_id)
+        self.assertEqual(rows[0][0]["artifact_sha256"],
+                         artifact["artifact_sha256"])
+        facts = self.conn.execute(
+            "SELECT card_id,payload FROM spine.event_staging "
+            "WHERE tenant_id=%s AND literal=%s AND payload->>'request_id'=%s",
+            (db_util.TENANT, "emergency_handoff.artifact_ratified",
+             request_id)).fetchall()
+        self.assertEqual(len(facts), 1)
+        card, proof = facts[0]
+        self.assertIsNone(card)
+        self.assertEqual(proof["schema"], "emergency-handoff/v1")
+        self.assertEqual(proof["scope"], "tenant")
+        self.assertIs(proof["simulation"], True)
+        self.assertEqual(proof["artifact_id"], artifact["artifact_id"])
+        self.assertEqual(proof["artifact_sha256"],
+                         artifact["artifact_sha256"])
+        self.assertEqual(proof["_actor"],
+                         {"type": "human", "ref": "dean-rivera"})
+        self.assertEqual(proof["reason"], body["reason"])
+
+
+# Cut-A observation correction (PR82): the original docstring predicted404.
+# The actual authenticated POST reached assert201 and returned405 because the
+# mounted GET-only SPA catchall was a PARTIAL method match. A private omission
+# of only that catchall yielded404. Preserve the prediction and actual failure;
+# no assertion or product routing was changed. Post201 SQL stayed unexecuted.
+
+# PR87 scratch witness additions only. No project import or execution performed.
+import hashlib
+import base64
+import sqlite3
+import tempfile
+import time
+from contextlib import contextmanager, closing
+from datetime import datetime, timezone
+from pathlib import Path
+from psycopg.conninfo import make_conninfo
+
+
+def handoff_bytes(value):
+    """Independent canonical oracle; never call the proposed producer encoder."""
+    return json.dumps(value, sort_keys=True, separators=(',', ':'),
+                      ensure_ascii=True, allow_nan=False).encode('utf-8')
+
+
+def handoff_fixture(case):
+    """Owned class DB; each test's IDs are fresh, artifact head read explicitly.
+
+    Class lifecycle discards its whole fictional database. No immutable-row
+    deletion, trigger disablement or inherited seed work from another class.
+    Seed Meridian graph/operator are real migration seeds, not ratification SQL.
+    """
+    env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
+                     SPINE_TENANT_ID=db_util.TENANT,
+                     SPINE_SESSION_SECRET='fictional-cut-b-secret')
+    env.start()
+    case.addCleanup(env.stop)
+    case.client = TestClient(case.api.app, raise_server_exceptions=False)
+    case.addCleanup(case.client.close)
+    case.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    case.addCleanup(case.conn.close)
+    case.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (db_util.TENANT,))
+
+
+def handoff_login(case):
+    response = case.client.post('/api/console/session/login', json={
+        'handle': 'dean-rivera', 'password': 'meridian-sandbox'})
+    case.assertEqual(response.status_code, 200, response.text)
+    who = case.client.get('/api/console/session/whoami')
+    case.assertEqual(who.status_code, 200, who.text)
+    case.assertEqual(who.json()['handle'], 'dean-rivera')
+
+
+def handoff_body(case):
+    row = case.conn.execute('SELECT artifact_id FROM spine.emergency_handoff_heads '
+                           'WHERE tenant_id=%s', (db_util.TENANT,)).fetchone()
+    return {'request_id': str(uuid4()), 'replaces_artifact_id': str(row[0]) if row else None,
+            'reason': 'Fictional safety exercise.', 'owner_handle': 'dean-rivera',
+            'contacts': [{'contact_ref': 'fictional-safety-desk', 'endpoint': '555-0142'}],
+            'template_id': 'fictional_referral_v1', 'mode': 'fake_auto'}
+
+
+def handoff_ratify(case):
+    handoff_login(case)
+    body = handoff_body(case)
+    response = case.client.post('/api/console/emergency-handoff/artifacts', json=body)
+    case.assertEqual(response.status_code, 201, response.text)
+    return body, response.json()
+
+
+def handoff_fold(case):
+    from packages.spine.store.fold import fold_staging
+    out = fold_staging(case.conn, tenant_id=db_util.TENANT)
+    return out
+
+
+def handoff_chain(case, literal, *, card=None, artifact=None):
+    query = ('SELECT seq,card_id,actor_type,actor_ref,payload,canonical_bytes,'
+             'prev_hash,row_hash FROM spine.events WHERE tenant_id=%s AND literal=%s')
+    args = [db_util.TENANT, literal]
+    if card is not None:
+        query += ' AND card_id=%s'; args.append(card)
+    if artifact is not None:
+        query += " AND payload->>'artifact_id'=%s"; args.append(artifact)
+    rows = case.conn.execute(query + ' ORDER BY seq', args).fetchall()
+    case.assertTrue(rows, (literal, card, artifact))
+    for seq, cid, typ, ref, payload, raw, previous, digest in rows:
+        envelope = {'tenant_id': db_util.TENANT, 'seq': seq,
+                    'card_id': str(cid) if cid else None, 'literal': literal,
+                    'actor': {'type': typ, 'ref': ref}, 'payload': payload}
+        canonical = handoff_bytes(envelope)
+        case.assertEqual(bytes(raw), canonical)
+        case.assertEqual(bytes(digest), hashlib.sha256(
+            (bytes(previous) if previous else b'') + canonical).digest())
+        prior = case.conn.execute('SELECT row_hash FROM spine.events WHERE tenant_id=%s '
+                                 'AND seq=%s', (db_util.TENANT, seq-1)).fetchone()
+        case.assertEqual(bytes(previous) if previous else b'', bytes(prior[0]) if prior else b'')
+    return rows
+
+
+def handoff_web(case):
+    # Alphabetic suffix avoids accidental digits tripping unrelated input guards.
+    label = uuid4().hex.translate(str.maketrans('0123456789', 'ghijklmnop'))
+    response = case.client.post('/api/reports', json={
+        'content_text': 'There is a fire near the fictional library ' + label})
+    case.assertEqual(response.status_code, 200, response.text)
+    data = response.json()
+    case.assertEqual(data['disposition'], 'admitted')
+    case.assertIs(data['emergency_redirect'], True)
+    report, card = data['report_id'], data['card_id']
+    rendered = case.client.post('/api/reports/' + report + '/deflection-rendered')
+    case.assertEqual(rendered.status_code, 200, rendered.text)
+    case.assertEqual(rendered.json(), {'sealed': True, 'already_sealed': False})
+    return report, card
+
+
+def handoff_owned_fake(case):
+    from packages.spine.triage.handoff_fake import initialize_fake_store, GovernedHandoffFake
+    tmp = tempfile.TemporaryDirectory(prefix='fictional-handoff-')
+    case.addCleanup(tmp.cleanup)
+    folder = Path(tmp.name).resolve()
+    store = str(uuid4())
+    path = initialize_fake_store(folder, store_uuid=store)
+    return path, GovernedHandoffFake(path, store_uuid=store)
+
+
+@contextmanager
+def handoff_named(case, constraint, state='23514'):
+    # Savepoint only to isolate an expected rejection, never suppress setup error.
+    with case.assertRaises(psycopg.Error) as got:
+        with case.conn.transaction():
+            yield
+            case.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
+    case.assertEqual(got.exception.sqlstate, state)
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+
+
+class GovernedHandoffCutBProducer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        handoff_fixture(self)
+
+    _login_handoff = handoff_login
+    _handoff_body = handoff_body
+    _ratify_handoff = handoff_ratify
+
+    def test_z_strict_body_refusals_are_not_artifacts(self):
+        self._login_handoff()
+        with self.conn.cursor() as cur:
+            cur.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s', (db_util.TENANT,))
+            before = cur.fetchone()[0]
+        body = self._handoff_body()
+        malformed = [b'[]', b'null', b'{"request_id":"a","request_id":"b"}',
+                     b'{"mode":NaN}', b'{"mode":Infinity}', b'{"mode":-Infinity}',
+                     b'{"mode":1.25}', b'{"x":"\\ud800"}', b'{"x":"\\u0000"}', b'{' ]
+        for raw in malformed:
+            with self.subTest(raw=raw):
+                response = self.client.post('/api/console/emergency-handoff/artifacts', content=raw,
+                                            headers={'content-type': 'application/json'})
+                self.assertEqual(response.status_code, 422, response.text)
+        for key, bad in [('request_id', True), ('contacts', {}), ('contacts', []),
+                         ('mode', 'real'), ('mode', True), ('template_id', 'freeform'),
+                         ('owner_handle', ''), ('reason', '\u200b'), ('reason', ' '*10)]:
+            with self.subTest(key=key, bad=bad):
+                response = self.client.post('/api/console/emergency-handoff/artifacts', json={**body,key:bad})
+                self.assertEqual(response.status_code, 422, response.text)
+        with self.conn.cursor() as cur:
+            cur.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s', (db_util.TENANT,))
+            self.assertEqual(cur.fetchone()[0], before)
+
+    def test_z_all_new_routes_require_actual_session(self):
+        self.client.cookies.clear()
+        aid = str(uuid4())
+        for method,path in [('post','/emergency-handoff/artifacts'),
+            ('get',f'/emergency-handoff/artifacts/{aid}'),
+            ('post',f'/emergency-handoff/artifacts/{aid}/revoke'),
+            ('get','/emergency-handoffs'),('get',f'/cards/{aid}/emergency-handoff'),
+            ('post',f'/emergency-handoffs/{aid}/claim')]:
+            with self.subTest(path=path):
+                response = getattr(self.client,method)('/api/console'+path)
+                self.assertEqual(response.status_code,401,response.text)
+
+    def test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding(self):
+        import hashlib
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.handoff import load_authority, HandoffRefused
+        body, result = self._ratify_handoff()
+        aid = result['artifact_id']
+        self.assertNotIn('proof_status', result)  # PR85: POST fields conserved.
+        read = self.client.get('/api/console/emergency-handoff/artifacts/'+aid)
+        self.assertEqual(read.status_code,200,read.text)
+        self.assertEqual(read.json()['effective_status'],'valid')
+        self.assertEqual(read.json()['proof_status'],'pending')
+        with self.assertRaises(HandoffRefused) as pending:
+            load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
+        self.assertEqual(pending.exception.code,'artifact_proof_pending')
+        folded = fold_staging(self.conn, tenant_id=db_util.TENANT)
+        self.assertGreater(folded['sealed'],0)
+        with self.conn.cursor() as cur:
+            cur.execute('SELECT to_jsonb(a) FROM spine.emergency_handoff_artifacts a WHERE tenant_id=%s AND artifact_id=%s', (db_util.TENANT,aid))
+            artifact = cur.fetchone()[0]
+            cur.execute("SELECT seq,card_id,actor_type,actor_ref,payload,canonical_bytes,prev_hash,row_hash FROM spine.events WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' AND payload->>'artifact_id'=%s", (db_util.TENANT,aid))
+            rows = cur.fetchall()
+        self.assertEqual(len(rows),1)
+        seq,card,typ,ref,payload,raw,previous,digest = rows[0]
+        self.assertIsNone(card)
+        self.assertEqual((typ,ref),('human','dean-rivera'))
+        self.assertEqual(payload,{k:v for k,v in artifact['ratification_proof'].items() if k!='_actor'})
+        envelope={'tenant_id':db_util.TENANT,'seq':seq,'card_id':None,
+                  'literal':'emergency_handoff.artifact_ratified',
+                  'actor':{'type':typ,'ref':ref},'payload':payload}
+        independent=json.dumps(envelope,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()
+        self.assertEqual(bytes(raw),independent)
+        self.assertEqual(bytes(digest),hashlib.sha256((bytes(previous) if previous else b'')+independent).digest())
+        authority=load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
+        self.assertEqual(authority.artifact_id,aid)
+        self.assertEqual(self.client.get('/api/console/emergency-handoff/artifacts/'+aid).json()['proof_status'],'sealed')
+        # These are local-chain facts; this witness creates no external anchor.
+
+    def test_z_replay_is_original_committed_response_even_after_revocation(self):
+        body,result=self._ratify_handoff()
+        aid=result['artifact_id']
+        replay=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
+        self.assertEqual(replay.status_code,200,replay.text)
+        self.assertEqual(replay.json(),result)
+        changed=self.client.post('/api/console/emergency-handoff/artifacts',json={**body,'reason':'Different fictional act.'})
+        self.assertEqual(changed.status_code,409,changed.text)
+        self.assertEqual(changed.json()['detail']['code'],'request_conflict')
+        request={'request_id':str(uuid4()),'reason':'End this fictional exercise.'}
+        revoked=self.client.post('/api/console/emergency-handoff/artifacts/'+aid+'/revoke',json=request)
+        self.assertEqual(revoked.status_code,200,revoked.text)
+        repeated=self.client.post('/api/console/emergency-handoff/artifacts/'+aid+'/revoke',json=request)
+        self.assertEqual(repeated.status_code,200,repeated.text)
+        self.assertTrue(repeated.json()['already_recorded'])
+        self.assertEqual(repeated.json()['revoked_at'],revoked.json()['revoked_at'])
+        replay=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
+        self.assertEqual(replay.status_code,200,replay.text)
+        self.assertEqual(replay.json(),result)
+        self.assertEqual(self.client.get('/api/console/emergency-handoff/artifacts/'+aid).json()['effective_status'],'revoked')
+
+    def test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact(self):
+        body,result=self._ratify_handoff()
+        aid=result['artifact_id']
+        with self.conn.transaction(),self.conn.cursor() as cur:
+            cur.execute('SET LOCAL ROLE spine_app')
+            with self.assertRaises(psycopg.errors.CheckViolation) as immutable:
+                with self.conn.transaction():
+                    cur.execute('UPDATE spine.emergency_handoff_artifacts SET owner_handle=%s WHERE tenant_id=%s AND artifact_id=%s', ('machine',db_util.TENANT,aid))
+            self.assertEqual(immutable.exception.diag.constraint_name,'eh_immutable')
+            fresh=self._handoff_body()
+            request={'action':'ratify','tenant_id':db_util.TENANT,'actor_id':str(uuid4()),'body':fresh,
+                     'graph_release_ref': result['graph_release_ref']}
+            with self.assertRaises(psycopg.errors.CheckViolation) as absent:
+                with self.conn.transaction():
+                    cur.execute("SELECT set_config('app.handoff_actor_id','',true)")
+                    cur.execute('INSERT INTO spine.emergency_handoff_artifacts(tenant_id,request_id,request_snapshot) VALUES(%s,%s,%s)',(db_util.TENANT,fresh['request_id'],json.dumps(request)))
+            self.assertEqual(absent.exception.diag.constraint_name,'eh_actor')
+            cur.execute('SELECT owner_handle FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
+            self.assertEqual(cur.fetchone()[0],'dean-rivera')
+
+    def test_z_loader_refuses_an_explicit_machine_counterexample_after_folding(self):
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.handoff import load_authority,HandoffRefused
+        _,result=self._ratify_handoff()
+        aid=result['artifact_id']
+        with self.conn.cursor() as cur:
+            cur.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
+            forged={**cur.fetchone()[0],'_actor':{'type':'system_job','ref':'fictional-counterexample'}}
+            cur.execute("INSERT INTO spine.event_staging(tenant_id,literal,payload) VALUES(%s,'emergency_handoff.artifact_ratified',%s)",(db_util.TENANT,json.dumps(forged)))
+        fold_staging(self.conn,tenant_id=db_util.TENANT)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' AND actor_type='system_job' AND payload->>'artifact_id'=%s",(db_util.TENANT,aid))
+            self.assertEqual(cur.fetchone()[0],1)
+        with self.assertRaises(HandoffRefused) as refused:
+            load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
+        self.assertEqual(refused.exception.code,'artifact_proof_refused')
+
+    def test_z_nested_transaction_refusal_does_not_commit_callers_work(self):
+        from packages.spine.triage.handoff import load_authority,HandoffRefused
+        _,result=self._ratify_handoff()
+        with self.conn.transaction():
+            with self.assertRaises(HandoffRefused) as refused:
+                load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=result['artifact_id'])
+            self.assertEqual(refused.exception.code,'connection_contract')
+            self.assertEqual(self.conn.info.transaction_status,psycopg.pq.TransactionStatus.INTRANS)
+
+    def test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof(self):
+        from psycopg.conninfo import make_conninfo
+        restricted = make_conninfo(db_util.DSN, options='-c role=spine_app')
+        with patch.dict(os.environ, SPINE_DATABASE_URL=restricted):
+            body,result=self._ratify_handoff()
+            read=self.client.get('/api/console/emergency-handoff/artifacts/'+result['artifact_id'])
+            self.assertEqual(read.status_code,200,read.text)
+            self.assertEqual(read.json()['proof_status'],'pending')
+        with psycopg.connect(restricted,autocommit=True) as observer:
+            observer.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
+            role=observer.execute('SELECT current_user').fetchone()[0]
+            self.assertEqual(role,'spine_app')
+            count=observer.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,result['artifact_id'])).fetchone()[0]
+            self.assertEqual(count,1)
+            observer.execute("SELECT set_config('app.tenant_id',%s,false)",(str(uuid4()),))
+            count=observer.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE artifact_id=%s',(result['artifact_id'],)).fetchone()[0]
+            self.assertEqual(count,0)
+
+    def test_z_independent_canonical_snapshot_and_unicode_request(self):
+        import hashlib
+        self._login_handoff()
+        body=self._handoff_body()
+        body['reason']='Fictional café and lantern \U0001f3ee exercise.'
+        response=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
+        self.assertEqual(response.status_code,201,response.text)
+        aid=response.json()['artifact_id']
+        with self.conn.cursor() as cur:
+            cur.execute('SELECT artifact_snapshot,artifact_canonical_hex,artifact_sha256,request_snapshot,request_canonical_hex,graph_release_ref FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
+            snap,hexed,digest,request,request_hex,graph=cur.fetchone()
+        encode=lambda value: json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode()
+        self.assertEqual(bytes.fromhex(hexed),encode(snap))
+        self.assertEqual(digest,hashlib.sha256(encode(snap)).hexdigest())
+        self.assertEqual(bytes.fromhex(request_hex),encode(request))
+        self.assertEqual(request['graph_release_ref'],graph)
+        self.assertEqual(request['body'],body)
+
+    def test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls(self):
+        wanted={'first_deadline_seconds':60,'next_contact_seconds':60,'artifact_validity_seconds':604800,
+                'lease_seconds':10,'permit_entry_seconds':10,'callback_budget_ms':1000,
+                'queue_age_seconds':60,'rolling_window_seconds':60,'reservation_horizon_seconds':70,
+                'max_starts':10,'batch_limit':20,'lock_timeout_ms':250,'statement_timeout_ms':2000,'fake_busy_timeout_ms':100}
+        tables=['emergency_handoff_artifacts','emergency_handoff_heads','emergency_handoff_revocations',
+                'emergency_handoffs','emergency_handoff_attempts','emergency_handoff_outbox','emergency_handoff_permits']
+        with self.conn.cursor() as cur:
+            cur.execute('SELECT version,provisional,settings FROM spine.emergency_handoff_settings')
+            settings_rows=cur.fetchall()
+            self.assertEqual(settings_rows,[(1,True,wanted)])
+            self.assertTrue(all(type(value) is int for value in settings_rows[0][2].values()))
+            cur.execute("SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relnamespace='spine'::regnamespace AND relname=ANY(%s)",(tables,))
+            rows=cur.fetchall()
+            self.assertEqual({row[0] for row in rows},set(tables))
+            self.assertTrue(all(row[1] and row[2] for row in rows))
+            for sql in ['UPDATE spine.emergency_handoff_settings SET provisional=false WHERE version=1',
+                        'DELETE FROM spine.emergency_handoff_settings WHERE version=1']:
+                with self.subTest(sql=sql):
+                    with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+                        with self.conn.transaction():cur.execute(sql)
+                    self.assertEqual(refused.exception.diag.constraint_name,'eh_immutable')
+
+    def test_body_uuid_spelling_is_canonical_before_replay(self):
+        self._login_handoff()
+        body = self._handoff_body()
+        body['request_id'] = 'abcdefab-cdef-4abc-8def-abcdefabcdef'
+        for alternate in (body['request_id'].upper(), UUID(body['request_id']).hex,
+                          '{' + body['request_id'] + '}'):
+            with self.subTest(alternate=alternate):
+                self.assertNotEqual(alternate, body['request_id'])
+                r = self.client.post('/api/console/emergency-handoff/artifacts',
+                                     json={**body, 'request_id': alternate})
+                self.assertEqual(r.status_code, 422, r.text)
+        good = self.client.post('/api/console/emergency-handoff/artifacts', json=body)
+        self.assertEqual(good.status_code, 201, good.text)
+        next_body = self._handoff_body()
+        for alternate in (UUID(next_body['replaces_artifact_id']).hex,
+                          '{' + next_body['replaces_artifact_id'] + '}'):
+            r = self.client.post('/api/console/emergency-handoff/artifacts',
+                                 json={**next_body, 'replaces_artifact_id': alternate})
+            self.assertEqual(r.status_code, 422, r.text)
+        self.assertEqual(self.client.post('/api/console/emergency-handoff/artifacts',
+                         json=next_body).status_code, 201)
+
+    def test_extra_actor_tenant_and_nested_duplicate_keys_refuse(self):
+        self._login_handoff()
+        body = self._handoff_body()
+        for extra in ({'tenant_id': str(uuid4())}, {'actor': 'dean-rivera'},
+                      {'ratified_by': 'dean-rivera'}, {'graph_release_ref': 'caller-graph'}):
+            r = self.client.post('/api/console/emergency-handoff/artifacts', json={**body, **extra})
+            self.assertEqual(r.status_code, 422, r.text)
+        raw = handoff_bytes(body).replace(b'"endpoint":"555-0142"',
+                 b'"endpoint":"555-0142","endpoint":"555-0143"')
+        self.assertNotEqual(raw, handoff_bytes(body))
+        self.assertEqual(self.client.post('/api/console/emergency-handoff/artifacts',
+            content=raw, headers={'content-type': 'application/json'}).status_code, 422)
+        self.assertEqual(self.client.post('/api/console/emergency-handoff/artifacts',
+                                         json=body).status_code, 201)
+
+    def test_strict_contact_template_and_reason_boundaries(self):
+        self._login_handoff()
+        body = self._handoff_body()
+        bads = [{'contacts': [{'contact_ref': 'fictional-desk', 'endpoint': 5550142}]},
+                {'contacts': [{'contact_ref': 'fictional-desk', 'endpoint': True}]},
+                {'contacts': [{'contact_ref': 'fictional-desk', 'endpoint': '555-0142', 'extra': 1}]},
+                {'contacts': body['contacts'] * 2}, {'contacts': body['contacts'] * 5},
+                {'template_id': 'fictional_referral_v2'}, {'reason': 'x' * 513},
+                {'reason': None}, {'reason': '\u200b'}, {'mode': 1.0}]
+        for bad in bads:
+            with self.subTest(bad=bad):
+                r = self.client.post('/api/console/emergency-handoff/artifacts', json={**body, **bad})
+                self.assertEqual(r.status_code, 422, r.text)
+        r = self.client.post('/api/console/emergency-handoff/artifacts', json={**body, 'reason': 'x'*512})
+        self.assertEqual(r.status_code, 201, r.text)
+
+    def test_disabled_session_and_unavailable_owner_do_not_ratify(self):
+        self._login_handoff()
+        body = self._handoff_body()
+        with self.conn.transaction():
+            self.conn.execute('UPDATE spine.operators SET active=false WHERE tenant_id=%s AND handle=%s',
+                              (db_util.TENANT, 'dean-rivera'))
+        try:
+            r = self.client.post('/api/console/emergency-handoff/artifacts', json=body)
+            self.assertEqual(r.status_code, 401, r.text)
+        finally:
+            self.conn.execute('UPDATE spine.operators SET active=true WHERE tenant_id=%s AND handle=%s',
+                              (db_util.TENANT, 'dean-rivera'))
+        self._login_handoff()
+        r = self.client.post('/api/console/emergency-handoff/artifacts',
+                             json={**body, 'owner_handle': 'fictional-nobody'})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(r.json()['detail']['code'], 'owner_unavailable')
+        self.assertEqual(self.client.post('/api/console/emergency-handoff/artifacts', json=body).status_code, 201)
+
+    def test_stale_head_conflict_leaves_original_head_and_proof(self):
+        _, first = self._ratify_handoff()
+        stale = self._handoff_body()
+        _, second = self._ratify_handoff()
+        r = self.client.post('/api/console/emergency-handoff/artifacts', json=stale)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(r.json()['detail']['code'], 'artifact_head_changed')
+        head = self.conn.execute('SELECT artifact_id FROM spine.emergency_handoff_heads WHERE tenant_id=%s',
+                                 (db_util.TENANT,)).fetchone()[0]
+        self.assertEqual(str(head), second['artifact_id'])
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s "
+            "AND payload->>'request_id'=%s", (db_util.TENANT, stale['request_id'])).fetchone()[0], 0)
+        self.assertEqual(self.client.get('/api/console/emergency-handoff/artifacts/'+first['artifact_id']).status_code, 200)
+
+    def test_unknown_ids_and_invalid_list_selection_are_typed(self):
+        self._login_handoff()
+        for path in ('/emergency-handoff/artifacts/', '/cards/'):
+            suffix = '/emergency-handoff' if path == '/cards/' else ''
+            r = self.client.get('/api/console'+path+str(uuid4())+suffix)
+            self.assertEqual(r.status_code, 404, r.text)
+            self.assertEqual(r.json()['detail']['code'], 'not_found')
+        for query in ('limit=0', 'limit=101', 'limit=true', 'limit=1.0', 'limit=01',
+                      'scope=secret', 'cursor=!!!'):
+            r = self.client.get('/api/console/emergency-handoffs?'+query)
+            self.assertEqual(r.status_code, 422, r.text)
+        r = self.client.get('/api/console/emergency-handoffs?scope=all&limit=1')
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(set(r.json()), {'items', 'next_cursor'})
+
+    def test_acquisition_failure_is_typed_separately_from_body_sql_failure(self):
+        # Isolated fault injection, not evidence for real network unavailability.
+        from packages.spine.api import console_api
+        self._login_handoff()
+        body = self._handoff_body()
+        class AcquisitionFailure:
+            def __enter__(self):
+                raise psycopg.OperationalError('fictional acquisition')
+            def __exit__(self, *args):
+                return False
+        # Target this route's connection boundary, not the shared psycopg module:
+        # session authentication must still obtain its own ordinary connection.
+        with patch.object(console_api, '_conn', return_value=AcquisitionFailure()):
+            r = self.client.post('/api/console/emergency-handoff/artifacts', json=body)
+        self.assertEqual(r.status_code, 503, r.text)
+        self.assertEqual(r.json()['detail']['code'], 'temporarily_unavailable')
+        self.assertNotIn('nothing was written', r.text.lower())
+        def actual_statement_error(conn, **unused):
+            conn.execute("DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='57014', MESSAGE='fictional bounded cancellation'; END $$")
+        with patch.object(console_api.governed_handoff, 'ratify_artifact', side_effect=actual_statement_error):
+            r = self.client.post('/api/console/emergency-handoff/artifacts', json=body)
+        self.assertEqual(r.status_code, 503, r.text)
+        self.assertEqual(r.json()['detail']['code'], 'temporarily_unavailable')
+        self.assertEqual(self.client.post('/api/console/emergency-handoff/artifacts', json=body).status_code, 201)
+
+    def test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named(self):
+        _, valid = self._ratify_handoff()
+        actor = self.conn.execute('SELECT operator_id FROM spine.operators WHERE tenant_id=%s AND handle=%s',
+                                  (db_util.TENANT, 'dean-rivera')).fetchone()[0]
+        disabled, foreign_tenant, foreign = str(uuid4()), str(uuid4()), str(uuid4())
+        self.conn.execute('INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash,active) '
+            "VALUES(%s,%s,%s,'Fictional Disabled Operator',crypt('meridian-sandbox',gen_salt('bf')),false)",
+            (db_util.TENANT,disabled,'fictional-disabled-'+uuid4().hex[:8]))
+        self.conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) '
+            "VALUES(%s,%s,'Fictional Foreign Campus',true)",
+            (foreign_tenant,'fictional-foreign-'+uuid4().hex[:8]))
+        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(foreign_tenant,))
+        try:
+            self.conn.execute('INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) '
+                "VALUES(%s,%s,%s,'Fictional Foreign Operator',crypt('meridian-sandbox',gen_salt('bf')))",
+                (foreign_tenant,foreign,'fictional-foreign-'+uuid4().hex[:8]))
+            self.assertEqual(self.conn.execute('SELECT active FROM spine.operators WHERE operator_id=%s',
+                                               (foreign,)).fetchone()[0],True)
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
+        self.assertEqual(self.conn.execute('SELECT active FROM spine.operators WHERE operator_id=%s',
+                                           (disabled,)).fetchone()[0],False)
+        for declared in ('', 'system_job/emergency_handoff_worker', str(uuid4()), disabled, foreign):
+            with self.subTest(declared=declared), self.conn.transaction():
+                self.conn.execute('SET LOCAL ROLE spine_app')
+                self.conn.execute("SELECT set_config('app.handoff_actor_id',%s,true)", (declared,))
+                body = self._handoff_body()
+                request = {'action':'ratify','tenant_id':db_util.TENANT,'actor_id':str(actor),
+                           'body':body,'graph_release_ref':valid['graph_release_ref']}
+                with handoff_named(self, 'eh_actor'):
+                    self.conn.execute('INSERT INTO spine.emergency_handoff_artifacts '
+                        '(tenant_id,request_id,request_snapshot) VALUES(%s,%s,%s)',
+                        (db_util.TENANT, body['request_id'], json.dumps(request)))
+        # No claim that a copied real active actor ID is cryptographic HTTP proof.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.conn.execute("SELECT set_config('app.handoff_actor_id',%s,true)", (str(actor),))
+            body = self._handoff_body()
+            request = {'action':'ratify','tenant_id':db_util.TENANT,'actor_id':str(actor),
+                       'body':body,'graph_release_ref':valid['graph_release_ref']}
+            row = self.conn.execute('INSERT INTO spine.emergency_handoff_artifacts '
+                '(tenant_id,request_id,request_snapshot) VALUES(%s,%s,%s) RETURNING ratified_by',
+                (db_util.TENANT, body['request_id'], json.dumps(request))).fetchone()
+            self.assertEqual(row[0], 'dean-rivera')
+        # This is a valid direct SQL declaration control, expressly NOT human authentication evidence.
+
+    def test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses(self):
+        _, result = self._ratify_handoff()
+        aid = result['artifact_id']
+        proof = self.conn.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts '
+            'WHERE tenant_id=%s AND artifact_id=%s', (db_util.TENANT, aid)).fetchone()[0]
+        absent = {k:v for k,v in proof.items() if k != '_actor'}
+        sid = self.conn.execute('INSERT INTO spine.event_staging(tenant_id,literal,payload) '
+            "VALUES(%s,'emergency_handoff.artifact_ratified',%s) RETURNING staging_id",
+            (db_util.TENANT, json.dumps(absent))).fetchone()[0]
+        handoff_fold(self)
+        q = self.conn.execute("SELECT count(*) FROM spine.staging_quarantine WHERE tenant_id=%s "
+            "AND staging_row->>'staging_id'=%s", (db_util.TENANT, str(sid))).fetchone()[0]
+        self.assertEqual(q, 1)
+        read = self.client.get('/api/console/emergency-handoff/artifacts/'+aid)
+        self.assertEqual(read.status_code, 200, read.text)
+        self.assertEqual(read.json()['proof_status'], 'refused')
+
+    def test_connection_modes_refuse_without_changing_caller_transaction(self):
+        from packages.spine.triage.handoff import load_authority, HandoffRefused
+        _, result = self._ratify_handoff()
+        for isolation in ('REPEATABLE READ', 'SERIALIZABLE'):
+            with self.subTest(isolation=isolation), psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                conn.execute("SELECT set_config('app.tenant_id',%s,false)", (db_util.TENANT,))
+                conn.execute('SET default_transaction_isolation TO '+"'"+isolation+"'")
+                with self.assertRaises(HandoffRefused) as got:
+                    load_authority(conn, tenant_id=db_util.TENANT, artifact_id=result['artifact_id'])
+                self.assertEqual(got.exception.code, 'connection_contract')
+                self.assertEqual(conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        with psycopg.connect(db_util.DSN, autocommit=False) as conn:
+            with self.assertRaises(HandoffRefused) as got:
+                load_authority(conn, tenant_id=db_util.TENANT, artifact_id=result['artifact_id'])
+            self.assertEqual(got.exception.code, 'connection_contract')
+            self.assertEqual(conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+
+
+class GovernedHandoffCutBWalking(unittest.TestCase):
+    """One fresh class, one selected walking RED after B prerequisites pass.
+
+    Worker signature is incumbent. No future sweep API. Until product B is
+    present, failed setup/import/authority/fake checks are NOT the target RED.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        handoff_fixture(self)
+
+    def test_cut_b_ready_folded_authority_requires_first_fake_receipt(self):
+        from packages.spine.worker import beat
+        from packages.spine.triage.handoff import load_authority
+        # Fresh class fixture: ordinary rail traffic cannot explain fake activity.
+        for table in ('notices', 'outbox', 'emergency_handoff_attempts'):
+            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.'+table+
+                ' WHERE tenant_id=%s', (db_util.TENANT,)).fetchone()[0], 0, table)
+        report, card = handoff_web(self)
+        stage = self.conn.execute("SELECT staging_id,staging_seq,created_at,payload FROM spine.event_staging "
+            "WHERE tenant_id=%s AND card_id=%s AND literal='redirect.contact_attempted'",
+            (db_util.TENANT, card)).fetchall()
+        self.assertEqual(len(stage), 1)
+        self.assertEqual(stage[0][3], {'surface':'member_web','report_ref':report,
+            '_actor':{'type':'system_job','ref':'member_web_surface'}})
+        handoff_fold(self)
+        predecessor = handoff_chain(self, 'redirect.contact_attempted', card=card)
+        deflection = handoff_chain(self, 'redirect.deflection_sealed', card=card)
+        self.assertEqual(len(predecessor), 1)
+        self.assertEqual(predecessor[0][2:5], ('system_job','member_web_surface',
+                                            {'surface':'member_web','report_ref':report}))
+        self.assertLess(deflection[0][0], predecessor[0][0])
+        self.assertEqual(self.conn.execute('SELECT source_channel FROM spine.reports WHERE tenant_id=%s '
+            'AND card_id=%s AND report_id=%s', (db_util.TENANT, card, report)).fetchone()[0], 'member_web')
+        _, artifact = handoff_ratify(self)
+        before = self.client.get('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id'])
+        self.assertEqual(before.json()['proof_status'], 'pending')
+        handoff_fold(self)
+        proof = handoff_chain(self, 'emergency_handoff.artifact_ratified', artifact=artifact['artifact_id'])
+        self.assertEqual(len(proof), 1)
+        self.assertIsNone(proof[0][1])
+        self.assertEqual(proof[0][2:4], ('human','dean-rivera'))
+        self.assertEqual(proof[0][4]['artifact_sha256'], artifact['artifact_sha256'])
+        ready = self.client.get('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id'])
+        self.assertEqual(ready.status_code, 200, ready.text)
+        self.assertEqual((ready.json()['effective_status'],ready.json()['proof_status']), ('valid','sealed'))
+        authority = load_authority(self.conn, tenant_id=db_util.TENANT, artifact_id=artifact['artifact_id'])
+        self.assertEqual(authority.artifact_id, artifact['artifact_id'])
+        path, fake = handoff_owned_fake(self)
+        with closing(sqlite3.Connection(path)) as observer:
+            self.assertEqual(observer.execute('SELECT count(*) FROM receipts').fetchone()[0], 0)
+            self.assertEqual(observer.execute('SELECT count(*) FROM calls').fetchone()[0], 0)
+        result = beat(self.conn, tenant_id=db_util.TENANT, adapter=fake,
+                      claimant='fictional-handoff-walking')
+        self.assertEqual(result['errors'], {}, result)
+        self.assertIn('unconfigured', result['understanding'])
+        self.assertIn('unconfigured', result['page'])
+        self.assertIn('chain', result)  # folds even with sign=None
+        with closing(sqlite3.Connection(path)) as observer:
+            rows = observer.execute('SELECT attempt_id,request,receipt FROM receipts WHERE tenant_id=?',
+                                    (db_util.TENANT,)).fetchall()
+            calls = observer.execute("SELECT count(*) FROM calls WHERE observation='accepted'").fetchone()[0]
+        print('CUT_B_BEFORE_TARGET_ASSERTION', json.dumps({
+            'authority_ready':True,'predecessor_seq':predecessor[0][0],
+            'worker_result':result,'receipt_count':len(rows),'accepted_calls':calls}, default=str), flush=True)
+        # Meaningful B RED target: actual incumbent beat ran, ready setup held,
+        # no ordinary work was present; it produced zero governed acceptances.
+        self.assertEqual(len(rows), 1, 'Ready governed work needs its first durable fake receipt')
+        self.assertEqual(calls, 1)
+        attempt_id, request_bytes, receipt_bytes = rows[0]
+        request, receipt = json.loads(request_bytes), json.loads(receipt_bytes)
+        self.assertEqual(request['artifact_id'], artifact['artifact_id'])
+        self.assertEqual(request['artifact_sha256'], artifact['artifact_sha256'])
+        self.assertEqual(request['rendered_text'], f'Fictional emergency handoff for card {card}; report {report}. Use the campus manual safety protocol.')
+        self.assertEqual(receipt['outcome'], 'accepted')
+        self.assertEqual(receipt['receipt_sha256'], hashlib.sha256(handoff_bytes(
+            {k:v for k,v in receipt.items() if k!='receipt_sha256'})).hexdigest())
+        governed = self.conn.execute("SELECT payload FROM spine.event_staging WHERE tenant_id=%s "
+            "AND card_id=%s AND literal='redirect.contact_attempted' AND payload->>'variant'='governed_staff_fake'",
+            (db_util.TENANT, card)).fetchall()
+        self.assertEqual(len(governed), 1)
+        payload = governed[0][0]
+        self.assertEqual(payload['attempt_id'], attempt_id)
+        self.assertEqual(payload['receipt_sha256'], receipt['receipt_sha256'])
+        self.assertEqual(payload['predecessor_seq'], predecessor[0][0])
+        self.assertEqual(payload['predecessor_row_hash'], bytes(predecessor[0][7]).hex())
+        self.assertNotIn('surface', payload)
+        self.assertEqual(self.conn.execute('SELECT overlay FROM spine.cards WHERE tenant_id=%s AND card_id=%s',
+            (db_util.TENANT, card)).fetchone()[0], 'contact_attempted')
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.notices WHERE tenant_id=%s',
+            (db_util.TENANT,)).fetchone()[0], 0)
+
+
+
+def handoff_isolated_store_fixture(case):
+    """Independent fictional campus per store test: no inherited permits, heads,
+    damper arrivals or episodes. The class still owns one real fresh database.
+    Copy actual immutable migration-seeded graph rows, not an invented release.
+    Runtime privileges tested later are explicit SET LOCAL ROLE spine_app.
+    """
+    seed=db_util.TENANT
+    tenant=str(uuid4())
+    label=uuid4().hex.translate(str.maketrans('0123456789','ghijklmnop'))
+    with psycopg.connect(db_util.DSN,autocommit=True) as setup:
+        setup.execute("SELECT set_config('app.tenant_id',%s,false)",(tenant,))
+        setup.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) '
+                      "VALUES(%s,%s,'Fictional Isolated Handoff Campus',true)",(tenant,'handoff-'+label))
+        # Preserve every ordinary stored field; omit generated fields, which
+        # PostgreSQL regenerates. Source and target are the same known tables.
+        for table in ['graph_releases','graph_nodes','graph_edges']:
+            columns=[row[0] for row in setup.execute("SELECT a.attname FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid "
+                "WHERE c.relnamespace='spine'::regnamespace AND c.relname=%s AND a.attnum>0 "
+                "AND NOT a.attisdropped AND a.attgenerated='' ORDER BY a.attnum",(table,)).fetchall()]
+            case.assertIn('tenant_id',columns)
+            names=','.join('"'+c.replace('"','""')+'"' for c in columns)
+            selection=','.join('%s::uuid' if c=='tenant_id' else 'g."'+c.replace('"','""')+'"' for c in columns)
+            result=setup.execute('INSERT INTO spine.'+table+'('+names+') SELECT '+selection+
+                                 ' FROM spine.'+table+' g WHERE tenant_id=%s',(tenant,seed))
+            case.assertGreater(result.rowcount,0,table)
+        result=setup.execute('INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) '
+            'SELECT %s,handle,display_name,password_hash,true FROM spine.operators WHERE tenant_id=%s AND handle=%s',
+            (tenant,seed,'dean-rivera'))
+        case.assertEqual(result.rowcount,1)
+    campus=patch.object(db_util,'TENANT',tenant)
+    campus.start();case.addCleanup(campus.stop)
+    handoff_fixture(case)
+    # All fixture-dependent module lookups use the same per-test constant;
+    # unittest serial execution restores it before the next class/case.
+
+
+class GovernedHandoffCutBStore(unittest.TestCase):
+    """Real SQL fixtures exercise structural law, NOT a future performer API.
+
+    SOURCE INTERFACE: minimal insert/update inputs and named constraints are
+    in SOURCE-INTERFACES.md. None is asserted to exist on the predecessor.
+    Lookup declarations here model a trusted observer; they do not prove SQLite
+    origin, worker death or HTTP authority. No guard disabling/backdating.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        handoff_isolated_store_fixture(self)
+
+    def _row(self, table, column, value):
+        # Table/column supplied only by literal test source, never HTTP input.
+        row = self.conn.execute('SELECT to_jsonb(x) FROM spine.'+table+' x '
+            'WHERE tenant_id=%s AND '+column+'=%s', (db_util.TENANT, value)).fetchone()
+        self.assertIsNotNone(row, (table, column, value))
+        return row[0]
+
+    def _facts(self, episode):
+        return [r[0] for r in self.conn.execute("SELECT payload FROM spine.event_staging "
+            "WHERE tenant_id=%s AND literal='redirect.handoff_progress' "
+            "AND payload->>'episode_id'=%s ORDER BY staging_seq", (db_util.TENANT, episode)).fetchall()]
+
+    def _new_episode(self):
+        _, artifact = handoff_ratify(self)
+        report, card = handoff_web(self)
+        handoff_fold(self)
+        # This INSERT is a typed store fixture, NOT automatic discovery evidence.
+        # All authority/source/origin/slot/proof outputs must be trigger-derived.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            episode = self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
+                'VALUES(%s,%s) RETURNING episode_id', (db_util.TENANT, card)).fetchone()[0]
+        row = self._row('emergency_handoffs','episode_id',str(episode))
+        self.assertEqual(row['phase'], 'queued')
+        self.assertEqual(row['artifact_id'], artifact['artifact_id'])
+        self.assertEqual(row['contact_index'], 0)
+        source = self.conn.execute("SELECT created_at FROM spine.event_staging WHERE tenant_id=%s "
+            "AND card_id=%s AND literal='redirect.contact_attempted' "
+            "AND payload->>'surface'='member_web'", (db_util.TENANT,card)).fetchone()[0]
+        self.assertEqual(datetime.fromisoformat(row['origin_at']), source)
+        self.assertEqual((datetime.fromisoformat(row['first_due_at'])-source).total_seconds(),60)
+        self.assertEqual(len(row['attempt_ids']),4)
+        self.assertEqual(len(set(row['attempt_ids'])),4)
+        return str(episode), card, report, artifact
+
+    def _prepare(self, episode, *, extra_column='', extra_value=None):
+        params = [db_util.TENANT,episode,0,str(uuid4())]
+        columns = 'tenant_id,episode_id,contact_index,expected_store_uuid'
+        slots = '%s,%s,%s,%s'
+        if extra_column:
+            columns += ','+extra_column; slots += ',%s'; params.append(extra_value)
+        attempt = self.conn.execute('INSERT INTO spine.emergency_handoff_attempts('+columns+') '
+            'VALUES('+slots+') RETURNING attempt_id', params).fetchone()[0]
+        return str(attempt)
+
+    def _claim(self, attempt):
+        return self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='claimed',claimant=%s "
+            'WHERE tenant_id=%s AND attempt_id=%s RETURNING to_jsonb(emergency_handoff_outbox)',
+            ('fictional-store-claimant',db_util.TENANT,attempt)).fetchone()[0]
+
+    def _permit(self, attempt, *, supplied_xid=None):
+        if supplied_xid is None:
+            sql = 'INSERT INTO spine.emergency_handoff_permits(tenant_id,attempt_id) VALUES(%s,%s)'
+            params = [db_util.TENANT,attempt]
+        else:
+            sql = 'INSERT INTO spine.emergency_handoff_permits(tenant_id,attempt_id,issued_xid) VALUES(%s,%s,%s::xid8)'
+            params = [db_util.TENANT,attempt,supplied_xid]
+        return self.conn.execute(sql+' RETURNING to_jsonb(emergency_handoff_permits)',params).fetchone()[0]
+
+    def _prepared_claim(self):
+        episode,card,report,artifact = self._new_episode()
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            attempt = self._prepare(episode)
+            claim = self._claim(attempt)
+            permit = self._permit(attempt)
+        return episode,card,attempt,claim,permit
+
+    def _execution_uncertain(self, attempt):
+        # Explicit structural declaration; no claim this test killed a worker.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.conn.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause='callback_error' "
+                              'WHERE tenant_id=%s AND attempt_id=%s',(db_util.TENANT,attempt))
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'reconcile')
+
+    def _observation(self, attempt, kind):
+        row=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        return {'kind':kind,'store_uuid':row['expected_store_uuid'],'tenant_id':db_util.TENANT,
+                'attempt_id':attempt,'request_sha256':row['request_sha256'],
+                'observed_at_db':None,'receipt':None}
+
+    def _append_observation(self, attempt, observation):
+        # Null observed_at_db is input-only; ALWAYS guard derives DB timestamp.
+        self.conn.execute('UPDATE spine.emergency_handoff_attempts SET lookup_observations='
+            'lookup_observations || %s::jsonb WHERE tenant_id=%s AND attempt_id=%s',
+            (json.dumps([observation]),db_util.TENANT,attempt))
+
+    def _wait_old_lease(self, attempt):
+        # Future owned runtime uses the genuine DB clock; no timestamp mutation.
+        # At most the fixed 10-second lease plus scheduling margin, not a mock clock.
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            expired=self.conn.execute('SELECT lease_expires_at<=clock_timestamp() '
+                'FROM spine.emergency_handoff_outbox WHERE tenant_id=%s AND attempt_id=%s',
+                (db_util.TENANT,attempt)).fetchone()[0]
+            if expired:
+                return
+            time.sleep(0.05)
+        self.fail('The actual fixed lease did not expire within the fixture bound')
+
+    def _settle(self, episode, card, attempt):
+        self._wait_old_lease(attempt)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            # Exclusion held through the declared observation and state change.
+            self.conn.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE',
+                              (db_util.TENANT,card))
+            self.conn.execute('SELECT episode_id FROM spine.emergency_handoffs WHERE tenant_id=%s '
+                              'AND episode_id=%s FOR UPDATE',(db_util.TENANT,episode))
+            self.conn.execute('SELECT attempt_id FROM spine.emergency_handoff_outbox WHERE tenant_id=%s '
+                              'AND attempt_id=%s FOR UPDATE',(db_util.TENANT,attempt))
+            self._append_observation(attempt,self._observation(attempt,'not_seen'))
+            self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='pending' "
+                              'WHERE tenant_id=%s AND attempt_id=%s',(db_util.TENANT,attempt))
+        return self._row('emergency_handoff_outbox','attempt_id',attempt)
+
+    def test_discovery_slots_and_origin_are_derived_and_immutable(self):
+        episode,card,report,artifact=self._new_episode()
+        row=self._row('emergency_handoffs','episode_id',episode)
+        for slot in row['attempt_ids']:
+            self.assertEqual(str(UUID(slot)),slot)
+        _, second_card=handoff_web(self);handoff_fold(self)
+        supplied=[str(uuid4())]*4
+        explicit=self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id,attempt_ids) '
+            'VALUES(%s,%s,%s) RETURNING attempt_ids',(db_util.TENANT,second_card,supplied)).fetchone()[0]
+        self.assertNotEqual([str(x) for x in explicit],supplied)
+        self.assertEqual(len(set(explicit)),4)
+
+        for assignment,param in [('attempt_ids=%s', [str(uuid4())]*4),
+                                 ("origin_at=origin_at+interval '1 second'",None),
+                                 ('predecessor_seq=predecessor_seq+1',None)]:
+            with self.subTest(assignment=assignment),handoff_named(self,'eh_episode_immutable'):
+                args=([param] if param is not None else [])+[db_util.TENANT,episode]
+                self.conn.execute('UPDATE spine.emergency_handoffs SET '+assignment+
+                    ' WHERE tenant_id=%s AND episode_id=%s',args)
+        self.assertEqual(self._row('emergency_handoffs','episode_id',episode),row)
+        self.assertEqual([f['revision'] for f in self._facts(episode)],list(range(1,row['revision']+1)))
+
+    def test_wrong_slot_refuses_and_same_slot_preparation_is_read_back(self):
+        episode,*_=self._new_episode()
+        slot=self._row('emergency_handoffs','episode_id',episode)['attempt_ids'][0]
+        with handoff_named(self,'eh_attempt_slot'):
+            self._prepare(episode,extra_column='attempt_id',extra_value=str(uuid4()))
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            attempt=self._prepare(episode,extra_column='attempt_id',extra_value=slot)
+        self.assertEqual(attempt,slot)
+        a=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        self.assertEqual(a['request_snapshot']['attempt_id'],slot)
+        self.assertEqual(a['request_sha256'],hashlib.sha256(handoff_bytes(a['request_snapshot'])).hexdigest())
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'pending')
+        with handoff_named(self,'eh_attempt_immutable'):
+            self.conn.execute("UPDATE spine.emergency_handoff_attempts SET request_sha256=%s "
+                              'WHERE tenant_id=%s AND attempt_id=%s',('0'*64,db_util.TENANT,attempt))
+
+    def test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            version,xid=self.conn.execute('SELECT current_setting(\'server_version\'),pg_current_xact_id()::text').fetchone()
+            print('HANDOFF_NATIVE_XID_ACTUAL_ENGINE',version,flush=True)
+            with self.conn.transaction():
+                nested=self.conn.execute('SELECT pg_current_xact_id()::text').fetchone()[0]
+                self.assertEqual(nested,xid)
+                attempt=self._prepare(episode,extra_column='prepared_xid',extra_value='1')
+                self._claim(attempt)
+                permit=self._permit(attempt,supplied_xid='1')
+            a=self._row('emergency_handoff_attempts','attempt_id',attempt)
+            self.assertEqual(str(a['prepared_xid']),xid)
+            self.assertEqual(str(permit['issued_xid']),xid)
+            types=self.conn.execute("SELECT pg_typeof(prepared_xid)::text FROM spine.emergency_handoff_attempts "
+                                    'WHERE attempt_id=%s',(attempt,)).fetchone()[0]
+            self.assertEqual(types,'xid8')
+        with psycopg.connect(make_conninfo(db_util.DSN,options='-c role=spine_app'),autocommit=True) as other:
+            other.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
+            with other.transaction():
+                actual=other.execute('SELECT pg_current_xact_id()::text').fetchone()[0]
+                row=other.execute('SELECT prepared_xid::text FROM spine.emergency_handoff_attempts '
+                                  'WHERE attempt_id=%s',(attempt,)).fetchone()
+                self.assertEqual(row[0],xid);self.assertNotEqual(actual,xid)
+        with handoff_named(self,'eh_attempt_immutable'):
+            self.conn.execute("UPDATE spine.emergency_handoff_attempts SET prepared_xid='1'::xid8 "
+                              'WHERE attempt_id=%s',(attempt,))
+        with handoff_named(self,'eh_immutable'):
+            self.conn.execute("UPDATE spine.emergency_handoff_permits SET issued_xid='1'::xid8 "
+                              'WHERE permit_id=%s',(permit['permit_id'],))
+        # This proves planned structural transaction separation only, never ACK.
+
+    def test_permit_requires_current_claim_and_derives_time_settings_generation(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():
+            attempt=self._prepare(episode)
+        with handoff_named(self,'eh_permit_claim'):
+            self._permit(attempt)
+        before=self.conn.execute('SELECT clock_timestamp()').fetchone()[0]
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            claim=self._claim(attempt)
+            permit=self._permit(attempt)
+        after=self.conn.execute('SELECT clock_timestamp()').fetchone()[0]
+        self.assertEqual(claim['lease_generation'],1)
+        self.assertEqual(permit['generation'],1)
+        self.assertEqual(permit['settings_version'],1)
+        reserved=datetime.fromisoformat(permit['reserved_at'])
+        self.assertLessEqual(before,reserved);self.assertLessEqual(reserved,after)
+        self.assertEqual((datetime.fromisoformat(permit['enter_before'])-reserved).total_seconds(),10)
+        self.assertEqual([f['operation'] for f in self._facts(episode)][-2:],['lease_claimed','permit_reserved'])
+        with handoff_named(self,'eh_immutable'):
+            self.conn.execute("UPDATE spine.emergency_handoff_permits SET enter_before=enter_before+interval '1 hour' "
+                              'WHERE permit_id=%s',(permit['permit_id'],))
+
+    def test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        self._execution_uncertain(attempt)
+        a=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        e=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual(a['lookup_observations'],[])
+        self.assertTrue(e['recovery_pending'])
+        fact=self._facts(episode)[-1]
+        self.assertEqual(fact['operation'],'outcome_observed')
+        self.assertEqual(fact['data'],{'outcome':'unknown','receipt_sha256':None,
+            'provenance':'execution_uncertainty','cause':'callback_error'})
+        with handoff_named(self,'eh_episode_transition'):
+            self.conn.execute('UPDATE spine.emergency_handoffs SET contact_index=1 '
+                              'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        with handoff_named(self,'eh_outbox_transition'):
+            self._claim(attempt)  # no actual not_seen/exclusion yet
+
+    def test_settlement_keeps_generation_then_reclaim_emits_historical_name(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        self._execution_uncertain(attempt)
+        before=len(self._facts(episode))
+        settled=self._settle(episode,card,attempt)
+        self.assertEqual(settled['state'],'pending')
+        self.assertEqual(settled['lease_generation'],1)
+        self.assertEqual(settled['settled_generation'],1)
+        self.assertIsNone(settled['claimant'])
+        new=self._facts(episode)[before:]
+        self.assertEqual([f['operation'] for f in new],['recovery_completed'])
+        self.assertEqual(new[0]['data'],{'outcome':'not_seen'})
+        self.assertEqual(settled['settled_revision'],new[0]['revision'])
+        a=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        self.assertEqual(a['lookup_observations'][settled['settled_lookup_index']]['kind'],'not_seen')
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            # Ordinary current validation and DB clock, no old permit reuse.
+            reclaim=self._claim(attempt)
+            fresh=self._permit(attempt)
+        self.assertEqual(reclaim['lease_generation'],2)
+        self.assertIsNone(reclaim['settled_generation'])
+        self.assertNotEqual(fresh['permit_id'],permit['permit_id'])
+        self.assertEqual([f['operation'] for f in self._facts(episode)][-2:],['lease_reclaimed','permit_reserved'])
+        self.assertEqual(self._row('emergency_handoff_permits','permit_id',permit['permit_id']),permit)
+        self.assertEqual(self._row('emergency_handoff_attempts','attempt_id',attempt)['attempt_id'],attempt)
+
+    def test_free_settlement_tuple_and_wrong_observation_refuse(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        with handoff_named(self,'eh_outbox_transition'):
+            self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='pending',settled_generation=1,"
+                'settled_lookup_index=0,settled_revision=1 WHERE tenant_id=%s AND attempt_id=%s',
+                (db_util.TENANT,attempt))
+        self._execution_uncertain(attempt)
+        with handoff_named(self,'eh_outbox_transition'):
+            self.conn.execute("SELECT set_config('app.not_seen','true',true)")
+            self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='pending' WHERE attempt_id=%s",(attempt,))
+        for key,bad in [('store_uuid',str(uuid4())),('tenant_id',str(uuid4())),
+                        ('attempt_id',str(uuid4())),('request_sha256','0'*64)]:
+            with self.subTest(key=key),handoff_named(self,'eh_observation_binding'):
+                self._append_observation(attempt,{**self._observation(attempt,'not_seen'),key:bad})
+        settled=self._settle(episode,card,attempt)
+        with handoff_named(self,'eh_outbox_transition'):
+            self.conn.execute('UPDATE spine.emergency_handoff_outbox SET settled_revision=settled_revision+1 '
+                              'WHERE attempt_id=%s',(attempt,))
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt),settled)
+
+    def test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():attempt=self._prepare(episode)
+        with self.conn.transaction():self._append_observation(attempt,self._observation(attempt,'unavailable'))
+        e=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((e['phase'],e['manual_reason'],e['recovery_pending']),('manual_required','backend_unavailable',False))
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'pending')
+        before=self._facts(episode)
+        with self.conn.transaction():self._append_observation(attempt,self._observation(attempt,'unavailable'))
+        self.assertEqual(self._facts(episode),before)
+        self.assertEqual(len(self._row('emergency_handoff_attempts','attempt_id',attempt)['lookup_observations']),1)
+
+    def test_cancelled_is_terminal_after_real_revocation_of_unentered_pending(self):
+        episode,card,report,artifact=self._new_episode()
+        with self.conn.transaction():attempt=self._prepare(episode)
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id']+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'End fictional exercise.'})
+        self.assertEqual(r.status_code,200,r.text)
+        # Direct source transition must derive its invalid-authority reason/proof.
+        with self.conn.transaction():
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='artifact_revoked' "
+                              'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'cancelled')
+        for sql in ["UPDATE spine.emergency_handoff_outbox SET state='pending' WHERE attempt_id=%s",
+                    "UPDATE spine.emergency_handoff_outbox SET state='claimed',claimant='fictional-late' WHERE attempt_id=%s"]:
+            with handoff_named(self,'eh_outbox_transition'):self.conn.execute(sql,(attempt,))
+        with handoff_named(self,'eh_permit_claim'):self._permit(attempt)
+
+    def test_attempt_read_distinguishes_preparation_queue_and_destination(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        for expected in ['claimed','reconcile']:
+            if expected=='reconcile':self._execution_uncertain(attempt)
+            r=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+            self.assertEqual(r.status_code,200,r.text)
+            attempts=r.json()['episode']['attempts'];self.assertEqual(len(attempts),1)
+            wire=attempts[0]
+            self.assertEqual(wire['status'],'prepared')
+            self.assertEqual(wire['outbox_state'],expected)
+            self.assertEqual(wire['contact_ref'],'fictional-safety-desk')
+            for private in ['request_snapshot','rendered_text','endpoint','lookup_observations']:
+                self.assertNotIn(private,wire)
+        self._settle(episode,card,attempt)
+        self.assertEqual(self.client.get('/api/console/cards/'+card+'/emergency-handoff').json()['episode']['attempts'][0]['outbox_state'],'pending')
+
+    def test_new_relations_tenant_isolation_and_global_settings_are_distinct(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        for tenant in [db_util.TENANT,str(uuid4())]:
+            with self.conn.transaction():
+                self.conn.execute('SET LOCAL ROLE spine_app')
+                self.conn.execute("SELECT set_config('app.tenant_id',%s,true)",(tenant,))
+                n=self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE attempt_id=%s',(attempt,)).fetchone()[0]
+                self.assertEqual(n,1 if tenant==db_util.TENANT else 0)
+                self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_settings WHERE version=1').fetchone()[0],1)
+        snapshot=self._row('emergency_handoff_outbox','attempt_id',attempt)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_outbox WHERE attempt_id=%s',
+                                               (attempt,)).fetchone()[0],1)
+            self.conn.execute("SELECT set_config('app.tenant_id','',true)")
+            changed=self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='claimed',claimant='fictional-hidden' "
+                'WHERE tenant_id=%s AND attempt_id=%s RETURNING attempt_id',(db_util.TENANT,attempt))
+            self.assertEqual(changed.rowcount,0)
+            self.assertEqual(changed.fetchall(),[])
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt),snapshot)
+        # RLS hid the target: no row trigger fires, so no named trigger error is claimed.
+
+    def test_progress_payload_corruption_and_outer_rollback_are_observable(self):
+        episode,card,report,artifact=self._new_episode()
+        before=self._facts(episode)
+        class Rollback(Exception):pass
+        try:
+            with self.conn.transaction():
+                attempt=self._prepare(episode)
+                facts=self._facts(episode)
+                self.assertEqual(facts[-1]['operation'],'attempt_prepared')
+                self.assertGreater(len(facts),len(before))
+                with handoff_named(self,'eh_progress_binding'):
+                    self.conn.execute("UPDATE spine.event_staging SET payload=jsonb_set(payload,'{revision}','999') "
+                        "WHERE tenant_id=%s AND literal='redirect.handoff_progress' AND payload->>'attempt_id'=%s",
+                        (db_util.TENANT,attempt))
+                raise Rollback
+        except Rollback:pass
+        self.assertEqual(self._facts(episode),before)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE episode_id=%s',(episode,)).fetchone()[0],0)
+
+    def test_disabled_ownership_claim_replay_and_cursor_use_real_rows(self):
+        # A fresh source card with no artifact would need another tenant; use a
+        # disabled real owner, a lawful unclaimable-directory case on this tenant.
+        episode,card,report,artifact=self._new_episode()
+        other=str(uuid4());handle='fictional-claim-'+uuid4().hex[:8]
+        self.conn.execute('INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) '
+            "VALUES(%s,%s,%s,'Fictional Claimer',crypt('meridian-sandbox',gen_salt('bf')))",
+            (db_util.TENANT,other,handle))
+        self.conn.execute('UPDATE spine.operators SET active=false WHERE tenant_id=%s AND handle=%s',(db_util.TENANT,'dean-rivera'))
+        try:
+            self.client.cookies.clear()
+            self.assertEqual(self.client.post('/api/console/session/login',json={'handle':handle,'password':'meridian-sandbox'}).status_code,200)
+            body={'request_id':str(uuid4()),'reason':'Fictional owner accepts the task.'}
+            r=self.client.post('/api/console/emergency-handoffs/'+episode+'/claim',json=body)
+            self.assertEqual(r.status_code,200,r.text);self.assertEqual(r.json()['owner_operator_id'],other)
+            before=self._facts(episode)
+            self.assertEqual(self.client.post('/api/console/emergency-handoffs/'+episode+'/claim',json=body).json(),r.json())
+            self.assertEqual(self._facts(episode),before)
+            conflict=self.client.post('/api/console/emergency-handoffs/'+episode+'/claim',json={**body,'reason':'Different act.'})
+            self.assertEqual(conflict.status_code,409,conflict.text)
+            self.assertEqual(conflict.json()['detail']['code'],'request_conflict')
+        finally:
+            self.conn.execute('UPDATE spine.operators SET active=true WHERE tenant_id=%s AND handle=%s',(db_util.TENANT,'dean-rivera'))
+        handoff_login(self)
+        r=self.client.post('/api/console/emergency-handoffs/'+episode+'/claim',json={'request_id':str(uuid4()),'reason':'Steal active task.'})
+        self.assertEqual(r.status_code,409,r.text);self.assertEqual(r.json()['detail']['code'],'already_owned')
+        self._new_episode()  # two rows owned by this test; pagination never depends on test order
+        first=self.client.get('/api/console/emergency-handoffs?scope=all&limit=1')
+        self.assertEqual(first.status_code,200,first.text)
+        page=first.json();self.assertEqual(len(page['items']),1)
+        self.assertIsNotNone(page['next_cursor'])
+        if page['next_cursor'] is not None:
+            second=self.client.get('/api/console/emergency-handoffs',params={'scope':'all','limit':'1','cursor':page['next_cursor']})
+            self.assertEqual(second.status_code,200,second.text)
+            self.assertNotEqual(second.json()['items'][0]['episode_id'],page['items'][0]['episode_id'])
+
+
+class GovernedHandoffCutBProofShapes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        handoff_isolated_store_fixture(self)
+
+    # Share explicit source fixtures, never inherit another TestCase/test bodies.
+    _row = GovernedHandoffCutBStore._row
+    _facts = GovernedHandoffCutBStore._facts
+    _new_episode = GovernedHandoffCutBStore._new_episode
+    _prepare = GovernedHandoffCutBStore._prepare
+    _claim = GovernedHandoffCutBStore._claim
+    _permit = GovernedHandoffCutBStore._permit
+    _prepared_claim = GovernedHandoffCutBStore._prepared_claim
+    _execution_uncertain = GovernedHandoffCutBStore._execution_uncertain
+    _observation = GovernedHandoffCutBStore._observation
+    _append_observation = GovernedHandoffCutBStore._append_observation
+    _wait_old_lease = GovernedHandoffCutBStore._wait_old_lease
+    _settle = GovernedHandoffCutBStore._settle
+
+    def test_settled_pending_backend_loss_does_not_reopen_uncertainty(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        self._execution_uncertain(attempt)
+        settled=self._settle(episode,card,attempt)
+        with self.conn.transaction():
+            self._append_observation(attempt,self._observation(attempt,'unavailable'))
+        after=self._row('emergency_handoff_outbox','attempt_id',attempt)
+        for k in ['settled_generation','settled_lookup_index','settled_revision','lease_generation','attempt_id']:
+            self.assertEqual(after[k],settled[k],k)
+        e=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((e['phase'],e['manual_reason'],e['recovery_pending']),('manual_required','backend_unavailable',False))
+        facts=self._facts(episode)
+        with self.conn.transaction():self._append_observation(attempt,self._observation(attempt,'unavailable'))
+        self.assertEqual(self._facts(episode),facts)
+        with self.conn.transaction():
+            # Declared actual not_seen at the same pinned store. Source fixture,
+            # not a claim that a future performer performed this external read.
+            self._append_observation(attempt,self._observation(attempt,'not_seen'))
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='queued',manual_reason=NULL "
+                              'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        self.assertEqual(self._facts(episode)[-1]['operation'],'seam_restored')
+        self.assertEqual(self._facts(episode)[-1]['data'],{
+            'from_reason':'backend_unavailable','restored_phase':'queued','resolution':'not_seen'})
+        self.assertEqual(sum(f['operation']=='recovery_completed' for f in self._facts(episode)),1)
+        with self.conn.transaction():
+            reclaimed=self._claim(attempt);fresh=self._permit(attempt)
+        self.assertEqual(reclaimed['lease_generation'],2)
+        self.assertEqual(self._facts(episode)[-2]['operation'],'lease_reclaimed')
+
+    def test_actual_declared_conflict_is_absorbing_and_not_seen_cancels(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        self._execution_uncertain(attempt)
+        with self.conn.transaction():self._append_observation(attempt,self._observation(attempt,'conflict'))
+        e=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((e['phase'],e['manual_reason'],e['recovery_pending']),('manual_required','outcome_unknown',True))
+        self._wait_old_lease(attempt)
+        with self.conn.transaction():
+            self.conn.execute('SELECT card_id FROM spine.cards WHERE card_id=%s FOR UPDATE',(card,))
+            self.conn.execute('SELECT attempt_id FROM spine.emergency_handoff_outbox WHERE attempt_id=%s FOR UPDATE',(attempt,))
+            self._append_observation(attempt,self._observation(attempt,'not_seen'))
+            self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE attempt_id=%s",(attempt,))
+        self.assertFalse(self._row('emergency_handoffs','episode_id',episode)['recovery_pending'])
+        with handoff_named(self,'eh_episode_transition'):
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='queued',manual_reason=NULL WHERE episode_id=%s",(episode,))
+        with handoff_named(self,'eh_outbox_transition'):self._claim(attempt)
+
+    def test_owner_replica_keeps_new_immutable_and_relationship_guards(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL session_replication_role=replica')
+            with handoff_named(self,'eh_attempt_immutable'):
+                self.conn.execute('UPDATE spine.emergency_handoff_attempts SET episode_id=%s WHERE attempt_id=%s',(str(uuid4()),attempt))
+            with handoff_named(self,'eh_immutable'):
+                self.conn.execute('UPDATE spine.emergency_handoff_permits SET reserved_at=clock_timestamp() WHERE permit_id=%s',(permit['permit_id'],))
+        # Owner replica control is separate from app privileges; no general
+        # malicious-superuser guarantee, no trigger disablement.
+        flags=self.conn.execute("SELECT t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+            "WHERE c.relnamespace='spine'::regnamespace AND c.relname LIKE 'emergency_handoff%' "
+            'AND NOT t.tgisinternal').fetchall()
+        self.assertTrue(flags);self.assertTrue(all(v[0]=='A' for v in flags))
+
+    def test_settings_exact_types_and_closed_keys_with_real_seed_positive(self):
+        row=self.conn.execute('SELECT settings FROM spine.emergency_handoff_settings WHERE version=1').fetchone()[0]
+        self.assertTrue(row);self.assertTrue(all(type(v) is int and v>0 for v in row.values()))
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            for value in [True, '60', None, 0, -1]:
+                bad={**row,'first_deadline_seconds':value}
+                with self.subTest(value=value),handoff_named(self,'eh_settings_shape'):
+                    self.conn.execute('INSERT INTO spine.emergency_handoff_settings(version,provisional,settings) VALUES(1,true,%s)',(json.dumps(bad),))
+            for bad in [{**row,'extra':1},{k:v for k,v in row.items() if k!='max_starts'}]:
+                with handoff_named(self,'eh_settings_shape'):
+                    self.conn.execute('INSERT INTO spine.emergency_handoff_settings(version,provisional,settings) VALUES(1,true,%s)',(json.dumps(bad),))
+            with handoff_named(self,'eh_json_scalar'):
+                self.conn.execute('SELECT spine.eh_canonical(%s::jsonb)',(json.dumps({**row,'first_deadline_seconds':60.0}),))
+        self.assertEqual(self.conn.execute('SELECT settings FROM spine.emergency_handoff_settings WHERE version=1').fetchone()[0],row)
+        # Float canonical refusal is separated from the table-shape refusal;
+        # real JSON parser NaN/Infinity/duplicate cases live at the HTTP boundary.
+
+    def test_card_free_artifact_shape_constraints_use_full_real_proof(self):
+        _,artifact=handoff_ratify(self)
+        payload=self.conn.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts WHERE artifact_id=%s',
+                                  (artifact['artifact_id'],)).fetchone()[0]
+        payload={k:v for k,v in payload.items() if k!='_actor'}
+        card=str(self.conn.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',(db_util.TENANT,)).fetchone()[0])
+        def insert(cid,body):
+            return self.conn.execute('INSERT INTO spine.events(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash) '
+                "VALUES(%s,127999,NULLIF(%s,'')::uuid,'emergency_handoff.artifact_ratified','human','dean-rivera',%s,decode('00','hex'),decode('00','hex')) RETURNING event_id",
+                (db_util.TENANT,cid or '',json.dumps(body))).fetchone()[0]
+        class Rollback(Exception):pass
+        try:
+            with self.conn.transaction():
+                self.conn.execute('SET LOCAL ROLE spine_app')
+                eid=insert(None,payload)
+                self.assertIsNotNone(eid)
+                raise Rollback
+        except Rollback:pass
+        for cid,body,name in [(None,{k:v for k,v in payload.items() if k!='scope'},'card_scope'),
+                              (None,{**payload,'scope':'system'},'eh_artifact_event_shape'),
+                              (card,payload,'eh_artifact_event_shape')]:
+            with handoff_named(self,name):insert(cid,body)
+        # Direct predicate probes, explicitly no chain/export claim for dummy bytes.
+
+    def test_page_link_and_ack_use_existing_real_page_writes_without_confirmation(self):
+        from packages.spine.paging import _page, acknowledge_page
+        episode,card,report,artifact=self._new_episode()
+        with self.conn.transaction():
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='adapter_missing' WHERE episode_id=%s",(episode,))
+        contact='fictional-handoff-oncall'
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s) ON CONFLICT DO NOTHING',
+                          (db_util.TENANT,contact))
+        current=self.conn.execute('SELECT contact_ref FROM spine.oncall_contacts WHERE tenant_id=%s',(db_util.TENANT,)).fetchone()[0]
+        minutes=self.conn.execute("SELECT (value->>'minutes')::integer FROM spine.send_policy WHERE policy_key='oncall_page_ack' ORDER BY version DESC LIMIT 1").fetchone()[0]
+        count=_page(self.conn,tenant_id=db_util.TENANT,subject_kind='emergency_handoff',subject_id=episode,
+                    card_id=card,contact_ref=current,channel='seam',ack_minutes=minutes,extra={})
+        self.assertEqual(count,1)
+        page=self.conn.execute("SELECT page_id FROM spine.pages WHERE tenant_id=%s AND subject_kind='emergency_handoff' AND subject_id=%s",
+                               (db_util.TENANT,episode)).fetchone()[0]
+        ep=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual(ep['page_id'],str(page));self.assertEqual(ep['page_status'],'recorded_seam')
+        with handoff_named(self,'eh_page_binding'):
+            self.conn.execute('UPDATE spine.emergency_handoffs SET page_id=%s WHERE episode_id=%s',(str(uuid4()),episode))
+        acknowledge_page(self.conn,tenant_id=db_util.TENANT,page_id=str(page),actor_ref='dean-rivera')
+        ep=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual(ep['page_status'],'acknowledged_seam')
+        self.assertNotEqual(ep['phase'],'human_confirmed')
+        self.assertEqual(self.conn.execute('SELECT overlay FROM spine.cards WHERE card_id=%s',(card,)).fetchone()[0],'contact_attempted')
+        # Existing page helpers are explicit store/proof producers; no claim that
+        # old sweep_pages discovers emergency work or is window-independent.
+
+    def test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic(self):
+        report,card=handoff_web(self);handoff_login(self)
+        r=self.client.post('/api/console/cards/'+card+'/handoff-confirmed',json={'reason':'Fictional named handoff verified.'})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()['overlay'],'handoff_confirmed')
+        rows=self.conn.execute("SELECT payload FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s AND literal='redirect.handoff_confirmed'",
+                               (db_util.TENANT,card)).fetchall()
+        self.assertEqual(len(rows),1);self.assertEqual(rows[0][0]['_actor'],{'type':'human','ref':'dean-rivera'})
+        repeat=self.client.post('/api/console/cards/'+card+'/handoff-confirmed',json={'reason':'Same fictional confirmation.'})
+        self.assertEqual(repeat.status_code,409,repeat.text)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoffs WHERE card_id=%s',(card,)).fetchone()[0],0)
+        # Existing release.py remains frozen in B; episode-aware cancellation
+        # and outer confirmation rollback schedules are specifically C-only.
+
+    def test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        artifact=self._row('emergency_handoffs','episode_id',episode)['artifact_id']
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Populate lawful immutable revocation history.'})
+        self.assertEqual(r.status_code,200,r.text)
+        tables=['emergency_handoff_artifacts','emergency_handoff_heads','emergency_handoff_revocations',
+                'emergency_handoffs','emergency_handoff_attempts','emergency_handoff_outbox','emergency_handoff_permits']
+        for current in [db_util.TENANT,str(uuid4())]:
+            with self.conn.transaction():
+                self.conn.execute('SET LOCAL ROLE spine_app')
+                self.conn.execute("SELECT set_config('app.tenant_id',%s,true)",(current,))
+                for table in tables:
+                    n=self.conn.execute('SELECT count(*) FROM spine.'+table+' WHERE tenant_id=%s',(db_util.TENANT,)).fetchone()[0]
+                    if current==db_util.TENANT:self.assertGreater(n,0,table)
+                    else:self.assertEqual(n,0,table)
+        # Derive actual FK shape, not a guessed live census total.
+        edges=self.conn.execute("SELECT c.relname,p.relname,ARRAY(SELECT a.attname FROM unnest(k.conkey) WITH ORDINALITY u(n,o) "
+            "JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=u.n ORDER BY u.o),"
+            "ARRAY(SELECT a.attname FROM unnest(k.confkey) WITH ORDINALITY u(n,o) JOIN pg_attribute a "
+            "ON a.attrelid=k.confrelid AND a.attnum=u.n ORDER BY u.o),k.convalidated "
+            "FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_class p ON p.oid=k.confrelid "
+            "WHERE k.contype='f' AND c.relnamespace='spine'::regnamespace AND c.relname=ANY(%s)",(tables,)).fetchall()
+        self.assertTrue(edges)
+        tenant_parents=set(tables)|{'cards','operators','graph_releases','pages','tenants'}
+        for child,parent,cols,refs,valid in edges:
+            self.assertTrue(valid,(child,parent))
+            if parent in tenant_parents:
+                self.assertIn('tenant_id',cols,(child,parent,cols))
+                self.assertIn('tenant_id',refs,(child,parent,refs))
+        required={('emergency_handoff_heads','emergency_handoff_artifacts'),
+                  ('emergency_handoff_attempts','emergency_handoffs'),
+                  ('emergency_handoff_outbox','emergency_handoff_attempts'),
+                  ('emergency_handoff_permits','emergency_handoff_attempts'),
+                  ('emergency_handoffs','cards')}
+        self.assertTrue(required <= {(r[0],r[1]) for r in edges})
+        print('HANDOFF_ACTUAL_FK_SHAPES',json.dumps(edges,default=str),flush=True)
+
+
+class GovernedHandoffCutBFence(unittest.TestCase):
+    """SOURCE INTERFACE REQUIRED: spine.eh_validate_entry is a proposed
+    domain-specific SQL predicate boundary, not an existing/future Python worker.
+    No callback or send follows this function in these B fixtures. Tests cannot
+    earn RED from absent function/column/setup. See SOURCE-INTERFACES.md.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):handoff_isolated_store_fixture(self)
+    _row=GovernedHandoffCutBStore._row
+    _facts=GovernedHandoffCutBStore._facts
+    _new_episode=GovernedHandoffCutBStore._new_episode
+    _prepare=GovernedHandoffCutBStore._prepare
+    _claim=GovernedHandoffCutBStore._claim
+    _permit=GovernedHandoffCutBStore._permit
+    _prepared_claim=GovernedHandoffCutBStore._prepared_claim
+    _execution_uncertain=GovernedHandoffCutBStore._execution_uncertain
+    _observation=GovernedHandoffCutBStore._observation
+    _append_observation=GovernedHandoffCutBStore._append_observation
+    _wait_old_lease=GovernedHandoffCutBStore._wait_old_lease
+    _settle=GovernedHandoffCutBStore._settle
+
+    def _entry(self,attempt,permit,*,claimant='fictional-store-claimant',conn=None):
+        conn=conn or self.conn
+        observation=self._observation(attempt,'not_seen')
+        return conn.execute('SELECT spine.eh_validate_entry(%s,%s,%s,%s,%s::jsonb)',
+            (db_util.TENANT,attempt,permit,claimant,json.dumps(observation))).fetchone()[0]
+
+    def test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            with self.conn.transaction():
+                attempt=self._prepare(episode);self._claim(attempt);permit=self._permit(attempt)
+            with handoff_named(self,'eh_committed_intent'):
+                self._entry(attempt,permit['permit_id'])
+        # Lawful opposite: actual committed rows, independent top-level boundary.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            entry=self._entry(attempt,permit['permit_id'])
+            self.assertEqual(entry['permit_id'],permit['permit_id'])
+            self.assertEqual(entry['lease_generation'],1)
+            self.assertEqual(set(entry),{'entry_at_db','first_due_at_db','permit_id','lease_generation','entry_epoch'})
+        # No fake callback: this does not witness client ACK or real transport.
+
+    def test_committed_intent_but_new_permit_in_entry_transaction_refuses(self):
+        episode,*_=self._new_episode()
+        with self.conn.transaction():
+            attempt=self._prepare(episode);self._claim(attempt)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            permit=self._permit(attempt)
+            with handoff_named(self,'eh_committed_permit'):
+                self._entry(attempt,permit['permit_id'])
+        with self.conn.transaction():
+            self.assertEqual(self._entry(attempt,permit['permit_id'])['permit_id'],permit['permit_id'])
+
+    def test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        self._execution_uncertain(attempt);self._settle(episode,card,attempt)
+        # Both the old lease and permit may now be expired. This paired test
+        # proves current-state/generation rejection, NOT isolated stale-generation
+        # refusal while an old permit is still live; that concurrent C case is owed.
+        with handoff_named(self,'eh_entry_claim'):
+            self._entry(attempt,permit['permit_id'])
+        with self.conn.transaction():
+            new=self._claim(attempt);fresh=self._permit(attempt)
+        self.assertEqual(new['lease_generation'],2)
+        with handoff_named(self,'eh_entry_claim'):
+            self._entry(attempt,permit['permit_id'])
+        with handoff_named(self,'eh_entry_claim'):
+            self._entry(attempt,fresh['permit_id'],claimant='fictional-old-claimant')
+        with self.conn.transaction():
+            self.assertEqual(self._entry(attempt,fresh['permit_id'])['lease_generation'],2)
+
+    def test_real_freeze_and_revocation_block_current_entry_without_receipt_claim(self):
+        from packages.spine.notify.freeze import set_freeze
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        with self.conn.transaction():self._entry(attempt,permit['permit_id'])
+        set_freeze(self.conn,actor_ref='dean-rivera',reason='Fictional freeze witness.',frozen=True,tenant_id=db_util.TENANT)
+        try:
+            with handoff_named(self,'eh_entry_authority'):self._entry(attempt,permit['permit_id'])
+        finally:
+            set_freeze(self.conn,actor_ref='dean-rivera',reason='End fictional freeze witness.',frozen=False,tenant_id=db_util.TENANT)
+        artifact=self._row('emergency_handoffs','episode_id',episode)['artifact_id']
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional current authority revoked.'})
+        self.assertEqual(r.status_code,200,r.text)
+        with handoff_named(self,'eh_entry_authority'):self._entry(attempt,permit['permit_id'])
+        self.assertEqual(self._row('emergency_handoff_attempts','attempt_id',attempt)['outcome'],None)
+
+    def test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant(self):
+        # This is actual app permission/locking shape, not the timed two-actor race.
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.assertEqual(self.conn.execute('SELECT current_user').fetchone()[0],'spine_app')
+            for name in ['emergency_handoff_settings','send_policy','tenant_send_freeze',
+                         'releases','graph_releases','operators','tenants',
+                         'emergency_handoff_heads','emergency_handoff_revocations']:
+                self.conn.execute('LOCK TABLE spine.'+name+' IN SHARE MODE')
+            locks=self.conn.execute("SELECT c.relname,l.mode FROM pg_locks l JOIN pg_class c ON c.oid=l.relation "
+                "WHERE l.pid=pg_backend_pid() AND l.granted AND c.relname='tenant_send_freeze'").fetchall()
+            self.assertIn(('tenant_send_freeze','ShareLock'),locks)
+        # Actual first-freeze INSERT contender and converse serialized outcome
+        # stay in the future C concurrency schedule, with bounded lock timeout.
+
+
+class GovernedHandoffCutBHistory(unittest.TestCase):
+    """Declared receipt models exercise SQL truth bindings only. They are not
+    durable fake receipts, real callbacks or authenticated external observations.
+    Concrete SQLite/worker recovery remains C-only. No guards are disabled.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api=importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):handoff_isolated_store_fixture(self)
+    _row=GovernedHandoffCutBStore._row
+    _facts=GovernedHandoffCutBStore._facts
+    _new_episode=GovernedHandoffCutBStore._new_episode
+    _prepare=GovernedHandoffCutBStore._prepare
+    _claim=GovernedHandoffCutBStore._claim
+    _permit=GovernedHandoffCutBStore._permit
+    _prepared_claim=GovernedHandoffCutBStore._prepared_claim
+    _execution_uncertain=GovernedHandoffCutBStore._execution_uncertain
+    _observation=GovernedHandoffCutBStore._observation
+    _entry=GovernedHandoffCutBFence._entry
+
+    def _receipt_model(self,attempt,permit,outcome):
+        a=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        with self.conn.transaction():entry=self._entry(attempt,permit['permit_id'])
+        decided=datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00','Z')
+        receipt={'store_uuid':a['expected_store_uuid'],'request':a['request_snapshot'],
+            'request_sha256':a['request_sha256'],'outcome':outcome,
+            'accepted_at_fake':decided if outcome=='accepted' else None,
+            'decided_at_fake':decided,'entry':{**entry,'backend_decided_at':decided}}
+        receipt['receipt_sha256']=hashlib.sha256(handoff_bytes(receipt)).hexdigest()
+        return receipt
+
+    def _known(self,attempt,receipt):
+        # Minimal source interface: receipt plus its actual declared provenance.
+        # Guard independently derives canonical bytes/hash/outcome/entry mirrors.
+        self.conn.execute("UPDATE spine.emergency_handoff_attempts SET receipt_snapshot=%s::jsonb,"
+                          "result_provenance='lookup_result' WHERE tenant_id=%s AND attempt_id=%s",
+                          (json.dumps(receipt),db_util.TENANT,attempt))
+
+    def test_known_history_and_recovery_are_distinct_ordered_atomic_facts(self):
+        for outcome in ['accepted','refused']:
+            with self.subTest(outcome=outcome):
+                episode,card,attempt,claim,permit=self._prepared_claim()
+                receipt=self._receipt_model(attempt,permit,outcome)
+                self._execution_uncertain(attempt)
+                before=len(self._facts(episode))
+                with self.conn.transaction():
+                    self.conn.execute('SET LOCAL ROLE spine_app')
+                    self._known(attempt,receipt)
+                    # SOURCE INTERFACE: caller closes only the derived final
+                    # projection, after the immutable known outcome exists.
+                    middle=self._row('emergency_handoffs','episode_id',episode)
+                    self.assertTrue(middle['recovery_pending'])
+                    self.assertEqual(self._facts(episode)[-1]['operation'],'outcome_observed')
+                    self.conn.execute('UPDATE spine.emergency_handoffs SET recovery_pending=false '
+                                      'WHERE episode_id=%s',(episode,))
+                    self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
+                facts=self._facts(episode)[before:]
+                self.assertEqual([f['operation'] for f in facts],['outcome_observed','recovery_completed'])
+                self.assertEqual(facts[0]['data'],{'outcome':outcome,'receipt_sha256':receipt['receipt_sha256'],'provenance':'lookup_result'})
+                self.assertEqual(facts[1]['data'],{'outcome':outcome})
+                self.assertEqual(facts[1]['revision'],facts[0]['revision']+1)
+                known=self._row('emergency_handoff_attempts','attempt_id',attempt)
+                self.assertEqual(known['receipt_snapshot'],receipt)
+                self.assertEqual(known['receipt_canonical_hex'],handoff_bytes(receipt).hex())
+                self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'observed')
+                count=self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s "
+                    "AND card_id=%s AND literal='redirect.contact_attempted' AND payload->>'variant'='governed_staff_fake'",
+                    (db_util.TENANT,card)).fetchone()[0]
+                self.assertEqual(count,1 if outcome=='accepted' else 0)
+                # Read replay has no delta; actor/worker recovery replay still C.
+                snapshot=self._facts(episode)
+                r=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+                self.assertEqual(r.status_code,200,r.text)
+                self.assertEqual(self._facts(episode),snapshot)
+                changed={**receipt,'outcome':'refused' if outcome=='accepted' else 'accepted'}
+                with handoff_named(self,'eh_attempt_immutable'):self._known(attempt,changed)
+
+    def test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        receipt=self._receipt_model(attempt,permit,'accepted')
+        self._execution_uncertain(attempt)
+        facts=self._facts(episode)
+        with self.assertRaises(psycopg.Error) as got:
+            with self.conn.transaction():
+                self._known(attempt,receipt)
+                self.assertEqual(self._facts(episode)[-1]['operation'],'outcome_observed')
+                # No SET CONSTRAINTS: refusal must really fire at outer COMMIT.
+        self.assertEqual(got.exception.sqlstate,'23514')
+        self.assertEqual(got.exception.diag.constraint_name,'eh_recovery_consistency')
+        self.assertEqual(self._facts(episode),facts)
+        self.assertIsNone(self._row('emergency_handoff_attempts','attempt_id',attempt)['receipt_snapshot'])
+
+    def test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        receipt=self._receipt_model(attempt,permit,'accepted')
+        self._execution_uncertain(attempt)
+        artifact=self._row('emergency_handoffs','episode_id',episode)['artifact_id']
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional historical observation after revoke.'})
+        self.assertEqual(r.status_code,200,r.text)
+        before=self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_permits WHERE attempt_id=%s',(attempt,)).fetchone()[0]
+        with self.conn.transaction():
+            self._known(attempt,receipt)
+            self.conn.execute('UPDATE spine.emergency_handoffs SET recovery_pending=false WHERE episode_id=%s',(episode,))
+        self.assertEqual(self._row('emergency_handoff_attempts','attempt_id',attempt)['receipt_snapshot'],receipt)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_permits WHERE attempt_id=%s',(attempt,)).fetchone()[0],before)
+        # No call occurred in this declared-model test, so no 'fake accepted'
+        # claim follows merely from the SQL history acceptance.
+
+
+class GovernedHandoffCutBOrigin(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api=importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):handoff_isolated_store_fixture(self)
+    _row=GovernedHandoffCutBStore._row
+    _facts=GovernedHandoffCutBStore._facts
+
+    def test_later_visible_earlier_transaction_stage_corrects_origin_once(self):
+        handoff_ratify(self);handoff_fold(self)
+        r=self.client.post('/api/reports',json={'content_text':'There is a fire near the fictional library'})
+        self.assertEqual(r.status_code,200,r.text)
+        report,card=r.json()['report_id'],r.json()['card_id']
+        with psycopg.connect(db_util.DSN,autocommit=True) as producer:
+            producer.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
+            with producer.transaction():
+                early=producer.execute('SELECT transaction_timestamp()').fetchone()[0]
+                episode=str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
+                    'VALUES(%s,%s) RETURNING episode_id',(db_util.TENANT,card)).fetchone()[0])
+                before=self._row('emergency_handoffs','episode_id',episode)
+                self.assertEqual(before['origin_basis'],'discovery_only')
+                self.assertIsNotNone(before['origin_at']);self.assertIsNone(before['first_due_at'])
+                self.assertLess(early,datetime.fromisoformat(before['origin_at']))
+                @contextmanager
+                def borrowed_connection():
+                    yield producer
+                # Actual incumbent callback writer inside a deliberately earlier
+                # caller transaction. This is a timing fixture, not ordinary HTTP
+                # autocommit evidence; no timestamp is edited or invented.
+                with patch.object(self.api,'_conn',borrowed_connection):
+                    response=self.api.deflection_rendered(UUID(report))
+                self.assertTrue(response.sealed)
+            source=self.conn.execute("SELECT staging_id,staging_seq,created_at FROM spine.event_staging WHERE tenant_id=%s "
+                "AND card_id=%s AND literal='redirect.contact_attempted'",(db_util.TENANT,card)).fetchone()
+            self.assertEqual(source[2],early)
+        oldfacts=self._facts(episode)
+        with self.conn.transaction():
+            self.conn.execute("UPDATE spine.emergency_handoffs SET origin_at=%s,origin_basis='callback_stage',"
+                "first_due_at=%s+interval '60 seconds' WHERE tenant_id=%s AND episode_id=%s",
+                (early,early,db_util.TENANT,episode))
+        new=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual(new['phase'],before['phase'])
+        self.assertEqual(datetime.fromisoformat(new['origin_at']),early)
+        fact=self._facts(episode)[len(oldfacts)]
+        self.assertEqual(fact['operation'],'origin_corrected')
+        self.assertEqual(fact['data']['old_origin_basis'],'discovery_only')
+        self.assertEqual(fact['data']['new_origin_basis'],'callback_stage')
+        self.assertEqual(fact['data']['staging_id_transport'],str(source[0]))
+        self.assertEqual(fact['data']['staging_seq'],source[1])
+        self.assertIsNone(fact['data']['old_first_due_at'])
+        self.assertEqual(datetime.fromisoformat(fact['data']['new_origin_at']),early)
+        with handoff_named(self,'eh_episode_immutable'):
+            self.conn.execute("UPDATE spine.emergency_handoffs SET origin_at=origin_at+interval '1 second',"
+                "first_due_at=first_due_at+interval '1 second' WHERE episode_id=%s",(episode,))
+        # No assertion that this short fixture crossed the first deadline; the
+        # true before/at/after and late-fold miss schedules remain C timing work.
+
+    def test_legacy_false_sms_stage_cannot_become_web_predecessor(self):
+        handoff_ratify(self);handoff_fold(self)
+        card=str(self.conn.execute("INSERT INTO spine.cards(tenant_id,overlay) VALUES(%s,'contact_attempted') RETURNING card_id",
+                                   (db_util.TENANT,)).fetchone()[0])
+        report=str(self.conn.execute("INSERT INTO spine.reports(tenant_id,card_id,source_channel,verification_tier,content_text,provenance,intake_priority) "
+            "VALUES(%s,%s,'member_sms','unverified','Fictional old incompatible source','{}','tripwire_lexicon') RETURNING report_id",
+            (db_util.TENANT,card)).fetchone()[0])
+        payload={'surface':'member_web','report_ref':report,'_actor':{'type':'system_job','ref':'member_web_surface'}}
+        for literal in ['redirect.deflection_sealed','redirect.contact_attempted']:
+            self.conn.execute('INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,%s,%s)',
+                              (db_util.TENANT,card,literal,json.dumps(payload)))
+        handoff_fold(self)
+        handoff_chain(self,'redirect.contact_attempted',card=card)
+        # Explicit historical wrong-source declaration fixture, not the current
+        # SMS/web producer, which already rejects this callback.
+        read=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+        self.assertEqual(read.status_code,200,read.text)
+        self.assertEqual(read.json()['eligibility'],'source_incompatible')
+        episode=str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES(%s,%s) RETURNING episode_id',
+                                      (db_util.TENANT,card)).fetchone()[0])
+        ep=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((ep['phase'],ep['manual_reason']),('manual_required','source_incompatible'))
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE episode_id=%s',(episode,)).fetchone()[0],0)
+
+    def test_literal_version_and_legacy_web_shape_remain_disjoint(self):
+        from packages.spine.statespec.model import CLOSED_LITERALS
+        words={'emergency_handoff.artifact_ratified','emergency_handoff.artifact_revoked','redirect.handoff_progress'}
+        self.assertTrue(words <= set(CLOSED_LITERALS))
+        rows=self.conn.execute('SELECT literal,added_version FROM spine.event_literals WHERE literal=ANY(%s)',(list(words),)).fetchall()
+        self.assertEqual({r[0] for r in rows},words)
+        self.assertTrue(all(r[1]=='0127-emergency-handoff/v1' for r in rows))
+        report,card=handoff_web(self);handoff_fold(self)
+        row=handoff_chain(self,'redirect.contact_attempted',card=card)[0]
+        self.assertEqual(row[4],{'surface':'member_web','report_ref':report})
+        self.assertNotIn('variant',row[4]);self.assertNotIn('schema',row[4])
+        self.assertEqual(row[2:4],('system_job','member_web_surface'))

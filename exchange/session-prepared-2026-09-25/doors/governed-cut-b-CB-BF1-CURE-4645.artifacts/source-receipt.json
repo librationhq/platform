@@ -1,0 +1,24 @@
+{
+  "base": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+  "head": "d60e87e88f2f414c485edeb9d541c4aba7f7c896",
+  "tree": "de5f13f400fbed62555083ce746eb376dd36a478",
+  "changed_paths": [
+    "packages/spine/tests/test_governed_handoff.py"
+  ],
+  "numstat": "3\t0\tpackages/spine/tests/test_governed_handoff.py\n",
+  "old_bytes": 112128,
+  "new_bytes": 112307,
+  "new_sha256": "a10051a6a48aa7510c5eb20d48b591170397113de171853b56b24eddbfb7a8e2",
+  "earlier_prefix_bytes": 46397,
+  "earlier_prefix_exact": true,
+  "unchanged_test_methods": 53,
+  "changed_test_methods": [
+    [
+      "GovernedHandoffCutBHistory",
+      "test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome"
+    ]
+  ],
+  "test_method_count": 54,
+  "parent_output_hashes_match": true,
+  "own_execution": "No project/model execution; static AST and Git reads only"
+}

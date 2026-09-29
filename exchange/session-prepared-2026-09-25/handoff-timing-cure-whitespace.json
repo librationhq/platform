@@ -1,0 +1,6 @@
+{
+  "raw_sha256": "7f52722eb0a60837d9cb995e4e9e8d16090432127ce1b0e5f8820f6d871cfb78",
+  "exact_stdout": "exchange/session-prepared-2026-09-25/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/candidate.diff:16: trailing whitespace.\n+ \nexchange/session-prepared-2026-09-25/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/candidate.diff:17: trailing whitespace.\n+ \nexchange/session-prepared-2026-09-25/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/candidate.diff:125: trailing whitespace.\n+ \nexchange/session-prepared-2026-09-25/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/candidate.diff:130: trailing whitespace.\n+ \n",
+  "exit": 2,
+  "explanation": "Four single-space unified-diff context markers in the original nonbuilder evidence; no source whitespace cure or checker relaxation."
+}

@@ -1,0 +1,17 @@
+    def test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome(self):
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        receipt=self._receipt_model(attempt,permit,'accepted')
+        self._execution_uncertain(attempt)
+        facts=self._facts(episode)
+        reached_body_end=False
+        with self.assertRaises(psycopg.Error) as got:
+            with self.conn.transaction():
+                self._known(attempt,receipt)
+                self.assertEqual(self._facts(episode)[-1]['operation'],'outcome_observed')
+                # No SET CONSTRAINTS: refusal must really fire at outer COMMIT.
+                reached_body_end=True
+        self.assertTrue(reached_body_end,'Expected refusal at outer COMMIT, not an earlier source statement')
+        self.assertEqual(got.exception.sqlstate,'23514')
+        self.assertEqual(got.exception.diag.constraint_name,'eh_recovery_consistency')
+        self.assertEqual(self._facts(episode),facts)
+        self.assertIsNone(self._row('emergency_handoff_attempts','attempt_id',attempt)['receipt_snapshot'])

@@ -1,0 +1,122 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "review": "CB-BF1 ordinary source-only correction",
+  "created_utc": "2026-09-29T00:16:51.288088+00:00",
+  "disposition": "CB-BF1 closed at source level; actual SQL unrun; full Cut-B NOT READY",
+  "files": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-CB-BF1-ORDINARY-4651.md",
+      "bytes": 6455,
+      "sha256": "0e269c02fe5b20cca7e7bf66a0b00df11d6d93f17a5203065b10fd12643cbc8d",
+      "scope": "complete new ordinary correction report"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.md",
+      "bytes": 18334,
+      "sha256": "d2c2b98fe85a92a9c888727c8b33831f6862fa96ef3102ec28983e6559426a47",
+      "scope": "whole bypass account read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.md",
+      "bytes": 11545,
+      "sha256": "54ea040dfb1391d605112e3e49819b40e81e978e2878c3d49646f3df389e6cc5",
+      "scope": "prior ordinary record preserved unchanged"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.manifest.json",
+      "bytes": 5180,
+      "sha256": "da76955d4d796efc658d6457c7bf0b564f88daf3e0e33e754d2bdd54d02ec35c",
+      "scope": "prior ordinary record preserved unchanged"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.py",
+      "bytes": 3497,
+      "sha256": "af08fa62ea9efe17890471988c5057c51b6b2dbaa207b8327391b45a90babe24",
+      "scope": "whole existing source/output record read; not executed"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-handoff-timing-control-model.py",
+      "bytes": 1480,
+      "sha256": "91e24d8a109700eca5f3bfde2ee32a821482514674bdfa3f91496713bde93aee",
+      "scope": "whole existing source/output record read; not executed"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.stdout",
+      "bytes": 1730,
+      "sha256": "9a52eb70e08c8e1ce83a87d515fc48dd2907338d6b8ce026b56d8cb6a393f54c",
+      "scope": "whole existing source/output record read; not executed"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "whole existing source/output record read; not executed"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.run.json",
+      "bytes": 734,
+      "sha256": "55bc657cb411d8683ca4ff5d852256903c7bbbdb455ea64e3cb12bde4a37fce4",
+      "scope": "whole existing source/output record read; not executed"
+    }
+  ],
+  "git_sources": [
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 112128,
+      "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "d60e87e88f2f414c485edeb9d541c4aba7f7c896",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 112307,
+      "sha256": "a10051a6a48aa7510c5eb20d48b591170397113de171853b56b24eddbfb7a8e2"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "bbca550c1878246894873f4f7d4b409ec36fad63",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 46397,
+      "sha256": "7196e3a98af468dc2ac0f1dfb8356d0c38bd063e882c2f094a1c5ec07bd3d429"
+    }
+  ],
+  "independent_static_results": {
+    "numstat": "3\t0\tpackages/spine/tests/test_governed_handoff.py\n",
+    "test_methods": 54,
+    "unchanged_method_ASTs": 53,
+    "changed_methods": [
+      "GovernedHandoffCutBHistory.test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome"
+    ],
+    "bbca_prefix_bytes": 46397,
+    "bbca_prefix_exact": true
+  },
+  "parent_evidence": {
+    "invocations": 8,
+    "stdout_stderr_hashes_verified": true,
+    "run_record_read": {
+      "started_at": "2026-09-29T00:14:01.901493+00:00",
+      "finished_at": "2026-09-29T00:14:02.046939+00:00",
+      "seconds": 0.14523766600177623,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.py"
+      ],
+      "pid": 85332,
+      "exit": 0,
+      "timeout": false,
+      "process_reaped": true,
+      "process_group_absent": true,
+      "stdout_sha256": "9a52eb70e08c8e1ce83a87d515fc48dd2907338d6b8ce026b56d8cb6a393f54c",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "stdlib-only exact witness control flow; no project imports, DB/SQLite/network/fixtures"
+    },
+    "not_reexecuted": true
+  },
+  "own_tests_executed": 0,
+  "own_resources_acquired": 0,
+  "prior_records_modified": false
+}

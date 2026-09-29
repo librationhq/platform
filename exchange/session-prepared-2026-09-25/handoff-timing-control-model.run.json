@@ -1,0 +1,20 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started_at": "2026-09-29T00:14:01.901493+00:00",
+  "finished_at": "2026-09-29T00:14:02.046939+00:00",
+  "seconds": 0.14523766600177623,
+  "argv": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-I",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/handoff-timing-control-model.py"
+  ],
+  "pid": 85332,
+  "exit": 0,
+  "timeout": false,
+  "process_reaped": true,
+  "process_group_absent": true,
+  "stdout_sha256": "9a52eb70e08c8e1ce83a87d515fc48dd2907338d6b8ce026b56d8cb6a393f54c",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "scope": "stdlib-only exact witness control flow; no project imports, DB/SQLite/network/fixtures"
+}

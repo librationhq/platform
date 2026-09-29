@@ -1,0 +1,64 @@
+*Landed copy: 11 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.md",
+    "bytes": 18334,
+    "sha256": "d2c2b98fe85a92a9c888727c8b33831f6862fa96ef3102ec28983e6559426a47"
+  },
+  "artifact_count": 10,
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/PR89.read.txt",
+      "bytes": 2607,
+      "sha256": "9b87aa3d9cb3b9bbf88d58a37b12eacf23dafdbed226a5d0478d28651d23f009"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/apply_harness.py.source",
+      "bytes": 165603,
+      "sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/candidate.diff",
+      "bytes": 79723,
+      "sha256": "cbee5d9ac5ad3a92c75b8de3dacbf70b26e7ab96489fd734a84a4fbd3c94ce3b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/inputs.json",
+      "bytes": 1956,
+      "sha256": "b3b12e972a5a84e2990ca99eece7224af7848d994dac4fcd58106f47d270d689"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/package-identities.json",
+      "bytes": 12002,
+      "sha256": "d1406e6120031bb5f097f1584d6999435616b8afae926bdfaf75d8982f29c852"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/static-check.py",
+      "bytes": 6454,
+      "sha256": "f071b59a0e75ad6f40eda8fd0631f409538100385b48e865949f7f13ead13b07"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/static-preparation-failures.txt",
+      "bytes": 586,
+      "sha256": "8d5515805aa13a45c510fda22b2c4ffcc1beacbff1ed906f90a1ae180de5e1a6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/static-receipt.json",
+      "bytes": 2898,
+      "sha256": "f502e69965e09e074f607651926d4a7834a40ce150b446e576c66294da37601d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/test_governed_handoff.py.source",
+      "bytes": 112128,
+      "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-instrument-SOURCE-BYPASS-4645.artifacts/test_migrations.py.source",
+      "bytes": 118986,
+      "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a"
+    }
+  ],
+  "runtime_acquisition": "none; source-only",
+  "verdict": "CONDITIONAL: CB-BF1 witness timing correction only; full Cut-B NOT READY"
+}

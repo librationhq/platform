@@ -1,0 +1,19 @@
+diff --git a/packages/spine/tests/test_governed_handoff.py b/packages/spine/tests/test_governed_handoff.py
+index ba2a6b95..ae4f063b 100644
+--- a/packages/spine/tests/test_governed_handoff.py
++++ b/packages/spine/tests/test_governed_handoff.py
+@@ -1611,11 +1611,14 @@ class GovernedHandoffCutBHistory(unittest.TestCase):
+         receipt=self._receipt_model(attempt,permit,'accepted')
+         self._execution_uncertain(attempt)
+         facts=self._facts(episode)
++        reached_body_end=False
+         with self.assertRaises(psycopg.Error) as got:
+             with self.conn.transaction():
+                 self._known(attempt,receipt)
+                 self.assertEqual(self._facts(episode)[-1]['operation'],'outcome_observed')
+                 # No SET CONSTRAINTS: refusal must really fire at outer COMMIT.
++                reached_body_end=True
++        self.assertTrue(reached_body_end,'Expected refusal at outer COMMIT, not an earlier source statement')
+         self.assertEqual(got.exception.sqlstate,'23514')
+         self.assertEqual(got.exception.diag.constraint_name,'eh_recovery_consistency')
+         self.assertEqual(self._facts(episode),facts)

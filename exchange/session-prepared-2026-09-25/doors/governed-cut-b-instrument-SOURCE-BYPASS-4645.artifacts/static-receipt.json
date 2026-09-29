@@ -1,0 +1,86 @@
+{
+  "packages/spine/tests/test_governed_handoff.py": {
+    "base_bytes": 46397,
+    "candidate_bytes": 112128,
+    "base_sha256": "7196e3a98af468dc2ac0f1dfb8356d0c38bd063e882c2f094a1c5ec07bd3d429",
+    "candidate_sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d"
+  },
+  "packages/spine/tests/test_migrations.py": {
+    "base_bytes": 118406,
+    "candidate_bytes": 118986,
+    "base_sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a",
+    "candidate_sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a"
+  },
+  "db/apply_harness.py": {
+    "base_bytes": 157059,
+    "candidate_bytes": 165603,
+    "base_sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875",
+    "candidate_sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2"
+  },
+  "head": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+  "base": "bbca550c1878246894873f4f7d4b409ec36fad63",
+  "tree": "d0ba0971814ccc51d2793a78228f9f31a8013bf0",
+  "numstat": "101\t2\tdb/apply_harness.py\n981\t0\tpackages/spine/tests/test_governed_handoff.py\n11\t0\tpackages/spine/tests/test_migrations.py\n",
+  "test_prefix_exact": true,
+  "test_candidate_matches_package": true,
+  "old_classes_and_functions_ast_exact": true,
+  "method_counts": {
+    "base": 22,
+    "candidate": 54
+  },
+  "new_class_counts": {
+    "GovernedHandoffCutBStore": 13,
+    "GovernedHandoffCutBProofShapes": 8,
+    "GovernedHandoffCutBFence": 5,
+    "GovernedHandoffCutBHistory": 3,
+    "GovernedHandoffCutBOrigin": 3
+  },
+  "nul_string_constants": 0,
+  "migration_all_other_ast_exact": true,
+  "GLOBAL_TABLES_added": [
+    "spine.emergency_handoff_settings"
+  ],
+  "GLOBAL_TABLES_removed": [],
+  "old_allowances_ast_exact": true,
+  "new_allowances": {
+    "0127": [
+      "DROP CONSTRAINT",
+      "DROP CONSTRAINT"
+    ]
+  },
+  "new_widenings": [
+    [
+      "0127",
+      "spine.pages.subject_kind",
+      "0121",
+      [
+        "emergency_handoff"
+      ]
+    ]
+  ],
+  "old_widenings_retained": true,
+  "old_harness_helpers_ast_exact": {
+    "run": true,
+    "psql": true
+  },
+  "GLOBALS_added": [
+    "spine.emergency_handoff_settings"
+  ],
+  "GLOBALS_removed": [],
+  "new_harness_functions": [
+    "probe_0127_governed_handoff"
+  ],
+  "main_string_replacement": {
+    "old": [
+      "\u2022 0121: the widened subject CHECK holds \u2014 three subject classes admitted (the high-need arm under his 'Both, staged' ruling), a bogus kind refused by name."
+    ],
+    "new": [
+      "\u2022 0121: its historical subject addition remains \u2014 the high-need arm was the third incumbent class (under his 'Both, staged' ruling), a bogus kind refused by name."
+    ]
+  },
+  "main_ast_exact_except_new_call_and_disclosed_log": true,
+  "migration_file_count": 126,
+  "0127_absent": true,
+  "migration_directory_tree_equal": true,
+  "package_manifest_entries_verified": 40
+}

@@ -1,0 +1,61 @@
+{
+  "scope": "Eight exact-method synthetic control-flow invocations only; no actual database, product, fake receipt, or deferred SQL result",
+  "results": [
+    {
+      "version": "original",
+      "mode": "early_write",
+      "witness_accepts_model": true,
+      "expected_control_flow": true,
+      "assertion": null
+    },
+    {
+      "version": "original",
+      "mode": "early_read",
+      "witness_accepts_model": true,
+      "expected_control_flow": true,
+      "assertion": null
+    },
+    {
+      "version": "original",
+      "mode": "deferred",
+      "witness_accepts_model": true,
+      "expected_control_flow": true,
+      "assertion": null
+    },
+    {
+      "version": "original",
+      "mode": "no_refusal",
+      "witness_accepts_model": false,
+      "expected_control_flow": false,
+      "assertion": "ModeledSqlError not raised"
+    },
+    {
+      "version": "corrected",
+      "mode": "early_write",
+      "witness_accepts_model": false,
+      "expected_control_flow": false,
+      "assertion": "False is not true : Expected refusal at outer COMMIT, not an earlier source statement"
+    },
+    {
+      "version": "corrected",
+      "mode": "early_read",
+      "witness_accepts_model": false,
+      "expected_control_flow": false,
+      "assertion": "False is not true : Expected refusal at outer COMMIT, not an earlier source statement"
+    },
+    {
+      "version": "corrected",
+      "mode": "deferred",
+      "witness_accepts_model": true,
+      "expected_control_flow": true,
+      "assertion": null
+    },
+    {
+      "version": "corrected",
+      "mode": "no_refusal",
+      "witness_accepts_model": false,
+      "expected_control_flow": false,
+      "assertion": "ModeledSqlError not raised"
+    }
+  ]
+}

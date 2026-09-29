@@ -1,0 +1,40 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/HANDOFF.md",
+    "bytes": 10886,
+    "sha256": "621d1a4b64de0c584cb65c2eedaf5155e700bd121d98eff9870a7955ab5d4d24"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/COVERAGE-AND-SCHEDULES.md",
+    "bytes": 10724,
+    "sha256": "152e26da7a91217ad7f4ca1c2528ec232f20f4655b667b03ba0397ea22014c15"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+    "bytes": 13870,
+    "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/FINAL-FILES-MANIFEST.json",
+    "bytes": 18098,
+    "sha256": "07e81bdb572d5bce4eeaf85a5e1e21637c22cd99ff71a82174f31aa714c58f79"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.md",
+    "bytes": 11545,
+    "sha256": "54ea040dfb1391d605112e3e49819b40e81e978e2878c3d49646f3df389e6cc5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.md",
+    "bytes": 10274,
+    "sha256": "401ade17fba79d689b919568428971b5f48a9d7e23853dc5aa3201c3f7f8a403"
+  },
+  {
+    "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md",
+    "bytes": 199416,
+    "sha256": "96da69d933f649a8e422a979b64d5029b864e46061d33247f3a53668e5840cdc",
+    "read_scope": "Whole PR89 only"
+  }
+]
