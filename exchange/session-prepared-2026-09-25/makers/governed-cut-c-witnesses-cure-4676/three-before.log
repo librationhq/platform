@@ -1,0 +1,52 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels)
+C-W16, invalid set — R5a (plan v2 §5; B1). ... FAIL
+test_C_W10_two_workers_discover_one_card_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W10_two_workers_discover_one_card_once)
+C-W10 — R1 (plan v2 §3.2), spine_app. ... FAIL
+test_C_W11_two_workers_dispatch_one_episode_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W11_two_workers_dispatch_one_episode_once)
+C-W11 — R2 (plan v2 §3.4: every choice is read under the locks it acts on), spine_app. ... FAIL
+
+======================================================================
+FAIL: test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels)
+C-W16, invalid set — R5a (plan v2 §5; B1).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-cure-4676/packages/spine/tests/test_governed_handoff_races.py", line 967, in test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels
+    self.assertEqual(self._states(x.card), [('claimed', 1)], out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('claimed', 1)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('claimed', 1)
+
+- []
++ [('claimed', 1)] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W10_two_workers_discover_one_card_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W10_two_workers_discover_one_card_once)
+C-W10 — R1 (plan v2 §3.2), spine_app.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-cure-4676/packages/spine/tests/test_governed_handoff_races.py", line 790, in test_C_W10_two_workers_discover_one_card_once
+    self.assertEqual(gh.cutc_episodes(self), 1, results)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'loser': {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}, 'winner': {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}}
+
+======================================================================
+FAIL: test_C_W11_two_workers_dispatch_one_episode_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W11_two_workers_dispatch_one_episode_once)
+C-W11 — R2 (plan v2 §3.4: every choice is read under the locks it acts on), spine_app.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-cure-4676/packages/spine/tests/test_governed_handoff_races.py", line 829, in test_C_W11_two_workers_dispatch_one_episode_once
+    self.assertEqual(len(receipts), 1, results)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'winner': {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 1, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}, 'loser': {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}}
+
+----------------------------------------------------------------------
+Ran 3 tests in 36.677s
+
+FAILED (failures=3)

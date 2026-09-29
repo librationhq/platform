@@ -1,0 +1,22 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+FAIL GovernedHandoffCutCAuthorityChange.test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels :R976 :: Lists differ: [] != [('reconcile', 1)]
+FAIL GovernedHandoffCutCAuthorityChange.test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims :R1028 :: Lists differ: [] != [('claimed', 1)]
+FAIL GovernedHandoffCutCAuthorityChange.test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt :R1092 :: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts ·
+FAIL GovernedHandoffCutCAuthorityChange.test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent :R1123 :: Lists differ: [] != [('claimed', 1)]
+FAIL GovernedHandoffCutCCap.test_C_W21a_the_eleventh_start_is_held_oldest_first :R1307 :: 0 != 10 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts 
+FAIL GovernedHandoffCutCCap.test_C_W21b_nine_reserved_then_two_more_start_exactly_one :R1326 :: 0 != 9 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts ·
+FAIL GovernedHandoffCutCCap.test_C_W21c_two_workers_race_for_the_tenth_start_and_one_wins :R1353 :: 0 != 9 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts ·
+FAIL GovernedHandoffCutCConcurrency.test_C_W10_two_workers_discover_one_card_once :R790 :: 0 != 1 : {'loser': {'errors': {}, 'understanding': {'unconfigured': 'understanding (call ·
+FAIL GovernedHandoffCutCConcurrency.test_C_W11_two_workers_dispatch_one_episode_once :R830 :: 0 != 1 : {'winner': {'errors': {}, 'understanding': {'unconfigured': 'understanding (call 
+FAIL GovernedHandoffCutCConcurrency.test_C_W17_contention_before_entry_is_counted_and_keeps_the_queue :R865 :: None != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompt
+FAIL GovernedHandoffCutCConfirmation.test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history :R1493 :: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts ·
+FAIL GovernedHandoffCutCConfirmation.test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels :R1527 :: Lists differ: [] != ['reconcile']
+FAIL GovernedHandoffCutCProcessDeath.test_C_W14_a_lease_that_expires_during_a_live_callback_is_not_stolen :R664 :: 0 != 1 : ~/Library/Python/3.14/lib/python/site-packages/fastapi/testcli
+FAIL GovernedHandoffCutCProcessDeath.test_C_W18_a_database_error_after_a_possible_entry_never_calls_again :R691 :: 0 != 1 : ~/Library/Python/3.14/lib/python/site-packages/fastapi/testcli
+FAIL GovernedHandoffCutCProcessDeath.test_C_W6_a_lost_intent_acknowledgment_calls_nothing_then_recovers_by_lookup :R502 :: Lists differ: [] != [('claimed', 1)]
+FAIL GovernedHandoffCutCProcessDeath.test_C_W7_death_before_intent_commit_after_ack_or_before_accept_never_double_enters :R532 :: Lists differ: [] != [('claimed', 1)]
+FAIL GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept :R576 :: 0 != 1 : ~/Library/Python/3.14/lib/python/site-packages/fastapi/testcli
+FAIL GovernedHandoffCutCProcessDeath.test_C_W9_a_lost_outcome_acknowledgment_calls_nothing_more :R616 :: 0 != 1 : ~/Library/Python/3.14/lib/python/site-packages/fastapi/testcli
+FAIL GovernedHandoffCutCSqliteBoundary.test_C_W19_a_busy_store_during_accept_is_reconciled_then_restored :R1196 :: Lists differ: [] != ['reconcile']
+FAIL GovernedHandoffCutCSqliteBoundary.test_C_W20_a_missing_or_foreign_store_never_invents_not_seen :R1233 :: None is not True : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call ·

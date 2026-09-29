@@ -1,0 +1,60 @@
+test: C-W16a expects the claimed row to owe reconcile under an absorbing manualization (door 4672 B1); C-W10/C-W11 assert their pause fired (A1)
+
+Door 4672's B1, its heading quoted: "C-W16a pins the claimed-row state
+that PR-117 (4) decided must become `reconcile`, so no correct system on
+the decided SQL can turn it green." C-W16a asserted, after the beat in
+which the performer manualizes with an absorbing reason at C.1, that the
+outbox row is still `[('claimed', 1)]`, on the docstring premise "the
+claimed row left for D (`zz_eh_episode_mirrors` cancels pending rows
+only)" -- plan v2 §0.1/R5a, superseded by PR-117 (4).
+
+What the new expectation rests on:
+- The SQL, maker 4664's `7c622f8c` (read only, at 4664's tip 0c8a6c38):
+  `spine.eh_episode_mirrors`, on a newly absorbing `manual_required`,
+  now also runs `ELSIF box.state='claimed' THEN UPDATE
+  spine.emergency_handoff_outbox SET state='reconcile'`; the
+  `manual_required` branch of `eh_episode_guard` sets
+  `NEW.recovery_pending:=EXISTS(... oo.state IN ('claimed','reconcile'))`.
+- The rulings: PR-117 (4) (the claimed->reconcile mirror under a newly
+  absorbing manualization, contract §4: "if an earlier possible entry
+  exists it must be reconcile instead"); PR-124 (this cure, adjudicating
+  the refusal); TRANSITION-CORRECTION U6/S4c's proof order
+  (`manual_required`, then `recovery_completed`).
+- The post-lease expectation is unchanged: D's lookup `not_seen` settles
+  the reconcile row `cancelled` (the outbox guard admits `cancelled` only
+  when `eh_invalid_reason` is non-null) with failures == [].
+
+The change, exactly:
+- C-W16a: the first-beat expectation `[('claimed', 1)]` becomes
+  `[('reconcile', 1)]`; beside the phase/reason assertion,
+  `self.assertTrue(episode['recovery_pending'], out)` (read from
+  `gh.cutc_episode`, which returns `to_jsonb` of the episode row; no new
+  fixture); the docstring's "claimed row left for D" sentence states the
+  decided behaviour and its "First RED on B" names the same assertion.
+- A1 (adopted by PR-124): C-W10 and C-W11 each gain
+  `self.assertTrue(paused.is_set(), 'the race did not happen: the loser
+  never paused, so the two beats ran one after the other and this
+  witness proved nothing')`, after the joins and immediately after each
+  witness's named first assertion, so the REDs on B do not move.
+Nothing else: no other witness, no product file, no fixture;
+`test_governed_handoff.py` byte-identical.
+
+The RED on B (worker 4676, base 3d821f52 carries no 4664 SQL):
+- before: C-W16a R:967 "AssertionError: Lists differ: [] != [('claimed', 1)]";
+  C-W10 R:790 "AssertionError: 0 != 1"; C-W11 R:829 "AssertionError: 0 != 1".
+- after: C-W16a R:976 "AssertionError: Lists differ: [] != [('reconcile', 1)]";
+  C-W10 R:790 "AssertionError: 0 != 1"; C-W11 R:830 "AssertionError: 0 != 1".
+  (The lines move by the lines added above them; the assertions do not.)
+- The whole races module: "Ran 32 tests in 112.066s" / "FAILED
+  (failures=20)"; 12 ok (the 11 receipt tests and C-W23c); 0 ERROR.
+
+Maker 4676, Claude Opus 5.5 (the definition pins xhigh effort; the
+founder asked for high; run as defined). Local commit only; no push.
+
+Work manifest:
+15	5	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR124 C-W cure under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
