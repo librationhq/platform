@@ -224,7 +224,6 @@ class OverlayRelease(unittest.TestCase):
                          "life")
 
 
-
 # ═════════════════════════════════════════════════════════════════════════
 # THE SMS DISTRESS CARD — PR-126 (4), PR-128, PR-131; plan 4683 as amended
 # (Amendment 1), signed by door 4687. Written by maker 4691 on 2026-09-30,
@@ -239,8 +238,8 @@ class OverlayRelease(unittest.TestCase):
 # on-call human. Nothing is sent to the person, nothing is sealed, and the
 # card stays unclosable until the founder rules (FF-8).
 #
-# The imports sit here, after the module's own `__main__` block, because
-# this section is appended whole and the lines above it are not edited.
+# The imports sit beside the section they serve, which was appended whole
+# after the incumbent class.
 # Fictional campuses, contacts and 555-01xx numbers only.
 # ═════════════════════════════════════════════════════════════════════════
 import importlib  # noqa: E402
