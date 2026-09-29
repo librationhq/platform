@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_W2_amended (__main__.AmendedW2.test_W2_amended) ... FAIL
+
+======================================================================
+FAIL: test_W2_amended (__main__.AmendedW2.test_W2_amended)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4687/drive_w2a.py", line 48, in test_W2_amended
+    self.assertEqual(got, {a}, 'WITNESS: the taken set')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+'4db41f70-987c-4d52-9fcd-fdd3a00806c7' : WITNESS: the taken set
+
+----------------------------------------------------------------------
+Ran 1 test in 24.313s
+
+FAILED (failures=1)
+W2a (d) reply disposition/redirect: admitted False overlay before beat: none
+W2a taken: ['a_danger_sms', 'b_mixed'] discovered: 2
