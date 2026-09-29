@@ -1,0 +1,29 @@
+{
+  "base": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+  "whole_patch_equal": true,
+  "ast_conservation": [
+    {
+      "path": "packages/spine/api/console_api.py",
+      "incumbent_top_level_definitions": 68,
+      "all_equal": true
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "incumbent_top_level_definitions": 17,
+      "all_equal": true
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "incumbent_top_level_definitions": 3,
+      "all_equal": true
+    }
+  ],
+  "corrected_source_receipt": {
+    "path": "db/migrations/0002_sealed_store.sql",
+    "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+    "bytes": 12625,
+    "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "substantive_read": "events/staging definitions lines107-172; recorded_at exists"
+  },
+  "first_audit_error": "Optional additional source receipt used a wrong guessed 0002 basename; git show refused. All 147 declared input identities had already matched, including the correct 0002. Original audit unchanged. This continuation supplies the accurate additional receipt."
+}

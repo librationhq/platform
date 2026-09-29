@@ -1,0 +1,37 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/MANIFEST-FINAL.json",
+    "bytes": 2589,
+    "sha256": "30586f80be0ef1e147af8f6e165b7f8161d816bba6d4a6794b16bd14b7ef865c"
+  },
+  "handoff": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/HANDOFF.md",
+    "bytes": 14721,
+    "sha256": "751f4567d9b8a7c2a39cdff000add0eea640477e18367016acd6ee09765f7330"
+  },
+  "candidate": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/test_governed_handoff.candidate.py.txt",
+    "bytes": 178964,
+    "sha256": "1ab9925357a5fa00d80bccb5fd1a2c58ef07d849a21eab07e85446d4b065993c"
+  },
+  "append": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/remaining.append.py.txt",
+    "bytes": 46928,
+    "sha256": "ac2891bc62bbc688931f08530b3e7680d7fc427695c70024ccd24811a51521d7"
+  },
+  "patch": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/remaining.patch",
+    "bytes": 47988,
+    "sha256": "c5128352b1dfc9b298810a8553a88e4ad9a09d5f09e0390fe5c8a33a459fce60"
+  },
+  "inputs": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/INPUTS.json",
+    "bytes": 67153,
+    "sha256": "8d9f00db26dc8c115547f46ce25e93afeb228bf77d8d708c3e25257e60b1e62e"
+  },
+  "new_methods": 11,
+  "prior_methods_preserved": 60,
+  "all_runtime_unrun": true
+}

@@ -1,0 +1,68 @@
+{
+  "scope": "Source-only own stdlib static checks, no project execution",
+  "base": "538fbb461b0613d078259581279b45e07cf4a7e6",
+  "base_tree": "62048bfb9c2828e07f5469bcf6b573ed2e19eb3c",
+  "changed_SQL_functions": [
+    "eh_predecessor",
+    "eh_current_epoch",
+    "eh_episode_guard",
+    "eh_invalid_reason"
+  ],
+  "added_SQL_functions": [
+    "eh_authority_actors",
+    "eh_predecessor_stage"
+  ],
+  "changed_Python_definitions": [
+    "_source_read",
+    "read_card_handoff"
+  ],
+  "added_Python_definitions": [
+    "_source_stage"
+  ],
+  "unchanged_incumbent_AST_definitions": {
+    "packages/spine/api/console_api.py": 68,
+    "packages/spine/statespec/model.py": 17,
+    "packages/spine/store/fold.py": 3
+  },
+  "product_targets": [
+    "db/migrations/0127_governed_emergency_handoff.sql",
+    "packages/spine/triage/handoff.py",
+    "packages/spine/api/console_api.py",
+    "packages/spine/statespec/model.py",
+    "packages/spine/store/fold.py",
+    "verifier/EXPORT_FORMAT.md"
+  ],
+  "in_memory_patch_reconstruction_exact": true,
+  "old_migrations_unchanged": 126,
+  "tests_untouched_methods": 71,
+  "PHONE_pattern_source": {
+    "path": "packages/spine/pii.py",
+    "bytes": 9131,
+    "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7",
+    "git": "538fbb461b0613d078259581279b45e07cf4a7e6"
+  },
+  "PHONE_unexempted_matches": {
+    "frozen_SQL": [
+      {
+        "offset": 23354,
+        "line": 390,
+        "length": 10
+      }
+    ],
+    "candidate_SQL": [],
+    "candidate_handoff": []
+  },
+  "same_numeric_bound_python_integer_comparison": true,
+  "SELECT_INTO_raw_pattern_match_counts": {
+    "frozen_raw": 0,
+    "candidate_raw": 0
+  },
+  "lexical_new_migration_counts": {
+    "tables": 8,
+    "functions": 50,
+    "triggers": 36
+  },
+  "live_catalogue_measured": false,
+  "syntax_compile_without_execution": true,
+  "SQL_parse_apply_or_tests": false
+}

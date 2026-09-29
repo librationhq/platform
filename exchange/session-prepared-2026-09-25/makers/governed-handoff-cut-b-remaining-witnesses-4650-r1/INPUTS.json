@@ -1,0 +1,1354 @@
+*Landed copy: 59 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "direct_receipts": [
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 132036,
+      "sha256": "86761eabb543b61a61cae8c95129511c602c3e53095c9e04ecc72eae4fdd76d3",
+      "git": "9bbb60f10958f592fdcb782f652534f9047ddc28",
+      "read_scope": "whole AST/prefix; targeted fixtures/history/fence/helpers read"
+    },
+    {
+      "path": "packages/spine/tests/test_proof_export.py",
+      "bytes": 10428,
+      "sha256": "64f7e2ea208a63be186e09e3d30ae3be1f45888ea5948ced22d2de4969d7f695",
+      "git": "9bbb60f10958f592fdcb782f652534f9047ddc28",
+      "read_scope": "existing local TSA/export fixture first220 lines"
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0",
+      "git": "9bbb60f10958f592fdcb782f652534f9047ddc28",
+      "read_scope": "whole source read"
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "git": "9bbb60f10958f592fdcb782f652534f9047ddc28",
+      "read_scope": "targeted actor/quarantine325-445"
+    },
+    {
+      "path": "packages/spine/store/anchor.py",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7",
+      "git": "9bbb60f10958f592fdcb782f652534f9047ddc28",
+      "read_scope": "targeted checkpoint/local_signer signatures"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-remaining-source-witnesses-4650.md",
+      "bytes": 4206,
+      "sha256": "0849d7795bce1c443becd848d30990065cbbc22b00bd412534b34c5280f36092",
+      "read_scope": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-remaining-witness-PLAN-4651.md",
+      "bytes": 23222,
+      "sha256": "a45538ebbe9de6e3dc5d0e7ae020139c893c4b9e98303cb56eda261cb7f666d5",
+      "read_scope": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/HANDOFF.md",
+      "bytes": 7903,
+      "sha256": "dcd9a929d7210be73c30b890efcc1b1f7ec960e9062e37cb2e1b6c71807533b7",
+      "read_scope": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INVARIANTS-AND-REMAINING.md",
+      "bytes": 9004,
+      "sha256": "61f7fb6f0b870a3ede4d5097f57ed378be564adcee725ac6eb0ac02ceff75d4c",
+      "read_scope": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-ATTEMPTS.md",
+      "bytes": 2484,
+      "sha256": "a9a0bf99603fe612f519cf8405dff26d3f07c7590a2bd2854de9df207af11b80",
+      "read_scope": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.py",
+      "bytes": 37977,
+      "sha256": "5b89c2c4018b597fbcfd408be6f0c9fcd21224b3d3be4565a48af5bb057ffb72",
+      "read_scope": "targeted source_read/episode/read_handoffs"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/02-authority.sql",
+      "bytes": 11824,
+      "sha256": "8f1e8d055aa3c3329d308f9141da73b801b9c493d19ed3c7eb8effc93ae2df1e",
+      "read_scope": "targeted current_epoch/predecessor"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/05-episodes.sql",
+      "bytes": 18396,
+      "sha256": "034d5e5722b8329e749cd2958745476c533328be20a84315f83c3e85d3f02213",
+      "read_scope": "targeted manualization/authority/owner transitions"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/07-outbox-permits.sql",
+      "bytes": 14384,
+      "sha256": "11bc0bea57a5fcac1c65fe9f3dc5fb19d89a1613a58b945104e9790edd9eb218",
+      "read_scope": "targeted invalid_reason/cancellation"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/08-mirrors.sql",
+      "bytes": 9017,
+      "sha256": "7853cf928f9cb52fc7b6a4e010478b1dd1c695ce680c4754e037ec0e4b6958a1",
+      "read_scope": "targeted contact_payload"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/09-proof-guards.sql",
+      "bytes": 21398,
+      "sha256": "974bbb028724bfa8af9f0de48905dbdcf0aa0e69bbee21ac03a8739e99c867c6",
+      "read_scope": "targeted contact/progress binding"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/EXPORT_FORMAT.candidate.md",
+      "bytes": 34446,
+      "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5",
+      "read_scope": "tail"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/MANIFEST-FINAL.json",
+      "bytes": 11300,
+      "sha256": "7fd6bc85a10111ffa4dff11fe38fcabaa089281922e41b13f4678d9e496d12f4",
+      "read_scope": "whole identity verification"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS-FINAL.json",
+      "bytes": 44558,
+      "sha256": "0e4f678ed4a333ae4659296df3f8496dce46ba3c2de71726d421e75d0aaf7684",
+      "read_scope": "whole identity verification"
+    }
+  ],
+  "frozen_artifact_identity_recheck": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/01-foundation.sql",
+      "bytes": 13551,
+      "sha256": "08922e212397aecb804748c3a18bac7a19845c2de111ff3174ec179ba1894bdc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/0127_governed_emergency_handoff.sql",
+      "bytes": 139993,
+      "sha256": "bbd5e1a39f760a6eef81221b11b57fc63eea3e777a2eb1a4930de91f5eace68e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/02-authority.sql",
+      "bytes": 11824,
+      "sha256": "8f1e8d055aa3c3329d308f9141da73b801b9c493d19ed3c7eb8effc93ae2df1e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/03-artifacts.sql",
+      "bytes": 14563,
+      "sha256": "ff45036cd5d627d9e3b4f32a0661fe8951a7cf3e4e99c9bb1d664900385cdf55"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/04-proof-capture.scanner-refused.sql.txt",
+      "bytes": 5034,
+      "sha256": "de76d2a4d9a57ccabf626327d35f0a672a17c8de07e7b7932a7f5b63d26e34b5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/04-proof-capture.sql",
+      "bytes": 5111,
+      "sha256": "2c79edde195a73ac4bb338584e324227f6553d9a383c9e188e41646fd5fa77ea"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/05-episodes.sql",
+      "bytes": 18396,
+      "sha256": "034d5e5722b8329e749cd2958745476c533328be20a84315f83c3e85d3f02213"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/06-attempts.sql",
+      "bytes": 15753,
+      "sha256": "61868e940747d80c0f5230ce337a8076891ec1cf3ce1debec89a84644b1fb938"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/07-outbox-permits.sql",
+      "bytes": 14384,
+      "sha256": "11bc0bea57a5fcac1c65fe9f3dc5fb19d89a1613a58b945104e9790edd9eb218"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/08-mirrors.sql",
+      "bytes": 9017,
+      "sha256": "7853cf928f9cb52fc7b6a4e010478b1dd1c695ce680c4754e037ec0e4b6958a1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/09-proof-guards.sql",
+      "bytes": 21398,
+      "sha256": "974bbb028724bfa8af9f0de48905dbdcf0aa0e69bbee21ac03a8739e99c867c6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/10-registration.sql",
+      "bytes": 11078,
+      "sha256": "d96a8dbeb069fd3cf67602c028227084961c265e90b62eb9f33d22e9e61add7d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/11-existing-source-checks.sql",
+      "bytes": 4908,
+      "sha256": "284fa0fa405eca0565dfd736425dcab479aa543ece36923f26de9361ee789380"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/COMMITTED-SELECTORS.json",
+      "bytes": 5901,
+      "sha256": "cf0d5554d96111ad857a18c8955818e1a18ffa72536cb2a15de71df6f80fe722"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/EXPORT_FORMAT.candidate.md",
+      "bytes": 34446,
+      "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/HANDOFF.md",
+      "bytes": 7903,
+      "sha256": "dcd9a929d7210be73c30b890efcc1b1f7ec960e9062e37cb2e1b6c71807533b7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS-FINAL.json",
+      "bytes": 44558,
+      "sha256": "0e4f678ed4a333ae4659296df3f8496dce46ba3c2de71726d421e75d0aaf7684"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS.json",
+      "bytes": 4771,
+      "sha256": "a7619c701a124be3cb60de8459da0b9776b7171bd6dc0dfa253148874ca1738f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INVARIANTS-AND-REMAINING.md",
+      "bytes": 9004,
+      "sha256": "61f7fb6f0b870a3ede4d5097f57ed378be564adcee725ac6eb0ac02ceff75d4c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-ATTEMPTS.md",
+      "bytes": 2484,
+      "sha256": "a9a0bf99603fe612f519cf8405dff26d3f07c7590a2bd2854de9df207af11b80"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-CENSUS.json",
+      "bytes": 2772,
+      "sha256": "a53a6d88a8364eef07d3c344784213ca44f05a0d255d14deec1c0b336f52f36f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-CHECKS.json",
+      "bytes": 1947,
+      "sha256": "0460b152b9d419d3d6ff77689f3391fedc1b48d2c757e8a49138161ab081ff19"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/WORK-STATUS.md",
+      "bytes": 272,
+      "sha256": "40765cdfcd490f79aeb07bbfa251811172bbbd7f9e1a3cf3c1b45c9bbb1452c2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.patch",
+      "bytes": 6751,
+      "sha256": "179f82a94d20c477e3f12cd750b0dd9b3687489966a6b8e17af3a72f4423499a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.py.txt",
+      "bytes": 6353,
+      "sha256": "648e409bc845fd29d3080485d2857359749f851869004ddcceae8a985cbac215"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.additions.txt",
+      "bytes": 5447,
+      "sha256": "794786521900dd861dcb1ab23ac97e356ba38cf3270f067445bd7d7a4c6fad31"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.candidate.py.txt",
+      "bytes": 196932,
+      "sha256": "86feb140915938baacd8196088c17cee4c197d540e54df76dd4a20108c160cd3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.patch",
+      "bytes": 5866,
+      "sha256": "8446c97d51402a2b5e6409bf0dfb32d67d1e3a415af16d50a3c90ee582df2da4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/export.patch",
+      "bytes": 1467,
+      "sha256": "366502def8afe94e07279a4bfbd2a54ad5cc35bf45fc97d6ed786163c250ecaa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/finalize_static.py",
+      "bytes": 9440,
+      "sha256": "f462690b2091cc81a74261ca8c1d3f90c24bbd7baffd6e9869be3d3d1d34a9cd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.candidate.py.txt",
+      "bytes": 32052,
+      "sha256": "3985c1f1ffc0c2d010e33e5cc1695832792f9fceb3685e985c251ceb3978d3f0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.patch",
+      "bytes": 632,
+      "sha256": "42ba2d3e44d76c7cda3fb77ba1d164b7f91a5042eed96a3f061662a3f6dfe524"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.patch",
+      "bytes": 38782,
+      "sha256": "af5452278eef13b3525d39d4f03388482df60209456ba67ad841efc8d36a9789"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.py",
+      "bytes": 37977,
+      "sha256": "5b89c2c4018b597fbcfd408be6f0c9fcd21224b3d3be4565a48af5bb057ffb72"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/migration.patch",
+      "bytes": 141948,
+      "sha256": "79b5115f60e36cd2bc97c10b0bbc347c615a54138d2e6da8530335df7fe2bba8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/product.patch",
+      "bytes": 189314,
+      "sha256": "53a1a296ed1a6977a08bfaae028a37ef7441c5993a36519e3688f39a9bbe6bb7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/scanner-correction.patch",
+      "bytes": 1217,
+      "sha256": "abb43b82fb950f0b8da913aeceb1c60e3298460f1356804bb0f377cd7e5e3960"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec-model.candidate.py.txt",
+      "bytes": 45673,
+      "sha256": "6ec03578e9dd84d98c3bafccbd5ee74e9e26a3ac2ac6c0620eabdbb3fed34815"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec.patch",
+      "bytes": 619,
+      "sha256": "5ecd5c7c551552e7ecab1480680597db4d4854a5e5a2def0e2e4b074ac50567c"
+    }
+  ],
+  "prior_input_identity_recheck": [
+    {
+      "path": "packages/spine/api/console_api.py",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 45503,
+      "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 125683,
+      "sha256": "a741c368b8b8c681e79309162ca12e2d6c401a9daa78303735e262535a65822e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/triage/release.py",
+      "bytes": 4585,
+      "sha256": "56bc74e3fd2b54e75371155ee5a4334a4290e15b867b49bcb3fcceaab1f6ddd3",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/paging.py",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/triage/handoff_fake.py",
+      "bytes": 16525,
+      "sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "bytes": 12954,
+      "sha256": "e0402aa41a6a6a35d458351bb0185e6415d2281c8fbc9235f3f9fba534e3c53d",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/apply_harness.py",
+      "bytes": 165603,
+      "sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "bytes": 118986,
+      "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "bytes": 28919,
+      "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/tests/sqltext.py",
+      "bytes": 6694,
+      "sha256": "762ca834177ca666f82afb045787c6c723b83d576d7b52c0bdf7000a3117ea11",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "bytes": 3540,
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "bytes": 11447,
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "bytes": 18024,
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0008_intake_read_paths.sql",
+      "bytes": 5493,
+      "sha256": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0009_anchor_resolution.sql",
+      "bytes": 2904,
+      "sha256": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0010_overflow_channel.sql",
+      "bytes": 5382,
+      "sha256": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0011_content_keys.sql",
+      "bytes": 5680,
+      "sha256": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0012_burst_deferral.sql",
+      "bytes": 3508,
+      "sha256": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0013_triage_floor.sql",
+      "bytes": 4070,
+      "sha256": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0014_triage_read_paths.sql",
+      "bytes": 3079,
+      "sha256": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0015_console_read_path.sql",
+      "bytes": 7495,
+      "sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0016_queue_is_cards.sql",
+      "bytes": 4333,
+      "sha256": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0017_console_definer_view.sql",
+      "bytes": 6633,
+      "sha256": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0018_one_triage_order.sql",
+      "bytes": 9744,
+      "sha256": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0019_queue_honesty.sql",
+      "bytes": 4251,
+      "sha256": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0020_overflow_is_visible.sql",
+      "bytes": 2840,
+      "sha256": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0021_shred_from_the_record.sql",
+      "bytes": 5810,
+      "sha256": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0022_no_phantom_cards.sql",
+      "bytes": 3923,
+      "sha256": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0023_backlog_says_deferred.sql",
+      "bytes": 2854,
+      "sha256": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0024_the_queue_filters_early.sql",
+      "bytes": 4507,
+      "sha256": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0025_raw_is_not_understood.sql",
+      "bytes": 4849,
+      "sha256": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0026_declined_is_not_understood.sql",
+      "bytes": 4939,
+      "sha256": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0027_the_comment_says_four_states.sql",
+      "bytes": 2345,
+      "sha256": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "bytes": 8344,
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "bytes": 9262,
+      "sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0030_the_shred_follows_the_ancestry.sql",
+      "bytes": 5550,
+      "sha256": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "bytes": 11411,
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0032_the_synthetic_campus_graph.sql",
+      "bytes": 10582,
+      "sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0033_the_quarantine_follows_the_edges.sql",
+      "bytes": 6387,
+      "sha256": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0034_the_type_gate_survives_replica_mode.sql",
+      "bytes": 2801,
+      "sha256": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0035_the_ri_hardening_becomes_a_law.sql",
+      "bytes": 5623,
+      "sha256": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0036_the_class_gate_the_law_actually_names.sql",
+      "bytes": 6970,
+      "sha256": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0037_the_third_companion_and_a_real_confidence.sql",
+      "bytes": 2646,
+      "sha256": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "bytes": 10483,
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "bytes": 3201,
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0040_the_work_order_store.sql",
+      "bytes": 5910,
+      "sha256": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0041_the_coherence_law_walked_back_in.sql",
+      "bytes": 3836,
+      "sha256": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0042_an_abandoned_draft_never_crossed.sql",
+      "bytes": 3282,
+      "sha256": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql",
+      "bytes": 3830,
+      "sha256": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+      "bytes": 6083,
+      "sha256": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0045_one_law_both_engines_read_the_same.sql",
+      "bytes": 6812,
+      "sha256": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0046_the_hardening_stops_naming_its_tables.sql",
+      "bytes": 6004,
+      "sha256": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "bytes": 6099,
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0048_the_assignment_and_the_restraint.sql",
+      "bytes": 10329,
+      "sha256": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql",
+      "bytes": 10069,
+      "sha256": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "bytes": 8782,
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0051_the_map_assembled_across_relations.sql",
+      "bytes": 9075,
+      "sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0052_the_expansion_law_reaches_its_reader.sql",
+      "bytes": 3471,
+      "sha256": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql",
+      "bytes": 1683,
+      "sha256": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0054_a_declaration_is_the_members_own.sql",
+      "bytes": 5546,
+      "sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+      "bytes": 5097,
+      "sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0056_one_live_declaration_per_thing.sql",
+      "bytes": 2020,
+      "sha256": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+      "bytes": 2690,
+      "sha256": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+      "bytes": 2454,
+      "sha256": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+      "bytes": 4195,
+      "sha256": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql",
+      "bytes": 3944,
+      "sha256": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0061_the_quotation_is_the_whole_row.sql",
+      "bytes": 3242,
+      "sha256": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0062_the_content_law_is_total.sql",
+      "bytes": 4347,
+      "sha256": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql",
+      "bytes": 5219,
+      "sha256": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0064_one_live_token_per_authorization.sql",
+      "bytes": 2247,
+      "sha256": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0065_the_token_inherits_postgres_rendering.sql",
+      "bytes": 4137,
+      "sha256": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0066_the_breaker_holds_state.sql",
+      "bytes": 2136,
+      "sha256": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "bytes": 2400,
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "bytes": 2490,
+      "sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+      "bytes": 4012,
+      "sha256": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "bytes": 6655,
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+      "bytes": 4297,
+      "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+      "bytes": 4537,
+      "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+      "bytes": 6084,
+      "sha256": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+      "bytes": 5321,
+      "sha256": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+      "bytes": 11953,
+      "sha256": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0076_the_rulings_become_rows.sql",
+      "bytes": 5860,
+      "sha256": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+      "bytes": 5131,
+      "sha256": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "bytes": 1644,
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0079_the_refusal_gets_its_word.sql",
+      "bytes": 1641,
+      "sha256": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+      "bytes": 5213,
+      "sha256": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+      "bytes": 7046,
+      "sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+      "bytes": 1508,
+      "sha256": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql",
+      "bytes": 31272,
+      "sha256": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0084_the_assignment_learns_its_words.sql",
+      "bytes": 1574,
+      "sha256": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0085_the_six_send_classes_are_named.sql",
+      "bytes": 3046,
+      "sha256": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "bytes": 4954,
+      "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "bytes": 6120,
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+      "bytes": 5863,
+      "sha256": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "bytes": 8931,
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+      "bytes": 3177,
+      "sha256": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "bytes": 12202,
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0093_the_tied_throws_learn_their_order.sql",
+      "bytes": 4712,
+      "sha256": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql",
+      "bytes": 7644,
+      "sha256": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql",
+      "bytes": 8590,
+      "sha256": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "bytes": 6958,
+      "sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0097_one_rail_item_per_notice.sql",
+      "bytes": 6981,
+      "sha256": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql",
+      "bytes": 5474,
+      "sha256": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "bytes": 6678,
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql",
+      "bytes": 8508,
+      "sha256": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+      "bytes": 8435,
+      "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0102_the_re_admission_gets_its_word.sql",
+      "bytes": 10454,
+      "sha256": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0103_the_words_a_person_reads_have_a_release.sql",
+      "bytes": 27895,
+      "sha256": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql",
+      "bytes": 5930,
+      "sha256": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+      "bytes": 11004,
+      "sha256": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "bytes": 14101,
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0107_a_stated_line_must_be_visible.sql",
+      "bytes": 15981,
+      "sha256": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+      "bytes": 4039,
+      "sha256": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql",
+      "bytes": 9682,
+      "sha256": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+      "bytes": 5676,
+      "sha256": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+      "bytes": 8126,
+      "sha256": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "bytes": 5089,
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0113_card_deadline_floors_the_queue.sql",
+      "bytes": 3881,
+      "sha256": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql",
+      "bytes": 1834,
+      "sha256": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0115_the_clock_over_waiting.sql",
+      "bytes": 8159,
+      "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0117_the_meter_tells_the_truth.sql",
+      "bytes": 3672,
+      "sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0118_the_window_hour.sql",
+      "bytes": 2037,
+      "sha256": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0119_the_campus_window.sql",
+      "bytes": 5514,
+      "sha256": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0121_the_high_need_arm.sql",
+      "bytes": 3160,
+      "sha256": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0122_the_assignment_grows_up.sql",
+      "bytes": 8269,
+      "sha256": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0123_the_second_ratification_names_the_first.sql",
+      "bytes": 8252,
+      "sha256": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0124_a_shreddable_home_for_ai_prose.sql",
+      "bytes": 12653,
+      "sha256": "05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0125_the_return_reads_a_notices_seals_by_its_id.sql",
+      "bytes": 2051,
+      "sha256": "06b4ebe2bd4a570b3934e2991a3658744b28afda61cd9f1aac1f1f62eab05ae2",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "db/migrations/0126_stored_terminal_holds.sql",
+      "bytes": 9605,
+      "sha256": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6",
+      "git": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-corrected-source-4650.md",
+      "bytes": 4060,
+      "sha256": "6a3740716e2dfa1ef4760a04693a128c51469043d81f8527ee7a1935c8a8a6df",
+      "git": null,
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+      "bytes": 58377,
+      "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+      "git": null,
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+      "bytes": 13870,
+      "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486",
+      "git": null,
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md",
+      "bytes": 28429,
+      "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8",
+      "git": null,
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+      "bytes": 42713,
+      "sha256": "2fdab1e0f5820dffd12890ca4804393ff91d0d30d24db33051577164afadfc6f",
+      "git": null,
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.md",
+      "bytes": 11545,
+      "sha256": "54ea040dfb1391d605112e3e49819b40e81e978e2878c3d49646f3df389e6cc5",
+      "git": null,
+      "scope": "identity-only remeasurement; prior report retains its original read scope"
+    }
+  ],
+  "identity_is_not_substantive_read": true
+}

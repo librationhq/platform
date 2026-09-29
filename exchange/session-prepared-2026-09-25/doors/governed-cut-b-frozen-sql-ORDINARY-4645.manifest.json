@@ -1,0 +1,37 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "4645",
+  "verdict": "CONDITIONAL source-only; SQ-1/SQ-2/SQ-3 require correction",
+  "base": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+  "scope": "No project import, SQL runtime, tests, resources or checkout changes. Original refusal/source packages preserved.",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-frozen-sql-ORDINARY-4645.md",
+      "bytes": 17693,
+      "sha256": "11cf1d9e4f7f9dd5da9b3f4d7c58fb443f924c33d09a9d46f8e7ae7255112f8a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-frozen-sql-ORDINARY-4645.audit.py",
+      "bytes": 5283,
+      "sha256": "174066afa913a918a0b350170ed6748704988634e348b03409a9e3534eb53bac"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-frozen-sql-ORDINARY-4645.audit.json",
+      "bytes": 81678,
+      "sha256": "adc5d272aa20354423076f4e8b6dabbcdb28c20a4ce3ed9976d99d0e7e246ce2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-frozen-sql-ORDINARY-4645.conservation.py",
+      "bytes": 2456,
+      "sha256": "2110f16b0ae16fb42aa133fb2848574fe9ce407eec47168123930c28a212c0af"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-frozen-sql-ORDINARY-4645.conservation.json",
+      "bytes": 1122,
+      "sha256": "c62391a62ab5e7647aa84e4a1dec75d4ef390229c918ed0c173cb11f5e3bf5a1"
+    }
+  ],
+  "inputs": "Exact 39 package +147 input identity receipts and additional load-bearing receipts are retained in the bound audit.json. Substantive read scopes are stated in the report; receipts alone do not imply whole substantive read.",
+  "no_resource_release": true
+}

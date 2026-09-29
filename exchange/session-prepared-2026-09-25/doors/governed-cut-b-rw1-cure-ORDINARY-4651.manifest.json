@@ -1,0 +1,80 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "Codex 4651 independent nonbuilder",
+  "verdict": "bounded source SAFE; RW-1 closed only",
+  "date": "2026-09-29",
+  "runtime_executed": false,
+  "owned_resources_acquired": false,
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/rw1-witness-cure.patch",
+      "bytes": 1739,
+      "sha256": "b3cd4f8ef1713ff68ac5ceef610f940fcff0284f8c0d265290820a1aeb3a122b",
+      "scope": "whole; identical to immutable Git diff"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/rw1-witness-cure-result.json",
+      "bytes": 732,
+      "sha256": "a5c6be8f141cbdce76cb3590fbd261bfe5aed6eb2687f399c7fee9c83d4ea47d",
+      "scope": "whole; bytes/tree independently corroborated; cleanliness only maker claim"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-remaining-witness-ORDINARY-4651.md",
+      "bytes": 15790,
+      "sha256": "a0f4fb0177328ba07a5fab749cda39f9cb81cd3d10dd3fe9949094fa4a957f6e",
+      "scope": "original conditional retained"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-remaining-witness-ORDINARY-4651.manifest.json",
+      "bytes": 12134,
+      "sha256": "436ca895ea52bf3ba22b2545bf4046468dde2a00d964dec6f17c687af041e32d",
+      "scope": "original identity retained"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.py",
+      "bytes": 37977,
+      "sha256": "5b89c2c4018b597fbcfd408be6f0c9fcd21224b3d3be4565a48af5bb057ffb72",
+      "scope": "full _source_read and read_card_handoff definitions re-read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/02-authority.sql",
+      "bytes": 11824,
+      "sha256": "8f1e8d055aa3c3329d308f9141da73b801b9c493d19ed3c7eb8effc93ae2df1e",
+      "scope": "eh_predecessor initialization/correlation lines66-95 re-read"
+    }
+  ],
+  "git_objects": [
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "538fbb461b0613d078259581279b45e07cf4a7e6:packages/spine/tests/test_governed_handoff.py",
+      "bytes": 178964,
+      "sha256": "1ab9925357a5fa00d80bccb5fd1a2c58ef07d849a21eab07e85446d4b065993c"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:packages/spine/tests/test_governed_handoff.py",
+      "bytes": 179826,
+      "sha256": "641fbc7f29862efb98213ab1454b3cfcbb49a1aec69dc513777f33ad450a999b"
+    }
+  ],
+  "independent_checks": {
+    "parent": "538fbb461b0613d078259581279b45e07cf4a7e6",
+    "commit": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "tree": "9ad8d1992cfa23c86363c9d636937a2562a4ae27",
+    "only_changed_path": "packages/spine/tests/test_governed_handoff.py",
+    "exact_saved_patch_equals_git_diff": true,
+    "method_count_before": 71,
+    "method_count_after": 71,
+    "unchanged_method_ASTs": 70,
+    "changed_methods": [
+      "test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals"
+    ]
+  },
+  "output": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-rw1-cure-ORDINARY-4651.md",
+    "bytes": 5029,
+    "sha256": "51737e32871e320a069b0ab510b7229f48f87687d6811d2fada975210b163a9e",
+    "scope": "whole report"
+  }
+}

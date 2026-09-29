@@ -1,0 +1,20 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-29T01:44:58.418425+00:00",
+  "head": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+  "tree": "9ad8d1992cfa23c86363c9d636937a2562a4ae27",
+  "file": {
+    "path": "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_governed_handoff.py",
+    "bytes": 179826,
+    "sha256": "641fbc7f29862efb98213ab1454b3cfcbb49a1aec69dc513777f33ad450a999b"
+  },
+  "patch": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/rw1-witness-cure.patch",
+    "bytes": 1739,
+    "sha256": "b3cd4f8ef1713ff68ac5ceef610f940fcff0284f8c0d265290820a1aeb3a122b"
+  },
+  "unchanged_method_ASTs": 70,
+  "tests_executed": 0,
+  "clean": true
+}

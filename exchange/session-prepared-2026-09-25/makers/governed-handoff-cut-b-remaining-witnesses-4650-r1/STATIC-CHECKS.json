@@ -1,0 +1,34 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "Own stdlib AST/compile and immutable Git byte checks only. No imports/tests/SQL/resource execution.",
+  "base_ref": "9bbb60f10958f592fdcb782f652534f9047ddc28",
+  "base_tree": "011d12b35b2b83cffc3cc42b5009e77e76990b47",
+  "base": {
+    "path": "packages/spine/tests/test_governed_handoff.py",
+    "bytes": 132036,
+    "sha256": "86761eabb543b61a61cae8c95129511c602c3e53095c9e04ecc72eae4fdd76d3",
+    "git": "9bbb60f10958f592fdcb782f652534f9047ddc28"
+  },
+  "append": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/remaining.append.py.txt",
+    "bytes": 46928,
+    "sha256": "ac2891bc62bbc688931f08530b3e7680d7fc427695c70024ccd24811a51521d7"
+  },
+  "candidate": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-remaining-witnesses-4650-r1/test_governed_handoff.candidate.py.txt",
+    "bytes": 178964,
+    "sha256": "1ab9925357a5fa00d80bccb5fd1a2c58ef07d849a21eab07e85446d4b065993c"
+  },
+  "base_plus_prior_proposed2_exact": true,
+  "all_60_prior_ASTs_and_full_prefix_exact": true,
+  "new_methods": 11,
+  "new_classes": 2,
+  "candidate_methods": 71,
+  "syntax_compile_without_execution": true,
+  "no_NUL_string_constants": true,
+  "direct_class_start_and_early_cleanup": true,
+  "frozen_artifacts_rechecked": 39,
+  "prior_input_identities_rechecked": 147,
+  "project_runtime_performed": false
+}

@@ -1,0 +1,15 @@
+{
+  "exact_stdout": "exchange/session-prepared-2026-09-25/rw1-witness-cure.patch:25: trailing whitespace.\n+ \nexchange/session-prepared-2026-09-25/rw1-witness-cure.patch:25: new blank line at EOF.\n",
+  "exceptions": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/rw1-witness-cure.patch",
+      "line": 25,
+      "kind": "trailing whitespace"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/rw1-witness-cure.patch",
+      "line": 25,
+      "kind": "new blank line at EOF"
+    }
+  ]
+}

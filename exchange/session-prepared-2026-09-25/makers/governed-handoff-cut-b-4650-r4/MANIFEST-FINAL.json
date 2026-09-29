@@ -1,0 +1,58 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "PR94 three source corrections; source-only, unrun",
+  "base": "538fbb461b0613d078259581279b45e07cf4a7e6",
+  "files": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/0127_governed_emergency_handoff.sql",
+      "bytes": 143699,
+      "sha256": "3a88ac65fde359fde702f6aea8211ea4c2d893ef4a25b412526bff9e2a1fb325"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/HANDOFF.md",
+      "bytes": 12697,
+      "sha256": "e3d81dced45d8b0c88a8050d22790fdb0f8efa62dffc31e674cae087faae568d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/INPUTS.json",
+      "bytes": 46476,
+      "sha256": "c162ceb83813323e421ab67aa8447b5540440e2f36928f558da9a89ea0c248c1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/STATIC-CHECKS-first.json",
+      "bytes": 1899,
+      "sha256": "e75eda4a72cb8dbdc1c4e85a98a191b9ddc320269a825eeb777e16e7e5480cd6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/STATIC-CHECKS.json",
+      "bytes": 1899,
+      "sha256": "e75eda4a72cb8dbdc1c4e85a98a191b9ddc320269a825eeb777e16e7e5480cd6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/build_source.py",
+      "bytes": 11387,
+      "sha256": "1c2c64376a1ed5e166e94660405d32549eec5c1f894d891d299c514a4e62c9aa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/check_static.py",
+      "bytes": 9956,
+      "sha256": "26ea2cac68a6cdc3b6996da817fde0aa75f26f0ccacf9c6e4cb8fe6f1963d399"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/handoff.py",
+      "bytes": 39579,
+      "sha256": "99a0d25cb008e8fcb9cc5d692cc8630dcaef12c14c58d22810449b32bc350783"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/product.patch",
+      "bytes": 194715,
+      "sha256": "f44ae6fdf42e761e0acc25482cfb4c3dba9ae2d030600acf5287f8bb8c00882a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/r3-to-r4.patch",
+      "bytes": 20155,
+      "sha256": "9399bfed14f882bb7b42859e704bb9524a9d89456a5b72c09aaef2765b547530"
+    }
+  ]
+}

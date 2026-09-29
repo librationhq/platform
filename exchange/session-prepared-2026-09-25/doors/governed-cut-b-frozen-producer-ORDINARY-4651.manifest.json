@@ -1,0 +1,389 @@
+*Landed copy: 55 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "Codex 4651; independent nonbuilder",
+  "date": "2026-09-29",
+  "disposition": "CONDITIONAL producer FP-1 P2; two new witnesses bounded source adequacy only",
+  "source_only": true,
+  "project_execution": false,
+  "owned_runtime_resources_acquired": false,
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-frozen-producer-review-4651.md",
+      "bytes": 3688,
+      "sha256": "3e7bf3ea45660397a858bcb293e39da99be0e006320f2c1238fb170cc080c624",
+      "review_scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/MANIFEST-FINAL.json",
+      "bytes": 11300,
+      "sha256": "7fd6bc85a10111ffa4dff11fe38fcabaa089281922e41b13f4678d9e496d12f4",
+      "review_scope": "whole manifest; all 39 member identities verified"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS-FINAL.json",
+      "bytes": 44558,
+      "sha256": "0e4f678ed4a333ae4659296df3f8496dce46ba3c2de71726d421e75d0aaf7684",
+      "review_scope": "receipt document identity/count only; not 147 underlying substantive reads"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+      "bytes": 58377,
+      "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+      "review_scope": "prior whole design context; occurrence clauses re-read this review"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/HANDOFF.md",
+      "bytes": 7903,
+      "sha256": "dcd9a929d7210be73c30b890efcc1b1f7ec960e9062e37cb2e1b6c71807533b7",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INVARIANTS-AND-REMAINING.md",
+      "bytes": 9004,
+      "sha256": "61f7fb6f0b870a3ede4d5097f57ed378be564adcee725ac6eb0ac02ceff75d4c",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-ATTEMPTS.md",
+      "bytes": 2484,
+      "sha256": "a9a0bf99603fe612f519cf8405dff26d3f07c7590a2bd2854de9df207af11b80",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.py",
+      "bytes": 37977,
+      "sha256": "5b89c2c4018b597fbcfd408be6f0c9fcd21224b3d3be4565a48af5bb057ffb72",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.patch",
+      "bytes": 5866,
+      "sha256": "8446c97d51402a2b5e6409bf0dfb32d67d1e3a415af16d50a3c90ee582df2da4",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec.patch",
+      "bytes": 619,
+      "sha256": "5ecd5c7c551552e7ecab1480680597db4d4854a5e5a2def0e2e4b074ac50567c",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.patch",
+      "bytes": 632,
+      "sha256": "42ba2d3e44d76c7cda3fb77ba1d164b7f91a5042eed96a3f061662a3f6dfe524",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/export.patch",
+      "bytes": 1467,
+      "sha256": "366502def8afe94e07279a4bfbd2a54ad5cc35bf45fc97d6ed786163c250ecaa",
+      "review_scope": "whole substantive read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.py.txt",
+      "bytes": 6353,
+      "sha256": "648e409bc845fd29d3080485d2857359749f851869004ddcceae8a985cbac215",
+      "review_scope": "whole substantive read"
+    }
+  ],
+  "package_identity_receipts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/01-foundation.sql",
+      "bytes": 13551,
+      "sha256": "08922e212397aecb804748c3a18bac7a19845c2de111ff3174ec179ba1894bdc",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/0127_governed_emergency_handoff.sql",
+      "bytes": 139993,
+      "sha256": "bbd5e1a39f760a6eef81221b11b57fc63eea3e777a2eb1a4930de91f5eace68e",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/02-authority.sql",
+      "bytes": 11824,
+      "sha256": "8f1e8d055aa3c3329d308f9141da73b801b9c493d19ed3c7eb8effc93ae2df1e",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/03-artifacts.sql",
+      "bytes": 14563,
+      "sha256": "ff45036cd5d627d9e3b4f32a0661fe8951a7cf3e4e99c9bb1d664900385cdf55",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/04-proof-capture.scanner-refused.sql.txt",
+      "bytes": 5034,
+      "sha256": "de76d2a4d9a57ccabf626327d35f0a672a17c8de07e7b7932a7f5b63d26e34b5",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/04-proof-capture.sql",
+      "bytes": 5111,
+      "sha256": "2c79edde195a73ac4bb338584e324227f6553d9a383c9e188e41646fd5fa77ea",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/05-episodes.sql",
+      "bytes": 18396,
+      "sha256": "034d5e5722b8329e749cd2958745476c533328be20a84315f83c3e85d3f02213",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/06-attempts.sql",
+      "bytes": 15753,
+      "sha256": "61868e940747d80c0f5230ce337a8076891ec1cf3ce1debec89a84644b1fb938",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/07-outbox-permits.sql",
+      "bytes": 14384,
+      "sha256": "11bc0bea57a5fcac1c65fe9f3dc5fb19d89a1613a58b945104e9790edd9eb218",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/08-mirrors.sql",
+      "bytes": 9017,
+      "sha256": "7853cf928f9cb52fc7b6a4e010478b1dd1c695ce680c4754e037ec0e4b6958a1",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/09-proof-guards.sql",
+      "bytes": 21398,
+      "sha256": "974bbb028724bfa8af9f0de48905dbdcf0aa0e69bbee21ac03a8739e99c867c6",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/10-registration.sql",
+      "bytes": 11078,
+      "sha256": "d96a8dbeb069fd3cf67602c028227084961c265e90b62eb9f33d22e9e61add7d",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/11-existing-source-checks.sql",
+      "bytes": 4908,
+      "sha256": "284fa0fa405eca0565dfd736425dcab479aa543ece36923f26de9361ee789380",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/COMMITTED-SELECTORS.json",
+      "bytes": 5901,
+      "sha256": "cf0d5554d96111ad857a18c8955818e1a18ffa72536cb2a15de71df6f80fe722",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/EXPORT_FORMAT.candidate.md",
+      "bytes": 34446,
+      "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/HANDOFF.md",
+      "bytes": 7903,
+      "sha256": "dcd9a929d7210be73c30b890efcc1b1f7ec960e9062e37cb2e1b6c71807533b7",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS-FINAL.json",
+      "bytes": 44558,
+      "sha256": "0e4f678ed4a333ae4659296df3f8496dce46ba3c2de71726d421e75d0aaf7684",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS.json",
+      "bytes": 4771,
+      "sha256": "a7619c701a124be3cb60de8459da0b9776b7171bd6dc0dfa253148874ca1738f",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INVARIANTS-AND-REMAINING.md",
+      "bytes": 9004,
+      "sha256": "61f7fb6f0b870a3ede4d5097f57ed378be564adcee725ac6eb0ac02ceff75d4c",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-ATTEMPTS.md",
+      "bytes": 2484,
+      "sha256": "a9a0bf99603fe612f519cf8405dff26d3f07c7590a2bd2854de9df207af11b80",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-CENSUS.json",
+      "bytes": 2772,
+      "sha256": "a53a6d88a8364eef07d3c344784213ca44f05a0d255d14deec1c0b336f52f36f",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-CHECKS.json",
+      "bytes": 1947,
+      "sha256": "0460b152b9d419d3d6ff77689f3391fedc1b48d2c757e8a49138161ab081ff19",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/WORK-STATUS.md",
+      "bytes": 272,
+      "sha256": "40765cdfcd490f79aeb07bbfa251811172bbbd7f9e1a3cf3c1b45c9bbb1452c2",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.patch",
+      "bytes": 6751,
+      "sha256": "179f82a94d20c477e3f12cd750b0dd9b3687489966a6b8e17af3a72f4423499a",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.py.txt",
+      "bytes": 6353,
+      "sha256": "648e409bc845fd29d3080485d2857359749f851869004ddcceae8a985cbac215",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.additions.txt",
+      "bytes": 5447,
+      "sha256": "794786521900dd861dcb1ab23ac97e356ba38cf3270f067445bd7d7a4c6fad31",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.candidate.py.txt",
+      "bytes": 196932,
+      "sha256": "86feb140915938baacd8196088c17cee4c197d540e54df76dd4a20108c160cd3",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.patch",
+      "bytes": 5866,
+      "sha256": "8446c97d51402a2b5e6409bf0dfb32d67d1e3a415af16d50a3c90ee582df2da4",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/export.patch",
+      "bytes": 1467,
+      "sha256": "366502def8afe94e07279a4bfbd2a54ad5cc35bf45fc97d6ed786163c250ecaa",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/finalize_static.py",
+      "bytes": 9440,
+      "sha256": "f462690b2091cc81a74261ca8c1d3f90c24bbd7baffd6e9869be3d3d1d34a9cd",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.candidate.py.txt",
+      "bytes": 32052,
+      "sha256": "3985c1f1ffc0c2d010e33e5cc1695832792f9fceb3685e985c251ceb3978d3f0",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.patch",
+      "bytes": 632,
+      "sha256": "42ba2d3e44d76c7cda3fb77ba1d164b7f91a5042eed96a3f061662a3f6dfe524",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.patch",
+      "bytes": 38782,
+      "sha256": "af5452278eef13b3525d39d4f03388482df60209456ba67ad841efc8d36a9789",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.py",
+      "bytes": 37977,
+      "sha256": "5b89c2c4018b597fbcfd408be6f0c9fcd21224b3d3be4565a48af5bb057ffb72",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/migration.patch",
+      "bytes": 141948,
+      "sha256": "79b5115f60e36cd2bc97c10b0bbc347c615a54138d2e6da8530335df7fe2bba8",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/product.patch",
+      "bytes": 189314,
+      "sha256": "53a1a296ed1a6977a08bfaae028a37ef7441c5993a36519e3688f39a9bbe6bb7",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/scanner-correction.patch",
+      "bytes": 1217,
+      "sha256": "abb43b82fb950f0b8da913aeceb1c60e3298460f1356804bb0f377cd7e5e3960",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec-model.candidate.py.txt",
+      "bytes": 45673,
+      "sha256": "6ec03578e9dd84d98c3bafccbd5ee74e9e26a3ac2ac6c0620eabdbb3fed34815",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec.patch",
+      "bytes": 619,
+      "sha256": "5ecd5c7c551552e7ecab1480680597db4d4854a5e5a2def0e2e4b074ac50567c",
+      "verification": "length and SHA256 reverified; substantive read scope separately stated"
+    }
+  ],
+  "package_receipt_caution": "Identity verification is not substantive read coverage. Whole SQL not reviewed here. INPUTS-FINAL 147 underlying entries not all independently reverified.",
+  "targeted_read_coverage": {
+    "01-foundation.sql": "lines 1-150",
+    "02-authority.sql": "lines 60-125, including complete predecessor function",
+    "03-artifacts.sql": "lines 1-205",
+    "05-episodes.sql": "page branch lines 62-78",
+    "06-attempts.sql": "accept-result branch lines 120-141",
+    "09-proof-guards.sql": "selected proof/actor reference search only",
+    "11-existing-source-checks.sql": "selected source/actor reference search only",
+    "fold.candidate.py.txt": "unchanged actor guard context lines 350-435",
+    "console_api.candidate.py.txt": "new additions and incumbent connection context; AST conservation of existing definitions",
+    "session.py": "immutable base cookie/operator resolution and WitnessedOperator boundary excerpts"
+  },
+  "git_inputs": [
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd:packages/spine/tests/test_governed_handoff.py",
+      "bytes": 125683,
+      "sha256": "a741c368b8b8c681e79309162ca12e2d6c401a9daa78303735e262535a65822e"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "9bbb60f10958f592fdcb782f652534f9047ddc28:packages/spine/tests/test_governed_handoff.py",
+      "bytes": 132036,
+      "sha256": "86761eabb543b61a61cae8c95129511c602c3e53095c9e04ecc72eae4fdd76d3"
+    }
+  ],
+  "independent_static_results": {
+    "all_39_package_receipts_match": true,
+    "exact_base_plus_append_equals_commit": true,
+    "base_test_method_count": 58,
+    "final_test_method_count": 60,
+    "all_58_original_method_ASTs_conserved": true,
+    "incumbent_definitions": [
+      {
+        "path": "packages/spine/api/console_api.py",
+        "incumbent_top_level_definitions": 68,
+        "all_existing_definition_ASTs_conserved": true
+      },
+      {
+        "path": "packages/spine/statespec/model.py",
+        "incumbent_top_level_definitions": 17,
+        "all_existing_definition_ASTs_conserved": true
+      },
+      {
+        "path": "packages/spine/store/fold.py",
+        "incumbent_top_level_definitions": 3,
+        "all_existing_definition_ASTs_conserved": true
+      }
+    ]
+  },
+  "read_preparation_error": {
+    "command_fragment": "sed -n '58, eighty p' /dev/null",
+    "exit_code": 1,
+    "diagnostic": "sed: 1: \"58, eighty p\\n\": expected context address",
+    "classification": "reviewer read-preparation error; no product execution"
+  },
+  "output": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-frozen-producer-ORDINARY-4651.md",
+    "bytes": 14164,
+    "sha256": "5b007fe1d54a800c0f4a3739248d98a8b666edc3fdbc4dfd7a92efece32057fa",
+    "review_scope": "whole review account"
+  }
+}
