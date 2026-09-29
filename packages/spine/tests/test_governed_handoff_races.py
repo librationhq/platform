@@ -1574,3 +1574,452 @@ class GovernedHandoffCutCConfirmation(unittest.TestCase):
             "SELECT overlay,(SELECT count(*) FROM spine.event_staging s WHERE s.tenant_id=c.tenant_id AND s.card_id=c.card_id "
             "AND s.literal='redirect.handoff_confirmed') FROM spine.cards c WHERE c.tenant_id=%s AND c.card_id=%s",
             (db_util.TENANT, card)).fetchone(), ('contact_attempted', 0))
+
+
+# ═════════════════════════════════════════════════════════════════════════
+# PR-125 — THE PERFORMER'S CURE WITNESSES (maker 4680, 2026-09-29): doors
+# 4679 B1/A4/A5 and 4678 B1/A3. Appended after every line above; every
+# earlier class, fixture and apparatus is byte-identical.
+#
+# Written before the cure and RED on the performer's tip (419912b4) at the
+# assertion each docstring names, except E-W6b, which is green there by
+# construction and carries a mandatory σ. The incumbent `worker.beat` only;
+# no skip; no clock override, backdating or trigger disablement; every wait
+# polls the DATABASE clock (or a named Timer) under a bound whose breach is
+# a failure that says so. Fictional campuses, contacts and 555-01xx only.
+# ═════════════════════════════════════════════════════════════════════════
+CUTC_NOT_FICTIONAL = 'HandoffRefused: This handoff unit serves the fictional enclosure only.'
+
+
+class CutCUnsentCommit(psycopg.Connection):
+    """Apparatus (R6): the COMMIT of the first transaction whose statements
+    satisfy `cutc_withhold(seen)` is NEVER sent; a no-sqlstate
+    `OperationalError` is raised in its place, so the connection stays open
+    and in a transaction (libpq INTRANS) — the state door 4678 A3 names.
+    Every other command is forwarded. Rides psycopg's private
+    `_exec_command` exactly as `CutCWatch` does (3.3.4)."""
+    cutc_before_statement = cutc_withhold = None
+    fired = False
+
+    def _exec_command(self, command, result_format=psycopg.pq.Format.TEXT):
+        raw = command if isinstance(command, bytes) else b''
+        if raw.startswith(b'BEGIN'):
+            self.cutc_seen = []
+        elif raw == b'COMMIT' and not self.fired and self.cutc_withhold(self.cutc_seen):
+            self.fired = True
+            raise psycopg.OperationalError('fictional COMMIT never sent; the connection stays open')
+        return (yield from super()._exec_command(command, result_format))
+
+
+class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+    """PR-125, the performer's cure: the fictional enclosure around pass 5
+    (E-W1, E-W1b, E-W2, E-W3), the organ's report beside its error (E-W4),
+    pass 5's per-row isolation under the contract's timeouts (E-W5), S2
+    restoration of the attempt the guard reads (E-W6, E-W6b), and the IDLE
+    check after an uncertain ACK (E-W7, E-W7b). Owner DSN; one fresh
+    fictional campus per method (the isolated store fixture)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        gh.handoff_isolated_store_fixture(self)
+
+    # ── apparatus ───────────────────────────────────────────────────────
+    def _discovered(self, card):
+        """B's typed store discovery (a fixture act, as C-W23c's): with no
+        head, the guard derives manual_required/artifact_missing, not_due."""
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            return str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
+                                         'VALUES(%s,%s) RETURNING episode_id', (db_util.TENANT, card)).fetchone()[0])
+
+    def _oncall(self):
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                          (db_util.TENANT, 'fictional-cure-oncall'))
+
+    def _flag_false(self):
+        return self.conn.execute('UPDATE spine.tenants SET synthetic=false WHERE tenant_id=%s',
+                                 (db_util.TENANT,)).rowcount
+
+    def _census(self):
+        """What pass 5 may write, for this campus: page rows, staged
+        page.sent facts, and each episode's phase, reason and page columns."""
+        q = lambda sql: self.conn.execute(sql, (db_util.TENANT,)).fetchall()
+        return {'pages': q("SELECT count(*) FROM spine.pages WHERE tenant_id=%s AND subject_kind='emergency_handoff'"),
+                'page_sent': q("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s AND literal='page.sent'"),
+                'episodes': q('SELECT phase,manual_reason,page_status,page_id FROM spine.emergency_handoffs '
+                              'WHERE tenant_id=%s ORDER BY episode_id')}
+
+    def _owed_unpaged(self, episode):
+        """The construction's precondition, read: an absorbing manual episode,
+        unpaged, whose first deadline is more than 10 s away — so no pass 1–4
+        nomination can name it in the next beat."""
+        row = self.conn.execute(
+            "SELECT phase,manual_reason,page_status,page_id,first_due_at>clock_timestamp()+interval '10 seconds' "
+            'FROM spine.emergency_handoffs WHERE tenant_id=%s AND episode_id=%s', (db_util.TENANT, episode)).fetchone()
+        if row[4] is not True:
+            self.fail('bound reached: the construction outlived the first deadline (origin + 50 s)')
+        self.assertEqual(row[:4], ('manual_required', 'artifact_missing', 'not_due', None))
+
+    def _flipping(self):
+        """A watching connection (CutCWatch/CutCCursor) whose hook sets this
+        campus non-synthetic ONCE, just before pass 5's nomination SELECT is
+        sent — the organ's entry check has then read the flag true, and the
+        connection holds no lock there (autocommit, between transactions)."""
+        flipped = []
+
+        def before(text):
+            if not flipped and 'spine.emergency_handoffs' in text and 'page_id IS NULL' in text:
+                flipped.append(self._flag_false())
+        conn = cutc_watch(db_util.DSN, db_util.TENANT, before_statement=before)
+        self.addCleanup(conn.close)
+        return conn, flipped
+
+    def _unsent(self, withhold):
+        conn = CutCUnsentCommit.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.cursor_factory = CutCCursor
+        conn.cutc_seen, conn.cutc_withhold = [], withhold
+        conn.execute("SELECT set_config('app.tenant_id',%s,false)", (db_util.TENANT,))
+        return conn
+
+    def _world(self, conn, fake, claimant):
+        """One beat on `conn`; returns the beat's value or the exception that
+        left it, so a RED line can show what the beat did instead."""
+        from packages.spine.worker import beat
+        pid = conn.info.backend_pid
+        try:
+            left = beat(conn, tenant_id=db_util.TENANT, adapter=fake, claimant=claimant)
+        except psycopg.OperationalError as exc:
+            left = exc
+        return left, pid
+
+    def _session_gone(self, pid):
+        """The server has ended the closed connection's session, so its open
+        transaction is rolled back and its locks are gone."""
+        gh.cutc_until(self, 'SELECT NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=%s)', (pid,), 15,
+                      'the closed session ' + str(pid) + ' ended')
+
+    # ── the enclosure (door 4679 B1, A5) ────────────────────────────────
+    def test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write(self):
+        """E-W1 — door 4679 B1 (its B4.c), R1.
+
+        Failure mode: pass 5 runs outside the fictional enclosure, so on a
+        campus whose `synthetic` flag is false it writes an emergency page and
+        its `page.sent` fact, silently. Construction: a card with no head, B's
+        typed discovery (manual_required/artifact_missing, unpaged, owed), an
+        on-call row, then the flag set false; one beat with no seam. Passes
+        1–4 nominate nothing in that beat: the card has its episode (pass 1);
+        `artifact_missing` is absorbing, in neither `_BINDABLE` nor `_INVALID`
+        (2a); the first deadline is > 10 s away and the basis is not
+        discovery_only (2b); no attempt exists and the reason is not a seam
+        reason (3); the phase is not queued/awaiting_human (4) — so on the tip
+        nothing reaches `_start`'s check before pass 5 writes.
+        Surface: the beat's `errors`/organ value; `spine.pages`, staged
+        `page.sent`, the episode's page columns.
+        σ (R1's hunk): drop `sweep`'s entry check → the refusal arrives from
+        pass 5's prelude after entry, with the organ value beside it → RED at
+        "no organ value".
+        First RED on 419912b4: the error (None — a page was written)."""
+        _, card = gh.cutc_card(self)
+        episode = self._discovered(card)
+        self._oncall()
+        self._owed_unpaged(episode)
+        self.assertEqual(self._flag_false(), 1)
+        before = self._census()
+        out = gh.cutc_beat(self, None, 'fictional-cure-w1')
+        self.assertEqual(out['errors'].get('emergency_handoff'), CUTC_NOT_FICTIONAL, out.get('emergency_handoff'))
+        self.assertEqual(self._census(), before)
+        self.assertNotIn('emergency_handoff', out, 'an entry refusal moved nothing and stays a plain error (R4)')
+
+    def test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes(self):
+        """E-W1b — R2: every write of pass 5 begins with PRE(t).
+
+        Failure mode: the entry check passed, then the campus was flagged
+        non-synthetic before pass 5's first transaction; pass 5 pages anyway.
+        Construction: an on-call row and a card with no head; one beat on a
+        watching connection whose hook flips the flag just before pass 5's
+        nomination SELECT (no lock held there). In that beat pass 1 discovers
+        the card (committed while the flag was true) and pass 5 owes it a
+        page (manual_required/artifact_missing).
+        Surface: `spine.pages`, staged `page.sent`, the episode's page
+        columns; the beat's error, and the organ value beside it (R4).
+        σ (R2's hunk): `_page_owed` without its PRE(t) prelude → a page is
+        written → RED at the first assertion.
+        First RED on 419912b4: "pages = 0" (a page was written)."""
+        self._oncall()
+        _, card = gh.cutc_card(self)
+        conn, flipped = self._flipping()
+        from packages.spine.worker import beat
+        out = beat(conn, tenant_id=db_util.TENANT, adapter=None, claimant='fictional-cure-w1b')
+        census = self._census()
+        self.assertEqual((census['pages'], census['page_sent']), ([(0,)], [(0,)]), out.get('emergency_handoff'))
+        self.assertEqual(census['episodes'], [('manual_required', 'artifact_missing', 'not_due', None)])
+        self.assertEqual(flipped, [1], 'the hook never fired: the flag was not flipped mid-beat')
+        self.assertEqual(out['errors'].get('emergency_handoff'), CUTC_NOT_FICTIONAL)
+        self.assertEqual(gh.cutc_organ(out).get('discovered'), 1, 'what committed before the refusal is reported beside it')
+
+    def test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly(self):
+        """E-W2 — door 4679 A5, R1.
+
+        Failure mode: an idle campus that is not synthetic gets an ordinary
+        zero report, as if the enclosure served it. Construction: a campus
+        row created with `synthetic = false` and nothing else; one beat.
+        Surface: the beat's `errors` and organ value; the campus's episodes
+        and pages (none may be written).
+        σ (R1's hunk): drop `sweep`'s entry check → a zero report, no error.
+        First RED on 419912b4: the error (None — a normal zero report)."""
+        campus = str(uuid4())
+        label = uuid4().hex.translate(str.maketrans('0123456789', 'ghijklmnop'))
+        self.conn.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+                          "VALUES(%s,%s,'Fictional Campus Created Non-Synthetic',false)", (campus, 'cure-' + label))
+        with gh.cutc_on(self, campus):
+            out = gh.cutc_beat(self, None, 'fictional-cure-w2')
+            self.assertEqual(out['errors'].get('emergency_handoff'), CUTC_NOT_FICTIONAL, out.get('emergency_handoff'))
+            self.assertNotIn('emergency_handoff', out)
+            self.assertEqual(self._census(), {'pages': [(0,)], 'page_sent': [(0,)], 'episodes': []})
+
+    def test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure(self):
+        """E-W3 — R2's other write (`unconfigured_contact`).
+
+        Failure mode: with no on-call row, pass 5 marks an owed episode
+        `unconfigured_contact` on a campus that is no longer synthetic.
+        Construction: as E-W1b with NO on-call row — pass 1 discovers the card
+        while the flag is true, the hook flips it before pass 5's nomination.
+        Surface: the episode's `page_status`; the beat's error.
+        σ (R2's hunk): `_page_owed` without its PRE(t) prelude → the mark is
+        written → RED at the first assertion.
+        First RED on 419912b4: "page_status = not_due" (unconfigured_contact
+        was written)."""
+        _, card = gh.cutc_card(self)
+        conn, flipped = self._flipping()
+        from packages.spine.worker import beat
+        out = beat(conn, tenant_id=db_util.TENANT, adapter=None, claimant='fictional-cure-w3')
+        self.assertEqual(self._census()['episodes'], [('manual_required', 'artifact_missing', 'not_due', None)],
+                         out.get('emergency_handoff'))
+        self.assertEqual(flipped, [1], 'the hook never fired: the flag was not flipped mid-beat')
+        self.assertEqual(out['errors'].get('emergency_handoff'), CUTC_NOT_FICTIONAL)
+
+    # ── the report beside the error (door 4679 A4 / B-12; door 4678 A1) ──
+    def test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error(self):
+        """E-W4 — R4: the worker's `_Partial` convention.
+
+        Failure mode: pass 5 cannot run (`_ack_minutes` raises LookupError,
+        the seeded `oncall_page_ack` row missing) after passes 1–4 committed
+        an accept, and the organ's value — the only report of that accept —
+        is dropped. Construction: the row removed for this method only
+        (restored by cleanup; this class owns its database), a ready episode,
+        one beat with the fake.
+        Surface: `out['emergency_handoff']` and `errors['emergency_handoff']`;
+        the fake's store.
+        σ (R4's hunk): the organ statement calls `sweep` directly again →
+        RED at the first assertion.
+        First RED on 419912b4: "'emergency_handoff' in out" (the key is absent)."""
+        gh.cutc_ratify(self)
+        gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        saved = [r[0] for r in self.conn.execute(
+            "SELECT to_jsonb(p) FROM spine.send_policy p WHERE policy_key='oncall_page_ack'").fetchall()]
+        self.assertTrue(saved)
+        self.conn.execute("DELETE FROM spine.send_policy WHERE policy_key='oncall_page_ack'")
+        for row in saved:
+            self.addCleanup(self.conn.execute, 'INSERT INTO spine.send_policy SELECT * FROM '
+                            'jsonb_populate_record(NULL::spine.send_policy,%s)', (json.dumps(row),))
+        out = gh.cutc_beat(self, fake, 'fictional-cure-w4')
+        self.assertIn('emergency_handoff', out, out['errors'])
+        self.assertEqual(out['emergency_handoff'].get('accepted'), 1, out['emergency_handoff'])
+        self.assertEqual(out['errors'].get('emergency_handoff'),
+                         "LookupError: send_policy carries no 'oncall_page_ack' row — the page clock "
+                         'is unconfigured and this sweep refuses to guess')
+        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'accepted': 1})
+
+    # ── pass 5, isolated per row under the contract's timeouts ──────────
+    def test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent(self):
+        """E-W5 — R3 and R2's timeouts (door 4679 A4).
+
+        Failure mode: pass 5 takes no `lock_timeout` and no per-row
+        isolation, so one episode's held row lock stalls the worker for as
+        long as it is held, and no later row is paged meanwhile.
+        Construction: two cards with no head, B's typed discovery for each
+        (owed, unpaged; no pass 1–4 nomination names either — see E-W1), an
+        on-call row; a second connection holds `FOR UPDATE` on the first
+        episode, released by a named `threading.Timer` at 15 s (and by
+        cleanup). The Timer is the bound: a beat that blocks returns once it
+        fires, so the method is finite either way.
+        Surface: whether the release happened before the beat returned; the
+        organ's `contention`, `pages`, `failures`; `spine.pages`.
+        σ (R3's hunk): pass 5's owed loop without `_isolated` → contention
+        escapes and the second episode is not paged → RED at "contention 1";
+        σ' (R2's hunk): `_page_owed` without PRE(t) → no lock_timeout → the
+        beat waits → RED at the first assertion.
+        First RED on 419912b4: "released is not set" (the beat waited)."""
+        _, first_card = gh.cutc_card(self)
+        _, second_card = gh.cutc_card(self)
+        first, second = self._discovered(first_card), self._discovered(second_card)
+        self._oncall()
+        for episode in (first, second):
+            self._owed_unpaged(episode)
+        holder = psycopg.connect(db_util.DSN)  # not autocommit: the row lock lasts until close
+        self.addCleanup(holder.close)
+        holder.execute('SELECT 1 FROM spine.emergency_handoffs WHERE tenant_id=%s AND episode_id=%s FOR UPDATE',
+                       (db_util.TENANT, first))
+        released = threading.Event()
+
+        def release():
+            released.set()
+            holder.close()
+        timer = threading.Timer(15, release)
+        timer.start()
+        self.addCleanup(timer.cancel)
+        out = gh.cutc_beat(self, None, 'fictional-cure-w5')
+        self.assertFalse(released.is_set(), ('the beat waited for the held row lock', gh.cutc_organ(out)))
+        organ = gh.cutc_organ(out)
+        self.assertEqual((organ.get('contention'), organ.get('pages'), organ.get('failures')),
+                         (1, {'sent': 1, 'unconfigured': 0, 'stale': 0}, []), out)
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [second])
+
+    # ── S2 restoration reads the attempt the guard reads (door 4678 B1) ──
+    def test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual(self):
+        """E-W6 — door 4678 B1 (its drive D3), R5.
+
+        Failure mode: after a refused contact 0, an advance and a no-seam
+        manualization at index 1 with no attempt there, the seam's return
+        restores the episode to `awaiting_human` from the LATEST attempt
+        (index 0) — a parked ladder: never contacted, never exhausted, no
+        further page. Construction: a two-contact authority whose first
+        contact the fake refuses, an on-call row; beat (seam) → refused at 0;
+        after entry_at + 60 s (real time), a beat with no seam → advanced and
+        manual `adapter_missing` at 1; then three beats with the seam.
+        Surface: the episode's phase/reason/index, each organ's `restored`,
+        the progress operations, the fake's calls, `spine.pages`.
+        σ (R5's hunk): `_CURRENT` → true (the latest attempt, whatever its
+        index) → RED at the first assertion.
+        First RED on 419912b4: the episode after the first seam beat
+        ("manual_required/adapter_missing at 1"; it reads awaiting_human)."""
+        gh.cutc_ratify(self, contacts=(gh.CUTC_DESK, gh.CUTC_SECOND))
+        _, card = gh.cutc_card(self)
+        self._oncall()
+        path, fake = gh.cutc_fake(self, refused=(gh.CUTC_DESK['contact_ref'],))
+        first = gh.cutc_beat(self, fake, 'fictional-cure-w6')
+        attempts = gh.cutc_attempts(self, card)
+        self.assertEqual([(a['contact_index'], a['status'], a['outcome']) for a in attempts],
+                         [(0, 'observed', 'refused')], first)
+        gh.cutc_after_entry(self, attempts[0]['attempt_id'])
+        seamless = gh.cutc_beat(self, None, 'fictional-cure-w6')
+        episode = gh.cutc_episode(self, card)
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['contact_index'],
+                          len(gh.cutc_attempts(self, card))), ('manual_required', 'adapter_missing', 1, 1), seamless)
+        restored = []
+        for _ in range(3):
+            out = gh.cutc_beat(self, fake, 'fictional-cure-w6')
+            episode = gh.cutc_episode(self, card)
+            self.assertEqual((episode['phase'], episode['manual_reason'], episode['contact_index']),
+                             ('manual_required', 'adapter_missing', 1), out)
+            restored.append(gh.cutc_organ(out).get('restored'))
+        self.assertEqual(restored, [0, 0, 0])
+        self.assertNotIn('seam_restored', gh.cutc_operations(self, card))
+        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'refused': 1})
+        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
+
+    def test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches(self):
+        """E-W6b — R5 keeps what worked (door 4678's drive D8).
+
+        Failure mode: R5's restriction also stops the restoration that
+        behaved — an episode manualized `adapter_missing` before any attempt
+        is never restored when the seam returns. Construction: a ready
+        episode; a no-seam beat (U0 at index 0, no attempt); a beat with the
+        seam → `seam_restored`, then dispatch in the same beat.
+        Surface: the episode after U0; each organ's `restored`; the progress
+        operations; the fake's calls.
+        GREEN on 419912b4 BY CONSTRUCTION (the tip's restoration already does
+        this); its σ is mandatory: `_CURRENT` → false (the restoration arm
+        restores nothing) → RED at "restored 1"."""
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        seamless = gh.cutc_beat(self, None, 'fictional-cure-w6b')
+        episode = gh.cutc_episode(self, card)
+        self.assertEqual((episode['phase'], episode['manual_reason'], episode['contact_index'],
+                          gh.cutc_attempts(self, card)), ('manual_required', 'adapter_missing', 0, []), seamless)
+        back = gh.cutc_beat(self, fake, 'fictional-cure-w6b')
+        self.assertEqual(gh.cutc_organ(back).get('restored'), 1, back)
+        self.assertIn('seam_restored', gh.cutc_operations(self, card))
+        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'accepted': 1})
+
+    # ── no transaction on a connection that is not IDLE (door 4678 A3) ──
+    def test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path(self):
+        """E-W7 — R6, Decision A5's branch.
+
+        Failure mode: the fence's COMMIT fails with no sqlstate while the
+        connection stays open and in a transaction; the A5 branch's "new
+        top-level transaction" is then a SAVEPOINT inside the uncommitted
+        fence — it reads its own uncommitted outcome, concludes the fence
+        committed, and the beat carries on inside a transaction that never
+        commits. Construction: `CutCUnsentCommit` withholds the COMMIT of
+        the transaction that ran `eh_validate_entry` (the fake's accept has
+        run). Expected: `OperationalError` out of `beat`, the connection
+        closed, no `uncertainty_cause` written (the server rolled the fence
+        back; B's claim stands); after the session ends and the lease, one
+        beat on the fixture's own connection reconciles by lookup — exactly
+        one accept call in all.
+        Surface: what left the beat; the connection; the attempt and outbox;
+        the fake's instance calls and store.
+        σ (R6's `_enter` hunk): drop the IDLE check there → RED at the first
+        assertion.
+        First RED on 419912b4: "OperationalError left the beat" (it returned)."""
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        counts = gh.cutc_counting(fake)
+        conn = self._unsent(lambda seen: any('eh_validate_entry' in s for s in seen))
+        left, pid = self._world(conn, fake, 'fictional-cure-w7')
+        self.assertIsInstance(left, psycopg.OperationalError, (
+            conn.fired, conn.closed, None if conn.closed else conn.info.transaction_status.name,
+            gh.cutc_organ(left) if isinstance(left, dict) else left))
+        self.assertEqual((conn.fired, conn.closed), (True, True))
+        self._session_gone(pid)
+        self.assertEqual([(a['status'], a['uncertainty_cause'], a['outbox']['state']) for a in gh.cutc_attempts(self, card)],
+                         [('prepared', None, 'claimed')])
+        self.assertEqual(dict(counts), {'lookup': 1, 'accept': 1})
+        gh.cutc_leases_expired(self)
+        again = gh.cutc_beat(self, fake, 'fictional-cure-w7')
+        self.assertEqual([(a['status'], a['outcome'], a['result_provenance'], a['outbox']['state'])
+                          for a in gh.cutc_attempts(self, card)], [('observed', 'accepted', 'lookup_result', 'observed')], again)
+        self.assertEqual((counts['accept'], gh.cutc_store(path, db_util.TENANT)[1]), (1, {'accepted': 1}))
+
+    def test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path(self):
+        """E-W7b — R6, TC U8's branch.
+
+        Failure mode: B's COMMIT fails with no sqlstate while the connection
+        stays open and in a transaction; the U8 branch returns and the beat's
+        every later "top-level" transaction is a SAVEPOINT inside B's
+        uncommitted one. Construction: `CutCUnsentCommit` withholds the
+        COMMIT of the transaction that inserted the permit. Expected:
+        `OperationalError` out of `beat`, the connection closed, no call and
+        no committed attempt (the server rolled B back); after the session
+        ends, one beat on the fixture's own connection prepares and enters
+        once — exactly one accept call in all.
+        Surface: what left the beat; the connection; the attempts; the
+        fake's instance calls and store.
+        σ (R6's `_intent` hunk): drop the IDLE check there → RED at the first
+        assertion.
+        First RED on 419912b4: "OperationalError left the beat" (it returned)."""
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        counts = gh.cutc_counting(fake)
+        conn = self._unsent(lambda seen: any(_CUTC_INTENT.search(s) for s in seen))
+        left, pid = self._world(conn, fake, 'fictional-cure-w7b')
+        self.assertIsInstance(left, psycopg.OperationalError, (
+            conn.fired, conn.closed, None if conn.closed else conn.info.transaction_status.name,
+            gh.cutc_organ(left) if isinstance(left, dict) else left))
+        self.assertEqual((conn.fired, conn.closed), (True, True))
+        self._session_gone(pid)
+        self.assertEqual((gh.cutc_attempts(self, card), dict(counts)), ([], {'lookup': 0, 'accept': 0}))
+        again = gh.cutc_beat(self, fake, 'fictional-cure-w7b')
+        self.assertEqual([(a['status'], a['outcome']) for a in gh.cutc_attempts(self, card)],
+                         [('observed', 'accepted')], again)
+        self.assertEqual((counts['accept'], gh.cutc_store(path, db_util.TENANT)[1]), (1, {'accepted': 1}))
