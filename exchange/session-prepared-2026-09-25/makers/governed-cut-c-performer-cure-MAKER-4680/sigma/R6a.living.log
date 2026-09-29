@@ -1,0 +1,98 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (packages.spine.tests.test_living_loop.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit ... /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (packages.spine.tests.test_living_loop.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS) ... ok
+test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (packages.spine.tests.test_living_loop.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.** ... ok
+test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (packages.spine.tests.test_living_loop.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare ... ok
+test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the ... ok
+test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire ... ok
+test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name ... ok
+test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (packages.spine.tests.test_living_loop.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made ... ok
+test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (packages.spine.tests.test_living_loop.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the ... ok
+test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT (packages.spine.tests.test_living_loop.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT)
+**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT (packages.spine.tests.test_living_loop.LivingLoop.test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT)
+**D-7 (`evidence/maps/skeleton-critical-path-2026-09-24.md`): a ... ok
+test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet)
+The measured truth this arc found, KEPT CURRENT as the rows ... ok
+test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key)
+**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition ... ok
+test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED (packages.spine.tests.test_living_loop.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED)
+`python3 -m packages.spine.worker --once` — the real entry point, ... understanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "ratified": {"routed": 0, "drafted": 0, "unclaimed": 0, "failures": []}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "high_need_pages": 0, "unconfigured": "oncall_contact"}}
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}}
+ok
+test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (packages.spine.tests.test_living_loop.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/09470937-3b3d-4d7a-b48e-ae027f8ab9e9/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/b2186da3-dd50-4aa4-aac2-6754b7d9cdc3/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/b2186da3-dd50-4aa4-aac2-6754b7d9cdc3/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/b2186da3-dd50-4aa4-aac2-6754b7d9cdc3/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/b2186da3-dd50-4aa4-aac2-6754b7d9cdc3/confessions "HTTP/1.1 200 OK"
+ok
+test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED (packages.spine.tests.test_living_loop.LivingLoop.test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED)
+**U11i (door 4471 A4; cured under door 4525 B1/B2): a reopened ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/ceb2f29a-1eea-4b19-893f-91dc24f6e2b5/approve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/ceb2f29a-1eea-4b19-893f-91dc24f6e2b5/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/assign "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/assignments/12eabca9-a90d-4686-b13d-3bca04bd5ccc/acknowledge "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/stale "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/stale/7583c33c-d28b-449e-88e8-47fe13e58c77/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/attest-verification "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/reopen "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/confessions "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/escalations "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/bdf517f1-d719-49e1-bc84-b6eeea82adf5/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/escalations/ca967a30-c8de-4fe9-9a1e-f78e58f5678f/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/confessions "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/640c03e8-57c3-4bb9-9afb-5d056668b77a/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2aa74abb-b8e9-4740-b034-8d4b09d370e2/export "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (packages.spine.tests.test_living_loop.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.** ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY
+/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback (packages.spine.tests.test_living_loop.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback)
+The obligation `test_pipeline.py::walk_known` puts on every ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 31.852s
+
+OK

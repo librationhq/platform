@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..ea581129 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -876,7 +876,7 @@ _RECONCILE = (
+ #: yet at its new index stays manual_required, visible and paged.
+ # ponytail: fail-closed; lifted with E-19's reviewed 0127 amendment, which
+ # admits queued/no_intent for that case.
+-_CURRENT = "(a.attempt_id IS NULL OR a.contact_index=h.contact_index)"
++_CURRENT = "false"
+ #: Pass 3, arm 3: seam restorations (S2), store-matched when an attempt exists.
+ _RESTORABLE = (
+     "SELECT h.episode_id FROM spine.emergency_handoffs h LEFT JOIN LATERAL ("

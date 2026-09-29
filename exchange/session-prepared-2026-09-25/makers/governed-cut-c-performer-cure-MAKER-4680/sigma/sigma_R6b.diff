@@ -1,0 +1,12 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..b93dc33e 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1215,7 +1215,6 @@ def _intent(conn, t, ep, fake, claimant, out):
+         # lease, and a slot that never committed is re-prepared as the same id.
+         log.warning("emergency_handoff: intent ACK uncertain; attempt %s generation %s — no call made",
+                     intent[0], intent[1])
+-        _unless_idle(conn)
+         if conn.closed:
+             raise psycopg.OperationalError(f"intent ACK uncertain for attempt {intent[0]}") from exc
+         return None

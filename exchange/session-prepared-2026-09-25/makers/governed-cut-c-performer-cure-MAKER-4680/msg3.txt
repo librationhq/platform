@@ -1,0 +1,15 @@
+chore: ARCHITECTURE_MAP.md regenerated for the cured emergency_handoff organ
+
+`python3 -B tools/archmap.py > ARCHITECTURE_MAP.md`, then `--check` →
+"byte-equal to regeneration" (exit 0). Three lines move, all the
+regeneration's: 476 → 475 public symbols (`paging.page_emergency_handoffs`
+removed with PR-125 R2), that symbol's line, and organ row 1's "Runs" cell
+`sweep` → `_handoff` (the worker's R4 wrapper). Maker 4680, Claude Opus 5.5.
+
+Work manifest:
+2	3	ARCHITECTURE_MAP.md
+
+Landing-Basis: founder 2026-09-29 · PR125 Cut C performer cure under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

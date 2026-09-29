@@ -1,0 +1,50 @@
+applied R1 packages/spine/triage/handoff.py
+R1 hunks=1
+R1 witness rc=1 wall=18s | Ran 2 tests in 17.501s | FAILED (failures=2)
+R1 journey1 rc=0 wall=22s | Ran 1 test in 21.067s | OK
+R1 living rc=0 wall=35s | Ran 20 tests in 34.644s | OK
+R1 restored diff_rc=0
+applied R2 packages/spine/triage/handoff.py
+R2 hunks=1
+R2 witness rc=1 wall=33s | Ran 3 tests in 31.946s | FAILED (failures=3)
+R2 journey1 rc=0 wall=20s | Ran 1 test in 19.518s | OK
+R2 living rc=0 wall=35s | Ran 20 tests in 33.731s | OK
+R2 restored diff_rc=0
+applied R3 packages/spine/triage/handoff.py
+R3 hunks=1
+R3 witness rc=1 wall=17s | Ran 1 test in 16.960s | FAILED (failures=1)
+R3 journey1 rc=0 wall=21s | Ran 1 test in 20.178s | OK
+R3 living rc=0 wall=35s | Ran 20 tests in 33.985s | OK
+R3 restored diff_rc=0
+applied R4 packages/spine/worker.py
+R4 hunks=1
+R4 witness rc=1 wall=17s | Ran 2 tests in 17.192s | FAILED (failures=2)
+R4 journey1 rc=0 wall=20s | Ran 1 test in 19.406s | OK
+R4 living rc=0 wall=35s | Ran 20 tests in 33.509s | OK
+R4 restored diff_rc=0
+applied R5 packages/spine/triage/handoff.py
+R5 hunks=1
+R5 witness rc=1 wall=76s | Ran 1 test in 76.289s | FAILED (failures=1)
+R5 journey1 rc=0 wall=20s | Ran 1 test in 18.980s | OK
+R5 living rc=0 wall=32s | Ran 20 tests in 31.559s | OK
+R5 restored diff_rc=0
+applied R5x packages/spine/triage/handoff.py
+R5x hunks=1
+R5x witness rc=1 wall=16s | Ran 1 test in 15.750s | FAILED (failures=1)
+R5x journey1 rc=0 wall=20s | Ran 1 test in 18.785s | OK
+R5x living rc=0 wall=32s | Ran 20 tests in 31.373s | OK
+R5x restored diff_rc=0
+applied R6a packages/spine/triage/handoff.py
+R6a hunks=1
+R6a witness rc=1 wall=16s | Ran 1 test in 15.876s | FAILED (failures=1)
+R6a journey1 rc=0 wall=20s | Ran 1 test in 18.731s | OK
+R6a living rc=0 wall=32s | Ran 20 tests in 31.852s | OK
+R6a restored diff_rc=0
+applied R6b packages/spine/triage/handoff.py
+R6b hunks=1
+R6b witness rc=1 wall=17s | Ran 1 test in 15.963s | FAILED (failures=1)
+R6b journey1 rc=0 wall=19s | Ran 1 test in 18.830s | OK
+R6b living rc=0 wall=34s | Ran 20 tests in 33.484s | OK
+R6b restored diff_rc=0
+restored witness rc=0 wall=90s | Ran 10 tests in 88.950s | OK
+DONE

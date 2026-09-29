@@ -1,0 +1,83 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_accept_commits_original_entry_and_independent_hash (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_accept_commits_original_entry_and_independent_hash) ... ok
+test_clean_refusal_is_durable_and_never_accepted (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_clean_refusal_is_durable_and_never_accepted) ... ok
+test_corrupt_original_entry_digest_refuses_lookup_and_accept (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) ... ok
+test_missing_wrong_store_and_symlink_do_not_initialize_history (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_missing_wrong_store_and_symlink_do_not_initialize_history) ... ok
+test_new_fixture_cannot_overwrite_and_receipts_are_append_only (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_new_fixture_cannot_overwrite_and_receipts_are_append_only) ... ok
+test_ordinary_sms_interface_cleanly_refuses (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_ordinary_sms_interface_cleanly_refuses) ... ok
+test_receipt_survives_actual_process_exit (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_receipt_survives_actual_process_exit) ... ok
+test_reopen_and_same_payload_keep_first_entry_despite_new_permit (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_reopen_and_same_payload_keep_first_entry_despite_new_permit) ... ok
+test_same_identity_different_payload_refuses_without_any_write (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_same_identity_different_payload_refuses_without_any_write) ... ok
+test_strict_request_and_entry_refusals_have_no_receipt (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_strict_request_and_entry_refusals_have_no_receipt) ... ok
+test_two_concurrent_accepts_have_one_receipt (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_two_concurrent_accepts_have_one_receipt) ... ok
+test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels)
+C-W16, invalid set — R5a (plan v2 §5; B1). ... ok
+test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims)
+C-W16, drift set — R5b (plan v2 §5; B1; Contract "Epoch drift before entry"). ... ok
+test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt)
+C-W16, the opposite order — R6 (plan v2 §5). ... ok
+test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent)
+C-W27 — Contract §4's `pending` rail through the worker; `zz_eh_episode_mirrors`. ... ok
+test_C_W21a_the_eleventh_start_is_held_oldest_first (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCCap.test_C_W21a_the_eleventh_start_is_held_oldest_first)
+C-W21(a) — R13 (plan v2 §3.4 holds); Contract §8 family 7 "oldest-first". ... ok
+test_C_W21b_nine_reserved_then_two_more_start_exactly_one (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCCap.test_C_W21b_nine_reserved_then_two_more_start_exactly_one)
+C-W21(b) — R13, Contract §8 family 7's "9" of "9/10/11". ... ok
+test_C_W21c_two_workers_race_for_the_tenth_start_and_one_wins (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCCap.test_C_W21c_two_workers_race_for_the_tenth_start_and_one_wins)
+C-W21(c) — R13, Contract §8 family 7's "concurrent workers" at the cap. ... ok
+test_C_W10_two_workers_discover_one_card_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W10_two_workers_discover_one_card_once)
+C-W10 — R1 (plan v2 §3.2), spine_app. ... ok
+test_C_W11_two_workers_dispatch_one_episode_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W11_two_workers_dispatch_one_episode_once)
+C-W11 — R2 (plan v2 §3.4: every choice is read under the locks it acts on), spine_app. ... ok
+test_C_W17_contention_before_entry_is_counted_and_keeps_the_queue (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConcurrency.test_C_W17_contention_before_entry_is_counted_and_keeps_the_queue)
+C-W17 — R8 (plan v2 §3.7), spine_app. ... ok
+test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history)
+C-W23(a) — R7, fence first: a schedule over B/incumbent code. ... ok
+test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels)
+C-W23(b) and (d) — R7, confirmation between B and C (B2). ... ok
+test_C_W23c_a_nested_confirmation_that_rolls_back_leaves_the_episode (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23c_a_nested_confirmation_that_rolls_back_leaves_the_episode)
+C-W23(c) — R7's third schedule: a witness of incumbent code, GREEN on B by construction. ... ok
+test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write)
+E-W1 — door 4679 B1 (its B4.c), R1. ... ok
+test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes)
+E-W1b — R2: every write of pass 5 begins with PRE(t). ... ok
+test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly)
+E-W2 — door 4679 A5, R1. ... ok
+test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure)
+E-W3 — R2's other write (`unconfigured_contact`). ... ok
+test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error)
+E-W4 — R4: the worker's `_Partial` convention. ... ok
+test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent)
+E-W5 — R3 and R2's timeouts (door 4679 A4). ... ok
+test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual)
+E-W6 — door 4678 B1 (its drive D3), R5. ... ok
+test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches)
+E-W6b — R5 keeps what worked (door 4678's drive D8). ... ok
+test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7 — R6, Decision A5's branch. ... ok
+test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7b — R6, TC U8's branch. ... emergency_handoff: intent ACK uncertain; attempt ff1e89b8-9ebf-4554-a24f-449dcb5fbf3a generation 1 — no call made
+ok
+test_C_W14_a_lease_that_expires_during_a_live_callback_is_not_stolen (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W14_a_lease_that_expires_during_a_live_callback_is_not_stolen)
+C-W14 — R4 (plan v2 §5). ... ok
+test_C_W18_a_database_error_after_a_possible_entry_never_calls_again (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W18_a_database_error_after_a_possible_entry_never_calls_again)
+C-W18 — R10 (plan v2 §3.7: the same codes after `accept` mean a possible entry). ... ok
+test_C_W6_a_lost_intent_acknowledgment_calls_nothing_then_recovers_by_lookup (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W6_a_lost_intent_acknowledgment_calls_nothing_then_recovers_by_lookup)
+C-W6 — F4 / U8 (plan v2 §3.4), with A16's attempt id kept. ... ok
+test_C_W7_death_before_intent_commit_after_ack_or_before_accept_never_double_enters (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W7_death_before_intent_commit_after_ack_or_before_accept_never_double_enters)
+C-W7 — F5, F6; F2 and F3 folded (plan v2 A13: no σ of their own). ... ok
+test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept)
+C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker. ... ok
+test_C_W9_a_lost_outcome_acknowledgment_calls_nothing_more (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCProcessDeath.test_C_W9_a_lost_outcome_acknowledgment_calls_nothing_more)
+C-W9 — F8, kill point C3 (plan v2 §3.5). ... ok
+test_C_W19_a_busy_store_during_accept_is_reconciled_then_restored (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCSqliteBoundary.test_C_W19_a_busy_store_during_accept_is_reconciled_then_restored)
+C-W19 — R11 / U4 (plan v2 §4). ... ok
+test_C_W20_a_missing_or_foreign_store_never_invents_not_seen (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCSqliteBoundary.test_C_W20_a_missing_or_foreign_store_never_invents_not_seen)
+C-W20 — R12 (GD §1: "a different empty store must not turn an old ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 339.736s
+
+OK

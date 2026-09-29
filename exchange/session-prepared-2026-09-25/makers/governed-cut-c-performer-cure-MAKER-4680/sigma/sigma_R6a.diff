@@ -1,0 +1,12 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..6dbe680c 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1294,7 +1294,6 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
+     except psycopg.Error as exc:
+         if not body_done or (exc.sqlstate and not conn.closed):
+             raise  # rolled back; after a call, D reconciles by lookup once the lease expires
+-        _unless_idle(conn)
+         if conn.closed:  # as U8: nothing is written; the world path reconnects
+             raise psycopg.OperationalError(f"outcome ACK uncertain for attempt {attempt}") from exc
+         # Decision A5 (TC U1): the fence's COMMIT ACK is uncertain on a live

@@ -1,0 +1,161 @@
+def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
+    """One pass of the page lane. Returns counts:
+    `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
+    "high_need_pages": h}` plus a `reason`/`unconfigured` key where an
+    arm did not run.
+
+    `window_at` is the campus-window seam (`window.assemble_window`) —
+    the organ's own seam guard means this is never called without one.
+    `now` picks WHICH REGIME it is (walkable by a witness, as
+    `_route_ratified` walks it); the ages and deadlines below are the
+    DATABASE's clock against its own stamps, one clock for the durable
+    machinery (`escalation.sweep_stale`'s law).
+    """
+    out: dict = {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0,
+                 "high_need_pages": 0}
+    with conn.cursor() as cur:
+        # THE ONE GUARD, before any tenant-scoped read (the tenancy
+        # tooth's lesson, verbatim from the escalation sweep): on the
+        # bypassing role a mis-set tenant reads ANOTHER CAMPUS, and this
+        # sweep would then page a stranger's on-call about it.
+        assert_session_tenant(cur, tenant_id)
+        ack_minutes = _ack_minutes(cur)
+
+    # ── the STALE arm, window-blind: overdue pages seal exactly once ──
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT page_id, subject_kind, subject_id, card_id, "
+            "       ack_deadline "
+            "FROM spine.pages WHERE tenant_id = %s "
+            "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
+            "  AND ack_deadline < now()",
+            (tenant_id,))
+        overdue = cur.fetchall()
+    for page_id, subject_kind, subject_id, card_id, deadline in overdue:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.pages SET stale_sealed_at = now() "
+                    "WHERE tenant_id = %s AND page_id = %s "
+                    "  AND stale_sealed_at IS NULL "
+                    "RETURNING page_id",
+                    (tenant_id, page_id))
+                if cur.fetchone() is None:
+                    continue
+                payload = {
+                    "page_id": str(page_id),
+                    "subject_kind": subject_kind,
+                    "subject_id": str(subject_id),
+                    "ack_deadline": deadline.isoformat(),
+                    # §8.4's honesty: there is no second on-call, no
+                    # cascade, no pretended NOC. The seal SAYS so
+                    # rather than implying an escalation that does
+                    # not exist.
+                    "cascade": "none_configured",
+                    "_actor": {"type": "system_job",
+                               "ref": "paging.sweep"}}
+                if card_id is None:
+                    # card_scope's card-free arm (0120): a quarantine
+                    # page is the record's own machinery — system-scoped.
+                    payload["scope"] = "system"
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, "page.stale_escalated",
+                     json.dumps(payload)))
+        out["stale_pages"] += 1
+
+    # ── the on-call contact (unconfigured-honest; every sending arm
+    # needs a recipient, the any-hour arm included) ────────────────────
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT contact_ref, channel FROM spine.oncall_contacts "
+            "WHERE tenant_id = %s", (tenant_id,))
+        contact = cur.fetchone()
+    if contact is None:
+        out["unconfigured"] = "oncall_contact"
+        return out
+    contact_ref, channel = contact
+
+    # ── arm 3 · ANY-HOUR: the unreached HIGH-NEED member (founder RULED 2026-08-28:
+    # "Both, staged" — the on-call wired now, the named-human leg staged
+    # for the operator-contacts lane; 0121 admits the subject class).
+    # His 2026-08-11 sentence (0091): unreached HIGH-NEED "pages the
+    # named human immediately at timeout". CONTENT-MINIMAL, deliberately:
+    # the payload carries the task and its notice/card — NEVER
+    # member_ref. A page says "someone high-need is unreached — open the
+    # console"; the person's identity lives on the gated escalations
+    # surface, not in a page row. ANY-HOUR, unlike its siblings — his
+    # 4AM-council ruling (2026-08-29): "Lift — page at any hour"; the
+    # gravest class pages in daylight too, the word "immediately"
+    # honored literally, and this arm therefore runs ABOVE the window
+    # gate (the on-call contact is the only precondition).
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.task_id, n.card_id, r.notice_id "
+            "FROM spine.restore_reach_tasks r "
+            "JOIN spine.notices n ON n.tenant_id = r.tenant_id "
+            "  AND n.notice_id = r.notice_id "
+            "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
+            "  AND p.subject_kind = 'restore_reach_high_need' "
+            "  AND p.subject_id = r.task_id "
+            "WHERE r.tenant_id = %s AND r.high_need "
+            "  AND r.resolved_at IS NULL AND p.page_id IS NULL",
+            (tenant_id,))
+        unreached = cur.fetchall()
+    for task_id, card_id, notice_id in unreached:
+        out["high_need_pages"] += _page(
+            conn, tenant_id=tenant_id,
+            subject_kind="restore_reach_high_need",
+            subject_id=str(task_id), card_id=card_id,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes,
+            extra={"class": "high_need_unreached",
+                   "notice_id": str(notice_id)})
+
+    # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
+    # ANY-HOUR by his ruling) ─────────────────────────────────────────
+    moment = now if now is not None else datetime.now(timezone.utc)
+    if window_at(moment) == "business_hours":
+        out["reason"] = "window_open"
+        return out
+
+    # ── arm 1: open escalation tasks not yet paged ────────────────────
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT t.task_id, t.card_id, t.kind "
+            "FROM spine.escalation_tasks t "
+            "LEFT JOIN spine.pages p ON p.tenant_id = t.tenant_id "
+            "  AND p.subject_kind = 'escalation_task' "
+            "  AND p.subject_id = t.task_id "
+            "WHERE t.tenant_id = %s AND t.resolved_at IS NULL "
+            "  AND p.page_id IS NULL",
+            (tenant_id,))
+        breaches = cur.fetchall()
+    for task_id, card_id, kind in breaches:
+        out["pages_sent"] += _page(
+            conn, tenant_id=tenant_id, subject_kind="escalation_task",
+            subject_id=str(task_id), card_id=card_id,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes, extra={"kind": kind})
+
+    # ── arm 2: fold-quarantined rows not yet paged (the F5 owed seam;
+    # `paged_at` is 0002's reserved column and doubles as this arm's
+    # idempotence in the row itself, alongside the ledger's unique) ────
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT quarantine_id, reason FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s AND paged_at IS NULL "
+            "  AND reconciled_at IS NULL",
+            (tenant_id,))
+        stranded = cur.fetchall()
+    for quarantine_id, reason in stranded:
+        n = _page(
+            conn, tenant_id=tenant_id, subject_kind="fold_quarantine",
+            subject_id=str(quarantine_id), card_id=None,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes, extra={"quarantine_reason": reason},
+            mark_quarantine=True)
+        out["quarantine_pages"] += n
+
+    return out

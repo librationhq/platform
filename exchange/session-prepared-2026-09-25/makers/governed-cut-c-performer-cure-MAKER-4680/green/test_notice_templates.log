@@ -1,0 +1,96 @@
+test_a_template_declaring_an_UNRESOLVABLE_slot_refuses (packages.spine.tests.test_notice_templates.AnUnresolvableSlotRefuses.test_a_template_declaring_an_UNRESOLVABLE_slot_refuses) ... ok
+test_the_probe_release_is_the_one_in_force (packages.spine.tests.test_notice_templates.AnUnresolvableSlotRefuses.test_the_probe_release_is_the_one_in_force)
+The control: without it the refusal below could be the reader ... ok
+test_an_UNCOVERED_shape_REFUSES_and_compose_notice_persists_NOTHING (packages.spine.tests.test_notice_templates.NoLawfulWords.test_an_UNCOVERED_shape_REFUSES_and_compose_notice_persists_NOTHING)
+**THE REFUSAL IS THE WHOLE POINT: IT MUST NOT FALL BACK.** The ... ok
+test_the_COVERED_shapes_still_draft (packages.spine.tests.test_notice_templates.NoLawfulWords.test_the_COVERED_shapes_still_draft)
+The control that keeps the refusal above a MEASUREMENT. Without ... ok
+test_the_LATER_release_is_the_one_in_force (packages.spine.tests.test_notice_templates.NoLawfulWords.test_the_LATER_release_is_the_one_in_force)
+The control. Without it every refusal below could be explained by ... ok
+test_the_PRODUCTION_PATH_leaves_a_DEAD_STRAND_and_names_it (packages.spine.tests.test_notice_templates.NoLawfulWords.test_the_PRODUCTION_PATH_leaves_a_DEAD_STRAND_and_names_it)
+**WHAT THE REFUSAL ACTUALLY LEAVES BEHIND, THROUGH THE REAL ... ok
+test_ONE_production_module_names_the_store (packages.spine.tests.test_notice_templates.OnlyReader.test_ONE_production_module_names_the_store) ... ok
+test_ONE_production_module_reads_a_template_BODY (packages.spine.tests.test_notice_templates.OnlyReader.test_ONE_production_module_reads_a_template_BODY)
+The load-bearing half of the narrowed claim: if no other ... ok
+test_EVERY_reachable_shape_selects_and_fills (packages.spine.tests.test_notice_templates.SelectionAndFill.test_EVERY_reachable_shape_selects_and_fills)
+Total, driven rather than reasoned: all seven shapes resolve to a ... ok
+test_ROUTING_FURNITURE_is_never_a_notices_place (packages.spine.tests.test_notice_templates.SelectionAndFill.test_ROUTING_FURNITURE_is_never_a_notices_place)
+**THE GATE THAT KEEPS A PERSON OUT OF A MEMBER'S MESSAGE.** ... ok
+test_a_CONFESSION_and_the_notice_it_corrects_no_longer_read_alike (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_CONFESSION_and_the_notice_it_corrects_no_longer_read_alike)
+F-D's SECOND byte-identity: *"a CONFESSION is BYTE-IDENTICAL to ... ok
+test_a_CRITICAL_and_a_ROUTINE_notice_no_longer_read_alike (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_CRITICAL_and_a_ROUTINE_notice_no_longer_read_alike)
+**THE FINDING'S OWN HEADLINE, DRIVEN END TO END.** F-D measured ... ok
+test_a_DIRTY_display_name_is_refused_at_the_fill (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_DIRTY_display_name_is_refused_at_the_fill)
+**THE `{campus}` HALF OF THE FILL CHECK, WHICH NO WITNESS DROVE ... ok
+test_a_PERSON_SHAPED_graph_label_is_refused_BEFORE_it_persists (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_PERSON_SHAPED_graph_label_is_refused_BEFORE_it_persists)
+**THE FILL CHECK, DRIVEN AGAINST A REAL ROW.** A graph label ... ok
+test_a_PERSON_SHAPED_template_BODY_is_refused_at_render (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_PERSON_SHAPED_template_BODY_is_refused_at_render)
+**THE SECOND CHECK, AND IT IS NOT THE FIRST ONE AGAIN.** No fill ... ok
+test_a_PLACE_slot_with_no_entity_or_TWO_entities_refuses (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_PLACE_slot_with_no_entity_or_TWO_entities_refuses)
+§5.1's U3 gate resolves a confident card to exactly one entity. ... ok
+test_a_RATIFIED_template_DOES_render (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_RATIFIED_template_DOES_render)
+The control. Without it the refusal above would be satisfied by a ... ok
+test_a_slot_VALUE_can_never_BECOME_a_slot_marker (packages.spine.tests.test_notice_templates.SelectionAndFill.test_a_slot_VALUE_can_never_BECOME_a_slot_marker)
+**THE INJECTION A DOOR DROVE, HELD FROM BOTH DIRECTIONS.** ... ok
+test_render_REFUSES_a_leftover_brace (packages.spine.tests.test_notice_templates.SelectionAndFill.test_render_REFUSES_a_leftover_brace)
+`render` is pure and total. 0103's CHECK makes this unreachable ... ok
+test_render_body_is_TOTAL_over_its_JSONB_column (packages.spine.tests.test_notice_templates.SelectionAndFill.test_render_body_is_TOTAL_over_its_JSONB_column)
+**SIX SHAPES, EACH REFUSED BY NAME.** `template_slots` is `jsonb` ... ok
+test_render_body_refuses_a_notice_that_carries_NO_selection (packages.spine.tests.test_notice_templates.SelectionAndFill.test_render_body_refuses_a_notice_that_carries_NO_selection)
+A notice drafted before 0103 has three NULL columns. It must not ... ok
+test_the_CANDIDATE_cannot_reach_the_wire (packages.spine.tests.test_notice_templates.SelectionAndFill.test_the_CANDIDATE_cannot_reach_the_wire)
+**`render_body` IS THE ONLY FUNCTION THAT TURNS A STORED ... ok
+test_the_fill_is_DETERMINISTIC (packages.spine.tests.test_notice_templates.SelectionAndFill.test_the_fill_is_DETERMINISTIC)
+Same card, same answer, every time — the property piece 2's ... ok
+test_the_notice_row_refuses_a_HALF_SET_selection (packages.spine.tests.test_notice_templates.SelectionAndFill.test_the_notice_row_refuses_a_HALF_SET_selection)
+The three columns move together or not at all. A notice naming a ... ok
+test_the_notice_row_refuses_a_template_that_does_not_EXIST (packages.spine.tests.test_notice_templates.SelectionAndFill.test_the_notice_row_refuses_a_template_that_does_not_EXIST)
+The FK into an INSERT-only release is what makes a sealed ... ok
+test_BAND_AWARE_placement_critical_LEADS_the_rest_follow_the_band (packages.spine.tests.test_notice_templates.Store.test_BAND_AWARE_placement_critical_LEADS_the_rest_follow_the_band)
+The fifth council's ruling 4, held structurally on the seated ... ok
+test_RATIFIED_text_with_no_cite_is_refused_and_so_is_the_reverse (packages.spine.tests.test_notice_templates.Store.test_RATIFIED_text_with_no_cite_is_refused_and_so_is_the_reverse)
+Both directions. A ratified sentence with no cite cannot say ... ok
+test_STRIP_IDENTITY_v2_minus_the_slot_is_v1_byte_for_byte (packages.spine.tests.test_notice_templates.Store.test_STRIP_IDENTITY_v2_minus_the_slot_is_v1_byte_for_byte)
+**THE RULING'S OWN CLAUSE — "the v1 words are byte-identical; ... ok
+test_TWO_templates_for_ONE_shape_are_refused (packages.spine.tests.test_notice_templates.Store.test_TWO_templates_for_ONE_shape_are_refused)
+The selection is deterministic AT THE SCHEMA. Two rows for one ... ok
+test_a_CANDIDATE_can_never_be_FLIPPED_to_ratified (packages.spine.tests.test_notice_templates.Store.test_a_CANDIDATE_can_never_be_FLIPPED_to_ratified)
+**THE RATIFICATION MECHANISM IS THE POINT OF THIS TEST.** If ... ok
+test_a_CITE_must_NAME_A_SITTING_AND_A_DATE (packages.spine.tests.test_notice_templates.Store.test_a_CITE_must_NAME_A_SITTING_AND_A_DATE)
+**A CITE THAT IS FREE TEXT IS AN UNFALSIFIABLE ATTRIBUTION.** ... ok
+test_a_DECLARED_slot_the_body_never_names_is_refused_too (packages.spine.tests.test_notice_templates.Store.test_a_DECLARED_slot_the_body_never_names_is_refused_too)
+Equality, not containment — and the direction is not decoration. ... ok
+test_a_MIS_CASED_slot_cannot_slip_past_the_extraction (packages.spine.tests.test_notice_templates.Store.test_a_MIS_CASED_slot_cannot_slip_past_the_extraction)
+The extraction is `[^{}]*`, not `[a-z_]+`. A slot-name regex that ... ok
+test_a_STRAY_brace_is_refused (packages.spine.tests.test_notice_templates.Store.test_a_STRAY_brace_is_refused) ... ok
+test_a_body_naming_an_UNDECLARED_slot_is_refused_at_the_schema (packages.spine.tests.test_notice_templates.Store.test_a_body_naming_an_UNDECLARED_slot_is_refused_at_the_schema)
+The founder's own demand, and the failure it prevents is a ... ok
+test_every_REACHABLE_shape_has_exactly_one_row_and_no_other (packages.spine.tests.test_notice_templates.Store.test_every_REACHABLE_shape_has_exactly_one_row_and_no_other)
+Totality, both ways: the seven reachable shapes are covered, and ... ok
+test_the_BODY_is_BOUNDED (packages.spine.tests.test_notice_templates.Store.test_the_BODY_is_BOUNDED)
+`text` is unbounded and the first wire this store feeds is SMS. ... ok
+test_the_SEVEN_ratified_rows_are_HIS_byte_for_byte (packages.spine.tests.test_notice_templates.Store.test_the_SEVEN_ratified_rows_are_HIS_byte_for_byte)
+**THE SEATING IS A CLAIM UNTIL IT IS VERIFIED AGAINST THE ... ok
+test_the_SEVEN_shipped_rows_are_ALL_candidates (packages.spine.tests.test_notice_templates.Store.test_the_SEVEN_shipped_rows_are_ALL_candidates)
+**NOTHING SHIPS UNRATIFIED, PROVEN OVER THE STORE AND NOT OVER ... ok
+test_the_SEVEN_v2_rows_are_HIS_byte_for_byte_and_v2_is_IN_FORCE (packages.spine.tests.test_notice_templates.Store.test_the_SEVEN_v2_rows_are_HIS_byte_for_byte_and_v2_is_IN_FORCE)
+D-086 piece 2's seating (0106), held to the ruled spec's bytes. ... ok
+test_a_BRACE_in_the_typed_line_is_refused_at_the_fill (packages.spine.tests.test_notice_templates.TheInstructionSlot.test_a_BRACE_in_the_typed_line_is_refused_at_the_fill)
+`a slot VALUE can never BECOME a slot marker` — the one-pass ... ok
+test_a_DIRTY_typed_line_is_refused_at_RENDER (packages.spine.tests.test_notice_templates.TheInstructionSlot.test_a_DIRTY_typed_line_is_refused_at_RENDER)
+The outbound person-data lint covers the typed text where it ... ok
+test_a_TYPED_line_LEADS_a_critical_and_FOLLOWS_the_band_elsewhere (packages.spine.tests.test_notice_templates.TheInstructionSlot.test_a_TYPED_line_LEADS_a_critical_and_FOLLOWS_the_band_elsewhere)
+The ruled placement, on rendered bytes: row 1 leads with the ... ok
+test_an_EMPTY_slot_renders_his_v1_bytes_for_all_SEVEN (packages.spine.tests.test_notice_templates.TheInstructionSlot.test_an_EMPTY_slot_renders_his_v1_bytes_for_all_SEVEN)
+The council's empty=omit clause, total: a NULL instruction ... ok
+test_the_CHECK_refuses_a_line_nobody_could_be_held_to (packages.spine.tests.test_notice_templates.TheInstructionSlot.test_the_CHECK_refuses_a_line_nobody_could_be_held_to)
+0083's covenant-point class, one column over, at the SCHEMA: ... ok
+test_a_CRITICAL_draft_still_gets_HIS_words_and_they_RENDER (packages.spine.tests.test_notice_templates.TheRatifiedReleaseIsNeverDemoted.test_a_CRITICAL_draft_still_gets_HIS_words_and_they_RENDER)
+End to end, because `release_in_force` returning the right string ... ok
+test_authority_outranks_recency_but_is_not_a_PIN_to_one_release (packages.spine.tests.test_notice_templates.TheRatifiedReleaseIsNeverDemoted.test_authority_outranks_recency_but_is_not_a_PIN_to_one_release)
+The cure and its control, in ONE method and in that order. ... ok
+
+----------------------------------------------------------------------
+Ran 47 tests in 99.840s
+
+OK

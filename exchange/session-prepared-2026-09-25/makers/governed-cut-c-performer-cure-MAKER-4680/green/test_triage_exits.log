@@ -1,0 +1,70 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_BOTH_ratifications_survive_and_the_SUPERSEDED_one_RESOLVES (packages.spine.tests.test_triage_exits.TriageExits.test_BOTH_ratifications_survive_and_the_SUPERSEDED_one_RESOLVES)
+**THE POINTER IS `seq` AND NOT `event_id`, AND THIS IS WHY.** ... ok
+test_NOT_CAMPUS_is_the_honest_second_exit (packages.spine.tests.test_triage_exits.TriageExits.test_NOT_CAMPUS_is_the_honest_second_exit) ... ok
+test_TWO_CONCURRENT_ratifications_cannot_BOTH_be_the_FIRST (packages.spine.tests.test_triage_exits.TriageExits.test_TWO_CONCURRENT_ratifications_cannot_BOTH_be_the_FIRST)
+**THE RACE THE ARC CLAIMED TO CLOSE AND DID NOT.** The chain ... ok
+test_TWO_ratifications_INSIDE_ONE_BEAT_still_name_the_second (packages.spine.tests.test_triage_exits.TriageExits.test_TWO_ratifications_INSIDE_ONE_BEAT_still_name_the_second)
+**THE HONEST EDGE, NAMED RATHER THAN PAPERED OVER.** `seq` is ... ok
+test_a_DISPOSITION_past_its_lawful_bases_is_refused_by_NAME (packages.spine.tests.test_triage_exits.TriageExits.test_a_DISPOSITION_past_its_lawful_bases_is_refused_by_NAME) ... ok
+test_a_DISPOSITION_with_no_reason_or_no_name_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_DISPOSITION_with_no_reason_or_no_name_is_refused)
+The second act owes the same two refusals as the first — and the ... ok
+test_a_LANDED_card_LEAVES_triage_when_a_named_human_ratifies (packages.spine.tests.test_triage_exits.TriageExits.test_a_LANDED_card_LEAVES_triage_when_a_named_human_ratifies)
+**THE WHOLE ARC IN ONE ASSERTION.** Before this act existed the ... ok
+test_a_MISSING_safety_adjacent_is_REFUSED_never_defaulted (packages.spine.tests.test_triage_exits.TriageExits.test_a_MISSING_safety_adjacent_is_REFUSED_never_defaulted)
+A `False` default would silently un-reach the exact person ... ok
+test_a_RATIFIED_card_ALWAYS_KEEPS_A_DOOR (packages.spine.tests.test_triage_exits.TriageExits.test_a_RATIFIED_card_ALWAYS_KEEPS_A_DOOR)
+**A DOOR MEASURED THIS ONE.** `ratify` moves a card to ... ok
+test_a_SUPERSESSION_with_no_VISIBLE_reason_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_SUPERSESSION_with_no_VISIBLE_reason_is_refused)
+A supersession without a reason is the silent overwrite wearing ... ok
+test_a_THIRD_act_NEVER_points_at_an_act_it_did_NOT_supersede (packages.spine.tests.test_triage_exits.TriageExits.test_a_THIRD_act_NEVER_points_at_an_act_it_did_NOT_supersede)
+**THE ARRANGEMENT THE FIRST WITNESS HID.** ... ok
+test_a_ratification_from_the_WRONG_STATE_is_refused_by_NAME (packages.spine.tests.test_triage_exits.TriageExits.test_a_ratification_from_the_WRONG_STATE_is_refused_by_NAME)
+`triaged` USED TO BE THIS TEST'S WRONG STATE. It is lawful since ... ok
+test_a_ratification_with_no_NAME_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_ratification_with_no_NAME_is_refused) ... ok
+test_a_ratification_with_no_REASON_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_ratification_with_no_REASON_is_refused) ... ok
+test_a_wrong_state_ratify_is_a_409_not_a_500 (packages.spine.tests.test_triage_exits.TriageExits.test_a_wrong_state_ratify_is_a_409_not_a_500) ... ok
+test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash (packages.spine.tests.test_triage_exits.TriageExits.test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash)
+**A DOOR FOUND THIS AS AN HTTP 500.** `early_not_campus`'s ... ok
+test_an_UNNAMED_ENTITY_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_an_UNNAMED_ENTITY_is_refused) ... ok
+test_an_UNRATIFIED_triaged_card_NEVER_OCCUPIES_the_window (packages.spine.tests.test_triage_exits.TriageExits.test_an_UNRATIFIED_triaged_card_NEVER_OCCUPIES_the_window)
+**THE STARVATION A DOOR CAUGHT.** The first cut selected every ... ok
+test_an_urgency_outside_U4s_FOUR_BANDS_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_an_urgency_outside_U4s_FOUR_BANDS_is_refused) ... ok
+test_claim_ratified_is_a_HUMAN_ACT_LITERAL_now_that_it_has_a_writer (packages.spine.tests.test_triage_exits.TriageExits.test_claim_ratified_is_a_HUMAN_ACT_LITERAL_now_that_it_has_a_writer)
+**THE PIN'S SECOND TOOTH, ANSWERED.** `fold.py` held this ... ok
+test_manual_route_REFUSES_without_a_witnessed_session (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_REFUSES_without_a_witnessed_session) ... ok
+test_manual_route_from_the_WRONG_STATE_is_a_409 (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_from_the_WRONG_STATE_is_a_409) ... ok
+test_manual_route_with_a_BLANK_OWNER_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_with_a_BLANK_OWNER_is_refused)
+**THE DOOR'S #1.** A whitespace `owner_ref` passes ... ok
+test_manual_route_with_a_BLANK_REASON_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_with_a_BLANK_REASON_is_refused)
+§5.2 does not say an override MAY carry a reason. 409 exactly: ... ok
+test_the_FIRST_ratification_path_is_UNCHANGED (packages.spine.tests.test_triage_exits.TriageExits.test_the_FIRST_ratification_path_is_UNCHANGED)
+The cure must not tax the ordinary act. A card being ratified ... ok
+test_the_LIMBO_card_HAS_A_LEVER_a_named_human_can_pull (packages.spine.tests.test_triage_exits.TriageExits.test_the_LIMBO_card_HAS_A_LEVER_a_named_human_can_pull)
+**HIS RULING GAVE THE LIMBO A CLOCK; THIS GIVES IT A LEVER.** ... ok
+test_the_MANUAL_ROUTE_door_places_a_card_a_HUMAN_NAMES (packages.spine.tests.test_triage_exits.TriageExits.test_the_MANUAL_ROUTE_door_places_a_card_a_HUMAN_NAMES)
+**A DOOR REFUSED THIS ARC FOR THE LACK OF THIS ROUTE.** The ... ok
+test_the_SAFETY_FLAG_being_turned_off_says_WHO_and_WHY (packages.spine.tests.test_triage_exits.TriageExits.test_the_SAFETY_FLAG_being_turned_off_says_WHO_and_WHY)
+**THE HARM THIS ARC EXISTS TO PREVENT.** `safety_adjacent` is ... ok
+test_the_SECOND_ratification_seals_RERATIFIED_and_POINTS_BACK (packages.spine.tests.test_triage_exits.TriageExits.test_the_SECOND_ratification_seals_RERATIFIED_and_POINTS_BACK)
+**THE ARC IN ONE ASSERTION.** The second act is lawful — that is ... ok
+test_the_claim_NAMESPACE_holds_EXACTLY_ITS_TWO_RATIFIED_WORDS (packages.spine.tests.test_triage_exits.TriageExits.test_the_claim_NAMESPACE_holds_EXACTLY_ITS_TWO_RATIFIED_WORDS)
+~~0122's own law~~ **0120's law** — *"a word and its table row ... ok
+test_the_organ_reads_the_ratified_claims_OFF_THE_CHAIN (packages.spine.tests.test_triage_exits.TriageExits.test_the_organ_reads_the_ratified_claims_OFF_THE_CHAIN)
+**Founder ruling ②: `claim.ratified` seals to the chain and ... ok
+test_the_organ_routes_with_the_SUPERSEDING_claims_NEWEST_WINS (packages.spine.tests.test_triage_exits.TriageExits.test_the_organ_routes_with_the_SUPERSEDING_claims_NEWEST_WINS)
+**NEWEST STILL WINS — that behaviour is right and it is ruled.** ... ok
+test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO (packages.spine.tests.test_triage_exits.TriageExits.test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO)
+No campus calendar is wired anywhere. An organ reporting ... ok
+test_the_ratify_route_REFUSES_without_a_witnessed_session (packages.spine.tests.test_triage_exits.TriageExits.test_the_ratify_route_REFUSES_without_a_witnessed_session) ... ok
+test_the_route_RATIFIES_and_seals_the_SIGNED_IN_SEAT (packages.spine.tests.test_triage_exits.TriageExits.test_the_route_RATIFIES_and_seals_the_SIGNED_IN_SEAT) ... ok
+test_the_supersession_reason_is_sealed_EXACTLY_AS_TYPED (packages.spine.tests.test_triage_exits.TriageExits.test_the_supersession_reason_is_sealed_EXACTLY_AS_TYPED)
+**REASONS TRAVEL AS TYPED, EDGE TO STORE.** `reasons.py`'s law ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 16.200s
+
+OK

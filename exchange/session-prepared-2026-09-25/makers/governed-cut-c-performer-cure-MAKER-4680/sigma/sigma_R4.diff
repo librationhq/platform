@@ -1,0 +1,15 @@
+diff --git a/packages/spine/worker.py b/packages/spine/worker.py
+index 3001bc95..ea91e43d 100644
+--- a/packages/spine/worker.py
++++ b/packages/spine/worker.py
+@@ -1712,8 +1712,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
+     # where it is; this organ never folds, so a callback committed in beat N
+     # is discovered as waiting_proof in N and can be sent in N+1.
+     organ("emergency_handoff",
+-          lambda: _handoff(conn, tenant_id=tenant_id, fake=handoff_fake,
+-                           claimant=claimant))
++          lambda: sweep(conn, tenant_id=tenant_id, fake=handoff_fake,
++                        claimant=claimant))
+     organ("understanding",
+           lambda: _understand(conn, tenant_id=tenant_id,
+                               understanding=understanding, now=now),

@@ -1,0 +1,59 @@
+fix: the performer's pass 5 inside the fictional enclosure, isolated per row under the contract's timeouts; the organ keeps its report beside its error; S2 restores only the current attempt; nothing is opened on a connection that is not IDLE; every count defined
+
+PR-125's cure of both doors' refusals of the Cut C performer (maker 4680,
+Claude Opus 5.5), on d683da3f, whose witnesses were red on 419912b4. After
+this commit all ten are ok ("Ran 10 tests in 90.456s / OK", worker 4680).
+
+- R1 (door 4679 B1, A5; E-W1, E-W2): `sweep` reads the enclosure at its
+  entry — after the connection contract, before any nomination or write —
+  through `_fictional`, the one refusal now shared with `_start` (a pure
+  extraction: `_start` reads it where it did, under its table locks). A
+  plain read under THE ONE GUARD, not a `_pre` transaction, so an entry
+  check adds no lock and no new failure class to passes 1–4.
+- R2 (door 4679 B1, A4; E-W1b, E-W3): pass 5's loop moves where the
+  prelude lives. `_page_owed` and `_page_stale` each run one top-level
+  transaction that begins with PRE(t) (tenant assertion, 250 ms / 2000 ms,
+  the SHARE table locks, the synthetic check) and ROWS(ep) (a stale seal
+  locks its page's subject episode), re-read what is owed under those
+  locks and act on the re-read. `_page` is called inside, byte-identical;
+  its transaction nests. paging.py returns to its pre-Cut-C bytes (the
+  performer had only appended `page_emergency_handoffs`, whose one caller
+  was `sweep`): handoff.py imports paging's `_page` and `_ack_minutes`;
+  paging imports nothing of handoff. `sweep_pages` and `_page` unchanged.
+- R3 (door 4679 A4, door 4678 A1; E-W5): each owed row and each stale page
+  goes through `_isolated` (classify off, as pass 1): contention counted,
+  any other refusal a failure `{episode_id | page_id, error: TypeName}`,
+  `not_fictional` and a closed connection escape. `pages` keeps
+  `{sent, unconfigured, stale}`.
+- R4 (door 4679 A4/B-12, door 4678 A1; E-W4): `sweep` takes `out=`, the
+  dict its counts are written into; worker.py's `_handoff` passes one and,
+  when an error escapes after the entry checks with the connection open,
+  raises `_Partial(report, "TypeName: sentence")`. An entry refusal leaves
+  the dict empty and stays a plain error; a closed connection re-raises
+  unchanged into the world path. The organ statement stays a bare
+  top-level `organ("emergency_handoff", …)` before `understanding`, no seam.
+- R5 (door 4678 B1, option (a); E-W6, E-W6b): `_CURRENT`, one predicate in
+  both `_RESTORABLE` (nomination) and `_restore` (the re-read under ROWS):
+  the latest attempt — the one 0127's branch reads — is at the episode's
+  current index, or there is none. 0127 untouched (E-19 lifts this).
+- R6 (door 4678 A3; E-W7, E-W7b): `_unless_idle`, first in the U8 and
+  Decision-A5 branches: a connection open and not IDLE is closed, and the
+  existing closed-connection arm raises OperationalError naming the attempt.
+- R7 (door 4678 A2, door 4679 A7; law 2): `sweep`'s docstring defines every
+  key by what the code counts; no count's code changed, no key renamed.
+
+TC (TRANSITION-CORRECTION.md) S2, U1 and U8 read: no collision. S2 says
+what an allowed restoration writes and R5 declines one case the guard
+cannot write lawfully today; R6 routes the non-IDLE case into the
+closed-connection path PR-119 A5 already ruled, which U1's "recovery
+discovers a committed unresolved claimed generation" then covers.
+
+Work manifest:
+0	91	packages/spine/paging.py
+175	16	packages/spine/triage/handoff.py
+21	2	packages/spine/worker.py
+
+Landing-Basis: founder 2026-09-29 · PR125 Cut C performer cure under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

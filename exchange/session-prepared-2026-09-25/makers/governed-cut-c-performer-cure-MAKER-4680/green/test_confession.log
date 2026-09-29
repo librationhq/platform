@@ -1,0 +1,101 @@
+test_C1a_REFUSES_an_audience_owed_to_NOBODY (packages.spine.tests.test_confession.Confession.test_C1a_REFUSES_an_audience_owed_to_NOBODY)
+**C1a's OWN no-harmed refusal, which nothing drove until the ... ok
+test_C1as_refusal_names_a_twice_named_ghost_ONCE (packages.spine.tests.test_confession.Confession.test_C1as_refusal_names_a_twice_named_ghost_ONCE)
+**`sorted({...})` — the SET — had no witness.** The dedupe claim ... ok
+test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE (packages.spine.tests.test_confession.Confession.test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE)
+**THE HARMED PERSON WAS TEXTED TWICE, AND D-034'S QUESTION HAD ... ok
+test_TWO_THREADS_on_ONE_connection_confess_ONCE (packages.spine.tests.test_confession.Confession.test_TWO_THREADS_on_ONE_connection_confess_ONCE)
+**THE SESSION LEASE IS RE-ENTRANT, WHICH IS THE HOLE NEITHER ... ok
+test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door (packages.spine.tests.test_confession.Confession.test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door)
+**THE ESCAPE BOTH LOCKS LEAVE OPEN, AND THE ROUND-3 DOOR ... ok
+test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP (packages.spine.tests.test_confession.Confession.test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP)
+**R1, THE LAW: A HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP — ... ok
+test_a_LEASE_THAT_WAS_NOT_HELD_AT_RELEASE_is_RAISED_AFTER_the_act (packages.spine.tests.test_confession.Confession.test_a_LEASE_THAT_WAS_NOT_HELD_AT_RELEASE_is_RAISED_AFTER_the_act)
+**`if not released:` had no witness.** C1c's `finally` READS ... ok
+test_a_SECOND_confession_does_not_STRAND_the_approved_FIRST_one (packages.spine.tests.test_confession.Confession.test_a_SECOND_confession_does_not_STRAND_the_approved_FIRST_one)
+**THE RETRY DOOR THE C1b DOCSTRING PRESCRIBES, WALKED — AND IT ... ok
+test_a_STALE_membership_is_SEALED_AS_STALE (packages.spine.tests.test_confession.Confession.test_a_STALE_membership_is_SEALED_AS_STALE)
+**`stale=(now - as_of) > timedelta(seconds=freshness)` had no ... ok
+test_a_STRANDED_first_attempt_does_not_block_the_real_confession (packages.spine.tests.test_confession.Confession.test_a_STRANDED_first_attempt_does_not_block_the_real_confession)
+**THE DOCUMENTED STRAND MUST NOT BECOME A LOCKED DOOR.** C1c's ... ok
+test_a_confession_sealing_does_not_STRAND_the_ordinary_notice (packages.spine.tests.test_confession.Confession.test_a_confession_sealing_does_not_STRAND_the_ordinary_notice)
+The same leg the other way round: minting a confession must not ... ok
+test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS (packages.spine.tests.test_confession.Confession.test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS)
+The tie-back's `None` branch, and it is not a legacy strand: a ... ok
+test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED)
+Canon (ARCHITECTURE.md:695-698): the kill switch blocks new ... ok
+test_a_confession_without_a_SEALED_CORRECTION_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_confession_without_a_SEALED_CORRECTION_is_REFUSED)
+Four ways the event can fail to be a named human's naming of ... ok
+test_a_correction_naming_NOBODY_or_NO_GUIDANCE_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_correction_naming_NOBODY_or_NO_GUIDANCE_is_REFUSED)
+`issue_correction` lawfully records a correction with no harmed ... ok
+test_a_delivery_row_OUTSIDE_the_sealed_set_is_counted_never_HARMED (packages.spine.tests.test_confession.Confession.test_a_delivery_row_OUTSIDE_the_sealed_set_is_counted_never_HARMED)
+A delivery row for someone the correction never named is a reach ... ok
+test_a_freeze_thrown_MID_ACT_refuses_and_rolls_the_WHOLE_act_back (packages.spine.tests.test_confession.Confession.test_a_freeze_thrown_MID_ACT_refuses_and_rolls_the_WHOLE_act_back)
+**THE FREEZE READ WAS CHECK-THEN-ACT, AND §5.7 ALREADY NAMED ... ok
+test_a_harmed_member_with_no_membership_FAILS_LOUD (packages.spine.tests.test_confession.Confession.test_a_harmed_member_with_no_membership_FAILS_LOUD) ... ok
+test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE (packages.spine.tests.test_confession.Confession.test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE)
+The covenant's whole reason to exist — and 0086 narrows it to ... ok
+test_an_EMAIL_ONLY_harmed_person_at_the_ESP_reads_PENDING (packages.spine.tests.test_confession.Confession.test_an_EMAIL_ONLY_harmed_person_at_the_ESP_reads_PENDING)
+**D-034's QUESTION IS "DID WE TELL THAT PERSON?", AND ON EMAIL ... ok
+test_an_expiry_already_past_or_without_a_clock_is_REFUSED (packages.spine.tests.test_confession.Confession.test_an_expiry_already_past_or_without_a_clock_is_REFUSED) ... ok
+test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions (packages.spine.tests.test_confession.Confession.test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions)
+**THE FALSEHOOD THE SPLIT EXISTS TO STOP.** Draft an ordinary ... ok
+test_an_ordinary_reassessment_does_not_STRAND_the_approved_confession (packages.spine.tests.test_confession.Confession.test_an_ordinary_reassessment_does_not_STRAND_the_approved_confession)
+**THE SECOND CONSEQUENCE, AND IT IS PERMANENT.** A confession ... ok
+test_confessing_against_unsigned_guidance_is_refused (packages.spine.tests.test_confession.Confession.test_confessing_against_unsigned_guidance_is_refused) ... ok
+test_every_refusal_lands_BEFORE_the_irreversible_seal (packages.spine.tests.test_confession.Confession.test_every_refusal_lands_BEFORE_the_irreversible_seal)
+**A REFUSAL AFTER C1a's SEAL LEAVES AN ORPHAN IN AN INSERT-ONLY ... ok
+test_reassess_REFUSES_a_confession_notice (packages.spine.tests.test_confession.Confession.test_reassess_REFUSES_a_confession_notice)
+**C1b's docstring already stated this law and NOTHING ENFORCED ... ok
+test_the_ENTRY_freeze_read_refuses_BEFORE_anything_is_composed (packages.spine.tests.test_confession.Confession.test_the_ENTRY_freeze_read_refuses_BEFORE_anything_is_composed)
+**C1b's ENTRY freeze read was subsumed too**, and by a guard ... ok
+test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession (packages.spine.tests.test_confession.Confession.test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession)
+**THE TWO-PERSON REQUIREMENT WAS A PROPERTY OF ONE FUNCTION, ... ok
+test_the_LEASE_OUTLIVES_the_acts_own_TRANSACTIONS (packages.spine.tests.test_confession.Confession.test_the_LEASE_OUTLIVES_the_acts_own_TRANSACTIONS)
+**SESSION-SCOPED IS THE LOAD-BEARING WORD, SO SOMETHING HAS TO ... ok
+test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval (packages.spine.tests.test_confession.Confession.test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval)
+**A GUARD THAT LANDS EARLIER STEALS THE OLDER GUARD'S WITNESS, ... ok
+test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task (packages.spine.tests.test_confession.Confession.test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task)
+**R1's SECOND HALF: THE OBLIGATION SURVIVES, AND IT OPENS A TASK A ... ok
+test_the_TALLY_REFUSES_a_confession_NO_HUMAN_HAS_SIGNED (packages.spine.tests.test_confession.Confession.test_the_TALLY_REFUSES_a_confession_NO_HUMAN_HAS_SIGNED)
+**`if snapshot_id is None:` in `confession_reach` had no ... ok
+test_the_approver_and_reason_are_the_correction_humans_sealed (packages.spine.tests.test_confession.Confession.test_the_approver_and_reason_are_the_correction_humans_sealed) ... ok
+test_the_below_floor_refusal_is_C1bs_OWN_and_not_the_constructors (packages.spine.tests.test_confession.Confession.test_the_below_floor_refusal_is_C1bs_OWN_and_not_the_constructors)
+**C1b's own urgency-floor check was fully subsumed.** Deleting ... ok
+test_the_confession_approval_binds_EXACTLY_the_confession_snapshot (packages.spine.tests.test_confession.Confession.test_the_confession_approval_binds_EXACTLY_the_confession_snapshot) ... ok
+test_the_confession_borrows_the_harming_notices_release (packages.spine.tests.test_confession.Confession.test_the_confession_borrows_the_harming_notices_release) ... ok
+test_the_confession_dispatches_ANCHORED_TO_ITS_OWN_signed_world (packages.spine.tests.test_confession.Confession.test_the_confession_dispatches_ANCHORED_TO_ITS_OWN_signed_world)
+**TWO LINEAGES DISAGREEING ABOUT THE RELEASE, TODAY** — the case ... ok
+test_the_confession_does_not_collide_with_the_harming_audience (packages.spine.tests.test_confession.Confession.test_the_confession_does_not_collide_with_the_harming_audience) ... ok
+test_the_confession_flies_on_the_CALLERS_expiry_not_D6s_default (packages.spine.tests.test_confession.Confession.test_the_confession_flies_on_the_CALLERS_expiry_not_D6s_default)
+§5.6's triad is *owner · approval · expiry*, and C1b seats the ... ok
+test_the_confession_names_exactly_the_harmed (packages.spine.tests.test_confession.Confession.test_the_confession_names_exactly_the_harmed) ... ok
+test_the_confession_notice_is_safety_adjacent_so_A_never_holds_it (packages.spine.tests.test_confession.Confession.test_the_confession_notice_is_safety_adjacent_so_A_never_holds_it) ... ok
+test_the_confession_reaches_EXACTLY_the_harmed_inside_the_window (packages.spine.tests.test_confession.Confession.test_the_confession_reaches_EXACTLY_the_harmed_inside_the_window)
+**THE WHOLE OF C1, DRIVEN AS A PRODUCTION PATH.** A named human ... ok
+test_the_confession_seals_the_CURRENT_belief_never_a_SUPERSEDED_one (packages.spine.tests.test_confession.Confession.test_the_confession_seals_the_CURRENT_belief_never_a_SUPERSEDED_one)
+**`AND superseded_at IS NULL` had no witness.** C1a's own ... ok
+test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE (packages.spine.tests.test_confession.Confession.test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE)
+**THE GUARD WAS CHECK-THEN-ACT AND A DOOR PROVED IT ON TWO LIVE ... ok
+test_the_double_arm_refusal_names_EVERY_prior_notice (packages.spine.tests.test_confession.Confession.test_the_double_arm_refusal_names_EVERY_prior_notice)
+**A REFUSAL THAT LISTS SOME OF THE WORLD IS A REFUSAL THAT ... ok
+test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION (packages.spine.tests.test_confession.Confession.test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION)
+The guard asks "did this approval bind the confession?", and a ... ok
+test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT (packages.spine.tests.test_confession.Confession.test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT)
+**THE F1 BOUNDARY, CLOSED BY CONSTRUCTION.** The C1a door asked ... ok
+test_the_reach_tally_names_EVERY_harmed_person_from_the_RECORD (packages.spine.tests.test_confession.Confession.test_the_reach_tally_names_EVERY_harmed_person_from_the_RECORD)
+One tally row per harmed person, derived from the sealed stores ... ok
+test_the_sealed_confession_cannot_be_corrected (packages.spine.tests.test_confession.Confession.test_the_sealed_confession_cannot_be_corrected) ... ok
+test_the_tally_REFUSES_a_notice_that_is_not_a_confession (packages.spine.tests.test_confession.Confession.test_the_tally_REFUSES_a_notice_that_is_not_a_confession)
+Pointed at the harming notice — an ordinary notice with a real ... ok
+test_the_tie_back_READS_the_recorded_correction_never_a_GUESS (packages.spine.tests.test_confession.Confession.test_the_tie_back_READS_the_recorded_correction_never_a_GUESS)
+**TWO CORRECTIONS NAMING THE SAME HARMED SET, WHICH IS THE ... ok
+test_the_urgency_FLOOR_admits_critical_and_refuses_below_it (packages.spine.tests.test_confession.Confession.test_the_urgency_FLOOR_admits_critical_and_refuses_below_it)
+Canon (ARCHITECTURE.md:636-641) says a harm_correction *"is ... ok
+test_two_sibling_confessions_DISPATCH_INDEPENDENTLY (packages.spine.tests.test_confession.Confession.test_two_sibling_confessions_DISPATCH_INDEPENDENTLY)
+Sibling confessions are two human acts, not two epochs of one: ... ok
+
+----------------------------------------------------------------------
+Ran 53 tests in 21.132s
+
+OK

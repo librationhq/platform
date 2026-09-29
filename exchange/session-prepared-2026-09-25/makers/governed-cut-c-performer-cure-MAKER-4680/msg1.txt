@@ -1,0 +1,38 @@
+test: the performer's enclosure, isolation, report and restoration witnesses — red on the performer's tip (doors 4679 B1/A4/A5, 4678 B1/A3)
+
+PR-125's cure unit, witnesses first (maker 4680, Claude Opus 5.5). One new
+class, GovernedHandoffCutCPerformerCure, appended at the END of
+test_governed_handoff_races.py, with one new apparatus class
+(CutCUnsentCommit) in the same appended section; every earlier line of the
+module is byte-identical. Run on 419912b4 plus this commit, worker 4680:
+"Ran 10 tests in 99.388s / FAILED (failures=9)", no ERROR, each FAIL at the
+assertion its docstring names:
+
+- E-W1 (door 4679 B1, R1): None != the enclosure's sentence — a page was
+  written on a campus flagged false before the beat.
+- E-W1b (R2): ([(1,)], [(1,)]) != ([(0,)], [(0,)]) — flag flipped after
+  the entry point, before pass 5's nomination; a page and page.sent written.
+- E-W2 (door 4679 A5, R1): None != the enclosure's sentence — an idle
+  campus created non-synthetic got a zero report.
+- E-W3 (R2's other write): unconfigured_contact written after the flip.
+- E-W4 (door 4679 A4/B-12, door 4678 A1, R4): 'emergency_handoff' not
+  found in the beat's output though an accept committed.
+- E-W5 (R3, R2's timeouts): "True is not false" — the beat waited for the
+  held row lock (15 s Timer) and then paged both (sent 2).
+- E-W6 (door 4678 B1, R5): ('awaiting_human', None, 1) !=
+  ('manual_required', 'adapter_missing', 1) after the seam's return.
+- E-W6b (R5 keeps D8's restoration): ok on the tip BY CONSTRUCTION; its σ
+  (the restoration arm restores nothing) is owed with the cure.
+- E-W7 (door 4678 A3, R6, Decision A5's branch) and E-W7b (R6, U8's
+  branch): the beat returned instead of raising OperationalError; the
+  connection was left open and INTRANS (fired True, closed False). On the
+  tip the A5 probe ran as a SAVEPOINT inside the uncommitted fence, read its
+  own outcome, and logged "already observed".
+
+Work manifest:
+449	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR125 Cut C performer cure under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

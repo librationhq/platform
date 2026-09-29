@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..a0b82157 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1334,7 +1334,7 @@ def _page_owed(conn, t, ep, contact, ack_minutes, pages):
+     the episode reads `unconfigured_contact` and no page is fabricated; a
+     later contact pages it, since the owed read keys on `page_id IS NULL`."""
+     with conn.transaction(), conn.cursor() as cur:
+-        _pre(cur, t)
++        assert_session_tenant(cur, t)
+         _rows(cur, t, ep)
+         row = cur.execute("SELECT h.card_id,h.page_status FROM spine.emergency_handoffs h"
+                           " WHERE h.tenant_id=%s AND h.episode_id=%s AND " + _PAGE_OWED, (t, ep)).fetchone()
