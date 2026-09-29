@@ -1,0 +1,19 @@
+--- executed body (test_assignment_words.py:98-111) ---
+sect = text.index("### 5.7")
+i = text.index("THE CLOSED LITERAL TABLE", sect)
+i = text.index(":**", i) + 3
+j = text.index("A literal not in this table does not exist", i)
+block = text[i:j]
+parts = _re.split(r"`([a-z_]+)\.`", block)
+canon = set()
+for k in range(1, len(parts), 2):
+    ns, seg = parts[k], parts[k + 1]
+    for cell in seg.split("\u00b7"):
+        cell = _re.sub(r"\*\([^)]*\)\*", "", cell)
+        toks = _re.findall(r"[a-z_]{2,}", cell)
+        if len(toks) == 1:
+            canon.add(f"{ns}.{toks[0]}")
+[HEAD] namespaces: 24 canon: 92 db: 92 latest_migration: 0127
+[HEAD] only in DB: []
+[HEAD] only in canon: []
+[HEAD] handoff cells: ['emergency_handoff.artifact_ratified', 'emergency_handoff.artifact_revoked', 'redirect.contact_attempted', 'redirect.deflection_sealed', 'redirect.handoff_confirmed', 'redirect.handoff_progress']

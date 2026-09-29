@@ -1,0 +1,71 @@
+test_AN_ASSESSMENT_WITHOUT_A_TENANT_IS_REFUSED (packages.spine.tests.test_criteria_seal.SealAssessment.test_AN_ASSESSMENT_WITHOUT_A_TENANT_IS_REFUSED)
+**"EVERY MISSING NOT NULL" WAS THREE OF FOUR.** ... ok
+test_AN_EMPTY_THRESHOLD_IS_REFUSED_LIKE_A_MISSING_ONE (packages.spine.tests.test_criteria_seal.SealAssessment.test_AN_EMPTY_THRESHOLD_IS_REFUSED_LIKE_A_MISSING_ONE)
+**A SABOTAGE SURVIVED AND BOUGHT THIS.** The referee tested ... ok
+test_AN_UNDEDUPED_AUDIENCE_IS_REFUSED (packages.spine.tests.test_criteria_seal.SealAssessment.test_AN_UNDEDUPED_AUDIENCE_IS_REFUSED)
+`people` is `None` until step 5 runs. Sealing then would ... ok
+test_A_BARE_BOOLEAN_IS_NOT_A_THRESHOLD (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_BARE_BOOLEAN_IS_NOT_A_THRESHOLD)
+**A REGRESSION THE TOTAL LAW INTRODUCED.** Making the law ... ok
+test_A_CALLER_DICT_CANNOT_SHADOW_WHAT_THE_STEP_RECORDED (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_CALLER_DICT_CANNOT_SHADOW_WHAT_THE_STEP_RECORDED)
+**THIS WITNESS ASSERTED THE INVERSION, WITH ITS OWN FIXTURE ... ok
+test_A_DECLARED_ABSENCE_MUST_ACTUALLY_DECLARE_SOMETHING (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_DECLARED_ABSENCE_MUST_ACTUALLY_DECLARE_SOMETHING)
+The law checked key NAMES, so any three-key dict passed. A ... ok
+test_A_NAIVE_AS_OF_IS_REFUSED_NOT_LOCALIZED (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_NAIVE_AS_OF_IS_REFUSED_NOT_LOCALIZED)
+A naive `datetime` HAS `astimezone`, and ... ok
+test_A_ONE_IDENTITY_SWAP_UNDER_CONSTANT_COUNT_BREAKS_THE_DIGEST (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_ONE_IDENTITY_SWAP_UNDER_CONSTANT_COUNT_BREAKS_THE_DIGEST)
+**§5.6's negative acceptance criterion, verbatim:** *"a ... ok
+test_A_RECIPIENT_WITH_NO_AS_OF_IS_REFUSED_NOT_SUBSTITUTED (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_RECIPIENT_WITH_NO_AS_OF_IS_REFUSED_NOT_SUBSTITUTED)
+**NO FIXTURE COULD SHOW THIS, so a sabotage of the refusal ... ok
+test_A_STEP_AND_THE_CALLER_CANNOT_BOTH_SUPPLY_A_THRESHOLD (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_STEP_AND_THE_CALLER_CANNOT_BOTH_SUPPLY_A_THRESHOLD)
+If both supplied one, the seal would silently pick — and the ... ok
+test_A_THRESHOLD_CANNOT_NEST_WITHOUT_BOUND (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_THRESHOLD_CANNOT_NEST_WITHOUT_BOUND)
+The recursion has a depth cap and nothing witnessed it — a ... ok
+test_A_THRESHOLD_SHAPE_THE_ROW_CANNOT_HOLD_IS_A_NAMED_REFUSAL (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_THRESHOLD_SHAPE_THE_ROW_CANNOT_HOLD_IS_A_NAMED_REFUSAL)
+**THE CONTENT LAW'S LAST BRANCH, AND ITS NESTED KEYS.** ... ok
+test_A_THRESHOLD_THE_LAW_NAMES_AND_NOBODY_SUPPLIES_IS_REFUSED (packages.spine.tests.test_criteria_seal.SealAssessment.test_A_THRESHOLD_THE_LAW_NAMES_AND_NOBODY_SUPPLIES_IS_REFUSED)
+The referee has to REFUSE, not warn: the row is INSERT-only ... ok
+test_EVERY_MISSING_NOT_NULL_REFUSES_RATHER_THAN_GUESSING (packages.spine.tests.test_criteria_seal.SealAssessment.test_EVERY_MISSING_NOT_NULL_REFUSES_RATHER_THAN_GUESSING) ... ok
+test_EVERY_WAY_THE_ANSWER_IS_SHORT_RIDES_IN_THE_SEAL (packages.spine.tests.test_criteria_seal.SealAssessment.test_EVERY_WAY_THE_ANSWER_IS_SHORT_RIDES_IN_THE_SEAL)
+**DERIVED OVER THE AUDIENCE, NOT A LIST.** §5.5 makes each of ... ok
+test_NO_KEY_ESCAPES_THE_CONTENT_LAW (packages.spine.tests.test_criteria_seal.SealAssessment.test_NO_KEY_ESCAPES_THE_CONTENT_LAW)
+**THE GUARD STOPPED AT THE BOUNDARY OF THE DEMONSTRATION, ... ok
+test_RECIPIENT_COUNT_COUNTS_PEOPLE_NOT_REASONS (packages.spine.tests.test_criteria_seal.SealAssessment.test_RECIPIENT_COUNT_COUNTS_PEOPLE_NOT_REASONS)
+§5.5's magnitude guard parks a delta *">5% of the audience or ... ok
+test_THE_CONTENT_LAW_HOLDS_ON_BOTH_CHANNELS (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_CONTENT_LAW_HOLDS_ON_BOTH_CHANNELS)
+**THE CURE RE-CREATED ITS OWN DEFECT ONE FIELD OVER**, which ... ok
+test_THE_DIGEST_COMMITS_TO_HOW_THE_PERSON_WAS_REACHED (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_DIGEST_COMMITS_TO_HOW_THE_PERSON_WAS_REACHED)
+**`str(r.declared)` CAN BE DROPPED FROM THE DIGEST MATERIAL ... ok
+test_THE_DIGEST_COMMITS_TO_THE_MEMBERSHIP_EVIDENCE (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_DIGEST_COMMITS_TO_THE_MEMBERSHIP_EVIDENCE)
+§5.5's *"memberships-as-of"*. Same evidence → same digest, ... ok
+test_THE_DIGEST_IS_THE_SAME_IN_EVERY_SESSION_TIMEZONE (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_DIGEST_IS_THE_SAME_IN_EVERY_SESSION_TIMEZONE)
+**THE FIRST VERSION OF THIS WITNESS COULD NOT SEE ITS OWN ... ok
+test_THE_DOUBT_CEILING_DISTINGUISHES_EVERY_RELATION_FROM_A_LIST (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_DOUBT_CEILING_DISTINGUISHES_EVERY_RELATION_FROM_A_LIST)
+`relations=None` means EVERY lawful relation — a materially ... ok
+test_THE_LAWS_THREE_NAMES_COME_FROM_THE_LAW (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_LAWS_THREE_NAMES_COME_FROM_THE_LAW)
+`SEC_5_6_THRESHOLDS` is a literal list, justified as a ... ok
+test_THE_PROSE_BOUND_IS_ON_THE_ROW_NOT_ONLY_THE_FIELD (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_PROSE_BOUND_IS_ON_THE_ROW_NOT_ONLY_THE_FIELD)
+The 500-character cap read as a bound on quantity and bounded ... ok
+test_THE_RATIFIED_DOUBT_CEILING_IS_DECLARED_ABSENT_NOT_SUBSTITUTED (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_RATIFIED_DOUBT_CEILING_IS_DECLARED_ABSENT_NOT_SUBSTITUTED)
+**A door refused the first version for filing the doubt ... ok
+test_THE_SEALED_CORROBORATION_IS_THE_ANSWER_AND_NOT_THE_KEY (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SEALED_CORROBORATION_IS_THE_ANSWER_AND_NOT_THE_KEY)
+**`assertIn("corroborated_by_one_reason", traces[0])` CANNOT ... ok
+test_THE_SEALED_EVENT_COUNTS_PEOPLE_NOT_ROWS (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SEALED_EVENT_COUNTS_PEOPLE_NOT_ROWS)
+The snapshot's `recipient_count` was witnessed; **the EVENT ... ok
+test_THE_SEALED_ROW_CANNOT_BE_CORRECTED (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SEALED_ROW_CANNOT_BE_CORRECTED)
+The reason every refusal above exists. ... ok
+test_THE_SEALED_THRESHOLDS_DO_NOT_DEPEND_ON_KEY_ORDER (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SEALED_THRESHOLDS_DO_NOT_DEPEND_ON_KEY_ORDER)
+**ASSERT THE PROPERTY, NOT THE PROXY.** The proxy was ... ok
+test_THE_SEALED_TRACE_NAMES_THE_EDGES_THAT_REACHED_THE_PERSON (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SEALED_TRACE_NAMES_THE_EDGES_THAT_REACHED_THE_PERSON)
+`edge_types` is the only part of the sealed trace that says ... ok
+test_THE_SEAL_REFUSES_WITH_NO_SESSION_TENANT (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SEAL_REFUSES_WITH_NO_SESSION_TENANT)
+The seal calls `assert_session_tenant`, and nothing witnessed ... ok
+test_THE_SNAPSHOT_AND_ITS_SEAL_LAND_TOGETHER (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SNAPSHOT_AND_ITS_SEAL_LAND_TOGETHER) ... ok
+test_THE_SNAPSHOT_DOES_NOT_SURVIVE_A_SEAL_THAT_FAILED (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_SNAPSHOT_DOES_NOT_SURVIVE_A_SEAL_THAT_FAILED)
+**"LAND TOGETHER" WAS WITNESSED ON THE HAPPY PATH ONLY.** ... ok
+test_THE_TRACE_CARRIES_EVERY_REASON_AND_THE_CORROBORATION (packages.spine.tests.test_criteria_seal.SealAssessment.test_THE_TRACE_CARRIES_EVERY_REASON_AND_THE_CORROBORATION)
+§5.5 step 5: each recipient carries an inclusion-reason ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 17.664s
+
+OK
