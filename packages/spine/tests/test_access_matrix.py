@@ -251,9 +251,23 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 76,
+            len(self.surfaces), 84,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (75→76 on 2026-09-15 is 0124's "
+            "view entered or left the system. (76→84 on 2026-09-29 is 0127's "
+            "eight spine.emergency_handoff* tables — the governed fictional "
+            "emergency handoff. SEVEN are tenant-scoped, RLS-ENABLED "
+            "and RLS-FORCED: emergency_handoff_artifacts, _heads, "
+            "_revocations, emergency_handoffs, _attempts, _outbox and "
+            "_permits. ONE is GLOBAL: emergency_handoff_settings, no "
+            "tenant_id and no RLS, one provisional version-1 row of timing "
+            "constants that its own trigger keeps immutable — no tenant "
+            "rows, no person data. ALL EIGHT GRANTED TO NO MATRIX ROLE: 0127 "
+            "writes no GRANT, the owner is the migration identity, and "
+            "spine_app's S/I/U reach on them rides 0116's DEFAULT PRIVILEGES "
+            "— the ruled succession test_every_GRANTED_cell_is_PINNED drops "
+            "by name, beside every owner cell — so their absence from every "
+            "GRANTED cell is proven by that test staying green. Before: "
+            "75→76 on 2026-09-15 is 0124's "
             "spine.ai_prose — G-14's first door, the P0 the founder put "
             "ahead of docket item 1: a model's paraphrase used to land in "
             "spine.ai_runs.output, which is immutable at rest (0007 R4), so "
