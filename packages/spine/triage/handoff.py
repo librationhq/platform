@@ -832,10 +832,34 @@ _LATE = (
 _EARLIER = "(spine.eh_predecessor(h.tenant_id,h.card_id)->>'origin_at')::timestamptz"
 
 # ── the nominations (plan v2 §3.1), each LIMIT batch_limit ─────────────────
-#: Pass 1 (A): contact_attempted cards with no episode yet; `engaged`-only
-#: cards are Contract §1's visible exclusions.
+#: Pass 1 (A): contact_attempted cards with no episode yet. A WEB `engaged`
+#: card stays out: its deflection may still render, and discovered before it
+#: does, it would be absorbed as `no_compatible_predecessor` for good. Pass 1b
+#: takes the SMS-only `engaged` ones as manual obligations (Contract §3:
+#: "a manual discovery record with nullable predecessor", never a send identity).
 _UNDISCOVERED = (
     "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='contact_attempted'"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
+    " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
+    " ORDER BY c.created_at,c.card_id LIMIT %s")
+#: Pass 1b (PR-126 (4)): an `engaged` card with at least one report, EVERY
+#: report `member_sms`, and no episode yet. The render route refuses every
+#: non-web report, so such a card can never gain a compatible predecessor:
+#: the guard records it manual_required / no_compatible_predecessor /
+#: discovery_only, and pass 5 pages the on-call human. Nothing is sent.
+# ponytail: `_discover` does not re-read this predicate under the card lock.
+# Safe because no product path changes a card's reports or moves an SMS-only
+# card's overlay, and the guard derives every recorded value under the card
+# lock, so even a mis-nomination is recorded truthfully. Revisit when a merge
+# performer lands (ledger row G-A15-a): it could join a web report to the card.
+# ponytail: a tenant scan by overlay, as pass 1; an index on (tenant_id,
+# overlay) if a campus ever carries many.
+_SMS_ONLY_ENGAGED = (
+    "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='engaged'"
+    " AND EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id=c.tenant_id"
+    " AND r.card_id=c.card_id AND r.source_channel='member_sms')"
+    " AND NOT EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id=c.tenant_id"
+    " AND r.card_id=c.card_id AND r.source_channel<>'member_sms')"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
     " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
     " ORDER BY c.created_at,c.card_id LIMIT %s")
@@ -1420,7 +1444,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     in order, each move its own top-level transaction under PRE(t) and
     ROWS(ep), isolated per row (`_isolated`):
 
-      1. discovery (A); 2a. state the guard can move now — bind or
+      1. discovery (A), then 1b. SMS-only `engaged` cards as manual
+      obligations (PR-126 (4)); 2a. state the guard can move now — bind or
       manualize; 2b. records owed once — the missed deadline, S1; 3.
       recovery and restoration — expired claims, reconcile rows, seam
       restorations, three bounded arms (Decision A3); 4. the ladder's moves
@@ -1439,8 +1464,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     ran, before its transaction's COMMIT, so a COMMIT refused afterwards
     leaves it counted — except `claimed`, `accepted`, `refused` and
     `unknown`, taken after the COMMIT returned.
-      discovered — pass-1 episodes this sweep's INSERT created (a concurrent
-        same-card discovery creates none).
+      discovered — pass-1 and pass-1b episodes this sweep's INSERT created
+        (a concurrent same-card discovery creates none).
       bound — waiting_proof→queued bindings `_state` wrote, in pass 2a or
         in a drift re-read of any pass.
       claimed — B intents whose COMMIT was acknowledged (pending→claimed,
@@ -1454,23 +1479,30 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
         known history (U7: counted though no accept ran, door 4678 A2).
       unknown — fence transactions that committed with an unavailable or
         conflict result, from the accept or from the lookup.
-      recovered — pass-3 lookups appended, whatever the seam said
-        (not_seen, accepted, refused, unavailable or conflict).
+      recovered — the lookups appended by pass 3's first two arms (expired
+        claims and reconcile rows), whatever the seam said (not_seen,
+        accepted, refused, unavailable or conflict). The restoration arm's
+        own lookup is appended and counted in no key; a restoration it
+        permits is counted in `restored`.
       restored — S2 restorations written; advanced — contact_advanced
         writes; deadline_missed — first-deadline misses written;
         origin_corrected — S1 origin corrections written.
       manual — {reason: n}, manual_required writes by reason: the guard's
         own reason, or the performer's `ladder_exhausted`,
         `adapter_missing` or `clock_uncertain`.
-      held — {drift: rows refused `eh_entry_authority`/`eh_entry_claim` or
-        a moved authority whose re-read found no guard reason; cap: rows
-        refused `eh_budget`}; neither is retried in the beat.
+      held — {drift, cap}; neither is retried in the beat. `drift` counts a
+        row refused `eh_entry_authority` or `eh_entry_claim`, or whose
+        authority moved, only when the re-read under the locks finds no
+        guard reason. With a reason, a row still live or seam-manual is
+        manualized and counted in `manual`; a re-read that finds it
+        confirmed or already manual writes nothing and counts it in no key.
+        `cap` counts rows refused `eh_budget`.
       contention — row moves refused 55P03, 57014, 40P01 or 40001, in any
         pass (pass 5 included), once per refusal.
       over_budget — accept calls that took over one second (monotonic).
       failures — [{card_id | episode_id | page_id: the id, error: the
         exception's type name}], one per row move that raised any other
-        refusal (card_id in pass 1, page_id for a stale seal), and one per
+        refusal (card_id in passes 1 and 1b, page_id for a stale seal), and one per
         `callback_error`.
       pages — pass 5, present once its configuration reads succeeded:
         {sent: page rows `_page` inserted, unconfigured: episodes marked
@@ -1491,6 +1523,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
                 "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0,
                 "over_budget": 0, "failures": []})
     for (card,) in _nominate(conn, t, _UNDISCOVERED, (t, n)):
+        _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
+    for (card,) in _nominate(conn, t, _SMS_ONLY_ENGAGED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (ep,) in _nominate(conn, t, _MOVABLE, (t, n)):
         _isolated(conn, t, ep, out, lambda: _state(conn, t, ep, out))
