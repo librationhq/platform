@@ -788,6 +788,7 @@ class GovernedHandoffCutCConcurrency(unittest.TestCase):
         second.join(10)
         self.assertFalse(first.is_alive() or second.is_alive(), 'bound reached: a worker thread did not finish')
         self.assertEqual(gh.cutc_episodes(self), 1, results)
+        self.assertTrue(paused.is_set(), 'the race did not happen: the loser never paused, so the two beats ran one after the other and this witness proved nothing')
         self.assertEqual(gh.cutc_operations(self, card).count('discovered'), 1)
         self.assertEqual([gh.cutc_organ(results[n]).get('failures') for n in ('winner', 'loser')], [[], []], results)
 
@@ -827,6 +828,7 @@ class GovernedHandoffCutCConcurrency(unittest.TestCase):
         self.assertFalse(first.is_alive() or second.is_alive(), 'bound reached: a worker thread did not finish')
         receipts, calls = gh.cutc_store(path, db_util.TENANT)
         self.assertEqual(len(receipts), 1, results)
+        self.assertTrue(paused.is_set(), 'the race did not happen: the loser never paused, so the two beats ran one after the other and this witness proved nothing')
         self.assertEqual(calls, {'accepted': 1})
         for name in ('winner', 'loser'):
             organ = gh.cutc_organ(results[name])
@@ -934,13 +936,20 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         fixture rows), the ratifier-owner disabled (owner-labelled UPDATE).
         Expected: zero calls; `manual_required` with the exact
         `eh_invalid_reason` (artifact_revoked, artifact_revoked,
-        release_changed, owner_unavailable); the claimed row left for D
-        (`zz_eh_episode_mirrors` cancels pending rows only); after the lease,
-        D's lookup `not_seen` settles it `cancelled`, failures == [].
+        release_changed, owner_unavailable); in the same beat the claimed
+        row becomes `reconcile` with the episode's `recovery_pending` true —
+        an earlier possible entry is owed its recovery, never left a live
+        claim (PR-117 (4); contract §4's `cancelled` row: "if an earlier
+        possible entry exists it must be reconcile instead"; 0127's
+        `zz_eh_episode_mirrors` claimed arm, maker 4664's `7c622f8c`); after
+        the lease, D's lookup `not_seen` settles it `cancelled` (the guard
+        admits `cancelled` when `eh_invalid_reason` is non-null),
+        failures == [] — TRANSITION-CORRECTION U6/S4c's proof order,
+        `manual_required` then `recovery_completed` (not asserted here).
         σ: settle `pending` regardless of `eh_invalid_reason` (the outbox
         guard refuses) → asserts on FAILURES and STATE.
         Role: owner DSN. Real wait: one 10-s lease, shared by all four.
-        First RED on B: "a claimed row exists after B" (none), revocation case.
+        First RED on B: "B's claimed row is `reconcile` after the beat" (none), revocation case.
         """
         side = self.side
 
@@ -964,9 +973,10 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
             x.reason = reason
             with gh.cutc_on(self, x.tenant), cutc_barrier(lambda x=x, act=act: act(x)):
                 out = gh.cutc_beat(self, x.fake, 'fictional-cutc-w16')
-                self.assertEqual(self._states(x.card), [('claimed', 1)], out)
+                self.assertEqual(self._states(x.card), [('reconcile', 1)], out)
                 episode = gh.cutc_episode(self, x.card)
                 self.assertEqual((episode['phase'], episode['manual_reason']), ('manual_required', reason), out)
+                self.assertTrue(episode['recovery_pending'], out)
                 self.assertEqual(gh.cutc_store(x.path, x.tenant), ([], {}))
             campuses.append(x)
         gh.cutc_leases_expired(self, [x.tenant for x in campuses])
