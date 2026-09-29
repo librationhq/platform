@@ -257,3 +257,5 @@ driver; this one now has both.
 **Spent 2026-09-30 02:54 IST by the same session, appended:** **4701** (door: the plan for the as-of question's valid-time half). **Next free id for a new agent here: 4702.**
 
 **Spent 2026-09-30 03:13 IST by the same session, appended:** **4702** (maker: send-crash recovery's witnesses). **Next free id for a new agent here: 4703.**
+
+**Spent 2026-09-30 03:17 IST by the same session, appended:** **4703** (investigator: the measurement of residual E-27). **Next free id for a new agent here: 4704.**
