@@ -2440,6 +2440,8 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         (door 4678's drive D9). `_recover`'s comment names the close S5a; by
         TC's rows the pair it writes is S3's — the first known outcome, then
         recovery_completed, in one transaction.
+        (PR-133 (2), 2026-09-30: the second 0127 amendment corrected that
+        comment to name S3.)
 
         Failure mode: the known accepted outcome is found but the recovery it
         closes stays open (recovery_pending true, the episode out of pass 4

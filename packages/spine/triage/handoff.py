@@ -813,7 +813,8 @@ _BINDABLE = (
     " AND spine.eh_artifact_proof(x)='sealed' AND x.expires_at>clock_timestamp() AND x.mode='fake_auto'"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
     " WHERE r.tenant_id=x.tenant_id AND r.artifact_id=x.artifact_id)"
-    " AND spine.eh_authority_actors(x,coalesce(h.owner_operator_id,x.owner_operator_id))))")
+    " AND spine.eh_authority_actors(x,coalesce(h.owner_operator_id,x.owner_operator_id))"
+    " AND (h.artifact_id IS NULL OR x.artifact_id=h.artifact_id)))")
 #: Decision A6's one manual arm: a live or seam-manual episode whose
 #: guard-computed reason is non-null and not a confirmation. Since U2
 #: (0127's eh_invalid_reason, null-artifact branch) the function computes
@@ -893,26 +894,19 @@ _RECONCILE = (
     " AND a.expected_store_uuid=%s"
     " ORDER BY coalesce(a.lookup_observations->-1->>'kind' IN ('unavailable','conflict'),false),"
     "h.origin_at,h.episode_id LIMIT %s")
-#: S2 restores only what pass 4 can move (PR-125 R5; door 4678 B1): the
-#: latest attempt — the one 0127's seam_restored branch reads — must be the
-#: attempt at the episode's CURRENT index, the one `_intent` joins, or there
-#: must be none. An episode advanced past a refused contact with no attempt
-#: yet at its new index stays manual_required, visible and paged.
-# ponytail: fail-closed; lifted with E-19's reviewed 0127 amendment, which
-# admits queued/no_intent for that case.
-_CURRENT = "(a.attempt_id IS NULL OR a.contact_index=h.contact_index)"
-#: Pass 3, arm 3: seam restorations (S2), store-matched when an attempt exists.
+# S2 reads the attempt at the episode's current index — the one `_intent` joins
+# and 0127's seam_restored branch reads (E-19; PR-125 (3)) — or none.
+#: Pass 3, arm 3: seam restorations (S2), store-matched when the current index has an attempt.
 _RESTORABLE = (
-    "SELECT h.episode_id FROM spine.emergency_handoffs h LEFT JOIN LATERAL ("
-    "SELECT x.attempt_id,x.contact_index,x.expected_store_uuid,x.lookup_observations->-1->>'kind' AS kind"
-    " FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=h.tenant_id"
-    " AND x.episode_id=h.episode_id ORDER BY x.contact_index DESC LIMIT 1) a ON true"
-    " WHERE h.tenant_id=%s AND " + _CURRENT + " AND h.phase='manual_required'"
+    "SELECT h.episode_id FROM spine.emergency_handoffs h LEFT JOIN spine.emergency_handoff_attempts a"
+    " ON (a.tenant_id,a.episode_id,a.contact_index)=(h.tenant_id,h.episode_id,h.contact_index)"
+    " WHERE h.tenant_id=%s AND h.phase='manual_required'"
     " AND h.manual_reason IN ('adapter_missing','backend_unavailable') AND NOT h.recovery_pending"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts y WHERE y.tenant_id=h.tenant_id"
     " AND y.episode_id=h.episode_id AND y.outcome='accepted')"
     " AND (a.expected_store_uuid IS NULL OR a.expected_store_uuid=%s)"
-    " ORDER BY coalesce(a.kind IN ('unavailable','conflict'),false),h.origin_at,h.episode_id LIMIT %s")
+    " ORDER BY coalesce(a.lookup_observations->-1->>'kind' IN ('unavailable','conflict'),false),"
+    "h.origin_at,h.episode_id LIMIT %s")
 #: Pass 4 (B, C and the ladder): Contract §6's "sweep batch20 oldest due
 #: items ordered (due_at,origin_at,episode_id)"; held rows stay nominated.
 _DUE = (
@@ -1125,7 +1119,7 @@ def _recover(conn, t, ep, attempt, fake, out):
             cur.execute("UPDATE spine.emergency_handoff_outbox SET state=%s WHERE tenant_id=%s AND attempt_id=%s",
                         ("pending" if reason is None else "cancelled", t, attempt))
         elif seen.status in ("accepted", "refused") and pending:
-            # S5a: the known outcome and the close of its recovery, one commit.
+            # TC S3: the first known outcome and the close of its recovery, one commit (PR-133 (2); door 4690 A4).
             cur.execute("UPDATE spine.emergency_handoffs SET recovery_pending=false"
                         " WHERE tenant_id=%s AND episode_id=%s", (t, ep))
         out["recovered"] += 1
@@ -1141,11 +1135,10 @@ def _restore(conn, t, ep, fake, out):
         _rows(cur, t, ep)
         row = cur.execute(
             "SELECT a.attempt_id,a.status,a.outcome,a.expected_store_uuid,a.request_sha256,o.state,"
-            "clock_timestamp()<h.last_observed_at FROM spine.emergency_handoffs h LEFT JOIN LATERAL ("
-            "SELECT x.* FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=h.tenant_id"
-            " AND x.episode_id=h.episode_id ORDER BY x.contact_index DESC LIMIT 1) a ON true"
+            "clock_timestamp()<h.last_observed_at FROM spine.emergency_handoffs h LEFT JOIN spine.emergency_handoff_attempts a"
+            " ON (a.tenant_id,a.episode_id,a.contact_index)=(h.tenant_id,h.episode_id,h.contact_index)"
             " LEFT JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
-            " WHERE h.tenant_id=%s AND h.episode_id=%s AND " + _CURRENT + " AND h.phase='manual_required'"
+            " WHERE h.tenant_id=%s AND h.episode_id=%s AND h.phase='manual_required'"
             " AND h.manual_reason IN ('adapter_missing','backend_unavailable') AND NOT h.recovery_pending"
             " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts y WHERE y.tenant_id=h.tenant_id"
             " AND y.episode_id=h.episode_id AND y.outcome='accepted')", (t, ep)).fetchone()
