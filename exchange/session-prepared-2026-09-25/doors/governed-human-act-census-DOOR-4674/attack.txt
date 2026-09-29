@@ -1,0 +1,33 @@
+S1 ratify: 201 ratified_by = dean-rivera operator.handle = dean-rivera
+S1 pending before fold: [(None, 'emergency_handoff.artifact_ratified', {'ref': 'dean-rivera', 'type': 'human'})]
+S1 proof (sql, py) before fold: ('pending', 'pending')
+S1 fold (human leg): {'sealed': 1, 'quarantined': 0}
+S1 proof after human leg: ('sealed', 'sealed')
+S1 stripped == ratification_proof - '_actor': [(True,)]
+S1 stage stripped copy: 1
+S1 fold (no-human leg): {'sealed': 0, 'quarantined': 1}
+S1 last quarantine reason: [('human-act literal without its human: emergency_handoff.artifact_ratified',)]
+S1 events for a1: [(None, 'human', 'dean-rivera')]
+S1 proof after the arm: ('refused', 'refused')
+S1 setUp's quarantine delete: 1
+S1 proof after quarantine rows deleted: ('refused', 'refused')
+S2 ratify replacement: 201
+S2 fold (replacement + auto-revocation of a1): {'sealed': 2, 'quarantined': 0}
+S2 proof(a2) before attack: ('sealed', 'sealed')
+S2 stage system_job copy (ratified): 1
+S2 fold system_job copy (ratified): {'sealed': 1, 'quarantined': 0}
+S2 events for a2: [(None, 'human', 'dean-rivera'), (None, 'system_job', 'x')]
+S2 proof(a2) after attack: ('refused', 'refused')
+S3 revoke: revoked_by = dean-rivera
+S3 fold (human leg): {'sealed': 1, 'quarantined': 0}
+S3 stage system_job copy (revoked): 1
+S3 fold system_job copy (revoked): {'sealed': 1, 'quarantined': 0}
+S3 stage stripped copy (revoked): 1
+S3 fold stripped copy (revoked): {'sealed': 0, 'quarantined': 1}
+S3 last quarantine reason: [('human-act literal without its human: emergency_handoff.artifact_revoked',)]
+S3 events for a2 (revoked): [(None, 'human', 'dean-rivera'), (None, 'system_job', 'x')]
+S4 staging rows by (literal, folded): [('emergency_handoff.artifact_ratified', True, 4), ('emergency_handoff.artifact_revoked', True, 4)]
+S4 unnarrowed DELETE (the old setUp): RAISED CheckViolation: eh_proof_immutable
+S4 narrowed DELETE (the new setUp): 0
+S4 un-fold a leftover row: RAISED CheckViolation: eh_proof_immutable
+S4 a fold now finds: {'sealed': 0, 'quarantined': 0}
