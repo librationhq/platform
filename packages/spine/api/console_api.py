@@ -3497,10 +3497,10 @@ def _handoff_conn():
 
 
 @router.post("/emergency-handoff/artifacts")
-async def console_handoff_ratify(request: Request, response: Response,
+async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await request.body())
+        body = governed_handoff.parse_body(await req.body())
         with _handoff_conn() as conn:
             status, result = governed_handoff.ratify_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator, body=body)
@@ -3522,10 +3522,10 @@ def console_handoff_artifact(artifact_id: uuid.UUID,
 
 
 @router.post("/emergency-handoff/artifacts/{artifact_id}/revoke")
-async def console_handoff_revoke(artifact_id: uuid.UUID, request: Request,
+async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await request.body())
+        body = governed_handoff.parse_body(await req.body())
         with _handoff_conn() as conn:
             return governed_handoff.revoke_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator,
@@ -3560,10 +3560,10 @@ def console_card_handoff(card_id: uuid.UUID,
 
 
 @router.post("/emergency-handoffs/{episode_id}/claim")
-async def console_handoff_claim(episode_id: uuid.UUID, request: Request,
+async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
                                 operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await request.body())
+        body = governed_handoff.parse_body(await req.body())
         with _handoff_conn() as conn:
             return governed_handoff.claim_handoff(
                 conn, tenant_id=operator.tenant_id, operator=operator,
