@@ -1177,7 +1177,21 @@ BEGIN
  IF EXISTS(SELECT 1 FROM spine.cards WHERE tenant_id=e.tenant_id AND card_id=e.card_id AND overlay='handoff_confirmed') THEN RETURN 'human_confirmed'; END IF;
  IF e.phase='manual_required' AND e.manual_reason NOT IN ('adapter_missing','backend_unavailable') THEN RETURN e.manual_reason; END IF;
  a:=(SELECT x FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=e.tenant_id AND x.artifact_id=e.artifact_id);
- IF a.artifact_id IS NULL THEN RETURN 'artifact_missing'; END IF;
+ IF a.artifact_id IS NULL THEN
+  -- E-2: an unbound episode's reason is what the discovery INSERT computes
+  -- now, in its order: the source first (awaiting_fold: nothing to record
+  -- yet), then the tenant's head artifact.
+  source:=spine.eh_predecessor(e.tenant_id,e.card_id);
+  IF source->>'status' IS DISTINCT FROM 'eligible' THEN
+   RETURN CASE WHEN source->>'status'='awaiting_fold' THEN NULL ELSE source->>'status' END; END IF;
+  a:=(SELECT x FROM spine.emergency_handoff_artifacts x JOIN spine.emergency_handoff_heads h
+      ON (h.tenant_id,h.artifact_id)=(x.tenant_id,x.artifact_id) WHERE x.tenant_id=e.tenant_id);
+  RETURN CASE WHEN a.artifact_id IS NULL THEN 'artifact_missing'
+   WHEN EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations WHERE tenant_id=e.tenant_id AND artifact_id=a.artifact_id) THEN 'artifact_revoked'
+   WHEN a.expires_at<=clock_timestamp() THEN 'artifact_expired'
+   WHEN NOT spine.eh_authority_actors(a,a.owner_operator_id) THEN 'owner_unavailable'
+   WHEN a.mode='human_relay' THEN 'shadow_relay' END;
+ END IF;
  IF EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations WHERE tenant_id=e.tenant_id AND artifact_id=a.artifact_id)
   OR NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_heads WHERE tenant_id=e.tenant_id AND artifact_id=a.artifact_id) THEN RETURN 'artifact_revoked'; END IF;
  IF a.expires_at<=clock_timestamp() THEN RETURN 'artifact_expired'; END IF;
