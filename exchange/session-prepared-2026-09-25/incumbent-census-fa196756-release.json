@@ -1,0 +1,13 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+{
+  "source": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+  "worktree": "~/Work/.libration-platform-worktrees/acceptance-fa196756",
+  "worker": 86,
+  "selectors": [
+    "packages.spine.tests.test_tenant_coherence",
+    "packages.spine.tests.test_rls_probe"
+  ],
+  "timeout_seconds": 900,
+  "scope": "Discovery only: the two incumbent DB-backed schema-census modules have never run against migration 0127 (fa196756); their measured anchors (governed foreign-key count, internal RI ALWAYS trigger count, the RLS probe over every tenant table) are expected to move. No source change; whatever fails is recorded exactly and handed to a census maker under path 13 of the 16-path ceiling. Root-owned worker 86 (container spine-intake-test-pg-86, port 5587) so the concurrent acceptance run on worker 85 is untouched."
+}

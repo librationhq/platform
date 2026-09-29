@@ -1,0 +1,26 @@
+{
+  "started": "2026-09-29T09:55:18.979229+00:00",
+  "child_returncode": 1,
+  "pid": 25060,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 35.664699457993265,
+  "observed": {
+    "2dbae93bbf2d866e8283c1008cb8e4906fb4423f5e1307e663c4cd7857e21172": {
+      "name": "/spine-intake-test-pg-86",
+      "created": "2026-09-29T09:55:19.246892012Z",
+      "volumes": [
+        "6d0f84fd059072216f109c0614256c2dfab460f92929482ef94050b3584c9add"
+      ]
+    },
+    "be8c910faaef1bbaa45bd7eaed9bb84f42a4e0086480bf49278ebd6bcc2695a4": {
+      "name": "/spine-intake-test-pg-86",
+      "created": "2026-09-29T09:55:36.580070298Z",
+      "volumes": [
+        "02a1ccce3b215db941f9c4a301cf0e0e9dbd5fad2b61fd189aecbe125c4c4697"
+      ]
+    }
+  },
+  "observer_errors": []
+}

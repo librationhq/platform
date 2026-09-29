@@ -185,3 +185,9 @@ driver; this one now has both.
 **Spent 2026-09-25 04:18 IST by the same session, appended:** **4534** (maker: M-2b + M-3b — the instrument follow-ups the doors named: the ledger test's self-check gaps (door 4533 A13–A15) and the map's header sentence, prefix listing and remaining ceilings (bypass door 4532 A13–A15; door 4531 A1, A7)). **Next free id for a new agent here: 4535.**
 
 **Spent 2026-09-25 07:42 IST by the same session, appended:** **4535** (door: M-2b + M-3b `d1deb55e`, ordinary review), **4536** (bypass door: M-2b + M-3b `d1deb55e`, the bypass question only). **Next free id for a new agent here: 4537.**
+
+**Spent 2026-09-29 15:14 IST by the Claude Code continuation session (founder live; product W2 codex/governed-handoff-root-r3 at fa196756), appended:** the Codex hand's ids 4538–4651 are recorded in `exchange/DOCKET-2026-09-26.md`, not above; **4652** (maker: three named-refusal cures in 0127), **4653** (maker: invalid-authority cancellation mirror), **4654** / **4655** (doors, one per unit). Worker ids equal agent ids; containers `spine-intake-test-pg-<id>`; ports 5501+id. **Next free id for a new agent here: 4656.**
+
+**Spent 2026-09-29 15:23 IST by the same session, appended:** **4656** (investigator: the Cut C performer plan, report-only). Root-owned runtimes keep the Codex hand's **85** (container `spine-intake-test-pg-85`, port 5586). **Next free id for a new agent here: 4657.**
+
+**Spent 2026-09-29 15:28 IST by the same session, appended:** **4657** (maker: path-13 tenant-coherence census anchors) and root-owned **86** (the census discovery run, container `spine-intake-test-pg-86`, port 5587). **Next free id for a new agent here: 4658.**

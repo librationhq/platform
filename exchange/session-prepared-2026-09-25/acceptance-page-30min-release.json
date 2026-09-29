@@ -1,0 +1,12 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+{
+  "source": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+  "worktree": "~/Work/.libration-platform-worktrees/acceptance-fa196756",
+  "worker": 85,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.acceptance_real_thirty_minute_page_deadline_seals_stale_exactly_once"
+  ],
+  "timeout_seconds": 2100,
+  "scope": "PR97's mandatory explicit real thirty-minute page acceptance, outside default discovery by design: actual oncall_page_ack policy (30 min), no backdating, no clock override, the sealed 1800-second oracle untouched; setup plus the method's own <=1850 s wait budget inside a 2100 s outer lease. Run on a detached read-only worktree at fa196756 (the page path is untouched by the five cures in flight); one root-owned container spine-intake-test-pg-85 on port 5586."
+}
