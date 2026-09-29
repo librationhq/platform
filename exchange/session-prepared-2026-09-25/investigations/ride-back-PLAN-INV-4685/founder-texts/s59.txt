@@ -1,0 +1,3 @@
+`closed_unverified`. A reporter's No to the ride-back ask moves the track
+`work_done → in_progress`, sealed `verification.negative` (his ruling
+134): the work reopens, and after the next fix the reporter is asked again.

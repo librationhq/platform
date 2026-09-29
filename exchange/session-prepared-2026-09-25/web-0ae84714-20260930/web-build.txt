@@ -1,0 +1,13 @@
+
+> libration-member-web@0.1.0 build
+> tsc -b && vite build
+
+vite v8.2.0 building client environment for production...
+[2Ktransforming...✓ 117 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.29 kB
+dist/assets/index-D7aLU7NP.css   15.55 kB │ gzip:   3.91 kB
+dist/assets/index-BQ8GAONc.js   346.31 kB │ gzip: 102.63 kB
+
+✓ built in 411ms
