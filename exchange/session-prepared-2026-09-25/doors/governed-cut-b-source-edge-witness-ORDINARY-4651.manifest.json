@@ -1,0 +1,89 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "PR91 four source-witness ordinary review only",
+  "created_utc": "2026-09-29T00:47:09.618596+00:00",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-source-edge-witness-ORDINARY-4651.md",
+    "bytes": 9815,
+    "sha256": "d3e99ea91bd7fafb58ae0a3430bd957efc7e39466cb99b1d3470d237b638953f",
+    "read_scope": "whole authoritative report"
+  },
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-source-edge-witness-review-4651.md",
+      "bytes": 2428,
+      "sha256": "7b70101176c9485c72e2fa2182125998a21252ecb32c9051d81c1580cc3eaff2",
+      "read_scope": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-remaining-witness-PLAN-4651.md",
+      "bytes": 23222,
+      "sha256": "a45538ebbe9de6e3dc5d0e7ae020139c893c4b9e98303cb56eda261cb7f666d5",
+      "read_scope": "previously authored whole corrected plan; unchanged"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+      "bytes": 42713,
+      "sha256": "2fdab1e0f5820dffd12890ca4804393ff91d0d30d24db33051577164afadfc6f",
+      "read_scope": "previously acquired whole final adopted correction; exact C1/C2 precedence basis"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+      "bytes": 13870,
+      "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486",
+      "read_scope": "previously acquired whole adopted interface; exact named refusal basis"
+    }
+  ],
+  "pr91": {
+    "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md",
+    "segment_start_byte": 201157,
+    "segment_end_byte": 203491,
+    "bytes": 2334,
+    "sha256": "c26d260c3332f1de30fc53c7f2fe4e5f58286046cbfe3fc1fc1ff41961fc5113",
+    "read_scope": "whole PR91 entry only"
+  },
+  "git_sources": [
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+      "tree": "fdf1c0b8044073564cb912e7efe6190e019cedde",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 125683,
+      "sha256": "a741c368b8b8c681e79309162ca12e2d6c401a9daa78303735e262535a65822e",
+      "read_scope": "complete new class/diff and targeted reused setup; full incumbent file acquired previously"
+    },
+    {
+      "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "d60e87e88f2f414c485edeb9d541c4aba7f7c896",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 112307,
+      "sha256": "a10051a6a48aa7510c5eb20d48b591170397113de171853b56b24eddbfb7a8e2",
+      "read_scope": "prefix/AST conservation against previously reviewed source"
+    }
+  ],
+  "diff": {
+    "bytes": 14119,
+    "sha256": "6e79b0bfd3b4f09e481d3e4e9d5ef4e9917982f1ccf052da221ae5077a2ae272"
+  },
+  "independent_static": {
+    "numstat": "195\t0\tpackages/spine/tests/test_governed_handoff.py\n",
+    "parent_prefix_bytes": 112307,
+    "parent_prefix_exact": true,
+    "old_test_method_ASTs_exact": 54,
+    "new_test_methods": 4,
+    "total_method_definitions": 58,
+    "new_methods": [
+      "GovernedHandoffCutBSourceEdges.test_execution_uncertainty_uses_closed_nonnull_contract_causes",
+      "GovernedHandoffCutBSourceEdges.test_known_receipt_requires_nonnull_provenance_with_lawful_model_positive",
+      "GovernedHandoffCutBSourceEdges.test_standalone_progress_copy_refuses_without_a_source_update",
+      "GovernedHandoffCutBSourceEdges.test_unavailable_preserves_absorbing_reason_and_identical_repeat_is_noop"
+    ]
+  },
+  "runtime": {
+    "tests": 0,
+    "project_imports": 0,
+    "resources_acquired": 0
+  },
+  "disposition": "bounded SOURCE-WITNESS SAFE; product/full Cut-B NOT READY; unrun"
+}
