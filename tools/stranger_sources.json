@@ -19,7 +19,7 @@
     "packages/spine/tests/test_journey_3_recipient_guided.py": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
     "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
     "packages/spine/tests/test_journey_5_verifier_establishes.py": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
-    "packages/spine/tests/test_living_loop.py": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+    "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
     "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
     "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
     "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
