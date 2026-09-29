@@ -1009,10 +1009,12 @@ BEGIN
  p:=(SELECT x FROM spine.emergency_handoff_permits x WHERE x.tenant_id=a.tenant_id
   AND x.attempt_id=a.attempt_id AND x.permit_id=(r->'entry'->>'permit_id')::uuid);
  e:=(SELECT x FROM spine.emergency_handoffs x WHERE x.tenant_id=a.tenant_id AND x.episode_id=a.episode_id);
+ -- E-3 (contract §6/§7): decided_at_fake is the fake's labelled host wall
+ -- clock. It is shape- and round-trip-checked, never compared with DB time.
  IF p.permit_id IS NULL OR r->'entry'->'lease_generation' IS DISTINCT FROM to_jsonb(p.generation)
   OR r->'entry'->'entry_epoch' IS DISTINCT FROM p.authorization_epoch
   OR r->'entry'->>'first_due_at_db' IS DISTINCT FROM spine.eh_time(e.first_due_at)
-  OR entered<p.reserved_at OR entered>=p.enter_before OR decided<entered
+  OR entered<p.reserved_at OR entered>=p.enter_before
   OR spine.eh_time(entered) IS DISTINCT FROM r->'entry'->>'entry_at_db'
   OR spine.eh_time(decided) IS DISTINCT FROM r->>'decided_at_fake'
  THEN PERFORM spine.eh_refuse('eh_observation_binding'); END IF;

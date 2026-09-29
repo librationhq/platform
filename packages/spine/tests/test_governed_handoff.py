@@ -1677,6 +1677,30 @@ class GovernedHandoffCutBHistory(unittest.TestCase):
         # No call occurred in this declared-model test, so no 'fake accepted'
         # claim follows merely from the SQL history acceptance.
 
+    def test_fake_wall_clock_before_db_entry_still_binds_a_lawful_receipt(self):
+        # E-3 (contract §6/§7): the fake's host wall clock is labelled history,
+        # never an authority input. A lawful model whose decided_at_fake precedes
+        # the DB entry_at by one second binds; every DB-clock check still applies.
+        from datetime import timedelta
+        episode,card,attempt,claim,permit=self._prepared_claim()
+        model=self._receipt_model(attempt,permit,'accepted')
+        entered=datetime.fromisoformat(model['entry']['entry_at_db'].replace('Z','+00:00'))
+        early=(entered-timedelta(seconds=1)).isoformat(timespec='microseconds').replace('+00:00','Z')
+        receipt={**model,'accepted_at_fake':early,'decided_at_fake':early,
+                 'entry':{**model['entry'],'backend_decided_at':early}}
+        del receipt['receipt_sha256']
+        receipt['receipt_sha256']=hashlib.sha256(handoff_bytes(receipt)).hexdigest()
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self._known(attempt,receipt)
+        known=self._row('emergency_handoff_attempts','attempt_id',attempt)
+        self.assertEqual((known['status'],known['outcome'],known['receipt_snapshot']),('observed','accepted',receipt))
+        self.assertEqual(datetime.fromisoformat(known['entry_at']),entered)
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'observed')
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s "
+            "AND literal='redirect.contact_attempted' AND payload->>'variant'='governed_staff_fake'",
+            (db_util.TENANT,card)).fetchone()[0],1)
+
 
 class GovernedHandoffCutBOrigin(unittest.TestCase):
     @classmethod
