@@ -1,0 +1,111 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+statespec-shards: 153 modules across 6 workers (containers spine-intake-test-pg-1..6, ports 5502..5507)
+• shard 4/6: 25 modules   368 tests    576.2s  ✗ FAIL (exit 1)
+    First extra element 16:
+    'workorder/store.py'
+    
+      ['assign/store.py',
+       'intake/damper.py',
+       'intake/intake.py',
+       'notify/compose.py',
+       'notify/confession.py',
+       'notify/correction.py',
+       'notify/lifecycle.py',
+       'notify/restore_reach.py',
+       'paging.py',
+       'protect.py',
+       'route/apply.py',
+       'store/fold.py',
+    -  'triage/handoff.py',
+       'triage/ratify.py',
+       'triage/release.py',
+       'verification.py',
+       'workorder/store.py'] : a production module names the actor type `human` and is not classified here. Seat its literal in `HUMAN_ACT_LITERALS` (the fold will then refuse it without its human) or in `MIXED_ACTOR_LITERALS` with the ruling that makes the machine's half true — and if it is neither, say which
+    
+    ----------------------------------------------------------------------
+    Ran 368 tests in 574.321s
+    
+    FAILED (failures=1, errors=1)
+• shard 1/6: 26 modules   390 tests    602.1s  ✓
+• shard 5/6: 25 modules   481 tests    612.6s  ✗ FAIL (exit 1)
+    ======================================================================
+    FAIL: test_ONE_production_module_reads_a_template_BODY (packages.spine.tests.test_notice_templates.OnlyReader.test_ONE_production_module_reads_a_template_BODY)
+    The load-bearing half of the narrowed claim: if no other
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_notice_templates.py", line 1796, in test_ONE_production_module_reads_a_template_BODY
+        self.assertEqual(readers, ["templates.py"])
+        ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    AssertionError: Lists differ: ['console_api.py', 'templates.py'] != ['templates.py']
+    
+    First differing element 0:
+    'console_api.py'
+    'templates.py'
+    
+    First list contains 1 additional elements.
+    First extra element 1:
+    'templates.py'
+    
+    - ['console_api.py', 'templates.py']
+    + ['templates.py']
+    
+    ----------------------------------------------------------------------
+    Ran 481 tests in 611.959s
+    
+    FAILED (failures=1)
+• shard 3/6: 26 modules   658 tests    699.9s  ✗ FAIL (exit 1)
+    + ['event:emergency_handoff.artifact_ratified',
+    +  'event:emergency_handoff.artifact_revoked',
+    +  'event:redirect.handoff_progress'] : A WORD CAN REACH A CONSOLE SURFACE WITH NO LEXICON ENTRY. The schema admits it and the map has never heard of it, so it renders bare and nobody is asked to rule on it. Add it to web/src/console/lexicon.ts — `null` if the drawings give no sentence, which is the honest answer for most: ['event:emergency_handoff.artifact_ratified', 'event:emergency_handoff.artifact_revoked', 'event:redirect.handoff_progress']
+    
+    ======================================================================
+    FAIL: test_A20_carries_the_DERIVED_counts_and_not_last_months (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_A20_carries_the_DERIVED_counts_and_not_last_months)
+    **A20 QUOTES SIX NUMBERS ABOUT THE MAP AND NOTHING HELD ANY OF
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_console_lexicon.py", line 839, in test_A20_carries_the_DERIVED_counts_and_not_last_months
+        self.assertTrue(
+        ~~~~~~~~~~~~~~~^
+            anchor in row,
+            ^^^^^^^^^^^^^^
+        ...<3 lines>...
+            f"{n_all} words across the six registries, {n_unmapped} "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"still unmapped. Missing anchor: {anchor!r}")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    AssertionError: False is not true : §11-A20's count has fallen behind the schema — the register is telling him a number that was true last month. Derived now: 117 in the map, 92 event literals, 122 words across the six registries, 88 still unmapped. Missing anchor: 'TOTAL over 117 words'
+    
+    ----------------------------------------------------------------------
+    Ran 658 tests in 699.147s
+    
+    FAILED (failures=2)
+• shard 2/6: 26 modules   523 tests    756.4s  ✓
+• shard 6/6: 25 modules   425 tests    913.7s  ✗ FAIL (exit 1)
+        ~~~~~~~~~~~~~~~~^
+            db, canon,
+            ^^^^^^^^^^
+            f"canon/store drift — only in DB: {sorted(db - canon)}; "
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"only in canon's table: {sorted(canon - db)}")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    AssertionError: Items in the first set but not the second:
+    'redirect.handoff_progress'
+    'emergency_handoff.artifact_revoked'
+    'emergency_handoff.artifact_ratified' : canon/store drift — only in DB: ['emergency_handoff.artifact_ratified', 'emergency_handoff.artifact_revoked', 'redirect.handoff_progress']; only in canon's table: []
+    
+    ======================================================================
+    FAIL: test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_governed_handoff.py", line 769, in test_cut_b_ready_folded_authority_requires_first_fake_receipt
+        self.assertEqual(len(rows), 1, 'Ready governed work needs its first durable fake receipt')
+        ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    AssertionError: 0 != 1 : Ready governed work needs its first durable fake receipt
+    
+    ----------------------------------------------------------------------
+    Ran 425 tests in 912.960s
+    
+    FAILED (failures=3)
+statespec-shards: RED ❌ · 153 modules · 2845 tests · 6 shards · wall 913.7s · per-shard 602.1/756.4/699.9/576.2/612.6/913.7s (slowest 913.7s, idlest 576.2s)
+statespec exit: 1

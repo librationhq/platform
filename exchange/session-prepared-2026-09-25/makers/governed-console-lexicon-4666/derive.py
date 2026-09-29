@@ -1,0 +1,17 @@
+from packages.spine.tests.test_console_lexicon import (
+    the_domain, event_literals, registry_words, REGISTRIES, parse_lexicon)
+answers, _ = parse_lexicon()
+sizes = {axis: len(registry_words(t, c)) for axis, t, c in REGISTRIES}
+n_events = len(event_literals())
+n_all = n_events + sum(sizes.values())
+n_domain = len(the_domain())
+n_unmapped = len([k for k, has in answers.items() if not has])
+null_event = sorted(k for k, has in answers.items() if not has and k.startswith("event:"))
+print("n_domain", n_domain)
+print("n_events", n_events)
+print("n_all", n_all)
+print("n_unmapped", n_unmapped)
+print("sizes", sizes)
+print("keys", len(answers), "with_sentence", sum(answers.values()))
+print("null_event", len(null_event))
+print("null_other", sorted(k for k, has in answers.items() if not has and not k.startswith("event:")))

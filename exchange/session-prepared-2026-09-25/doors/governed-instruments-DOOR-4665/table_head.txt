@@ -1,0 +1,81 @@
+**THE CLOSED LITERAL TABLE (cures X-16 — a wildcard namespace list is
+extensible, not closed; this table is AUTHORITATIVE, prose wildcards are
+shorthand, never license; payloads as specified at each literal's emission
+site; versioned with the export format):**
+`report.` received · media_stored · dispositioned · stale_escalated ·
+`understand.` step_completed · abstained · pipeline_completed ·
+pipeline_degraded · card_landed · `route.` resolved · exception · `workorder.` drafted ·
+pushed · linked · status_changed · closed · sync_degraded ·
+conflict_detected *(the prose's bare "workorder.conflict" is UNIFIED to
+this literal)* · `assign.` assigned · acknowledged *(both Q-18-ratified 2026-08-09, 0084)* · stale_escalated · reassigned · acknowledged_on_behalf *(both founder-ratified 2026-08-29 at the 4AM council — the assign forks, 0122)* · `impact.` assessed ·
+reassessed · expanded · danger_flagged · `notice.` drafted · approved ·
+withdrawn · rejected · dispatched · updated · corrected · expired ·
+resolved · clarify_sent · stale_escalated · addition_dispatched ·
+`delivery.` state_changed · suppressed_shadow · reconciled_send ·
+post_gap_attested · resent_on_ambiguity · page_fetched *(0076; same
+mirror-sync act)* · release_refused *(0079; same act)* ·
+**endpoint_suppressed**
+*(admitted by the D-059 versioned act — the D-057 endpoint-invalidation
+law mandated this seal without admitting it here; the convergence read
+caught the omission)* · `redirect.` deflection_sealed ·
+contact_attempted · handoff_confirmed · handoff_progress
+*(minted in 0127 — the governed fictional emergency handoff's bounded
+state and recovery, never a human acknowledgment; CARD-SCOPED, the
+episode's own card, bound by 0127's eh_event_shape_guard; actor the
+system_job emergency_handoff_worker, a named human only for the claim-
+and confirmation-linked operations owner_claimed and human_confirmed;
+the adopted governed-handoff contract 4650, its §3 literal table)* ·
+**`emergency_handoff.` artifact_ratified · artifact_revoked**
+*(new namespace, minted in 0127 — the fictional standing authority a
+named human ratifies for the governed handoff, no live activation, and
+its named reversal; CARD-FREE and TENANT-SCOPED, payload `scope` tenant,
+by the one arm 0127 adds to card_scope, which names exactly these two
+literals and no blanket namespace, and by its eh_artifact_event_shape
+check; each a declared human's act, seated in the fold's human-act
+census; the adopted governed-handoff contract 4650, its §3 literal
+table)* · **`protect.`
+obligation_discharged** *(new namespace, same D-059 act — the seal of the
+protect-discharge law's DISCHARGED leg, FX-1's cure; card-scoped, actor =
+the ratifying named human)* · `correction.` issued ·
+reach_expired · `claim.` ratified · reratified
+*(founder-ratified 2026-08-29 — his supersession ruling on the road-walk
+door's F-T1, minted in 0123: the SECOND and later ratification of one
+card, made lawful by the same morning's widen, which turned
+triage_review|triaged → triaged into a SELF-LOOP that no compare-and-swap
+can refuse. Driven before it was cured: a second ratification silently
+overwrote the first's urgency=critical and safety_adjacent=true with
+routine/false — the Q-38 flag that reaches a person in danger. The word
+points back the way notice_withdraw_approved points at its superseded
+approval: payload supersedes_seq, the CHAIN POSITION of the ratification
+it replaces — a seq and never an event_id, because verifier/EXPORT_FORMAT
+puts seq inside the canonical bytes and calls event_id a transport
+identifier the proof does not bind. Card-scoped like its sibling; a named
+human's act, seated in the fold's human-act census)* ·
+`appeal.` opened · routed · answered ·
+`card.` merged · reopened · reterminalized · proof_finalized *(0002;
+admitted by the 2026-08-09 mirror-sync act, D-059's precedent — a sealed
+literal the table had fallen behind)* · `verification.`
+class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
+`retention.` shredded · exit_accounting · clock_paused · clock_resumed ·
+hold_placed · hold_lifted · `degrade.` entered · exited · `restore.`
+performed · **`restore_reach.` opened · resolved**
+*(new namespace, ratified by the founder's R6 2026-08-12 and minted in
+0094 — the last-inch task waiting for a named human; CARD-SCOPED, sealed
+beside the notice's own card, never `restore.*` which is retention's and
+system-scoped)* · **`quarantine.` readmitted**
+*(new namespace, ratified by the founder's C5-7 2026-08-14 and minted in
+0102 — a NAMED HUMAN reversed the machine's destruction, putting a
+dead-lettered report back through the real intake door; CARD-SCOPED,
+sealed against the card the re-entry mints, beside the `report.received`
+that arrival stages with the REPORTER as its actor)* ·
+`anchor.` superseded · `access.` member_view ·
+export_generated · export_superseded · audience_viewed · door_answered ·
+holder_registered · **`page.` sent · acknowledged · stale_escalated**
+*(new namespace, ratified by the founder 2026-08-28 — the page lane's own
+council question under his "Prep + on-call page" and seam rulings — and
+minted in 0120: after hours a breach reaches the one on-call human. The
+sweep's two words are system acts; `acknowledged` is the on-call's own
+NAMED act, seated in the fold's human-act census. Card-scoped beside an
+escalation task's card; system-scoped — payload `scope` — for a
+fold-quarantine page, which has none)*. **A literal not in this table does not exist; adding
+one is a versioned schema act.**

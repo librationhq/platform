@@ -1,0 +1,22 @@
+{
+  "started": "2026-09-29T12:23:21.567383+00:00",
+  "base": "d5ddb3f480697bb3dd35e72a67b98ec3c628c197",
+  "picked": [
+    {
+      "branch": "claude/gh-instruments-4662",
+      "source": "577b9b5b4aea170b0ca050c1d66e316e81bf804d",
+      "integrated": "f5c4a84db8a5d7e285c543225e583c67eb68f730",
+      "subject": "test: the access-matrix total and the closed literal table meet 0127's eight tables and three literals"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "f5c4a84db8a5d7e285c543225e583c67eb68f730",
+  "tree": "c9685d85c110cf69e395ed24fb090c5aec4225b5",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T12:23:25.399810+00:00"
+}

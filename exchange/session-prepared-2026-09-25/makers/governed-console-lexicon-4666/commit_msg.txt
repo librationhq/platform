@@ -1,0 +1,69 @@
+fix: the console lexicon and §11's register meet 0127's three words — null, unmapped, on the sheet
+
+0127 (the governed fictional emergency handoff) seeds three event
+literals and the lexicon's totality guard went red naming them. Each
+enters web/src/console/lexicon.ts as `null`, with an indent-2 leading
+note, and each enters design/console/DESIGN.md §11-A35's list:
+
+- event:emergency_handoff.artifact_ratified: a named human ratifies a
+  standing authority, no live activation (0127's own event_literals
+  note). null: he has drawn and ratified no sentence for it; a sentence
+  would be this build telling an operator whose authority now stands;
+  raw is the safe direction; §11-A35 carries it onto the sheet.
+- event:emergency_handoff.artifact_revoked: a named human revokes that
+  standing authority (0127's note). null for the same reasons.
+- event:redirect.handoff_progress: the episode's bounded state and
+  recovery, at most one per episode revision (0127's eh_progress_once
+  index), never a human acknowledgment (0127's note); the human's act is
+  redirect.handoff_confirmed (triage/release.py). null for the same
+  reasons, and because a sentence that read as an acknowledgment would
+  claim an act no human did.
+
+Bucket decisions in A35's "queue with no surface" (derived for the
+three new words only; the 80 incumbents' split was not re-derived):
+- both artifact words -> "staged by organ code the console has no wire
+  to": triage/handoff.py ratify_artifact/revoke_artifact INSERT the
+  artifact and revocation rows; 0127's AFTER INSERT triggers
+  eh_artifact_record/eh_revocation_record stage the literal with
+  card_id NULL (0127's own card_scope arm). The routes exist
+  (console_api.py POST /emergency-handoff/artifacts and
+  .../{artifact_id}/revoke) but no web/src file names them (git grep
+  exit 1), and the card Ledger reads only rows whose card_id is the
+  opened card (console/ledger.py read_ledger), so it can never render
+  a card-free word.
+- redirect.handoff_progress -> the same bucket: staged by 0127's
+  eh_stage_capture (z_eh_stage_capture on emergency_handoffs, attempts,
+  outbox, permits) with the episode's card_id (NOT NULL), so it is
+  card-scoped; triage/handoff.py claim_handoff drives one capture
+  (owner_claimed) behind POST /emergency-handoffs/{episode_id}/claim,
+  which web/src never calls; and no organ code creates an episode —
+  every INSERT INTO spine.emergency_handoffs is in db/apply_harness.py
+  or packages/spine/tests — so it reaches no surface today.
+
+Counts moved (derived by the test module's own functions):
+- lexicon.ts header, struck and rewritten by its own rule: keys 114 ->
+  117; null 88 -> 91 (twice, plus "Eighty-eight of the 114" -> "Ninety-
+  one of the 117"); event 9 of 89 -> 9 of 92; event words with no
+  sentence eighty -> eighty-three; the EVENT LITERALS banner 89 words ->
+  92 words (those eleven migrations plus 0127); one dated sentence
+  (2026-09-29) naming the three words.
+- DESIGN.md §11-A20: TOTAL over 114 -> 117 words; event_literals 89 ->
+  92; in all 119 -> 122 (twice); still wait 88 -> 91.
+- DESIGN.md §11-A35: EIGHTY-EIGHT -> NINETY-ONE wire words; TOTAL over
+  114 -> 117 (registries' 119 -> 122); EVENT LITERALS 80 of 89 -> 83 of
+  92; of the 80 -> 83 event literals, staged-by-organ-code 28 -> 31
+  (no-producer 50 and reach-a-surface TWO unchanged); the 78 -> 81
+  event literals with no surface. Dated history ("down from ninety-
+  eight", "98 words had no sentence", "THE ~60 WAS AN UNDERCOUNT", the
+  sitting's 18 and 20) left as written.
+
+Made by maker 4666, Claude Opus 5.5.
+
+Work manifest:
+2	2	design/console/DESIGN.md
+46	12	web/src/console/lexicon.ts
+
+Landing-Basis: founder 2026-09-29 · PR118 console lexicon reconciliation under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

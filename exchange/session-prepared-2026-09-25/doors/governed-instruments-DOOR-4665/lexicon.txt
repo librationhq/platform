@@ -1,0 +1,80 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_every_detail_a_page_can_render_passed_the_typeof_rule (packages.spine.tests.test_console_lexicon.NoReaderRendersARawDetail.test_every_detail_a_page_can_render_passed_the_typeof_rule) ... ok
+test_the_scan_reads_code_not_comments_or_strings (packages.spine.tests.test_console_lexicon.NoReaderRendersARawDetail.test_the_scan_reads_code_not_comments_or_strings)
+The witness of the scan's own failure mode: a comment or string ... ok
+test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites)
+The drawings really do write these raw, on those lines. ... ok
+test_the_DELIBERATELY_RAW_words_are_real_and_are_NOT_in_the_map (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_DELIBERATELY_RAW_words_are_real_and_are_NOT_in_the_map)
+An exclusion must be a decision about a word that exists. ... ok
+test_the_RULED_RAW_words_are_real_and_are_NOT_in_the_map (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_RULED_RAW_words_are_real_and_are_NOT_in_the_map)
+Same two teeth as the drawn-raw set: a decision about a word that ... ok
+test_the_derivation_SEES_every_shape_a_migration_may_seed (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_derivation_SEES_every_shape_a_migration_may_seed)
+**THE DOMAIN IS ONLY AS TOTAL AS THE READ THAT DERIVES IT.** ... ok
+test_the_map_is_TOTAL_over_every_registry_a_surface_reads (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_map_is_TOTAL_over_every_registry_a_surface_reads) ... FAIL
+test_no_surface_composes_prose_where_the_map_answers_null (packages.spine.tests.test_console_lexicon.TheMapIsTheOnlyHome.test_no_surface_composes_prose_where_the_map_answers_null)
+**RE-GRADED, NEVER LOOSENED (E19.7) — the re-door's c9f0232 F3.** ... ok
+test_no_surface_renders_a_CHANNEL_without_asking_the_map (packages.spine.tests.test_console_lexicon.TheMapIsTheOnlyHome.test_no_surface_renders_a_CHANNEL_without_asking_the_map)
+**A CALL SITE THAT NEVER ASKS HAS NO `??` TO FIND.** ... ok
+test_A20_carries_the_DERIVED_counts_and_not_last_months (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_A20_carries_the_DERIVED_counts_and_not_last_months)
+**A20 QUOTES SIX NUMBERS ABOUT THE MAP AND NOTHING HELD ANY OF ... FAIL
+test_A35_carries_exactly_the_unmapped_words (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_A35_carries_exactly_the_unmapped_words) ... ok
+test_every_RATIFIED_sentence_is_recorded_in_the_register (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_every_RATIFIED_sentence_is_recorded_in_the_register)
+**WHAT MAKES THE NEW CITE SHAPE CHECKABLE.** ... ok
+test_every_cited_line_really_carries_those_words (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_every_cited_line_really_carries_those_words)
+The strongest form of "his, verbatim": read the HTML. ... ok
+test_every_sentence_cites_a_drawing_line_or_declares_itself_mine (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_every_sentence_cites_a_drawing_line_or_declares_itself_mine)
+**EXTENDED, NOT LOOSENED, FOR THE RATIFICATION (E19.7).** ... ok
+test_the_DRAWN_sentences_are_HIS_EXACT_WORDS_and_no_other (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_the_DRAWN_sentences_are_HIS_EXACT_WORDS_and_no_other)
+**THE SECOND LOCK ON HIS AUTHORITY** — the residual `cite_refusal` ... ok
+test_the_authority_check_REFUSES_a_fragment_of_the_cited_line (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_the_authority_check_REFUSES_a_fragment_of_the_cited_line)
+**THE P1, PLANTED AND REFUSED — IN MEMORY, NEVER ON THE MAP.** ... ok
+test_the_sentences_that_are_NOT_his_are_named_as_such (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_the_sentences_that_are_NOT_his_are_named_as_such)
+**THE DECLARATION IS GONE, AND ITS TEETH ARE NOT.** ... ok
+
+======================================================================
+FAIL: test_the_map_is_TOTAL_over_every_registry_a_surface_reads (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_map_is_TOTAL_over_every_registry_a_surface_reads)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-instruments-4662/packages/spine/tests/test_console_lexicon.py", line 444, in test_the_map_is_TOTAL_over_every_registry_a_surface_reads
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        [], missing,
+        ^^^^^^^^^^^^
+    ...<3 lines>...
+        "web/src/console/lexicon.ts — `null` if the drawings give no "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"sentence, which is the honest answer for most: {missing}")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != ['event:emergency_handoff.artifact_ratifie[77 chars]ess']
+
+Second list contains 3 additional elements.
+First extra element 0:
+'event:emergency_handoff.artifact_ratified'
+
+- []
++ ['event:emergency_handoff.artifact_ratified',
++  'event:emergency_handoff.artifact_revoked',
++  'event:redirect.handoff_progress'] : A WORD CAN REACH A CONSOLE SURFACE WITH NO LEXICON ENTRY. The schema admits it and the map has never heard of it, so it renders bare and nobody is asked to rule on it. Add it to web/src/console/lexicon.ts — `null` if the drawings give no sentence, which is the honest answer for most: ['event:emergency_handoff.artifact_ratified', 'event:emergency_handoff.artifact_revoked', 'event:redirect.handoff_progress']
+
+======================================================================
+FAIL: test_A20_carries_the_DERIVED_counts_and_not_last_months (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_A20_carries_the_DERIVED_counts_and_not_last_months)
+**A20 QUOTES SIX NUMBERS ABOUT THE MAP AND NOTHING HELD ANY OF
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-instruments-4662/packages/spine/tests/test_console_lexicon.py", line 839, in test_A20_carries_the_DERIVED_counts_and_not_last_months
+    self.assertTrue(
+    ~~~~~~~~~~~~~~~^
+        anchor in row,
+        ^^^^^^^^^^^^^^
+    ...<3 lines>...
+        f"{n_all} words across the six registries, {n_unmapped} "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"still unmapped. Missing anchor: {anchor!r}")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : §11-A20's count has fallen behind the schema — the register is telling him a number that was true last month. Derived now: 117 in the map, 92 event literals, 122 words across the six registries, 88 still unmapped. Missing anchor: 'TOTAL over 117 words'
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.433s
+
+FAILED (failures=2)

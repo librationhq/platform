@@ -1,0 +1,80 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (packages.spine.tests.test_human_act_actor.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one)
+**TOOTH ONE.** Each member of the set, driven both ways on its ... ERROR
+test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED (packages.spine.tests.test_human_act_actor.HumanActActor.test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED)
+**TOOTH TWO, and the hard one.** Tooth one proves the set behaves; ... FAIL
+test_a_BLANK_human_ref_is_REFUSED_like_a_MISSING_one (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_BLANK_human_ref_is_REFUSED_like_a_MISSING_one)
+`spine.events.actor_ref` is NOT NULL and the empty string ... ok
+test_a_MACHINE_literal_with_NO_actor_still_SEALS_as_SYSTEM_JOB (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_MACHINE_literal_with_NO_actor_still_SEALS_as_SYSTEM_JOB)
+A worker's own act honestly IS a system job, and the default that ... ok
+test_a_WHITESPACE_reporter_ref_lands_as_ANONYMOUS_and_SEALS (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_WHITESPACE_reporter_ref_lands_as_ANONYMOUS_and_SEALS)
+**THE ONE LEG OF THIS CURE THAT COULD HAVE COST A REAL REPORT.** ... ok
+test_a_WIDER_actor_is_REFUSED_rather_than_SEALED_UNVERIFIABLE (packages.spine.tests.test_human_act_actor.HumanActActor.test_a_WIDER_actor_is_REFUSED_rather_than_SEALED_UNVERIFIABLE)
+**ONE EXTRA KEY MAKES THE SHIPPED VERIFIER CALL A LAWFUL CHAIN ... ok
+test_an_EXPLICIT_MACHINE_actor_FOLDS_and_is_LEFT_FOR_THE_BOUNDARY (packages.spine.tests.test_human_act_actor.HumanActActor.test_an_EXPLICIT_MACHINE_actor_FOLDS_and_is_LEFT_FOR_THE_BOUNDARY)
+**THE OTHER SIDE OF THE LINE, AND IT WAS DRAWN BY A WITNESS.** ... ok
+test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT (packages.spine.tests.test_human_act_actor.HumanActActor.test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT)
+The docket's own drive, re-run. It sealed green; it must not. ... ok
+test_the_QUARANTINE_SURFACE_shows_the_REFUSAL_in_the_MACHINES_VOICE (packages.spine.tests.test_human_act_actor.HumanActActor.test_the_QUARANTINE_SURFACE_shows_the_REFUSAL_in_the_MACHINES_VOICE)
+C4-3's reader, on a row the REAL fold composed — not a hand-typed ... ok
+test_the_VERIFICATION_words_are_REFUSED_without_their_human_BY_NAME (packages.spine.tests.test_human_act_actor.HumanActActor.test_the_VERIFICATION_words_are_REFUSED_without_their_human_BY_NAME)
+Tooth one iterates the set, so DROPPING a member does not redden ... ok
+
+======================================================================
+ERROR: test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one (packages.spine.tests.test_human_act_actor.HumanActActor.test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one)
+**TOOTH ONE.** Each member of the set, driven both ways on its
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_human_act_actor.py", line 532, in test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one
+    payload = _HUMAN_ACT_PAYLOADS[literal]
+              ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'emergency_handoff.artifact_ratified'
+
+======================================================================
+FAIL: test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED (packages.spine.tests.test_human_act_actor.HumanActActor.test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED)
+**TOOTH TWO, and the hard one.** Tooth one proves the set behaves;
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_human_act_actor.py", line 601, in test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        sorted(found), sorted(HUMAN_ACTOR_SITES),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        "`MIXED_ACTOR_LITERALS` with the ruling that makes the machine's "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "half true — and if it is neither, say which")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['ass[239 chars]iage/handoff.py', 'triage/ratify.py', 'triage/[48 chars].py'] != ['ass[239 chars]iage/ratify.py', 'triage/release.py', 'verific[27 chars].py']
+
+First differing element 12:
+'triage/handoff.py'
+'triage/ratify.py'
+
+First list contains 1 additional elements.
+First extra element 16:
+'workorder/store.py'
+
+  ['assign/store.py',
+   'intake/damper.py',
+   'intake/intake.py',
+   'notify/compose.py',
+   'notify/confession.py',
+   'notify/correction.py',
+   'notify/lifecycle.py',
+   'notify/restore_reach.py',
+   'paging.py',
+   'protect.py',
+   'route/apply.py',
+   'store/fold.py',
+-  'triage/handoff.py',
+   'triage/ratify.py',
+   'triage/release.py',
+   'verification.py',
+   'workorder/store.py'] : a production module names the actor type `human` and is not classified here. Seat its literal in `HUMAN_ACT_LITERALS` (the fold will then refuse it without its human) or in `MIXED_ACTOR_LITERALS` with the ruling that makes the machine's half true — and if it is neither, say which
+
+----------------------------------------------------------------------
+Ran 10 tests in 16.584s
+
+FAILED (failures=1, errors=1)

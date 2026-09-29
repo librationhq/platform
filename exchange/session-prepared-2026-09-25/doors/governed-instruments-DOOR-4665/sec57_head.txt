@@ -1,0 +1,445 @@
+### 5.7 Prove — the sealed spine
+
+#### Store physics
+
+Every event:
+`{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
+row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
+trigger guard; **THE ATOMICITY LAW (cures X-9): a domain-state mutation and
+its proof-event staging row commit in ONE PostgreSQL transaction — same
+database by D-002's own gift — so no crash schedule can advance a card,
+notice, or projection without its foldable event, or seal an event for a
+transition the domain never committed; external side effects ride a
+transactional OUTBOX (schema-real, recovery-specified: claimed → executed →
+acknowledged, with crash-replay across every boundary), and AC-10's crash
+matrix extends to the full cross-namespace set of domain↔proof↔side-effect
+boundaries. THE AUTHORIZATION EPOCH (cures FX-4 — the founder lane's
+TOCTOU: a worker paused after its final preflight check, its approval
+revoked or the freeze engaged, resumes and still calls the provider —
+checks without a fence are a race, not a lock):** every outbox claim pins
+the **authorization epoch** at claim time — approval row + version,
+kill-switch/send-freeze state version, policy-cap version, graph release —
+and the provider call is lawful only while that epoch is CURRENT: any
+revocation, freeze, cap change, or release change bumps the epoch, and a
+stale-epoch claimant **fails closed back to re-validation before the
+wire** (compare-and-proceed inside the claim, not check-then-hope before
+it). Claims are single-claimant leases with expiry — an expired claim
+returns to the queue, a repeatedly-failing item dead-letters VISIBLY on
+the §8.1 page list, never silently. **AC-2 gains the worker-race leg:
+invalidate authorization between claim and wire; zero provider calls and
+zero dispatch records is the only green;** **per-tenant hash chains with a per-card Merkle index,
+sequenced writes, minutes-scale anchoring, the payload envelope law
+(person-data by ref only), the restore ceremony, and legal holds — all per
+D-014**, and the **D-022 hardening is the operative law of this store (cures
+BP-5a — earlier text pointed only at D-014):** every content reference in a
+payload carries a **salted commitment `H(salt‖content)`** with the salt inside
+the per-(person×class×card) DEK envelope (so crypto-shred provably destroys it
+and a substituted blob is verifier-detectable); row hashes are computed over an
+**RFC 8785 (JCS) canonical byte string** that is itself stored, never over
+`payload::text`; checkpoints are **pushed to institution-held storage at
+issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
+re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
+discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
+shred and declared-gap supersession from tampering, **and asserts
+shred-at-or-after-the-EFFECTIVE-clock (cures W7-P3c, deepened by W8-P2b:
+`retention.shredded` carries `{clock, policy}`, and the effective clock =
+the nominal clock plus every visible
+`retention.clock_paused/clock_resumed/hold_placed/hold_lifted` event in the
+chain — the named literals, per W9-3: an assertion over events that existed
+only as a description was unfalsifiable — so an
+attributed early shred AND a shred fired during a W7-1 discovery-pause or
+an active hold both read as flagged anomalies, never as lawful; the W7-1
+pause seals `clock_paused{cause: discovery}`, its declined-review release
+seals `clock_resumed`, and retention-reconciliation's completion seals
+`clock_resumed{cause: restore}` — every pause boundary is a chain event the
+verifier can see)**. **The sequencer
+isolates poison (cures B-19a):** an unfoldable staging row (malformed payload)
+is quarantined to a dead-letter table and paged — never stalling the tenant's
+whole chain across all namespaces; the fold continues, the quarantined event
+is human-reconciled, never silently dropped. **Actor is never
+nullable** — every event answers "who"; `card_id` is nullable only for the
+enumerated system-scoped namespaces (§5.9).
+
+#### The closed taxonomy (one table)
+
+**Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
+· route.* · workorder.* · assign.* · impact.* · notice.* · **protect.\***
+(`obligation_discharged` — the discharge law's seal, D-059) · delivery.* ·
+redirect.* · correction.* · claim.* *(admitted to this prose list per
+D-059 — it sat in the authoritative table with no prose sibling, the
+same omission class)* · appeal.* · **card.\*** (`card.merged` ·
+`card.reopened` · `card.reterminalized` · `card.proof_finalized` —
+card-level lifecycle plus the terminal proof seal;
+disposition seals as `report.dispositioned`, its single home — cures W4A-3's
+double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
+confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
+`exit_accounting` (W8A-2) · **`clock_paused{cause: hold|discovery|restore|exit}`
+· `clock_resumed{cause?}` · `hold_placed` · `hold_lifted`** — the pause/hold family
+named as LITERALS per W9-3: the effective-clock verifier computes over these,
+and "clock events" as a description was the same
+closed-taxonomy contradiction cured
+per W3-audit and again per W8A-2) · degrade.* · restore.* · restore_reach.* ·
+quarantine.* · anchor.* ·
+access.*`. *(This prose list is shorthand — the authoritative table below is
+what binds. `restore_reach.*` (0094/0095) and `quarantine.*` (0102) are
+admitted to it by the D-059 act's own precedent, which admitted `claim.*`
+for exactly this omission class: a namespace that sat in the authoritative
+table with no prose sibling.)*
+
+**THE CLOSED LITERAL TABLE (cures X-16 — a wildcard namespace list is
+extensible, not closed; this table is AUTHORITATIVE, prose wildcards are
+shorthand, never license; payloads as specified at each literal's emission
+site; versioned with the export format):**
+`report.` received · media_stored · dispositioned · stale_escalated ·
+`understand.` step_completed · abstained · pipeline_completed ·
+pipeline_degraded · card_landed · `route.` resolved · exception · `workorder.` drafted ·
+pushed · linked · status_changed · closed · sync_degraded ·
+conflict_detected *(the prose's bare "workorder.conflict" is UNIFIED to
+this literal)* · `assign.` assigned · acknowledged *(both Q-18-ratified 2026-08-09, 0084)* · stale_escalated · reassigned · acknowledged_on_behalf *(both founder-ratified 2026-08-29 at the 4AM council — the assign forks, 0122)* · `impact.` assessed ·
+reassessed · expanded · danger_flagged · `notice.` drafted · approved ·
+withdrawn · rejected · dispatched · updated · corrected · expired ·
+resolved · clarify_sent · stale_escalated · addition_dispatched ·
+`delivery.` state_changed · suppressed_shadow · reconciled_send ·
+post_gap_attested · resent_on_ambiguity · page_fetched *(0076; same
+mirror-sync act)* · release_refused *(0079; same act)* ·
+**endpoint_suppressed**
+*(admitted by the D-059 versioned act — the D-057 endpoint-invalidation
+law mandated this seal without admitting it here; the convergence read
+caught the omission)* · `redirect.` deflection_sealed ·
+contact_attempted · handoff_confirmed · handoff_progress
+*(minted in 0127 — the governed fictional emergency handoff's bounded
+state and recovery, never a human acknowledgment; CARD-SCOPED, the
+episode's own card, bound by 0127's eh_event_shape_guard; actor the
+system_job emergency_handoff_worker, a named human only for the claim-
+and confirmation-linked operations owner_claimed and human_confirmed;
+the adopted governed-handoff contract 4650, its §3 literal table)* ·
+**`emergency_handoff.` artifact_ratified · artifact_revoked**
+*(new namespace, minted in 0127 — the fictional standing authority a
+named human ratifies for the governed handoff, no live activation, and
+its named reversal; CARD-FREE and TENANT-SCOPED, payload `scope` tenant,
+by the one arm 0127 adds to card_scope, which names exactly these two
+literals and no blanket namespace, and by its eh_artifact_event_shape
+check; each a declared human's act, seated in the fold's human-act
+census; the adopted governed-handoff contract 4650, its §3 literal
+table)* · **`protect.`
+obligation_discharged** *(new namespace, same D-059 act — the seal of the
+protect-discharge law's DISCHARGED leg, FX-1's cure; card-scoped, actor =
+the ratifying named human)* · `correction.` issued ·
+reach_expired · `claim.` ratified · reratified
+*(founder-ratified 2026-08-29 — his supersession ruling on the road-walk
+door's F-T1, minted in 0123: the SECOND and later ratification of one
+card, made lawful by the same morning's widen, which turned
+triage_review|triaged → triaged into a SELF-LOOP that no compare-and-swap
+can refuse. Driven before it was cured: a second ratification silently
+overwrote the first's urgency=critical and safety_adjacent=true with
+routine/false — the Q-38 flag that reaches a person in danger. The word
+points back the way notice_withdraw_approved points at its superseded
+approval: payload supersedes_seq, the CHAIN POSITION of the ratification
+it replaces — a seq and never an event_id, because verifier/EXPORT_FORMAT
+puts seq inside the canonical bytes and calls event_id a transport
+identifier the proof does not bind. Card-scoped like its sibling; a named
+human's act, seated in the fold's human-act census)* ·
+`appeal.` opened · routed · answered ·
+`card.` merged · reopened · reterminalized · proof_finalized *(0002;
+admitted by the 2026-08-09 mirror-sync act, D-059's precedent — a sealed
+literal the table had fallen behind)* · `verification.`
+class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
+`retention.` shredded · exit_accounting · clock_paused · clock_resumed ·
+hold_placed · hold_lifted · `degrade.` entered · exited · `restore.`
+performed · **`restore_reach.` opened · resolved**
+*(new namespace, ratified by the founder's R6 2026-08-12 and minted in
+0094 — the last-inch task waiting for a named human; CARD-SCOPED, sealed
+beside the notice's own card, never `restore.*` which is retention's and
+system-scoped)* · **`quarantine.` readmitted**
+*(new namespace, ratified by the founder's C5-7 2026-08-14 and minted in
+0102 — a NAMED HUMAN reversed the machine's destruction, putting a
+dead-lettered report back through the real intake door; CARD-SCOPED,
+sealed against the card the re-entry mints, beside the `report.received`
+that arrival stages with the REPORTER as its actor)* ·
+`anchor.` superseded · `access.` member_view ·
+export_generated · export_superseded · audience_viewed · door_answered ·
+holder_registered · **`page.` sent · acknowledged · stale_escalated**
+*(new namespace, ratified by the founder 2026-08-28 — the page lane's own
+council question under his "Prep + on-call page" and seam rulings — and
+minted in 0120: after hours a breach reaches the one on-call human. The
+sweep's two words are system acts; `acknowledged` is the on-call's own
+NAMED act, seated in the fold's human-act census. Card-scoped beside an
+escalation task's card; system-scoped — payload `scope` — for a
+fold-quarantine page, which has none)*. **A literal not in this table does not exist; adding
+one is a versioned schema act.**
+
+#### Appeals + the door
+
+**Appeal and contest — machinery, not a table cell (cures S2-2).** The
+taxonomy gains the **`appeal.*` family**: `appeal.opened{by, concerns —
+a disposition, a narrowing, an unreached delivery, a verdict-shaped
+determination}` · `appeal.routed{to}` — always to a named human in the tenant
+registry · `appeal.answered{by, outcome, reason}` — the answer is itself
+sealed. The member surface carries the standing question the covenant grants
+— *"was I covered, and why not?"* — two ways: as a first-class action on any
+notice, disposition, or card a member can see of their own, **and as an
+UN-ANCHORED standing action** ("I believe I should have been covered for X")
+requiring no object at all — **rate-limited per authenticated member without
+denying the right (cures B-20):** appeals are content-and-identity throttled —
+an identity key exists *here* because appeals carry authenticated identity,
+which §5.0's structural no-person-limit law deliberately lacks for reports
+(the W4 audit caught the "like reports" cite claiming a parent that doesn't
+exist); the identity-keyed collapse **expires with its burst window (Registry
+seed)** — a bounded damper is discernment, a standing per-person score would
+be judgment (§18's line) — so a scripted flood cannot deny-of-service the
+tenant's named-humans registry; a genuine appellant is never blocked, a burst from one
+identity collapses to one reviewable item, and abuse of the appeal channel is
+a threat-model row (§7.4), not an unbuilt surface — because the covenant grants the question to the
+person who received *nothing*, and the never-targeted member has, by
+construction, no notice to open it on (cures CF-1). An un-anchored appeal
+opens as `appeal.opened{by, concerns: uncovered_claim{description, where,
+when}}`, routes to the named human like every other, and its sealed answer —
+covered / should-have-been (a correction follows) / correctly-not-covered
+(with the reason) / **record-expired (the honest fourth answer, cures W7-3:
+"whether you were covered is no longer derivable — the record lawfully
+expired at [the uniform policy clock — cited by POLICY, never by this
+record's own dates, so the answer's shape cannot distinguish had-a-record
+from never-had-one (W8-P3c)]; here is what the named human can still tell
+you" — never a fabricated yes or no over a shredded record)** — closes it; unanswered
+appeals age into the same visible-escalation machinery as stale notices; and
+per E10.6's posture, an appeal the institution stonewalls is honorable by
+Libration directly. **The door does not require a live campus login (cures
+W7-3 — the person MOST likely to ask late is exactly the person the IdP has
+deprovisioned):** a departed member reaches the same standing question
+through an **identity-verified non-SSO path** — with the proofing bar honest
+about handles (cures W8-P2a): **a possibly-recycled reach handle alone
+never suffices for a sensitive-audience answer** (a "covered" answer on a
+disability-criteria audience discloses protected status, so those answers
+require documented-identity or multi-factor proofing — and the proofing
+EVIDENCE is a registered data class, §6.7: verify-and-discard the artifact,
+retain outcome + throttle key on a short seed clock, cures W9-1),
+**proofing failures return a uniform shape** (the flow must not become a
+was-this-handle-ever-in-an-audience oracle) **and failed attempts throttle
+on their own named key — handle + source — since they never acquire a
+proofed identity (cures W9-7)**, every door answer seals
+**`access.door_answered{proofed_ref, answer_class}`** (the named literal in
+the `access.*` family — cures W10-5, on the registration law's own
+discipline), and the proofing/answering
+function is named human work in the D-030 capacity model — shield-and-
+privacy rules unchanged — the Vision grants the question to "anyone our systems leave
+unwarned," and graduation must not close the only door; the door's own
+record-retention slice rides the F-006 fork beside the reach-ref clock. No verdict in this system — including `not_campus`, a narrowing,
+or `no_impact_beyond_repair` — is unappealable or secret.
+
+**The member's own record (E10.6).** Any member may view their record: notices
+addressed to them, delivery states, their reports' dispositions — redacted of
+others' person-data; **the access itself is logged** (`access.member_view`,
+E10.2: who looked, at what, when). Honored by Libration directly if the
+institution will not — *the direct-honor clause's collision with FERPA's
+school-official framework is open fork F-005; the covenant text stands unbent
+here pending the founder's ruling with counsel.*
+
+#### Corrections / confession
+
+**Corrections are events, never edits.** `correction.issued{corrects_event_id,
+reason, actor}` (the family also carries `correction.reach_expired` — W6-1's
+honest accounting, inside the closed taxonomy's existing namespace); surfaces render the corrected state with the history visible
+(the demo's correction doctrine, graduated). Retractions are corrections with
+reach: a corrected active notice re-notifies its recipients through the same
+delivery machinery (a `harm_correction` re-notify at the W13-1 safety
+urgency floor — never quiet-hours-held). **The confession ordering is machinery, not culture**
+(cures CF-9; Vision §V verbatim: when our guidance itself harms a person, "we
+tell that person first, in plain words, before we explain ourselves to anyone
+else"): a correction classed `harm_correction{harmed_recipients[]}` orders the
+response — **but the guard is bounded three ways so it is neither theater nor
+deadlock (cures B-7):** (1) it blocks only **Libration's own outward
+explanation** of the incident (our operator-broadcast beyond the harmed people,
+our status-page postmortem, our proactive comms) — never the **harmed
+recipients' own correction** (that is the priority, it is never blocked), and
+**never the institution's lawful access to its own record** (a subpoena
+production, a public-records deadline, the log that binds *for* everyone —
+Data-Gov §1 — always flow; the machine has no authority to hold a legal record
+hostage to a DTMF ack); (2) "reach the harmed" has a **terminal condition**:
+each harmed recipient's correction reaches gateway-accepted-or-better, OR the
+unreached ladder exhausts to a **named human who accepts the last-inch task**
+(the human accepting IS the terminal — a person unreachable *because of the
+harm*, e.g. hospitalized with a destroyed phone, does not deadlock the world;
+the named human owning the last inch is the covenant's "answer for making it
+right") — **and acceptance cannot become abandonment (cures W3-7): the
+accepted last-inch task inherits its own stale-escalation clock**, so
+accept-and-forget re-escalates like any stalled obligation. **The confession's
+reach and the retention clocks are reconciled honestly (cures W6-1 — the vow
+must not silently expire on a clock nobody ratified for that purpose):**
+late-discovered harm depends on audience-of-record reach-refs surviving to
+discovery, and those refs ride retention clocks; the clock for
+audience-of-record reach-refs is therefore a **founder-ratified Registry
+value with the tension named to his face** (reach-for-the-vow vs
+minimization — a values trade the machine may not decide; on the lock agenda,
+D-034). Whatever he ratifies, the machine never no-ops silently: a harmed
+recipient whose refs lawfully shredded before discovery seals
+**`correction.reach_expired{count, clock_ref}`** — an explicit accounting
+that the vow's reach ended at a ratified clock, never an empty loop — and
+the named human owns the last inch with what is still lawfully known (the
+k-thresholded criteria trace survives shred by construction). **Discovery
+stops the janitor (cures W7-1 — the cure's own blind side: refs still
+running at discovery):** a `harm_correction` reopen **pauses the shred
+clocks on that card's referenced person-content immediately and
+automatically**, pending two-person legal-hold review — the same
+pause-then-reconcile primitive as W4-2's restore-side pause, with the same
+bounded, paged escalation, **and the pause releases when the review
+declines the hold** (W8-P3a: declined = clocks resume from where they
+paused, sealed) — because a discovered guidance-harm is the
+textbook "reasonable anticipation of litigation," and our own retention
+automation must never destroy a harmed person's reach handle *after the
+duty to reach them attached*. **The vow's reach also does not end silently
+at tenant exit (cures W7-4 — W6-1's defect at a second, unratified
+trigger):** the exit ceremony (E5.8/D-022.3) gains a **vow-accounting
+step** — sealed as **`retention.exit_accounting{counts, stayed_cards[]}`**,
+a named member of the closed `retention.*` family (cures W8A-2: a mandated
+seal is a taxonomy literal, never a description) — before the chain closes,
+enumerating the audience-of-record counts whose reach ends with the KEK.
+**And the ceremony stays its own hand where a duty is attached (cures
+W8-1 — W7-1's defect recurring at the exit trigger; D-014.6 and D-022.3
+reconciled at last):** whole-KEK destruction **does not cover cards with an
+active legal hold or an in-flight `harm_correction`** — their
+per-(person×class×card) DEKs are carved out of the destruction event
+(re-wrapped under a hold-scoped key, institution-notified) and survive
+until the hold lifts or the correction terminalizes, then shred with their
+own accounting — **and the stayed tail keeps its proof physics after chain
+close (cures W9-2): the stayed set seals into a residual chain segment whose
+anchor job keeps running (dual TSAs + WORM push) until the last stayed card
+resolves, and the final post-resolution checkpoint is pushed to the exited
+institution — D-022.4's "deletion is evented" and "verify without trusting
+us" both survive the tenancy that no longer exists**; the exit drill (E5.8)
+asserts the carve-out and the residual segment's anchoring, and AC-15
+gains the exit-composition leg. "Legal holds pause any clock" now
+includes the exit clock — the ceremony can never notarize its own
+spoliation. *Who owes the confession after exit* (the institution holds
+the record; a duty-transfer clause in the MSA is the honest candidate)
+remains a values question on the founder's fork (F-006); (3) a bounded
+timer (Registry seed) forces the block to a named-human decision rather than
+blocking forever — **this third bound is founder-flagged (D-031): it creates a
+lawful path where our outward explanation may release before the harmed person
+is reached, a contested application of the Vision's absolute ordering, and it
+rides the lock agenda rather than passing silently.** The ordering is a sealed state-machine
+guard; what it orders is our voice, not the institution's record and not the
+harmed person's own guidance.
+
+#### Exports
+
+**Export redaction (floor 2 at the last boundary):** proof exports redact
+reporter identity by the same structural-view law as every foreign projection
+(§5.3); the institution receives who decided, who approved, who was reached —
+never who reported, unless lawful compulsion opens that door through the
+D-014 lawful-order pathway.
+
+**Proof reports.** Per-card sealed export (human PDF + machine JSON): the event
+chain, approvals with evidence hashes, delivery outcomes including `unreached`,
+corrections — with the chain-checkpoint reference so the **shipped open
+verifier** (D-006) can validate it without us. **The binding claim, stated
+at its true strength (cures X-5, the foreign lineage's P0 — a signer can
+fork two valid histories from one head and show different holders different
+worlds):** this store is TAMPER-EVIDENT for any history a holder received,
+and SPLIT-VIEW-RESISTANT only across holders who compare checkpoints;
+"binds against the company" at full strength requires the **WITNESSED
+CHECKPOINT LOG** — every checkpoint head co-published to an append-only
+transparency mechanism outside company control — a **named Phase-3
+activation constraint, RATIFIED by the founder (item 18c, D-058,
+2026-07-28)**: no real person-data under our keys before the witness
+stands; mechanism selection (institution-held append-only log vs public
+transparency service) + its cost land as an ordinary build decision
+inside the ratified constraint. The verifier's own trust
+root is named honestly: spec + test vectors + an
+independent-implementation path ship with it, because open source makes
+inspection possible, not independence automatic. **Exports and the verifier
+carry a forever-compatibility law (cures BS-5):** every export declares its
+format version; the event taxonomy is already versioned; the verifier
+maintains backward compatibility with every format version ever shipped —
+a proof report handed to an institution in year one must still verify in
+year ten, or the "verify without trusting us" promise has a silent expiry. An export **declares its as-of
+checkpoint** (cures B-19b): "verified as of checkpoint N" — a cut between
+checkpoints can never present a partial tail as complete; freshness is part of
+the verdict, bounded by the ≤5-min cadence. A **merged card's export includes
+its predecessor's Merkle leaves** (cures B-19c) — the court-handed proof for a
+surviving card carries the original report's arrival, never omits it. An export
+is itself an event (`access.export_generated`). **A distributed record does
+not silently omit later harm (cures W3-8; scoped honestly per X-18):** a
+reopen classed `harm_correction` on a card whose proof export was already
+generated marks those exports **superseded**
+(`access.export_superseded{export_ref, by}`) and raises a re-issue task
+toward the **REGISTERED holders of record** — the institution's custody
+endpoint named at activation plus every generating account
+(`access.holder_registered` seals each) — while the spec states plainly
+what no design can promise: an export built to verify without us can be
+copied without telling us, so global recall is impossible by construction
+and the reissue duty runs exactly as far as the registry — as-of-checkpoint honesty
+is preserved AND the institution holding last month's export learns the record
+grew its most material fact.
+
+#### The restore/retention/exit ceremonies
+
+*The restore ceremony's checklist — an index of the steps in the prose
+below (the prose is the law):* **1** declared-gap supersession
+(`restore.performed` + `anchor.superseded`) · **2** in-gap sends re-enter
+typed (`reconciled_send`; sentinel approvals dispatch-invalid by type) ·
+**3** the no-launder rule (pre-anchored commitments only; everything else
+enters `post_gap_attested`) · **4** in-gap internal transitions re-driven
+(safety confirmations re-performed; merges/ratifications re-applied or
+re-ratified) · **5** retention re-execution (in-gap shreds re-executed ·
+in-gap holds re-performed before any clock resumes · the pause bounded and
+paged) · **6** the E11.2 drill asserts shred-state parity, hold survival,
+the superseded-anchor disposition, and post-gap separation. *(The
+retention pause/hold and tenant-exit ceremonies' full law lives in the
+corrections/confession block above (W7-1/W8-1) and D-022.3.)*
+
+**Restore vs already-pushed anchors (cures B-9).** A PITR restore inside the
+≤5-min anchor cadence can leave an institution-held checkpoint enumerating
+card-tree heads over events the restored DB no longer holds. The verifier does
+NOT read this as tampering: the restore ceremony (D-014.4) emits a
+`restore.performed{window, declared_gap}` **and a `anchor.superseded{orphaned,
+by}` record** re-anchored after reconciliation; the verifier treats
+`declared_gap + superseding re-anchor` as a valid, explained discontinuity,
+and reports "gap declared at [window], superseded" rather than a red. A send
+dispatched inside the gap and recovered by provider-log reconciliation enters
+as a **late-recorded event carrying a typed `reconciled_send{provider_ref,
+approval_ref?}`** — where the amputated approval row cannot be reproduced, the
+event is explicitly `approval_unrecoverable` and flagged (never a fabricated
+approval; the schema's `NOT NULL approval_id` is satisfied by a sentinel
+"reconciled" approval row whose own record says so — and a sentinel approval
+is **dispatch-invalid by type**: it satisfies the NOT-NULL for late-recorded
+history only and can never authorize a new send, cures W4-P3d) — honesty over
+a false green. **Reconciliation cannot launder (cures SEC-8/W3-3a, in spec now, not
+deferred):** the reconciler may **re-add only events whose salted commitments
+appear in a pre-restore anchored checkpoint**; any provider-sourced event with
+no pre-anchored commitment — including a send dispatched under compromised
+credentials inside the gap — enters as a **new attested event in the
+post-restore chain**, explicitly marked `post_gap_attested{provider_ref}`,
+never woven into the gap as if it had always been there; the verifier lists
+post-gap attestations separately from the declared gap, so an in-gap
+adversarial send is visible as exactly what it is. **Internal transitions
+reconcile by rule, not silence (cures W3-3b):** provider logs recover *sends*
+only — in-gap internal transitions (a merge, a `handoff_confirmed`, a
+ratification) that the restore amputated are re-driven by the restore
+ceremony's reconciliation checklist: safety-bearing confirmations
+(`handoff_confirmed`, harm-correction reach) are **re-performed** (asking a
+human to re-confirm is the tolerated cost; assuming a lost confirmation is
+not), while merges/ratifications are re-applied from the operator's session
+records or re-ratified — a card never silently regresses past a safety
+obligation it had already discharged without a human seeing the regression.
+**Retention state reconciles too (cures W4-2 — the restore lane and the
+retention lane, traced together at last):** a PITR restore resurrects wrapped
+DEK rows the shred had destroyed, so the restore ceremony's checklist carries
+a **retention-reconciliation step**: every `retention.shredded` recorded or
+anchored in/after the gap is **re-executed** (the resurrected DEK destroyed
+again, verified — a shred-state parity check asserts no wrapped DEK survives
+whose destruction the record claims); and **legal holds are safety-bearing
+acts**: a hold placed inside the gap is **re-performed before any retention
+clock resumes** — all shred clocks stay PAUSED from restore until
+retention-reconciliation completes, so the automation can never destroy
+evidence whose hold the restore amputated; **and the pause is bounded (W5's
+P3): reconciliation unfinished past a Registry-seed window escalates to the
+retention clocks' named owner — over-retention is the safe direction, but an
+indefinitely stalled pause is its own compliance breach, so the stall is a
+paged, owned state, never a resting one.** The E11.2 restore drill asserts
+**shred-state parity and hold survival**, not just chain disposition —
+E10.3's "content gone, proof intact" must hold *through* a restore, in both
+directions.
+The restore drill (E11.2) exercises exactly this path and asserts the
+verifier's superseded-anchor disposition **and the post-gap-attested
+separation**.
+

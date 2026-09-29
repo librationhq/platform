@@ -1,0 +1,8 @@
+{
+  "base": "d5ddb3f480697bb3dd35e72a67b98ec3c628c197",
+  "branches": [
+    ["claude/gh-instruments-4662", "577b9b5b4aea170b0ca050c1d66e316e81bf804d"]
+  ],
+  "doors": {"4662": "door 4665 SAFE, no blocking, seven advisories"},
+  "scope": "PR-116: cherry-pick maker 4662's doored commit (the access-matrix total 76→84 with its dated entry; the closed literal table's emergency_handoff. cell and redirect.handoff_progress) onto W2 at d5ddb3f4; local only, no push; the map is expected unchanged (door 4665: archmap --check 0 at 577b9b5b)."
+}
