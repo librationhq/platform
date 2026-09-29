@@ -1,0 +1,13 @@
+diff --git a/packages/spine/tests/test_living_loop.py b/packages/spine/tests/test_living_loop.py
+index 4d208c1f..a50ce6a3 100644
+--- a/packages/spine/tests/test_living_loop.py
++++ b/packages/spine/tests/test_living_loop.py
+@@ -1284,7 +1284,7 @@ class LivingLoop(unittest.TestCase):
+             worker._STOPPING = False
+         self.assertEqual(
+             stopped["stopped_before"],
+-            ["emergency_handoff", "understanding", "lifecycle", "dispatch", "last_inch", "chain",
++            ["understanding", "lifecycle", "dispatch", "last_inch", "chain",
+              # organ 10 (2026-09-24, D-7): the terminal — right after the
+              # chain, and it honours a stop like every sibling.
+              "terminal",

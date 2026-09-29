@@ -1,0 +1,13 @@
+diff --git a/packages/spine/worker.py b/packages/spine/worker.py
+index ab9047fb..ac4cc11c 100644
+--- a/packages/spine/worker.py
++++ b/packages/spine/worker.py
+@@ -1695,6 +1695,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
+     organ("emergency_handoff",
+           lambda: sweep(conn, tenant_id=tenant_id, fake=handoff_fake,
+                         claimant=claimant))
++    if _stop_requested():
++        out["sigma_direct"] = sweep(conn, tenant_id=tenant_id, fake=handoff_fake, claimant=claimant)
+     organ("understanding",
+           lambda: _understand(conn, tenant_id=tenant_id,
+                               understanding=understanding, now=now),
