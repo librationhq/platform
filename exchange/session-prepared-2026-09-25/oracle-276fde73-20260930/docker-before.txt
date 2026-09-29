@@ -1,0 +1,6 @@
+spine-intake-test-pg-86 Up 14 seconds
+spine-intake-test-pg-85 Up 14 seconds
+spine-intake-test-pg-87 Up 14 seconds
+spine-intake-test-pg-4690 Up 44 seconds
+spine-intake-test-pg-1019 Exited (0) 2 weeks ago
+spine-intake-test-pg-732 Exited (0) 2 weeks ago

@@ -1,0 +1,569 @@
+EE.EEEEEEEEEEEEEEEEEE.....E.....E........EEEEEEEEEEEEEEEEEEEE....EE...
+======================================================================
+ERROR: test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=0, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 698, in test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head
+    output = self.completed_child('additional-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=1, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 698, in test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head
+    output = self.completed_child('additional-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=0, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=1, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=2, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=3, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=4, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=5, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=6, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=7, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=8, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=9, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=10, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=11, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=12, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=13, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=14, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=15, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=16, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=17, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 680, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    output = self.completed_child('bad-retained-' + str(i))
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_completed_synthetic_child_manifest_is_revalidated_then_corruption_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_completed_synthetic_child_manifest_is_revalidated_then_corruption_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 428, in test_completed_synthetic_child_manifest_is_revalidated_then_corruption_refused
+    cap = self.populated_capture('complete-child/capture', stranger.check_source(),
+                                                           ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_explained_control_verdicts_revalidate_after_integrity_passes (packages.spine.tests.test_stranger.StrangerInstrument.test_explained_control_verdicts_revalidate_after_integrity_passes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 649, in test_explained_control_verdicts_revalidate_after_integrity_passes
+    output = self.completed_child('explained')
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='early_run_stop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='early_success')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='completion_before_run_stop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='late_provenance')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='summary_count')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='summary_success')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='summary_callbacks')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='summary')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='post_run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='unknown')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='missing_success')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='duplicate_startTestRun')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='duplicate_startTest')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='duplicate_addSuccess')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='duplicate_stopTest')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_lifecycle_and_summary_contradictions_are_refused (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_lifecycle_and_summary_contradictions_are_refused) (variant='duplicate_stopTestRun')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 539, in test_rehashed_lifecycle_and_summary_contradictions_are_refused
+    output = self.completed_child(name)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='before_run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 550, in test_rehashed_original_capture_must_belong_to_the_active_story
+    output = self.completed_child(phase)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='after_success')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 550, in test_rehashed_original_capture_must_belong_to_the_active_story
+    output = self.completed_child(phase)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='after_stop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 550, in test_rehashed_original_capture_must_belong_to_the_active_story
+    output = self.completed_child(phase)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_rehashed_original_capture_must_belong_to_the_active_story (packages.spine.tests.test_stranger.StrangerInstrument.test_rehashed_original_capture_must_belong_to_the_active_story) (phase='wrong_story')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 550, in test_rehashed_original_capture_must_belong_to_the_active_story
+    output = self.completed_child(phase)
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 474, in completed_child
+    cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_source_contract_matches_actual_capture_bindings (packages.spine.tests.test_stranger.StrangerInstrument.test_source_contract_matches_actual_capture_bindings)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 344, in test_source_contract_matches_actual_capture_bindings
+    contract = stranger.check_source()
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+======================================================================
+ERROR: test_source_drift_and_loader_error_refuse_before_execution (packages.spine.tests.test_stranger.StrangerInstrument.test_source_drift_and_loader_error_refuse_before_execution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/packages/spine/tests/test_stranger.py", line 387, in test_source_drift_and_loader_error_refuse_before_execution
+    contract = stranger.check_source()
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-stranger-binding-root/tools/stranger.py", line 149, in check_source
+    raise capture.Refused('source differs from reviewed contract: ' + name)
+packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+
+----------------------------------------------------------------------
+Ran 34 tests in 1.411s
+
+FAILED (errors=44)
