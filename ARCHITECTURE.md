@@ -989,7 +989,22 @@ mirror-sync act)* · release_refused *(0079; same act)* ·
 *(admitted by the D-059 versioned act — the D-057 endpoint-invalidation
 law mandated this seal without admitting it here; the convergence read
 caught the omission)* · `redirect.` deflection_sealed ·
-contact_attempted · handoff_confirmed · **`protect.`
+contact_attempted · handoff_confirmed · handoff_progress
+*(minted in 0127 — the governed fictional emergency handoff's bounded
+state and recovery, never a human acknowledgment; CARD-SCOPED, the
+episode's own card, bound by 0127's eh_event_shape_guard; actor the
+system_job emergency_handoff_worker, a named human only for the claim-
+and confirmation-linked operations owner_claimed and human_confirmed;
+the adopted governed-handoff contract 4650, its §3 literal table)* ·
+**`emergency_handoff.` artifact_ratified · artifact_revoked**
+*(new namespace, minted in 0127 — the fictional standing authority a
+named human ratifies for the governed handoff, no live activation, and
+its named reversal; CARD-FREE and TENANT-SCOPED, payload `scope` tenant,
+by the one arm 0127 adds to card_scope, which names exactly these two
+literals and no blanket namespace, and by its eh_artifact_event_shape
+check; each a declared human's act, seated in the fold's human-act
+census; the adopted governed-handoff contract 4650, its §3 literal
+table)* · **`protect.`
 obligation_discharged** *(new namespace, same D-059 act — the seal of the
 protect-discharge law's DISCHARGED leg, FX-1's cure; card-scoped, actor =
 the ratifying named human)* · `correction.` issued ·
