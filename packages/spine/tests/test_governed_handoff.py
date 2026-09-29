@@ -1150,6 +1150,59 @@ class GovernedHandoffCutBStore(unittest.TestCase):
             with handoff_named(self,'eh_outbox_transition'):self.conn.execute(sql,(attempt,))
         with handoff_named(self,'eh_permit_claim'):self._permit(attempt)
 
+    def test_recoverable_manual_keeps_pending_and_a_later_absorbing_reason_cancels_it_proof_free(self):
+        # Door 4655 A6 (i), (ii), (iv): adapter_missing is a recoverable seam
+        # (TRANSITION-CORRECTION U0), so its pending row stays pending; a later
+        # change to an absorbing reason cancels it (contract section 4, pending)
+        # with one proof, the episode's own; the mirror's capture carries none.
+        episode,card,report,artifact=self._new_episode()
+        with self.conn.transaction():attempt=self._prepare(episode)
+        before=self._facts(episode)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='adapter_missing' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'pending')
+        seam=self._facts(episode)
+        self.assertEqual([f['operation'] for f in seam[len(before):]],['manual_required'])
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id']+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional authority withdrawn while the seam is down.'})
+        self.assertEqual(r.status_code,200,r.text)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.conn.execute("UPDATE spine.emergency_handoffs SET manual_reason='artifact_revoked' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        box=self._row('emergency_handoff_outbox','attempt_id',attempt)
+        self.assertEqual(box['state'],'cancelled')
+        new=self._facts(episode)[len(seam):]
+        self.assertEqual([(f['operation'],f['reason_code']) for f in new],[('manual_required','artifact_revoked')])
+        capture=box['transition_snapshot']
+        self.assertEqual(capture['proofs'],[])
+        self.assertEqual((capture['episode_before']['revision'],capture['episode_after']['revision']),
+            (new[0]['revision'],new[0]['revision']))
+
+    def test_outbox_cancellation_while_queued_carries_the_one_manual_required_proof(self):
+        # Door 4655 A6 (iii): the outbox's own cancellation under revoked authority
+        # manualizes a still-queued episode; the mirror, firing on that nested
+        # episode change, finds the row already cancelled. One proof in all.
+        episode,card,report,artifact=self._new_episode()
+        with self.conn.transaction():attempt=self._prepare(episode)
+        r=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id']+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional authority withdrawn before any claim.'})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(self._row('emergency_handoffs','episode_id',episode)['phase'],'queued')
+        before=self._facts(episode)
+        with self.conn.transaction():
+            self.conn.execute('SET LOCAL ROLE spine_app')
+            self.conn.execute("UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=%s AND attempt_id=%s",
+                (db_util.TENANT,attempt))
+        box=self._row('emergency_handoff_outbox','attempt_id',attempt)
+        e=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((box['state'],e['phase'],e['manual_reason']),('cancelled','manual_required','artifact_revoked'))
+        new=self._facts(episode)[len(before):]
+        self.assertEqual([f['operation'] for f in new],['manual_required'])
+        self.assertEqual(box['transition_snapshot']['proofs'],new)
+
     def test_attempt_read_distinguishes_preparation_queue_and_destination(self):
         episode,card,attempt,claim,permit=self._prepared_claim()
         for expected in ['claimed','reconcile']:
