@@ -1623,6 +1623,25 @@ def _mark_beat(conn, *, tenant_id: str) -> None:
                     "WHERE tenant_id = %s", (tenant_id,))
 
 
+# ── the governed emergency handoff's organ (PR-117 Cut C) ───────────────
+def _handoff(conn, *, tenant_id: str, fake, claimant: str) -> dict:
+    """`sweep`, keeping its report beside its error (PR-125 R4; doors 4679
+    A4, 4678 A1). Once `sweep`'s entry checks pass, its passes commit row by
+    row, so an error that escapes later — pass 5 unable to run, or
+    `not_fictional` found mid-sweep — leaves both true: `_Partial` carries
+    the counts taken so far beside the error, in the beat's own
+    `TypeName: sentence` form. An entry refusal moved nothing and stays a
+    plain error; a closed connection leaves by the world path, unchanged."""
+    report: dict = {}
+    try:
+        return sweep(conn, tenant_id=tenant_id, fake=fake, claimant=claimant,
+                     out=report)
+    except Exception as exc:  # noqa: BLE001 — what moved is still reported
+        if not report or conn.closed:
+            raise
+        raise _Partial(report, f"{type(exc).__name__}: {exc}") from exc
+
+
 # ── the beat ─────────────────────────────────────────────────────────────
 def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
@@ -1693,8 +1712,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # where it is; this organ never folds, so a callback committed in beat N
     # is discovered as waiting_proof in N and can be sent in N+1.
     organ("emergency_handoff",
-          lambda: sweep(conn, tenant_id=tenant_id, fake=handoff_fake,
-                        claimant=claimant))
+          lambda: _handoff(conn, tenant_id=tenant_id, fake=handoff_fake,
+                           claimant=claimant))
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now),
