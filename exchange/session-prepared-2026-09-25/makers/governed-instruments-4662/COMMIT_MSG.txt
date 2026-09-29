@@ -1,0 +1,56 @@
+test: the access-matrix total and the closed literal table meet 0127's eight tables and three literals
+
+Two incumbent instruments went red at d5ddb3f4 because 0127 (the governed
+fictional emergency handoff) moved what they pin. Both are reconciled here
+to what the store measures; no product, migration or other test changes.
+
+What moved:
+
+- packages/spine/tests/test_access_matrix.py: the pinned surface total in
+  test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one moves
+  76 -> 84, the count the module's own _surfaces query returns on a fresh
+  container at d5ddb3f4. Its message gains a dated entry, newest first,
+  "76→84 on 2026-09-29 is 0127's eight spine.emergency_handoff* tables".
+  Nothing else in the file moves: no GRANTED entry, no derivation, no other
+  assertion.
+- ARCHITECTURE.md §5.7, THE CLOSED LITERAL TABLE: the `redirect.` cell gains
+  handoff_progress, and a new namespace cell `emergency_handoff.` carries
+  artifact_ratified · artifact_revoked, each with a citation in the table's
+  own style. No other byte of the file moves; no line carrying one of the
+  founder's marks is touched (the file's one such line is outside the hunk).
+
+The eight tables (catalogue, relkind r, all owned by postgres):
+- tenant-scoped, RLS enabled and forced: spine.emergency_handoff_artifacts,
+  spine.emergency_handoff_heads, spine.emergency_handoff_revocations,
+  spine.emergency_handoffs, spine.emergency_handoff_attempts,
+  spine.emergency_handoff_outbox, spine.emergency_handoff_permits;
+- GLOBAL, no tenant_id, RLS neither enabled nor forced:
+  spine.emergency_handoff_settings.
+0127 contains no GRANT; test_every_GRANTED_cell_is_PINNED_with_a_reason,
+which excludes every spine_app cell by name and every owner cell by
+pg_class.relowner, passed before and after, so none of the eight adds a
+GRANTED cell for a pinned reader role. spine_app holds SELECT, INSERT and
+UPDATE on all eight through 0116's ALTER DEFAULT PRIVILEGES, never DELETE.
+
+The three literals (spine.event_literals, added_version
+0127-emergency-handoff/v1): emergency_handoff.artifact_ratified,
+emergency_handoff.artifact_revoked, redirect.handoff_progress. The table's
+parser now reads 24 namespace cells and 92 literals, set-equal to the store
+both ways.
+
+Red then green: both modules untouched gave FAILED (failures=2), the
+"84 != 76" and "only in DB: [the three]" lines; after the edit both give OK
+(11 tests); test_suite_integrity OK (6 tests); tools/archmap.py --check
+exit 0, the derived map byte-equal to regeneration.
+
+Made by maker 4662, Claude Opus 5.5, under the accountable hand's brief.
+Committed locally; not pushed; no pull request.
+
+Work manifest:
+16	1	ARCHITECTURE.md
+16	2	packages/spine/tests/test_access_matrix.py
+
+Landing-Basis: founder 2026-09-29 · PR116 instrument reconciliation under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

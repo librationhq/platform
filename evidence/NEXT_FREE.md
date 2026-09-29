@@ -203,3 +203,5 @@ driver; this one now has both.
 **Spent 2026-09-29 16:48 IST by the same session, appended:** **4661** (door: maker 4660's replay-format cure, two commits). **Next free id for a new agent here: 4662.**
 
 **Spent 2026-09-29 17:11 IST by the same session, appended:** **4662** (maker: PR-116 instrument reconciliation), **4663** (maker: Cut C witnesses, C-W), **4664** (maker: the 0127 amendment unit). **Next free id for a new agent here: 4665.**
+
+**Spent 2026-09-29 17:34 IST by the same session, appended:** **4665** (door: maker 4662's instrument reconciliation, commit 577b9b5b). **Next free id for a new agent here: 4666.**

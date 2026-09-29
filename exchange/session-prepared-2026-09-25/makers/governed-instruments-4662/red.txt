@@ -1,0 +1,63 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_NO_application_role_may_WRITE_anywhere (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_NO_application_role_may_WRITE_anywhere)
+Every application role in this system is a READER. A writer ... ok
+test_every_GRANTED_cell_is_PINNED_with_a_reason (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_every_GRANTED_cell_is_PINNED_with_a_reason)
+The granted set, exactly. A new grant cannot appear silently, ... ok
+test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through)
+The matrix's own witness that the gate is structural. ... ok
+test_the_RUNTIME_role_holds_exactly_its_RULE (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_RUNTIME_role_holds_exactly_its_RULE)
+**THE FIFTH ROLE, RULED BY RULE — generated, both directions.** ... ok
+test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one)
+**THIS IS THE CLAUSE THAT EARNS "CANNOT STALE".** ... FAIL
+test_the_matrix_is_NOT_VACUOUS (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_matrix_is_NOT_VACUOUS)
+A matrix computed over an empty registry passes every other ... ok
+test_canons_authoritative_table_carries_every_sealed_literal (packages.spine.tests.test_assignment_words.AssignmentWords.test_canons_authoritative_table_carries_every_sealed_literal)
+The canon leg, hardened by doors three→five: anchored inside ... FAIL
+test_the_4AM_pair_exists_with_its_ruling_and_its_laws (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_4AM_pair_exists_with_its_ruling_and_its_laws)
+The assign forks' vocabulary (founder, the 4AM council ... ok
+test_the_namespace_is_assign_and_the_sibling_is_untouched (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_namespace_is_assign_and_the_sibling_is_untouched) ... ok
+test_the_ratified_pair_exists_with_its_ruling (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_ratified_pair_exists_with_its_ruling) ... ok
+test_the_statespec_mirror_matches_the_sealed_table (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_statespec_mirror_matches_the_sealed_table)
+The vocabulary door's P2-6: the statespec CLOSED_LITERALS ... ok
+
+======================================================================
+FAIL: test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one (packages.spine.tests.test_access_matrix.AccessMatrixTest.test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one)
+**THIS IS THE CLAUSE THAT EARNS "CANNOT STALE".**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-instruments-4662/packages/spine/tests/test_access_matrix.py", line 253, in test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        len(self.surfaces), 76,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+    ...<88 lines>...
+        "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "+ GRANTED TO NO ROLE.)")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 84 != 76 : the surface count moved to 84. A table or view entered or left the system. (75→76 on 2026-09-15 is 0124's spine.ai_prose — G-14's first door, the P0 the founder put ahead of docket item 1: a model's paraphrase used to land in spine.ai_runs.output, which is immutable at rest (0007 R4), so a member's erasure reported SUCCESS while the paraphrase of her words stayed. This is the shreddable home, deliberately NOT in the immutable class. RLS-FORCED and tenant-isolated like every person-bearing table, and GRANTED TO NO MATRIX ROLE: the console owner holds COLUMN-level SELECT on (run_id, tenant_id, prose) only, which has_table_privilege cannot see — the same invisibility 0028's ai_runs grant has, and the reason the per-column tests stay. Before: 73→75 on 2026-08-28 is 0120's spine.oncall_contacts + spine.pages — the page lane under the founder's "Prep + on-call page" + seam rulings: the one on-call human per campus and the page ledger. Both RLS-FORCED, tenant-isolated, and GRANTED TO NO MATRIX ROLE: the paging sweep and the acknowledgment write them as the owner identity like every other write path (spine_app's runtime defaults ride 0116's ruled succession, outside this sweep), proven by their absence from every GRANTED cell. oncall_contacts holds one STAFF ref per campus and pages holds staff refs and clocks — no member data, ever. Before: 71→73 on 2026-08-20 is 0105's spine.ai_model_routing + spine.ai_model_prices — the mind's routes and prices as FOUNDER-RATIFIED ROWS (D-094; ratified on THE HANDOFF). GLOBAL like send_policy and provider_health, and BOTH GRANTED TO NO ROLE: `router.route_in_force`/`price_in_force` read them as the connected identity exactly as the fence reads send_policy, no application role holds anything on them, proven by their absence from every GRANTED cell. They hold a provider name, a vendor model id, a version label, a price and a cite — no tenant rows, no person data, ever. 0105 also adds ONE nullable COLUMN, spine.ai_runs.provider, which moves no surface. Before: 70→71 on 2026-08-17 is 0103's spine.notice_templates — the member-facing SENTENCES as a ratified release, D-086 piece 1. GLOBAL like 0005's six release tables and GRANTED TO NO ROLE: the store holds template text and slot NAMES only, never a person, and the application reads it as the connected role exactly as it reads spine.taxonomy_leaves. 0103 also adds three COLUMNS to spine.notices and one FK, which move no surface but do move the internal-RI count in test_tenant_coherence by +2. Before: 69→70 is 0092's spine.operators — the seat's witnessed-name directory (the ascent to the pilot, arc 1). It carries bcrypt PASSWORD HASHES and is GRANTED TO NO ROLE: the login path reads it as the connection's own identity under RLS, and its absence from every GRANTED cell is proven by test_every_GRANTED_cell_is_PINNED — no application reader, least of all the console reader, can reach a hash. (60→61 was 0040's spine.work_orders — ungranted to every reader, which this matrix proves by its absence from GRANTED. 61→62→61 is 0048/0049 net: `spine.assignments` and its console view came and went — a door refused the view for carrying a NAMED HUMAN tenant-wide — leaving §5.4's assignment on 0007's `spine.assignment_states`, ungranted to every role and projected by nothing. 61→62 is 0050's `spine.memberships` — §5.5's SIS mirror, GRANTED TO NO ROLE AT ALL because the only lawful reader is the criteria engine's typed joins, which this matrix proves by its absence from every GRANTED cell. 62→63 is 0066's `spine.provider_health` — the durable provider breaker (founder ruling Q-14), a GLOBAL operational table GRANTED TO NO ROLE: its writes run as the owner identity like every other write path, and no application reader holds anything on it, proven by its absence from every GRANTED cell.) If a migration added it: confirm which roles may reach it (usually NONE — it should appear in no GRANTED cell), then move this number. 65→67→66 is 0069's member_contacts + deliveries, then 0070 DROPPING deliveries into the ratified incumbent spine.delivery_projections (the D1 door's F5 — one delivery truth). member_contacts stays, GRANTED TO NO ROLE. Old: (G-23 D1: the contact mirror + the per-person honest-state machine) — both GRANTED TO NO ROLE, owner-identity writes only, proven by their absence from GRANTED. 63→65 is 0067's spine.send_policy + spine.tenant_send_freeze (Q-22: the ratified cap + the kill switches) — BOTH GRANTED TO NO ROLE: the fence reads them as the owner identity like every write path, proven by their absence from GRANTED. 66→67 is 0081's spine.channel_suppressions (Q-37: the endpoint-keyed opt-out an unmatched STOP needs) — GRANTED TO NO ROLE: the send mint reads it as the owner identity like member_contacts, proven by its absence from GRANTED. 67→68 is 0083's spine.send_freeze_episodes (Q-25 ruled card 7) — the kill switch's named-human episode log, GRANTED TO NO ROLE: 0083's triggers write it under the owner identity like every other write path, proven by its absence from GRANTED. 68→69 is 0085's spine.send_classes (Q-20 topic axis, card 9 + the orthogonal re-rule) — the six-class reference, GLOBAL + GRANTED TO NO ROLE.)
+
+======================================================================
+FAIL: test_canons_authoritative_table_carries_every_sealed_literal (packages.spine.tests.test_assignment_words.AssignmentWords.test_canons_authoritative_table_carries_every_sealed_literal)
+The canon leg, hardened by doors three→five: anchored inside
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-instruments-4662/packages/spine/tests/test_assignment_words.py", line 115, in test_canons_authoritative_table_carries_every_sealed_literal
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        db, canon,
+        ^^^^^^^^^^
+        f"canon/store drift — only in DB: {sorted(db - canon)}; "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"only in canon's table: {sorted(canon - db)}")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+'redirect.handoff_progress'
+'emergency_handoff.artifact_ratified'
+'emergency_handoff.artifact_revoked' : canon/store drift — only in DB: ['emergency_handoff.artifact_ratified', 'emergency_handoff.artifact_revoked', 'redirect.handoff_progress']; only in canon's table: []
+
+----------------------------------------------------------------------
+Ran 11 tests in 31.293s
+
+FAILED (failures=2)
