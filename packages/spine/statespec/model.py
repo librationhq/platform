@@ -674,6 +674,9 @@ def enabled(s: CardState, acts: list[Action]) -> Iterator[Action]:
 #: "A literal not in this table does not exist; adding one is a versioned
 #: schema act"). Versioned with the export format; source: ARCHITECTURE §5.7.
 CLOSED_LITERALS = frozenset({
+    # PR89: versioned fictional governed-handoff facts.
+    "emergency_handoff.artifact_ratified", "emergency_handoff.artifact_revoked",
+    "redirect.handoff_progress",
     "report.received", "report.media_stored", "report.dispositioned",
     "report.stale_escalated",
     "understand.step_completed", "understand.abstained",
