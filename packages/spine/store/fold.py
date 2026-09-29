@@ -80,6 +80,8 @@ from packages.spine.reasons import has_visible_character
 #: accept an `operator_ratify` staged with NO human to attribute it to,
 #: which is the F5 defect one literal over.
 HUMAN_ACT_LITERALS = frozenset({
+    # Missing attribution quarantines; an explicit machine fact remains recordable.
+    "emergency_handoff.artifact_ratified", "emergency_handoff.artifact_revoked",
     "claim.ratified",          # triage/ratify.py — the operator's own verdict
     # triage/ratify.py (his supersession ruling 2026-08-29; 0123) — the
     # SECOND and later ratification of one card, which the widened
