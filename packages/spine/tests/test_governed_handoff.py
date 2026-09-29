@@ -357,12 +357,14 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
         chosen without a clock override, a trigger bypass or a database mock,
         so this loops the real route over fresh fictional revocations until the
         stored microseconds end in zero (and are not zero, where both texts
-        drop the fraction). One attempt hits with p = 0.1 - 1e-6; the bound of
-        60 is reached with (1 - p)**60, about 0.9**60 = 0.0018, and reaching it
-        is a failure that says so, never a skip.
+        drop the fraction). One attempt hits with p = 0.1 - 1e-6, about 0.1;
+        the bound of 100 is reached with (1 - p)**100, about 0.9**100 = 2.7e-5
+        (60 would leave 0.0018, a flake the oracle would own), and reaching it
+        is a failure that says so, never a skip. Expected attempts are about
+        10 under either bound, so the higher bound costs nothing on average.
         """
         self._login_handoff()
-        for attempt in range(60):
+        for attempt in range(100):
             ratified=self.client.post('/api/console/emergency-handoff/artifacts',json=self._handoff_body())
             self.assertEqual(ratified.status_code,201,ratified.text)
             aid=ratified.json()['artifact_id']
@@ -379,7 +381,7 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
             self.assertEqual({**replay.json(),'already_recorded':False},first.json(),(attempt,stored))
             if stored.microsecond%10==0 and stored.microsecond:
                 return
-        self.fail('bound reached: 60 fictional revocations, none with trailing-zero microseconds')
+        self.fail('bound reached: 100 fictional revocations, none with trailing-zero microseconds')
 
     def test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact(self):
         body,result=self._ratify_handoff()
