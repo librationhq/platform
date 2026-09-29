@@ -809,6 +809,7 @@ BEGIN
    OR NEW.transition_snapshot IS DISTINCT FROM OLD.transition_snapshot
    OR NEW.claim_requests IS DISTINCT FROM OLD.claim_requests
    OR (OLD.predecessor IS NOT NULL AND NEW.predecessor IS DISTINCT FROM OLD.predecessor)
+   OR (OLD.predecessor_seq IS NOT NULL AND NEW.predecessor_seq IS DISTINCT FROM OLD.predecessor_seq)
    OR (OLD.artifact_id IS NOT NULL AND (NEW.artifact_id IS DISTINCT FROM OLD.artifact_id OR NEW.artifact_sha256 IS DISTINCT FROM OLD.artifact_sha256))
    OR (OLD.first_attempt_at IS NOT NULL AND NEW.first_attempt_at IS DISTINCT FROM OLD.first_attempt_at)
    OR (OLD.first_deadline_missed_at IS NOT NULL AND NEW.first_deadline_missed_at IS DISTINCT FROM OLD.first_deadline_missed_at)
@@ -1025,6 +1026,13 @@ DECLARE e spine.emergency_handoffs; initial spine.emergency_handoffs; a spine.em
 BEGIN
  IF TG_OP='DELETE' THEN PERFORM spine.eh_refuse('eh_attempt_immutable'); END IF;
  PERFORM spine.eh_context(NEW.tenant_id);
+ -- Immutability is judged before NEW.episode_id is used for any lookup, so a
+ -- moved identity is named eh_attempt_immutable, never eh_attempt_slot.
+ IF TG_OP='UPDATE' AND NEW IS DISTINCT FROM OLD THEN
+  permitted:=ARRAY['lookup_observations','uncertainty_cause','receipt_snapshot','result_provenance','actual_result_kind'];
+  IF (to_jsonb(NEW)-permitted) IS DISTINCT FROM (to_jsonb(OLD)-permitted) OR OLD.status='observed' THEN
+   PERFORM spine.eh_refuse('eh_attempt_immutable'); END IF;
+ END IF;
  e:=(SELECT x FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id);
  IF e.episode_id IS NULL THEN PERFORM spine.eh_refuse('eh_attempt_slot'); END IF;
  PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;
@@ -1060,9 +1068,6 @@ BEGIN
    jsonb_build_object('request_sha256',NEW.request_sha256),NEW.attempt_id));new_state:='pending';
  ELSE
   IF NEW IS NOT DISTINCT FROM OLD THEN RETURN NEW; END IF;
-  permitted:=ARRAY['lookup_observations','uncertainty_cause','receipt_snapshot','result_provenance','actual_result_kind'];
-  IF (to_jsonb(NEW)-permitted) IS DISTINCT FROM (to_jsonb(OLD)-permitted) OR OLD.status='observed' THEN
-   PERFORM spine.eh_refuse('eh_attempt_immutable'); END IF;
   PERFORM 1 FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;
   box:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);
   IF NEW.lookup_observations IS DISTINCT FROM OLD.lookup_observations THEN
@@ -1632,10 +1637,12 @@ BEGIN
  IF TG_OP<>'DELETE' THEN guarded_new:=NEW.literal IN ('emergency_handoff.artifact_ratified','emergency_handoff.artifact_revoked','redirect.handoff_progress')
   OR NEW.literal='redirect.contact_attempted' AND (NEW.payload->>'schema'='emergency-handoff/v1' OR NEW.payload->>'variant'='governed_staff_fake')
   OR NEW.literal IN ('page.sent','page.acknowledged','page.stale_escalated') AND NEW.payload->>'subject_kind'='emergency_handoff'; END IF;
- IF TG_OP='DELETE' THEN IF guarded_old THEN PERFORM spine.eh_refuse('eh_proof_immutable'); END IF;RETURN OLD; END IF;
+ IF TG_OP='DELETE' THEN IF guarded_old THEN PERFORM spine.eh_refuse(CASE WHEN OLD.literal='redirect.handoff_progress'
+  THEN 'eh_progress_binding' ELSE 'eh_proof_immutable' END); END IF;RETURN OLD; END IF;
  IF TG_OP='UPDATE' THEN
   IF (guarded_old OR guarded_new) AND ((to_jsonb(OLD)-'folded') IS DISTINCT FROM (to_jsonb(NEW)-'folded') OR OLD.folded AND NOT NEW.folded)
-   THEN PERFORM spine.eh_refuse('eh_proof_immutable'); END IF;RETURN NEW;
+   THEN PERFORM spine.eh_refuse(CASE WHEN OLD.literal='redirect.handoff_progress' OR NEW.literal='redirect.handoff_progress'
+    THEN 'eh_progress_binding' ELSE 'eh_proof_immutable' END); END IF;RETURN NEW;
  END IF;
  IF NOT coalesce(guarded_new,false) THEN RETURN NEW; END IF;
  PERFORM spine.eh_context(NEW.tenant_id);
