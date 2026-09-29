@@ -1460,6 +1460,30 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
+-- Contract §4 `pending` rail: invalid authority before any possible call ->
+-- cancelled (U6/S4c), the mirror of the episode's own manual_required source
+-- operation. Keyed on the CHANGE, so stage capture's same-values episode
+-- UPDATE (OLD = NEW) does nothing, and an episode made manual BY an outbox
+-- cancellation finds that row already cancelled. Recoverable seams keep
+-- pending (U0). The outbox guard reads the reason from the already-updated
+-- episode, so the cancellation carries no proof. AFTER, not in
+-- eh_episode_guard: a BEFORE trigger's nested outbox write re-updates this
+-- row and PostgreSQL refuses the outer UPDATE.
+-- ponytail: pending only; a claimed row under invalid authority (it must
+-- become reconcile, never cancelled) is unmirrored until a source-first
+-- witness exists.
+CREATE FUNCTION spine.eh_episode_mirrors() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE box spine.emergency_handoff_outbox;
+BEGIN
+ IF NEW.phase='manual_required' AND NEW.manual_reason NOT IN ('adapter_missing','backend_unavailable')
+  AND (OLD.phase IS DISTINCT FROM 'manual_required' OR OLD.manual_reason IS DISTINCT FROM NEW.manual_reason) THEN
+  FOR box IN SELECT o.* FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)
+    WHERE a.tenant_id=NEW.tenant_id AND a.episode_id=NEW.episode_id ORDER BY o.attempt_id FOR UPDATE OF o LOOP
+   IF box.state='pending' THEN UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=box.tenant_id AND attempt_id=box.attempt_id; END IF;
+  END LOOP;
+ END IF;
+ RETURN NULL;
+END $$;
 
 CREATE FUNCTION spine.eh_has_captured_proof(t uuid,payload jsonb) RETURNS boolean LANGUAGE sql VOLATILE AS $$
  SELECT EXISTS(SELECT 1 FROM (
@@ -1850,6 +1874,11 @@ ALTER TABLE spine.emergency_handoffs ENABLE ALWAYS TRIGGER z_eh_stage_capture;
 CREATE CONSTRAINT TRIGGER zz_eh_exact_transition AFTER INSERT OR UPDATE ON spine.emergency_handoffs
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.eh_validate_capture();
 ALTER TABLE spine.emergency_handoffs ENABLE ALWAYS TRIGGER zz_eh_exact_transition;
+-- Name order: after z_eh_stage_capture, so the manual_required proof is staged
+-- before its mirror runs (staging order = revision order, as in the
+-- confirmation mirror); the deferred zz_eh_exact_transition still checks both.
+CREATE TRIGGER zz_eh_episode_mirrors AFTER UPDATE ON spine.emergency_handoffs FOR EACH ROW EXECUTE FUNCTION spine.eh_episode_mirrors();
+ALTER TABLE spine.emergency_handoffs ENABLE ALWAYS TRIGGER zz_eh_episode_mirrors;
 CREATE TRIGGER z_eh_stage_capture AFTER INSERT OR UPDATE ON spine.emergency_handoff_attempts FOR EACH ROW EXECUTE FUNCTION spine.eh_stage_capture();
 ALTER TABLE spine.emergency_handoff_attempts ENABLE ALWAYS TRIGGER z_eh_stage_capture;
 CREATE CONSTRAINT TRIGGER zz_eh_exact_transition AFTER INSERT OR UPDATE ON spine.emergency_handoff_attempts
