@@ -227,3 +227,5 @@ driver; this one now has both.
 **Spent 2026-09-29 22:25 IST by the same session, appended:** **4678** (door, ordinary: the Cut C performer, tip 419912b4), **4679** (door, bypass: the same unit and its living-loop checker change). **Next free id for a new agent here: 4680.**
 
 **Spent 2026-09-29 23:27 IST by the same session, appended:** **4680** (maker: PR-125 cure of doors 4678 B1 and 4679 B1 on the Cut C performer, off 419912b4). **Next free id for a new agent here: 4681.**
+
+**Spent 2026-09-29 23:40 IST by the same session, appended:** **4681** (investigator: the capability ledger against the integrated tree; the queue after Cut C). **Next free id for a new agent here: 4682.**
