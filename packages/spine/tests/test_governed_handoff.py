@@ -2390,6 +2390,53 @@ class GovernedHandoffCutBRemaining(unittest.TestCase):
         self.assertEqual(counts(),baseline)
         self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s',(db_util.TENANT,)).fetchone()[0],0)
 
+    def _waiting_proof_episode(self):
+        _,artifact=handoff_ratify(self);handoff_fold(self)
+        report,card=handoff_web(self)
+        with self.conn.transaction():
+            self._app()
+            episode=str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
+                'VALUES(%s,%s) RETURNING episode_id',(db_util.TENANT,card)).fetchone()[0])
+        waiting=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((waiting['phase'],waiting['artifact_id']),('waiting_proof',None))
+        return episode,card,artifact
+
+    def test_waiting_proof_whose_source_seals_under_a_revoked_head_is_manualized_as_revoked(self):
+        # E-2, artifact side: discovered awaiting the fold (null artifact); the
+        # head is revoked, then the source seals. Discovery would now say
+        # artifact_revoked because a head exists, never artifact_missing.
+        episode,card,artifact=self._waiting_proof_episode()
+        response=self.client.post('/api/console/emergency-handoff/artifacts/'+artifact['artifact_id']+'/revoke',
+            json={'request_id':str(uuid4()),'reason':'Fictional authority withdrawn before the source sealed.'})
+        self.assertEqual(response.status_code,200,response.text)
+        handoff_fold(self)
+        self.assertEqual(self.client.get('/api/console/cards/'+card+'/emergency-handoff').json()['eligibility'],'eligible')
+        facts=self._facts(episode)
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='artifact_revoked' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        row=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((row['phase'],row['manual_reason'],row['artifact_id'],row['recovery_pending']),
+            ('manual_required','artifact_revoked',None,False))
+        new=[f['operation'] for f in self._facts(episode)[len(facts):]]
+        self.assertEqual((new[0],new.count('manual_required')),('manual_required',1))
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s AND episode_id=%s',
+            (db_util.TENANT,episode)).fetchone()[0],0)
+
+    def test_waiting_proof_under_a_valid_sealed_head_is_never_manualized_as_artifact_missing(self):
+        # E-2's opposite: a head exists and the source seals, so artifact_missing
+        # is false; the episode stays waiting_proof, still able to bind.
+        episode,card,artifact=self._waiting_proof_episode()
+        handoff_fold(self)
+        before=self._row('emergency_handoffs','episode_id',episode)
+        with self.conn.transaction():
+            self._app()
+            with handoff_named(self,'eh_episode_transition'):
+                self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='artifact_missing' "
+                    'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        self.assertEqual(self._row('emergency_handoffs','episode_id',episode),before)
+
     def test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity(self):
         episode, card, report, artifact = self._new_episode()
         original = self._row('emergency_handoffs','episode_id',episode)
@@ -2838,6 +2885,39 @@ class GovernedHandoffCutBFinalCases(unittest.TestCase):
         self.assertEqual(stored,quarantine)
         self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s',
             (db_util.TENANT,)).fetchone()[0],0)
+
+    def test_waiting_proof_stage_quarantined_after_discovery_is_manualized_with_its_true_reason(self):
+        # E-2, source side: discovered while its stage awaited the fold (null
+        # artifact); the same marker recipe then quarantines that stage.
+        # Discovery would now say quarantined_predecessor, never artifact_missing.
+        handoff_ratify(self);handoff_fold(self)
+        report,card=handoff_web(self)
+        episode=self._discover(card)
+        waiting=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((waiting['phase'],waiting['artifact_id']),('waiting_proof',None))
+        with self.conn.transaction():
+            self._app()
+            stage=self.conn.execute("SELECT staging_id,card_id,literal,payload FROM spine.event_staging "
+                "WHERE tenant_id=%s AND card_id=%s AND literal='redirect.contact_attempted'",(db_util.TENANT,card)).fetchall()
+            self.assertEqual(len(stage),1)
+            sid,cid,literal,payload=stage[0]
+            self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) VALUES(%s,%s::jsonb,%s)',
+                (db_util.TENANT,json.dumps({'staging_id':str(sid),'card_id':str(cid),'literal':literal,'payload':payload}),
+                 'Fictional structural quarantine classification marker.'))
+            self.assertEqual(self.conn.execute('SELECT spine.eh_predecessor(%s,%s)',(db_util.TENANT,card)).fetchone()[0]['status'],
+                'quarantined_predecessor')
+        facts=self._facts(episode)
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='quarantined_predecessor' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        row=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((row['phase'],row['manual_reason'],row['artifact_id'],row['recovery_pending']),
+            ('manual_required','quarantined_predecessor',None,False))
+        new=[f['operation'] for f in self._facts(episode)[len(facts):]]
+        self.assertEqual((new[0],new.count('manual_required')),('manual_required',1))
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s AND episode_id=%s',
+            (db_util.TENANT,episode)).fetchone()[0],0)
 
     def test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled(self):
         owner,handle,artifact=self._distinct_owner_artifact()
