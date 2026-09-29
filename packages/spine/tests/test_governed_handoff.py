@@ -3482,12 +3482,14 @@ class GovernedHandoffCutCDiscoveryAndLadder(unittest.TestCase):
         Failure modes: F1 (a card lost, or discovered twice after a restart);
         Contract §8 family 11 — discovery gated on the SMS seam, a window or
         on-call configuration; a shadow (human_relay) artifact dispatched; an
-        `engaged`-only card discovered. With adapter=None and window_at=None:
+        `engaged`-only WEB card discovered — its deflection may still render
+        (an SMS-only `engaged` card is pass 1b's manual obligation, PR-126 (4),
+        witnessed in test_overlay_release). With adapter=None and window_at=None:
         (a) a campus with no artifact → artifact_missing, owner unassigned,
         unconfigured_contact; (b) an artifact → queued → adapter_missing and
         page state; (c) a human_relay artifact → shadow_relay, zero attempts;
-        (d) an engaged-only card → no episode; (e) a second beat → no second
-        episode and no second `discovered` fact.
+        (d) an engaged-only WEB card, never rendered → no episode; (e) a second
+        beat → no second episode and no second `discovered` fact.
         σ: give the organ a seam gate on the fake (so adapter=None skips it)
         → asserts on STATE. Role: owner DSN.
         First RED on B: "one episode" for (a) (B discovers none).
