@@ -1,0 +1,64 @@
+fix: a request replay returns the original committed response text for every timestamp
+
+The failure mode (door 4655's A3): the first revoke response formatted the
+stored revoked_at with Python isoformat() (six fractional digits), while the
+exact-request replay returned PostgreSQL to_jsonb's text, which drops
+trailing zeros, so the replay differed from the committed response whenever
+the stored microseconds ended in zero.
+
+Replay paths in packages/spine/triage/handoff.py, each checked by function:
+- revoke_artifact: CURED. The replay now reads the typed column
+  (SELECT to_jsonb(r),r.revoked_at ...) and both the first response and the
+  replay are built by one private constructor, _revocation_reply, which
+  formats the typed instant with isoformat(). The first response's bytes are
+  unchanged; nothing is trimmed.
+- ratify_artifact: not affected. The first response (_wire(_row(...))) and
+  the replay (_wire(found[0])) both read to_jsonb(a) of the same immutable
+  row under the same SET LOCAL TIME ZONE 'UTC', so one formatter serves both.
+- claim_handoff: no formatter split. The first response and the replay are
+  both _episode(...), one to_jsonb formatter for both. Not
+  cured here: the replay reads the episode as it stands now, so a later
+  state change would make it differ; that is a different failure mode and
+  needs a stored response, outside this unit's paths.
+
+The witness: GovernedHandoffCutBProducer.
+test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant.
+The stored instant is stamped by the BEFORE INSERT trigger from
+clock_timestamp() (ENABLE ALWAYS; the table's UPDATE is refused by
+eh_immutable), so a controlled instant is not reachable through the real
+replay path without a clock override, a trigger bypass or a database mock.
+The witness therefore loops the real route over fresh fictional
+ratifications and revocations, asserting on every attempt that the first
+response equals the stored instant's UTC isoformat() and that the replay equals
+the first response in every field but already_recorded, and returns once a
+stored instant with nonzero microseconds ending in zero has been covered.
+One attempt hits with p = 0.1 - 1e-6; the bound of 60 is reached with about
+0.9**60 = 0.0018, and reaching it is a failure that says so, never a skip.
+Red first, on the untouched handoff.py: FAIL at attempt 0,
+'2026-09-29T11:03:53.13485+00:00' vs '2026-09-29T11:03:53.134850+00:00'.
+Green after the cure; the existing
+test_z_replay_is_original_committed_response_even_after_revocation ran ten
+times all ok (untouched it ran eight times all ok, a probabilistic red that
+did not bite, and in a further 24 untouched runs failed twice). Sabotage
+check: trimming the first response too made the witness FAIL while the
+existing replay test stayed ok ten times. With worker id 4660: the whole
+GovernedHandoffCutBProducer class, Ran 21 tests, OK; test_migrations, Ran
+10 tests, OK; test_tenancy_guard with test_suite_integrity, Ran 17 tests,
+OK; python3 tools/archmap.py --check exited 0 (map unmoved).
+
+The prose: packages/spine/tests/test_migrations.py gains a dated sentence
+after the _WEAKENING note and after the docstring's PR83 paragraph, saying
+the current stripped ALWAYS anchor is 104 after 0127's
+zz_eh_episode_mirrors and the 103 is the PR83 figure, now history (door
+4655's A2). No digit, assertion, regex or scanner changed; no line removed.
+
+Maker: 4660, Claude Opus 5.5.
+
+Work manifest:
+34	0	packages/spine/tests/test_governed_handoff.py
+8	0	packages/spine/tests/test_migrations.py
+12	7	packages/spine/triage/handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR114 replay-format cure and anchor prose under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

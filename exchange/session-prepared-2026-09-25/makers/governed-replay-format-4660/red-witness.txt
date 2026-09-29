@@ -1,0 +1,27 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+F
+======================================================================
+FAIL: test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant)
+Door 4655's A3, witnessed by maker 4660 on 2026-09-29.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-replay-format-4660/packages/spine/tests/test_governed_handoff.py", line 379, in test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant
+    self.assertEqual({**replay.json(),'already_recorded':False},first.json(),(attempt,stored))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'art[140 chars]13485+00:00', 'revoked_by': 'dean-rivera', 'al[18 chars]alse} != {'art[140 chars]134850+00:00', 'revoked_by': 'dean-rivera', 'a[19 chars]alse}
+  {'already_recorded': False,
+   'artifact_id': 'c1ff3f53-10f8-4013-9373-4d12f98910ef',
+   'request_id': '698085b6-705a-4311-9b6e-ca124ed0a41a',
+-  'revoked_at': '2026-09-29T11:03:53.13485+00:00',
++  'revoked_at': '2026-09-29T11:03:53.134850+00:00',
+?                                          +
+
+   'revoked_by': 'dean-rivera'} : (0, datetime.datetime(2026, 9, 29, 11, 3, 53, 134850, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC')))
+
+----------------------------------------------------------------------
+Ran 1 test in 17.769s
+
+FAILED (failures=1)

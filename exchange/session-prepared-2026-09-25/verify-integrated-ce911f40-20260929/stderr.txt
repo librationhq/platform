@@ -1,0 +1,186 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBAcceptResultEdges.test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop) ... ok
+test_unconfigured_page_projection_requires_actual_absent_contact (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBAcceptResultEdges.test_unconfigured_page_projection_requires_actual_absent_contact) ... ok
+test_folded_source_bound_variants_survive_real_file_transport (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBExportTransport.test_folded_source_bound_variants_survive_real_file_transport) ... ok
+test_committed_intent_but_new_permit_in_entry_transaction_refuses (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_committed_intent_but_new_permit_in_entry_transaction_refuses) ... ok
+test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant) ... ok
+test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work) ... ok
+test_real_freeze_and_revocation_block_current_entry_without_receipt_claim (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_real_freeze_and_revocation_block_current_entry_without_receipt_claim) ... ok
+test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry) ... ok
+test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history) ... ok
+test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source) ... ok
+test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled) ... ok
+test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit) ... ok
+test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome) ... ok
+test_known_history_and_recovery_are_distinct_ordered_atomic_facts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_known_history_and_recovery_are_distinct_ordered_atomic_facts) ... ok
+test_later_visible_earlier_transaction_stage_corrects_origin_once (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_later_visible_earlier_transaction_stage_corrects_origin_once) ... ok
+test_legacy_false_sms_stage_cannot_become_web_predecessor (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_legacy_false_sms_stage_cannot_become_web_predecessor) ... ok
+test_literal_version_and_legacy_web_shape_remain_disjoint (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_literal_version_and_legacy_web_shape_remain_disjoint) ... ok
+test_acquisition_failure_is_typed_separately_from_body_sql_failure (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_acquisition_failure_is_typed_separately_from_body_sql_failure) ... ok
+test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named) ... ok
+test_body_uuid_spelling_is_canonical_before_replay (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_body_uuid_spelling_is_canonical_before_replay) ... ok
+test_connection_modes_refuse_without_changing_caller_transaction (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_connection_modes_refuse_without_changing_caller_transaction) ... ok
+test_disabled_session_and_unavailable_owner_do_not_ratify (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_disabled_session_and_unavailable_owner_do_not_ratify) ... ok
+test_extra_actor_tenant_and_nested_duplicate_keys_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_extra_actor_tenant_and_nested_duplicate_keys_refuse) ... ok
+test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses) ... ok
+test_stale_head_conflict_leaves_original_head_and_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_stale_head_conflict_leaves_original_head_and_proof) ... ok
+test_strict_contact_template_and_reason_boundaries (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_strict_contact_template_and_reason_boundaries) ... ok
+test_unknown_ids_and_invalid_list_selection_are_typed (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_unknown_ids_and_invalid_list_selection_are_typed) ... ok
+test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof) ... ok
+test_z_all_new_routes_require_actual_session (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_all_new_routes_require_actual_session) ... ok
+test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact) ... ok
+test_z_independent_canonical_snapshot_and_unicode_request (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_independent_canonical_snapshot_and_unicode_request) ... ok
+test_z_loader_refuses_an_explicit_machine_counterexample_after_folding (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_loader_refuses_an_explicit_machine_counterexample_after_folding) ... ok
+test_z_nested_transaction_refusal_does_not_commit_callers_work (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_nested_transaction_refusal_does_not_commit_callers_work) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding) ... ok
+test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls) ... ok
+test_z_strict_body_refusals_are_not_artifacts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_strict_body_refusals_are_not_artifacts) ... ok
+test_actual_declared_conflict_is_absorbing_and_not_seen_cancels (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_actual_declared_conflict_is_absorbing_and_not_seen_cancels) ... ok
+test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context) ... ok
+test_card_free_artifact_shape_constraints_use_full_real_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_card_free_artifact_shape_constraints_use_full_real_proof) ... ok
+test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic) ... ok
+test_owner_replica_keeps_new_immutable_and_relationship_guards (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards) ... ok
+test_page_link_and_ack_use_existing_real_page_writes_without_confirmation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_page_link_and_ack_use_existing_real_page_writes_without_confirmation) ... ok
+test_settings_exact_types_and_closed_keys_with_real_seed_positive (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settings_exact_types_and_closed_keys_with_real_seed_positive) ... ok
+test_settled_pending_backend_loss_does_not_reopen_uncertainty (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settled_pending_backend_loss_does_not_reopen_uncertainty) ... ok
+test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation) ... ok
+test_all_seven_tenant_writers_have_reachable_scope_opposites (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_all_seven_tenant_writers_have_reachable_scope_opposites) ... ok
+test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals) ... ok
+test_current_permit_and_current_authority_fences_have_actual_app_role_opposites (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_current_permit_and_current_authority_fences_have_actual_app_role_opposites) ... ok
+test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation) ... ok
+test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity) ... ok
+test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows) ... ok
+test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation) ... ok
+test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity) ... ok
+test_two_proof_capture_survives_immediate_checks_and_nested_rollback (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_two_proof_capture_survives_immediate_checks_and_nested_rollback) ... ok
+test_execution_uncertainty_uses_closed_nonnull_contract_causes (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_execution_uncertainty_uses_closed_nonnull_contract_causes) ... ok
+test_known_receipt_requires_nonnull_provenance_with_lawful_model_positive (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_known_receipt_requires_nonnull_provenance_with_lawful_model_positive) ... ok
+test_standalone_progress_copy_refuses_without_a_source_update (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_standalone_progress_copy_refuses_without_a_source_update) ... ok
+test_unavailable_preserves_absorbing_reason_and_identical_repeat_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_unavailable_preserves_absorbing_reason_and_identical_repeat_is_noop) ... ok
+test_attempt_read_distinguishes_preparation_queue_and_destination (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_attempt_read_distinguishes_preparation_queue_and_destination) ... ok
+test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending) ... ok
+test_disabled_ownership_claim_replay_and_cursor_use_real_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_disabled_ownership_claim_replay_and_cursor_use_real_rows) ... ok
+test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) ... ok
+test_free_settlement_tuple_and_wrong_observation_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_free_settlement_tuple_and_wrong_observation_refuse) ... ok
+test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level) ... ok
+test_new_relations_tenant_isolation_and_global_settings_are_distinct (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_new_relations_tenant_isolation_and_global_settings_are_distinct) ... ok
+test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop) ... ok
+test_permit_requires_current_claim_and_derives_time_settings_generation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_permit_requires_current_claim_and_derives_time_settings_generation) ... ok
+test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable) ... ok
+test_settlement_keeps_generation_then_reclaim_emits_historical_name (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_settlement_keeps_generation_then_reclaim_emits_historical_name) ... ok
+test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance) ... ok
+test_wrong_slot_refuses_and_same_slot_preparation_is_read_back (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_wrong_slot_refuses_and_same_slot_preparation_is_read_back) ... ok
+test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt) ... FAIL
+test_cut_a_authenticated_artifact_is_committed_with_named_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffProducer.test_cut_a_authenticated_artifact_is_committed_with_named_proof) ... ok
+test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING (packages.spine.tests.test_migrations.TestMigrationCorpus.test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING)
+**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA ... ok
+test_a_vocabulary_WIDENING_DECLARES_THE_WORDS_IT_ADDED (packages.spine.tests.test_migrations.TestMigrationCorpus.test_a_vocabulary_WIDENING_DECLARES_THE_WORDS_IT_ADDED)
+**THE FOUNDER'S C5-10 RULING, HALF TWO:** *"a vocabulary ... ok
+test_counting_tripwire_no_invisible_shapes (packages.spine.tests.test_migrations.TestMigrationCorpus.test_counting_tripwire_no_invisible_shapes)
+F-3: a table-creating shape the strict parser cannot classify is a ... ok
+test_each_migration_records_itself (packages.spine.tests.test_migrations.TestMigrationCorpus.test_each_migration_records_itself) ... ok
+test_every_CITED_probe_name_is_a_LIVE_probe_name (packages.spine.tests.test_migrations.TestMigrationCorpus.test_every_CITED_probe_name_is_a_LIVE_probe_name)
+**THE CLASS, CLOSED — after it cost one door three rounds.** ... ok
+test_fictional_only_seeds (packages.spine.tests.test_migrations.TestMigrationCorpus.test_fictional_only_seeds) ... ok
+test_migrations_exist_and_gapless (packages.spine.tests.test_migrations.TestMigrationCorpus.test_migrations_exist_and_gapless) ... ok
+test_no_silent_weakening_after_migration_zero (packages.spine.tests.test_migrations.TestMigrationCorpus.test_no_silent_weakening_after_migration_zero)
+L6: the ENUMERATED weakening spellings cannot land unreviewed. ... ok
+test_rls_law_every_table (packages.spine.tests.test_migrations.TestMigrationCorpus.test_rls_law_every_table) ... ok
+test_tuple_checks_match_the_model (packages.spine.tests.test_migrations.TestMigrationCorpus.test_tuple_checks_match_the_model)
+H-5's own law at the schema boundary: 0003's CHECK lists must equal ... ok
+test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY)
+**THE LAW WAS ABOUT CARDS AND THE HARM IS ABOUT TENANTS.** ... ok
+test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE)
+**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.** ... ok
+test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING)
+The card-edge case, which is where this law started — ... ok
+test_the_TENANCY_LAW_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_TENANCY_LAW_is_NOT_VACUOUS)
+**THE CLOSURE HAD NO FLOOR AND A RIDER EMPTIED IT.** Seeding ... ok
+test_the_governed_set_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_governed_set_is_NOT_VACUOUS)
+A law computed over an empty set passes every check below. ... ok
+test_the_law_REFUSES_a_cross_tenant_attach_LIVE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_law_REFUSES_a_cross_tenant_attach_LIVE)
+The catalog shape and a live refusal are different proofs. ... ok
+test_EVERY_POLICY_hides_tenant_As_row_from_B_and_REFUSES_Bs_write (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_EVERY_POLICY_hides_tenant_As_row_from_B_and_REFUSES_Bs_write) ... ok
+test_the_TABLES_WITHOUT_RLS_are_exactly_the_DOCUMENTED_GLOBALS (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_TABLES_WITHOUT_RLS_are_exactly_the_DOCUMENTED_GLOBALS) ... ok
+test_the_probe_BITES_on_a_policy_opened_to_USING_true (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_probe_BITES_on_a_policy_opened_to_USING_true)
+The guard's own proof of teeth (PR-17): one policy opened in a ... ok
+test_the_probe_BITES_on_a_read_leak_where_B_cannot_seed (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_probe_BITES_on_a_read_leak_where_B_cannot_seed)
+Door 4584's A6 as the probe's own control: a policy that refuses ... ok
+test_the_probe_BITES_on_an_UPDATE_policy_that_lets_B_relabel (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_probe_BITES_on_an_UPDATE_policy_that_lets_B_relabel)
+Door 4563's B1 as the probe's own control: a second policy ... ok
+test_a_refusal_is_this_modules_own_failure (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_refusal_is_this_modules_own_failure)
+F7: a planted refused shape — a module that is a symlink out of ... ok
+test_a_router_the_reader_cannot_resolve_is_listed (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_router_the_reader_cannot_resolve_is_listed)
+F8b: a route whose receiver is not a name bound once, at module ... ok
+test_an_openssl_run_through_a_name_is_seen (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_openssl_run_through_a_name_is_seen)
+F9: an argument list headed by a name the module binds to an ... ok
+test_an_unread_shape_is_listed_never_dropped (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_unread_shape_is_listed_never_dropped)
+F8: every shape the header names as listed — route, router prefix, ... ok
+test_every_read_goes_through_read (packages.spine.tests.test_archmap.ArchitectureMapTest.test_every_read_goes_through_read)
+F3: `_read` is the only door. No `open(`, `.open(`, ... ok
+test_no_read_or_process_escapes_at_run_time (packages.spine.tests.test_archmap.ArchitectureMapTest.test_no_read_or_process_escapes_at_run_time)
+F3 at run time (door 4532 A10; door 4531 A2's residual): a fresh ... ok
+test_only_the_explorer_is_imported (packages.spine.tests.test_archmap.ArchitectureMapTest.test_only_the_explorer_is_imported)
+F5: a generation in a fresh interpreter imports no project module ... ok
+test_read_resolves_before_it_opens (packages.spine.tests.test_archmap.ArchitectureMapTest.test_read_resolves_before_it_opens)
+F3: `_read` resolves a path BEFORE it opens it. A `..` spelling ... ok
+test_the_committed_map_is_the_tree (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_committed_map_is_the_tree)
+F1: the committed bytes ARE a fresh regeneration, or RED. ... ok
+test_the_generator_calls_no_clock (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_calls_no_clock)
+F4b: no clock in `tools/archmap.py` — no import of `datetime`, ... ok
+test_the_generator_reads_only_its_walk (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_reads_only_its_walk)
+F3: every file read during a generation is inside the walk, and ... ok
+test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp)
+F4, by the map's own bytes. ... ok
+test_the_teeth_run_the_generator_unpatched (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_teeth_run_the_generator_unpatched)
+F3c: every function of the generator the teeth run is the tool's ... ok
+test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED)
+A real reader whose query filters `tenant_id = %(t)s` never ... ok
+test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject)
+A reword of prose must not change the verdict. When the only ... ok
+test_AN_UNSET_CONTEXT_REFUSES_AND_A_MATCHING_ONE_PASSES (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_AN_UNSET_CONTEXT_REFUSES_AND_A_MATCHING_ONE_PASSES) ... ok
+test_A_NON_CANONICAL_UUID_IS_THE_SAME_TENANT (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_A_NON_CANONICAL_UUID_IS_THE_SAME_TENANT)
+A door passed an UPPER-CASE uuid and got a SPURIOUS refusal ... ok
+test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD)
+**DERIVED OVER THE PACKAGE, NOT OVER A LIST I MAINTAIN.** ... ok
+test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW)
+`triage/order.py` read the GUC itself and compared it by hand. ... ok
+test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED)
+**TOOTH TWO — the D-122 class, bounded at last.** The census ... ok
+test_THE_HOLE_IS_REAL_FOR_A_ROLE_THAT_IS_NOT_A_SUPERUSER (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_THE_HOLE_IS_REAL_FOR_A_ROLE_THAT_IS_NOT_A_SUPERUSER)
+**The measurement this suite structurally cannot make from ... ok
+test_THE_REFUSAL_TELLS_A_BYPASSING_CONNECTION_THE_OPPOSITE (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_THE_REFUSAL_TELLS_A_BYPASSING_CONNECTION_THE_OPPOSITE)
+**A file-header hedge does not travel. The log line does.** ... ok
+test_THE_SEAL_REJECTS_THE_NEGATION_A_SUBSTRING_CHECK_ACCEPTS (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_THE_SEAL_REJECTS_THE_NEGATION_A_SUBSTRING_CHECK_ACCEPTS)
+**A door's own breaking message, kept as the standard.** ... ok
+test_TOOTH_TWO_actually_BITES (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_TOOTH_TWO_actually_BITES)
+A detector trusted without a red witness is a rubber stamp ... ok
+test_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)
+**THE AXIS THE SET CONVERSION DROPPED — and it needs its own ... ok
+test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)
+**v1.20 makes skipping an existing check a campaign P0, and ... ok
+test_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)
+**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+test_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)
+The reachability half. A glob that matched nothing, or a scan ... ok
+
+======================================================================
+FAIL: test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_governed_handoff.py", line 733, in test_cut_b_ready_folded_authority_requires_first_fake_receipt
+    self.assertEqual(len(rows), 1, 'Ready governed work needs its first durable fake receipt')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : Ready governed work needs its first durable fake receipt
+
+----------------------------------------------------------------------
+Ran 125 tests in 388.237s
+
+FAILED (failures=1)

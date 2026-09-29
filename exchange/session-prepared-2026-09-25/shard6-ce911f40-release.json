@@ -1,0 +1,20 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+{
+  "source": "ce911f40d3ffa47e56d1c5d1e768f2dca62046a7",
+  "worktree": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "worker": 85,
+  "selectors": [
+    "packages.spine.tests.test_access_matrix", "packages.spine.tests.test_assignment_words", "packages.spine.tests.test_cascade_cancel",
+    "packages.spine.tests.test_consent_carveout", "packages.spine.tests.test_console_holds", "packages.spine.tests.test_console_posture",
+    "packages.spine.tests.test_correction", "packages.spine.tests.test_crucible_boot", "packages.spine.tests.test_drain_worker",
+    "packages.spine.tests.test_governed_handoff", "packages.spine.tests.test_intake_interstitial", "packages.spine.tests.test_landing_control",
+    "packages.spine.tests.test_memberships", "packages.spine.tests.test_notify_compose", "packages.spine.tests.test_paging",
+    "packages.spine.tests.test_proof_export", "packages.spine.tests.test_readability_floor", "packages.spine.tests.test_replay",
+    "packages.spine.tests.test_runs_domain_separation", "packages.spine.tests.test_send_worker", "packages.spine.tests.test_spend",
+    "packages.spine.tests.test_store_terminal_holds", "packages.spine.tests.test_tenancy_guard", "packages.spine.tests.test_triage_exits",
+    "packages.spine.tests.test_walked_reach"
+  ],
+  "timeout_seconds": 1700,
+  "scope": "Diagnosis of the oracle's RED on ce911f40: shard 6 of evals/statespec_shards.py's deterministic partition (25 modules, 424 tests) re-run whole under the root-owned wrapper so every failure is named — run_evals kept only the shard's last 15 lines, which showed one of the four (the intended Walking RED). Same source, same interpreter (3.14.3); W2 frozen for the lease."
+}

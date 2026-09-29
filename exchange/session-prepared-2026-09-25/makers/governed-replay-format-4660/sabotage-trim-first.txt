@@ -1,0 +1,35 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant)
+Door 4655's A3, witnessed by maker 4660 on 2026-09-29. ... FAIL
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+
+======================================================================
+FAIL: test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant)
+Door 4655's A3, witnessed by maker 4660 on 2026-09-29.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-replay-format-4660/packages/spine/tests/test_governed_handoff.py", line 377, in test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant
+    self.assertEqual(first.json()['revoked_at'],stored.astimezone(timezone.utc).isoformat())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '2026-09-29T11:10:45.63194+00:00' != '2026-09-29T11:10:45.631940+00:00'
+- 2026-09-29T11:10:45.63194+00:00
++ 2026-09-29T11:10:45.631940+00:00
+?                          +
+
+
+----------------------------------------------------------------------
+Ran 11 tests in 35.239s
+
+FAILED (failures=1)
