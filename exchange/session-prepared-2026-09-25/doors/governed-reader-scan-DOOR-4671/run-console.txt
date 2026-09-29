@@ -1,0 +1,113 @@
+test_BOTH_console_roles_are_unprivileged (packages.spine.tests.test_console.ConsoleReadPathTest.test_BOTH_console_roles_are_unprivileged)
+A DEFINER view's entire risk is a privileged owner: the view ... ok
+test_ELEVATED_content_is_withheld_but_the_card_still_APPEARS (packages.spine.tests.test_console.ConsoleReadPathTest.test_ELEVATED_content_is_withheld_but_the_card_still_APPEARS)
+W4-P2a: content re-identifies, so elevated content renders ... ok
+test_EVERY_console_view_is_owned_by_the_unprivileged_role (packages.spine.tests.test_console.ConsoleReadPathTest.test_EVERY_console_view_is_owned_by_the_unprivileged_role)
+M22, which survived 0/2. 0018's header calls this "the whole ... ok
+test_NO_tenant_context_returns_NOTHING (packages.spine.tests.test_console.ConsoleReadPathTest.test_NO_tenant_context_returns_NOTHING)
+Fail-closed. An unset context must not mean 'everything'. ... ok
+test_ONE_CARD_IS_ONE_ROW_no_matter_how_many_reports (packages.spine.tests.test_console.ConsoleReadPathTest.test_ONE_CARD_IS_ONE_ROW_no_matter_how_many_reports)
+The card is the unit of work (§5.9: the card state machine is ... ok
+test_RAW_is_never_rendered_as_UNDERSTOOD (packages.spine.tests.test_console.ConsoleReadPathTest.test_RAW_is_never_rendered_as_UNDERSTOOD)
+§5.8's degraded row demands the console SAY when triage is ... ok
+test_READ_QUEUE_ITSELF_reduces_the_role (packages.spine.tests.test_console.ConsoleReadPathTest.test_READ_QUEUE_ITSELF_reduces_the_role)
+THE ONE THE FIRST VERSION MISSED, and it is the whole piece. ... ok
+test_READ_QUEUE_does_not_leak_the_tenant_context_it_sets (packages.spine.tests.test_console.ConsoleReadPathTest.test_READ_QUEUE_does_not_leak_the_tenant_context_it_sets)
+`set_config(..., is_local=true)` — the second half of the ... ok
+test_TERMINAL_cards_are_not_in_the_operators_work_queue (packages.spine.tests.test_console.ConsoleReadPathTest.test_TERMINAL_cards_are_not_in_the_operators_work_queue)
+A door seeded 150 `closed_not_campus` and 55 `merged` cards ... ok
+test_WITHHELD_is_CARD_scoped_not_representative_scoped (packages.spine.tests.test_console.ConsoleReadPathTest.test_WITHHELD_is_CARD_scoped_not_representative_scoped)
+0016 promoted `received_at`, `intake_priority` and ... ok
+test_X2_the_shield_resolves_at_READ_TIME_from_the_ancestors_CURRENT_level (packages.spine.tests.test_console.ConsoleReadPathTest.test_X2_the_shield_resolves_at_READ_TIME_from_the_ancestors_CURRENT_level)
+**THE PIECE'S CENTRE OF GRAVITY.** ARCHITECTURE, verbatim: the ... ok
+test_a_FOREIGN_tenants_cards_are_absent_AND_a_superuser_sees_them (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_FOREIGN_tenants_cards_are_absent_AND_a_superuser_sees_them)
+THE ONE. The first half alone is not a tenancy test — with one ... ok
+test_a_MERGE_that_REPOINTS_a_report_LAUNDERS_the_shred_TRIPWIRE (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_MERGE_that_REPOINTS_a_report_LAUNDERS_the_shred_TRIPWIRE)
+**THIS ASSERTS A DEFECT ON PURPOSE. It is a TRIPWIRE, and it ... ok
+test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view)
+The fourth fail-closed shape, and it was fatal. `source_refs` ... ok
+test_a_SHREDDED_card_is_not_an_EMPTY_one (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_SHREDDED_card_is_not_an_EMPTY_one)
+THE REAL SHRED, on a MULTI-REPORTER card — because the first ... ok
+test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST)
+**THE SEVENTH RE-CREATION, and the gravest.** `0028` withheld ... ok
+test_a_ZERO_limit_is_refused_rather_than_reporting_a_false_total (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_ZERO_limit_is_refused_rather_than_reporting_a_false_total)
+A door measured `limit=0` → `total=0, truncated=False` with ... ok
+test_a_card_with_NO_REPORTS_is_a_phantom_in_NEITHER (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_card_with_NO_REPORTS_is_a_phantom_in_NEITHER)
+P2-6. The floor read `spine.cards`; the console INNER JOINs ... ok
+test_a_role_that_cannot_assume_the_reader_fails_BY_NAME (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_role_that_cannot_assume_the_reader_fails_BY_NAME)
+P1-4. 0015 grants the reader `TO CURRENT_USER` — whoever ... ok
+test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds)
+**THE EIGHTH RE-CREATION, inside the cure for the seventh.** ... ok
+test_an_ANCESTRY_THAT_CANNOT_BE_RESOLVED_fails_CLOSED (packages.spine.tests.test_console.ConsoleReadPathTest.test_an_ANCESTRY_THAT_CANNOT_BE_RESOLVED_fails_CLOSED)
+**Failing open here is a shield bypass by malformed input.** ... ok
+test_an_ELEVATED_and_SHREDDED_card_says_BOTH (packages.spine.tests.test_console.ConsoleReadPathTest.test_an_ELEVATED_and_SHREDDED_card_says_BOTH)
+P2-9. Before 0021 this read as `withheld: True · shredded: ... ok
+test_an_ELEVATED_cards_EXISTENCE_is_scoped_from_the_implicated_seat (packages.spine.tests.test_console.ConsoleReadPathTest.test_an_ELEVATED_cards_EXISTENCE_is_scoped_from_the_implicated_seat)
+**W6-3 / 0038, the read half.** 0015 withheld CONTENT and ... ok
+test_an_EMPTY_report_nobody_shredded_is_not_called_shredded (packages.spine.tests.test_console.ConsoleReadPathTest.test_an_EMPTY_report_nobody_shredded_is_not_called_shredded)
+The inference's other direction. 0019 claimed an empty ... ok
+test_read_evidence_REFUSES_a_connection_already_in_a_transaction (packages.spine.tests.test_console.ConsoleReadPathTest.test_read_evidence_REFUSES_a_connection_already_in_a_transaction)
+**`_refuse_a_busy_connection` had no witness — and it is the ... ok
+test_read_queue_REFUSES_a_connection_already_in_a_transaction (packages.spine.tests.test_console.ConsoleReadPathTest.test_read_queue_REFUSES_a_connection_already_in_a_transaction)
+A door measured the leak: inside an open transaction psycopg ... ok
+test_the_BACKLOG_behind_the_queue_is_VISIBLE (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_BACKLOG_behind_the_queue_is_VISIBLE)
+P2-3. `damper.py`'s own law is "overflow VISIBLY queued, never ... ok
+test_the_BACKLOG_belt_holds_without_RLS_too (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_BACKLOG_belt_holds_without_RLS_too)
+M02, which survived 0/2. `console.queue`'s belt has a witness; ... ok
+test_the_BACKLOG_clock_reports_the_OLDEST_wait (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_BACKLOG_clock_reports_the_OLDEST_wait)
+M31, which survived 0/2 — `min(enqueued_at)` → `max`. The old ... ok
+test_the_CLEARED_VIEWER_branch_is_OWED_and_this_is_its_tripwire (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_CLEARED_VIEWER_branch_is_OWED_and_this_is_its_tripwire)
+ARCHITECTURE withholds evidence "from **non-cleared** ... ok
+test_the_CONSOLE_and_the_FLOOR_agree_on_every_card (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_CONSOLE_and_the_FLOOR_agree_on_every_card)
+THE P1-5 WITNESS. A door ran both on the same cards: ... ok
+test_the_EXISTENCE_SCOPING_debt_has_a_tripwire (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_EXISTENCE_SCOPING_debt_has_a_tripwire)
+P2-5. 0015 argued that an elevated card's ROW stays visible ... ok
+test_the_FLOOR_refuses_a_mismatched_tenant_context (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_FLOOR_refuses_a_mismatched_tenant_context)
+P1-3, and it is a regression 0018 introduced silently. ... ok
+test_the_MODEL_FREE_tier_sorts_ahead_of_arrival_order (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_MODEL_FREE_tier_sorts_ahead_of_arrival_order)
+The gas-leak card was seeded LAST and must come FIRST. §5.1a's ... ok
+test_the_OWNER_holds_exactly_the_columns_it_needs (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_OWNER_holds_exactly_the_columns_it_needs)
+P2-4. The class guard checks the READER; the definer view runs ... ok
+test_the_REPRESENTATIVE_is_stable_under_an_unrelated_update (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_REPRESENTATIVE_is_stable_under_an_unrelated_update)
+P2-1: `ORDER BY card_id, tier, received_at` is not a TOTAL ... ok
+test_the_backlog_SAYS_which_part_the_damper_is_holding (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_backlog_SAYS_which_part_the_damper_is_holding)
+P2-8. A door seeded one burst-DEFERRED row (`enqueued_at` ... ok
+test_the_banner_fires_on_RAW_DEGRADED_ALONE_not_on_every_non_understood (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_banner_fires_on_RAW_DEGRADED_ALONE_not_on_every_non_understood)
+**THE NARROWING IS CORRECT AND NOTHING HELD IT.** §5.8's row is ... ok
+test_the_cursor_REACHES_what_truncated_only_named (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_cursor_REACHES_what_truncated_only_named)
+A door found `truncated=True` carrying no way to reach what it ... ok
+test_the_page_carries_5_8s_NAMED_banner (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_page_carries_5_8s_NAMED_banner)
+§5.8: "Console banner 'AI assist degraded — raw triage'; ... ok
+test_the_page_is_read_at_ONE_snapshot (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_page_is_read_at_ONE_snapshot)
+P2-1. `read_queue` runs TWO statements and its docstring ... ok
+test_the_projection_type_carries_no_reporter_field (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_projection_type_carries_no_reporter_field)
+The second line of defence, asserted as such. If this were the ... ok
+test_the_queue_SAYS_when_it_truncated (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_queue_SAYS_when_it_truncated)
+A door capped the fixture at 200 and watched a NEW report fall ... ok
+test_the_queue_says_WHY_a_card_was_floored (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_queue_says_WHY_a_card_was_floored)
+`order.py`: "a queue that reorders itself without saying why ... ok
+test_the_queue_sorts_by_the_LAWS_secondary_key (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_queue_sorts_by_the_LAWS_secondary_key)
+M19, which survived 0/2. `1b0dce6` claimed the console "sorts ... ok
+test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works)
+THE DISCRIMINATOR, re-aimed after 0017 moved the shield. ... ok
+test_the_reader_reaches_NOTHING_ELSE_in_the_whole_database (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_reader_reaches_NOTHING_ELSE_in_the_whole_database)
+THE THIRD VERSION OF THIS GUARD, and the first that asks the ... ok
+test_the_readers_membership_is_COUPLED_to_whoever_applied_0015 (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_readers_membership_is_COUPLED_to_whoever_applied_0015)
+CHARGE 7, and the door graded me half right: parking the ... ok
+test_the_scoping_demands_ELEVATION_not_just_a_recorded_scope (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_scoping_demands_ELEVATION_not_just_a_recorded_scope)
+The belt's witness. `implicated_refs` is only ever written on ... ok
+test_the_shield_walks_EVERY_ancestor_not_just_the_first (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_shield_walks_EVERY_ancestor_not_just_the_first)
+"the shield RESOLVES AT READ TIME from **every** ancestor's ... ok
+test_the_tenant_BELT_holds_even_when_RLS_DOES_NOT (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_tenant_BELT_holds_even_when_RLS_DOES_NOT)
+**A BELT TESTED ONLY WHILE RLS WORKS IS NOT TESTED AT ALL.** ... ok
+test_the_views_COMMENT_names_every_state_it_can_RETURN (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_views_COMMENT_names_every_state_it_can_RETURN)
+**PROSE ABOUT A COLUMN DRIFTS FROM THE COLUMN SILENTLY.** ... ok
+test_the_views_OWN_tenant_predicate_holds_without_RLS (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_views_OWN_tenant_predicate_holds_without_RLS)
+THE BELT, proven rather than asserted. RLS binds the owner ... ok
+test_waiting_tripwire_is_a_LOWER_bound_and_only_ever_grows (packages.spine.tests.test_console.ConsoleReadPathTest.test_waiting_tripwire_is_a_LOWER_bound_and_only_ever_grows)
+The backlog reports the tier a submission carried at ENQUEUE, ... ok
+
+----------------------------------------------------------------------
+Ran 54 tests in 17.738s
+
+OK

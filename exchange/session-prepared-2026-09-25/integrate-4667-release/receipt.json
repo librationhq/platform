@@ -1,0 +1,22 @@
+{
+  "started": "2026-09-29T12:53:21.102573+00:00",
+  "base": "f58b62969011eef1908d822668b1064a4ded390d",
+  "picked": [
+    {
+      "branch": "claude/gh-reader-scan-4667",
+      "source": "00bbd5a135306f0ddab72d630b8bcd4636304f4b",
+      "integrated": "e547c83a63109f4faf221214153d2063cb6890f2",
+      "subject": "fix: the governed console routes read the request as req, so the template-store reader scan keeps its one reader"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "e547c83a63109f4faf221214153d2063cb6890f2",
+  "tree": "4d37e6ea783a722e3e723982af770e41e0f34319",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T12:53:25.252042+00:00"
+}

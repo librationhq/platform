@@ -1,0 +1,23 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_attempt_read_distinguishes_preparation_queue_and_destination (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_attempt_read_distinguishes_preparation_queue_and_destination) ... ok
+test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending) ... ok
+test_disabled_ownership_claim_replay_and_cursor_use_real_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_disabled_ownership_claim_replay_and_cursor_use_real_rows) ... ok
+test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) ... ok
+test_free_settlement_tuple_and_wrong_observation_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_free_settlement_tuple_and_wrong_observation_refuse) ... ok
+test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level) ... HANDOFF_NATIVE_XID_ACTUAL_ENGINE 18.6 (Debian 18.6-1.pgdg12+2)
+ok
+test_new_relations_tenant_isolation_and_global_settings_are_distinct (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_new_relations_tenant_isolation_and_global_settings_are_distinct) ... ok
+test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop) ... ok
+test_permit_requires_current_claim_and_derives_time_settings_generation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_permit_requires_current_claim_and_derives_time_settings_generation) ... ok
+test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable) ... ok
+test_settlement_keeps_generation_then_reclaim_emits_historical_name (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_settlement_keeps_generation_then_reclaim_emits_historical_name) ... ok
+test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance) ... ok
+test_wrong_slot_refuses_and_same_slot_preparation_is_read_back (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_wrong_slot_refuses_and_same_slot_preparation_is_read_back) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 52.546s
+
+OK

@@ -1,0 +1,8 @@
+{
+  "base": "f58b62969011eef1908d822668b1064a4ded390d",
+  "branches": [
+    ["claude/gh-reader-scan-4667", "00bbd5a135306f0ddab72d630b8bcd4636304f4b"]
+  ],
+  "doors": {"4667": "door 4671 SAFE, no blocking, four advisories"},
+  "scope": "PR-120: cherry-pick maker 4667's doored commit (the three governed console routes read the request as req; six tokens on six lines of console_api.py) onto W2 at f58b6296; local only, no push; the map is expected unchanged (door 4671: archmap --check 0 at 00bbd5a1; routes are listed by decorator path and function name)."
+}

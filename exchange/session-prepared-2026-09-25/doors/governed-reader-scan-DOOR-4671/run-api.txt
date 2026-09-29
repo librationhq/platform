@@ -1,0 +1,38 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write (packages.spine.tests.test_api.ApiEvidenceTest.test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write)
+G-15 piece 3's surface, reachable at last. ... ok
+test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent (packages.spine.tests.test_api.ApiSliceTest.test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent)
+Door 4449 A4: every route but the two fixed ones answered FastAPI's ... ok
+test_deflection_seal_malformed_id_is_422 (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_malformed_id_is_422) ... ok
+test_deflection_seal_refused_without_live_deflection (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_refused_without_live_deflection) ... ok
+test_deflection_seal_stages_at_confirmed_render (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_stages_at_confirmed_render) ... ok
+test_deflection_seal_survives_concurrency (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_survives_concurrency) ... ok
+test_emergency_deflection_does_not_wait_on_the_queue (packages.spine.tests.test_api.ApiSliceTest.test_emergency_deflection_does_not_wait_on_the_queue) ... ok
+test_emergency_text_returns_redirect_flag (packages.spine.tests.test_api.ApiSliceTest.test_emergency_text_returns_redirect_flag) ... ok
+test_empty_content_is_refused (packages.spine.tests.test_api.ApiSliceTest.test_empty_content_is_refused) ... ok
+test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too (packages.spine.tests.test_api.ApiSliceTest.test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too)
+A NUL, a lone surrogate (as raw invalid UTF-8 and as a `\ud800` ... ok
+test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) ... ok
+test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) ... ok
+test_flood_queues_at_the_edge_and_says_so_honestly (packages.spine.tests.test_api.ApiSliceTest.test_flood_queues_at_the_edge_and_says_so_honestly) ... ok
+test_forged_tier_and_channel_refused_at_the_edge (packages.spine.tests.test_api.ApiSliceTest.test_forged_tier_and_channel_refused_at_the_edge) ... ok
+test_handoff_confirmed_without_a_session_is_401 (packages.spine.tests.test_api.ApiSliceTest.test_handoff_confirmed_without_a_session_is_401)
+The M5a door's #9: the release route had no HTTP witness at ... ok
+test_invalid_tier_is_refused_typed (packages.spine.tests.test_api.ApiSliceTest.test_invalid_tier_is_refused_typed) ... ok
+test_openapi_schema_emits_the_seam (packages.spine.tests.test_api.ApiSliceTest.test_openapi_schema_emits_the_seam) ... ok
+test_oversize_reporter_ref_refused_door_f3 (packages.spine.tests.test_api.ApiSliceTest.test_oversize_reporter_ref_refused_door_f3) ... ok
+test_provenance_is_server_derived_door_f2 (packages.spine.tests.test_api.ApiSliceTest.test_provenance_is_server_derived_door_f2) ... ok
+test_provenance_shape_enforced_at_the_edge (packages.spine.tests.test_api.ApiSliceTest.test_provenance_shape_enforced_at_the_edge) ... ok
+test_server_seals_its_own_provenance (packages.spine.tests.test_api.ApiSliceTest.test_server_seals_its_own_provenance) ... ok
+test_the_OPENAPI_document_declares_the_answers_the_wire_gives (packages.spine.tests.test_api.ApiSliceTest.test_the_OPENAPI_document_declares_the_answers_the_wire_gives)
+Doors 4447 A5, 4455 A4: both fixed-body routes advertised FastAPI's ... ok
+test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it (packages.spine.tests.test_api.ApiSliceTest.test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it)
+**RULING ④'s MACHINE HALF, witnessed at the route (the M5a ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 40.976s
+
+OK

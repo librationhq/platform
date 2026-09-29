@@ -1,0 +1,43 @@
+fix: the governed console routes read the request as req, so the template-store reader scan keeps its one reader
+
+The finding. `packages/spine/tests/test_notice_templates.py`,
+`OnlyReader.test_ONE_production_module_reads_a_template_BODY`, holds that
+exactly one production module reads a notice template body, by a text scan
+whose predicate is, verbatim:
+
+    "t.body" in p.read_text() or "SELECT body" in p.read_text()
+
+At f5c4a84d it failed with `['console_api.py', 'templates.py'] !=
+['templates.py']`. The hit in `packages/spine/api/console_api.py` was the
+substring `t.body` inside `request.body`, in Cut B's three governed console
+routes, each reading the raw HTTP body with
+`governed_handoff.parse_body(await request.body())`. They read the HTTP
+request, not a notice template: the scan's claim about the tree was true and
+its text match was crude.
+
+The cure, in `packages/spine/api/console_api.py` only. In
+`console_handoff_ratify`, `console_handoff_revoke` and `console_handoff_claim`
+the parameter annotated `Request` is named `req`, and its one use in each
+function follows: `await request.body()` becomes `await req.body()`. Those six
+tokens on six lines are the whole diff; no other function, import, route,
+decorator or line changed. FastAPI injects a `Request` by its annotation, not
+its name, so no behaviour changed: after the edit FastAPI's own dependant for
+each of the three routes reports `request_param_name='req'` with no query and
+no body parameters. `grep -n 't\.body\|SELECT body'` over the file now prints
+nothing.
+
+The checker was not touched. The scan's predicate belongs to its owner, and
+sharpening it goes through `exchange/CHECKER_CHANGES.md`'s ceremony; a maker
+who respelled the product to pass a scan does not also rewrite the scan.
+
+Maker 4667, Claude Opus 5.5 (the agent definition pins extra-high effort; the
+founder asked for high, and it ran as defined). Local commit only; not pushed.
+
+Work manifest:
+6	6	packages/spine/api/console_api.py
+
+Landing-Basis: founder 2026-09-29 · PR120 reader-scan respelling under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
