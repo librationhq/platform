@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index e56a5d27..37b5bdd8 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -947,7 +947,7 @@ def _discover(conn, t, card, out):
+     with conn.transaction(), conn.cursor() as cur:
+         _pre(cur, t)
+         if cur.execute("INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES(%s,%s)"
+-                       " ON CONFLICT (tenant_id,card_id) DO NOTHING RETURNING episode_id",
++                       " RETURNING episode_id",
+                        (t, card)).fetchone():
+             out["discovered"] += 1
+ 

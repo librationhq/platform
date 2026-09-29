@@ -1,0 +1,25 @@
+test: the living loop's stopped-before list names the emergency_handoff organ (E-1; PR-115's conditions: register entry, ordinary door, bypass door, revert, digest)
+
+`test_living_loop.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS`:
+exactly one element added, `"emergency_handoff"`, FIRST in the
+`stopped_before` list, because the organ now runs first in `beat` and
+honours a stop like every sibling; the list's own comment calls a missing
+organ "an organ a stopping worker could still start". Nothing else in the
+file changes: one line, the element inserted before `"understanding"`. The
+element adds an assertion and removes none (contract §8 family 14; PR-81).
+
+This is a checker change on an E* test (plan v2 §7, SR-1; E-1 adopted by
+PR-113 with PR-115's five conditions). The maker supplies the commit and
+its revert; the register entry in `exchange/CHECKER_CHANGES.md`, the
+ordinary door, the bypass door and the digest line are the hand's, owed
+before it merges. Revert: `git revert <this commit>`.
+
+Maker 4677, Claude Opus 5.5.
+
+Work manifest:
+1	1	packages/spine/tests/test_living_loop.py
+
+Landing-Basis: founder 2026-09-29 · PR117/PR119/PR121/PR123/PR124 Cut C performer under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

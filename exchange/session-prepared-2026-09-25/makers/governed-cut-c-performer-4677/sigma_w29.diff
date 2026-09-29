@@ -1,0 +1,12 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index e56a5d27..67209650 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -877,7 +877,6 @@ _RESTORABLE = (
+ #: items ordered (due_at,origin_at,episode_id)"; held rows stay nominated.
+ _DUE = (
+     "SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
+-    " AND h.phase IN ('queued','awaiting_human')"
+     " AND NOT h.recovery_pending AND h.next_due_at<=clock_timestamp()"
+     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts a JOIN spine.emergency_handoff_outbox o"
+     " ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id) WHERE a.tenant_id=h.tenant_id"

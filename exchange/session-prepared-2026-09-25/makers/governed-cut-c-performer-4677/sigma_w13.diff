@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index e56a5d27..1fe23b09 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1333,8 +1333,6 @@ def sweep(conn, *, tenant_id, fake, claimant) -> dict:
+     resets an origin, refunds a reservation or manualizes a drift. Returns
+     counts and record ids only — never a person, endpoint, body or receipt.
+     """
+-    if conn.isolation_level not in (None, psycopg.IsolationLevel.READ_COMMITTED):
+-        _fail("connection_contract", "This act requires READ COMMITTED.")
+     _connection(conn)
+     # ponytail: the version-1 constant, not a read of the row — the row is
+     # immutable and every transaction's _start refuses one that differs.

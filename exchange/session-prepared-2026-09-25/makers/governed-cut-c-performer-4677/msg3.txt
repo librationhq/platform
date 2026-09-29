@@ -1,0 +1,19 @@
+chore: ARCHITECTURE_MAP.md regenerated for the emergency_handoff organ
+
+Derived regeneration only (`tools/archmap.py`), then `--check` → exit 0
+("archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration"). What moved:
+the public-symbol count 474 → 476 (`paging.page_emergency_handoffs`,
+`triage.handoff.sweep`), their two lines, and the organ table 10 → 11
+organs — `emergency_handoff` / `sweep` first, with no seam, every other
+organ renumbered one down, and the dispatch organ's seam now
+`sms_adapter`.
+
+Maker 4677, Claude Opus 5.5.
+
+Work manifest:
+15	12	ARCHITECTURE_MAP.md
+
+Landing-Basis: founder 2026-09-29 · PR117/PR119/PR121/PR123/PR124 Cut C performer under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

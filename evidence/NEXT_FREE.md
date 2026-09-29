@@ -223,3 +223,5 @@ driver; this one now has both.
 **Spent 2026-09-29 18:49 IST by the same session, appended:** **4676** (maker: PR-124 cure of door 4672's B1 on the C-W unit). **Next free id for a new agent here: 4677.**
 
 **Spent 2026-09-29 19:10 IST by the same session, appended:** **4677** (maker: the Cut C performer, C-P, off 9887e5b5). **Next free id for a new agent here: 4678.**
+
+**Spent 2026-09-29 22:25 IST by the same session, appended:** **4678** (door, ordinary: the Cut C performer, tip 419912b4), **4679** (door, bypass: the same unit and its living-loop checker change). **Next free id for a new agent here: 4680.**

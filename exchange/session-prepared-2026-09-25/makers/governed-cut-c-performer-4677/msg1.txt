@@ -1,0 +1,52 @@
+feat: the governed handoff performer — discovery, the non-dispatch transitions, intent, the fence and recovery (A, A′, B, C, D)
+
+`triage/handoff.py` gains `sweep(conn, *, tenant_id, fake, claimant)` and
+its private helpers, and `log`; no existing function changes (the module
+docstring's "no discover/sweep" sentence is struck through and says why).
+`paging.py` gains `page_emergency_handoffs(conn, *, tenant_id)`, the
+performer's pass 5; `sweep_pages` and `_page` are byte-identical (E-5).
+
+Built from plan v2 (investigator 4656) §2–§6 and §9.2 as amended by the
+orchestrator's decisions:
+- §2 entry: psycopg's own `isolation_level` refused before `_connection`
+  (A5 of door 4659's v1), then `_connection` reused — no SQL is sent, and
+  nothing of a caller's is committed or rolled back, before a refusal.
+- §3.1 passes, each nominating by a plain SELECT outside any transaction
+  (PR-124): 1 discovery; 2a bind or manualize — Decision A6's single manual
+  arm, the reason read by `SELECT spine.eh_invalid_reason(h)` under ROWS(ep)
+  (U2 is on the base, so plan v2's "no head at all" arm is retired); 2b the
+  missed deadline and S1; 3 three bounded arms in order — expired claims,
+  reconcile rows, seam restorations — the last two store-matched
+  (Decision A3); 4 the ladder's A′ moves, U0, B with its observed ACK, then
+  C — an advance and the next contact's start in one beat (PR-124); 5 pages.
+- §3.4 holds: `eh_budget` is held.cap; `eh_entry_authority`/`eh_entry_claim`
+  and load_authority's moved-authority refusals read the guard's reason:
+  null is held.drift, non-null is A′ now (Decision A9, stated in `_drift`;
+  PR-121 (iii)'s approximate label for E-12 stated there too).
+- §3.4 U8 and Decision A5: an uncertain intent ACK makes no call and no
+  lookup and logs the attempt id; an uncertain fence ACK on a live
+  connection runs one `uncertainty_cause='outcome_commit_ack_uncertain'`
+  transaction (`eh_attempt_immutable` proves the fence committed); a closed
+  connection writes nothing and re-raises; an exception escaping
+  `fake.accept` is `callback_error` in a new transaction. Never a second
+  accept.
+- Decision A4: `not_fictional` escapes the organ; other per-episode
+  HandoffRefused/psycopg.Error are `failures` `{episode_id, error}`;
+  55P03/57014/40P01/40001 are `contention`.
+- PR-123: a DB clock regression manualizes `clock_uncertain` first, and D
+  and S2 never append a not_seen under one.
+- Decision A7: the owed-page predicate as the plan writes it.
+- PR-121 (ii): the fake's status passes through unchanged.
+
+Maker 4677, Claude Opus 5.5 (its definition's effort; the founder asked for
+high). Witnesses turned by this and the next commit: every C-W class of
+both governed modules and the walking test (see the next commit).
+
+Work manifest:
+91	0	packages/spine/paging.py
+592	2	packages/spine/triage/handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117/PR119/PR121/PR123/PR124 Cut C performer under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

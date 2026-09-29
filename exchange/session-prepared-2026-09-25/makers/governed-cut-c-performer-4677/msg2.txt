@@ -1,0 +1,37 @@
+feat: the governed handoff performer — the worker organ, first and ungated, and §11-A35's bucket that it moves
+
+`worker.beat` recognises the concrete `GovernedHandoffFake` by exact type
+(never a subclass, never a `wire` string) and runs one bare top-level
+`organ("emergency_handoff", lambda: sweep(…))` immediately before
+`understanding`, with no seam argument and no seam name (plan v2 §1;
+Contract §5 and its "Actual worker order"). The dispatch organ receives
+`sms_adapter` in both places it received `adapter`, so with the fake in the
+seam it reports its incumbent `unconfigured` sentence. Nothing else moves;
+the chain organ stays; the performer never folds.
+
+`design/console/DESIGN.md` §11 row A35 only (door 4669's A6 and A7): with
+episodes created in production, `redirect.handoff_progress` leaves the
+"staged by organ code the console has no wire to" bucket for the "reach a
+real surface TODAY" one — 31 → 30, TWO → THREE, 81 → 80 — and the clause
+"no organ code creates an episode yet" is struck; the heading's additions
+list now names 0120's three page words and 0122's two assignment words.
+The backticked `event:` list is byte-identical (the three words stay null).
+
+Witnesses turned from their named first assertions to ok, run on this
+tree with the previous commit: C-W2, C-W3, C-W4, C-W24, C-W13 (six
+subtests), C-W28, C-W30, C-W15, C-W29 (test_governed_handoff); C-W6, C-W7,
+C-W8, C-W9, C-W14, C-W18, C-W10, C-W11, C-W17, C-W16a, C-W16b, C-W16c,
+C-W27, C-W19, C-W20, C-W21a, C-W21b, C-W21c, C-W23a, C-W23b
+(test_governed_handoff_races); and GovernedHandoffCutBWalking's
+`test_cut_b_ready_folded_authority_requires_first_fake_receipt`.
+
+Maker 4677, Claude Opus 5.5.
+
+Work manifest:
+1	1	design/console/DESIGN.md
+19	2	packages/spine/worker.py
+
+Landing-Basis: founder 2026-09-29 · PR117/PR119/PR121/PR123/PR124 Cut C performer under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
