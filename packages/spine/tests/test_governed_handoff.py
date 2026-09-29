@@ -2668,3 +2668,304 @@ class GovernedHandoffCutBExportTransport(unittest.TestCase):
             self.assertEqual(read_export(clean),decoded)
         # This class neither invokes verify_export nor asserts a whole-proof
         # verdict: local card checkpoint != anchor for card-free authority facts.
+
+
+class GovernedHandoffCutBFinalCases(unittest.TestCase):
+    """Four finite B source commitments; all initially unrun.
+
+    Markers/receipts are explicitly structural models, not observed backend acts.
+    Actual HTTP, source, named error and clock assertions must be reached before
+    a later run can claim behavioral evidence. The real page clock takes 30min.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self): handoff_isolated_store_fixture(self)
+    _row = GovernedHandoffCutBStore._row
+    _facts = GovernedHandoffCutBStore._facts
+    _new_episode = GovernedHandoffCutBStore._new_episode
+    _prepare = GovernedHandoffCutBStore._prepare
+    _claim = GovernedHandoffCutBStore._claim
+    _permit = GovernedHandoffCutBStore._permit
+    _execution_uncertain = GovernedHandoffCutBStore._execution_uncertain
+    _observation = GovernedHandoffCutBStore._observation
+    _entry = GovernedHandoffCutBFence._entry
+    _receipt_model = GovernedHandoffCutBHistory._receipt_model
+    _source_state = GovernedHandoffCutBSourceEdges._source_state
+    _tenant_rows = GovernedHandoffCutBRemaining._tenant_rows
+    _app = GovernedHandoffCutBRemaining._app
+
+    def _distinct_owner_artifact(self):
+        handle='fictional-duty-owner'
+        owner=str(self.conn.execute('INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) '
+            "SELECT tenant_id,%s,'Fictional Duty Owner',password_hash,true FROM spine.operators "
+            'WHERE tenant_id=%s AND handle=%s RETURNING operator_id',
+            (handle,db_util.TENANT,'dean-rivera')).fetchone()[0])
+        handoff_login(self)
+        body=handoff_body(self);body['owner_handle']=handle
+        response=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
+        self.assertEqual(response.status_code,201,response.text)
+        artifact=response.json();handoff_fold(self)
+        proof=handoff_chain(self,'emergency_handoff.artifact_ratified',artifact=artifact['artifact_id'])
+        self.assertEqual(len(proof),1);self.assertEqual(proof[0][2:4],('human','dean-rivera'))
+        return owner,handle,artifact
+
+    def _discover(self,card):
+        # Typed B store discovery; expressly not a future worker/discover call.
+        with self.conn.transaction():
+            self._app()
+            return str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
+                'VALUES(%s,%s) RETURNING episode_id',(db_util.TENANT,card)).fetchone()[0])
+
+    def test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source(self):
+        from packages.spine.triage.handoff import _source_read
+        episode,card,report,artifact=self._new_episode()
+        original=self._row('emergency_handoffs','episode_id',episode)
+        chain=handoff_chain(self,'redirect.contact_attempted',card=card)
+        self.assertEqual(len(chain),1)
+        before=self._tenant_rows(db_util.TENANT)
+        with self.conn.transaction():
+            self._app()
+            self.assertIs(self.conn.execute("SELECT has_table_privilege(current_user,'spine.staging_quarantine','INSERT')").fetchone()[0],True)
+            version=self.conn.execute('SHOW server_version').fetchone()[0]
+            triggers=self.conn.execute("SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+                "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='spine' AND NOT t.tgisinternal AND t.tgenabled='A'").fetchone()[0]
+            tables=self.conn.execute("SELECT count(*),count(*) FILTER (WHERE c.relrowsecurity),count(*) FILTER (WHERE c.relforcerowsecurity) "
+                "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='spine' AND c.relkind='r'").fetchone()
+            print('HANDOFF_ACTUAL_CATALOGUE',json.dumps({'server_version':version,'noninternal_spine_ALWAYS':triggers,
+                'spine_ordinary_tables':tables[0],'ENABLE_RLS':tables[1],'FORCE_RLS':tables[2]}),flush=True)
+            with self.conn.cursor() as cur:
+                status,predecessor=_source_read(cur,db_util.TENANT,card)
+            sql=self.conn.execute('SELECT spine.eh_predecessor(%s,%s)',(db_util.TENANT,card)).fetchone()[0]
+            self.assertEqual(status,'eligible');self.assertEqual(sql['status'],'eligible')
+            self.assertEqual(predecessor,original['predecessor']);self.assertEqual(sql['predecessor'],predecessor)
+        positive=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+        self.assertEqual(positive.status_code,200,positive.text);self.assertEqual(positive.json()['eligibility'],'eligible')
+        self.assertEqual(self._tenant_rows(db_util.TENANT),before)
+        # Exact incumbent fold marker fields copied from the retained real row.
+        # This models durable quarantine classification. The folder did not
+        # naturally quarantine this valid source, and no source is corrupted.
+        with self.conn.transaction():
+            self._app()
+            stage=self.conn.execute("SELECT staging_id,card_id,literal,payload FROM spine.event_staging "
+                "WHERE tenant_id=%s AND card_id=%s AND literal='redirect.contact_attempted' "
+                "AND payload->>'report_ref'=%s",(db_util.TENANT,card,report)).fetchall()
+            self.assertEqual(len(stage),1)
+            sid,cid,literal,payload=stage[0]
+            marker={'staging_id':str(sid),'card_id':str(cid),'literal':literal,'payload':payload}
+            quarantine=self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) '
+                'VALUES(%s,%s::jsonb,%s) RETURNING to_jsonb(staging_quarantine)',
+                (db_util.TENANT,json.dumps(marker),'Fictional structural quarantine classification marker.')).fetchone()[0]
+        self.assertEqual(quarantine['staging_row'],marker)
+        for key in ['reconciled_at','reconciled_by','reconciled_reason','paged_at']:self.assertIsNone(quarantine[key])
+        self.assertEqual(self._tenant_rows(db_util.TENANT),before)
+        with self.conn.transaction():
+            self._app()
+            with self.conn.cursor() as cur:status,_=_source_read(cur,db_util.TENANT,card)
+            sql=self.conn.execute('SELECT spine.eh_predecessor(%s,%s)',(db_util.TENANT,card)).fetchone()[0]
+            self.assertEqual(status,'quarantined_predecessor');self.assertEqual(sql['status'],'quarantined_predecessor')
+        refused=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+        self.assertEqual(refused.status_code,200,refused.text)
+        self.assertEqual(refused.json()['eligibility'],'quarantined_predecessor')
+        self.assertEqual(self._row('emergency_handoffs','episode_id',episode),original)
+        self.assertEqual(handoff_chain(self,'redirect.contact_attempted',card=card),chain)
+        self.assertEqual(self._tenant_rows(db_util.TENANT),before)
+        stored=self.conn.execute('SELECT to_jsonb(q) FROM spine.staging_quarantine q WHERE tenant_id=%s AND quarantine_id=%s',
+            (db_util.TENANT,quarantine['quarantine_id'])).fetchone()[0]
+        self.assertEqual(stored,quarantine)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s',
+            (db_util.TENANT,)).fetchone()[0],0)
+
+    def test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled(self):
+        owner,handle,artifact=self._distinct_owner_artifact()
+        healthy_report,healthy_card=handoff_web(self)
+        report,card=handoff_web(self);handoff_fold(self)
+        healthy=self._discover(healthy_card)
+        self.assertEqual(self._row('emergency_handoffs','episode_id',healthy)['phase'],'queued')
+        with self.conn.transaction():
+            self._app();attempt=self._prepare(healthy);self._claim(attempt);permit=self._permit(attempt)
+        with self.conn.transaction():
+            self._app()
+            self.assertEqual(self._entry(attempt,permit['permit_id'])['permit_id'],permit['permit_id'])
+        changed=self.conn.execute("UPDATE spine.operators SET active=false WHERE tenant_id=%s AND handle='dean-rivera'",(db_util.TENANT,))
+        self.assertEqual(changed.rowcount,1)
+        with self.conn.transaction():
+            self._app()
+            with handoff_named(self,'eh_entry_authority'):self._entry(attempt,permit['permit_id'])
+        episode=self._discover(card)
+        row=self._row('emergency_handoffs','episode_id',episode)
+        self.assertEqual((row['phase'],row['manual_reason']),('manual_required','owner_unavailable'))
+        self.assertEqual((row['artifact_id'],row['owner_operator_id']),(artifact['artifact_id'],owner))
+        source=self.conn.execute("SELECT created_at FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s "
+            "AND literal='redirect.contact_attempted' AND payload->>'report_ref'=%s",(db_util.TENANT,card,report)).fetchone()[0]
+        self.assertEqual(datetime.fromisoformat(row['origin_at']),source)
+        self.assertEqual((datetime.fromisoformat(row['first_due_at'])-source).total_seconds(),60)
+        self.assertEqual(self._facts(episode)[0]['operation'],'discovered')
+        before=self._tenant_rows(db_util.TENANT)
+        with self.conn.transaction():
+            self._app()
+            with handoff_named(self,'eh_entry_authority'):self._prepare(episode)
+            with handoff_named(self,'eh_entry_authority'):
+                self.conn.execute('SELECT spine.eh_current_epoch(%s,%s)',(db_util.TENANT,episode))
+        self.assertEqual(self._tenant_rows(db_util.TENANT),before)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.emergency_handoff_attempts WHERE tenant_id=%s AND episode_id=%s',
+            (db_util.TENANT,episode)).fetchone()[0],0)
+        login=self.client.post('/api/console/session/login',json={'handle':handle,'password':'meridian-sandbox'})
+        self.assertEqual(login.status_code,200,login.text)
+        response=self.client.get('/api/console/cards/'+card+'/emergency-handoff')
+        self.assertEqual(response.status_code,200,response.text)
+        public=response.json()['episode']
+        self.assertEqual((public['owner_operator_id'],public['owner_handle'],public['owner_status']),(owner,handle,'active'))
+        self.assertEqual(public['manual_reason'],'owner_unavailable')
+        self.assertEqual(self._tenant_rows(db_util.TENANT),before)
+
+    def test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history(self):
+        owner,handle,artifact=self._distinct_owner_artifact()
+        report,card=handoff_web(self);handoff_fold(self)
+        episode=self._discover(card)
+        with self.conn.transaction():
+            self._app();attempt=self._prepare(episode);claim=self._claim(attempt);permit=self._permit(attempt)
+        with self.conn.transaction():
+            self._app()
+            epoch=self.conn.execute('SELECT spine.eh_current_epoch(%s,%s)',(db_util.TENANT,episode)).fetchone()[0]
+            self.assertEqual(epoch['owner_operator_id'],owner)
+            # Declared receipt model, while genuine SQL entry prerequisites hold.
+            # This invokes no fake store or callback and proves no external act.
+            receipt=self._receipt_model(attempt,permit,'accepted')
+        prepared=self._source_state(episode,card,attempt)
+        changed=self.conn.execute('UPDATE spine.operators SET active=false WHERE tenant_id=%s AND operator_id=%s',(db_util.TENANT,owner))
+        self.assertEqual(changed.rowcount,1)
+        handoff_login(self)  # ratifier remains active and is the legitimate claimant
+        body={'request_id':str(uuid4()),'reason':'Fictional task custody after original owner became unavailable.'}
+        response=self.client.post('/api/console/emergency-handoffs/'+episode+'/claim',json=body)
+        self.assertEqual(response.status_code,200,response.text)
+        claimant=str(self.conn.execute("SELECT operator_id FROM spine.operators WHERE tenant_id=%s AND handle='dean-rivera' AND active",
+            (db_util.TENANT,)).fetchone()[0])
+        self.assertNotEqual(claimant,owner)
+        claimed=self._source_state(episode,card,attempt)
+        self.assertEqual(claimed['episode']['owner_operator_id'],claimant)
+        self.assertFalse(claimed['episode']['recovery_pending'])
+        self.assertEqual(claimed['episode']['phase'],'queued')
+        owner_fact=claimed['progress'][len(prepared['progress'])][1]
+        self.assertEqual(owner_fact['operation'],'owner_claimed')
+        self.assertEqual(owner_fact['_actor'],{'type':'human','ref':'dean-rivera'})
+        with self.conn.transaction():
+            self._app()
+            # Recovery has not been declared yet: its pending bit cannot be the
+            # alternative reason this current-authority predicate refuses.
+            with handoff_named(self,'eh_entry_authority'):
+                self.conn.execute('SELECT spine.eh_current_epoch(%s,%s)',(db_util.TENANT,episode))
+        self.assertEqual(self._source_state(episode,card,attempt),claimed)
+        self._execution_uncertain(attempt)
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='owner_unavailable' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+        before=self._source_state(episode,card,attempt)
+        self.assertEqual(before['outbox']['state'],'reconcile')
+        self.assertTrue(before['episode']['recovery_pending'])
+        self.assertEqual(before['attempt']['lookup_observations'],[])
+        with self.conn.transaction():
+            self._app()
+            # A declared delayed accept result, not an invented lookup item.
+            self.conn.execute("UPDATE spine.emergency_handoff_attempts SET receipt_snapshot=%s::jsonb,result_provenance='accept_result' "
+                'WHERE tenant_id=%s AND attempt_id=%s',(json.dumps(receipt),db_util.TENANT,attempt))
+            self.assertTrue(self._row('emergency_handoffs','episode_id',episode)['recovery_pending'])
+            self.conn.execute('UPDATE spine.emergency_handoffs SET recovery_pending=false WHERE tenant_id=%s AND episode_id=%s',
+                (db_util.TENANT,episode))
+            self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
+        after=self._source_state(episode,card,attempt)
+        self.assertEqual((after['episode']['phase'],after['episode']['manual_reason']),('manual_required','owner_unavailable'))
+        self.assertEqual(after['episode']['owner_operator_id'],claimant)
+        self.assertFalse(after['episode']['recovery_pending']);self.assertEqual(after['outbox']['state'],'observed')
+        self.assertEqual(after['attempt']['receipt_snapshot'],receipt)
+        self.assertEqual(after['attempt']['receipt_canonical_hex'],handoff_bytes(receipt).hex())
+        self.assertEqual(after['attempt']['lookup_observations'],[])
+        self.assertEqual(after['attempt']['result_provenance'],'accept_result')
+        self.assertEqual(datetime.fromisoformat(after['attempt']['entry_at']),datetime.fromisoformat(receipt['entry']['entry_at_db']))
+        for key in ['episode_id','card_id','predecessor','artifact_id','artifact_sha256','origin_at','first_due_at','attempt_ids']:
+            self.assertEqual(after['episode'][key],prepared['episode'][key],key)
+        self.assertEqual(after['attempt']['attempt_id'],attempt)
+        self.assertEqual(after['attempt']['request_snapshot'],prepared['attempt']['request_snapshot'])
+        self.assertEqual(after['permits'],prepared['permits']);self.assertEqual(len(after['contacts']),1)
+        delta=[r[1] for r in after['progress'][len(before['progress']):]]
+        self.assertEqual([f['operation'] for f in delta],['outcome_observed','recovery_completed'])
+        self.assertEqual(delta[0]['data'],{'outcome':'accepted','receipt_sha256':receipt['receipt_sha256'],'provenance':'accept_result'})
+        self.assertEqual(delta[1]['data'],{'outcome':'accepted'})
+        self.assertEqual(delta[1]['revision'],delta[0]['revision']+1)
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute("UPDATE spine.emergency_handoff_attempts SET receipt_snapshot=%s::jsonb,result_provenance='accept_result' "
+                'WHERE tenant_id=%s AND attempt_id=%s',(json.dumps(receipt),db_util.TENANT,attempt))
+        self.assertEqual(self._source_state(episode,card,attempt),after)
+
+    def acceptance_real_thirty_minute_page_deadline_seals_stale_exactly_once(self):
+        from packages.spine.paging import _page,sweep_pages
+        episode,card,report,artifact=self._new_episode()
+        with self.conn.transaction():
+            self._app()
+            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='adapter_missing' "
+                'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+            self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                (db_util.TENANT,'fictional-clock-oncall'))
+            minutes=self.conn.execute("SELECT value->'minutes' FROM spine.send_policy WHERE policy_key='oncall_page_ack' ORDER BY version DESC LIMIT 1").fetchone()[0]
+            self.assertIs(type(minutes),int);self.assertEqual(minutes,30)
+            self.assertEqual(_page(self.conn,tenant_id=db_util.TENANT,subject_kind='emergency_handoff',subject_id=episode,
+                card_id=card,contact_ref='fictional-clock-oncall',channel='seam',ack_minutes=minutes,extra={}),1)
+        def snapshot():
+            return (self.conn.execute('SELECT to_jsonb(p) FROM spine.pages p WHERE tenant_id=%s ORDER BY page_id',(db_util.TENANT,)).fetchall(),
+                self._row('emergency_handoffs','episode_id',episode),
+                self.conn.execute('SELECT staging_id,literal,payload FROM spine.event_staging WHERE tenant_id=%s ORDER BY staging_seq',(db_util.TENANT,)).fetchall())
+        before=snapshot();self.assertEqual(len(before[0]),1)
+        page=before[0][0][0]
+        self.assertEqual((datetime.fromisoformat(page['ack_deadline'])-datetime.fromisoformat(page['sent_at'])).total_seconds(),1800)
+        self.assertIsNone(page['acked_at']);self.assertIsNone(page['stale_sealed_at'])
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.restore_reach_tasks WHERE tenant_id=%s AND high_need AND resolved_at IS NULL',
+            (db_util.TENANT,)).fetchone()[0],0)
+        # This existing regime seam keeps unrelated after-hours arms closed.
+        # Stale processing itself is window-blind. No now/DB clock override.
+        with self.conn.transaction():
+            self._app();early=sweep_pages(self.conn,tenant_id=db_util.TENANT,window_at=lambda _: 'business_hours')
+        self.assertEqual(early,{'stale_pages':0,'pages_sent':0,'quarantine_pages':0,'high_need_pages':0,'reason':'window_open'})
+        self.assertEqual(snapshot(),before)
+        started=time.monotonic();maximum=1850.0
+        while True:
+            elapsed=time.monotonic()-started
+            self.assertLess(elapsed,maximum,'The unchanged thirty-minute database deadline exceeded the finite wait budget')
+            # No transaction is held while waiting: next sweep's now() must be
+            # its own fresh transaction timestamp, not the early-sweep start.
+            self.assertTrue(self.conn.autocommit)
+            now,deadline=self.conn.execute('SELECT clock_timestamp(),ack_deadline FROM spine.pages WHERE tenant_id=%s AND page_id=%s',
+                (db_util.TENANT,page['page_id'])).fetchone()
+            self.assertEqual(deadline,datetime.fromisoformat(page['ack_deadline']))
+            remaining=(deadline-now).total_seconds()
+            print('HANDOFF_REAL_PAGE_WAIT',json.dumps({'elapsed_monotonic_seconds':round(elapsed,3),
+                'remaining_database_seconds':round(remaining,3),'maximum_seconds':maximum}),flush=True)
+            if remaining<0:break
+            time.sleep(min(30.0,max(0.05,remaining+0.05),maximum-elapsed))
+        with self.conn.transaction():
+            self._app();late=sweep_pages(self.conn,tenant_id=db_util.TENANT,window_at=lambda _: 'business_hours')
+        self.assertEqual(late,{'stale_pages':1,'pages_sent':0,'quarantine_pages':0,'high_need_pages':0,'reason':'window_open'})
+        after=snapshot();final_page=after[0][0][0]
+        self.assertGreater(datetime.fromisoformat(final_page['stale_sealed_at']),datetime.fromisoformat(page['ack_deadline']))
+        self.assertIsNone(final_page['acked_at'])
+        self.assertEqual(after[1]['page_status'],'recorded_seam')
+        self.assertNotEqual(after[1]['phase'],'human_confirmed')
+        facts=[r for r in after[2] if r[1]=='page.stale_escalated']
+        self.assertEqual(len(facts),1)
+        payload=facts[0][2]
+        self.assertEqual(set(payload),{'page_id','subject_kind','subject_id','ack_deadline','cascade','_actor'})
+        self.assertEqual((payload['page_id'],payload['subject_kind'],payload['subject_id']),
+            (page['page_id'],'emergency_handoff',episode))
+        self.assertEqual(datetime.fromisoformat(payload['ack_deadline']),datetime.fromisoformat(page['ack_deadline']))
+        self.assertEqual(payload['cascade'],'none_configured')
+        self.assertEqual(payload['_actor'],{'type':'system_job','ref':'paging.sweep'})
+        with self.conn.transaction():
+            self._app();again=sweep_pages(self.conn,tenant_id=db_util.TENANT,window_at=lambda _: 'business_hours')
+        self.assertEqual(again['stale_pages'],0)
+        self.assertEqual(snapshot(),after)
+        # Row + staged page.stale_escalated only: no physical page, second
+        # contact, human acknowledgment or anchor is asserted by this clock.
