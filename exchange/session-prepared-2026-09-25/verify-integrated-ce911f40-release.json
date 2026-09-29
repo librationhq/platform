@@ -1,0 +1,18 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+{
+  "source": "ce911f40d3ffa47e56d1c5d1e768f2dca62046a7",
+  "worktree": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "worker": 85,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff",
+    "packages.spine.tests.test_migrations",
+    "packages.spine.tests.test_tenant_coherence",
+    "packages.spine.tests.test_rls_probe",
+    "packages.spine.tests.test_archmap",
+    "packages.spine.tests.test_tenancy_guard",
+    "packages.spine.tests.test_suite_integrity"
+  ],
+  "timeout_seconds": 1500,
+  "scope": "PR-114 verification on the integrated tip: the whole governed module under default discovery (74 automatic methods; the intended Walking RED at its target assertion is this run's re-establishment of the old-worker RED on the integrated source; the pre-existing replay-format flake may red at random and is being cured by maker 4660), the source census, the live tenant census, the RLS probe, the map drift test, the tenancy guard and the suite integrity. Root-owned worker 85 on W2 itself; W2 must stay untouched for the lease."
+}

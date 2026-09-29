@@ -1,0 +1,31 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+cwd=~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653 SPINE_TEST_WORKER=4655
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... FAIL
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+
+======================================================================
+FAIL: test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 344, in test_z_replay_is_original_committed_response_even_after_revocation
+    self.assertEqual(repeated.json()['revoked_at'],revoked.json()['revoked_at'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '2026-09-29T10:44:52.06941+00:00' != '2026-09-29T10:44:52.069410+00:00'
+- 2026-09-29T10:44:52.06941+00:00
++ 2026-09-29T10:44:52.069410+00:00
+?                          +
+
+
+----------------------------------------------------------------------
+Ran 8 tests in 18.147s
+
+FAILED (failures=1)

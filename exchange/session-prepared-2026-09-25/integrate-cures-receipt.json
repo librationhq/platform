@@ -1,0 +1,45 @@
+{
+  "started": "2026-09-29T10:54:21.194774+00:00",
+  "base": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+  "picked": [
+    {
+      "branch": "claude/gh-cancel-mirror-4653",
+      "source": "750a522e768d3975ead7ca82f928c08f2182282b",
+      "integrated": "f1ad1d302c0ea241a18f8c540c97fb03db9d3ba1",
+      "subject": "fix: cancel unentered pending handoff work when the episode becomes manual for an absorbing reason"
+    },
+    {
+      "branch": "claude/gh-cancel-mirror-4653",
+      "source": "3789d0353e2d87ae3c5dc2641313a05f3d35c2e2",
+      "integrated": "d7fba52a27c00bb2086560f2dcd57a6ccff481e6",
+      "subject": "fix: name the missing claim before the authority epoch when a permit is requested"
+    },
+    {
+      "branch": "claude/gh-refusal-names-4652",
+      "source": "76248232ce807a29b620b44143568dffde0055f6",
+      "integrated": "7306e28c414b74242502f4d153fc8e2a6e3fffc7",
+      "subject": "fix: name the immutable refusals the adopted handoff interface requires"
+    },
+    {
+      "branch": "claude/gh-tenant-census-4657",
+      "source": "15f810a4355de3bca0f00bd31ee60158e22a5b17",
+      "integrated": "1eb8a901755dcec1ef6ebfbff2dc94e47aad0259",
+      "subject": "test: move the tenant-coherence census anchors to the measured 0127 catalogue"
+    }
+  ],
+  "map": {
+    "check_before": 1,
+    "check_before_lines": [
+      "archmap: ARCHITECTURE_MAP.md differs from regeneration at line 15",
+      "  committed: **96 modules \u00b7 455 public symbols**",
+      "  generated: **97 modules \u00b7 474 public symbols**"
+    ],
+    "numstat": "38\t6\tARCHITECTURE_MAP.md",
+    "commit": "ce911f40d3ffa47e56d1c5d1e768f2dca62046a7",
+    "check_after": 0
+  },
+  "head": "ce911f40d3ffa47e56d1c5d1e768f2dca62046a7",
+  "tree": "70cb6184206da67295136039a8c03decaf2191ef",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T10:54:25.140957+00:00"
+}

@@ -195,3 +195,7 @@ driver; this one now has both.
 **Spent 2026-09-29 15:40 IST by the same session, appended:** **4654** (door: maker 4652's refusal-name cures), **4658** (door: maker 4657's census anchors). 4655 is reserved for the door on maker 4653's mirror and is not yet dispatched. **Next free id for a new agent here: 4659.**
 
 **Spent 2026-09-29 15:57 IST by the same session, appended:** **4655** (door: maker 4653's cancellation mirror and F2b, two commits). **Next free id for a new agent here: 4659.**
+
+**Spent 2026-09-29 16:00 IST by the same session, appended:** **4659** (door: the Cut C performer plan of investigator 4656). **Next free id for a new agent here: 4660.**
+
+**Spent 2026-09-29 16:23 IST by the same session, appended:** **4660** (maker: the replay-format cure in triage/handoff.py and test_migrations' dated anchor prose). **Next free id for a new agent here: 4661.**

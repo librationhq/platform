@@ -1,0 +1,41 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+cwd=~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653 SPINE_TEST_WORKER=4655
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_p0_catalogue_of_episode_row_triggers (door4655_probe.DoorCatalogue.test_p0_catalogue_of_episode_row_triggers) ... DOOR4655_P0 ["eh_episode_guard", "A", "31", "True", "True", "True", "False", "False", "False", "eh_episode_guard", "False"]
+DOOR4655_P0 ["eh_no_truncate", "A", "34", "False", "True", "False", "False", "False", "False", "eh_immutable", "False"]
+DOOR4655_P0 ["z_eh_stage_capture", "A", "21", "True", "False", "True", "False", "False", "False", "eh_stage_capture", "False"]
+DOOR4655_P0 ["zz_eh_episode_mirrors", "A", "17", "True", "False", "True", "False", "False", "False", "eh_episode_mirrors", "False"]
+DOOR4655_P0 ["zz_eh_exact_transition", "A", "21", "True", "False", "True", "True", "True", "True", "eh_validate_capture", "False"]
+DOOR4655_P0_SECDEF 0
+ok
+test_p1_outbox_initiated_cancel_while_queued_one_manual_proof (door4655_probe.DoorProbe.test_p1_outbox_initiated_cancel_while_queued_one_manual_proof) ... DOOR4655_P1 {"outbox_state": "cancelled", "episode": ["manual_required", "artifact_revoked"], "rev_before": 2, "rev_after": 3, "delta_ops": ["manual_required"], "manual_required_total": 1, "snap_rev": [2, 3], "snap_proof_ops": ["manual_required"]}
+ok
+test_p2_mirror_capture_carries_no_proof_under_app_role (door4655_probe.DoorProbe.test_p2_mirror_capture_carries_no_proof_under_app_role) ... DOOR4655_P2 {"outbox_state": "cancelled", "rev_before": 2, "rev_after": 3, "delta_ops": ["manual_required"], "snap_rev": [3, 3], "snap_proofs": [], "lease_generation": 0}
+ok
+test_p3_recoverable_keeps_pending_then_absorbing_reason_change_cancels (door4655_probe.DoorProbe.test_p3_recoverable_keeps_pending_then_absorbing_reason_change_cancels) ... DOOR4655_P3 {"after_adapter_missing": "pending", "delta1": ["manual_required"], "after_artifact_revoked": "cancelled", "delta2": ["manual_required"], "episode": ["manual_required", "artifact_revoked"]}
+ok
+test_p4_named_limit_claimed_row_is_left_claimed (door4655_probe.DoorProbe.test_p4_named_limit_claimed_row_is_left_claimed) ... DOOR4655_P4 {"outbox_state": "claimed", "episode": ["manual_required", "artifact_revoked", false]}
+ok
+test_p5_permit_preread_takes_no_lock_before_authority (door4655_probe.DoorProbe.test_p5_permit_preread_takes_no_lock_before_authority) ... DOOR4655_P5 {"outcome": ["23514", "eh_permit_claim", "eh_permit_claim"], "elapsed_s": 0.003}
+ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... FAIL
+
+======================================================================
+FAIL: test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 344, in test_z_replay_is_original_committed_response_even_after_revocation
+    self.assertEqual(repeated.json()['revoked_at'],revoked.json()['revoked_at'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '2026-09-29T10:43:45.2816+00:00' != '2026-09-29T10:43:45.281600+00:00'
+- 2026-09-29T10:43:45.2816+00:00
++ 2026-09-29T10:43:45.281600+00:00
+?                         ++
+
+
+----------------------------------------------------------------------
+Ran 7 tests in 49.798s
+
+FAILED (failures=1)

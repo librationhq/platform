@@ -1,0 +1,10 @@
+{
+  "base": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+  "branches": [
+    ["claude/gh-cancel-mirror-4653", "3789d0353e2d87ae3c5dc2641313a05f3d35c2e2"],
+    ["claude/gh-refusal-names-4652", "76248232ce807a29b620b44143568dffde0055f6"],
+    ["claude/gh-tenant-census-4657", "15f810a4355de3bca0f00bd31ee60158e22a5b17"]
+  ],
+  "doors": {"4653": "door 4655 SAFE", "4652": "door 4654 SAFE", "4657": "door 4658 SAFE"},
+  "scope": "PR-114: cherry-pick the three doored cure branches onto W2 in this order, then regenerate ARCHITECTURE_MAP.md and commit it as its own record; local only, no push."
+}

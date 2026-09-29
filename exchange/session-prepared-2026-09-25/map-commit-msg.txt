@@ -1,0 +1,9 @@
+chore: regenerate the derived architecture map for 0127 and the handoff modules
+
+Mechanical regeneration with the tree's own tool (python3 tools/archmap.py > ARCHITECTURE_MAP.md; --check exits 0 afterwards). The committed map had drifted at fa196756: it carried no section for packages/spine/triage/handoff.py, none of the six console handoff routes and no row for migration 0127, although commit 54bc56e4's body said "Generated architecture map unchanged". Found by makers 4652, 4653 and 4657 independently (archmap --check exit 1 on a git-archive extract of fa196756) and confirmed by the hand on the detached fa196756 worktree. This commit carries the map only; the 0127 row's trigger count includes the cancellation mirror's zz_eh_episode_mirrors.
+
+Work manifest: ARCHITECTURE_MAP.md, regenerated; no other file.
+
+Landing-Basis: founder 2026-09-29 · his live continuation instruction; PR-109–PR-112, path 16 of the ceiling
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

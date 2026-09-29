@@ -1,0 +1,22 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+cwd=~/Work/.libration-platform-worktrees/acceptance-fa196756 SPINE_TEST_WORKER=4655
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_p5_permit_preread_takes_no_lock_before_authority (door4655_probe.DoorProbe.test_p5_permit_preread_takes_no_lock_before_authority) ... DOOR4655_P5 {"outcome": ["55P03", null, "canceling statement due to lock timeout"], "elapsed_s": 3.01}
+ok
+test_p2_mirror_capture_carries_no_proof_under_app_role (door4655_probe.DoorProbe.test_p2_mirror_capture_carries_no_proof_under_app_role) ... ERROR
+
+======================================================================
+ERROR: test_p2_mirror_capture_carries_no_proof_under_app_role (door4655_probe.DoorProbe.test_p2_mirror_capture_carries_no_proof_under_app_role)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4655/door4655_probe.py", line 77, in test_p2_mirror_capture_carries_no_proof_under_app_role
+    'snap_rev': [snap['episode_before']['revision'], snap['episode_after']['revision']],
+                 ~~~~^^^^^^^^^^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+
+----------------------------------------------------------------------
+Ran 2 tests in 19.239s
+
+FAILED (errors=1)
