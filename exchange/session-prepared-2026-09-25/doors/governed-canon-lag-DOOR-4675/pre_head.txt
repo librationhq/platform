@@ -1,0 +1,944 @@
+# ARCHITECTURE — the system design and the mechanics spec
+
+*Status: CONVERGED — awaiting the founder's §8b lock word (header refreshed
+2026-07-30 per the threshold pass's stale-status finding: the crucible's
+suspension ended at D-043/D-045 and the exchange's convergence was EXTRACTED
+at D-059/D-060; this line had outlived both because ledgers outrank headers —
+now cured) — all stages, the trust fabric, the reliability posture, and the
+topology specified; six pre-crucible fresh-eyes rounds plus the crucible's
+waves plus two exchange lanes applied — count generative per W11A-3, the
+ledger is the tally (GROUNDWORK §8 + §9 + §10) — every cure carried in this
+text. Reading
+rule: choices are argued in DECISIONS.md / FORKS.md; this file states the
+design and traces it. The bar (the pass charter's mechanics clause,
+GROUNDWORK §0): a reader can trace one report from arrival to sealed proof
+with nothing waved away.*
+
+---
+
+## 1 · What this system is
+
+The Libration AI Platform runs the Current Goal's loop for real campuses:
+
+> **report/perceive → understand → route → work order → assign → assess impact →
+> notify → prove**
+
+Three pillars (Perceive · Resolve · Protect) on one spine: the **decision graph**
+(what the campus is, who owns what, who depends on what) and the **proof log**
+(what happened, append-only against everyone). The atom is the **Campus Impact
+Card** — a stateful, owned, provable object living from first signal to proven
+resolution on every affected person.
+
+**Card-atom requirements (settled; GROUNDWORK §1.10):**
+- The card's state machine represents emergency-grade transitions losslessly from
+  v1 — *"redirected is a state, never a disposal"* (Goal §11). Headroom, not
+  features: no schema surgery when severity rises mid-incident.
+- Every foreign-system interaction is a **typed, stateful, first-class linked
+  projection of the card** with its own lifecycle: the CMMS work-order record
+  (integrate-first, Goal §4.4), each notification's per-recipient delivery record
+  (three honest states, Goal §4.7), the emergency handoff record (Goal §11). The
+  systems of record keep their records; the card is the join object that owns the
+  disruption.
+
+## 2 · The five sacred principles → runtime enforcement points
+
+In the demo these were CI guards; here they are properties of the machine. This
+table names the enforcement point; the stage specs (§5) carry the mechanics.
+
+| Principle | Runtime enforcement (named) |
+|---|---|
+| **Honest AI** — presumed ≠ confirmed | Epistemic types on every datum (signal → claim → corroborated → ratified, E6.1) as schema, not convention; per-channel delivery states (dispatched / gateway-accepted / confirmed-read) as distinct machine states that never coerce upward; UI renders state names from the machine, and no aggregate ever counts a presumed state as a confirmed one |
+| **A named human always in the loop** | Notice dispatch and adverse-effect transitions are type-unreachable without a recorded approval event (named identity, recorded reason); approval budget + evidence-bearing UI (E7.7); the appeal path resolves to a named human in the tenant's registry |
+| **Proof that earns trust** | Every stage emits proof-log events on an append-only, hash-chained store; corrections are first-class events referencing what they correct; outage windows self-record; the log binds against everyone including the customer (Data-Gov §1) |
+| **Care for the real person** | Doubt resolves toward the plausibly exposed (criteria engine); unreached high-need recipients escalate to a named human who works the last inch; guidance composed for a dying phone, one bar, screen reader on (E15.3); the affected person can see their own record (E10.6) |
+| **The machine binds its own power** | The four floors compiled into the engine, fail-closed (E5.3); three-plane firewall — models that read hostile content cannot reach the action plane except through typed, validated, policy-checked boundaries (E5.2); blast-radius caps + kill switches on the notify channel (E9.2); Perception pointed at people is a missing capability, not a setting |
+
+**The demo as behavioral spec — the graduation map (discharging D-008's
+promise):**
+
+| Demo surface (behavioral spec) | Real-system mechanism |
+|---|---|
+| The approval ceremony (named human, recorded reason, evidence shown) | The three-lock approval invariant with canonical rendering-artifact evidence (§5.6) |
+| The three-state delivery display (dispatched / gateway-accepted / confirmed-read, never conflated) | Per-recipient delivery projections rendered from machine states, per-channel honest ceilings (§5.6a) |
+| Correction banners (corrections never silently rewrite) | `correction.*` events referencing what they correct; surfaces render corrected state with visible history; re-notify machinery (§5.7) |
+| The refusal wall / perceive-binding ("refuses to watch people — enforced in code") | Conditions-never-people as missing capability: no person-location surface (§5.5/§6.2), Perception gated (§4), occupancy-revealing telemetry minimized at collection (Goal §4.0), the floors compiled (§5.6) |
+
+## 3 · Spine and non-spine (E20.6, classified at birth)
+
+**Spine — built, versioned, migrated, never casually regenerated:** proof log ·
+decision graph + floors · card state machine · **criteria engine** ·
+notice/guidance paths **and the delivery/dispatch machinery** · identity &
+auth · approval machinery. **Non-spine — regenerable from spec:** console/member
+UI surfaces, report intake parsers, adapter implementations (their contracts
+are spine), dashboards, glue. Every component in this document is classed at
+creation.
+
+## 4 · Deliberate non-goals (v1)
+
+Not a 911/emergency system (redirect + handoff only) · not a CMMS · not a
+mass-notification replacement · no person-watching capability, structurally ·
+US-first — with the recipient-language question **explicitly excluded from
+this non-goal**: console i18n is deferred, but whether guidance reaches
+members in their own language is open fork F-002 and this line is conditioned
+on its ruling (cures CF-5) · no Perception build until the founder judges the
+human loop proven (schema headroom only).
+
+## 5 · The loop, stage by stage — *the mechanics spec*
+
+*Template per stage (§V bar): **Inputs** (schema) · **Steps** (named, ordered; for
+AI steps: what enters, which model call, what leaves, the confidence gate, the
+"I don't know" route) · **State transitions** (card + projections) · **Timeouts** ·
+**Human gates** · **Failure & degradation** · **Proof events emitted**.*
+
+### 5.0 Intake — every path lands in one typed Report
+
+**Inputs → one schema.** All intake paths — member surface, operator console,
+coordinator relay, campus email, outage-page prompt (and, later, Perception's
+self-reports, reserved in the enum now) — normalize into a single `Report`:
+`{source_channel, reporter_ref, verification_tier, content{text, media_refs[]},
+location_hints[], occurred_at?, received_at, provenance{source, chain, time}}`.
+Verification tiers are explicit: `authenticated_member · operator · coordinator_relay
+· email_domain_verified · unverified` — a tier is provenance, never a verdict
+(Goal §4.1: unverified reports still enter, as low-reliability signals).
+**Shield levels** (cures CF-4; Goal §4.1's own-chain rule; timing-hardened per
+B-16): every report carries `shield_level: default | elevated`. The seam A1
+found — the routed owner is unknown at intake, yet elevation depends on
+"reporter-role vs routed-owner" — is closed by **default-shielding the raw
+report from ALL operators until relevance + routing complete** (no operator
+sees an identified raw report before the system knows whose chain it
+implicates), then **re-evaluating shield level at route** — with the predicate NARROWED
+per TCR-1 (the terminal cold read's catch: fifteen waves reasoned the shield
+from the confrontation case; the ordinary case broke it): retro-elevation
+fires when routing resolves an own-chain owner **AND the report is
+person-implicating** (it carries accusation-bearing or conduct-describing
+content about a person, determined at U1/U4 through the same E6.4-typed
+fields the composer already excludes — a machine determination, operator-
+correctable, sealed). A pure CONDITION report routed to the reporter's own
+chain — the night custodian reporting the flood their own shop will fix —
+stays default-shielded until routing completes but does NOT elevate: its
+operational narrative rides the normal packet, un-decorrelated, because the
+retaliation risk the shield exists for attaches to person-implicating
+content, not to a wet floor. **The predicate's reach is a reading of Goal
+§4.1's own-chain rule and rides the lock agenda (§7b item 16) for
+ratification; elevation stays the fail-safe on genuine ambiguity — and
+under an open breaker (TRV-2) the determination is supplied by the triage
+operator's ratified claims at `triage_review → triaged`, the route-time
+re-eval runs on those fields, and B-16's default shield holds the routing
+window regardless.** `elevated` means reporter
+identity is invisible to the implicated chain's operators (§7.1 role-scoping),
+visible only to a designated **shield officer** in the tenant registry — who
+has a **named backup** (an elevated report never deadlocks when the officer is
+out). Every reporter-facing sub-flow on an elevated card — U6 clarify sends,
+§5.4 reporter ride-back, any delivery projection whose recipient ref is the
+reporter — inherits the elevated role-scoping, so the shield is structure, not
+a single well-guarded door. **The shield covers content-bearing derived
+surfaces, class-wide (cures W4-P2a — identity fields were structural, but
+content re-identifies: "I'm the night custodian on 3rd shift…"):** an elevated
+report's raw content renders only to shield-cleared roles on EVERY surface
+that derives from it — U5 duplicate-candidate evidence panels on sibling
+cards, merged-predecessor history and export leaves (B-19c), §6.5
+semantic-recall citations — the elevated flag rides the content reference
+itself, so a new derived surface inherits the restriction by construction
+rather than by remembering to add it. **And the flag rides COPIES, not only
+references (cures W5-1 — a model's paraphrase is new bytes, and a flag on the
+source cannot follow bytes it doesn't touch):** every copy-producing step is
+enumerated (a model call whose inputs include elevated content; a merge that
+materializes predecessor text), and each **records its source refs and the
+shield RESOLVES AT READ TIME from every ancestor's CURRENT level (cures
+X-2 — the foreign lineage's temporal-aliasing P0: stamp-at-copy-time let
+pre-route copies escape route-time retro-elevation; 'highest shield of
+inputs at copy time' is replaced by 'current shield of every ancestor at
+render time', so retro-elevation covers already-made copies by
+construction; an AC-16 leg forces a pre-route `ai_runs` copy to go
+invisible after route-time elevation)** — an `ai_runs` row derived from an
+elevated report is itself shield-scoped, its evidence text withheld from
+non-cleared viewers (U5 may show a candidate *reference* — id + hash — **only
+to shield-cleared viewers**, per W6-3; the paraphrased evidence renders only
+to shield-cleared roles — the earlier "to the owning operator" wording
+contradicted W6-3 on a floor-2 surface and is corrected, cures W7-5). This is internal role-scoping of our own stores; it
+depends on no fork (F-004 governs what reaches the *provider*; this governs
+who reads the *output*). The GATE_CHECKS floor test extends: no
+elevated-derived text reachable by implicated-chain roles from any store,
+including `ai_runs`. **Three completions (W6):** (i) *even the existence
+signal is scoped (cures W6-3):* an elevated duplicate-candidate REFERENCE
+(id + hash, text withheld) renders only to shield-cleared roles — a withheld
+candidate on the implicated supervisor's own card would itself announce "a
+shielded report exists about this incident"; merges involving an elevated
+card are shield-officer-ratified. (ii) *human copies inherit the class rule
+(cures W6-7):* any content-bearing field authored in an elevated card's
+context (operator notes, clarify drafts) inherits the stamp — the rule is
+written before the first such surface exists, not after. (iii) *the outbound
+packet is the boundary member of this class (cures W6-2 — the leak the gate
+test cannot see because it exits through the VENDOR'S store):* an elevated
+card's CMMS packet carries a **structurally minimal evidence summary** (issue
++ location + priority — no reporter-context narrative, no who-knew-what), or
+a shield-officer-reviewed summary where minimal is operationally
+insufficient (**the officer-review task carries the W3-2 floor-4 waiting-task
+clock** — cures W7-6, the third new-waiting-task-born-outside-the-clock-class
+recurrence); §5.3's `RedactedPacketView` law is extended to strip
+elevated-derived narrative text, and the GATE_CHECKS floor test covers packet
+composition. **And the metadata channel is named honestly (cures W7-2 —
+content minimality cannot close it):** a work order for *that* closet,
+created minutes after the confrontation, re-identifies through the
+timestamp join no content rule touches — so **non-urgent elevated pushes are
+timing-decorrelated** (batched to the campus's normal WO cadence, jittered
+within the repair SLA; urgent ones fall to shield-officer judgment, where
+speed-vs-shield is a recorded human ruling). What is engineered is content
+minimality + push-timing decorrelation + officer judgment on the urgent
+residual; **in a small-enough population with an irreducible location, the
+residual risk is real and is named to the shield officer rather than
+claimed away** — the earlier "can never re-identify in a population of
+three" sentence overclaimed and is retired (W7-2's honesty leg).
+
+**Steps.** (1) Channel adapter parses (email path: DMARC-checked; failing DMARC
+→ `unverified` tier, never dropped); (2) media lands in the content store
+(crypto-shreddable, E10.3), only hashes enter the proof log — **media security
+law (cures S3-13):** scan-on-ingest with quarantine (AV + type/size
+allowlists), **EXIF/GPS stripped and sequestered** into the same short-clock
+metadata store (never rides into operator views or model calls), and media
+enters a model call only as explicitly-typed vision input under D-015's flow
+record — never by default; CSAM reporting/preservation duties are counsel
+item 12 and their mechanics interact with the legal-hold design (D-014); (3) intake
+metadata (device location, IP) is **sequestered** into a separate short-clock
+store — used for verification and de-dup only, **never joined to any view
+outside that purpose** (Data-Gov §3, structural not procedural); (4)
+content-keyed throttles
+apply (burst of near-duplicates → collapsed; per-§18's examples table this is
+discernment — **no person-attached limit exists in v1 by structure**, because
+any such limit is a judgment and its machinery is not yet built) — but a
+**structural, non-person rate limit on `unverified` intake and on safety-desk
+handoff issuance** damps the flood (cures SEC-5: unbounded unverified intake ×
+per-tripwire handoff-with-human-confirmation is a DoS on the campus safety
+desk, and varied-content reports evade the content-keyed throttle), overflow
+visibly queued and never dropped — **with a Registry-seeded queue-age
+alarm (cures W14-2: the quiet-veto clock regime starts at card birth, so
+the pre-card queue needs its own age floor; sustained age past the seed
+is a paged incident, per B-18's own rationale) — and the overflow queue orders
+tripwire-lexicon and LEP/low-confidence-language candidates first (cures W5's
+P2: the §5.1 LEP triage floor is post-intake; without this, an unverified LEP
+report could starve at the intake layer beneath the floor built for it)**; (5) card opened, state `received`.
+
+**Proof events.** `report.received` (provenance, tier, content hashes) ·
+`report.media_stored`. **Failure/degradation:** an intake adapter down = its
+provider queues (SES stores mail; the web surface queues client-side with
+visible "queued" state — **and a client-side queue is honest about its own
+mortality (cures the W2-A1 P3 the D-027 round missed): the queued banner says
+plainly "not yet received — if this page closes, call/use [the manual path]",
+because a browser tab is not durable storage and pretending otherwise is a
+silent-loss path**); no report is ever silently lost — a dropped intake is
+a P1 incident by definition. **Timeouts:** none — intake never waits on AI.
+
+### 5.1 Understand — the enumerated AI pipeline
+
+Eight named steps, U1–U8. Every step is one pinned-model structured-output call
+(D-004): schema with abstention members, `ai_runs` row (model id+version,
+prompt hash, input refs, output, confidence, tokens, latency), claims-not-facts
+output (E6.1: everything here is a **claim** until corroborated or ratified).
+No U-step has tools; no U-step output reaches the action plane except through
+the typed decision layer (E5.2 — this is the injection firewall, by
+architecture). Per-step timeout budget: 10s p95 / 30s hard; timeout or
+`stop_reason: refusal` → the step yields `abstained` and the card routes to
+**`triage_review`** with everything gathered so far shown to the operator *as
+claims* — the system degrades to a good inbox, never to silence. **Fast-fail
+breaker (the per-card landing deadline below cures the ≤5s promise; first-failure bound per X-12 — the foreign
+lineage showed the FIRST hung call could ride the 30s backstop while the
+breaker was still closed):** every U-step call carries a **first-progress
+budget (Registry seed: 6.0 s — founder-ratified 2026-08-26, D-135; this line read 4 s until the founder's hand corrected it 2026-09-24, ruling 72; by the hand under ruling 98, his words adopted)** — no first token/streaming progress within it
+⇒ the call aborts and the failure feeds the breaker; the first-progress budget bounds a single call's wait, while the per-card landing deadline (`card_landing_seconds` = 4.5 s, D-135) is what lands the card raw in `triage_review` inside the ≤5s
+promise *(reconciled 2026-09-24 with D-135, ruling 72)*; a provider health state
+(rolling error + latency window) opens the circuit *ahead of* per-step
+timeouts — breaker open ⇒ U-steps are skipped immediately; the 30s hard
+timeout is the per-call backstop, never the detection mechanism. **AC-5
+must begin breaker-CLOSED and time the first failure.** **Execution DAG:** U1 gates everything; U2·U3·U4·U5 run
+in parallel after U1; U6·U7·U8 run after those — three sequential rounds, so
+the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
+
+| Step | What enters | Model work (structured output) | Gate & routes |
+|---|---|---|---|
+| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, person_implicating (TRV-1: the E6.4-typed accusation-bearing/conduct-describing determination the TCR-1 predicate consumes), rationale, confidence}` | **The emergency screen's deterministic floor beneath the model: §5.1a** (D-026). U1's model call then adds *recall on subtle cases* on top of the floor. **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
+| **U2 classification** | U1-passed report | Issue type from the fixed taxonomy + `unknown` member | `unknown` or low confidence → triage_review |
+| **U3 asset/location resolution** | Report + graph release slice | Deterministic matcher first (IDs, exact names); model assists fuzzy text → ranked candidate graph entities + `no_match` | Ambiguity above threshold → operator disambiguation task; **never a guessed entity**. Resolution records the graph version used |
+| **U4 urgency & sensitivity** | U1-screened report (founder ruling **P-2**, `A40-PROMPT-RAT 2026-08-15`: this cell read "Classified report", which the ratified DAG makes impossible — U2 and U4 run in the SAME round, so U4 can never see the classification. He amended the CELL and kept the DAG: moving U4 to round 3 would put `urgency` in the same round as U6, and the danger-silence law depends on U6 seeing it) | Bounded urgency enum + safety-adjacent flag + **person-implicating refinement (TRV-1: U4 may raise, never lower, U1's determination)** + rationale | Safety-adjacent flag raises approval scrutiny downstream; never auto-acts |
+| **U5 duplicate candidates** | Card + pgvector recall over episodic store + rule keys (asset+type+window) | Ranked duplicate candidates with per-candidate evidence | Merge is **operator-ratified** in v1; auto-merge is a trust-ladder question for later, not a default |
+| **U6 missing info** | Card so far | What's missing + a drafted clarify question | Clarify sends are their own send class with their own lock: reporter-only audience, template-bound, **operator-approved in v1** (pre-approved-template automation is a later ladder rung), evented as `notice.clarify_sent` — drafted ≠ sent |
+| **U7 packet draft** | Card + graph slice | The Work-Order Packet fields — **descended from Goal §4.4 at the lock (D-047, cures TCR-3/item 17): high-signal issue description · exact location and/or asset · submitted proof · source + timestamp · responsible department/team · priority level · duplicate links · missing information · affected people/buildings/rooms/routes/services · recommended first action · policy flags · proof trail from intake** (on an elevated card the packet composes under the §5.0(iii)/§5.3 minimality law) | Draft only; operator may edit (edits recorded) |
+| **U8 impact hypothesis** | Card + dependency edges | Radius *hypothesis*: affected entities + suggested recipient groups + reasoning | **A claim for §5.5's deterministic engine — never a recipient list.** |
+
+Model mix (D-004): Haiku 4.5 for U1/U5/U6, Sonnet 5 for U2/U3/U4/U7/U8,
+Opus-class escalation (claude-opus-4-8, pinned — D-015) on operator-flagged
+hard cases; campus-context prefix prompt-cached. Every threshold is a Registry
+value proposed at eval-set birth. **Proof events emitted by this stage:**
+`understand.step_completed{step, ai_run_id}` · `understand.abstained{step}` ·
+`understand.pipeline_completed` · `understand.pipeline_degraded{cause}` ·
+`report.dispositioned{ratified_by}` (U1's ratified verdict) ·
+`notice.clarify_sent` (U6's locked send class).
+
+### 5.1a The U1 emergency floor — the deterministic screen beneath the model
+
+**The emergency screen has a deterministic floor beneath the model (D-026, cures B-1):** (i) every intake surface renders a **standing 911/campus-safety line**, always, before any classification; (ii) a **versioned keyword tripwire** (fire·smoke·gas·trapped·unconscious·weapon·bleeding·… — **multilingual, the campus's top languages, not English-only**, cures BS-26: the 2:14 AM reporter is disproportionately LEP night-shift staff, and "fuego, María atrapada" must trip the floor) runs BEFORE U1 with **no model dependency** and fires §5.8 on match; the tripwire is one input, not the whole floor (cures SEC-4: keyword lists are evadable) — every intake surface also carries an always-present **"Is this an emergency?" affirmative control that routes to the safety-desk handoff regardless of keywords or model state**, and the tripwire lexicon grows from missed-emergency eval cases as an adversarial corpus; (iii) a `stop_reason: refusal` on a report the tripwire didn't catch routes **TOWARD the emergency screen** (reporter-facing 911 redirect + tripwire-first triage priority), never to a quiet inbox — safety refusals correlate with exactly the most alarming content; (iv) under an open breaker the intake surfaces elevate the 911 line to a prominent interstitial and triage orders tripwire-hits first — **and floors LEP-tier and low-confidence-language intake to tripwire-adjacent triage priority (cures W3-6): a subtly-worded report in an under-resourced language, model down, must not sort to the back of the queue at exactly the hour the model that would catch it is gone**; the §5.8 handoff channel is model-free by design.
+
+### 5.2 Route — ownership resolved from the graph, explainably
+
+**Deterministic.** `(issue_class, entities, urgency, calendar)` → the graph
+release in force resolves owner, backups, and SLA clocks; the **rule path is
+recorded** (which edges, which release) so every routing is explainable and
+replayable. No owner resolvable → `routing_exception` → operator with the
+partial path shown. **Ownership is a typed assignment**: `{owner_ref,
+accepted_sla, ack_deadline}`; acknowledgment clocks start at assignment;
+`route.resolved` / `route.exception` sealed. AI never routes — it classified;
+the graph routes; a human can always override (override recorded with reason).
+
+### 5.3 Work order — integrate-first as a typed projection
+
+The packet becomes a **CMMS projection** (card sub-object, own lifecycle):
+`draft → pushed → linked → status_synced(...) → closed`, or `push_failed` /
+`sync_degraded` — visible states, never silent. Adapter law (evidence S4: the
+field is API-writable but event-deaf): **push-to-create with idempotency keys;
+poll-to-track** on per-campus cadence; a `push_failed` past its retry budget
+surfaces a **formatted manual-entry packet** for the operator to key into the
+CMMS by hand — **on an elevated card the manual packet inherits the §5.0(iii)
+timing rule too (W8-P3b): it surfaces to the keying operator on the same
+decorrelated cadence, or the timestamp join re-enters through human hands** — the never-decommissioned manual path applies to our own
+integrations too, and the outage window seals as its own event (cures RD4-4); their work-order ID is the record of
+record, ours the join object; retries with backoff; a poll gap past threshold
+= `sync_degraded` shown to operators and sealed (`workorder.sync_degraded`).
+Adapter credentials are per-campus custody (named API users are the field's
+reality — vaulted, rotated on the campus's policy, access-logged). Campuses
+with no CMMS use our own work-order store — same projection interface, so proof
+never forks. Events: `workorder.drafted/pushed/linked/status_changed/closed`.
+
+**The reporter shield at this boundary (floor 2, engineered):** every foreign
+projection composes from a **`RedactedPacketView`** — a type that structurally
+lacks reporter identity and raw-report content, exactly as the guidance
+composer's view does (§5.6). What the campus CMMS receives is the issue, the
+location, the evidence summary, the priority — never who reported it. **For an
+elevated card the law tightens (W6-2/W7-2, carried HERE where every CMMS
+projection is governed — cures W7A-1, the §5.0 promise this section didn't
+keep):** the evidence summary is structurally minimal (issue + location +
+priority — no reporter-context narrative, no who-knew-what) or
+shield-officer-reviewed; `RedactedPacketView` strips elevated-derived
+narrative text (the model's paraphrase is bytes the type must exclude, not
+just fields); and non-urgent elevated pushes are timing-decorrelated per
+§5.0(iii). A GATE_CHECKS floor test asserts no reporter-identifying field is
+reachable from any projection type **and covers elevated packet composition
+(content + the §5.0(iii) timing rule)**.
+
+**Two-sided edit conflicts (poll-to-track means both sides move):** a conflict
+matrix governs — **their record wins on work-order fields** (status, assignee,
+close/cancel); **the card owns impact, notification, and verification** (a
+CMMS `closed` advances the resolve track to `work_done` only — never to
+`verified_resolved`, §5.4). Poll-detected divergence (canceled/merged/
+reassigned WOs) raises an operator task, sealed as
+`workorder.conflict_detected`. The tracker also polls for **unlinked campus
+WOs matching open cards' assets** and feeds them to U5 as duplicate
+candidates — the campus's own tickets and ours never tell divergent stories
+silently. **Create mutual-exclusion + bulk damper (cures B-15; honest per X-14 —
+search-then-create was a race, not idempotency):** a vendor create runs
+under a **per-card create LEASE** (a Postgres advisory lock / unique
+in-flight row: one writer per card, ever) with the pre-write search inside
+the lease — but because a vendor API may not honor a client token, a crash
+between vendor-create-success and our linkage write can still mint a duplicate
+in *their* system; that residual window is covered by the unlinked-WO reverse
+scan promoting to a `workorder.conflict` task. A **bulk-change damper** guards
+the storm case: more than N foreign status changes on a tenant within a window
+(fiscal-year-end mass-close; a bad campus batch) **holds the batch for operator
+review** rather than firing N verification ride-backs and minting N
+`closed_unverified` — a mass event is a signal, not a stampede.
+
+### 5.4 Assign / coordinate — clocks that cannot rot silently
+
+Where assignment lives in the campus CMMS, we mirror it (projection states);
+where it lives with us: dispatcher assigns in v1 (recommendation engine is a
+later rung — recorded, not built); assignee acknowledgment starts the work
+clock; **stale machinery is constitutional**: `assigned` without ack past
+deadline → visible escalation to backup owner + manager (`assign.stale_escalated`)
+— the repair-side analog of floor 4: delay never becomes a quiet veto.
+**States (per §5.9's canonical machine):** this stage runs the **assignment
+sub-machine** (`unassigned → assigned → assignee-acknowledged`) inside the
+resolve track's `acknowledged → in_progress` segment; the track itself moves
+`owner_assigned → acknowledged → in_progress → work_done →
+verified_resolved | closed_unverified`, each transition clocked and sealed.
+
+**Verification — "handled is measured on the person served" (cures S3-6):**
+`work_done → verified_resolved` requires a **verification class** per issue
+type: *reporter ride-back* (the reporter is asked, on their channel, whether
+the fix holds), *affected-sample* (for wide-impact cards, a sample of
+recipients is asked), or *operator attestation with recorded reason* — the
+floor, never the default where a person can be asked. **Ride-back and sample
+asks are a governed send class (cures BP-6):** they carry their own send lock
+(reporter/sample-scoped, template-bound, `verification.*` events), sit inside
+AC-2's no-unapproved-send negative tests, and are never an ungoverned back
+channel — every send in the system, without exception, is an approved,
+sealed, testable one. No response within the
+verification window → the card closes **`closed_unverified`** — an honest
+terminal state the proof report names plainly; paperwork alone never mints
+`verified_resolved`.
+
+**Worker restraint, engineered (cures S2-4; Goal §11's exact law: continuity
+data "exists to drive continuity, never discipline by default; performance
+views are aggregate; individual-level records reach managers under the
+institution's own policies and bargaining agreements"):** per-worker timing
+data is **purpose-bound to continuity** in schema; the only performance
+surfaces that exist are **aggregate** (shop/zone level); individual-timing
+views exist solely inside a live card's context; cross-card per-worker
+aggregation is a **missing capability, not a setting** — no query surface, no
+export contains it; where an institution's own policy directs individual
+records to managers, that flows through a graph-release policy flag the
+institution ratifies (bargaining-ready by construction). Proof exports carry
+per-card assignment facts (accountability, E13.4) and no cross-card worker
+roll-ups.
+
+### 5.5 Assess impact — the criteria engine, deterministic to the person
+
+**The law of this stage: AI may hypothesize the radius; only the graph computes
+the people; doubt resolves toward the plausibly exposed.**
+
+**Inputs.** Ratified affected entities (U3 + operator), the impact window,
+the graph release (spaces, typed dependency edges, recipient groups), declared
+dependencies — **shape descended from Goal §4.6 at the lock (D-047): a
+standing member-placed declaration `{member_ref, target (asset|route|
+space|service), relation ("I depend on this elevator" / "cover me on
+this route" / "this freezer holds my work"), placed_at}` — held
+minimally (the dependency, NEVER the diagnosis), feeding the impact
+radius directly, the member's own to see and revoke (E10.6); the Goal's
+own reason recorded: institutional records systematically undercount
+the people most at risk** — membership relations
+from SIS adapters (residence, registration + meeting times/locations, roles),
+each membership row carrying **source + as-of freshness** (bitemporal: resolved
+as-valid-in-the-impact-window).
+
+**Steps.** (1) Expand affected entities across typed dependency edges with
+per-edge-type rules (elevator → its routes → route-dependent members; utility →
+served spaces), bounded depth, all rule versions recorded — **hitting the
+depth bound seals a `truncated_at_depth` marker and surfaces to the operator
+— carrying the same floor-4 waiting-task clock as `coverage_gap` and
+proposed-additions (W5's P2: a visible-but-unclocked narrowing is the same
+silent miss W3-2 cured; the marker is named in that clock's class now, not
+left to a broad reading)**
+(cures B-P3a: a truncation is a visible narrowing at the margin, never silent). (2) Apply
+**doubt-expansions** — versioned rules like "water intrusion: include floor
+below," "route closure: include whole accessible route" — inclusion is the
+default at the margin; **membership staleness is itself a doubt axis** (cures
+RD4-5): data stale past its freshness threshold (batch campuses, adapters in
+`sync_degraded`) triggers inclusion-bias — a day-old departure list may
+never silently narrow the audience, because narrowing without an operator
+act is forbidden here in every form. (3) Resolve entities → people through memberships valid
+in the window. (4) Union declared dependencies (their holders are flagged
+`high_need` where the declaration says the failure blocks them). (5) Dedupe →
+the recipient set, **each recipient carrying an inclusion-reason trace**
+(edge path + membership source + rule versions). (6) Snapshot everything —
+criteria version, graph release, memberships-as-of — into
+`impact.assessed`. An AI-proposed expansion beyond the rules is a claim the
+operator ratifies (`impact.expanded{by, reason}`); a *narrowing* below the
+computed set is an operator act with recorded reason and floor-1 scrutiny —
+deciding who is *not* affected is a verdict too (Vision §V). `no_impact_beyond_repair`
+is an explicit, recorded determination, never a default.
+
+**The living audience (cures S3-5; guarded per D-026, curing B-2):** while a
+notice is `notice_active`, the recipient set is **recomputed on membership
+delta and on a standing cadence** — with asymmetric autonomy: **additions**
+(the wheelchair user assigned to the affected dorm on day 4) ride the
+standing approval and receive the current notice; **removals NEVER
+auto-apply to an active notice** — a departure is a *proposed narrowing*,
+queued for operator ratification under the same floor-1 scrutiny as any
+narrowing, because a truncated batch file must never silently drop residents
+from a live safety audience. A **magnitude anomaly guard** parks any single
+delta > 5% of the audience or > 25 members (Registry seeds) in either
+direction for a human; adapter `sync_degraded` or freshness anomalies freeze
+removals entirely. **The guard is calendar-aware (cures BS-28 — move-in,
+add/drop, and end-of-semester churn exceed the bands BY CONSTRUCTION):**
+the tenant's ratified academic calendar declares expected-churn windows;
+inside one, the anomaly bands widen to the window's ratified values (or
+deltas route to a scheduled batch-review lane) so the registrar's normal
+tides don't bury the operator in false parks — while OUTSIDE a declared
+window the tight bands hold, and a mid-semester 30% swing is still exactly
+the anomaly the guard exists to park. **What the window does NOT widen
+(W7-P3b — the guards that make this safe are named as unwidened):** SEC-7's
+addition-provenance checks and identity-diff re-touch, B-5's approved-
+audience envelope band (§5.6, calendar-blind by design), and the
+removals-freeze on `sync_degraded` all hold at full strength inside a churn
+window — the window relaxes the false-park nuisance, never the approval or
+provenance physics; the residual alarm load that shifts onto SEC-7's
+re-touch during move-in is a named, accepted cost. **THE
+ENDPOINT-INVALIDATION LAW (cures FX-6 — the founder lane found the
+never-auto-remove rule guarding the wrong thing in one case: a REASSIGNED
+or closed reach handle held active pending ratification is not protected
+coverage, it is disclosure to the wrong receiver):** the D-026 rule governs
+the **obligation** (who is owed reach), never the **endpoint** (where reach
+currently lands). A handle invalidated by identity lifecycle — reassigned,
+closed, confirmed-departed, channel-opt-out — is **suppressed immediately
+and audibly** (`delivery.endpoint_suppressed{reason}`, no ratification
+wait); the audience obligation **survives suppression untouched** and opens
+a restore-reach waiting task on the W3-2 clock class (valid handle,
+alternate channel, or coordinator relay — the person is still owed the
+notice). Only narrowing the obligation itself takes the ratification path
+above. Negative AC: a reassigned fictional handle receives zero further
+protected sends while its member remains in the obligation set with an
+open restore-reach task.** Each delta seals as `impact.reassessed{delta, cause,
+ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
+standing approval only within these guards; any criteria or content change
+still invalidates per §5.6. The proof
+log therefore shows reach against the audience *as it lived*, never against a
+day-one snapshot.
+
+**The anti-locating guard (cures S2-10):** residence + registration + meeting
+schedules are a where-will-this-person-be map. Structurally: membership data
+is queryable **only through the criteria engine's typed joins** (no ad-hoc
+person-location query surface exists anywhere in the system); §6.2's
+minimization law explicitly covers schedules; person-membership reads outside
+an active card context are access-logged anomalies (§7.4).
+
+**Graph release swap mid-incident (cures B-6):** a card's assessment **pins the
+graph release** it ran against (recorded in `impact.assessed`); the living
+recompute for an *active* notice keeps using the pinned release — a new
+release is a criteria change and must never silently invalidate every active
+notice campus-wide (horn 1 avoided). When a new release ADDS coverage relevant
+to an active card (a recipient class the pilot ratified mid-incident), the
+system surfaces a **proposed-addition** to the operator on that card — never a
+silent auto-add, never a silent miss (horn 2 avoided). And because
+graph-scoped ingestion (D-023.2) means a newly-added membership class begins
+with an **empty mirror** (SIS backfill takes days), the criteria engine emits
+a **`coverage_gap{class, since}` warning** for any referenced class whose
+mirror is unpopulated — an empty class can never compute as a silent zero and
+seal as "assessed"; the gap is visible, operator-owned, and biased toward the
+manual fallback until the mirror fills. **"Never a silent miss" is a clock,
+not a console entry (cures W3-2 — the one silent failure that survived every
+prior cure):** the proposed-addition task and every `coverage_gap` warning
+carry the **same floor-4 stale-escalation clock as waiting card states**
+(B-18's principle generalized from waiting *states* to waiting *tasks*):
+unworked past its window, the addition escalates up the tenant's named chain
+exactly like a stalled card — a class that becomes endangered mid-incident
+(residents relocated INTO the blast radius by a ratified release) can never
+age unwarned behind a swamped operator with only a console warning as the
+record.
+
+### 5.6 Notify — the approval invariant, then honest delivery
+
+#### Composition
+
+**Composition.** The guidance composer consumes a **RedactedCardView** — a type
+that structurally lacks reporter identity, raw report content, internal
+reasoning, and accusation-bearing fields (E6.4 made unrepresentable, not
+filtered). Templates answer the Goal §4.7 questions — **descended at the lock
+(D-047): what changed · where it matters · who/what is affected ·
+current status · the alternate (route, entrance, room, parking, pickup
+point, service plan, or workaround) · what the recipient should do ·
+when the next update or expiration is expected · whom to contact if
+blocked** —; plain-language and
+readability budgets are oracle-checked (E15.3: short sentences, no jargon,
+screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
+**owner · approval · expiry/next-update** (E5.1).
+
+#### The three locks + set-binding
+
+**The named-human approval invariant — three locks, one truth.**
+1. *Authorization lock:* the dispatch-plane entrypoints `claim_for_send` and
+   `proceed_to_wire` (`packages/spine/notify/dispatch.py`) pin and re-verify
+   §5.7's authorization epoch before any send, and an `ApprovalToken` is
+   constructible solely by `load_token` from a persisted approval row —
+   unreachable states over discipline. *(Amended by the founder's hand
+   2026-09-24, ruling 77, to name the symbols the tree carries; by the hand
+   under ruling 98, his words adopted; the AS BUILT note below keeps the
+   words this replaced.)*
+   > **AS BUILT (2026-08-21, Book II §8.4 D-3):** there is **no `def dispatch`
+   > in this repository**. The lock binds one step EARLIER — at the
+   > `ApprovalToken` constructor itself (`packages/spine/notify/token.py:62`),
+   > whose only lawful producer is `load_token` (`token.py:333`), which joins
+   > the persisted `spine.approvals` row. **That half is the stronger shape:**
+   > this sentence guards ONE function's signature, while the tree guards the
+   > TYPE, so no path — written or unwritten — can mint a token no approval
+   > backs (the module states its own honest ceiling: a deliberate bypass such
+   > as `object.__new__` remains possible, `token.py:11-17`). **The other half
+   > is a real difference and is named, not smoothed:** the dispatch-plane
+   > entrypoints `claim_for_send` (`packages/spine/notify/dispatch.py:682`)
+   > and `proceed_to_wire` (`dispatch.py:716`) **take no token parameter**;
+   > they pin and re-verify §5.7's authorization epoch instead, and that
+   > module declares in its own header that lock 3 is not complete
+   > (`dispatch.py:14-19`). Reconciling this sentence's words with the symbols
+   > the tree carries is the founder's; the ratified words are untouched.
+   > **Reconciled 2026-09-24 by the founder's hand (ruling 77; by the hand
+   > under ruling 98, his words adopted):** lock 1 now names the epoch fence
+   > at `claim_for_send`/`proceed_to_wire` and `load_token` as the token's
+   > only producer. The words it replaced were: "*Type lock:* `dispatch()`
+   > accepts only an `ApprovalToken` constructible solely from a persisted
+   > approval row — unreachable states over discipline." Locks 2 and 3 are
+   > unchanged.
+2. *Schema lock:* `notices.approval_id NOT NULL REFERENCES approvals(id)`;
+   the approval row carries the approver's identity ref (a named human in the
+   tenant registry), the recorded reason, the timestamp, and the **hash of the
+   evidence view as approved** — which is a **canonical rendering artifact**:
+   the exact summary document the console displayed (content, audience count
+   and sample, criteria trace), stored with the approval; the console renders
+   byte-derivably from it and an oracle test asserts that derivation (cures
+   S3-10 — a rendering bug can no longer seal a lie with extra ceremony).
+   **The artifact is shred-compatible (cures B-11):** it stores the audience as
+   a **count + criteria trace + a k-thresholded sample by person-reference**
+   (refs into the shreddable content store, per D-022's envelope law), never
+   inline names in one hash-bound blob; the hash binds the refs and structure,
+   so shredding a person nulls their referenced content while the commitment
+   still verifies the artifact's shape and the approval's integrity. The
+   longitudinal `impact.assessed/reassessed` snapshots (D-023.3's durable
+   record) hold references, not inline person-data, on the same law, and their
+   read surface is **purpose-bound and access-logged** exactly as the §5.6
+   audience views are — a sealed snapshot is not a back-door person-locator
+   (the §5.5 anti-locating guard extends to snapshot reads); the snapshot
+   *decision record* rides the proof-log schedule, its referenced
+   person-content rides the membership class clock (D-023.1) and shreds on it.
+   Any
+   change to content or criteria after approval **invalidates it** — with a
+   lifecycle-aware semantics (cures B-4 companion): on a `draft`/`approved`
+   notice not yet dispatched, invalidation returns it to `pending_approval`;
+   on an **already-active notice** (recipients reached), a criteria/content
+   change is a **correction cycle** — it opens a `corrected` notice revision
+   whose approval is a fresh gate and whose dispatch re-notifies the affected
+   recipients through the delivery machinery, never a silent rewrite of a
+   notice people have already seen. Membership-delta recomputation under
+   unchanged criteria rides the standing approval within the §5.6 cap band
+   (B-5); removals are operator-gated (§5.5, B-2).
+   > **AS BUILT (2026-08-21, Book II §8.4 D-4):** the column is **nullable**
+   > (`db/migrations/0003_cards_and_tuple.sql:121`), the foreign key is
+   > **composite and tenant-coherent** — `FOREIGN KEY (tenant_id,
+   > approval_id) REFERENCES spine.approvals (tenant_id, approval_id)`
+   > (`db/migrations/0006_approvals_and_projections.sql:42-44`) — and
+   > NOT-NULL-ness is **state-conditional**, carried by the row-local CHECK
+   > `approval_before_flight`: `state NOT IN
+   > ('approved','dispatching','notice_active') OR approval_id IS NOT NULL`
+   > (`db/migrations/0004_intake_and_cures.sql:59-61`). **The deviation is
+   > deliberate and is the stronger, state-aware shape on both axes:** a
+   > `draft` legitimately has no approver yet, so a bare NOT NULL would have
+   > to be satisfied by a placeholder — a false record of a named human —
+   > while the CHECK refuses the NULL exactly where flight begins; and the
+   > composite key additionally forbids a notice pointing at ANOTHER
+   > tenant's approval, which the single-column reference this sentence names
+   > would permit. Reconciling this sentence's words with the constraints the
+   > tree carries is the founder's; the ratified words are untouched.
+3. *Action-plane lock:* the send worker independently re-verifies approval,
+   policy floors, **blast-radius caps** (recipient count vs cap → over-cap
+   requires distinct re-approval, E9.2), and the **kill switch** (tenant +
+   global send-freeze flags, drilled) before any provider call — and
+   **re-checks `approval.rendering_hash == notice.current_render_hash`** so an
+   approval can never be replayed onto a different or mutated notice (cures
+   SEC-17; negative AC: replaying an approval onto a changed notice fails at
+   the worker).
+
+**The approval binds the recipient SET, not a summary (cures SEC-3 — the crown
+jewel's core proof property).** The ApprovalToken's hash includes the
+**`impact.assessed` snapshot digest** — criteria version + graph release + a
+**memberships-as-of digest**, **and the full Registry-threshold version set the
+computation consumed** (depth bound, doubt-expansion ceiling, magnitude seeds —
+cures W3-5: a threshold retuned between approval and replay must break the
+digest, or byte-reproducibility is a fiction) — from which the enumerated
+recipient set is byte-reproducible — not merely "content + count + sample."
+(Byte-reproduction *from source rows* is time-bounded by D-023's mirror-row
+aging; **digest verification against the sealed snapshot persists beyond
+it** — the durable proof property is the verification, and the sentence says
+which is which — cures W4-P3c.) Two different
+audiences of equal size and matching sample can no longer collide to the same
+approval; "a named human approved *these specific people*" becomes a *proven*
+property, not an asserted one (negative AC: a one-identity swap under constant
+count and sample must fail approval verification). **Audience additions carry
+provenance, not just magnitude (cures SEC-7):** the B-2 magnitude guard checks
+size; additions to a live notice additionally carry the **same freshness +
+provenance checks as the criteria engine's initial computation**, and net
+identity-diff growth past a small threshold re-touches the approver even below
+the magnitude band — a poisoned SIS feed cannot inject attacker-chosen
+recipients into an approved, institution-trusted send. **AND THE AUTHORIZATION
+IS A TAGGED UNION (cures X-3, the foreign lineage's P0 — one token cannot
+bind both a frozen exact set and a changed set — converged with its H-2
+seam):** the **CaseApprovalToken** binds the exact set (the SEC-3 snapshot
+digest, the render-hash recheck, the one-identity-swap negative test — all
+intact and unchanged for the set as approved); at approval the named human
+ALSO signs an explicit **AdditionPolicyToken** — criteria version + tolerance
+bands + template + expiry + revocation + the approver's identity — and every
+living-audience ADDITION validates against the POLICY token's hash (never
+the case token's frozen digest), sealing
+`notice.addition_dispatched{policy_ref, member_ref}` per person. Two
+authorization semantics, two objects, one fail-closed validator on the send
+worker; a swap still fails the case token; an addition outside the policy's
+bands parks for a fresh case approval. The policy rung's broader use
+(H-2's `notice-within-policy`) remains a later, evidence-earned trust-ladder
+rung — v1 scope is the addition envelope only.**
+
+**The approval is per-assertion ratification (cures X-4, the foreign
+lineage's P0 — the truth-before-action law had no mechanical transition on
+the happy path):** the canonical rendering artifact ENUMERATES the notice's
+load-bearing factual assertions with their epistemic types; the approval
+seals `claim.ratified{assertion_refs[]}` — the named human owns those facts,
+recorded per assertion — and the send worker REJECTS dispatch while any
+load-bearing assertion sits below corroborated-or-ratified (E6.2 made
+mechanical, not aspirational). The corroboration policy per claim class is a
+Registry object: which classes demand independent corroboration vs may be
+approver-ratified-single-source, with that choice recorded on every seal.
+Approval budgets and sampling (E7.7, §18 values) apply from v1. The four E5.3
+floors are compiled here: guidance cannot be disabled while proof collection
+runs; reporter identity can never reach recipients; no config reaches an
+unbounded verdict; **an approval sitting past the campus SLA forces a visible,
+logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
+**Quiet-hours policy (cures B-P3b):** each notice carries an urgency class; a
+routine notice honors the tenant's configured quiet-hours window (held for
+morning, not pushed to 400 phones at 2:14 AM), while an urgent/safety notice
+overrides it — the unreached timer runs from actual dispatch, so a held routine
+notice is never falsely counted unreached. **And a `harm_correction`
+re-notify is NEVER quiet-hours-held (cures W13-1 — B-P3b x the confession
+machinery, never run as a pair): a correction of guidance that harmed a
+person is urgency-classed at issuance with a safety floor, overriding the
+window regardless of the original notice's class — the confession outranks
+the comfort feature, always; "we tell that person first" cannot wait for
+morning.**
+
+#### Envelope / caps / coherence
+
+**Cap × living-recompute × standing approval (cures B-5):** the approval seals
+an **approved audience envelope** — the count and the criteria as approved,
+not just a sample. The send worker checks *cumulative* audience against the
+blast-radius cap AND against the approved count + a tolerance band (Registry
+seed: +10% or +20 members). Growth within the band rides the standing approval;
+growth **beyond** it (recompute, doubt-expansion cascade, or a graph-release
+addition) **parks the delta and re-shows the approver the current audience** —
+no send to a materially larger population than a human actually blessed, and
+the approver's sealed artifact can never diverge arbitrarily from reality.
+**This band is calendar-blind by design (W7A-7):** §5.5's churn windows widen
+only the impact lane's anomaly bands; the approval envelope re-parks at its
+fixed tolerance even during move-in — approval integrity over operator
+convenience, and the extra churn-window re-shows are a named cost, absorbed
+where possible by the scheduled batch-review lane upstream.
+**Doubt-expansion has a ceiling:** any expansion whose resolved set exceeds a
+fraction of the tenant's population (Registry seed) requires ratification
+before send — campus-wide reach is never reachable by rule composition alone.
+
+**Cross-card guidance coherence (cures B-17 — the core scale-out hazard):**
+before dispatch, the composer checks each recipient's set of
+simultaneously-active guidance across ALL cards for **route/action
+contradiction** (card 1 says "use Ramp X"; card 2 closed Ramp X): a detected
+contradiction holds the send and raises an operator reconciliation task — two
+honest, separately-approved notices must never hand one person contradictory
+safety guidance. The check is a deterministic pass over the recipient's live
+notice set keyed on the graph's route/asset identifiers. **The hold is
+clocked, ordered, and paged (cures W14-1 — the W13-1 floor × B-17, never
+run as a pair, and the general interval behind it): the entire
+`approved → dispatching` waiting interval is a named member of the W3-2
+floor-4 waiting-task clock class** (a crashed dispatch worker
+pre-provider-call is the same unclocked wait — one clock cures the
+interval, not the instance); a coherence contradiction involving a
+`harm_correction` does not sit in a queue — it **escalates immediately to
+a named human on a bounded timer** (mirroring B-7's third-bound structure;
+the timer's release question rides the same founder lane, F-006 face 1) —
+and a held harm-correction is on the §8.1 page list. The confession that
+cannot wait for the comfort window cannot wait for a console either.
+
+**Audience-view restraint (cures S3-11 — the criteria engine builds the most
+sensitive artifact on campus):** audience previews are **purpose-bound**:
+aggregate counts + k-thresholded samples outside an active approval context;
+full recipient lists render only inside a live approval and are never
+exportable — **and every full-list render seals `access.audience_viewed{by,
+card, approval_context}` at render time (SEC-14, landed in spec — the wave-4
+audit named it the next recorded-but-absent candidate; it is absent no
+longer)**; declared-dependency flags are visible only to the roles the graph
+release names; preview volume is anomaly-monitored (§7.4).
+
+#### Freeze & corrections (incl. the witness-fallback)
+
+**Corrections under send-freeze (cures B-12):** the kill switch blocks new
+campaigns; a **correction of an active notice's content stays available** (floor
+1) — BUT under an active send-freeze a correction requires **two-person
+approval** (E9.3-class), because the freeze exists precisely for the
+compromised-approver / channel-hijack case the single-approver carve-out would
+otherwise re-open. The crown jewel does not un-freeze on one key. **And the
+two-person requirement is sized into the activation constraint (cures W3-1,
+P0 — B-12 × S3-8 composed into a deadlock):** a tenant whose after-hours path
+is one human deep cannot execute a two-person correction at 02:14, and its
+lone on-call approver may BE the compromised credential the freeze exists
+for. So: a tenant that can ever enter send-freeze must EITHER name **≥2
+independent after-hours approvers**, OR carry a ratified
+**corrections-under-freeze fallback** — one available approver + a **sealed
+out-of-band second witness** (a recorded, authenticated acknowledgment from a
+second named human over an independent channel, not a second console key) +
+mandatory next-business-day two-person retro review. **The acknowledgment
+binds the artifact, not merely the witness (cures W4-1 — the SEC-3/SEC-17
+discipline applied to its own newest mechanism):** the witness receives the
+correction's **render-hash-bound summary** (a **human-readable content
+summary** — the witness exercises real second judgment on what the correction
+*says*, never a bare hash — plus audience count and the hash itself),
+**platform-derived from the hash-bound rendering artifact and delivered over
+the witness's registered channel** — never composed or relayed by the
+requesting approver, and its derivation is oracle-tested exactly as the
+approval artifact's is (cures W6-4: the S3-10 lesson applied to its own
+newest ceremony — a compromised console must not pair a benign summary with
+a malicious hash) — and the sealed ack **quotes that hash** — an attacker holding the console credential cannot
+collect a valid ack by describing a different correction, because the ack
+that seals is an acknowledgment of *these bytes to these people*, not of a
+phone call. Floor 1 stays open (a life-safety correction never deadlocks)
+without re-opening the single-compromised-key hole: the compromised console
+credential alone still cannot move a correction, because the witness rides a
+channel the console compromise does not touch and attests the artifact
+itself. **And the constraint is universal, not conditional (cures W4A-1):**
+the global kill switch makes EVERY tenant send-freeze-capable, so the
+≥2-approvers-or-fallback requirement binds every tenant at activation — there
+is no "never enters tenant-level freeze" exemption to argue.
+
+**After-hours reality (cures S3-8):** approver coverage is a
+**tenant-activation constraint** exactly like the handoff channel — a tenant
+without a named after-hours approval path (rotation, delegated backup, or an
+explicitly ratified defer-to-morning policy for sub-threshold urgencies)
+cannot activate. The constitution's pre-approved-template rung
+(`notice-within-policy`: caps + templates + conditions the campus ratified
+once) is **named here as a later ladder rung** — designed for, not enabled;
+until earned, a named human approves every send, including corrections (a
+safety-critical correction is a send; the kill switch blocks new campaigns,
+never a correction of an active notice's content — that path stays open, with
+its own approval).
+
+#### Dispatch lifecycle + provider boundary
+
+**Dispatch & lifecycle.** Approved notice fans out to per-recipient-per-channel
+delivery projections (§5.6a table below governs their states); **the notice is
+a card sub-object with its own lifecycle** (mirrored by the protect track's
+`guiding` state, §5.9): `draft → pending_approval → {approved | withdrawn |
+rejected} `; `approved → dispatching →
+notice_active(expiry clock) ⟲ update_due/updated/corrected → expired |
+notice_resolved` — **`withdrawn`** (drafter abandons pre-approval) and
+**`rejected`** (approver declines) are first-class draft-side terminals here
+exactly as §5.9 states them (B-4; the W3 audit caught this lifecycle line and
+§5.9 disagreeing). The stale
+sweep is a standing job: `update_due` breached → operator task + escalation,
+sealed — and it also ages `received` (a card waiting pre-understanding —
+the earliest of B-18's three clocked waiting states, per W13-2; count
+reconciled per W14A-1). Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
+updated/corrected/expired/
+resolved/clarify_sent` (an abandoned draft and a declined approval are sealed
+transitions, not vanishing rows), `delivery.state_changed` per projection with
+the raw receipt reference.
+
+**Provider-boundary honesty (cures S3-9):** the provider hop is at-least-once
+— no major messaging API accepts idempotency keys. The law: **duplicates over
+drops** for guidance (E5.4's duplicate-send harm is mitigated, not inverted
+into silent non-delivery); a worker crash between provider-accept and record
+leaves the projection in an explicit **`outcome_ambiguous`** state, reconciled
+post-recovery via provider message-list APIs; a poison event (crashes its
+worker repeatedly) **quarantines and pages** rather than retrying forever.
+**Precedence & clock (cures B-14):** an `outcome_ambiguous` projection waits
+one reconciliation window (Registry seed: 15 min) for the provider message-list
+API before the duplicates-over-drops law forces a resend; if the evidence
+source is itself degraded, the bound STILL HOLDS FOR EVERY RECIPIENT (cures
+X-13 — the old override let an ordinary recipient wait forever behind a
+dead message-list API): at the reconciliation window's expiry the
+duplicates-over-drops law FIRES REGARDLESS — resend, on the failover channel
+where one exists, sealed as `delivery.resent_on_ambiguity`; bounded retries
+then an operator task; an indefinite visible hold is a drop with a
+dashboard entry, and this machine does not take that trade for anyone —
+a duplicate is a tolerated harm, a drop is not, high-need or not.
+
+#### 5.6a The delivery-honesty law, per channel
+
+Every notice fans out into
+per-recipient-per-channel **delivery projections** (typed sub-objects of the
+card). Each projection advances through the three honest states only on the
+evidence that channel can actually give; states never coerce upward, and no
+aggregate counts a lower state as a higher one. What each state may be grounded
+in — the machine's evidence table:
+
+| Channel | dispatched | gateway-accepted | confirmed-read | Honesty ceiling notes |
+|---|---|---|---|---|
+| In-app inbox | server write | client sync ACK | **first-party read event** | the only channel where confirmed-read is fully measurable; "opened detail" is the read bar, not "rendered in list" |
+| SMS | provider API accept | carrier DLR `delivered` (carrier-asserted; handset-level only where available) | **never** — link-tap proxy only, bot-filtered, branded short domain | read does not exist on SMS; DLR fidelity varies by carrier — measured empirically at pilot |
+| Push (APNs/FCM) | API submit | service accept (APNs 200 = Apple's server only) | **receipt AND open, conjunctively** — our NSE/SDK delivery receipt alone is *delivered*, never read; only the open event upgrades it | no per-device receipt exists without our own instrumentation; lock-screen display is never claimable |
+| Email | ESP accept | recipient MX SMTP 250 (bounces demote) | **never claimed** — opens are structurally corrupted (MPP ≈49% of opens); link-click = engagement floor, bot-filtered | the honest ceiling is "accepted by their mail server" |
+| Voice | call initiated | answered (AMD-qualified) | **DTMF acknowledgment** — the strongest affirmative confirm of any broadcast channel | reserved for high-need escalation |
+| Web outage page / signage (CAP) | published | — | — | broadcast surfaces: no per-person state exists, and none is ever invented |
+
+**Consequences wired into the machine:** a recipient with no projection at
+gateway-accepted-or-better within the channel-timeout (a §18 Registry value,
+founder-ratified with the SLOs) is **unreached** — a
+failure to drive, logged as such; an unreached **high-need** recipient opens an
+escalation task routed to a named human who works the last inch (Goal §4.7).
+**Escalation clustering (cures B-13):** a provider-wide DLR brownout that trips
+many timeouts at once does NOT fan out one task per recipient — the
+channel-failure-cluster detector collapses them into a single operator
+incident with the affected cohort attached — **holding per-recipient timers
+only when the evidence says delivery likely succeeded and receipts are dark
+(a DLR/status brownout); when submits themselves are failing, per-recipient
+channel failover for high-need recipients stays LIVE (cures W4-P3a: a
+visibility outage and a delivery outage are different nights)** — so a
+status-API stall
+cannot bury the lone business-hours human under 400 tasks; genuine
+per-recipient last-inch work spawns as the cohort is worked down. **The
+damper is general, not channel-scoped (cures W3-4):** the same
+cluster-detector logic covers **pre-track stale-escalation storms** — a model
+brownout or queue-wedge that floods `received`, `routing_exception`, or
+`triage_review` (W13-2; example list completed per W14A-3) and later breaches those cards' B-18
+clocks *together* collapses to one incident with the cohort attached (per-card
+timers held while the shared cause is live), on the same principle: when the
+failure is the dependency, the escalation names the dependency once, not the
+operator four hundred times.
+The per-channel evidence grounding for every state transition is recorded in
+the proof log with the raw callback/receipt reference — "sent" can never
+quietly mean "reached."
+
+**Compliance posture carried by this stage** (evidence S5): 10DLC under the
+standard Higher-Education/Account-Notifications use classes, institution-blessed
+sending identity, branded short domain; enrollment-time informational consent
+(never the emergency exception — routine notices are expressly not emergencies
+per the FCC's school ruling); opt-out honored ≤10 business days by automation;
+campus-subdomain email sending under the 2024+ bulk-sender rules.
+
+### 5.7 Prove — the sealed spine
+
+#### Store physics
+
+Every event:
+`{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
+row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
+trigger guard; **THE ATOMICITY LAW (cures X-9): a domain-state mutation and
+its proof-event staging row commit in ONE PostgreSQL transaction — same
+database by D-002's own gift — so no crash schedule can advance a card,
+notice, or projection without its foldable event, or seal an event for a
+transition the domain never committed; external side effects ride a
+transactional OUTBOX (schema-real, recovery-specified: claimed → executed →
+acknowledged, with crash-replay across every boundary), and AC-10's crash
+matrix extends to the full cross-namespace set of domain↔proof↔side-effect
+boundaries. THE AUTHORIZATION EPOCH (cures FX-4 — the founder lane's
+TOCTOU: a worker paused after its final preflight check, its approval
+revoked or the freeze engaged, resumes and still calls the provider —
+checks without a fence are a race, not a lock):** every outbox claim pins
+the **authorization epoch** at claim time — approval row + version,
+kill-switch/send-freeze state version, policy-cap version, graph release —
+and the provider call is lawful only while that epoch is CURRENT: any
+revocation, freeze, cap change, or release change bumps the epoch, and a
+stale-epoch claimant **fails closed back to re-validation before the
+wire** (compare-and-proceed inside the claim, not check-then-hope before
+it). Claims are single-claimant leases with expiry — an expired claim
+returns to the queue, a repeatedly-failing item dead-letters VISIBLY on
+the §8.1 page list, never silently. **AC-2 gains the worker-race leg:
+invalidate authorization between claim and wire; zero provider calls and
+zero dispatch records is the only green;** **per-tenant hash chains with a per-card Merkle index,
+sequenced writes, minutes-scale anchoring, the payload envelope law
+(person-data by ref only), the restore ceremony, and legal holds — all per
+D-014**, and the **D-022 hardening is the operative law of this store (cures
+BP-5a — earlier text pointed only at D-014):** every content reference in a
+payload carries a **salted commitment `H(salt‖content)`** with the salt inside
+the per-(person×class×card) DEK envelope (so crypto-shred provably destroys it
+and a substituted blob is verifier-detectable); row hashes are computed over an
+**RFC 8785 (JCS) canonical byte string** that is itself stored, never over
+`payload::text`; checkpoints are **pushed to institution-held storage at
+issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
+re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
+discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
+shred and declared-gap supersession from tampering, **and asserts
+shred-at-or-after-the-EFFECTIVE-clock (cures W7-P3c, deepened by W8-P2b:
+`retention.shredded` carries `{clock, policy}`, and the effective clock =
+the nominal clock plus every visible
+`retention.clock_paused/clock_resumed/hold_placed/hold_lifted` event in the
+chain — the named literals, per W9-3: an assertion over events that existed
+only as a description was unfalsifiable — so an
+attributed early shred AND a shred fired during a W7-1 discovery-pause or
+an active hold both read as flagged anomalies, never as lawful; the W7-1
+pause seals `clock_paused{cause: discovery}`, its declined-review release
+seals `clock_resumed`, and retention-reconciliation's completion seals
+`clock_resumed{cause: restore}` — every pause boundary is a chain event the
+verifier can see)**. **The sequencer
+isolates poison (cures B-19a):** an unfoldable staging row (malformed payload)
+is quarantined to a dead-letter table and paged — never stalling the tenant's
+whole chain across all namespaces; the fold continues, the quarantined event
+is human-reconciled, never silently dropped. **Actor is never
+nullable** — every event answers "who"; `card_id` is nullable only for the
+enumerated system-scoped namespaces (§5.9).

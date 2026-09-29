@@ -1,0 +1,13 @@
+    (card_id IS NOT NULL AND split_part(literal, '.', 1) NOT IN ('degrade','restore','anchor'))
+    OR (
+        card_id IS NULL
+        AND payload ? 'scope'
+        AND (
+            split_part(literal, '.', 1) IN ('degrade','restore','anchor')
+            OR literal IN ('access.member_view','access.door_answered',
+                           'access.holder_registered',
+                           'appeal.opened','appeal.routed','appeal.answered',
+                           'page.sent','page.acknowledged',
+                           'page.stale_escalated')
+        )
+    )

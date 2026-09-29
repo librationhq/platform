@@ -1,0 +1,22 @@
+{
+  "started": "2026-09-29T13:26:05.841258+00:00",
+  "base": "86a30ffaa9ce860748c4ffe0fe7660e02004ec5e",
+  "picked": [
+    {
+      "branch": "claude/gh-canon-lag-4673",
+      "source": "43d6463866c9e9a20a35b9332f7f55f3b0f9d872",
+      "integrated": "215793c8afb4a2aa29a0bac03a7db397440c8ab4",
+      "subject": "docs: canon meets the schema's card-free arms and the event namespaces it already carries \u2014 \u00a75.7, \u00a75.9, the progress citation's two guards, one test message"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "215793c8afb4a2aa29a0bac03a7db397440c8ab4",
+  "tree": "bacccc38db248d0d1392c81c62507fa6073b5a62",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T13:26:09.864678+00:00"
+}

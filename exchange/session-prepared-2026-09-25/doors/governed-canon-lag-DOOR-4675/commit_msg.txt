@@ -1,0 +1,72 @@
+docs: canon meets the schema's card-free arms and the event namespaces it already carries — §5.7, §5.9, the progress citation's two guards, one test message
+
+Door 4665's advisories A3, A5 and A6 against maker 4662's unit, cured
+additively under exchange/THE_HANDOFF.md §3.15 (a canon sentence's second
+site moves with it). Made by maker 4673 (Claude Opus 5.5), off
+f58b62969011eef1908d822668b1064a4ded390d. No schema, product or test-logic
+change; no sentence deleted; no line carrying a founder mark touched.
+
+A6, site 1: §5.7's prose shorthand list.
+  old: "... delivery.* · redirect.* ... anchor.* · access.*" with no
+       page.* and no emergency_handoff.*
+  new: emergency_handoff.* seated beside redirect.*, page.* beside
+       access.*, each as a line of its own; one dated parenthesis after the
+       list's own omission-class parenthesis says both were absent
+       (page.* since 0120, 2026-08-28; emergency_handoff.* since 0127) and
+       that the authoritative table is unchanged.
+  rests on: 0120 (page.* literals), 0127 (emergency_handoff.* literals).
+
+A6, site 2: the card-free enumerations.
+  old: §5.7 "card_id is nullable only for the enumerated system-scoped
+       namespaces (§5.9)"; §5.9 names only degrade.*, restore.* and
+       anchor/checkpoint events as card_id = NULL.
+  new: one dated sentence after the §5.7 sentence pointing to §5.9; a
+       dated §5.9 paragraph after "System-scoped events" enumerating every
+       arm card_scope admits today, with its migration:
+       (1) degrade.*, restore.*, anchor.* whole namespaces, card-free
+           always (0002; 0003 required scope and barred a card);
+       (2) access.member_view, access.door_answered,
+           access.holder_registered, appeal.opened, appeal.routed,
+           appeal.answered (0003, F-3 and F-4);
+       (3) page.sent, page.acknowledged, page.stale_escalated (0120);
+       (4) emergency_handoff.artifact_ratified and
+           emergency_handoff.artifact_revoked in their own arm (0127),
+           card-free always by eh_artifact_event_shape, TENANT-scoped with
+           payload scope pinned to tenant.
+  rests on: 0002_sealed_store.sql card_scope; 0003_cards_and_tuple.sql
+       card_scope and its F-3/F-4 header; 0120_the_page_lane.sql card_scope;
+       0127_governed_emergency_handoff.sql card_scope (incumbent arms
+       byte-identical to 0120's, one new arm) and eh_artifact_shape;
+       packages/spine/paging.py sets scope "system" on a card-free page seal.
+
+A3: the redirect.handoff_progress citation's guards.
+  old: "the episode's own card, bound by 0127's eh_event_shape_guard"
+  new: "the episode's own card, set at staging by 0127's eh_stage_capture
+       from the episode row, checked there by eh_staging_guard against that
+       episode's card, and bound at the seal by eh_event_shape_guard to
+       that staging row's card and staged actor"
+  rests on: 0127 eh_stage_capture, eh_staging_guard's handoff_progress
+       branch, eh_event_shape_guard. Parser-safe: no close-paren, no middle
+       dot, no backticked namespace token; the canon table still parses to
+       92 = the store's 92, both differences empty.
+
+A5: test_access_matrix.py's 0127 movement entry (prose inside the one
+assertion message; the integer 84 and every other byte unchanged).
+  old: "one provisional version-1 row of timing constants that its own
+       trigger keeps immutable"
+  new: fourteen constants, twelve durations and two counts (max_starts,
+       batch_limit); eh_settings_immutable refuses UPDATE, DELETE and
+       TRUNCATE; a second row is refused by the version column's PRIMARY
+       KEY and its CHECK (version = 1), not by the trigger.
+  rests on: 0127 emergency_handoff_settings, eh_settings_shape,
+       eh_settings_immutable.
+
+Work manifest:
+42	1	ARCHITECTURE.md
+6	2	packages/spine/tests/test_access_matrix.py
+
+Landing-Basis: founder 2026-09-29 · PR122 canon lag under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+

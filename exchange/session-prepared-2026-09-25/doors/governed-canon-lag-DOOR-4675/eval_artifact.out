@@ -1,0 +1,3 @@
+with card, scope tenant: false
+no card, scope system: false
+other literal passes through: true

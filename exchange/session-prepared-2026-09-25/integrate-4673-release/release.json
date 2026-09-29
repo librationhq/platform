@@ -1,0 +1,8 @@
+{
+  "base": "86a30ffaa9ce860748c4ffe0fe7660e02004ec5e",
+  "branches": [
+    ["claude/gh-canon-lag-4673", "43d6463866c9e9a20a35b9332f7f55f3b0f9d872"]
+  ],
+  "doors": {"4673": "door 4675 SAFE (none blocking; four advisories)"},
+  "scope": "PR-122: cherry-pick maker 4673's doored commit (canon lag: §5.7 shorthand list, §5.7/§5.9 card-free enumerations, the progress citation's three guards, the settings test message) onto W2 at 86a30ffa; local only, no push; the map is expected unchanged (ARCHITECTURE.md is not a map input)."
+}

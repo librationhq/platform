@@ -1,0 +1,105 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 697adbcb..b088a5ce 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -942,12 +942,18 @@ whole chain across all namespaces; the fold continues, the quarantined event
+ is human-reconciled, never silently dropped. **Actor is never
+ nullable** — every event answers "who"; `card_id` is nullable only for the
+ enumerated system-scoped namespaces (§5.9).
++*(Added 2026-09-29: the schema's card_scope CHECK admits card-free rows
++beyond those namespaces — named members of `access.*`, `appeal.*` and
++`page.*`, and since 0127 the two TENANT-scoped `emergency_handoff.*`
++artifact literals; §5.9's dated paragraph enumerates every arm with its
++migration.)*
+ 
+ #### The closed taxonomy (one table)
+ 
+ **Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
+ · route.* · workorder.* · assign.* · impact.* · notice.* · **protect.\***
+ (`obligation_discharged` — the discharge law's seal, D-059) · delivery.* ·
++emergency_handoff.* ·
+ redirect.* · correction.* · claim.* *(admitted to this prose list per
+ D-059 — it sat in the authoritative table with no prose sibling, the
+ same omission class)* · appeal.* · **card.\*** (`card.merged` ·
+@@ -963,11 +969,18 @@ and "clock events" as a description was the same
+ closed-taxonomy contradiction cured
+ per W3-audit and again per W8A-2) · degrade.* · restore.* · restore_reach.* ·
+ quarantine.* · anchor.* ·
++page.* ·
+ access.*`. *(This prose list is shorthand — the authoritative table below is
+ what binds. `restore_reach.*` (0094/0095) and `quarantine.*` (0102) are
+ admitted to it by the D-059 act's own precedent, which admitted `claim.*`
+ for exactly this omission class: a namespace that sat in the authoritative
+ table with no prose sibling.)*
++*(Added 2026-09-29 under `exchange/THE_HANDOFF.md` §3.15, which moves a
++sentence's second site with it: `page.*` and `emergency_handoff.*` sat
++absent from this list in that same omission class — `page.*` since 0120
++(2026-08-28), `emergency_handoff.*` since 0127 — and are seated in it
++today, `emergency_handoff.*` beside `redirect.*` and `page.*` beside
++`access.*`; the authoritative table below is unchanged.)*
+ 
+ **THE CLOSED LITERAL TABLE (cures X-16 — a wildcard namespace list is
+ extensible, not closed; this table is AUTHORITATIVE, prose wildcards are
+@@ -992,7 +1005,10 @@ caught the omission)* · `redirect.` deflection_sealed ·
+ contact_attempted · handoff_confirmed · handoff_progress
+ *(minted in 0127 — the governed fictional emergency handoff's bounded
+ state and recovery, never a human acknowledgment; CARD-SCOPED, the
+-episode's own card, bound by 0127's eh_event_shape_guard; actor the
++episode's own card, set at staging by 0127's eh_stage_capture from the
++episode row, checked there by eh_staging_guard against that episode's
++card, and bound at the seal by eh_event_shape_guard to that staging
++row's card and staged actor; actor the
+ system_job emergency_handoff_worker, a named human only for the claim-
+ and confirmation-linked operations owner_claimed and human_confirmed;
+ the adopted governed-handoff contract 4650, its §3 literal table)* ·
+@@ -1545,6 +1561,31 @@ events carry `card_id = NULL` with a **required `scope`** field — the §5.7
+ schema reads: actor never nullable; `card_id` nullable **only** for the
+ system-scoped namespaces, enumerated in schema.
+ 
++**The card-free arms the schema admits today (added 2026-09-29 under
++`exchange/THE_HANDOFF.md` §3.15 — the sentence above names only the
++system-scoped namespaces, while `card_scope`, last restated whole by 0127
++with its incumbent arms byte-identical to 0120's, admits more).** Every
++card-free row must carry a payload `scope`; the CHECK requires the key and
++fixes no value. Its arms, each with the migration that seated it:
++(1) the whole `degrade.*`, `restore.*` and `anchor.*` namespaces, card-free
++always — 0002 admitted them without a card, and 0003 required `scope` and
++barred them from carrying one; (2) six named literals, `access.member_view`,
++`access.door_answered`, `access.holder_registered`, `appeal.opened`,
++`appeal.routed` and `appeal.answered` — 0003, whose F-3 narrowed 0002's
++whole card-free `access` namespace to three literals and whose F-4 seated
++the un-anchored appeal; (3) `page.sent`, `page.acknowledged` and
++`page.stale_escalated` — 0120, for a page with no card, as a
++fold-quarantine page has none, whose seal the page lane gives `scope`
++`system`; (4) an arm of its own for exactly
++`emergency_handoff.artifact_ratified` and
++`emergency_handoff.artifact_revoked` — 0127, card-free always, since
++0127's eh_artifact_event_shape CHECK refuses them a card. Those two are
++not system-scoped: they are TENANT-scoped, a tenant's own standing
++authority for the governed fictional handoff, and the same CHECK pins
++their payload `scope` to `tenant`. The literals of arms (2) and (3) may
++also carry a card under the card-scoped arm; every literal outside the
++four arms must carry its card.
++
+ ### 5.10 The horizon seams — v1 contracts that keep the future open (D-054/EXAM2)
+ 
+ *(Option-preserving TYPES and SEAMS, not built systems — "keep today's
+diff --git a/packages/spine/tests/test_access_matrix.py b/packages/spine/tests/test_access_matrix.py
+index 867a3274..bd446256 100644
+--- a/packages/spine/tests/test_access_matrix.py
++++ b/packages/spine/tests/test_access_matrix.py
+@@ -259,8 +259,12 @@ class AccessMatrixTest(unittest.TestCase):
+             "and RLS-FORCED: emergency_handoff_artifacts, _heads, "
+             "_revocations, emergency_handoffs, _attempts, _outbox and "
+             "_permits. ONE is GLOBAL: emergency_handoff_settings, no "
+-            "tenant_id and no RLS, one provisional version-1 row of timing "
+-            "constants that its own trigger keeps immutable — no tenant "
++            "tenant_id and no RLS, one provisional version-1 row of "
++            "fourteen constants, twelve durations and two counts "
++            "(max_starts, batch_limit). Its trigger eh_settings_immutable "
++            "refuses UPDATE, DELETE and TRUNCATE; a second row is refused "
++            "by the version column's PRIMARY KEY and its CHECK (version = "
++            "1), not by the trigger. No tenant "
+             "rows, no person data. ALL EIGHT GRANTED TO NO MATRIX ROLE: 0127 "
+             "writes no GRANT, the owner is the migration identity, and "
+             "spine_app's S/I/U reach on them rides 0116's DEFAULT PRIVILEGES "
