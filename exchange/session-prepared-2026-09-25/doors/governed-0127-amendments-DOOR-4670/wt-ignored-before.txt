@@ -1,0 +1,4 @@
+!! packages/__pycache__/
+!! packages/spine/__pycache__/
+!! packages/spine/statespec/__pycache__/
+!! packages/spine/tests/__pycache__/
