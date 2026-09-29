@@ -61,3 +61,32 @@ The held verifier/external-landing sequence; the rejected PR63 and PR76 witness 
 
 ### Resources at this checkpoint
 One agent in flight (maker 4680; container `spine-intake-test-pg-4680` is its own). No root-owned run in progress. Two exited containers predate the session (`spine-intake-test-pg-1019`, `-732`) and are not this session's. Sixteen worktrees of this session exist under `~/Work/.libration-platform-worktrees/` (`acceptance-fa196756`, `integrated-ce911f40`, and fourteen `gh-*`); the finished ones are removed at session end, their branches kept.
+
+## CHECKPOINT 2 — 2026-09-30 00:45 IST (appended; the first checkpoint above is not rewritten)
+
+### What changed since the first checkpoint
+- **The founder set the session's goal** (2026-09-30): the complete committed platform, inside his holds; functional completion kept distinct from adversarial readiness and from real-use authorization.
+- **The cure is committed on its branch and its maker is verifying it.** `claude/gh-cut-c-performer-cure-4680`: `d683da3f` (ten witnesses, nine red on the performer's tip at the assertion each names), `2360c011` (the cure), `276fde73` (the map). `paging.py` is byte-identical to W2's tip again — Cut C no longer changes it. Nothing is judged: both doors re-judge after the maker hands back. Their instructions are written: `…/scratchpad/briefs/governed-cut-c-performer-cure-RECHECK-4678.TEMPLATE.md` and `…-4679.TEMPLATE.md` (fill `<CURE-TIP>` and `<N>`; send to the same two doors by continuation).
+- **The ledger was read against the tree** (investigator 4681): of 64 RED rows, 7 are built locally, 10 partial, 47 not at all. Nothing is promoted.
+- **PR-126 sets the queue.** Three plans are in flight, report-only, each to be doored before any build: the SMS distress card (4683), send-crash recovery (4684), the ride-back ask (4685).
+- **G-J3-f closed as a measurement** by the root: both forged approvals are already refused by tests in the tree; no witness was owed.
+- **Fourteen finished worktrees were removed; every branch kept.** The integration tool gained a guarded skip list for derived-map commits (`…/scratchpad/runs/integrate-cures.py`, the earlier version kept beside it as `integrate-cures.v1.py`).
+- **Drafted, not yet dispatched:** the second witness unit's brief (`…/scratchpad/briefs/governed-cut-c-paths-WITNESS-MAKER-DRAFT.md`; fill the cured tip).
+
+### The critical path, from here
+1. Maker 4680 hands back → the hand saves it verbatim and reads it as a claim.
+2. Doors 4678 and 4679 re-judge the cure. **Integration only on both SAFE.**
+3. The hand integrates the performer's four commits and the cure's into W2 (re-cut `runs/integrate-4677-release.json` with the cure's tip as the branch tip; base 9887e5b5).
+4. Root-owned, W2 never moved under a run, and no more than one other database-running agent beside the oracle: the full oracle; the thirty-minute page acceptance (worker 85); `acceptance_C_W15c` (worker 86); `acceptance_C_W22` (worker 87).
+5. The second witness unit (five paths), separately doored.
+6. The second 0127 amendment unit: E-16, E-17, E-19 — and with E-19, the cure's R5 restriction is lifted in the same reviewed unit.
+7. Then the builds of PR-126, one migration-bearing unit at a time: the SMS distress card first.
+
+### For the founder — added since the first checkpoint
+- **FF-6 — the operator console has no screen for governed emergency handoffs.** Six console routes exist and are witnessed; `web/src/console/` has no surface for them; the three event words 0127 minted are `null` in `lexicon.ts` because no sentence is seated for them. Until he draws the words, the operator's read surface is the API and the card ledger renders progress raw. *Recommendation:* seat the words for a minimal list-and-detail screen; *alternative:* rule that the screen may ship rendering raw literals.
+- **FF-7 — seven RED rows are built locally, and fifteen disagreements stand between the ledger's prose, the map and the tree** (`investigations/roadmap-after-cut-c-INV-4681/REPORT.md`, Parts 1 and 5). Evidence for his own promotion process; the hand moved no row. G-J3-f's measurement is part of it.
+- **FF-8 — how an SMS distress card reaches a lawful terminal.** The minimal unit makes the card seen and paged; it cannot make it closable. That needs a decision about what an SMS deflection seal would claim a person was shown. The plan (4683) will bring the options with a first and second recommendation.
+- **FF-2, sharpened by a measurement:** the remote `main` has not moved (`ac26388c`, by `git ls-remote`). W2 is exactly 137 ahead and 0 behind: a landing needs no rebase. **Every one of those commits exists only on this machine.**
+
+### Resources at this checkpoint
+Four agents in flight: maker 4680 (its own container `spine-intake-test-pg-4680`) and investigators 4683, 4684, 4685 (no container). One watch on the cure branch (expires by itself). No root-owned run in progress. Worktrees of this session: `gh-cut-c-performer-4677` and `gh-cut-c-performer-cure-4680`, both in use.
