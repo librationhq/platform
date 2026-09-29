@@ -124,14 +124,34 @@ import psycopg  # noqa: E402
 from packages.spine.console.quarantine_read import (  # noqa: E402
     read_quarantine)
 from packages.spine.api.app import ReportIn  # noqa: E402
+from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
 from packages.spine.notify.lifecycle import _ACTS  # noqa: E402
 from packages.spine.store.fold import (  # noqa: E402
     HUMAN_ACT_LITERALS, fold_staging)
 from packages.spine.statespec.model import CLOSED_LITERALS  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.triage.handoff import (  # noqa: E402
+    ratify_artifact, revoke_artifact)
 
 T = "00000000-0000-4000-8000-0000000000f5"
+
+#: **THE HUMAN-ACT LITERALS THAT CARRY NO CARD — 0127's `card_scope` arm,
+#: copied, not chosen.** 0127 re-cuts `spine.events.card_scope` with one arm
+#: of its own: `card_id IS NULL AND payload ? 'scope' AND literal IN
+#: ('emergency_handoff.artifact_ratified','emergency_handoff.artifact_revoked')`
+#: — exactly these two — and its `eh_artifact_shape` refuses either one ON a
+#: card, at staging and at the seal. They are the tenant's standing authority
+#: and its reversal, not an act on any report. The generic `_stage(card, …)`
+#: therefore cannot drive them, and tooth one gives them their own arm (see
+#: `_card_free_legs`): an ARM that drives them, never an exclusion that skips
+#: them.
+# ponytail: copied from 0127's SQL, not read from the database; derive it
+# from `pg_get_constraintdef` of `card_scope` if a later migration adds a
+# third card-free human act.
+_CARD_FREE_HUMAN_ACTS = frozenset({
+    "emergency_handoff.artifact_ratified",
+    "emergency_handoff.artifact_revoked"})
 
 #: THE PRODUCTION ROOT this file sweeps. `parents[1]` is `packages/spine`.
 SPINE = pathlib.Path(__file__).resolve().parents[1]
@@ -285,6 +305,7 @@ HUMAN_ACTOR_SITES = {
     # and `close_work_order`'s `actor_ref` — the console close's human.
     "workorder/store.py": (2, ("workorder.linked", "workorder.closed")),
     # ── NOT staging writers: the ENFORCER and a READ ──
+    # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
     # question rather than answering it. The scan found it on its first
     # run, which is the tooth working: the cure's own line had to be
@@ -301,6 +322,27 @@ HUMAN_ACTOR_SITES = {
     # is the module's only mention. The second tooth fired on the removal
     # (found 1, pinned 2), and this is its answer.
     "notify/confession.py": (1, ()),
+    # PR-120 (0127, the governed emergency handoff): THE PIN'S SECOND TOOTH
+    # FIRED on `triage/handoff.py`, and this is its answer. TWO mentions and
+    # NEITHER is a producer: both sit in `_proof_status`, comparing the
+    # artifact's `ratification_proof` `_actor` with `{"type": "human", …}`
+    # and the sealed row's actor with `("human", ratified_by)` — a READER of
+    # the sealed proof. The PRODUCER is 0127's own SQL: `eh_artifact_record`
+    # and `eh_revocation_record` stage both facts card-free, the ratifying
+    # human's `_actor` carried in `ratification_proof` and the revoking
+    # human's in the revocation's payload — a writer this sweep of `*.py`
+    # cannot see (the docstring's class D: a human-act literal no scan of a
+    # module can find), so the two literals are listed HERE BY HAND, unlike
+    # the reads above that list none: nothing else names them to the
+    # classification check. Their human is held at the fold by `fold.py`'s
+    # `HUMAN_ACT_LITERALS` (tooth one drives both, card-free), and the
+    # ratification's once more by `eh_artifact_proof`, which refuses as
+    # authority a proof whose actor is not the ratifying human.
+    # ponytail: SQL producers are hand-listed; a later migration staging a
+    # human act from SQL is invisible here until a sweep of `db/migrations`
+    # for `INSERT INTO spine.event_staging` literals joins this one.
+    "triage/handoff.py": (2, ("emergency_handoff.artifact_ratified",
+                              "emergency_handoff.artifact_revoked")),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
@@ -401,6 +443,24 @@ _HUMAN_ACT_PAYLOADS = {
     "card.reopened": {
         "prior_terminal": "resolved",
         "reason": "the notice sent residents toward the closed stair"},
+    # PR-120 (0127): the two card-free artifact facts. **Not staged payloads
+    # — REQUEST BODIES**, because nobody can type theirs: 0127 derives it
+    # (ids, sha256, clock) from the artifact and revocation rows, and its
+    # staging guard refuses any other. These are what the production path
+    # takes (`ratify_artifact`'s `artifact_body`, `revoke_artifact`'s
+    # `reason_body`); tooth one's card-free arm drives them through it, and
+    # the payload each leg stages is the one 0127 staged.
+    "emergency_handoff.artifact_ratified": {
+        "request_id": "00000000-0000-4000-8000-0000000000e1",
+        "replaces_artifact_id": None,
+        "reason": "Fictional campus approves its simulated safety ladder.",
+        "owner_handle": "dean-rivera",
+        "contacts": [{"contact_ref": "fictional-safety-desk",
+                      "endpoint": "555-0142"}],
+        "template_id": "fictional_referral_v1", "mode": "fake_auto"},
+    "emergency_handoff.artifact_revoked": {
+        "request_id": "00000000-0000-4000-8000-0000000000e2",
+        "reason": "Fictional exercise over; the ladder is withdrawn."},
 }
 
 
@@ -415,6 +475,29 @@ class HumanActActor(unittest.TestCase):
                 "synthetic) VALUES (%s,'human-act','Human Act College',true) "
                 "ON CONFLICT DO NOTHING", (T,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+            # PR-120: 0127's standing-authority producer reads three things ON
+            # THIS campus — `synthetic` (above; `handoff._start` refuses all
+            # but the fictional enclosure), an active seat to ratify as, and
+            # a graph release to pin. The last two are COPIED from the 0001
+            # seed campus, the rows `test_governed_handoff`'s isolated fixture
+            # copies, so no seat and no release is invented here.
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) SELECT %s, release_id, "
+                "ontology_release, compiled_from FROM spine.graph_releases "
+                "WHERE tenant_id = %s", (T, db_util.TENANT))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) SELECT %s, handle, "
+                "display_name, password_hash FROM spine.operators WHERE "
+                "tenant_id = %s AND handle = 'dean-rivera' RETURNING "
+                "operator_id, handle, display_name", (T, db_util.TENANT))
+            seat = cur.fetchone()
+        # The witnessed seat the console would hand the producer (`_start`
+        # and `_request` read its tenant, id and handle).
+        cls.operator = WitnessedOperator(
+            operator_id=str(seat[0]), handle=seat[1], display_name=seat[2],
+            tenant_id=T, campus="human-act")
 
     @classmethod
     def tearDownClass(cls):
@@ -424,8 +507,14 @@ class HumanActActor(unittest.TestCase):
     def setUp(self):
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
-            cur.execute("DELETE FROM spine.event_staging WHERE tenant_id=%s",
-                        (T,))
+            # PR-120: 0127's staging guard REFUSES deleting its two artifact
+            # facts (`eh_proof_immutable` — they are the standing
+            # authority's proof). Driven: with the unnarrowed DELETE, every
+            # test after tooth one's card-free arm ERRORED here. They are
+            # left, FOLDED — and a folded row is inert to every later fold.
+            cur.execute("DELETE FROM spine.event_staging WHERE tenant_id=%s "
+                        "AND literal <> ALL(%s)",
+                        (T, sorted(_CARD_FREE_HUMAN_ACTS)))
             cur.execute("DELETE FROM spine.staging_quarantine WHERE "
                         "tenant_id=%s", (T,))
 
@@ -450,6 +539,85 @@ class HumanActActor(unittest.TestCase):
         return self._q("SELECT literal, actor_type, actor_ref FROM "
                        "spine.events WHERE tenant_id=%s AND card_id=%s "
                        "ORDER BY seq", T, card)
+
+    def _card_free_legs(self, literal):
+        """**TOOTH ONE'S CARD-FREE ARM** — 0127's two artifact facts, both
+        legs, through the production path (`_CARD_FREE_HUMAN_ACTS` says why
+        the generic `_stage(card, …)` cannot carry them).
+
+        **THE LEGS RUN IN THE OTHER ORDER HERE, AND THAT IS THE PRODUCER'S.**
+        The generic loop stages the no-human leg first; here 0127's own
+        trigger stages the fact WITH its human the moment the artifact (or
+        its revocation) is written, so the human leg is first and the
+        no-human leg strips `_actor` from the very payload 0127 staged —
+        which the staging guard admits (its shape check reads the payload
+        without `_actor`), leaving the refusal to the fold.
+
+        **THE COUNTS ARE EXACT BY CONSTRUCTION, AND ASSERTED.** `setUp`
+        leaves nothing unfolded for T and every leg before this one folds
+        what it stages, so the producer's row must be the ONLY row pending;
+        that is asserted before the fold, not assumed.
+
+        The revocation needs a ratified artifact: the ratified literal sorts
+        first and makes it. If that leg did not run, this one says so."""
+        body = _HUMAN_ACT_PAYLOADS[literal]
+        if literal == "emergency_handoff.artifact_ratified":
+            _status, made = ratify_artifact(
+                self.conn, tenant_id=T, operator=self.operator, body=body)
+            handle = made["ratified_by"]
+        else:
+            # ponytail: two producers, two branches; a third card-free
+            # literal gets its own branch here, not this one.
+            head = self._q("SELECT artifact_id FROM "
+                           "spine.emergency_handoff_heads WHERE tenant_id=%s",
+                           T)
+            if not head:
+                self.fail(
+                    f"{literal}: no ratified artifact on this campus to "
+                    "revoke — the artifact_ratified leg makes it, and it "
+                    "did not run (is that literal still in "
+                    "HUMAN_ACT_LITERALS?)")
+            handle = revoke_artifact(
+                self.conn, tenant_id=T, operator=self.operator,
+                artifact_id=str(head[0][0]), body=body)["revoked_by"]
+        pending = self._q("SELECT card_id, literal, payload FROM "
+                          "spine.event_staging WHERE tenant_id=%s "
+                          "AND folded=false", T)
+        self.assertEqual(
+            [(c, lit, p.get("_actor")) for c, lit, p in pending],
+            [(None, literal, {"type": "human", "ref": handle})],
+            f"0127 did not stage {literal} as ONE card-free row carrying "
+            f"its human — or something else is pending for this campus, "
+            f"and the fold's counts below would not be this fact's alone")
+        staged = pending[0][2]
+
+        def card_free_seals():
+            return self._q("SELECT literal, actor_type, actor_ref FROM "
+                           "spine.events WHERE tenant_id=%s AND card_id "
+                           "IS NULL AND literal=%s ORDER BY seq", T, literal)
+
+        with self.subTest(literal=literal, human=True):
+            self.assertEqual(
+                fold_staging(self.conn, tenant_id=T),
+                {"sealed": 1, "quarantined": 0},
+                f"{literal} was refused WITH its human — the cure has "
+                f"become a wall in front of the act it exists to record")
+            self.assertEqual(card_free_seals(), [(literal, "human", handle)])
+        with self.subTest(literal=literal, human=False):
+            self._stage(None, literal,
+                        {k: v for k, v in staged.items() if k != "_actor"})
+            self.assertEqual(
+                fold_staging(self.conn, tenant_id=T),
+                {"sealed": 0, "quarantined": 1},
+                f"{literal} folded with no human behind it")
+            self.assertEqual(
+                self._q("SELECT reason FROM spine.staging_quarantine "
+                        "WHERE tenant_id=%s ORDER BY created_at DESC "
+                        "LIMIT 1", T)[0][0],
+                f"human-act literal without its human: {literal}")
+            self.assertEqual(
+                card_free_seals(), [(literal, "human", handle)],
+                f"a second {literal} reached the chain beside the human's")
 
     # ── 1 · THE F5 DRIVE, INVERTED ───────────────────────────────────────
     def test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT(
@@ -527,8 +695,17 @@ class HumanActActor(unittest.TestCase):
         `HUMAN_ACT_LITERALS`, so DROPPING a member does not redden a leg —
         the leg stops existing. Driven: removing `quarantine.readmitted`
         left this test green. A pin that grades itself needs the other
-        tooth, and that is what the source sweep below is for."""
+        tooth, and that is what the source sweep below is for.
+
+        **"On its own card" is not true of two members (PR-120).** 0127's
+        two artifact facts carry NO card by their own shape, so they take
+        `_card_free_legs` — the same two legs, driven card-free through the
+        production path, human leg first because the producer stages it.
+        Every other member runs the loop below unchanged."""
         for literal in sorted(HUMAN_ACT_LITERALS):
+            if literal in _CARD_FREE_HUMAN_ACTS:
+                self._card_free_legs(literal)
+                continue
             payload = _HUMAN_ACT_PAYLOADS[literal]
             with self.subTest(literal=literal, human=False):
                 card = self._card()
