@@ -1,0 +1,54 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..f06ca3d1 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -974,6 +974,25 @@ def _unless_idle(conn):
+         conn.close()
+ 
+ 
++
++def _door4679_fault(cur, site):  # DOOR 4679 σ PROBE — scratch worktree only, never product
++    import os
++    mode = os.environ.get("DOOR4679_FAULT", "")
++    if not mode.startswith(site + ":"):
++        return
++    kind = mode.split(":", 1)[1]
++    if kind == "unique":
++        cur.execute("CREATE TEMP TABLE IF NOT EXISTS door4679_u(v int UNIQUE DEFERRABLE INITIALLY DEFERRED) ON COMMIT DROP")
++        cur.execute("INSERT INTO door4679_u VALUES (1),(1)")
++        return
++    body = "PERFORM pg_sleep(3)" if kind == "timeout" else "PERFORM pg_advisory_xact_lock(4679467)"
++    cur.execute("CREATE OR REPLACE FUNCTION pg_temp.door4679_f() RETURNS trigger LANGUAGE plpgsql AS $d$BEGIN "
++                + body + "; RETURN NULL; END$d$")
++    cur.execute("CREATE TEMP TABLE IF NOT EXISTS door4679_s(v int) ON COMMIT DROP")
++    cur.execute("CREATE CONSTRAINT TRIGGER door4679_t AFTER INSERT ON door4679_s DEFERRABLE INITIALLY DEFERRED "
++                "FOR EACH ROW EXECUTE FUNCTION pg_temp.door4679_f()")
++    cur.execute("INSERT INTO door4679_s VALUES (1)")
++
+ def _uncertain(conn, tenant_id, attempt_id, cause):
+     """TC U1 in a new top-level transaction: the possible entry owes reconciliation (reconcile, P)."""
+     with conn.transaction(), conn.cursor() as cur:
+@@ -1206,6 +1225,7 @@ def _intent(conn, t, ep, fake, claimant, out):
+             permit = cur.execute("INSERT INTO spine.emergency_handoff_permits(tenant_id,attempt_id)"
+                                  " VALUES(%s,%s) RETURNING permit_id", (t, attempt)).fetchone()[0]
+             intent = (str(attempt), generation, str(permit), str(artifact))
++            _door4679_fault(cur, "intent")
+             body_done = True  # PR-90's body-end marker: only the COMMIT is left
+     except psycopg.Error as exc:
+         if not body_done or (exc.sqlstate and not conn.closed):
+@@ -1284,6 +1304,7 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
+                     cur.execute("UPDATE spine.emergency_handoff_attempts SET actual_result_kind=%s,"
+                                 "result_provenance='accept_result' WHERE tenant_id=%s AND attempt_id=%s",
+                                 (outcome, t, attempt))
++            _door4679_fault(cur, "enter")
+             body_done = True
+     except _CallbackError as exc:
+         # TC U1: the callback raised, so its outcome transaction rolled back;
+@@ -1345,6 +1366,7 @@ def _page_owed(conn, t, ep, contact, ack_minutes, pages):
+             pages["sent"] += _page(conn, tenant_id=t, subject_kind="emergency_handoff", subject_id=ep,
+                                    card_id=card, contact_ref=contact[0], channel=contact[1],
+                                    ack_minutes=ack_minutes, extra={})
++            _door4679_fault(cur, "page")
+         elif status == "not_due":
+             cur.execute("UPDATE spine.emergency_handoffs SET page_status='unconfigured_contact'"
+                         " WHERE tenant_id=%s AND episode_id=%s AND page_id IS NULL AND page_status='not_due'",

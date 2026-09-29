@@ -1,0 +1,24 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_S1_commit_refusals_at_B (__main__.SigmaFaultAtCommit.test_S1_commit_refusals_at_B) ... DOOR4679 S1.intent.unique {"attempts": [], "conn_closed": false, "conn_status": "IDLE", "err": null, "next_beat": {"err": null, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "o": {"accepted": 0, "claimed": 0, "contention": 0, "entered": 0, "failures": [{"episode_id": "012a0db5-97a7-48c7-b7ad-d8d404e00ca4", "error": "UniqueViolation"}], "pages": {"sent": 0, "stale": 0, "unconfigured": 0}}, "other_organ_errors": [], "python_calls": {"accept": 0, "lookup": 0}, "store_calls": {}, "unless_idle_called": []}
+DOOR4679 S1.intent.timeout {"attempts": [["observed", null, "observed"]], "conn_closed": false, "conn_status": "IDLE", "err": null, "next_beat": {"err": null, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "o": {"accepted": 1, "claimed": 1, "contention": 0, "entered": 1, "failures": [], "pages": {"sent": 0, "stale": 0, "unconfigured": 0}}, "other_organ_errors": [], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}, "unless_idle_called": []}
+DOOR4679 S1.intent.lock {"attempts": [], "conn_closed": false, "conn_status": "IDLE", "err": null, "next_beat": {"err": null, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "o": {"accepted": 0, "claimed": 0, "contention": 1, "entered": 0, "failures": [], "pages": {"sent": 0, "stale": 0, "unconfigured": 0}}, "other_organ_errors": [], "python_calls": {"accept": 0, "lookup": 0}, "store_calls": {}, "unless_idle_called": []}
+ok
+test_S2_commit_refusals_at_the_fence (__main__.SigmaFaultAtCommit.test_S2_commit_refusals_at_the_fence) ... DOOR4679 S2.enter.unique {"attempts": [["prepared", null, "claimed"]], "conn_closed": false, "conn_status": "IDLE", "err": null, "o": {"accepted": 0, "claimed": 1, "contention": 0, "entered": 1, "failures": [{"episode_id": "150378b5-8f56-47b3-b4b3-07c78359d293", "error": "UniqueViolation"}], "pages": {"sent": 0, "stale": 0, "unconfigured": 0}}, "other_organ_errors": [], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}, "unless_idle_called": []}
+DOOR4679 S2.enter.timeout {"attempts": [["observed", null, "observed"]], "conn_closed": false, "conn_status": "IDLE", "err": null, "o": {"accepted": 1, "claimed": 1, "contention": 0, "entered": 1, "failures": [], "pages": {"sent": 0, "stale": 0, "unconfigured": 0}}, "other_organ_errors": [], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}, "unless_idle_called": []}
+DOOR4679 S2.enter.lock {"attempts": [["prepared", null, "claimed"]], "conn_closed": false, "conn_status": "IDLE", "err": null, "o": {"accepted": 0, "claimed": 1, "contention": 1, "entered": 1, "failures": [], "pages": {"sent": 0, "stale": 0, "unconfigured": 0}}, "other_organ_errors": [], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}, "unless_idle_called": []}
+DOOR4679 S2.enter.unique.after_lease {"attempts": [["observed", "accepted", "lookup_result"]], "err": null, "python_calls": {"accept": 1, "lookup": 2}, "store_calls": {"accepted": 1}}
+DOOR4679 S2.enter.timeout.after_lease {"attempts": [["observed", "accepted", "accept_result"]], "err": null, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}
+DOOR4679 S2.enter.lock.after_lease {"attempts": [["observed", "accepted", "lookup_result"]], "err": null, "python_calls": {"accept": 1, "lookup": 2}, "store_calls": {"accepted": 1}}
+ok
+test_S3_a_page_whose_commit_is_refused_is_still_counted_sent (__main__.SigmaFaultAtCommit.test_S3_a_page_whose_commit_is_refused_is_still_counted_sent) ... DOOR4679 S3.page_commit_refused {"census": {"attempts": 0, "episodes": 1, "page_sent": 0, "pages": 0, "progress": 1, "unconfigured": 0}, "err": null, "failures": [{"episode_id": "7944adea-fcbd-445f-a928-bc8a30b68c7e", "error": "UniqueViolation"}], "pages_reported": {"sent": 1, "stale": 0, "unconfigured": 0}}
+ok
+DOOR4679 SHAPES []
+
+----------------------------------------------------------------------
+Ran 3 tests in 35.865s
+
+OK
+rc=0

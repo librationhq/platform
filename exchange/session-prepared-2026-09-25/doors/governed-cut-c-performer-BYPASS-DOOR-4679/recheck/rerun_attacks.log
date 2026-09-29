@@ -1,0 +1,140 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_B01_one_accept_when_the_outcome_write_is_refused (__main__.Door4679.test_B01_one_accept_when_the_outcome_write_is_refused) ... DOOR4679 B1.first {"attempts": [["prepared", "claimed", 1, null]], "err": null, "organ": {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 1, "contention": 1, "deadline_missed": 0, "discovered": 1, "entered": 1, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}, "python_calls": {"accept": 1, "lookup": 1}, "receipts": 1, "store_calls": {"accepted": 1}}
+DOOR4679 B1.before_lease [{"lease_live_at_end": true, "lease_live_at_start": true, "organ_counts": {"accepted": 0, "claimed": 0, "contention": 0, "entered": 0, "failures": [], "recovered": 0}, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, {"lease_live_at_end": true, "lease_live_at_start": true, "organ_counts": {"accepted": 0, "claimed": 0, "contention": 0, "entered": 0, "failures": [], "recovered": 0}, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, {"lease_live_at_end": true, "lease_live_at_start": true, "organ_counts": {"accepted": 0, "claimed": 0, "contention": 0, "entered": 0, "failures": [], "recovered": 0}, "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}]
+DOOR4679 B1.after_lease {"attempts": [["observed", "accepted", "lookup_result", "observed", 1]], "beats": [{"organ_counts": {"accepted": 0, "claimed": 0, "entered": 0, "failures": [], "recovered": 1}, "python_calls": {"accept": 1, "lookup": 2}, "store_calls": {"accepted": 1}}, {"organ_counts": {"accepted": 0, "claimed": 0, "entered": 0, "failures": [], "recovered": 0}, "python_calls": {"accept": 1, "lookup": 2}, "store_calls": {"accepted": 1}}], "governed_contact_facts": 1, "receipts": 1, "store_calls": {"accepted": 1}}
+ok
+test_B02_a_preseeded_claim_is_never_entered_as_C (__main__.Door4679.test_B02_a_preseeded_claim_is_never_entered_as_C) ... DOOR4679 B2.fake_store.before_lease {"beats": [{"lease_live_at_start": true, "organ": {"claimed": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "recovered": 0}, "outbox": [["claimed", 1]], "python_calls": {"accept": 0, "lookup": 0}}, {"lease_live_at_start": true, "organ": {"claimed": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "recovered": 0}, "outbox": [["claimed", 1]], "python_calls": {"accept": 0, "lookup": 0}}, {"lease_live_at_start": true, "organ": {"claimed": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "recovered": 0}, "outbox": [["claimed", 1]], "python_calls": {"accept": 0, "lookup": 0}}], "claimant": "fictional-store-claimant", "permit_generation": 1}
+DOOR4679 B2.random_store.before_lease {"beats": [{"lease_live_at_start": true, "organ": {"claimed": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "recovered": 0}, "outbox": [["claimed", 1]], "python_calls": {"accept": 0, "lookup": 0}}, {"lease_live_at_start": true, "organ": {"claimed": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "recovered": 0}, "outbox": [["claimed", 1]], "python_calls": {"accept": 0, "lookup": 0}}, {"lease_live_at_start": true, "organ": {"claimed": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "recovered": 0}, "outbox": [["claimed", 1]], "python_calls": {"accept": 0, "lookup": 0}}], "claimant": "fictional-store-claimant", "permit_generation": 1}
+DOOR4679 B2.fake_store.after_lease {"attempts": [["observed", "observed", 2, null, ["not_seen"], [1, 2]]], "episode": ["awaiting_human", null, false], "operations": ["lease_claimed", "permit_reserved", "recovery_completed", "lease_reclaimed", "permit_reserved", "outcome_observed"], "organ_failures": [], "python_calls": {"accept": 1, "lookup": 2}, "receipt_entry_generation": [2], "store_calls": {"accepted": 1}}
+DOOR4679 B2.random_store.after_lease {"attempts": [["prepared", "reconcile", 1, "unresolved_claim_recovered", [], [1]]], "episode": ["queued", null, true], "operations": ["discovered", "attempt_prepared", "lease_claimed", "permit_reserved", "outcome_observed"], "organ_failures": [], "python_calls": {"accept": 0, "lookup": 0}, "receipt_entry_generation": [], "store_calls": {}}
+ok
+test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) ... DOOR4679 B3.campus_freeze_after_discovery {"after_lift": {"episode": ["awaiting_human", null], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "attempts": [], "episode": ["queued", null], "errors": [null, null], "failures": [[], []], "held": [{"cap": 0, "drift": 1}, {"cap": 0, "drift": 1}], "manual": [{}, {}], "python_calls": {"accept": 0, "lookup": 0}}
+
+  test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='campus_freeze_after_discovery') ... FAIL
+DOOR4679 B3.global_freeze_after_discovery {"after_lift": {"episode": ["awaiting_human", null], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "attempts": [], "episode": ["queued", null], "errors": [null, null], "failures": [[], []], "held": [{"cap": 0, "drift": 1}, {"cap": 0, "drift": 1}], "manual": [{}, {}], "python_calls": {"accept": 0, "lookup": 0}}
+  test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='global_freeze_after_discovery') ... FAIL
+DOOR4679 B3.cap_value_zero_after_discovery {"after_lift": {"episode": ["awaiting_human", null], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "attempts": [], "episode": ["queued", null], "errors": [null, null], "failures": [[], []], "held": [{"cap": 0, "drift": 1}, {"cap": 0, "drift": 1}], "manual": [{}, {}], "python_calls": {"accept": 0, "lookup": 0}}
+  test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='cap_value_zero_after_discovery') ... FAIL
+DOOR4679 B3.cap_value_plus_one_after_discovery {"after_lift": {"episode": ["awaiting_human", null], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "attempts": [["observed", "observed"]], "episode": ["awaiting_human", null], "errors": [null, null], "failures": [[], []], "held": [{"cap": 0, "drift": 0}, {"cap": 0, "drift": 0}], "manual": [{}, {}], "python_calls": {"accept": 1, "lookup": 1}}
+DOOR4679 B3.campus_freeze_before_discovery_same_beat {"after_lift": {"episode": ["awaiting_human", null], "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}, "attempts": [], "episode": ["queued", null], "errors": [null, null], "failures": [[], []], "held": [{"cap": 0, "drift": 1}, {"cap": 0, "drift": 1}], "manual": [{}, {}], "python_calls": {"accept": 0, "lookup": 0}}
+  test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='campus_freeze_before_discovery_same_beat') ... FAIL
+DOOR4679 B3.cap_eleven {"accepted": 10, "census": [["awaiting_human", null, 10], ["queued", null, 1]], "failures": [], "held": {"cap": 1, "drift": 0}, "python_calls": {"accept": 10, "lookup": 10}}
+test_B04_a_non_fictional_tenant (__main__.Door4679.test_B04_a_non_fictional_tenant) ... DOOR4679 B4.a_idle_nonsynthetic {"census_after": {"attempts": 0, "episodes": 0, "pages": 0, "staging_page_sent": 0, "staging_progress": 0}, "census_before": {"attempts": 0, "episodes": 0, "pages": 0, "staging_page_sent": 0, "staging_progress": 0}, "err": "HandoffRefused: This handoff unit serves the fictional enclosure only.", "organ": null, "python_calls": {"accept": 0, "lookup": 0}}
+DOOR4679 B4.b_nonsynthetic_with_card {"census_after": {"attempts": 0, "episodes": 0, "pages": 0, "staging_page_sent": 0, "staging_progress": 0}, "census_before": {"attempts": 0, "episodes": 0, "pages": 0, "staging_page_sent": 0, "staging_progress": 0}, "err": "HandoffRefused: This handoff unit serves the fictional enclosure only.", "made": "contact_attempted card made through the real intake", "organ": null, "python_calls": {"accept": 0, "lookup": 0}}
+DOOR4679 B4.c_flagged_false_after_discovery {"census_after": {"attempts": 0, "episodes": 1, "pages": 0, "staging_page_sent": 0, "staging_progress": 1}, "census_before": {"attempts": 0, "episodes": 1, "pages": 0, "staging_page_sent": 0, "staging_progress": 1}, "episode_at_flip": ["manual_required", "artifact_missing", "unconfigured_contact"], "err": "HandoffRefused: This handoff unit serves the fictional enclosure only.", "first_due_passed_at_beat": false, "organ": null, "page_sent_rows": [], "synthetic_now": false}
+DOOR4679 B4.d_after_first_due {"census_after": {"attempts": 0, "episodes": 1, "pages": 0, "staging_page_sent": 0, "staging_progress": 1}, "err": "HandoffRefused: This handoff unit serves the fictional enclosure only.", "organ": null}
+ok
+test_B05_only_the_concrete_fake_is_the_seam (__main__.Door4679.test_B05_only_the_concrete_fake_is_the_seam) ... DOOR4679 B5.subclass {"attempts": [], "calls_on_seam": {"accept": 0, "lookup": 0}, "dispatch_err": null, "dispatch_organ": {"armed": 0, "dispatched": [], "refused": [], "released": []}, "episode": ["manual_required", "adapter_missing"], "handoff_err": null, "handoff_organ_manual": {"adapter_missing": 1}, "store": [[], {}]}
+DOOR4679 B5.look-alike {"attempts": [], "calls_on_seam": [], "dispatch_err": null, "dispatch_organ": {"armed": 0, "dispatched": [], "refused": [], "released": []}, "episode": ["manual_required", "adapter_missing"], "handoff_err": null, "handoff_organ_manual": {"adapter_missing": 1}, "store": [[], {}]}
+ok
+test_B06_a_foreign_or_missing_store (__main__.Door4679.test_B06_a_foreign_or_missing_store) ... DOOR4679 B6.i_busy {"P": true, "attempts": [["reconcile", "unavailable", "accept_result"]]}
+DOOR4679 B6.i_foreign_store_after_reconcile [{"P": true, "foreign_python_calls": {"accept": 0, "lookup": 0}, "foreign_store": [[], {}], "observations": [], "outbox": "reconcile"}, {"P": true, "foreign_python_calls": {"accept": 0, "lookup": 0}, "foreign_store": [[], {}], "observations": [], "outbox": "reconcile"}, {"P": true, "foreign_python_calls": {"accept": 0, "lookup": 0}, "foreign_store": [[], {}], "observations": [], "outbox": "reconcile"}]
+DOOR4679 B6.ii_store_renamed_away [{"P": true, "dir_listing": ["fictional-door-moved.sqlite3"], "observations": ["unavailable"], "real_python_calls": {"accept": 0, "lookup": 1}, "store_file_exists": false}, {"P": true, "dir_listing": ["fictional-door-moved.sqlite3"], "observations": ["unavailable"], "real_python_calls": {"accept": 0, "lookup": 2}, "store_file_exists": false}]
+DOOR4679 B6.ii_store_restored {"P": false, "beats": 1, "real_python_calls": {"accept": 1, "lookup": 5}, "store_calls": {"accepted": 1}}
+DOOR4679 B6.iii_claimed_then_foreign {"P": true, "child_rc": 32, "foreign_python_calls": {"accept": 0, "lookup": 0}, "foreign_store": [[], {}], "observations": [], "outbox": "reconcile", "real_store": [[], {}], "uncertainty_cause": "unresolved_claim_recovered"}
+DOOR4679 B6.iv_same_uuid_second_store {"attempts": [["observed", "accepted", "accept_result", 2]], "child_rc": 23, "governed_contact_facts": 1, "impostor_python_calls": {"accept": 1, "lookup": 2}, "impostor_store_calls": {"accepted": 1}, "original_store_calls": {"accepted": 1}}
+ok
+test_B07_the_page_behind_a_window (__main__.Door4679.test_B07_the_page_behind_a_window) ... DOOR4679 B7.a_window_excludes_now {"emergency_pages": 1, "episode": ["manual_required", "artifact_missing", "recorded_seam"], "handoff_pages": {"sent": 1, "stale": 0, "unconfigured": 0}, "page_organ": {"high_need_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "reason": "window_open", "stale_pages": 0}}
+DOOR4679 B7.b_no_oncall {"episode": ["manual_required", "artifact_missing", "unconfigured_contact", null], "handoff_pages": {"sent": 0, "stale": 0, "unconfigured": 1}, "page_sent_staged": 0, "pages": []}
+ok
+test_B08_after_a_human_confirmation (__main__.Door4679.test_B08_after_a_human_confirmation) ... DOOR4679 B8.after_confirmation {"attempt_indices": [0], "episode": ["human_confirmed", 0], "handoff_confirmed_staged_after_beats": [1, [{"ref": "dean-rivera", "type": "human"}]], "handoff_confirmed_staged_after_confirm": [1, [{"ref": "dean-rivera", "type": "human"}]], "organ_counts": [{"advanced": 0, "claimed": 0, "entered": 0}, {"advanced": 0, "claimed": 0, "entered": 0}], "overlay_after_beats": "handoff_confirmed", "overlay_after_confirm": "handoff_confirmed", "python_calls": {"accept": 1, "lookup": 1}, "store_calls": {"accepted": 1}}
+ok
+test_B09_injection_shaped_data (__main__.Door4679.test_B09_injection_shaped_data) ... DOOR4679 B9.ratify {"status": 201}
+DOOR4679 B9.after {"cards_table_rows": 30, "episode": ["manual_required", "artifact_revoked", "recorded_seam"], "errors": [null, null], "failures": [[], []], "page_contact_ref_exact": [true], "receipt_contact_ref_exact": [true], "store_calls": {"accepted": 1}}
+ok
+test_B10_the_log_and_the_return (__main__.Door4679.test_B10_the_log_and_the_return) ... DOOR4679 B10.child {"attempt_id_in_stderr": true, "beats_world": [true, false], "handoff_lines": ["WARNING:packages.spine.triage.handoff:emergency_handoff: intent ACK uncertain; attempt ecba5c38-8fdf-4d8a-8ec5-1215e8dac0d5 generation 1 \u2014 no call made"], "rc": 0}
+ok
+test_B11_every_statement_as_spine_app (__main__.Door4679.test_B11_every_statement_as_spine_app) ... DOOR4679 B11 {"a": {"episode": ["manual_required", "artifact_revoked", "recorded_seam"], "o1": {"accepted": 1, "advanced": 0, "bound": 0, "claimed": 1, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 1, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}, "o1_err": null, "o2": {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {"artifact_revoked": 1}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 1, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}, "o2_err": null, "role": ["spine_app", false], "store": {"accepted": 1}}, "b": {"attempts": [["observed", "accepted", 2]], "child_first_beat_errors": null, "child_rc": 32, "err": null, "organ": {"accepted": 1, "advanced": 0, "bound": 0, "claimed": 1, "contention": 0, "deadline_missed": 0, "discovered": 0, "entered": 1, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 0}, "recovered": 1, "refused": 0, "restored": 0, "unknown": 0}, "store": {"accepted": 1}}, "c": {"episode": ["manual_required", "artifact_missing", "unconfigured_contact", true], "oc1": {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 1}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}, "oc1_err": null, "oc2": {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 1, "discovered": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}, "oc2_err": null}, "d": {"errs": [null, null], "failures": [[], []], "od1": {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 1, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 1, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 1}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 1}, "operations": ["discovered", "attempt_prepared", "lease_claimed", "permit_reserved", "outcome_observed", "manual_required", "recovery_completed", "seam_restored", "lease_reclaimed", "permit_reserved", "outcome_observed"], "store": {"accepted": 1}}}
+ok
+test_B12_pass_five_raising (__main__.Door4679.test_B12_pass_five_raising) ... DOOR4679 B12.pass5_raises {"committed_but_unreported": {"attempts": [["observed", "accepted"]], "episode": ["awaiting_human", null], "progress_ops": ["discovered", "attempt_prepared", "lease_claimed", "permit_reserved", "outcome_observed"], "store_calls": {"accepted": 1}}, "err": "LookupError: send_policy carries no 'oncall_page_ack' row \u2014 the page clock is unconfigured and this sweep refuses to guess", "organ": {"accepted": 1, "advanced": 0, "bound": 0, "claimed": 1, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 1, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}, "organ_key_present": true}
+ok
+DOOR4679 B10.scan {"failure_shape_violations": [], "leaks": [], "texts_scanned": 112}
+
+======================================================================
+FAIL: test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='campus_freeze_after_discovery')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4679/attacks/door4679_attacks.py", line 284, in test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized
+    self.assertEqual((ep['phase'], ep['manual_reason'], counts['accept']), ('queued', None, 0), obs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('queued', None, 1) != ('queued', None, 0)
+
+First differing element 2:
+1
+0
+
+- ('queued', None, 1)
+?                  ^
+
++ ('queued', None, 0)
+?                  ^
+ : {'held': [{'drift': 1, 'cap': 0}, {'drift': 1, 'cap': 0}], 'manual': [{}, {}], 'failures': [[], []], 'errors': [None, None], 'episode': ('queued', None), 'python_calls': {'lookup': 0, 'accept': 0}, 'attempts': [], 'after_lift': {'episode': ('awaiting_human', None), 'python_calls': {'lookup': 1, 'accept': 1}, 'store_calls': {'accepted': 1}}}
+
+======================================================================
+FAIL: test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='global_freeze_after_discovery')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4679/attacks/door4679_attacks.py", line 284, in test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized
+    self.assertEqual((ep['phase'], ep['manual_reason'], counts['accept']), ('queued', None, 0), obs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('queued', None, 1) != ('queued', None, 0)
+
+First differing element 2:
+1
+0
+
+- ('queued', None, 1)
+?                  ^
+
++ ('queued', None, 0)
+?                  ^
+ : {'held': [{'drift': 1, 'cap': 0}, {'drift': 1, 'cap': 0}], 'manual': [{}, {}], 'failures': [[], []], 'errors': [None, None], 'episode': ('queued', None), 'python_calls': {'lookup': 0, 'accept': 0}, 'attempts': [], 'after_lift': {'episode': ('awaiting_human', None), 'python_calls': {'lookup': 1, 'accept': 1}, 'store_calls': {'accepted': 1}}}
+
+======================================================================
+FAIL: test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='cap_value_zero_after_discovery')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4679/attacks/door4679_attacks.py", line 284, in test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized
+    self.assertEqual((ep['phase'], ep['manual_reason'], counts['accept']), ('queued', None, 0), obs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('queued', None, 1) != ('queued', None, 0)
+
+First differing element 2:
+1
+0
+
+- ('queued', None, 1)
+?                  ^
+
++ ('queued', None, 0)
+?                  ^
+ : {'held': [{'drift': 1, 'cap': 0}, {'drift': 1, 'cap': 0}], 'manual': [{}, {}], 'failures': [[], []], 'errors': [None, None], 'episode': ('queued', None), 'python_calls': {'lookup': 0, 'accept': 0}, 'attempts': [], 'after_lift': {'episode': ('awaiting_human', None), 'python_calls': {'lookup': 1, 'accept': 1}, 'store_calls': {'accepted': 1}}}
+
+======================================================================
+FAIL: test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized (__main__.Door4679.test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized) (case='campus_freeze_before_discovery_same_beat')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4679/attacks/door4679_attacks.py", line 284, in test_B03_drift_between_discovery_and_dispatch_is_held_never_manualized
+    self.assertEqual((ep['phase'], ep['manual_reason'], counts['accept']), ('queued', None, 0), obs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('queued', None, 1) != ('queued', None, 0)
+
+First differing element 2:
+1
+0
+
+- ('queued', None, 1)
+?                  ^
+
++ ('queued', None, 0)
+?                  ^
+ : {'held': [{'drift': 1, 'cap': 0}, {'drift': 1, 'cap': 0}], 'manual': [{}, {}], 'failures': [[], []], 'errors': [None, None], 'episode': ('queued', None), 'python_calls': {'lookup': 0, 'accept': 0}, 'attempts': [], 'after_lift': {'episode': ('awaiting_human', None), 'python_calls': {'lookup': 1, 'accept': 1}, 'store_calls': {'accepted': 1}}}
+
+----------------------------------------------------------------------
+Ran 12 tests in 281.557s
+
+FAILED (failures=4)
+rc=1

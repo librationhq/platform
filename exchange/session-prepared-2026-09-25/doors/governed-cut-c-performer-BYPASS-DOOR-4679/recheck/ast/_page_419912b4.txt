@@ -1,0 +1,46 @@
+def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
+          contact_ref, channel, ack_minutes, extra,
+          mark_quarantine=False) -> int:
+    """One page: the row, the seal, and (for a quarantine subject) the
+    reserved `paged_at` mark — one transaction, mirroring
+    `escalation._open`'s three-writes shape. Returns 1 if a page was
+    sent, 0 if this subject was already paged (the unique holds; telling
+    the on-call again every beat would bury the page that mattered)."""
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.pages (tenant_id, subject_kind, "
+                "subject_id, card_id, contact_ref, channel, ack_deadline) "
+                "VALUES (%s, %s, %s, %s, %s, %s, "
+                "        now() + make_interval(mins => %s)) "
+                "ON CONFLICT ON CONSTRAINT page_one_per_subject DO NOTHING "
+                "RETURNING page_id, ack_deadline",
+                (tenant_id, subject_kind, subject_id, card_id,
+                 contact_ref, channel, ack_minutes))
+            row = cur.fetchone()
+            if row is None:
+                return 0
+            page_id, deadline = row
+            payload = {
+                **extra,
+                "page_id": str(page_id),
+                "subject_kind": subject_kind,
+                "subject_id": subject_id,
+                "contact": contact_ref,
+                "channel": channel,
+                "ack_deadline": deadline.isoformat(),
+                "_actor": {"type": "system_job", "ref": "paging.sweep"}}
+            if card_id is None:
+                # card_scope's card-free arm (0120): system-scoped.
+                payload["scope"] = "system"
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, %s, %s)",
+                (tenant_id, card_id, "page.sent", json.dumps(payload)))
+            if mark_quarantine:
+                cur.execute(
+                    "UPDATE spine.staging_quarantine SET paged_at = now() "
+                    "WHERE tenant_id = %s AND quarantine_id = %s "
+                    "  AND paged_at IS NULL",
+                    (tenant_id, subject_id))
+    return 1

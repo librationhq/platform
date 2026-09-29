@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_R1_the_app_role_can_set_its_own_campus_non_synthetic (__main__.Door4679Run2.test_R1_the_app_role_can_set_its_own_campus_non_synthetic)
+Privilege reading only: can spine_app, on its own campus, UPDATE the flag? Rolled back. ... DOOR4679 R1.app_role_flag_update {"after_rollback": true, "now": false, "rowcount": 1}
+ok
+test_R2_an_in_flight_episode_on_a_campus_flagged_false (__main__.Door4679Run2.test_R2_an_in_flight_episode_on_a_campus_flagged_false)
+An ORDINARY in-flight episode (contact 0 accepted on time, awaiting_human, no manual reason): ... DOOR4679 R2.with_oncall {"after_contact": {"accepted": 1, "episode": ["awaiting_human", null, "not_due", "2026-09-29T19:21:26.93276+00:00", "2026-09-29T19:21:52.296118+00:00"], "store": {"accepted": 1}}, "card": "c6b9b238-0b09-42c0-8032-c0cc6f4c60bd", "census_at_flip": {"page_status": ["not_due"], "pages": 0, "staging_page_sent": 0}, "flagged_beat": {"census_after": {"page_status": ["not_due"], "pages": 0, "staging_page_sent": 0}, "err": "HandoffRefused: This handoff unit serves the fictional enclosure only.", "organ": null, "still_before_next_due": true, "synthetic": false}, "t": "ae3aa4ff-cd21-49a7-b60c-bd2745c45d78"}
+DOOR4679 R2.without_oncall {"after_contact": {"accepted": 1, "episode": ["awaiting_human", null, "not_due", "2026-09-29T19:21:27.066768+00:00", "2026-09-29T19:21:52.552352+00:00"], "store": {"accepted": 1}}, "card": "c5ed4994-313b-45b7-879f-7b831acdadc7", "census_at_flip": {"page_status": ["not_due"], "pages": 0, "staging_page_sent": 0}, "flagged_beat": {"census_after": {"page_status": ["not_due"], "pages": 0, "staging_page_sent": 0}, "err": "HandoffRefused: This handoff unit serves the fictional enclosure only.", "organ": null, "still_before_next_due": true, "synthetic": false}, "t": "5c043a44-c779-4421-917e-3dc4285af97b"}
+ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 76.594s
+
+OK
+rc=0

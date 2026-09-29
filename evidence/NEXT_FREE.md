@@ -237,3 +237,5 @@ driver; this one now has both.
 **Spent 2026-09-30 00:42 IST by the same session, appended:** **4686** (maker: the second witness unit for the Cut C performer, five driven paths, tests only, off the cure's tip 276fde73). **Next free id for a new agent here: 4687.**
 
 **Spent 2026-09-30 00:56 IST by the same session, appended:** **4687** (door: the plan for the SMS distress card, investigator 4683's). **Next free id for a new agent here: 4688.**
+
+**Spent 2026-09-30 01:15 IST by the same session, appended:** **4688** (door: the plan for send-crash recovery, investigator 4684's), **4689** (door: the plan for the ride-back ask, investigator 4685's). **Next free id for a new agent here: 4690.**
