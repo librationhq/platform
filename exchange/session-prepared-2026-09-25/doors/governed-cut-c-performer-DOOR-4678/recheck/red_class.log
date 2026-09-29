@@ -1,0 +1,162 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write)
+E-W1 — door 4679 B1 (its B4.c), R1. ... FAIL
+test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes)
+E-W1b — R2: every write of pass 5 begins with PRE(t). ... FAIL
+test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly)
+E-W2 — door 4679 A5, R1. ... FAIL
+test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure)
+E-W3 — R2's other write (`unconfigured_contact`). ... FAIL
+test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error)
+E-W4 — R4: the worker's `_Partial` convention. ... FAIL
+test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent)
+E-W5 — R3 and R2's timeouts (door 4679 A4). ... FAIL
+test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual)
+E-W6 — door 4678 B1 (its drive D3), R5. ... FAIL
+test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches)
+E-W6b — R5 keeps what worked (door 4678's drive D8). ... ok
+test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7 — R6, Decision A5's branch. ... emergency_handoff: outcome ACK uncertain; attempt f86499f6-1ecf-46a8-80e8-a268c2a72bea already observed
+FAIL
+test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7b — R6, TC U8's branch. ... emergency_handoff: intent ACK uncertain; attempt f1b436eb-301f-46ab-9ae2-c024c0fa55e0 generation 1 — no call made
+FAIL
+
+======================================================================
+FAIL: test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write)
+E-W1 — door 4679 B1 (its B4.c), R1.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1734, in test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write
+    self.assertEqual(out['errors'].get('emergency_handoff'), CUTC_NOT_FICTIONAL, out.get('emergency_handoff'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This handoff unit serves the fictional enclosure only.' : {'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 1, 'unconfigured': 0, 'stale': 0}}
+
+======================================================================
+FAIL: test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes)
+E-W1b — R2: every write of pass 5 begins with PRE(t).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1759, in test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes
+    self.assertEqual((census['pages'], census['page_sent']), ([(0,)], [(0,)]), out.get('emergency_handoff'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ([(1,)], [(1,)]) != ([(0,)], [(0,)])
+
+First differing element 0:
+[(1,)]
+[(0,)]
+
+- ([(1,)], [(1,)])
+?    ^       ^
+
++ ([(0,)], [(0,)])
+?    ^       ^
+ : {'discovered': 1, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 1, 'unconfigured': 0, 'stale': 0}}
+
+======================================================================
+FAIL: test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly)
+E-W2 — door 4679 A5, R1.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1781, in test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly
+    self.assertEqual(out['errors'].get('emergency_handoff'), CUTC_NOT_FICTIONAL, out.get('emergency_handoff'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'HandoffRefused: This handoff unit serves the fictional enclosure only.' : {'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}
+
+======================================================================
+FAIL: test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure)
+E-W3 — R2's other write (`unconfigured_contact`).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1801, in test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure
+    self.assertEqual(self._census()['episodes'], [('manual_required', 'artifact_missing', 'not_due', None)],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     out.get('emergency_handoff'))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [('manual_required', 'artifact_missing', 'unconfigured_contact', None)] != [('manual_required', 'artifact_missing', 'not_due', None)]
+
+First differing element 0:
+('manual_required', 'artifact_missing', 'unconfigured_contact', None)
+('manual_required', 'artifact_missing', 'not_due', None)
+
+- [('manual_required', 'artifact_missing', 'unconfigured_contact', None)]
+?                                            --------- ---------
+
++ [('manual_required', 'artifact_missing', 'not_due', None)]
+?                                           +++++
+ : {'discovered': 1, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 1, 'stale': 0}}
+
+======================================================================
+FAIL: test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error)
+E-W4 — R4: the worker's `_Partial` convention.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1832, in test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error
+    self.assertIn('emergency_handoff', out, out['errors'])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'emergency_handoff' not found in {'errors': {'emergency_handoff': "LookupError: send_policy carries no 'oncall_page_ack' row — the page clock is unconfigured and this sweep refuses to guess"}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 6, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}} : {'emergency_handoff': "LookupError: send_policy carries no 'oncall_page_ack' row — the page clock is unconfigured and this sweep refuses to guess"}
+
+======================================================================
+FAIL: test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent)
+E-W5 — R3 and R2's timeouts (door 4679 A4).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1878, in test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent
+    self.assertFalse(released.is_set(), ('the beat waited for the held row lock', gh.cutc_organ(out)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : ('the beat waited for the held row lock', {'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 2, 'unconfigured': 0, 'stale': 0}})
+
+======================================================================
+FAIL: test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual)
+E-W6 — door 4678 B1 (its drive D3), R5.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1919, in test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual
+    self.assertEqual((episode['phase'], episode['manual_reason'], episode['contact_index']),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     ('manual_required', 'adapter_missing', 1), out)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('awaiting_human', None, 1) != ('manual_required', 'adapter_missing', 1)
+
+First differing element 0:
+'awaiting_human'
+'manual_required'
+
+- ('awaiting_human', None, 1)
++ ('manual_required', 'adapter_missing', 1) : {'errors': {}, 'emergency_handoff': {'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 1, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 1, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7 — R6, Decision A5's branch.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1979, in test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path
+    self.assertIsInstance(left, psycopg.OperationalError, (
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        conn.fired, conn.closed, None if conn.closed else conn.info.transaction_status.name,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        gh.cutc_organ(left) if isinstance(left, dict) else left))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'errors': {'last_inch': 'ValueError: open_restore_reach_tasks requires an idle AUTOCOMMIT connection: each task needs its own transaction and fresh closure reads'}, 'emergency_handoff': {'discovered': 1, 'bound': 0, 'claimed': 1, 'entered': 1, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'chain': {'sealed': 6, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}} is not an instance of <class 'psycopg.OperationalError'> : (True, False, 'INTRANS', {'discovered': 1, 'bound': 0, 'claimed': 1, 'entered': 1, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}})
+
+======================================================================
+FAIL: test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7b — R6, TC U8's branch.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 2016, in test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path
+    self.assertIsInstance(left, psycopg.OperationalError, (
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        conn.fired, conn.closed, None if conn.closed else conn.info.transaction_status.name,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        gh.cutc_organ(left) if isinstance(left, dict) else left))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'errors': {'last_inch': 'ValueError: open_restore_reach_tasks requires an idle AUTOCOMMIT connection: each task needs its own transaction and fresh closure reads'}, 'emergency_handoff': {'discovered': 1, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'chain': {'sealed': 4, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}} is not an instance of <class 'psycopg.OperationalError'> : (True, False, 'INTRANS', {'discovered': 1, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}})
+
+----------------------------------------------------------------------
+Ran 10 tests in 93.385s
+
+FAILED (failures=9)

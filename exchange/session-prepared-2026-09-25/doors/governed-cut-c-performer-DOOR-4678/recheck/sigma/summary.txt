@@ -1,0 +1,32 @@
+at 276fde735d2e0a0aef960a2f956c703a3ca380c2
+applied ew1
+ew1 hunks=1
+ew1 witness rc=1 wall=17s | Ran 1 test in 16.437s | FAILED (failures=1)
+ew1 j1 rc=0 wall=20s | Ran 1 test in 19.270s | OK
+ew1 loop rc=0 wall=34s | Ran 20 tests in 33.897s | OK
+ew1 restored: diff --quiet exit=0
+applied ew5
+ew5 hunks=1
+ew5 witness rc=1 wall=18s | Ran 1 test in 17.007s | FAILED (failures=1)
+ew5 j1 rc=0 wall=21s | Ran 1 test in 20.830s | OK
+ew5 loop rc=0 wall=35s | Ran 20 tests in 34.371s | OK
+ew5 restored: diff --quiet exit=0
+applied ew6
+ew6 hunks=1
+ew6 witness rc=1 wall=78s | Ran 1 test in 77.316s | FAILED (failures=1)
+ew6 j1 rc=0 wall=21s | Ran 1 test in 20.411s | OK
+ew6 loop rc=0 wall=35s | Ran 20 tests in 34.906s | OK
+ew6 restored: diff --quiet exit=0
+applied ew6b
+ew6b hunks=1
+ew6b witness rc=1 wall=18s | Ran 1 test in 17.744s | FAILED (failures=1)
+ew6b j1 rc=0 wall=23s | Ran 1 test in 22.208s | OK
+ew6b loop rc=0 wall=35s | Ran 20 tests in 34.284s | OK
+ew6b restored: diff --quiet exit=0
+applied ew7
+ew7 hunks=1
+ew7 witness rc=1 wall=18s | Ran 1 test in 16.531s | FAILED (failures=1)
+ew7 j1 rc=0 wall=20s | Ran 1 test in 19.971s | OK
+ew7 loop rc=0 wall=35s | Ran 20 tests in 33.722s | OK
+ew7 restored: diff --quiet exit=0
+DONE

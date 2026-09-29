@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..35e59236 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1514,7 +1514,7 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
+                               (t,)).fetchone()
+     pages = out["pages"] = {"sent": 0, "unconfigured": 0, "stale": 0}
+     for (ep,) in _nominate(conn, t, _UNPAGED, (t, contact is not None)):
+-        _isolated(conn, t, ep, out, lambda: _page_owed(conn, t, ep, contact, ack, pages), classify=False)
++        _page_owed(conn, t, ep, contact, ack, pages)
+     for page, ep in _nominate(conn, t, _STALE, (t,)):
+         _isolated(conn, t, page, out, lambda: _page_stale(conn, t, page, ep, pages),
+                   label="page_id", classify=False)

@@ -1,0 +1,14 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..f396c8f0 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1482,9 +1482,6 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
+     # ponytail: the version-1 constant, not a read of the row — the row is
+     # immutable and every transaction's _start refuses one that differs.
+     t, n = str(tenant_id), SETTINGS["batch_limit"]
+-    with conn.cursor() as cur:  # R1: the enclosure, before any nomination or write
+-        assert_session_tenant(cur, t)
+-        _fictional(cur, t)
+     out = {} if out is None else out
+     out.update({"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
+                 "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,

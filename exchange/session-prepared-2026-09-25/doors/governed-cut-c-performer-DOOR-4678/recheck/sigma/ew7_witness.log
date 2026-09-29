@@ -1,0 +1,26 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7 — R6, Decision A5's branch. ... emergency_handoff: outcome ACK uncertain; attempt 559a7e91-f897-42fa-967b-f5e29269cd8b already observed
+FAIL
+
+======================================================================
+FAIL: test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7 — R6, Decision A5's branch.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4678/recheck/wt/packages/spine/tests/test_governed_handoff_races.py", line 1979, in test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path
+    self.assertIsInstance(left, psycopg.OperationalError, (
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        conn.fired, conn.closed, None if conn.closed else conn.info.transaction_status.name,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        gh.cutc_organ(left) if isinstance(left, dict) else left))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'errors': {'last_inch': 'ValueError: open_restore_reach_tasks requires an idle AUTOCOMMIT connection: each task needs its own transaction and fresh closure reads'}, 'emergency_handoff': {'discovered': 1, 'bound': 0, 'claimed': 1, 'entered': 1, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'chain': {'sealed': 6, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}} is not an instance of <class 'psycopg.OperationalError'> : (True, False, 'INTRANS', {'discovered': 1, 'bound': 0, 'claimed': 1, 'entered': 1, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}})
+
+----------------------------------------------------------------------
+Ran 1 test in 16.531s
+
+FAILED (failures=1)

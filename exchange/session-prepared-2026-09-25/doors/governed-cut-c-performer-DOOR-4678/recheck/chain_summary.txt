@@ -1,0 +1,8 @@
+scratch at 276fde735d2e0a0aef960a2f956c703a3ca380c2 clean=       0
+drive_4678 (unchanged) rc=1 wall=116s | Ran 8 tests in 116.217s | FAILED (failures=1)
+drive2_4678 rc=0 wall=205s | Ran 3 tests in 203.934s | OK
+measure run1 burners=0 rc=0 wall=90s | Ran 10 tests in 89.775s | OK
+measure run2 burners=0 rc=0 wall=90s | Ran 10 tests in 89.005s | OK
+measure run3 burners=10 rc=0 wall=131s | Ran 10 tests in 107.575s | OK
+scratch clean after:        0
+DONE

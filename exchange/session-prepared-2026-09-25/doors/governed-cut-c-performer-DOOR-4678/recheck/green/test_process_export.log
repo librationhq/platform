@@ -1,0 +1,10 @@
+test_REAL_API_and_WORKER_end_in_the_published_CLIS_pinned_verdict (packages.spine.tests.test_process_export.ProcessExport.test_REAL_API_and_WORKER_end_in_the_published_CLIS_pinned_verdict) ... process-export artifacts: /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-process-export-qob76qr1
+configuration control: worker without authority -> HTTP 404
+GREEN: 1 anchored card(s); all 1 events covered and verified against your CA bundle(s) (head pinned and reached)
+anchored: card e510d743-f7e2-44a6-a6be-0db4b3c54909 at 2026-09-29T19:37:10Z (checkpoint 2bb4a5fd-7176-4a30-a6fe-13b4190afb09)
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 18.194s
+
+OK

@@ -1,0 +1,31 @@
+test_a_refusal_is_this_modules_own_failure (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_refusal_is_this_modules_own_failure)
+F7: a planted refused shape — a module that is a symlink out of ... ok
+test_a_router_the_reader_cannot_resolve_is_listed (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_router_the_reader_cannot_resolve_is_listed)
+F8b: a route whose receiver is not a name bound once, at module ... ok
+test_an_openssl_run_through_a_name_is_seen (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_openssl_run_through_a_name_is_seen)
+F9: an argument list headed by a name the module binds to an ... ok
+test_an_unread_shape_is_listed_never_dropped (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_unread_shape_is_listed_never_dropped)
+F8: every shape the header names as listed — route, router prefix, ... ok
+test_every_read_goes_through_read (packages.spine.tests.test_archmap.ArchitectureMapTest.test_every_read_goes_through_read)
+F3: `_read` is the only door. No `open(`, `.open(`, ... ok
+test_no_read_or_process_escapes_at_run_time (packages.spine.tests.test_archmap.ArchitectureMapTest.test_no_read_or_process_escapes_at_run_time)
+F3 at run time (door 4532 A10; door 4531 A2's residual): a fresh ... ok
+test_only_the_explorer_is_imported (packages.spine.tests.test_archmap.ArchitectureMapTest.test_only_the_explorer_is_imported)
+F5: a generation in a fresh interpreter imports no project module ... ok
+test_read_resolves_before_it_opens (packages.spine.tests.test_archmap.ArchitectureMapTest.test_read_resolves_before_it_opens)
+F3: `_read` resolves a path BEFORE it opens it. A `..` spelling ... ok
+test_the_committed_map_is_the_tree (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_committed_map_is_the_tree)
+F1: the committed bytes ARE a fresh regeneration, or RED. ... ok
+test_the_generator_calls_no_clock (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_calls_no_clock)
+F4b: no clock in `tools/archmap.py` — no import of `datetime`, ... ok
+test_the_generator_reads_only_its_walk (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_reads_only_its_walk)
+F3: every file read during a generation is inside the walk, and ... ok
+test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp)
+F4, by the map's own bytes. ... ok
+test_the_teeth_run_the_generator_unpatched (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_teeth_run_the_generator_unpatched)
+F3c: every function of the generator the teeth run is the tool's ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 4.871s
+
+OK

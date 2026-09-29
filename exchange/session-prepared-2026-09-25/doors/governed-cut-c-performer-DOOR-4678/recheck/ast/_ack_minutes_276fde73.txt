@@ -1,0 +1,12 @@
+def _ack_minutes(cur) -> int:
+    cur.execute(
+        "SELECT value FROM spine.send_policy WHERE policy_key = "
+        "'oncall_page_ack' ORDER BY version DESC LIMIT 1")
+    row = cur.fetchone()
+    if row is None:
+        # LOUD, never a quiet zero: 0120 seeds this row, so its absence
+        # is a broken deploy, not an unconfigured campus.
+        raise LookupError(
+            "send_policy carries no 'oncall_page_ack' row — the page "
+            "clock is unconfigured and this sweep refuses to guess")
+    return row[0]["minutes"]

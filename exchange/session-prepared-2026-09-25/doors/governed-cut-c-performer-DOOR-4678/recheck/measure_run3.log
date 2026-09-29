@@ -1,0 +1,55 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write)
+E-W1 — door 4679 B1 (its B4.c), R1. ... ok
+test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W1b_a_flag_flipped_during_the_beat_is_seen_before_pass_five_writes)
+E-W1b — R2: every write of pass 5 begins with PRE(t). ... ok
+test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W2_an_idle_campus_created_non_synthetic_is_refused_loudly)
+E-W2 — door 4679 A5, R1. ... ok
+test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W3_with_no_oncall_the_unconfigured_mark_is_inside_the_enclosure)
+E-W3 — R2's other write (`unconfigured_contact`). ... ok
+test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W4_a_pass_five_failure_keeps_the_committed_counts_beside_the_error)
+E-W4 — R4: the worker's `_Partial` convention. ... ok
+test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W5_a_held_episode_lock_is_contention_and_the_next_page_is_sent)
+E-W5 — R3 and R2's timeouts (door 4679 A4). ... ok
+test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual)
+E-W6 — door 4678 B1 (its drive D3), R5. ... ok
+test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches)
+E-W6b — R5 keeps what worked (door 4678's drive D8). ... ok
+test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7 — R6, Decision A5's branch. ... ok
+test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W7b_an_unsent_intent_commit_on_an_open_connection_leaves_by_the_world_path)
+E-W7b — R6, TC U8's branch. ... emergency_handoff: intent ACK uncertain; attempt aba47533-473d-4563-b42d-ef697075ec96 generation 1 — no call made
+ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 107.575s
+
+OK
+MEASURE run3 {"burners": 10, "wall_s": 130.05, "ran": 10, "failures": 0, "errors": 0}
+MREC run3 {"test": "test_E_W1_a_", "kind": "first_due_margin", "seconds_left": 59.932, "needs_over_s": 10}
+MREC run3 {"test": "test_E_W1_a_", "kind": "beat", "took_s": 0.035}
+MREC run3 {"test": "test_E_W1b_a", "kind": "beat", "took_s": 0.32}
+MREC run3 {"test": "test_E_W2_an", "kind": "beat", "took_s": 0.043}
+MREC run3 {"test": "test_E_W3_wi", "kind": "beat", "took_s": 0.098}
+MREC run3 {"test": "test_E_W4_a_", "kind": "beat", "took_s": 0.514}
+MREC run3 {"test": "test_E_W5_a_", "kind": "first_due_margin", "seconds_left": 59.716, "needs_over_s": 10}
+MREC run3 {"test": "test_E_W5_a_", "kind": "first_due_margin", "seconds_left": 59.925, "needs_over_s": 10}
+MREC run3 {"test": "test_E_W5_a_", "kind": "beat", "took_s": 0.394}
+MREC run3 {"test": "test_E_W6_a_", "kind": "beat", "took_s": 0.466}
+MREC run3 {"test": "test_E_W6_a_", "kind": "wait", "what": "entry_at + 60 s of attempt 04cd7c3d-ec5f-4679-a0", "bound_s": 90, "took_s": 59.812}
+MREC run3 {"test": "test_E_W6_a_", "kind": "beat", "took_s": 0.413}
+MREC run3 {"test": "test_E_W6_a_", "kind": "beat", "took_s": 0.053}
+MREC run3 {"test": "test_E_W6_a_", "kind": "beat", "took_s": 0.055}
+MREC run3 {"test": "test_E_W6_a_", "kind": "beat", "took_s": 0.051}
+MREC run3 {"test": "test_E_W6b_r", "kind": "beat", "took_s": 0.261}
+MREC run3 {"test": "test_E_W6b_r", "kind": "beat", "took_s": 0.435}
+MREC run3 {"test": "test_E_W7_an", "kind": "beat", "took_s": 0.349}
+MREC run3 {"test": "test_E_W7_an", "kind": "wait", "what": "the closed session 1030 ended", "bound_s": 15, "took_s": 0.01}
+MREC run3 {"test": "test_E_W7_an", "kind": "wait", "what": "every claimed or reconcile lease expired", "bound_s": 25, "took_s": 9.989}
+MREC run3 {"test": "test_E_W7_an", "kind": "beat", "took_s": 0.359}
+MREC run3 {"test": "test_E_W7b_a", "kind": "beat", "took_s": 0.199}
+MREC run3 {"test": "test_E_W7b_a", "kind": "wait", "what": "the closed session 1041 ended", "bound_s": 15, "took_s": 0.002}
+MREC run3 {"test": "test_E_W7b_a", "kind": "beat", "took_s": 0.557}
