@@ -563,3 +563,24 @@ So the key's absence means two different things, and `actor_type` and
   close's.
 - A close whose `cause` is `released` or `cancelled`, or whose `payload`
   says `"abandoned": true`, records no completion.
+
+
+### Fictional emergency-handoff payload version (0127 candidate)
+
+`emergency-handoff/v1` is a payload schema, not a new export envelope.
+The three existing arrays, canonical event bytes and shipped verifier contract
+remain unchanged. Artifact ratification/revocation are card-free tenant-scoped
+facts; handoff progress and the `governed_staff_fake` contact variant carry a
+card. An incumbent member-web contact has no governed schema or variant.
+
+The export-bound predecessor identity is tenant + sequence + row hash.
+Event and staging UUIDs are transport correlations, not separately signed
+identity. A committed artifact plus staged fact is not sealed approval; usable
+authority additionally requires one exact matching sealed human ratification
+fact. GET `proof_status` reports pending, sealed or refused independently of
+stored validity. Sealed here means local chain binding, not external anchoring.
+
+The generic verifier checks its existing integrity contract. It does not certify
+operator authority, v1 semantic correctness, fake receipt authenticity, human
+acknowledgment or physical delivery. Those require the separately enumerated
+semantic and process witnesses. No new real-provider or institutional promise.
