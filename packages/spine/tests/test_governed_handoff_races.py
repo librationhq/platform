@@ -1967,6 +1967,12 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         one accept call in all.
         Surface: what left the beat; the connection; the attempt and outbox;
         the fake's instance calls and store.
+        Apparatus, not observation: the state `CutCUnsentCommit` constructs
+        (a COMMIT never sent, a no-sqlstate error raised in its place, the
+        connection open and INTRANS) is the input PR-125's R6 rules for this
+        branch, not a state this campaign has observed a real driver produce;
+        its reachability with real psycopg 3.3.4 is not established, and door
+        4678, by its reading, finds it practically unreachable (its §4, A3).
         σ (R6's `_enter` hunk): drop the IDLE check there → RED at the first
         assertion.
         First RED on 419912b4: "OperationalError left the beat" (it returned)."""
@@ -2004,6 +2010,12 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         once — exactly one accept call in all.
         Surface: what left the beat; the connection; the attempts; the
         fake's instance calls and store.
+        Apparatus, not observation: the state `CutCUnsentCommit` constructs
+        (a COMMIT never sent, a no-sqlstate error raised in its place, the
+        connection open and INTRANS) is the input PR-125's R6 rules for this
+        branch, not a state this campaign has observed a real driver produce;
+        its reachability with real psycopg 3.3.4 is not established, and door
+        4678, by its reading, finds it practically unreachable (its §4, A3).
         σ (R6's `_intent` hunk): drop the IDLE check there → RED at the first
         assertion.
         First RED on 419912b4: "OperationalError left the beat" (it returned)."""
@@ -2143,6 +2155,8 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         out = gh.cutc_beat(self, None, 'fictional-paths-w1')
         organ, after = gh.cutc_organ(out), gh.cutc_episode(self, card)
         self.assertEqual(organ.get('origin_corrected'), 1, (out['errors'], organ))
+        self.assertEqual((after['origin_basis'], after['origin_at'] is not None, after['first_due_at'] is not None),
+                         ('callback_stage', True, True), after)
         self.assertEqual((after['origin_basis'], datetime.fromisoformat(after['origin_at']),
                           datetime.fromisoformat(after['first_due_at'])),
                          ('callback_stage', early, early + timedelta(seconds=60)))
@@ -2210,7 +2224,18 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         Surface: the attempt; the episode's recovery_pending; the staged
         progress operations and their transaction timestamps; the fake's
         calls; the organ's `failures`.
-        σ: `_recover`'s S5a branch without its `UPDATE … SET
+        What "one commit" rests on: the store's deferred check. Migration
+        0127's `eh_validate_capture`, run at COMMIT by the deferred constraint
+        trigger `zz_eh_exact_transition`, refuses `eh_recovery_consistency`
+        whenever `recovery_pending` disagrees with the existence of a
+        reconcile row, so with this episode's one attempt the observed
+        outcome and the close of its recovery cannot commit apart. So no
+        sabotage of the organ alone can redden the timestamp assertion; a
+        split goes red earlier (door 4690's d3 split the pair into two
+        commits: the first COMMIT was refused and the witness went red at the
+        first assertion after the lease; its A3). The equal `created_at`
+        values corroborate one transaction by timing only.
+        σ: `_recover`'s close (TC's S3 pair) without its `UPDATE … SET
         recovery_pending=false` → RED at the first assertion after the lease
         (whatever the guard makes of it, the attempt is not observed
         accepted with P closed)."""
