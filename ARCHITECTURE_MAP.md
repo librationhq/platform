@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**97 modules · 474 public symbols**
+**97 modules · 476 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -557,6 +557,7 @@ Independent, explicitly configured observation of recorded beat completion.
 THE PAGE LANE — the law runs and records; no page reaches anyone yet.
 
 - `def acknowledge_page` — `page.acknowledged` — the on-call human answers, by name.
+- `def page_emergency_handoffs` — THE EMERGENCY HANDOFF PAGES — the performer's pass 5 (PR-117 Cut C;
 - `def sweep_pages` — One pass of the page lane. Returns counts:
 
 ### `packages/spine/pii.py`
@@ -743,6 +744,7 @@ PR89 corrected Cut B: fictional standing authority, without a handoff performer.
 - `def read_handoffs` — —
 - `def reason_body` — —
 - `def revoke_artifact` — —
+- `def sweep` — THE GOVERNED HANDOFF PERFORMER — the worker's `emergency_handoff` organ.
 
 ### `packages/spine/triage/handoff_fake.py`
 
@@ -1384,20 +1386,21 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the order the beat runs them (the order is the law, so it is kept, not sorted). An organ whose seam argument is `None` reports `unconfigured` and drives nothing; the last column is the seam in `beat`'s own words.*
 
-**10 organs**
+**11 organs**
 
 | # | Organ | Runs | Seam | The seam, as `beat` names it |
 |---|---|---|---|---|
-| 1 | `understanding` | `_understand` | `understanding` | understanding (call · prompts · model · release · breaker) |
-| 2 | `lifecycle` | `_expire` | — | — |
-| 3 | `dispatch` | `_dispatch` | `adapter` | adapter (the SMS seam — no provider exists at T0) |
-| 4 | `last_inch` | `_sweep` | — | — |
-| 5 | `chain` | `_seal` | — | — |
-| 6 | `terminal` | `_terminal` | `trusted_ca_pem if sign is not None else None` | sign + trusted_ca_pem (the anchor, and the authority the export is verified against) |
-| 7 | `ratified` | `_route_ratified` | `window_at` | calendar_window (which seat answers now) |
-| 8 | `workorder` | `_draft_work_orders` | — | — |
-| 9 | `stale` | `sweep_stale` | — | — |
-| 10 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |
+| 1 | `emergency_handoff` | `sweep` | — | — |
+| 2 | `understanding` | `_understand` | `understanding` | understanding (call · prompts · model · release · breaker) |
+| 3 | `lifecycle` | `_expire` | — | — |
+| 4 | `dispatch` | `_dispatch` | `sms_adapter` | adapter (the SMS seam — no provider exists at T0) |
+| 5 | `last_inch` | `_sweep` | — | — |
+| 6 | `chain` | `_seal` | — | — |
+| 7 | `terminal` | `_terminal` | `trusted_ca_pem if sign is not None else None` | sign + trusted_ca_pem (the anchor, and the authority the export is verified against) |
+| 8 | `ratified` | `_route_ratified` | `window_at` | calendar_window (which seat answers now) |
+| 9 | `workorder` | `_draft_work_orders` | — | — |
+| 10 | `stale` | `sweep_stale` | — | — |
+| 11 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |
 
 ## 6 · The wires and seams — in their own words
 
