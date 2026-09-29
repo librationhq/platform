@@ -1349,6 +1349,9 @@ _WEAKENING = re.compile(
     # Both are anchored in
     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
     # the measurement that produces both numbers is written down.
+    # Re-measured 2026-09-29 (PR-114, door 4655's A2): the current
+    # stripped ALWAYS anchor is 104 after 0127's `zz_eh_episode_mirrors`;
+    # the 103 above is the PR83 figure, now history. ENABLE RLS stays 63.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1694,6 +1697,11 @@ class TestMigrationCorpus(unittest.TestCase):
         Count agreement is not a live pair-set or internal-trigger audit.
         The intact PR48 paragraph and older numbers above are dated
         history; these measurements govern the current numeric anchors.
+
+        **Re-measured 2026-09-29 (PR-114, door 4655's A2):** the current
+        stripped ALWAYS anchor is 104 after 0127's `zz_eh_episode_mirrors`;
+        the 103 above is the PR83 figure, now history. ENABLE RLS stays 63.
+        The PR83 paragraph's other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
