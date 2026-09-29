@@ -1,6 +1,6 @@
 *Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
 
-*Saved by the orchestrator from maker 4691's own hand-back call in its transcript, byte for byte (the harness's standing instruction to sub-agents refuses a report file, and the agent did not route around that). Nothing is changed; the two-space indentation the harness adds when it DISPLAYS a hand-back is not in the text the agent wrote. This is hand-back 1 of 1 in that transcript.*
+*Saved by the orchestrator from maker 4691's own hand-back call in its transcript, byte for byte (the harness refuses a sub-agent's report file, and the agent did not route around that). Nothing is changed. This is hand-back 1 of 3 in that transcript.*
 
 # MAKER 4691: the SMS distress card is built, three witnesses were red first, and nothing was pushed
 
