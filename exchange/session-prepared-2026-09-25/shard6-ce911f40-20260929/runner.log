@@ -1,0 +1,10 @@
+{
+  "started": "2026-09-29T11:24:13.630423+00:00",
+  "completed": "2026-09-29T11:36:42.486291+00:00",
+  "child_returncode": 1,
+  "timeout": false,
+  "elapsed_seconds": 746.2326989170397,
+  "group_gone": true,
+  "source_unchanged": true
+}
+runner exit: 1

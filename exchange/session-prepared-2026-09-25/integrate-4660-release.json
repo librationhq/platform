@@ -1,0 +1,8 @@
+{
+  "base": "ce911f40d3ffa47e56d1c5d1e768f2dca62046a7",
+  "branches": [
+    ["claude/gh-replay-format-4660", "526a6e044020aeb84254167d63b5f49fa10cc170"]
+  ],
+  "doors": {"4660": "door 4661 SAFE"},
+  "scope": "PR-114: cherry-pick maker 4660's two doored commits (the replay-format cure + witness, the 104 anchor prose, the witness bound 100) onto W2 at ce911f40; local only, no push; the map is expected unchanged (archmap --check already 0)."
+}
