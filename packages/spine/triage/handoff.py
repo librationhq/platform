@@ -276,6 +276,14 @@ def ratify_artifact(conn, *, tenant_id, operator, body):
     return 201, result
 
 
+def _revocation_reply(artifact_id, request_id, when, who, recorded):
+    # One constructor for the first response and its replay, from the typed
+    # stored instant: to_jsonb's text drops trailing zeros that isoformat()
+    # keeps, so a replay read as JSON text differed (door 4655's A3).
+    return {"artifact_id": artifact_id, "request_id": request_id,
+            "revoked_at": when.isoformat(), "revoked_by": who, "already_recorded": recorded}
+
+
 def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
     tenant_id, artifact_id = _uuid(tenant_id), _uuid(artifact_id)
     body = reason_body(body)
@@ -288,16 +296,14 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
         cur.execute("SELECT tenant_id FROM spine.tenants WHERE tenant_id=%s FOR UPDATE",
                     (tenant_id,))
         _row(cur, artifact_id, tenant_id)
-        cur.execute("SELECT to_jsonb(r) FROM spine.emergency_handoff_revocations r "
+        cur.execute("SELECT to_jsonb(r),r.revoked_at FROM spine.emergency_handoff_revocations r "
                     "WHERE tenant_id=%s AND request_id=%s", (tenant_id, body["request_id"]))
         replay = cur.fetchone()
         if replay:
-            row = replay[0]
+            row, when = replay
             if row["request_snapshot"] != request:
                 _fail("request_conflict", "This request identifier already names another act.")
-            return {"artifact_id": artifact_id, "request_id": body["request_id"],
-                    "revoked_at": row["revoked_at"], "revoked_by": row["revoked_by"],
-                    "already_recorded": True}
+            return _revocation_reply(artifact_id, body["request_id"], when, row["revoked_by"], True)
         cur.execute("SELECT 1 FROM spine.emergency_handoff_revocations WHERE tenant_id=%s AND artifact_id=%s",
                     (tenant_id, artifact_id))
         if cur.fetchone():
@@ -308,8 +314,7 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
                     "VALUES (%s,%s,%s,%s) RETURNING revoked_at,revoked_by",
                     (tenant_id, artifact_id, body["request_id"], json.dumps(request)))
         when, who = cur.fetchone()
-        result = {"artifact_id": artifact_id, "request_id": body["request_id"],
-                  "revoked_at": when.isoformat(), "revoked_by": who, "already_recorded": False}
+        result = _revocation_reply(artifact_id, body["request_id"], when, who, False)
     return result
 
 
