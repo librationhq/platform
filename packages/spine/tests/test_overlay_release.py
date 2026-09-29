@@ -224,9 +224,6 @@ class OverlayRelease(unittest.TestCase):
                          "life")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 # ═════════════════════════════════════════════════════════════════════════
 # THE SMS DISTRESS CARD — PR-126 (4), PR-128, PR-131; plan 4683 as amended
@@ -558,3 +555,7 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         self.assertEqual(self._taken(), set(cards))
         self.assertEqual([gh.cutc_operations(self, c).count("discovered") for c in cards],
                          [1] * 21)
+
+
+if __name__ == "__main__":
+    unittest.main()
