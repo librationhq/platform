@@ -1,0 +1,8 @@
+{
+  "at": "2026-09-29T08:35:38.639769+00:00",
+  "exit_code": 0,
+  "elapsed_seconds": 0.47540591697907075,
+  "head": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+  "clean": true,
+  "scope": "existing stdlib source-only migration lint; no DB/resources"
+}

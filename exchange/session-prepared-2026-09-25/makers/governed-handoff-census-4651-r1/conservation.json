@@ -1,0 +1,10 @@
+{
+  "test_function_count": 10,
+  "unchanged_test_function_ASTs": 9,
+  "only_changed_function": "test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING",
+  "source_bytes": 118986,
+  "source_sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a",
+  "candidate_bytes": 120620,
+  "candidate_sha256": "a83afab68df37de46c67a54f34daa6ed478c6968ff549ceff6e77889f51b2131",
+  "validation": "AST only, no project import or test execution"
+}

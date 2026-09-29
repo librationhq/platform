@@ -1,0 +1,83 @@
+{
+  "started": "2026-09-29T02:38:58.195660+00:00",
+  "child_returncode": 0,
+  "pid": 94945,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 33.74546274999739,
+  "observed": {
+    "cfa26437c54b83fe6e1c5a27f9fb098d87c10518c4e265151905f9a874e25120": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:38:58.702030384Z",
+      "volumes": [
+        "b7440fe4ac80bfe170f5f8821f0c57e8fd928cf3a1c3c138c4f8c7edb04f5c6b"
+      ]
+    },
+    "4cc0eb3562c6d9a386de9516bef278ee02176f1f072e55dcd3bf601697dbb3cb": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:39:14.380174502Z",
+      "volumes": [
+        "82abe78a820df4415a374199c14c14855507995acf6346224d49ca724d4dc64e"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "source_unchanged": true,
+  "completed": "2026-09-29T02:39:32.140781+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffProducer.test_cut_a_authenticated_artifact_is_committed_with_named_proof",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_strict_body_refusals_are_not_artifacts",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_all_new_routes_require_actual_session",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_loader_refuses_an_explicit_machine_counterexample_after_folding",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_nested_transaction_refusal_does_not_commit_callers_work",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_independent_canonical_snapshot_and_unicode_request",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_body_uuid_spelling_is_canonical_before_replay",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_extra_actor_tenant_and_nested_duplicate_keys_refuse",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_strict_contact_template_and_reason_boundaries",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_disabled_session_and_unavailable_owner_do_not_ratify",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_stale_head_conflict_leaves_original_head_and_proof",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_unknown_ids_and_invalid_list_selection_are_typed",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_acquisition_failure_is_typed_separately_from_body_sql_failure",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_connection_modes_refuse_without_changing_caller_transaction"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "cfa26437c54b83fe6e1c5a27f9fb098d87c10518c4e265151905f9a874e25120",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: cfa26437c54b83fe6e1c5a27f9fb098d87c10518c4e265151905f9a874e25120\n"
+    },
+    {
+      "kind": "volume",
+      "id": "b7440fe4ac80bfe170f5f8821f0c57e8fd928cf3a1c3c138c4f8c7edb04f5c6b",
+      "absent": true,
+      "stderr": "Error response from daemon: get b7440fe4ac80bfe170f5f8821f0c57e8fd928cf3a1c3c138c4f8c7edb04f5c6b: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "4cc0eb3562c6d9a386de9516bef278ee02176f1f072e55dcd3bf601697dbb3cb",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 4cc0eb3562c6d9a386de9516bef278ee02176f1f072e55dcd3bf601697dbb3cb\n"
+    },
+    {
+      "kind": "volume",
+      "id": "82abe78a820df4415a374199c14c14855507995acf6346224d49ca724d4dc64e",
+      "absent": true,
+      "stderr": "Error response from daemon: get 82abe78a820df4415a374199c14c14855507995acf6346224d49ca724d4dc64e: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

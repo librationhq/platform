@@ -1,0 +1,1 @@
+The initial read-only stop census assertion failed because its state matcher omitted SUPERSEDED followed by the destination arrow. r2 normalizes only that existing suffix for counting; no ledger or runtime object was modified. Original script preserved. All earlier resource checks in that invocation were read-only.

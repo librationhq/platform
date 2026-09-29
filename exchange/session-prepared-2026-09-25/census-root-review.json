@@ -1,0 +1,27 @@
+{
+  "at": "2026-09-29T08:35:23.150850+00:00",
+  "reviewer": "root; did not author candidate",
+  "source": "bb20744b51ae01f80de62a710c33adaab7257f00",
+  "candidate_sha256": "a83afab68df37de46c67a54f34daa6ed478c6968ff549ceff6e77889f51b2131",
+  "counts": {
+    "always": {
+      "stripped": 103,
+      "raw": 110
+    },
+    "enable_rls": {
+      "stripped": 63,
+      "raw": 63
+    },
+    "force_rls": {
+      "stripped": 63,
+      "raw": 65
+    }
+  },
+  "old126_exact": true,
+  "all_executable_AST_except_two_expected_integers_exact": true,
+  "maker_artifacts_verified": 6,
+  "runtime_inputs_verified": 3,
+  "git_inputs_verified": 4,
+  "reviewer4645": "usage-limit error; no report produced",
+  "full_b_runtime": "49tests/212.830s;44passed,5failed;notGREEN"
+}

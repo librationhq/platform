@@ -1,0 +1,8 @@
+{
+  "exact_stdout": "exchange/session-prepared-2026-09-25/cut-b-store-runtime-20260929/stderr.txt:6: trailing whitespace.\n+test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) ... \nexchange/session-prepared-2026-09-25/makers/governed-handoff-census-4651-r1/anchor-update.patch:56: trailing whitespace.\n+ \nexchange/session-prepared-2026-09-25/makers/governed-handoff-census-4651-r1/anchor-update.patch:56: new blank line at EOF.\n",
+  "preserved_raw_artifacts": [
+    "exchange/session-prepared-2026-09-25/cut-b-store-runtime-20260929/stderr.txt",
+    "exchange/session-prepared-2026-09-25/makers/governed-handoff-census-4651-r1/anchor-update.patch"
+  ],
+  "reason": "Unittest subtest header retains its original trailing space; raw unified diff retains the context-space line. First closing script rejected these diagnostically after staging; it did not commit or change raw artifacts. All other files must pass diff --check."
+}

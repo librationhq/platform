@@ -1,0 +1,1509 @@
+{
+  "scope": "Lexical/manual source census, not PostgreSQL parser or runtime proof",
+  "base": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "functions": [
+    {
+      "function": "spine.eh_json_string",
+      "line": 14,
+      "parameters": [
+        "t"
+      ],
+      "declared_variables": [
+        "result_text",
+        "c",
+        "n",
+        "i"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_canonical",
+      "line": 40,
+      "parameters": [
+        "j"
+      ],
+      "declared_variables": [
+        "result_text",
+        "part",
+        "first",
+        "kind"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM jsonb_array_elements(j) LOOP",
+        "FROM jsonb_each(j) ORDER BY key COLLATE \"C\" LOOP"
+      ]
+    },
+    {
+      "function": "spine.eh_immutable",
+      "line": 75,
+      "parameters": [],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_refuse",
+      "line": 253,
+      "parameters": [
+        "n"
+      ],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_context",
+      "line": 258,
+      "parameters": [
+        "t"
+      ],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_lock_authority",
+      "line": 263,
+      "parameters": [
+        "t",
+        "writer"
+      ],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_chain_row",
+      "line": 281,
+      "parameters": [
+        "e"
+      ],
+      "declared_variables": [
+        "canonical_row",
+        "prior"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 288,
+          "target": "spine.events"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.events x WHERE x.tenant_id=e.tenant_id AND x.seq=e.seq-1) END;"
+      ]
+    },
+    {
+      "function": "spine.eh_artifact_proof",
+      "line": 292,
+      "parameters": [
+        "a"
+      ],
+      "declared_variables": [
+        "s",
+        "e",
+        "n"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 297,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 300,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "q",
+          "line": 303,
+          "target": "spine.staging_quarantine"
+        },
+        {
+          "name": "x",
+          "line": 306,
+          "target": "spine.events"
+        },
+        {
+          "name": "x",
+          "line": 310,
+          "target": "spine.events"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging x WHERE x.tenant_id=a.tenant_id",
+        "FROM spine.event_staging x WHERE x.tenant_id=a.tenant_id",
+        "FROM spine.staging_quarantine q WHERE q.tenant_id=a.tenant_id AND",
+        "FROM spine.events x WHERE x.tenant_id=a.tenant_id AND x.literal=s.literal",
+        "FROM spine.events x WHERE x.tenant_id=a.tenant_id AND x.literal=s.literal"
+      ]
+    },
+    {
+      "function": "spine.eh_predecessor_stage",
+      "line": 317,
+      "parameters": [
+        "t",
+        "c",
+        "stage_id"
+      ],
+      "declared_variables": [
+        "s",
+        "e",
+        "d",
+        "count_stage",
+        "count_event",
+        "source_report",
+        "result"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 324,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 328,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "r",
+          "line": 334,
+          "target": "spine.reports"
+        },
+        {
+          "name": "q",
+          "line": 337,
+          "target": "spine.staging_quarantine"
+        },
+        {
+          "name": "x",
+          "line": 341,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 347,
+          "target": "spine.events"
+        },
+        {
+          "name": "x",
+          "line": 351,
+          "target": "spine.events"
+        },
+        {
+          "name": "x",
+          "line": 356,
+          "target": "spine.events"
+        },
+        {
+          "name": "x",
+          "line": 361,
+          "target": "spine.events"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.event_staging x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.reports r WHERE r.tenant_id=t AND r.card_id=c",
+        "FROM spine.staging_quarantine q WHERE q.tenant_id=t AND",
+        "FROM spine.event_staging x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.events x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.events x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.events x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.events x WHERE x.tenant_id=t AND x.card_id=c"
+      ]
+    },
+    {
+      "function": "spine.eh_predecessor",
+      "line": 370,
+      "parameters": [
+        "t",
+        "c"
+      ],
+      "declared_variables": [
+        "s",
+        "item",
+        "first_source",
+        "pinned",
+        "count_stage",
+        "total_events",
+        "seen_reports",
+        "seen_seq",
+        "report"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 376,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 381,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 382,
+          "target": "spine.events"
+        },
+        {
+          "name": "x",
+          "line": 384,
+          "target": "spine.event_staging"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=t AND x.card_id=c);",
+        "FROM spine.events x WHERE x.tenant_id=t AND x.card_id=c",
+        "FROM spine.event_staging x WHERE x.tenant_id=t AND x.card_id=c"
+      ]
+    },
+    {
+      "function": "spine.eh_current_epoch",
+      "line": 429,
+      "parameters": [
+        "t",
+        "ep",
+        "recoverable"
+      ],
+      "declared_variables": [
+        "e",
+        "a",
+        "src",
+        "gf",
+        "cap",
+        "tf",
+        "graph_ref",
+        "moment"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 434,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 439,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 440,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "g",
+          "line": 443,
+          "target": "spine.graph_releases"
+        },
+        {
+          "name": "r",
+          "line": 443,
+          "target": "spine.releases"
+        },
+        {
+          "name": "x",
+          "line": 445,
+          "target": "spine.send_policy"
+        },
+        {
+          "name": "x",
+          "line": 446,
+          "target": "spine.send_policy"
+        },
+        {
+          "name": "x",
+          "line": 447,
+          "target": "spine.tenant_send_freeze"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=t AND x.episode_id=ep);",
+        "FROM spine.cards WHERE tenant_id=t AND card_id=e.card_id FOR UPDATE;",
+        "FROM spine.emergency_handoff_heads WHERE tenant_id=t FOR UPDATE;",
+        "FROM spine.emergency_handoffs WHERE tenant_id=t AND episode_id=ep FOR UPDATE;",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=t AND x.episode_id=ep);",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=t AND x.artifact_id=e.artifact_id);",
+        "FROM spine.graph_releases g JOIN spine.releases r ON r.release_id=g.release_id",
+        "JOIN spine.releases r ON r.release_id=g.release_id",
+        "FROM spine.send_policy x WHERE x.policy_key='global_send_freeze');",
+        "FROM spine.send_policy x WHERE x.policy_key='blast_radius_cap');",
+        "FROM spine.tenant_send_freeze x WHERE x.tenant_id=t);",
+        "FROM spine.tenants WHERE tenant_id=t AND synthetic)",
+        "FROM spine.cards WHERE tenant_id=t AND card_id=e.card_id AND overlay='contact_attempted')",
+        "FROM spine.emergency_handoff_heads WHERE tenant_id=t AND artifact_id=a.artifact_id)",
+        "FROM spine.emergency_handoff_revocations WHERE tenant_id=t AND artifact_id=a.artifact_id)",
+        "FROM spine.emergency_handoff_settings WHERE version=1));"
+      ]
+    },
+    {
+      "function": "spine.eh_actor",
+      "line": 471,
+      "parameters": [
+        "t"
+      ],
+      "declared_variables": [
+        "actor",
+        "declared"
+      ],
+      "range_aliases": [
+        {
+          "name": "o",
+          "line": 479,
+          "target": "spine.operators"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.operators o WHERE o.tenant_id=t"
+      ]
+    },
+    {
+      "function": "spine.eh_artifact_prepare",
+      "line": 487,
+      "parameters": [],
+      "declared_variables": [
+        "actor",
+        "owner_row",
+        "body",
+        "old_head",
+        "contact",
+        "contacts",
+        "seen",
+        "endpoints",
+        "now_at",
+        "graph_ref",
+        "canon"
+      ],
+      "range_aliases": [
+        {
+          "name": "o",
+          "line": 533,
+          "target": "spine.operators"
+        },
+        {
+          "name": "h",
+          "line": 538,
+          "target": "spine.emergency_handoff_heads"
+        },
+        {
+          "name": "g",
+          "line": 547,
+          "target": "spine.graph_releases"
+        },
+        {
+          "name": "r",
+          "line": 547,
+          "target": "spine.releases"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;",
+        "FROM spine.tenants WHERE tenant_id=NEW.tenant_id AND synthetic) THEN",
+        "FROM jsonb_array_elements(body->'contacts') LOOP",
+        "FROM spine.operators o WHERE o.tenant_id=NEW.tenant_id",
+        "FROM spine.emergency_handoff_heads h WHERE h.tenant_id=NEW.tenant_id);",
+        "FROM spine.graph_releases g JOIN spine.releases r",
+        "JOIN spine.releases r",
+        "FROM spine.emergency_handoff_settings WHERE version=1) THEN"
+      ]
+    },
+    {
+      "function": "spine.eh_revocation_prepare",
+      "line": 595,
+      "parameters": [],
+      "declared_variables": [
+        "actor",
+        "body",
+        "a"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 601,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "x",
+          "line": 616,
+          "target": "spine.emergency_handoff_artifacts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=NEW.artifact_id);",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id"
+      ]
+    },
+    {
+      "function": "spine.eh_head_guard",
+      "line": 630,
+      "parameters": [],
+      "declared_variables": [
+        "a"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 635,
+          "target": "spine.emergency_handoff_artifacts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=NEW.artifact_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_artifact_record",
+      "line": 650,
+      "parameters": [],
+      "declared_variables": [
+        "already_revoked"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "INTO spine.event_staging(tenant_id,card_id,literal,payload)",
+        "FROM spine.emergency_handoff_revocations WHERE tenant_id=NEW.tenant_id AND artifact_id=NEW.replaces_artifact_id);",
+        "INTO spine.emergency_handoff_revocations(tenant_id,artifact_id,request_id,request_snapshot,replacement_artifact_id)",
+        "INTO spine.emergency_handoff_heads(tenant_id,artifact_id,revision) VALUES(NEW.tenant_id,NEW.artifact_id,NEW.revision);",
+        "UPDATE spine.emergency_handoff_heads SET artifact_id=NEW.artifact_id,revision=NEW.revision WHERE tenant_id=NEW.tenant_id;"
+      ]
+    },
+    {
+      "function": "spine.eh_revocation_record",
+      "line": 672,
+      "parameters": [],
+      "declared_variables": [
+        "a"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 675,
+          "target": "spine.emergency_handoff_artifacts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=NEW.artifact_id);",
+        "INTO spine.event_staging(tenant_id,card_id,literal,payload)"
+      ]
+    },
+    {
+      "function": "spine.eh_stage_capture",
+      "line": 731,
+      "parameters": [],
+      "declared_variables": [
+        "capture",
+        "proof",
+        "projection",
+        "captured_proofs"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM jsonb_array_elements(capture->'proofs'));",
+        "INTO spine.event_staging(tenant_id,card_id,literal,payload)",
+        "FROM spine.emergency_handoffs",
+        "UPDATE spine.emergency_handoffs SET phase=projection->>'phase',manual_reason=projection->>'manual_reason',"
+      ]
+    },
+    {
+      "function": "spine.eh_episode_guard",
+      "line": 759,
+      "parameters": [],
+      "declared_variables": [
+        "original",
+        "a",
+        "src",
+        "actor",
+        "request",
+        "op",
+        "details",
+        "who",
+        "moment",
+        "permitted_columns",
+        "attempt",
+        "box",
+        "fact",
+        "proofs",
+        "before_phase",
+        "page_row",
+        "reason"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 784,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "h",
+          "line": 784,
+          "target": "spine.emergency_handoff_heads"
+        },
+        {
+          "name": "x",
+          "line": 827,
+          "target": "spine.pages"
+        },
+        {
+          "name": "s",
+          "line": 830,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "o",
+          "line": 867,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "a",
+          "line": 867,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 870,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 877,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "h",
+          "line": 877,
+          "target": "spine.emergency_handoff_heads"
+        },
+        {
+          "name": "x",
+          "line": 890,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 892,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "aa",
+          "line": 904,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "oo",
+          "line": 904,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 910,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "x",
+          "line": 920,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 922,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 935,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "aa",
+          "line": 943,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "oo",
+          "line": 943,
+          "target": "spine.emergency_handoff_outbox"
+        }
+      ],
+      "same_name_collisions": [
+        {
+          "name": "a",
+          "line": 867,
+          "target": "spine.emergency_handoff_attempts"
+        }
+      ],
+      "range_clauses_for_review": [
+        "FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id FOR UPDATE;",
+        "FROM spine.emergency_handoff_heads WHERE tenant_id=NEW.tenant_id FOR UPDATE;",
+        "FROM spine.emergency_handoff_artifacts x JOIN spine.emergency_handoff_heads h",
+        "JOIN spine.emergency_handoff_heads h",
+        "FROM spine.emergency_handoff_revocations WHERE tenant_id=NEW.tenant_id AND artifact_id=a.artifact_id) THEN 'artifact_revoked'",
+        "FROM spine.oncall_contacts WHERE tenant_id=NEW.tenant_id)",
+        "FROM spine.pages WHERE tenant_id=NEW.tenant_id AND subject_kind='emergency_handoff' AND subject_id=NEW.episode_id) THEN RETURN NEW; END IF;",
+        "FROM spine.pages x WHERE x.tenant_id=NEW.tenant_id AND x.subject_kind='emergency_handoff' AND x.subject_id=NEW.episode_id);",
+        "FROM spine.event_staging s WHERE s.tenant_id=NEW.tenant_id AND s.card_id=NEW.card_id",
+        "FROM spine.operators WHERE tenant_id=NEW.tenant_id AND operator_id=OLD.owner_operator_id AND active)",
+        "FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id",
+        "FROM spine.emergency_handoff_artifacts x JOIN spine.emergency_handoff_heads h",
+        "JOIN spine.emergency_handoff_heads h",
+        "FROM spine.emergency_handoff_revocations WHERE tenant_id=NEW.tenant_id AND artifact_id=a.artifact_id)",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=OLD.artifact_id);",
+        "FROM spine.emergency_handoff_attempts aa JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=OLD.artifact_id);",
+        "FROM spine.emergency_handoff_attempts WHERE tenant_id=NEW.tenant_id",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id",
+        "FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=attempt.attempt_id);",
+        "FROM spine.event_staging x WHERE x.tenant_id=NEW.tenant_id AND x.card_id=NEW.card_id",
+        "FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id AND overlay='handoff_confirmed')",
+        "FROM spine.emergency_handoff_attempts aa JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_attempts WHERE tenant_id=NEW.tenant_id AND episode_id=NEW.episode_id",
+        "FROM spine.emergency_handoff_attempts WHERE tenant_id=NEW.tenant_id AND episode_id=NEW.episode_id"
+      ]
+    },
+    {
+      "function": "spine.eh_observation",
+      "line": 974,
+      "parameters": [
+        "a",
+        "j"
+      ],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_receipt",
+      "line": 987,
+      "parameters": [
+        "a",
+        "r"
+      ],
+      "declared_variables": [
+        "p",
+        "e",
+        "entered",
+        "decided"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1008,
+          "target": "spine.emergency_handoff_permits"
+        },
+        {
+          "name": "x",
+          "line": 1010,
+          "target": "spine.emergency_handoffs"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_permits x WHERE x.tenant_id=a.tenant_id",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=a.tenant_id AND x.episode_id=a.episode_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_attempt_guard",
+      "line": 1020,
+      "parameters": [],
+      "declared_variables": [
+        "e",
+        "initial",
+        "a",
+        "box",
+        "p",
+        "observation",
+        "n",
+        "epoch",
+        "text_value",
+        "details",
+        "proofs",
+        "kind",
+        "permitted",
+        "moment",
+        "new_state",
+        "unknown_provenance"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1028,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1032,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1038,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "o",
+          "line": 1038,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 1042,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "x",
+          "line": 1067,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 1149,
+          "target": "spine.emergency_handoff_attempts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id);",
+        "FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;",
+        "FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=NEW.episode_id FOR UPDATE;",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id);initial:=e;",
+        "FROM spine.emergency_handoff_attempts x JOIN spine.emergency_handoff_outbox o USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_outbox o USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=e.artifact_id);",
+        "FROM spine.events WHERE tenant_id=NEW.tenant_id AND seq=e.predecessor_seq)||",
+        "FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;",
+        "FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=e.tenant_id AND x.episode_id=e.episode_id"
+      ]
+    },
+    {
+      "function": "spine.eh_budget",
+      "line": 1160,
+      "parameters": [
+        "t",
+        "moment"
+      ],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.tenants WHERE tenant_id=t FOR UPDATE;",
+        "FROM spine.emergency_handoff_permits WHERE tenant_id=t"
+      ]
+    },
+    {
+      "function": "spine.eh_invalid_reason",
+      "line": 1167,
+      "parameters": [
+        "e"
+      ],
+      "declared_variables": [
+        "a",
+        "source"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1172,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "g",
+          "line": 1181,
+          "target": "spine.graph_releases"
+        },
+        {
+          "name": "r",
+          "line": 1181,
+          "target": "spine.releases"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.cards WHERE tenant_id=e.tenant_id AND card_id=e.card_id AND overlay='handoff_confirmed') THEN RETURN 'human_confirmed'; END IF;",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=e.tenant_id AND x.artifact_id=e.artifact_id);",
+        "FROM spine.emergency_handoff_revocations WHERE tenant_id=e.tenant_id AND artifact_id=a.artifact_id)",
+        "FROM spine.emergency_handoff_heads WHERE tenant_id=e.tenant_id AND artifact_id=a.artifact_id) THEN RETURN 'artifact_revoked'; END IF;",
+        "FROM spine.graph_releases g JOIN spine.releases r ON r.release_id=g.release_id",
+        "JOIN spine.releases r ON r.release_id=g.release_id"
+      ]
+    },
+    {
+      "function": "spine.eh_outbox_guard",
+      "line": 1186,
+      "parameters": [],
+      "declared_variables": [
+        "a",
+        "e",
+        "initial",
+        "epoch",
+        "latest",
+        "proofs",
+        "reason",
+        "op",
+        "phase_before",
+        "moment",
+        "fields"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1193,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1195,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1198,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1225,
+          "target": "jsonb_array_elements"
+        },
+        {
+          "name": "x",
+          "line": 1264,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "o",
+          "line": 1264,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 1279,
+          "target": "spine.emergency_handoff_attempts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=a.episode_id);",
+        "FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;",
+        "FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=a.episode_id FOR UPDATE;",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=a.episode_id);initial:=e;",
+        "FROM jsonb_array_elements(e.transition_snapshot->'proofs') x WHERE x->>'operation'='human_confirmed') THEN",
+        "FROM spine.emergency_handoff_attempts x JOIN spine.emergency_handoff_outbox o USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_outbox o USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=e.tenant_id AND x.episode_id=e.episode_id"
+      ]
+    },
+    {
+      "function": "spine.eh_permit_guard",
+      "line": 1288,
+      "parameters": [],
+      "declared_variables": [
+        "a",
+        "o",
+        "e",
+        "initial",
+        "epoch",
+        "moment"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1294,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1298,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 1302,
+          "target": "spine.emergency_handoffs"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);",
+        "FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;",
+        "FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=a.episode_id);initial:=e;"
+      ]
+    },
+    {
+      "function": "spine.eh_validate_entry",
+      "line": 1312,
+      "parameters": [
+        "tenant_id",
+        "attempt_id",
+        "permit_id",
+        "claimant",
+        "lookup"
+      ],
+      "declared_variables": [
+        "a",
+        "p",
+        "o",
+        "e",
+        "epoch",
+        "observation",
+        "moment"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1318,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1319,
+          "target": "spine.emergency_handoff_permits"
+        },
+        {
+          "name": "x",
+          "line": 1324,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 1325,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1326,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1327,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "x",
+          "line": 1335,
+          "target": "spine.emergency_handoffs"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=$1 AND x.attempt_id=$2);",
+        "FROM spine.emergency_handoff_permits x WHERE x.tenant_id=$1 AND x.attempt_id=$2 AND x.permit_id=$3);",
+        "FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=$1 AND x.attempt_id=$2 FOR UPDATE;",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=$1 AND x.attempt_id=$2 FOR UPDATE;",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=$1 AND x.attempt_id=$2);",
+        "FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=$1 AND x.attempt_id=$2);",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=$1 AND x.episode_id=a.episode_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_contact_payload",
+      "line": 1340,
+      "parameters": [
+        "a"
+      ],
+      "declared_variables": [
+        "e",
+        "ar",
+        "p"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1344,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1345,
+          "target": "spine.emergency_handoff_artifacts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=a.tenant_id AND x.episode_id=a.episode_id);",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=a.tenant_id AND x.artifact_id=e.artifact_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_attempt_mirrors",
+      "line": 1360,
+      "parameters": [],
+      "declared_variables": [
+        "desired"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "INTO spine.emergency_handoff_outbox(tenant_id,attempt_id,state) VALUES(NEW.tenant_id,NEW.attempt_id,'pending');",
+        "UPDATE spine.emergency_handoff_outbox SET state=desired WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id;",
+        "INTO spine.event_staging(tenant_id,card_id,literal,payload)",
+        "FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=NEW.episode_id),"
+      ]
+    },
+    {
+      "function": "spine.eh_page_guard",
+      "line": 1378,
+      "parameters": [],
+      "declared_variables": [
+        "e",
+        "contact",
+        "policy"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1392,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1410,
+          "target": "spine.oncall_contacts"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.subject_id);",
+        "FROM spine.send_policy WHERE policy_key='oncall_page_ack' ORDER BY version DESC LIMIT 1);",
+        "FROM spine.oncall_contacts x WHERE x.tenant_id=NEW.tenant_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_page_fact",
+      "line": 1417,
+      "parameters": [
+        "p",
+        "l",
+        "j"
+      ],
+      "declared_variables": [
+        "expected",
+        "deadline"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_existing_fact_mirror",
+      "line": 1437,
+      "parameters": [],
+      "declared_variables": [
+        "e",
+        "p",
+        "box"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1441,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "o",
+          "line": 1445,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "a",
+          "line": 1445,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "o",
+          "line": 1446,
+          "target": "OF"
+        },
+        {
+          "name": "x",
+          "line": 1454,
+          "target": "spine.pages"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.card_id=NEW.card_id);",
+        "UPDATE spine.emergency_handoffs SET phase='human_confirmed',manual_reason=NULL",
+        "FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)",
+        "UPDATE OF o LOOP",
+        "UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=box.tenant_id AND attempt_id=box.attempt_id;",
+        "UPDATE spine.emergency_handoff_outbox SET state='reconcile' WHERE tenant_id=box.tenant_id AND attempt_id=box.attempt_id;",
+        "FROM spine.pages x WHERE x.tenant_id=NEW.tenant_id AND x.page_id=(NEW.payload->>'page_id')::uuid);",
+        "UPDATE spine.emergency_handoffs SET page_id=p.page_id,"
+      ]
+    },
+    {
+      "function": "spine.eh_stamp",
+      "line": 1473,
+      "parameters": [
+        "j"
+      ],
+      "declared_variables": [
+        "value"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_progress_shape",
+      "line": 1481,
+      "parameters": [
+        "j"
+      ],
+      "declared_variables": [
+        "keys",
+        "op",
+        "data",
+        "field"
+      ],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": []
+    },
+    {
+      "function": "spine.eh_artifact_shape",
+      "line": 1575,
+      "parameters": [
+        "t",
+        "c",
+        "l",
+        "j"
+      ],
+      "declared_variables": [
+        "a",
+        "r",
+        "expected"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1581,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "x",
+          "line": 1584,
+          "target": "spine.emergency_handoff_revocations"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=t AND x.artifact_id=(j->>'artifact_id')::uuid);",
+        "FROM spine.emergency_handoff_revocations x WHERE x.tenant_id=t AND x.artifact_id=a.artifact_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_staging_guard",
+      "line": 1591,
+      "parameters": [],
+      "declared_variables": [
+        "guarded_old",
+        "guarded_new",
+        "a",
+        "page_row"
+      ],
+      "range_aliases": [
+        {
+          "name": "x",
+          "line": 1624,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1629,
+          "target": "spine.pages"
+        },
+        {
+          "name": "s",
+          "line": 1632,
+          "target": "spine.event_staging"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging WHERE literal IN ('emergency_handoff.artifact_ratified','emergency_handoff.artifact_revoked','redirect.handoff_progress')",
+        "FROM spine.emergency_handoffs",
+        "FROM spine.event_staging WHERE tenant_id=NEW.tenant_id AND literal='redirect.handoff_progress'",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=(NEW.payload->>'attempt_id')::uuid);",
+        "FROM spine.emergency_handoffs WHERE tenant_id=a.tenant_id AND episode_id=a.episode_id)",
+        "FROM spine.pages x WHERE x.tenant_id=NEW.tenant_id AND x.page_id::text=NEW.payload->>'page_id');",
+        "FROM spine.event_staging s WHERE s.tenant_id=NEW.tenant_id AND s.literal=NEW.literal"
+      ]
+    },
+    {
+      "function": "spine.eh_validate_capture",
+      "line": 1643,
+      "parameters": [],
+      "declared_variables": [
+        "capture",
+        "proof",
+        "expected",
+        "ep",
+        "e",
+        "a",
+        "o",
+        "latest",
+        "maximum_revision",
+        "n"
+      ],
+      "range_aliases": [
+        {
+          "name": "s",
+          "line": 1657,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 1665,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "aa",
+          "line": 1667,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "oo",
+          "line": 1667,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "captures",
+          "line": 1674,
+          "target": "(derived table)"
+        },
+        {
+          "name": "oo",
+          "line": 1677,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "aa",
+          "line": 1677,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "pp",
+          "line": 1679,
+          "target": "spine.emergency_handoff_permits"
+        },
+        {
+          "name": "aa",
+          "line": 1679,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1685,
+          "target": "spine.emergency_handoff_attempts"
+        },
+        {
+          "name": "x",
+          "line": 1686,
+          "target": "spine.emergency_handoff_outbox"
+        },
+        {
+          "name": "s",
+          "line": 1693,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "s",
+          "line": 1700,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "s",
+          "line": 1709,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "oo",
+          "line": 1714,
+          "target": "spine.emergency_handoff_outbox"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM jsonb_array_elements(capture->'proofs') LOOP",
+        "FROM spine.event_staging s WHERE s.tenant_id=NEW.tenant_id AND s.literal='redirect.handoff_progress'",
+        "FROM spine.emergency_handoff_attempts WHERE tenant_id=NEW.tenant_id AND attempt_id=(to_jsonb(NEW)->>'attempt_id')::uuid) END;",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=ep);",
+        "FROM spine.emergency_handoff_attempts aa JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_outbox oo USING(tenant_id,attempt_id)",
+        "FROM spine.event_staging WHERE tenant_id=e.tenant_id AND literal='redirect.handoff_progress' AND payload->>'episode_id'=ep::text);",
+        "FROM spine.event_staging WHERE tenant_id=e.tenant_id",
+        "FROM (",
+        "FROM spine.emergency_handoffs WHERE tenant_id=e.tenant_id AND episode_id=ep",
+        "FROM spine.emergency_handoff_attempts WHERE tenant_id=e.tenant_id AND episode_id=ep",
+        "FROM spine.emergency_handoff_outbox oo JOIN spine.emergency_handoff_attempts aa USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_attempts aa USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_permits pp JOIN spine.emergency_handoff_attempts aa USING(tenant_id,attempt_id)",
+        "JOIN spine.emergency_handoff_attempts aa USING(tenant_id,attempt_id)",
+        "FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=e.tenant_id AND x.episode_id=ep LOOP",
+        "FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=a.tenant_id AND x.attempt_id=a.attempt_id);",
+        "FROM spine.event_staging s WHERE s.tenant_id=a.tenant_id AND s.literal='redirect.contact_attempted'",
+        "FROM spine.event_staging s WHERE s.tenant_id=e.tenant_id AND s.literal='redirect.handoff_progress'",
+        "FROM spine.event_staging s WHERE s.tenant_id=e.tenant_id AND s.literal='redirect.handoff_progress'",
+        "FROM spine.emergency_handoff_outbox oo WHERE oo.tenant_id=NEW.tenant_id AND oo.attempt_id=NEW.attempt_id"
+      ]
+    },
+    {
+      "function": "spine.eh_event_shape_guard",
+      "line": 1722,
+      "parameters": [],
+      "declared_variables": [],
+      "range_aliases": [
+        {
+          "name": "s",
+          "line": 1726,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 1732,
+          "target": "spine.events"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging s WHERE s.tenant_id=NEW.tenant_id",
+        "FROM spine.events x WHERE x.tenant_id=NEW.tenant_id AND x.literal=NEW.literal"
+      ]
+    },
+    {
+      "function": "spine.eh_page_noerase",
+      "line": 1740,
+      "parameters": [],
+      "declared_variables": [],
+      "range_aliases": [],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.pages WHERE subject_kind='emergency_handoff') THEN PERFORM spine.eh_refuse('eh_page_binding'); END IF;RETURN NULL;"
+      ]
+    },
+    {
+      "function": "spine.eh_page_complete",
+      "line": 1747,
+      "parameters": [],
+      "declared_variables": [
+        "p",
+        "e",
+        "expected",
+        "n"
+      ],
+      "range_aliases": [
+        {
+          "name": "s",
+          "line": 1752,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "s",
+          "line": 1754,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "s",
+          "line": 1756,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "x",
+          "line": 1758,
+          "target": "spine.emergency_handoffs"
+        },
+        {
+          "name": "x",
+          "line": 1760,
+          "target": "spine.pages"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging s WHERE s.tenant_id=p.tenant_id AND s.card_id=p.card_id AND s.literal='page.sent'",
+        "FROM spine.event_staging s WHERE s.tenant_id=p.tenant_id AND s.card_id=p.card_id",
+        "FROM spine.event_staging s WHERE s.tenant_id=p.tenant_id AND s.card_id=p.card_id",
+        "FROM spine.emergency_handoffs x WHERE x.tenant_id=p.tenant_id AND x.episode_id=p.subject_id);",
+        "FROM spine.pages x WHERE x.tenant_id=NEW.tenant_id AND x.page_id=NEW.page_id);"
+      ]
+    },
+    {
+      "function": "spine.eh_artifact_complete",
+      "line": 1766,
+      "parameters": [],
+      "declared_variables": [
+        "a",
+        "expected"
+      ],
+      "range_aliases": [
+        {
+          "name": "s",
+          "line": 1771,
+          "target": "spine.event_staging"
+        },
+        {
+          "name": "h",
+          "line": 1774,
+          "target": "spine.emergency_handoff_heads"
+        },
+        {
+          "name": "x",
+          "line": 1779,
+          "target": "spine.emergency_handoff_artifacts"
+        },
+        {
+          "name": "s",
+          "line": 1784,
+          "target": "spine.event_staging"
+        }
+      ],
+      "same_name_collisions": [],
+      "range_clauses_for_review": [
+        "FROM spine.event_staging s WHERE s.tenant_id=a.tenant_id",
+        "FROM spine.emergency_handoff_heads h WHERE h.tenant_id=a.tenant_id AND h.revision>=a.revision)",
+        "FROM spine.emergency_handoff_revocations",
+        "FROM spine.emergency_handoff_artifacts x WHERE x.tenant_id=NEW.tenant_id AND x.artifact_id=NEW.artifact_id);",
+        "FROM spine.event_staging s WHERE s.tenant_id=NEW.tenant_id AND s.literal='emergency_handoff.artifact_revoked'"
+      ]
+    }
+  ],
+  "candidate_remaining_collisions": []
+}

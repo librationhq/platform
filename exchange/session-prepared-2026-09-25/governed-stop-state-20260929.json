@@ -1,0 +1,281 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-29T08:37:41.128713+00:00",
+  "checkouts": {
+    "P": {
+      "path": "~/Work/Libration AI Platform",
+      "head": "cc207fd5e66645188f922f54b4ccd6929262b01d",
+      "tree": "b2eaed19f68cdef2dcb2b0f0d87de10a0dad6cda",
+      "branch": "main",
+      "status": ""
+    },
+    "W1": {
+      "path": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+      "branch": "codex/tenant-head-proof-4650",
+      "status": ""
+    },
+    "W2": {
+      "path": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "head": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+      "tree": "698de449119a42604fb25a664e1735996ac9e517",
+      "branch": "codex/governed-handoff-root-r3",
+      "status": ""
+    },
+    "W3": {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+      "branch": "codex/living-signed-comparison-4650",
+      "status": ""
+    },
+    "W4": {
+      "path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+      "branch": "codex/reviewed-local-integration-r16",
+      "status": ""
+    },
+    "C": {
+      "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923",
+      "head": "6a27472f65e857d7cc590ab3b5d4c19115b7eb74",
+      "tree": "514d15c77b6b8f79733cb7202aa8f90d5e64d64f",
+      "branch": "claude/checkpoint-continuation-20260923",
+      "status": "M exchange/DOCKET-2026-09-26.md\n M exchange/PRESUMED_RULINGS.md\n?? exchange/session-prepared-2026-09-25/census-root-review.json\n?? exchange/session-prepared-2026-09-25/census-root-review.md\n?? exchange/session-prepared-2026-09-25/cut-b-alias-result.json\n?? exchange/session-prepared-2026-09-25/cut-b-census-result.json\n?? exchange/session-prepared-2026-09-25/cut-b-producer-runtime-20260929/\n?? exchange/session-prepared-2026-09-25/cut-b-producer-runtime-release.json\n?? exchange/session-prepared-2026-09-25/cut-b-store-runtime-20260929/\n?? exchange/session-prepared-2026-09-25/cut-b-store-runtime-release.json\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-alias-ORDINARY-4645.audit.json\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-alias-ORDINARY-4645.manifest.json\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-alias-ORDINARY-4645.md\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-record-field-ORDINARY-4645.audit-final.json\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-record-field-ORDINARY-4645.audit.json\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-record-field-ORDINARY-4645.manifest.json\n?? exchange/session-prepared-2026-09-25/doors/governed-cut-b-record-field-ORDINARY-4645.md\n?? exchange/session-prepared-2026-09-25/finish-census-at-stop.py\n?? exchange/session-prepared-2026-09-25/integrate-cut-b-alias.py\n?? exchange/session-prepared-2026-09-25/makers/governed-handoff-census-4651-r1/\n?? exchange/session-prepared-2026-09-25/makers/governed-handoff-sql-alias-4650-r1/\n?? exchange/session-prepared-2026-09-25/release-cut-b-producer-runtime.py"
+    }
+  },
+  "specific_holds_unchanged": true,
+  "no_remote_action": true,
+  "latest_runtime": {
+    "started": "2026-09-29T02:42:46.087401+00:00",
+    "completed": "2026-09-29T02:46:20.185258+00:00",
+    "child_returncode": 1,
+    "elapsed_seconds": 213.39195383299375,
+    "reaped": true,
+    "group_gone": true,
+    "timeout": false,
+    "source_unchanged": true,
+    "port_free_after": true,
+    "observer_errors": []
+  },
+  "fresh_owned_resource_absence": [
+    {
+      "kind": "container",
+      "id": "18564610595c8e4b58c58dd491f342d4c78254235b6be9550dbdb5380538f689",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 18564610595c8e4b58c58dd491f342d4c78254235b6be9550dbdb5380538f689\n"
+    },
+    {
+      "kind": "volume",
+      "id": "a3fd7e48ad6f38ae908755d3697f5aeba1af0184c70b0a5af25a77df9df90de1",
+      "absent": true,
+      "stderr": "Error response from daemon: get a3fd7e48ad6f38ae908755d3697f5aeba1af0184c70b0a5af25a77df9df90de1: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "62a4011b72c63de55650f00d54e3148d7a0bb3f3b220877e14314b4a4e31300b",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 62a4011b72c63de55650f00d54e3148d7a0bb3f3b220877e14314b4a4e31300b\n"
+    },
+    {
+      "kind": "volume",
+      "id": "704211017f71fb58b0983b1c80533d23382f0943317347f91ce8e990d328bb93",
+      "absent": true,
+      "stderr": "Error response from daemon: get 704211017f71fb58b0983b1c80533d23382f0943317347f91ce8e990d328bb93: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "d1f74c4b43d50ca57b21361d05c6673af71fabdd3993ae383a251898d072d869",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: d1f74c4b43d50ca57b21361d05c6673af71fabdd3993ae383a251898d072d869\n"
+    },
+    {
+      "kind": "volume",
+      "id": "fbc203ef0fae6f8b56ef50f36396f769624b37b114149e50ca86444e955c3698",
+      "absent": true,
+      "stderr": "Error response from daemon: get fbc203ef0fae6f8b56ef50f36396f769624b37b114149e50ca86444e955c3698: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "bedafb3d32d9c11aac6d883c6f039cc41b7c712571f26cc886c7d53ba212c638",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: bedafb3d32d9c11aac6d883c6f039cc41b7c712571f26cc886c7d53ba212c638\n"
+    },
+    {
+      "kind": "volume",
+      "id": "ea9fc7b7b09e86906684eda965819244f0c60c11844001348b207fee0299987e",
+      "absent": true,
+      "stderr": "Error response from daemon: get ea9fc7b7b09e86906684eda965819244f0c60c11844001348b207fee0299987e: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "25f381d11917de973df9710011470201495b1cf972aff9884561334731b86010",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 25f381d11917de973df9710011470201495b1cf972aff9884561334731b86010\n"
+    },
+    {
+      "kind": "volume",
+      "id": "5f7cee6a1d29490f1bf230754c9c8be945fb1b821f82f4b31828e3601cd111ac",
+      "absent": true,
+      "stderr": "Error response from daemon: get 5f7cee6a1d29490f1bf230754c9c8be945fb1b821f82f4b31828e3601cd111ac: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "c1a7b9a37a08aa22c92d7a40765d6768fffc4fe8d369923a1bdcec1c6ac2f7d5",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: c1a7b9a37a08aa22c92d7a40765d6768fffc4fe8d369923a1bdcec1c6ac2f7d5\n"
+    },
+    {
+      "kind": "volume",
+      "id": "58b02035693e4fae0d5b3ecc3991ad1344cf5ddcc99ccb217ffe89275dd976dd",
+      "absent": true,
+      "stderr": "Error response from daemon: get 58b02035693e4fae0d5b3ecc3991ad1344cf5ddcc99ccb217ffe89275dd976dd: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "7ad134fb6ef69781830db350bc6af3475d4b38f99e7a47c77b0eba324fbaabe0",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 7ad134fb6ef69781830db350bc6af3475d4b38f99e7a47c77b0eba324fbaabe0\n"
+    },
+    {
+      "kind": "volume",
+      "id": "77a22655bd80a8a482b850002640bba56c2016c99eb2d1b1c20cc889723facda",
+      "absent": true,
+      "stderr": "Error response from daemon: get 77a22655bd80a8a482b850002640bba56c2016c99eb2d1b1c20cc889723facda: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "146d23704d0621f727d4c50bf48ac90efd7c9d5c3132dddf7df73cc540d68f14",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 146d23704d0621f727d4c50bf48ac90efd7c9d5c3132dddf7df73cc540d68f14\n"
+    },
+    {
+      "kind": "volume",
+      "id": "d73189047c61ce1197b8991e528ca342f146209befad50ff628f365fde4ba552",
+      "absent": true,
+      "stderr": "Error response from daemon: get d73189047c61ce1197b8991e528ca342f146209befad50ff628f365fde4ba552: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "87039af86eb9b74c042510ea6a418e7599c52ff75050f05ce811e66818f7ee13",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 87039af86eb9b74c042510ea6a418e7599c52ff75050f05ce811e66818f7ee13\n"
+    },
+    {
+      "kind": "volume",
+      "id": "4a9b31095f02666f8a5b12cc2844ac55312d626f27280b99d6d26ddc5d4d9c91",
+      "absent": true,
+      "stderr": "Error response from daemon: get 4a9b31095f02666f8a5b12cc2844ac55312d626f27280b99d6d26ddc5d4d9c91: no such volume\n"
+    }
+  ],
+  "owned_name_absent": true,
+  "owned_port_free": true,
+  "limits": "Exact previously observed IDs and owned name/port only; no universal host-resource assurance.",
+  "ledger": {
+    "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+    "rows": 212,
+    "states": {
+      "GREEN": 59,
+      "AMBER": 59,
+      "RED": 64,
+      "WAITS-FOUNDER": 12,
+      "SUPERSEDED": 1,
+      "SCOPE-PHASE-2": 12,
+      "SCOPE-PHASE-4": 2,
+      "SCOPE-PHASE-5": 3
+    },
+    "red_by_class": {
+      "ac": [
+        "AC-9",
+        "AC-13",
+        "G-A1-a",
+        "G-A1-b",
+        "G-A2-a",
+        "G-A2-b",
+        "G-A2-c",
+        "G-A3",
+        "G-A4-a",
+        "G-A4-b",
+        "G-A4-c",
+        "G-A4-d",
+        "G-A6-b",
+        "G-A7-a",
+        "G-A7-b",
+        "G-A7-c",
+        "G-A8-a",
+        "G-A8-b",
+        "G-A9-a",
+        "G-A9-b",
+        "G-A9-c",
+        "G-A10-a",
+        "G-A10-b",
+        "G-A10-c",
+        "G-A10-d",
+        "G-A11-a",
+        "G-A11-b",
+        "G-A12-a",
+        "G-A12-b",
+        "G-A13-b",
+        "G-A13-c",
+        "G-A13-d",
+        "G-A13-e",
+        "G-A14-a",
+        "G-A14-c",
+        "G-A15-a",
+        "G-A15-c",
+        "G-A15-d",
+        "G-A15-f",
+        "G-A16-a",
+        "G-A16-c",
+        "G-A16-d",
+        "G-FM-3",
+        "G-FM-4",
+        "G-A14-d",
+        "G-A14-e",
+        "G-A14-f"
+      ],
+      "integration": [
+        "G-I-2g",
+        "G-I-4g"
+      ],
+      "journey": [
+        "G-J4-a",
+        "G-J4-b",
+        "G-J4-c",
+        "G-J5-c",
+        "J-1.interrupted",
+        "J-1.appeals",
+        "G-J3-e",
+        "G-J3-f"
+      ],
+      "loop": [
+        "G-LS-1",
+        "G-LS-2"
+      ],
+      "refusal": [
+        "R-S7b.store",
+        "R-S1.sms-help",
+        "R-S1.overflow-delete"
+      ],
+      "scope": [
+        "SC-standing",
+        "SC-P1.dependency-register"
+      ]
+    }
+  },
+  "agent_inventory": {
+    "door_4645": "usage-limit error during census review; no review artifact found; completed earlier alias review preserved",
+    "maker_4650": "usage-limit error during C plan; no C-plan artifact found; prior B and alias packages complete",
+    "door_4651": "completed census package",
+    "active_children": 0,
+    "new_children_after_stop": 0
+  },
+  "unfinished_draft_paths_found": [],
+  "worker_release_paging_unchanged_from_R16": {
+    "packages/spine/worker.py": true,
+    "packages/spine/triage/release.py": true,
+    "packages/spine/paging.py": true
+  }
+}

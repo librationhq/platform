@@ -1,0 +1,39 @@
+{
+  "base": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "base_source": {
+    "bytes": 143727,
+    "sha256": "1ab0849154e7fac243c9e65d610fa10ec0cddb9ed234e302e3b7866fa3e9fb74"
+  },
+  "candidate_source": {
+    "bytes": 143772,
+    "sha256": "df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0"
+  },
+  "plpgsql_functions_inventoried": 41,
+  "all_functions_in_migration": 50,
+  "changed_functions": [
+    "spine.eh_episode_guard"
+  ],
+  "changed_aliases": [
+    {
+      "function": "spine.eh_episode_guard",
+      "old": "a",
+      "new": "recovery_attempt",
+      "declaration": "a spine.emergency_handoff_artifacts",
+      "query_table": "spine.emergency_handoff_attempts",
+      "qualified_uses": [
+        "tenant_id",
+        "episode_id"
+      ],
+      "source_lines": [
+        867,
+        868
+      ]
+    }
+  ],
+  "exact_reverse_substitution_restores_entire_baseline": true,
+  "all_other_function_bytes_identical": true,
+  "all_string_literals_identical": true,
+  "predicates_and_update_expressions_unchanged_except_alias_qualifiers": true,
+  "runtime_performed": false,
+  "resources_acquired": false
+}

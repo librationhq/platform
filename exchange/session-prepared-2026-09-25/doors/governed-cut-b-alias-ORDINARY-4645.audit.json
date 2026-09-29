@@ -1,0 +1,127 @@
+*Landed copy: 11 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "candidate_sha256": "df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0",
+  "exact_forward_and_reverse_substitution": true,
+  "patch_equal": true,
+  "function_count": 50,
+  "changed_functions": [
+    "eh_episode_guard"
+  ],
+  "other_functions_exact": 49,
+  "fresh_alias_occurrences": 3,
+  "changed_function_locals": [
+    "original",
+    "a",
+    "src",
+    "actor",
+    "request",
+    "op",
+    "details",
+    "who",
+    "moment",
+    "permitted_columns",
+    "attempt",
+    "box",
+    "fact",
+    "proofs",
+    "before_phase",
+    "page_row",
+    "reason"
+  ],
+  "changed_function_relation_aliases": [
+    "aa",
+    "h",
+    "o",
+    "oo",
+    "recovery_attempt",
+    "s",
+    "x"
+  ],
+  "changed_function_lexical_collisions": [],
+  "package_receipts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/0127_governed_emergency_handoff.sql",
+      "bytes": 143772,
+      "sha256": "df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/ALIAS-CENSUS.json",
+      "bytes": 46397,
+      "sha256": "8eb829e72f6f0256b963ac1eeced36b11c61d0086a65e589a544e861643f6562",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/HANDOFF.md",
+      "bytes": 4072,
+      "sha256": "e7ca42e5861a9d9443e7f102e99142fc2763fd21cb07faa51626055aefacfe98",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/INPUTS.json",
+      "bytes": 1291,
+      "sha256": "f412598b0ab13f1d9cd761f0cdd5c51914d041f265485c0817a54361121eef83",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/STATIC-CHECKS.json",
+      "bytes": 1124,
+      "sha256": "e5f8e10cd101b698352c567594b0074d241a5c1f80c480d377935b5e60e1c6e8",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/alias-fix.patch",
+      "bytes": 1148,
+      "sha256": "45443d65a196dc66d63f39b9949b513139cd9c18437dca786f569bde80f9db9b",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/audit_source.py",
+      "bytes": 5787,
+      "sha256": "373ffd18788fb2d7cbac404f74295787199186ca0b111c9d0b90bf53d6c7d174",
+      "scope": "identity only unless report states substantive read",
+      "match": true
+    }
+  ],
+  "inputs": [
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143727,
+      "sha256": "1ab0849154e7fac243c9e65d610fa10ec0cddb9ed234e302e3b7866fa3e9fb74",
+      "git": "ccd25e88178378d6798e1eaaeea8b18924870f19"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-sql-alias-4650-r1/0127_governed_emergency_handoff.sql",
+      "bytes": 143772,
+      "sha256": "df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0",
+      "scope": "candidate whole-byte comparison; affected declaration/query context read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/stdout.txt",
+      "bytes": 173,
+      "sha256": "e6fa8fcddd94ffd531bdf804f1710ebb8c49f9b6be28dc3446b684d70ea872ce",
+      "scope": "whole original read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/stderr.txt",
+      "bytes": 2782,
+      "sha256": "0f32981fa3fdd0a47ea8e7054e32cc73410bc1af85a17b1419c4217605d76381",
+      "scope": "whole original read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/result.json",
+      "bytes": 1893,
+      "sha256": "eb827ec8dc2f212464474db9c32225b62f9022fd783c572e6bf134ac3cdf3ae2",
+      "scope": "whole original read"
+    }
+  ],
+  "limits": "Source/hash/lexical audit, not SQL parser or runtime; maker whole-census not independently adopted as exhaustive proof"
+}

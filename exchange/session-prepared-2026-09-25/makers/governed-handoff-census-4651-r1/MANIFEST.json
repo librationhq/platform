@@ -1,0 +1,85 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "Source-only scratch proposal; no runtime or admission",
+  "repo": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "head": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "baseline": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-census-4651-r1/HANDOFF.md",
+      "bytes": 6342,
+      "sha256": "113614d4e565aec20dd283e19da50bbcb892d69e4ebd359875aa095e4ef47639"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-census-4651-r1/derive_census.py",
+      "bytes": 9340,
+      "sha256": "1986b588f46899bd2fb1a338c5a6549cfce3a52f666d61a7968a0543d20b6ff0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-census-4651-r1/census.json",
+      "bytes": 174169,
+      "sha256": "d378c08c1a08a5606fd77f4071a0a3263afb113f15c84cae3753f1b2c670633b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-census-4651-r1/conservation.json",
+      "bytes": 451,
+      "sha256": "17a036efc42f6bbc7e1a65ccf06b9f5fb0267f9c064a4fd1ed25f5fd7cb0675b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-census-4651-r1/test_migrations.candidate.py.txt",
+      "bytes": 120620,
+      "sha256": "a83afab68df37de46c67a54f34daa6ed478c6968ff549ceff6e77889f51b2131"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-census-4651-r1/anchor-update.patch",
+      "bytes": 3412,
+      "sha256": "cb2969dbd01353c7d2b46c61976d7307c9f14d18182edc30416ca7252c0206ce"
+    }
+  ],
+  "original_runtime_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/stdout.txt",
+      "bytes": 173,
+      "sha256": "e6fa8fcddd94ffd531bdf804f1710ebb8c49f9b6be28dc3446b684d70ea872ce"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/stderr.txt",
+      "bytes": 2782,
+      "sha256": "0f32981fa3fdd0a47ea8e7054e32cc73410bc1af85a17b1419c4217605d76381"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/result.json",
+      "bytes": 1893,
+      "sha256": "eb827ec8dc2f212464474db9c32225b62f9022fd783c572e6bf134ac3cdf3ae2"
+    }
+  ],
+  "git_source_inputs": [
+    {
+      "revision": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+      "path": "packages/spine/tests/test_migrations.py",
+      "bytes": 118986,
+      "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a"
+    },
+    {
+      "revision": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+      "path": "packages/spine/tests/sqltext.py",
+      "bytes": 6694,
+      "sha256": "762ca834177ca666f82afb045787c6c723b83d576d7b52c0bdf7000a3117ea11"
+    },
+    {
+      "revision": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "revision": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "bytes": 201690,
+      "sha256": "8a94ab183979478dd92c33d4e1c4e91be19d347ce90b6a7e2baaf48427cedff4"
+    }
+  ],
+  "migration_receipts": "census.json baseline.migration_receipts and candidate_corpus.migration_receipts enumerate every exact migration input",
+  "manifest_excludes_own_hash": true
+}

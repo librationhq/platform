@@ -1,0 +1,20 @@
+{
+  "at": "2026-09-29T08:35:23.381638+00:00",
+  "head": "fa196756d50c3d80d6f5aa6672aac9fabc67a08c",
+  "tree": "698de449119a42604fb25a664e1735996ac9e517",
+  "clean": true,
+  "counts": {
+    "always": {
+      "stripped": 103,
+      "raw": 110
+    },
+    "enable_rls": {
+      "stripped": 63,
+      "raw": 63
+    },
+    "force_rls": {
+      "stripped": 63,
+      "raw": 65
+    }
+  }
+}

@@ -1,0 +1,84 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "parent": "11f708f5282a7914d208aa7a7e85a491bedba10e",
+  "candidate": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "tree": "5bc7c67416e13ab314234a50f3739c67f3779cca",
+  "only_path": "db/migrations/0127_governed_emergency_handoff.sql",
+  "outside_exact_branch_bytes_equal": true,
+  "lookup_condition_equal": true,
+  "proof_predicate_equal_except_indentation": true,
+  "saved_patch_equals_diff": true,
+  "trigger_bindings_and_fields": {
+    "emergency_handoffs": {
+      "transition_snapshot": true,
+      "tenant_id": true,
+      "lookup_observations": false,
+      "always": true
+    },
+    "emergency_handoff_attempts": {
+      "transition_snapshot": false,
+      "tenant_id": true,
+      "lookup_observations": true,
+      "always": true
+    },
+    "emergency_handoff_outbox": {
+      "transition_snapshot": true,
+      "tenant_id": true,
+      "lookup_observations": false,
+      "always": true
+    },
+    "emergency_handoff_permits": {
+      "transition_snapshot": true,
+      "tenant_id": true,
+      "lookup_observations": false,
+      "always": true
+    }
+  },
+  "inputs": [
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143705,
+      "sha256": "b1e7dcfd5e3f707b53e16a3560481a1b4d5014811f50771cd3dbb02bfd293fcd",
+      "git": "11f708f5282a7914d208aa7a7e85a491bedba10e"
+    },
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143727,
+      "sha256": "1ab0849154e7fac243c9e65d610fa10ec0cddb9ed234e302e3b7866fa3e9fb74",
+      "git": "ccd25e88178378d6798e1eaaeea8b18924870f19"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-json-runtime-20260929/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-json-runtime-20260929/stderr.txt",
+      "bytes": 9383,
+      "sha256": "784a014e842248afc1fc6d79acb81f194b77f66c4c660d911918848680e691a2",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-json-runtime-20260929/result.json",
+      "bytes": 1893,
+      "sha256": "aebb38797f3d19f58ab0222349ddccac0627a4d4d97406c7dfb6e732d0905ff1",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-field.patch",
+      "bytes": 2507,
+      "sha256": "2a0aac157f8497008d230a71939d1fddb69cfe1cb3a2abfa0bdbfef32b445298",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-field-result.json",
+      "bytes": 306,
+      "sha256": "c17f4f3c58ae9c99ffa1d564199216a04f963a49da2ceefce35049f5312675a4",
+      "scope": "whole read"
+    }
+  ],
+  "runtime_cure_unverified": true,
+  "scope": "immutable read/hash only; no reviewer runtime or project imports"
+}

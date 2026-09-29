@@ -1,0 +1,246 @@
+{
+  "started": "2026-09-29T02:42:46.087401+00:00",
+  "child_returncode": 1,
+  "pid": 95773,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 213.39195383299375,
+  "observed": {
+    "18564610595c8e4b58c58dd491f342d4c78254235b6be9550dbdb5380538f689": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:42:46.582117753Z",
+      "volumes": [
+        "a3fd7e48ad6f38ae908755d3697f5aeba1af0184c70b0a5af25a77df9df90de1"
+      ]
+    },
+    "62a4011b72c63de55650f00d54e3148d7a0bb3f3b220877e14314b4a4e31300b": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:43:02.663381677Z",
+      "volumes": [
+        "704211017f71fb58b0983b1c80533d23382f0943317347f91ce8e990d328bb93"
+      ]
+    },
+    "d1f74c4b43d50ca57b21361d05c6673af71fabdd3993ae383a251898d072d869": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:43:51.279082755Z",
+      "volumes": [
+        "fbc203ef0fae6f8b56ef50f36396f769624b37b114149e50ca86444e955c3698"
+      ]
+    },
+    "bedafb3d32d9c11aac6d883c6f039cc41b7c712571f26cc886c7d53ba212c638": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:44:28.421731675Z",
+      "volumes": [
+        "ea9fc7b7b09e86906684eda965819244f0c60c11844001348b207fee0299987e"
+      ]
+    },
+    "25f381d11917de973df9710011470201495b1cf972aff9884561334731b86010": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:44:54.773178257Z",
+      "volumes": [
+        "5f7cee6a1d29490f1bf230754c9c8be945fb1b821f82f4b31828e3601cd111ac"
+      ]
+    },
+    "c1a7b9a37a08aa22c92d7a40765d6768fffc4fe8d369923a1bdcec1c6ac2f7d5": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:45:11.534091959Z",
+      "volumes": [
+        "58b02035693e4fae0d5b3ecc3991ad1344cf5ddcc99ccb217ffe89275dd976dd"
+      ]
+    },
+    "7ad134fb6ef69781830db350bc6af3475d4b38f99e7a47c77b0eba324fbaabe0": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:45:27.0989663Z",
+      "volumes": [
+        "77a22655bd80a8a482b850002640bba56c2016c99eb2d1b1c20cc889723facda"
+      ]
+    },
+    "146d23704d0621f727d4c50bf48ac90efd7c9d5c3132dddf7df73cc540d68f14": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:45:44.264081668Z",
+      "volumes": [
+        "d73189047c61ce1197b8991e528ca342f146209befad50ff628f365fde4ba552"
+      ]
+    },
+    "87039af86eb9b74c042510ea6a418e7599c52ff75050f05ce811e66818f7ee13": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:46:00.507241009Z",
+      "volumes": [
+        "4a9b31095f02666f8a5b12cc2844ac55312d626f27280b99d6d26ddc5d4d9c91"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "source_unchanged": true,
+  "completed": "2026-09-29T02:46:20.185258+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_wrong_slot_refuses_and_same_slot_preparation_is_read_back",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_permit_requires_current_claim_and_derives_time_settings_generation",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_settlement_keeps_generation_then_reclaim_emits_historical_name",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_free_settlement_tuple_and_wrong_observation_refuse",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_attempt_read_distinguishes_preparation_queue_and_destination",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_new_relations_tenant_isolation_and_global_settings_are_distinct",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_disabled_ownership_claim_replay_and_cursor_use_real_rows",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settled_pending_backend_loss_does_not_reopen_uncertainty",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_actual_declared_conflict_is_absorbing_and_not_seen_cancels",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settings_exact_types_and_closed_keys_with_real_seed_positive",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_card_free_artifact_shape_constraints_use_full_real_proof",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_page_link_and_ack_use_existing_real_page_writes_without_confirmation",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_committed_intent_but_new_permit_in_entry_transaction_refuses",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_real_freeze_and_revocation_block_current_entry_without_receipt_claim",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_known_history_and_recovery_are_distinct_ordered_atomic_facts",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_later_visible_earlier_transaction_stage_corrects_origin_once",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_legacy_false_sms_stage_cannot_become_web_predecessor",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_literal_version_and_legacy_web_shape_remain_disjoint",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_standalone_progress_copy_refuses_without_a_source_update",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_unavailable_preserves_absorbing_reason_and_identical_repeat_is_noop",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_execution_uncertainty_uses_closed_nonnull_contract_causes",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_known_receipt_requires_nonnull_provenance_with_lawful_model_positive",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBAcceptResultEdges.test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBAcceptResultEdges.test_unconfigured_page_projection_requires_actual_absent_contact",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_two_proof_capture_survives_immediate_checks_and_nested_rollback",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_all_seven_tenant_writers_have_reachable_scope_opposites",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_current_permit_and_current_authority_fences_have_actual_app_role_opposites",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "18564610595c8e4b58c58dd491f342d4c78254235b6be9550dbdb5380538f689",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 18564610595c8e4b58c58dd491f342d4c78254235b6be9550dbdb5380538f689\n"
+    },
+    {
+      "kind": "volume",
+      "id": "a3fd7e48ad6f38ae908755d3697f5aeba1af0184c70b0a5af25a77df9df90de1",
+      "absent": true,
+      "stderr": "Error response from daemon: get a3fd7e48ad6f38ae908755d3697f5aeba1af0184c70b0a5af25a77df9df90de1: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "62a4011b72c63de55650f00d54e3148d7a0bb3f3b220877e14314b4a4e31300b",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 62a4011b72c63de55650f00d54e3148d7a0bb3f3b220877e14314b4a4e31300b\n"
+    },
+    {
+      "kind": "volume",
+      "id": "704211017f71fb58b0983b1c80533d23382f0943317347f91ce8e990d328bb93",
+      "absent": true,
+      "stderr": "Error response from daemon: get 704211017f71fb58b0983b1c80533d23382f0943317347f91ce8e990d328bb93: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "d1f74c4b43d50ca57b21361d05c6673af71fabdd3993ae383a251898d072d869",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: d1f74c4b43d50ca57b21361d05c6673af71fabdd3993ae383a251898d072d869\n"
+    },
+    {
+      "kind": "volume",
+      "id": "fbc203ef0fae6f8b56ef50f36396f769624b37b114149e50ca86444e955c3698",
+      "absent": true,
+      "stderr": "Error response from daemon: get fbc203ef0fae6f8b56ef50f36396f769624b37b114149e50ca86444e955c3698: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "bedafb3d32d9c11aac6d883c6f039cc41b7c712571f26cc886c7d53ba212c638",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: bedafb3d32d9c11aac6d883c6f039cc41b7c712571f26cc886c7d53ba212c638\n"
+    },
+    {
+      "kind": "volume",
+      "id": "ea9fc7b7b09e86906684eda965819244f0c60c11844001348b207fee0299987e",
+      "absent": true,
+      "stderr": "Error response from daemon: get ea9fc7b7b09e86906684eda965819244f0c60c11844001348b207fee0299987e: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "25f381d11917de973df9710011470201495b1cf972aff9884561334731b86010",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 25f381d11917de973df9710011470201495b1cf972aff9884561334731b86010\n"
+    },
+    {
+      "kind": "volume",
+      "id": "5f7cee6a1d29490f1bf230754c9c8be945fb1b821f82f4b31828e3601cd111ac",
+      "absent": true,
+      "stderr": "Error response from daemon: get 5f7cee6a1d29490f1bf230754c9c8be945fb1b821f82f4b31828e3601cd111ac: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "c1a7b9a37a08aa22c92d7a40765d6768fffc4fe8d369923a1bdcec1c6ac2f7d5",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: c1a7b9a37a08aa22c92d7a40765d6768fffc4fe8d369923a1bdcec1c6ac2f7d5\n"
+    },
+    {
+      "kind": "volume",
+      "id": "58b02035693e4fae0d5b3ecc3991ad1344cf5ddcc99ccb217ffe89275dd976dd",
+      "absent": true,
+      "stderr": "Error response from daemon: get 58b02035693e4fae0d5b3ecc3991ad1344cf5ddcc99ccb217ffe89275dd976dd: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "7ad134fb6ef69781830db350bc6af3475d4b38f99e7a47c77b0eba324fbaabe0",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 7ad134fb6ef69781830db350bc6af3475d4b38f99e7a47c77b0eba324fbaabe0\n"
+    },
+    {
+      "kind": "volume",
+      "id": "77a22655bd80a8a482b850002640bba56c2016c99eb2d1b1c20cc889723facda",
+      "absent": true,
+      "stderr": "Error response from daemon: get 77a22655bd80a8a482b850002640bba56c2016c99eb2d1b1c20cc889723facda: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "146d23704d0621f727d4c50bf48ac90efd7c9d5c3132dddf7df73cc540d68f14",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 146d23704d0621f727d4c50bf48ac90efd7c9d5c3132dddf7df73cc540d68f14\n"
+    },
+    {
+      "kind": "volume",
+      "id": "d73189047c61ce1197b8991e528ca342f146209befad50ff628f365fde4ba552",
+      "absent": true,
+      "stderr": "Error response from daemon: get d73189047c61ce1197b8991e528ca342f146209befad50ff628f365fde4ba552: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "87039af86eb9b74c042510ea6a418e7599c52ff75050f05ce811e66818f7ee13",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 87039af86eb9b74c042510ea6a418e7599c52ff75050f05ce811e66818f7ee13\n"
+    },
+    {
+      "kind": "volume",
+      "id": "4a9b31095f02666f8a5b12cc2844ac55312d626f27280b99d6d26ddc5d4d9c91",
+      "absent": true,
+      "stderr": "Error response from daemon: get 4a9b31095f02666f8a5b12cc2844ac55312d626f27280b99d6d26ddc5d4d9c91: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "bb20744b51ae01f80de62a710c33adaab7257f00",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "SAFE exact alias source correction; runtime unverified",
+  "base": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "candidate_sha256": "df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-alias-ORDINARY-4645.md",
+      "bytes": 2640,
+      "sha256": "849bf0ed577b079b2ca4b48cfcd0b016051adc6ee4ce7ffd49790e163d2c4213"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-alias-ORDINARY-4645.audit.json",
+      "bytes": 5196,
+      "sha256": "45ceaff70dfb029788481101b6a197077a21bf86bf5a74040f67220d2aa1311f"
+    }
+  ],
+  "inputs": "Bound audit includes exact source/raw evidence and7package receipt identities; lexical limits explicit",
+  "reviewer_resources_acquired": false,
+  "original_failures_preserved": true
+}

@@ -1,0 +1,29 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "db/migrations/0127_governed_emergency_handoff.sql",
+    "git": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+    "bytes": 143727,
+    "sha256": "1ab0849154e7fac243c9e65d610fa10ec0cddb9ed234e302e3b7866fa3e9fb74",
+    "read_scope": "all PL/pgSQL declaration/parameter/range clauses; full changed function; targeted derived ranges"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/stderr.txt",
+    "bytes": 2782,
+    "sha256": "0f32981fa3fdd0a47ea8e7054e32cc73410bc1af85a17b1419c4217605d76381",
+    "read_scope": "whole root-owned runtime evidence"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/stdout.txt",
+    "bytes": 173,
+    "sha256": "e6fa8fcddd94ffd531bdf804f1710ebb8c49f9b6be28dc3446b684d70ea872ce",
+    "read_scope": "whole root-owned runtime evidence"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-record-runtime-20260929/result.json",
+    "bytes": 1893,
+    "sha256": "eb827ec8dc2f212464474db9c32225b62f9022fd783c572e6bf134ac3cdf3ae2",
+    "read_scope": "whole root-owned runtime evidence"
+  }
+]

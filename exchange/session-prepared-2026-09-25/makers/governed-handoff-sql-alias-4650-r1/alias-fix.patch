@@ -1,0 +1,13 @@
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -864,8 +864,8 @@
+    op:='owner_claimed';details:=request->'body';who:=jsonb_build_object('type','human','ref',actor.handle);
+   ELSIF OLD.recovery_pending AND NOT NEW.recovery_pending THEN
+    permitted_columns:=ARRAY['recovery_pending'];
+-   IF EXISTS(SELECT 1 FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a USING(tenant_id,attempt_id)
+-    WHERE a.tenant_id=NEW.tenant_id AND a.episode_id=NEW.episode_id AND o.state IN ('claimed','reconcile')) THEN
++   IF EXISTS(SELECT 1 FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts recovery_attempt USING(tenant_id,attempt_id)
++    WHERE recovery_attempt.tenant_id=NEW.tenant_id AND recovery_attempt.episode_id=NEW.episode_id AND o.state IN ('claimed','reconcile')) THEN
+     PERFORM spine.eh_refuse('eh_recovery_consistency'); END IF;
+    attempt:=(SELECT x FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id
+      AND x.status='observed' ORDER BY x.contact_index DESC LIMIT 1);

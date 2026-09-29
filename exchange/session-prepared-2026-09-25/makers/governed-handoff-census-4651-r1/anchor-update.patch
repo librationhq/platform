@@ -1,0 +1,56 @@
+--- a/packages/spine/tests/test_migrations.py
++++ b/packages/spine/tests/test_migrations.py
+@@ -1343,6 +1343,9 @@
+     # it moves with it rather than being left to rot beside it.)
+     # Re-measured 2026-09-28: 0126 adds five ALWAYS statements; the
+     # dated earlier measurements remain in the docstring below.
++    # Re-measured 2026-09-29 (PR83 / 0127): current stripped anchors
++    # are 103 ALWAYS and 63 ENABLE RLS; the prior dated prose above
++    # is historical. Exact source/live distinctions are appended below.
+     # Both are anchored in
+     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
+     # the measurement that produces both numbers is written down.
+@@ -1670,6 +1673,27 @@
+         tables. The RLS source anchor remains 56 under both readings.
+         The dated 2026-08-25 and 2026-09-15 measurements above are history;
+         this paragraph and the assertions below describe the current corpus.
++
++        **RE-MEASURED 2026-09-29 (PR83 / Cut-B):** at ccd25e881783,
++        127 migrations contain 103 comment-stripped ALWAYS occurrences,
++        110 raw, 99 literal statements naming 98 distinct pairs, and the
++        same four dynamic RI-hardening spellings. 0127 adds 36 literal
++        statements/pairs and seven ENABLE/FORCE RLS statements. ENABLE RLS
++        is 63 stripped/raw; FORCE RLS is 63 stripped and 65 raw.
++        The four dynamic spellings are not four catalogue triggers: they
++        iterate internal RI triggers, excluded by the live query above.
++        The repeated literal pair remains delivery_projections /
++        delivery_moves_are_lawful. Of 63 source RLS tables, two are in
++        intake_meta and two spine tables were retired (assignments in0049,
++        deliveries in0070), leaving 59 live spine RLS tables.
++        The recorded three-selector Cut-B run on PostgreSQL18.6 printed
++        98 noninternal spine ALWAYS triggers and 59 ENABLE/59 FORCE among
++        74 ordinary spine tables. It ended two PASS / one ERROR: later
++        receipt recovery hit an ambiguous a.tenant_id in eh_episode_guard.
++        That error remains; this census is not a successful suite verdict.
++        Count agreement is not a live pair-set or internal-trigger audit.
++        The intact PR48 paragraph and older numbers above are dated
++        history; these measurements govern the current numeric anchors.
+         """
+         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
+         # the docstring above recomputable: it REDs the day either anchor
+@@ -1678,13 +1702,13 @@
+         stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
+         self.assertEqual(
+             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
+-                for s in stripped), 67,
++                for s in stripped), 103,
+             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
+             "in the docstring above (and in `_WEAKENING`'s note) — a count "
+             "that lives only in prose is one nobody recomputes")
+         self.assertEqual(
+             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
+-                               re.IGNORECASE)) for s in stripped), 56,
++                               re.IGNORECASE)) for s in stripped), 63,
+             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
+             "two places")
+ 

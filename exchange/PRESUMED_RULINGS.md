@@ -1226,3 +1226,39 @@ Automatic approval review rejected the delegated new witness creation under its 
 - **Reasoning and evidence:** T2 isolated fictional proof correction, no real-use cliff. The PR103 run reached UndefinedColumn for NEW.lookup_observations in eh_validate_capture on all three episode commits. Combining a table discriminator with a field reference in one SQL expression still binds the absent field. A PL/pgSQL branch prevents compiling that expression for other row types. The field checks and not_seen proof/cancelled-outbox requirements remain identical.
 - **Reversal cost:** One branch boundary in new0127 only; old126 migrations, tests, worker, permissions and all other product files remain exact. Actual3tests/16.154s errored; no later case or catalogue credit. One container, one volume and child/group positively closed.
 - **Undo path:** Additive reviewed correction/revert, with full failure evidence retained. Independent source review and actual runtime remain required. Full B/C/clock/oracle/admission/real-use and all specific holds persist.
+
+
+## PR-105 — 2026-09-29T02:38:30.439059+00:00 — remaining producer runtime against integrated B
+
+- **Question:** Can independent producer verification proceed while the measured episode alias cure is drafted?
+- **Assumed decision:** Run the original Cut-A route case and the18 previously unrun CutBProducer methods on unchangedccd25, omitting two already passed producer methods. Use the existing finite600s worker85/port5586 wrapper and only its exact owned resources. Root freezes W2 for the lease; agents remain source/report only.
+- **Reasoning and evidence:** T2 local fictional authority/proof verification, no real-use cliff. Producer artifact paths do not need the failed episode recovery clause. Three-case lease is closed and its2PASS/1ERROR evidence saved in6a27472. These cases cover actual HTTP, role, replay, canonical body, transaction, settings and proof controls without provider or local TSA work.
+- **Reversal cost:** No product/test modification. Temporary fictional database/process only; exact identity cleanup and source preservation are required. Existing warning remains, no dependency change.
+- **Undo path:** Stop/reap own child and remove only exact owned container/volume. Preserve full streams and any errors, no weakened assertions. Continue alias cure and remaining store/fence/history/export/clock/C/oracle obligations; all specific holds unchanged.
+
+
+## PR-106 — 2026-09-29T02:42:25.354974+00:00 — measured recovery alias cure and remaining B controls
+
+- **Question:** What corrects the observed recovery-completion alias error while retaining every proof obligation?
+- **Assumed decision:** Integrate independently reviewed maker4650 two-line0127 alias rename a to recovery_attempt in eh_episode_guard, retaining the declared artifact variable and all query predicates. After clean commit, run49 unchanged selectors: the remaining48 store/proof/fence/history/origin/source/remaining cases plus the one errored final history case. Existing worker85/5586 owns a finite600s lease; omit passed producers/final cases, long acceptance, export and intended walking RED.
+- **Reasoning and evidence:** T2 isolated fictional proof correction/verification, no real-use cliff. Actual3-case run reached2PASS and one AmbiguousColumn. Complete candidate reverses exactly toccd25 except this alias and its two qualifiers; maker census and independent review bounded to source. PR10519producer cases passed33.184s with both observed containers/volumes and process positively closed. Source test anchors remain separately pending measured census.
+- **Reversal cost:** Two source lines only; all guards, values, tests, prior126 migrations, worker/release/paging/fake and other files preserved. Broader runtime can expose further defects and is not assumed green.
+- **Undo path:** Additive reviewed correction/revert; preserve whole failed and positive evidence and cleanup exact owned resources. No new provider/TSA or external authority; clock/export/C/full oracle and admission obligations remain. All specific holds survive.
+
+
+## PR-107 — 2026-09-29T08:35:23.275576+00:00 — complete pending census maintenance at founder stop
+
+- **Question:** How can the completed census proposal be closed when its assigned checker hit the usage limit?
+- **Assumed decision:** Root, who did not author the candidate, independently reviews its exact source and scanner counts, integrates only the two measured anchors plus additive annotations, and runs the existing migration-lint module. No new agent or feature work. Save the finished49case run and five unresolved failures for continuation.
+- **Reasoning and evidence:** T2 verification-instrument maintenance for the already integrated fictional schema; no real-use cliff or new instrument authority. Counts and whole AST conservation independently measured; root source review preserved.49tests212.830s yielded44PASS/fiveFAIL, not fullGREEN; all nine observed containers/nine volumes and group positively closed.
+- **Reversal cost:** Two expected integers and dated prose in the existing permitted file; every other executable AST exact. No test is skipped/deleted and no matching regex or threshold weakened.
+- **Undo path:** Additive correction/revert if measurement is disproved. No more runtime/resource or repair cycle after this bounded source validation. Preserve unfinished C plan and review as usage-limit failures without a fabricated handback; write STOP/handoff and commit.
+
+
+## PR-108 — 2026-09-29T08:45:56.963215+00:00 — exchange-only closing record under founder STOP
+
+- **Question:** What is the honest preserved milestone after current work finishes and agents hit the usage limit?
+- **Assumed decision:** Save complete source/evidence and exact next-agent handoff/prompt, preserve five actual failures, stop all new work. Final records only under exchange/. Omit optional canonical continuity writes rejected by automatic review; no override or proxy retry.
+- **Reasoning and evidence:** T0 local reports, off-cliff.49tests finished44PASS/5FAIL and owned resources closed; sourcefa196756 clean,10lintPASS. Cplan and assigned censusreview produced no deliverable after usage-limit errors. Explicit nonmaker root review closes only the completed census proposal. Latest STOP lives in exchange handoff/docket; old canonical ACTIVE banners are historical.
+- **Reversal cost:** Append-only reports and recoverable local commits. No timer, deployment, external act or formal capability admission. Canonical continuity files stay byte-identical.
+- **Undo path:** Founder continuation resumes from the exchange handoff; never erase failures or infer release of specific holds. Full platform remains incomplete; goal pauses, not completes.

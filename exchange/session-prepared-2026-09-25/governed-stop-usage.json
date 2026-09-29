@@ -1,0 +1,16 @@
+{
+  "at": "2026-09-29T08:45:56.963215+00:00",
+  "usage": {
+    "timestamp": "2026-09-29T08:45:46.612Z",
+    "total_token_usage": {
+      "input_tokens": 440887539,
+      "cached_input_tokens": 431192960,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 2053611,
+      "reasoning_output_tokens": 680307,
+      "total_tokens": 442941150
+    }
+  },
+  "child_count_distinct": 20,
+  "child_tokens_and_dollars": "unavailable"
+}

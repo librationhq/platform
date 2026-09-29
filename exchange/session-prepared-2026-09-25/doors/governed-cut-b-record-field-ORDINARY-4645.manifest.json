@@ -1,0 +1,27 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "SAFE exact source branch cure; runtime unverified at issuance",
+  "parent": "11f708f5282a7914d208aa7a7e85a491bedba10e",
+  "candidate": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-record-field-ORDINARY-4645.md",
+      "bytes": 7191,
+      "sha256": "ba02d530aad0446ffcbac82daf6caebc28cc41127638040f58ce460b0b7cadb6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-record-field-ORDINARY-4645.audit.json",
+      "bytes": 3141,
+      "sha256": "c640a70b2c9be83c3fb2f56da06d8e8cb9ae238761710db35236ec42fdb7830f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-record-field-ORDINARY-4645.audit-final.json",
+      "bytes": 3549,
+      "sha256": "9f384b6b40a4497677bfa295f4bfe27617131ad08609253e50094ef26766f28e"
+    }
+  ],
+  "inputs": "Bound audit-final.json carries exact immutable source/raw input identities; initial extraction error preserved separately",
+  "reviewer_resources_acquired": false,
+  "original_failures_preserved": true
+}

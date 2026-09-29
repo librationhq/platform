@@ -1,0 +1,39 @@
+{
+  "files": [
+    {
+      "path": "0127_governed_emergency_handoff.sql",
+      "bytes": 143772,
+      "sha256": "df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0"
+    },
+    {
+      "path": "ALIAS-CENSUS.json",
+      "bytes": 46397,
+      "sha256": "8eb829e72f6f0256b963ac1eeced36b11c61d0086a65e589a544e861643f6562"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 4072,
+      "sha256": "e7ca42e5861a9d9443e7f102e99142fc2763fd21cb07faa51626055aefacfe98"
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 1291,
+      "sha256": "f412598b0ab13f1d9cd761f0cdd5c51914d041f265485c0817a54361121eef83"
+    },
+    {
+      "path": "STATIC-CHECKS.json",
+      "bytes": 1124,
+      "sha256": "e5f8e10cd101b698352c567594b0074d241a5c1f80c480d377935b5e60e1c6e8"
+    },
+    {
+      "path": "alias-fix.patch",
+      "bytes": 1148,
+      "sha256": "45443d65a196dc66d63f39b9949b513139cd9c18437dca786f569bde80f9db9b"
+    },
+    {
+      "path": "audit_source.py",
+      "bytes": 5787,
+      "sha256": "373ffd18788fb2d7cbac404f74295787199186ca0b111c9d0b90bf53d6c7d174"
+    }
+  ]
+}
