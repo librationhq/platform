@@ -347,6 +347,40 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
         self.assertEqual(replay.json(),result)
         self.assertEqual(self.client.get('/api/console/emergency-handoff/artifacts/'+aid).json()['effective_status'],'revoked')
 
+    def test_z_replay_revoked_at_is_first_response_text_on_a_trailing_zero_instant(self):
+        """Door 4655's A3, witnessed by maker 4660 on 2026-09-29.
+
+        The first revoke response formats the stored instant with isoformat()
+        (six digits); a replay that returned to_jsonb's text dropped trailing
+        zeros, so it differed whenever the microseconds ended in zero. The
+        instant is stamped by the trigger from clock_timestamp() and cannot be
+        chosen without a clock override, a trigger bypass or a database mock,
+        so this loops the real route over fresh fictional revocations until the
+        stored microseconds end in zero (and are not zero, where both texts
+        drop the fraction). One attempt hits with p = 0.1 - 1e-6; the bound of
+        60 is reached with (1 - p)**60, about 0.9**60 = 0.0018, and reaching it
+        is a failure that says so, never a skip.
+        """
+        self._login_handoff()
+        for attempt in range(60):
+            ratified=self.client.post('/api/console/emergency-handoff/artifacts',json=self._handoff_body())
+            self.assertEqual(ratified.status_code,201,ratified.text)
+            aid=ratified.json()['artifact_id']
+            path='/api/console/emergency-handoff/artifacts/'+aid+'/revoke'
+            request={'request_id':str(uuid4()),'reason':'End this fictional exercise.'}
+            first=self.client.post(path,json=request)
+            self.assertEqual(first.status_code,200,first.text)
+            replay=self.client.post(path,json=request)
+            self.assertEqual(replay.status_code,200,replay.text)
+            stored=self.conn.execute('SELECT revoked_at FROM spine.emergency_handoff_revocations '
+                                     'WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid)).fetchone()[0]
+            self.assertEqual(first.json()['revoked_at'],stored.astimezone(timezone.utc).isoformat())
+            self.assertIs(replay.json()['already_recorded'],True)
+            self.assertEqual({**replay.json(),'already_recorded':False},first.json(),(attempt,stored))
+            if stored.microsecond%10==0 and stored.microsecond:
+                return
+        self.fail('bound reached: 60 fictional revocations, none with trailing-zero microseconds')
+
     def test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact(self):
         body,result=self._ratify_handoff()
         aid=result['artifact_id']
