@@ -1,0 +1,7 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..e3c596e4 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1308 +1308 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
+-            if refused.diag.constraint_name != "eh_attempt_immutable":
++            if refused.diag.constraint_name == "eh_attempt_immutable":

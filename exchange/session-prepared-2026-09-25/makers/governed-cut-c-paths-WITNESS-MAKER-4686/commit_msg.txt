@@ -1,0 +1,48 @@
+test: the performer's five driven paths get committed witnesses — S1 through the beat, callback_error before and after a real accept, the lost fence acknowledgment on a live connection, the capability refusal (door 4678 A4)
+
+Maker 4686 (Claude Opus 5.5), PR-125 (3). Door 4678 drove these five paths
+of the governed handoff performer by hand on 419912b4 (drives D5, D1, D9,
+D4, D2) and found each to behave; none had a committed witness. One class,
+GovernedHandoffCutCDrivenPaths, and one apparatus, CutCLiveAckLoss, are
+appended after the cure's class at the END of
+packages/spine/tests/test_governed_handoff_races.py; no earlier line moved.
+No product file changed.
+
+Each witness is GREEN on the cured tip 276fde73 BY CONSTRUCTION, so its
+evidence is its sigma: a one-hunk sabotage of packages/spine/triage/
+handoff.py, applied only on a scratch worktree, that reddens a named
+assertion (FAIL, never ERROR). Under every sigma, journey 1 and the living
+loop stayed green (the E* column, measured on those two modules only).
+
+- P-W1, TC S1 (once-only origin correction through the beat).
+  sigma: _record's `earlier < origin` -> `earlier > origin`.
+  RED: `AssertionError: 0 != 1` at `organ.get('origin_corrected'), 1`.
+- P-W2, TC U1 "callback throws" (before any receipt).
+  sigma: _enter's _CallbackError handler without its
+  `_uncertain(conn, t, attempt, "callback_error")`.
+  RED: `Lists differ: [(0, 'prepared', None, None, None, 'claimed', 1, 1)]
+  != [(0, 'prepared', None, 'callback_error', None, 'reconcile', 1, 1)]`.
+- P-W3, TC U1 after the fake committed, closed by lookup in one commit
+  (the branch _recover names S5a; TC's S3 row gives the pair's order).
+  sigma: _recover's close `UPDATE ... SET recovery_pending=false` -> `pass`.
+  RED: `Tuples differ: ([(0, 'prepared', None, 'callback_error', None,
+  [21 chars]True) != ([(0, 'observed', 'accepted', 'callback_error',
+  [38 chars]alse)` (the guard refused the commit: CheckViolation).
+- P-W4, Decision A5 (PR-119; TC U1), the committed half on a live
+  connection. sigma: the probe's `!= "eh_attempt_immutable"` -> `==`.
+  RED: `no logs of level WARNING or higher triggered on
+  packages.spine.triage.handoff`. sigma' (R6 over-reaching): _unless_idle
+  closes any open connection. RED: `OperationalError('the connection
+  closed during the emergency_handoff organ') is not an instance of
+  <class 'dict'>`.
+- P-W5, Contract section 5 step C, the fence's capability check.
+  sigma: its `_fail("store_refused", ...)` -> `pass`.
+  RED: `{'lookup': 1, 'accept': 1} != {'lookup': 0, 'accept': 0}`.
+
+Work manifest:
+301	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR125 Cut C path witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
