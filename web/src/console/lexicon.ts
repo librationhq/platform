@@ -34,12 +34,12 @@
 // says the opposite of why that task exists.
 //
 // **`null` IS NOT A GAP IN THIS FILE — IT IS THE FLAG.** The map is TOTAL
-// over every word the six registries admit (~~107~~ **114** keys), so a word
-// he has given
+// over every word the six registries admit (~~107~~ ~~114~~ **117** keys),
+// so a word he has given
 // no sentence is present and explicitly `null`: the surface renders the
 // literal raw — the safe direction, honest-ugly rather than fluent-false —
 // and the word is on §11-A35's list for his hand. **~~Eighty-one of the 107~~
-// Eighty-eight of the 114 are
+// ~~Eighty-eight of the 114~~ Ninety-one of the 117 are
 // null.** He drew eight words and ratified eighteen more, and the eighteen are
 // the ones an operator meets first.
 //
@@ -53,23 +53,28 @@
 // founder ratified this same day. **§11-A20 is the surface that is GUARDED
 // (`test_console_lexicon.py` re-derives its six numbers from the migrations
 // every run); this header is prose, and prose is what rots. Counted from the
-// map itself, now: 114 keys · 26 with a sentence · 88 `null`.**
+// map itself, now: ~~114 keys · 26 with a sentence · 88 `null`~~ 117 keys ·
+// 26 with a sentence · 91 `null`.** **RE-COUNTED 2026-09-29: 0127, the
+// governed fictional emergency handoff, minted THREE words (89 → 92) —
+// `emergency_handoff.artifact_ratified`, `emergency_handoff.artifact_revoked`
+// and `redirect.handoff_progress` — and all three are `null`, because he has
+// drawn and ratified no sentence for any of them.**
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
 // it was written, and the same commit's own test proved it:**
 // `event:notice.dispatched` is `null` and the ledger headline renders it RAW.
 // The true shape, counted from this map on `4d41ebc` — ~~107 keys, 26 with a
-// sentence, 81 `null`~~ **114 keys, 26 with a sentence, 88 `null`** at
-// 2026-08-29:
+// sentence, 81 `null`~~ ~~114 keys, 26 with a sentence, 88 `null`~~ at
+// 2026-08-29, **117 keys, 26 with a sentence, 91 `null`** at 2026-09-29:
 //
 //   · SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
 //     restore-reach `reason` axis (3 of 3). Those two slots are total.
 //   · SPEAK IN PART — `channel` 3 of 5 (`in_app` and `push` are null),
-//     `delivery` 2 of 8, `event` 9 of ~~82~~ **89**. The ledger headline is
-//     the slot
-//     this matters most on: ~~seventy-three~~ **eighty** event words reach it
-//     with no
+//     `delivery` 2 of 8, `event` 9 of ~~82~~ ~~89~~ **92**. The ledger
+//     headline is the slot
+//     this matters most on: ~~seventy-three~~ ~~eighty~~ **eighty-three**
+//     event words reach it with no
 //     sentence and render as the wire's own term.
 //   · RAW BY HIS RULING, and not in the map at all — `delivery:
 //     gateway_accepted`, `urgency:urgent`, `urgency:critical` (he writes the
@@ -132,8 +137,9 @@
  *  lost one, and a word the schema added with no entry at all. */
 export const LEXICON: Record<string, string | null> = {
   // ── EVENT LITERALS · `spine.event_literals` (~~82 words, 0002+0076+0079+
-  //    0084+0094+0095+0102~~ **89 words, those seven plus 0114+0120+0122+
-  //    0123** — re-counted 2026-08-29, old list struck) → §5.7's ledger
+  //    0084+0094+0095+0102~~ ~~89 words, those seven plus 0114+0120+0122+
+  //    0123~~ — re-counted 2026-08-29, old list struck; **92 words, those
+  //    eleven plus 0127** — re-counted 2026-09-29) → §5.7's ledger
   //    headline. HE DREW THREE AND
   //    RATIFIED SIX — the six whose producers are routed or already
   //    observed there.
@@ -184,6 +190,21 @@ export const LEXICON: Record<string, string | null> = {
   'event:delivery.resent_on_ambiguity': null,
   'event:delivery.state_changed': null,
   'event:delivery.suppressed_shadow': null,
+  // 0127's first word — the governed fictional emergency handoff. A named
+  // human RATIFIED a standing authority, and the ratification activates
+  // nothing live (0127's own note: "named fictional standing authority, no
+  // live activation"). `null`, and deliberately: he has drawn no sentence for
+  // it and ratified none, and a sentence here would be this build telling
+  // an operator whose authority now stands. It is CARD-FREE (`card_id`
+  // NULL, 0127's own `card_scope` arm), so the card Ledger never meets it;
+  // raw is the safe direction. §11-A35 carries it onto the sheet.
+  'event:emergency_handoff.artifact_ratified': null,
+  // 0127's second word, and the first one's reversal: a named human
+  // REVOKED that standing authority (0127's note: "named reversal of
+  // standing authority"), card-free like it. `null` for the same reasons —
+  // he has drawn and ratified no sentence for it, and raw is the safe
+  // direction. §11-A35 carries it onto the sheet.
+  'event:emergency_handoff.artifact_revoked': null,
   // A READING (§3 R-b of the sheet, taken as drafted): the literal is sealed
   // by `criteria/people.py::seal_assessment`, which decides WHO is affected
   // — an audience, in his own word. `Impact assessed` is closer to the wire
@@ -236,6 +257,19 @@ export const LEXICON: Record<string, string | null> = {
   // the person read it or walked through the door.
   'event:redirect.deflection_sealed': 'Shown a better door', // A35-RAT 2026-08-14
   'event:redirect.handoff_confirmed': null,
+  // 0127's third word — the governed fictional emergency handoff's own
+  // progress. It records the episode's BOUNDED STATE AND RECOVERY, at most
+  // one per episode revision, staged by 0127's triggers as the
+  // episode, its attempts, its outbox and its permits move (0127's note:
+  // "bounded fictional handoff state and recovery, never human
+  // acknowledgment"). It is NEVER a human acknowledging the handoff — that
+  // is `redirect.handoff_confirmed`, directly above — so a sentence that
+  // read like one would claim an act no human did. `null`, and
+  // deliberately: he has drawn and ratified no sentence for it. It is
+  // card-scoped, so the day an episode's progress is sealed the card Ledger
+  // renders it raw, the safe direction until his hand. §11-A35 carries it
+  // onto the sheet.
+  'event:redirect.handoff_progress': null,
   'event:report.dispositioned': null,
   'event:report.media_stored': null,
   // THE ONE ENTRY WHERE HIS HEADLINE AND THE WIRE WORD NAME DIFFERENT NOUNS,
