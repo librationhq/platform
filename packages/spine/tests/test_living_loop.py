@@ -1284,7 +1284,7 @@ class LivingLoop(unittest.TestCase):
             worker._STOPPING = False
         self.assertEqual(
             stopped["stopped_before"],
-            ["understanding", "lifecycle", "dispatch", "last_inch", "chain",
+            ["emergency_handoff", "understanding", "lifecycle", "dispatch", "last_inch", "chain",
              # organ 10 (2026-09-24, D-7): the terminal — right after the
              # chain, and it honours a stop like every sibling.
              "terminal",
