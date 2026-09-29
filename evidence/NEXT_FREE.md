@@ -251,3 +251,7 @@ driver; this one now has both.
 **Spent 2026-09-30 02:28 IST by the same session, appended:** **4694** (maker: four handoff witnesses say what they prove; P-W1 fails where it errored — tests only). **Next free id for a new agent here: 4695.**
 
 **Spent 2026-09-30 02:43 IST by the same session, appended:** **4695** (door: the SMS distress unit — briefed when its maker hands back), **4696**, **4697**, **4698** (makers: the ride-back ask — its witnesses, its build, the window's end), **4699** (door: the plan for the second amendment of 0127). **Next free id for a new agent here: 4700.**
+
+**Spent 2026-09-30 02:53 IST by the same session, appended:** **4700** (door: the witness-words unit of maker 4694). **Next free id for a new agent here: 4701.**
+
+**Spent 2026-09-30 02:54 IST by the same session, appended:** **4701** (door: the plan for the as-of question's valid-time half). **Next free id for a new agent here: 4702.**
