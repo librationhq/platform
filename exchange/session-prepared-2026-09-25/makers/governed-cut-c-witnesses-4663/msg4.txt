@@ -1,0 +1,27 @@
+test: Cut C witnesses — the connection, the seam and the clock the organ accepts (C-W13, C-W28, C-W30)
+
+Plan v2 §8.2's organ-boundary family, appended to test_governed_handoff.py as
+GovernedHandoffCutCOrganBoundaries. C-W13 covers all four connection cases,
+including psycopg's per-connection isolation_level (door 4659's v1 A5) and
+asserts organ()'s exact "HandoffRefused: <message>" (v1 A6). C-W28 discloses
+that no ordinary notice is composed: "not sent" is carried by the dispatch
+organ never running with the fake.
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W13 (R18): "AssertionError: None != 'HandoffRefused: This act requires
+  an idle autocommit connection.'" for case intrans (all six subtests fail
+  at the same assertion).
+- C-W28 (seam recognition): "AssertionError: {'armed': 0, 'dispatched': [],
+  'refused': [], 'released': []} != {'unconfigured': 'adapter (the SMS seam
+  — no provider exists at T0)'}".
+- C-W30 (injected now): "AssertionError: 0 != 1" at one receipt.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+145	0	packages/spine/tests/test_governed_handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

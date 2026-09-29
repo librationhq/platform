@@ -1,0 +1,32 @@
+test: Cut C witnesses — process death at every kill point (C-W6, C-W7, C-W8, C-W9, C-W14, C-W18)
+
+Plan v2 §8.2's process-death family, appended after every existing line of
+test_governed_handoff_races.py (GovernedFakeReceiptTest byte-identical), with
+the child-process apparatus: CutCWatch (a real psycopg connection that
+forwards or withholds its own COMMIT and can lose its acknowledgment),
+patches of GovernedHandoffFake.lookup/accept inside a python -c child that
+subprocess reaps, and cutc_barrier for the later families. C-W18's second
+connection is released by a named threading.Timer (door 4659 A10). C-W14's
+callback sleeps 12 s, not the plan's 11, to widen the parent's window.
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W6 (F4/U8): "Lists differ: [] != [('claimed', 1)]" (claimed row after the child).
+- C-W7 (F5, F6; F2/F3 folded, no σ of their own): "Lists differ: [] != [('claimed', 1)]" for (ii).
+- C-W8 (F7): "AssertionError: 0 != 1" at fake receipts = 1 after the child.
+- C-W9 (F8): "AssertionError: 0 != 1" at receipts = 1.
+- C-W14 (R4): "AssertionError: 0 != 1" at receipts = 1.
+- C-W18 (R10): "AssertionError: 0 != 1" at receipts = 1.
+The apparatus was also self-checked against B's own typed SQL in a scratch
+run (not committed): lose_ack commits the permit then closes the socket;
+exit-before-COMMIT commits nothing (child rc 31); the pause-before-BEGIN
+point holds no relation lock.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+436	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

@@ -1,0 +1,26 @@
+test: Cut C witnesses — the fake's store busy, missing or foreign (C-W19, C-W20)
+
+Plan v2 §8.2's SQLite-boundary family, appended to
+test_governed_handoff_races.py as GovernedHandoffCutCSqliteBoundary. The
+store is made busy by a test connection's BEGIN IMMEDIATE (the fake's
+busy_timeout is 100 ms) and missing by renaming its file away and back; no
+store row is edited. R14 (unknown receipt blocks the next contact) is
+carried in C-W20 as assertions with no σ of their own (plan v2 A13).
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W19 (R11/U4): "AssertionError: Lists differ: [] != ['reconcile']".
+- C-W20 (R12; R14 folded): "AssertionError: None is not True" at P true.
+A scratch probe of the fake alone (no database, not committed) confirmed the
+apparatus: under the held write lock lookup returns not_seen and accept
+unavailable; with the file renamed away lookup returns unavailable and the
+file is not re-created; restored, accept returns accepted.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+117	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

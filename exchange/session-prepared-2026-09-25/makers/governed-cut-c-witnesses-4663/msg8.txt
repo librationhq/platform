@@ -1,0 +1,27 @@
+test: Cut C witnesses — the start cap, its boundary and its racing workers (C-W21a, C-W21b, C-W21c, C-W22)
+
+Plan v2 §8.2's cap family, appended to test_governed_handoff_races.py as
+GovernedHandoffCutCCap. C-W22 (a witness of B's eh_budget and deadline
+guards over real time) is the explicit acceptance_C_W22_… method, outside
+default discovery as PR-97's was. C-W21(c) races two workers released
+together by a threading.Barrier instead of the plan's "wrapper pause": door
+4659 A1 showed any pause inside a performer transaction deadlocks against
+_mark_beat, and a pause before BEGIN would serialize the two.
+
+Results on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663):
+- C-W21a: "AssertionError: 0 != 10" at 10 receipts.
+- C-W21b: "AssertionError: 0 != 9" at 9 receipts after the first beat.
+- C-W21c: "AssertionError: 0 != 9" at 9 receipts after the first beat.
+- C-W22 (run by name): "AssertionError: 0 != 10" at 10 receipts. This is
+  setup-shaped (its schedule needs the performer), not the witness's own
+  RED; that RED is owed under its σ (eh_budget's '70 seconds' → '60
+  seconds') once the performer exists.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+174	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

@@ -1,0 +1,436 @@
+
+
+# ═════════════════════════════════════════════════════════════════════════
+# PR-117 CUT C — PROCESS-DEATH, CONCURRENCY AND SQLITE-BOUNDARY WITNESSES
+# (maker 4663, 2026-09-29; plan v2 §8.2 with door 4659's A1, A2, A10).
+# Appended after every line above; GovernedFakeReceiptTest is byte-identical.
+#
+# The RED discipline of test_governed_handoff.py's Cut C banner holds here:
+# the incumbent `worker.beat` and B-present names only. KILL POINTS ARE TEST
+# APPARATUS IN A CHILD PROCESS (Contract §7): patches of the B-present seams
+# `GovernedHandoffFake.lookup` / `.accept`, or a connection that watches its
+# own statements, inside a `python -c` child that `subprocess` reaps. PAUSES
+# are taken only where the paused connection holds no lock (door 4659 A1),
+# and every pause is released on a condition the test observes.
+# ═════════════════════════════════════════════════════════════════════════
+import os
+import re
+import threading
+import time
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import psycopg
+from psycopg.conninfo import make_conninfo
+
+from packages.spine.tests import db_util
+from packages.spine.tests import test_governed_handoff as gh
+
+
+class CutCCursor(psycopg.Cursor):
+    """Apparatus: records each statement's text on its connection and runs an
+    optional hook before sending it (a pause, never a change to the SQL)."""
+    def execute(self, query, params=None, **kwargs):
+        text = query if isinstance(query, str) else str(query)
+        self.connection.cutc_seen.append(text)
+        if self.connection.cutc_before_statement:
+            self.connection.cutc_before_statement(text)
+        return super().execute(query, params, **kwargs)
+
+
+class CutCWatch(psycopg.Connection):
+    """Apparatus: a real psycopg connection that watches its own transaction
+    boundaries (psycopg sends BEGIN/COMMIT through `_exec_command`).
+
+    `cutc_before_begin()` runs before a top-level BEGIN is sent — a pause
+    point where this connection holds no lock. `cutc_at_commit(seen)` sees the
+    statements of the transaction being committed and returns None (forward
+    it), 'exit' (the process dies before COMMIT is sent: F3), or 'lose_ack'
+    (COMMIT is sent and its result read, then the socket is closed and the
+    caller gets a connection error: the acknowledgment is lost, U8 / F8).
+    """
+    cutc_before_statement = cutc_before_begin = cutc_at_commit = None
+
+    def _exec_command(self, command, result_format=psycopg.pq.Format.TEXT):
+        raw = command if isinstance(command, bytes) else b''
+        if raw.startswith(b'BEGIN'):
+            if self.cutc_before_begin:
+                self.cutc_before_begin()
+            self.cutc_seen = []
+        elif raw == b'COMMIT' and self.cutc_at_commit:
+            verdict = self.cutc_at_commit(self.cutc_seen)
+            if verdict == 'exit':
+                os._exit(31)
+            if verdict == 'lose_ack':
+                yield from super()._exec_command(command, result_format)
+                self.pgconn.finish()
+                raise psycopg.OperationalError('fictional acknowledgment loss after COMMIT was sent')
+        return (yield from super()._exec_command(command, result_format))
+
+
+def cutc_watch(dsn, tenant, **hooks):
+    conn = CutCWatch.connect(dsn, autocommit=True)
+    conn.cursor_factory = CutCCursor
+    conn.cutc_seen = []
+    for name, hook in hooks.items():
+        setattr(conn, 'cutc_' + name, hook)
+    conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+    return conn
+
+
+def cutc_app(tenant, **hooks):
+    """A session-level spine_app connection (plan v2 A8), B's own idiom."""
+    return cutc_watch(make_conninfo(db_util.DSN, options='-c role=spine_app'), tenant, **hooks)
+
+
+@contextmanager
+def cutc_barrier(act):
+    """Apparatus: the performer's C.1 call of B's `load_authority` — the one
+    call between B's acknowledged intent and the fence (plan v2 §3.5) — runs
+    `act` once, first. Patched on `packages.spine.triage.handoff`, the plan's
+    performer module (§7 row 2); on B no beat calls it, so it never fires."""
+    from packages.spine.triage import handoff
+    real, fired = handoff.load_authority, []
+
+    def load_authority(*args, **kwargs):
+        if not fired:
+            fired.append(True)
+            act()
+        return real(*args, **kwargs)
+    with patch.object(handoff, 'load_authority', load_authority):
+        yield fired
+
+
+_CUTC_INTENT = re.compile(r'INSERT\s+INTO\s+spine\.emergency_handoff_permits', re.I)
+CUTC_CHILD = ('import sys; from packages.spine.tests.test_governed_handoff_races import cutc_child_main; '
+              'sys.exit(cutc_child_main(sys.argv[1]))')
+
+
+def cutc_child_main(spec):
+    """The CHILD of the process-death witnesses: apparatus, never a test."""
+    import logging
+    from packages.spine import worker
+    from packages.spine.triage.handoff_fake import GovernedHandoffFake
+    args = json.loads(spec)
+    logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
+    mode, real_accept = args['mode'], GovernedHandoffFake.accept
+    if mode == 'exit_at_lookup':
+        GovernedHandoffFake.lookup = lambda self, **kw: os._exit(32)
+    elif mode == 'exit_before_accept':
+        GovernedHandoffFake.accept = lambda self, request, *, entry: os._exit(33)
+    elif mode == 'exit_after_accept':
+        def accept(self, request, *, entry):
+            real_accept(self, request, entry=entry)
+            os._exit(23)
+        GovernedHandoffFake.accept = accept
+    elif mode == 'slow_accept':
+        def accept(self, request, *, entry):
+            Path(args['marker']).write_text('inside the callback')
+            time.sleep(12)  # past the 10-s lease: it expires during the live callback
+            return real_accept(self, request, entry=entry)
+        GovernedHandoffFake.accept = accept
+    elif mode == 'lock_staging_then_accept':
+        def accept(self, request, *, entry):
+            holder = psycopg.connect(args['dsn'])  # not autocommit: the lock lasts until close
+            holder.execute('LOCK TABLE spine.event_staging IN SHARE MODE')
+            threading.Timer(1.5, holder.close).start()  # door 4659 A10: the named release
+            return real_accept(self, request, entry=entry)
+        GovernedHandoffFake.accept = accept
+    if mode in ('ack_lost_intent', 'exit_before_intent_commit'):
+        verdict = 'exit' if mode == 'exit_before_intent_commit' else 'lose_ack'
+        conn = cutc_watch(args['dsn'], args['tenant'], at_commit=lambda seen:
+                          verdict if any(_CUTC_INTENT.search(s) for s in seen) else None)
+    elif mode == 'ack_lost_outcome':
+        conn = cutc_watch(args['dsn'], args['tenant'], at_commit=lambda seen:
+                          'lose_ack' if any('eh_validate_entry' in s for s in seen) else None)
+    else:
+        conn = worker._connect(args['dsn'], args['tenant'])
+    fake = GovernedHandoffFake(Path(args['path']), store_uuid=args['store_uuid'])
+    beats = []
+    try:
+        beats.append(worker.beat(conn, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
+    except psycopg.OperationalError as exc:
+        beats.append({'world': f'{type(exc).__name__}: {exc}'})
+        again = worker._connect(args['dsn'], args['tenant'])  # plan v2: reconnect, then beat again
+        beats.append(worker.beat(again, tenant_id=args['tenant'], adapter=fake, claimant='fictional-cutc-child'))
+        again.close()
+    print('CUTC_CHILD_BEATS ' + json.dumps(beats, default=str), flush=True)
+    return 0
+
+
+def cutc_child_spec(path, fake, mode, **extra):
+    return json.dumps({'mode': mode, 'dsn': db_util.DSN, 'tenant': db_util.TENANT,
+                       'path': str(path), 'store_uuid': fake.store_uuid, **extra})
+
+
+def cutc_child(case, path, fake, mode):
+    """One child to completion; `subprocess.run` reaps it, and a timeout kills,
+    reaps and fails."""
+    try:
+        return subprocess.run([sys.executable, '-B', '-c', CUTC_CHILD, cutc_child_spec(path, fake, mode)],
+                              cwd=db_util.REPO, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired as exc:
+        case.fail(f'bound reached: the {mode} child did not finish in 120 s ({exc})')
+
+
+def cutc_child_beats(stdout):
+    lines = [l for l in (stdout or '').splitlines() if l.startswith('CUTC_CHILD_BEATS ')]
+    return json.loads(lines[-1].split(' ', 1)[1]) if lines else []
+
+
+def cutc_reap(proc):
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait(timeout=30)
+
+
+class GovernedHandoffCutCProcessDeath(unittest.TestCase):
+    """PR-117 Cut C, family 2: C-W6, C-W7, C-W8, C-W9, C-W14, C-W18.
+
+    A worker process dies, or loses an acknowledgment, at each named kill
+    point of plan v2 §5 (A, B, C1, C2, C3, D). The child is a real
+    `worker.beat` in a `python -c` process on the owner DSN; the parent reads
+    the database and the fake's SQLite store, waits out the real 10-s lease
+    on the database clock, and beats once itself. Fresh fictional campus per
+    method; more campuses from B's `_second_tenant` recipe.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module('packages.spine.api.app')
+
+    def setUp(self):
+        gh.handoff_isolated_store_fixture(self)
+
+    _second_tenant = gh.GovernedHandoffCutBRemaining._second_tenant
+
+    def _campus(self, tenant, mode):
+        with gh.cutc_on(self, tenant):
+            artifact = gh.cutc_ratify(self)
+            _, card = gh.cutc_card(self)
+            path, fake = gh.cutc_fake(self)
+            child = cutc_child(self, path, fake, mode)
+        return SimpleNamespace(tenant=tenant, artifact=artifact, card=card, path=path, fake=fake, child=child)
+
+    def _states(self, card):
+        return [(a['outbox']['state'], a['outbox']['lease_generation']) for a in gh.cutc_attempts(self, card)]
+
+    def test_C_W6_a_lost_intent_acknowledgment_calls_nothing_then_recovers_by_lookup(self):
+        """C-W6 — F4 / U8 (plan v2 §3.4), with A16's attempt id kept.
+
+        Failure modes: B's COMMIT reaches the server and its acknowledgment
+        is lost — a performer that enters C anyway, or treats the claimed row
+        it later finds as its own entry permit, may call twice. The child's
+        connection forwards the COMMIT that follows the permit INSERT, reads
+        its result, then closes the socket; the child reconnects and beats
+        again, then exits. Expected: zero accepts in both beats; the child's
+        stderr carries the attempt id (a record id); after the lease, a
+        parent beat's D settles g=1 → B at g=2 → one receipt whose entry
+        lease_generation is 2 (B did commit: the COMMIT was forwarded).
+        σ: enter any claimed row whose claimant equals this process's (the
+        child's second beat then calls) → asserts on STATE.
+        Role: owner DSN. Real wait: one 10-s lease.
+        First RED on B: "a claimed row exists after the child" (none).
+        """
+        x = self._campus(db_util.TENANT, 'ack_lost_intent')
+        attempts = gh.cutc_attempts(self, x.card)
+        self.assertEqual(self._states(x.card), [('claimed', 1)], x.child.stderr[-3000:])
+        self.assertEqual(gh.cutc_store(x.path, x.tenant), ([], {}))
+        self.assertIn(attempts[0]['attempt_id'], x.child.stderr)
+        self.assertEqual([('world' in b) for b in cutc_child_beats(x.child.stdout)], [True, False])
+        gh.cutc_leases_expired(self)
+        out = gh.cutc_beat(self, x.fake, 'fictional-cutc-parent')
+        receipts, calls = gh.cutc_store(x.path, x.tenant)
+        self.assertEqual((len(receipts), calls), (1, {'accepted': 1}), out)
+        self.assertEqual(receipts[0]['entry']['lease_generation'], 2)
+        operations = gh.cutc_operations(self, x.card)
+        self.assertLess(operations.index('recovery_completed'), operations.index('lease_reclaimed'))
+
+    def test_C_W7_death_before_intent_commit_after_ack_or_before_accept_never_double_enters(self):
+        """C-W7 — F5, F6; F2 and F3 folded (plan v2 A13: no σ of their own).
+
+        Failure modes: a worker dies (ii) after B's acknowledged intent, at
+        the fence's lookup; (iii) at C1, after `eh_validate_entry` and before
+        `accept`; (i) just before B's COMMIT is sent. Expected: (ii)/(iii)
+        a claimed row at g=1, zero calls, and after the lease D settles g=1
+        and B reclaims at g=2 — one receipt, entered under the g=2 permit,
+        the g=1 permit never used; (i) the episode is queued with no attempt
+        (nothing of B committed) and the next beat prepares attempt_ids[0]
+        at g=1 — one receipt. (i)'s assertions carry F2/F3 and are disclosed
+        as having no σ of their own (the slot is SQL-derived).
+        σ: remove pass 3's expired-claim arm → asserts on STATE (no receipt
+        after the lease). Role: owner DSN. Real wait: one 10-s lease.
+        First RED on B: "(ii) a claimed row exists after the child" (none).
+        """
+        a = self._campus(db_util.TENANT, 'exit_at_lookup')
+        with gh.cutc_on(self, a.tenant):
+            self.assertEqual(self._states(a.card), [('claimed', 1)], a.child.stderr[-3000:])
+            self.assertEqual((a.child.returncode, gh.cutc_store(a.path, a.tenant)), (32, ([], {})))
+        b = self._campus(self._second_tenant(), 'exit_before_accept')
+        with gh.cutc_on(self, b.tenant):
+            self.assertEqual(self._states(b.card), [('claimed', 1)], b.child.stderr[-3000:])
+            self.assertEqual((b.child.returncode, gh.cutc_store(b.path, b.tenant)), (33, ([], {})))
+        c = self._campus(self._second_tenant(), 'exit_before_intent_commit')
+        with gh.cutc_on(self, c.tenant):
+            episode = gh.cutc_episode(self, c.card) or {}
+            self.assertEqual((c.child.returncode, episode.get('phase'), gh.cutc_attempts(self, c.card)),
+                             (31, 'queued', []), c.child.stderr[-3000:])
+            out = gh.cutc_beat(self, c.fake, 'fictional-cutc-parent')
+            self.assertEqual([(x['attempt_id'], x['outcome'], x['outbox']['lease_generation'])
+                              for x in gh.cutc_attempts(self, c.card)], [(episode['attempt_ids'][0], 'accepted', 1)], out)
+        gh.cutc_leases_expired(self, [a.tenant, b.tenant])
+        for x in (a, b):
+            with gh.cutc_on(self, x.tenant):
+                out = gh.cutc_beat(self, x.fake, 'fictional-cutc-parent')
+                receipts, calls = gh.cutc_store(x.path, x.tenant)
+                self.assertEqual((len(receipts), calls), (1, {'accepted': 1}), out)
+                permits = gh.cutc_attempts(self, x.card)[0]['permits']
+                self.assertEqual([p['generation'] for p in permits], [1, 2])
+                self.assertEqual(receipts[0]['entry']['permit_id'], permits[1]['permit_id'])
+
+    def test_C_W8_death_after_the_fake_committed_is_recovered_by_lookup_never_by_accept(self):
+        """C-W8 — F7 (kill point C2), and Contract §8 family 10 through the worker.
+
+        Failure modes: the fake committed its receipt and the worker died
+        before the PostgreSQL outcome; recovery that calls `accept` again (a
+        `replay` row), spends a new permit, or refuses a historical
+        acceptance because authority later changed. Three campuses, each
+        child killed right after the real accept: (base) nothing more; (a)
+        the artifact revoked through the route; (b) a campus freeze thrown
+        with `set_freeze` — each before the parent's beat. Expected: the
+        receipt is recorded from the lookup (provenance lookup_result), one
+        governed contact fact, the fake's calls 1 accepted and 0 replay, and
+        the permit count unchanged by recovery (still 1). The campus freeze
+        dies with its throwaway campus.
+        σ: D calls `accept` instead of lookup-first → asserts on STATE (a
+        `replay` row). Role: owner DSN. Real wait: one 10-s lease.
+        First RED on B: "fake receipts = 1 after the child" (0).
+        """
+        from packages.spine.notify.freeze import set_freeze
+        base = self._campus(db_util.TENANT, 'exit_after_accept')
+        self.assertEqual(len(gh.cutc_store(base.path, base.tenant)[0]), 1, base.child.stderr[-3000:])
+        revoked = self._campus(self._second_tenant(), 'exit_after_accept')
+        frozen = self._campus(self._second_tenant(), 'exit_after_accept')
+        for x in (base, revoked, frozen):
+            with gh.cutc_on(self, x.tenant):
+                self.assertEqual([(a['status'], a['outbox']['state'], len(a['permits']))
+                                  for a in gh.cutc_attempts(self, x.card)], [('prepared', 'claimed', 1)])
+                self.assertEqual((x.child.returncode, gh.cutc_store(x.path, x.tenant)[1]), (23, {'accepted': 1}))
+        with gh.cutc_on(self, revoked.tenant):
+            gh.cutc_revoke(self, revoked.artifact['artifact_id'])
+        with gh.cutc_on(self, frozen.tenant):
+            set_freeze(self.conn, actor_ref='dean-rivera', reason='Fictional freeze after a possible entry.',
+                       frozen=True, tenant_id=frozen.tenant)
+        gh.cutc_leases_expired(self, [base.tenant, revoked.tenant, frozen.tenant])
+        for x in (base, revoked, frozen):
+            with gh.cutc_on(self, x.tenant), self.subTest(campus=x.tenant):
+                out = gh.cutc_beat(self, x.fake, 'fictional-cutc-parent')
+                self.assertEqual([(a['status'], a['outcome'], a['result_provenance'], len(a['permits']))
+                                  for a in gh.cutc_attempts(self, x.card)],
+                                 [('observed', 'accepted', 'lookup_result', 1)], out)
+                self.assertEqual(len(gh.cutc_governed(self, x.card)), 1)
+                self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})
+
+    def test_C_W9_a_lost_outcome_acknowledgment_calls_nothing_more(self):
+        """C-W9 — F8, kill point C3 (plan v2 §3.5).
+
+        Failure modes: the fence's COMMIT (the outcome) reaches the server and
+        its acknowledgment is lost; a performer that then retries `accept`,
+        or reads "nothing was written", calls twice. The child's connection
+        forwards the COMMIT of the transaction that ran `eh_validate_entry`,
+        then closes the socket; the child reconnects and beats again.
+        Expected: one receipt, the fake's calls 1 accepted and 0 replay
+        across both child beats and a later parent beat; the attempt
+        observed from the accept result.
+        σ: retry `accept` after an uncertain outcome COMMIT → asserts on
+        STATE (a `replay` row). Role: owner DSN. No lease wait.
+        First RED on B: "receipts = 1" (0).
+        """
+        x = self._campus(db_util.TENANT, 'ack_lost_outcome')
+        receipts, calls = gh.cutc_store(x.path, x.tenant)
+        self.assertEqual(len(receipts), 1, x.child.stderr[-3000:])
+        self.assertEqual(calls, {'accepted': 1})
+        self.assertEqual([('world' in b) for b in cutc_child_beats(x.child.stdout)], [True, False])
+        self.assertEqual([(a['status'], a['outcome'], a['result_provenance']) for a in gh.cutc_attempts(self, x.card)],
+                         [('observed', 'accepted', 'accept_result')])
+        out = gh.cutc_beat(self, x.fake, 'fictional-cutc-parent')
+        self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1}, out)
+
+    def test_C_W14_a_lease_that_expires_during_a_live_callback_is_not_stolen(self):
+        """C-W14 — R4 (plan v2 §5).
+
+        Failure modes: a second worker treats a lease that expired DURING a
+        live callback as abandoned and recovers or re-enters it while the
+        first is still inside `accept`. The child's accept sleeps 12 s (the
+        plan says 11; 12 widens the parent's window past the 10-s lease to
+        about 2 s, so a loaded shard cannot miss it), then makes the real
+        call. The parent beats once the lease has expired on the database
+        clock: its D waits the fence's card lock for 250 ms → contention,
+        no call. The child's receipt records (entry inside the permit
+        window), its organ counts over_budget ≥ 1, and no `replay` exists.
+        σ: commit the fence after `eh_validate_entry` and call `accept`
+        outside it → asserts on STATE (the parent reconciles and a `replay`
+        or a second outcome appears). Role: owner DSN. Real wait: ~12 s.
+        First RED on B: "receipts = 1" (0).
+        """
+        gh.cutc_ratify(self)
+        _, card = gh.cutc_card(self)
+        path, fake = gh.cutc_fake(self)
+        folder = tempfile.TemporaryDirectory(prefix='fictional-cutc-marker-')
+        self.addCleanup(folder.cleanup)
+        marker = Path(folder.name) / 'entered'
+        proc = subprocess.Popen([sys.executable, '-B', '-c', CUTC_CHILD,
+                                 cutc_child_spec(path, fake, 'slow_accept', marker=str(marker))],
+                                cwd=db_util.REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(cutc_reap, proc)
+        deadline = time.monotonic() + 60
+        while not marker.exists() and proc.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        parent, counts = {}, {'lookup': 0, 'accept': 0}
+        if marker.exists():  # on B the child never reaches a callback
+            gh.cutc_leases_expired(self, bound=20)
+            counts = gh.cutc_counting(fake)
+            parent = gh.cutc_beat(self, fake, 'fictional-cutc-parent')
+        try:
+            stdout, stderr = proc.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            self.fail('bound reached: the slow-accept child did not finish in 60 s')
+        receipts, calls = gh.cutc_store(path, db_util.TENANT)
+        self.assertEqual(len(receipts), 1, stderr[-3000:])
+        self.assertGreaterEqual(gh.cutc_organ(parent).get('contention', 0), 1, parent)
+        self.assertEqual(counts['accept'], 0)
+        self.assertGreaterEqual(gh.cutc_organ(cutc_child_beats(stdout)[0]).get('over_budget', 0), 1)
+        self.assertEqual(calls, {'accepted': 1})
+        self.assertEqual([(a['status'], a['outcome'], a['result_provenance']) for a in gh.cutc_attempts(self, card)],
+                         [('observed', 'accepted', 'accept_result')])
+
+    def test_C_W18_a_database_error_after_a_possible_entry_never_calls_again(self):
+        """C-W18 — R10 (plan v2 §3.7: the same codes after `accept` mean a possible entry).
+
+        Failure modes: the outcome write fails after the fake committed; a
+        performer that treats the failure as "not entered" and calls again,
+        or records nothing recoverable. The child's accept first opens a
+        second connection holding `LOCK TABLE spine.event_staging IN SHARE
+        MODE`, then makes the real call; the outcome's staging insert waits
+        the fence's 250-ms lock_timeout and the fence rolls back. Door 4659
+        A10's release is named: a `threading.Timer` closes that connection
+        1.5 s after it locked, so the child's later organs (the fold) are
+        never blocked by its own apparatus. Expected after the lease: the
+        receipt recorded from the lookup, calls 1 accepted and 0 replay.
+        σ: on an outcome-write error, call `accept` again → asserts on STATE
+        (a `replay` row). Role: owner DSN. Real wait: one 10-s lease.
+        First RED on B: "receipts = 1" (0).
+        """
+        x = self._campus(db_util.TENANT, 'lock_staging_then_accept')
+        receipts, calls = gh.cutc_store(x.path, x.tenant)
+        self.assertEqual(len(receipts), 1, x.child.stderr[-3000:])
+        self.assertEqual(calls, {'accepted': 1})
+        self.assertEqual([(a['status'], a['receipt_snapshot']) for a in gh.cutc_attempts(self, x.card)],
+                         [('prepared', None)])
+        gh.cutc_leases_expired(self)
+        out = gh.cutc_beat(self, x.fake, 'fictional-cutc-parent')
+        self.assertEqual([(a['status'], a['outcome'], a['result_provenance']) for a in gh.cutc_attempts(self, x.card)],
+                         [('observed', 'accepted', 'lookup_result')], out)
+        self.assertEqual(gh.cutc_store(x.path, x.tenant)[1], {'accepted': 1})

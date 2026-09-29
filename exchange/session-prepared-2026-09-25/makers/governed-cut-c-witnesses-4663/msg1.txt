@@ -1,0 +1,27 @@
+test: Cut C witnesses — discovery, fold boundary and the ladder (C-W2, C-W3, C-W4, C-W24)
+
+Plan v2 §8.2's first family, written before the performer and appended after
+every existing line of test_governed_handoff.py, with the shared cutc_*
+helpers the later families reuse. New class GovernedHandoffCutCDiscoveryAndLadder.
+Each method drives the incumbent worker.beat(conn, tenant_id=, adapter=,
+claimant=) on the owner DSN with B-present names only; no skip, no clock
+override, no backdating.
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W2 (ladder; C-W23(e) folded, no σ of its own, door 4659 A8):
+  "AssertionError: 0 != 1" at calls accepted == 1 after beat 1.
+- C-W3 (discovery without adapter/window/config; shadow; engaged; restart):
+  "AssertionError: Lists differ: [] != [('<card>',)]" at "one episode" for (a).
+- C-W4 (two-beat fold boundary): "AssertionError: None != 'waiting_proof'".
+- C-W24 (clean refusal keeps the cadence):
+  "AssertionError: Lists differ: [] != [('observed', 'refused')]".
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+377	0	packages/spine/tests/test_governed_handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

@@ -1,0 +1,17 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+--- ~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/triage/release.py	2026-09-29 17:16:00
++++ /private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4663/sigma-copy/packages/spine/triage/release.py	2026-09-29 17:59:38
+@@ -46,8 +46,10 @@
+         raise ValueError(
+             "a handoff confirmation carries its reason — 'how do we know "
+             "the person was handed off' is the whole record")
+-    with conn.transaction():
+-        with conn.cursor() as cur:
++    import os, psycopg  # σ-c (scratch only): confirm on its OWN connection, outside the caller's transaction
++    with psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True) as own, own.transaction():
++        own.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
++        with own.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
+             cur.execute(
+                 "UPDATE spine.cards SET overlay = 'handoff_confirmed' "

@@ -1,0 +1,34 @@
+test: Cut C witnesses — authority moving between intent and fence (C-W16a, C-W16b, C-W16c, C-W27)
+
+Plan v2 §8.2's authority-change family (R5a, R5b, R6 and the pending rail),
+appended to test_governed_handoff_races.py as
+GovernedHandoffCutCAuthorityChange. cutc_barrier makes each change inside the
+performer's one C.1 call of B's load_authority: revocation and replacement
+through the route, set_freeze for both freezes, and owner-labelled fixture
+rows where no producer exists (a newer graph release, a disabled operator,
+the cap value). Global switches are restored by cleanups whatever the
+outcome. C-W16c's σ is named by me (the plan's row gives this order none):
+commit the fence after eh_validate_entry and call accept outside it.
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W16a (R5a): "Lists differ: [] != [('claimed', 1)]" (revocation case).
+- C-W16b (R5b): "Lists differ: [] != [('claimed', 1)]" (campus-freeze case).
+- C-W16c (R6): "AssertionError: 0 != 1" at receipts = 1.
+- C-W27: "Lists differ: [] != [('claimed', 1)]".
+A scratch run (not committed) applied each barrier act directly on B and read
+B's own verdicts: revoke → artifact_revoked / artifact_already_revoked;
+replace → artifact_revoked / artifact_head_changed; newer graph release →
+release_changed / invalid_transition; operator disabled → owner_unavailable;
+campus freeze → no reason, load_authority loads, eh_current_epoch refuses;
+cap +1 → cap_version 1 → 2, no reason; global freeze → epoch refuses, and
+lifts cleanly.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+255	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

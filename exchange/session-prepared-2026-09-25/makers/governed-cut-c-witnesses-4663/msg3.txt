@@ -1,0 +1,32 @@
+test: Cut C witnesses — two workers on one campus, as spine_app (C-W10, C-W11, C-W17)
+
+Plan v2 §8.2's concurrency family, appended to test_governed_handoff_races.py
+as GovernedHandoffCutCConcurrency. Every beat runs on a session-level
+spine_app connection built with B's make_conninfo(db_util.DSN,
+options='-c role=spine_app') (plan v2 A8).
+
+Door 4659's advisories resolved here:
+- A1 (C-W10's pause deadlocked): the loser still pauses before its first
+  INSERT INTO spine.emergency_handoffs, but is released on a condition the
+  test polls — the winner's committed episode row — never on the winner's
+  whole beat, whose _mark_beat UPDATE of spine.tenants would wait on the
+  paused loser's SHARE lock forever.
+- A2 (C-W11's σ could not redden it): the σ is "trust the nomination, skip
+  the re-read under ROWS(ep)", the loser pauses before its first BEGIN
+  (after nomination, holding no lock) until the winner returns, and the
+  witness asserts held == {drift: 0, cap: 0} as well as failures == [].
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W10 (R1): "AssertionError: 0 != 1" at one episode.
+- C-W11 (R2): "AssertionError: 0 != 1" at one receipt.
+- C-W17 (R8): "AssertionError: None != 1" at contention == 1.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+169	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

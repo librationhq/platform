@@ -1,0 +1,20 @@
+test: name the Cut C apparatus's three ceilings (ponytail comments only)
+
+Comments only, on lines this unit added: CutCWatch rides psycopg 3.3.4's
+private _exec_command (upgrade path: a local TCP relay that withholds the
+COMMIT reply); cutc_barrier patches the module global the plan's performer
+calls; B's intent transaction is recognised by its permit INSERT's text.
+Each ceiling fails loudly, never silently green. No statement changed.
+
+After the change: test_suite_integrity OK (6 tests); the two classes that
+carry the apparatus re-run on integrated B, "Ran 10 tests", "FAILED
+(failures=10)", 0 errors — the same ten named REDs as before.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+11	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

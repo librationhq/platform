@@ -1,0 +1,26 @@
+test: Cut C witnesses — the human's confirmation racing dispatch (C-W23a, C-W23b with d, C-W23c)
+
+Plan v2 §8.2's confirmation family (R7, B2), appended to
+test_governed_handoff_races.py as GovernedHandoffCutCConfirmation. The
+confirmation is always the incumbent route and release.confirm_handoff.
+C-W23(e) is not here: it has no σ of its own (door 4659 A8) and rides in
+C-W2's waits, disclosed there as the plan does for F2/F3/R14.
+
+Results on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663):
+- C-W23a (fence first; a schedule over B/incumbent code): "AssertionError:
+  0 != 1" at receipts = 1 — red only because the performer is absent; its
+  own σ (commit the fence before the call) is owed with the performer.
+- C-W23b/d (confirmation between B and C): "AssertionError: Lists differ:
+  [] != ['reconcile']" at outbox reconcile.
+- C-W23c (nested confirmation rolled back): GREEN on B by construction, as
+  the plan says; its σ on incumbent release.py is measured in a scratch copy
+  and reported by the maker, not committed.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+152	0	packages/spine/tests/test_governed_handoff_races.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

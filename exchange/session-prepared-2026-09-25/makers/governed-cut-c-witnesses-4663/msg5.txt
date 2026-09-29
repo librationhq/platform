@@ -1,0 +1,26 @@
+test: Cut C witnesses — window-blind emergency pages and no starvation (C-W15, C-W29)
+
+Plan v2 §8.2's paging family, appended to test_governed_handoff.py as
+GovernedHandoffCutCPagingAndStarvation. C-W15's 30-minute stale half is the
+explicit acceptance_C_W15c_… method, outside default discovery as PR-97's
+was. C-W29 carries both of the plan's variants in one method on two
+campuses: B's intake damper admits 20 member_web reports per 60 s per
+campus, so the 21st report waits out that window once for both. Its σ is
+door 4659 A9's one-hunk form (drop pass 4's phase filter).
+
+REDs on integrated B (d5ddb3f4, SPINE_TEST_WORKER=4663), each at its named
+first assertion:
+- C-W15 (F9, Contract §4): "AssertionError: 0 != 1" at one emergency page.
+- C-W15(c), run by name: "AssertionError: 0 != 1" at one emergency page,
+  before any wait.
+- C-W29 (R20): "AssertionError: Lists differ: [] != [None]" at one receipt
+  for the 21st, after the ~60-s damper wait.
+
+Maker: 4663, Claude Opus 5.5.
+
+Work manifest:
+167	0	packages/spine/tests/test_governed_handoff.py
+
+Landing-Basis: founder 2026-09-29 · PR117 Cut C witnesses under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

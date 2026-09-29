@@ -1,0 +1,42 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history)
+C-W23(a) — R7, fence first: a schedule over B/incumbent code. ... FAIL
+test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels)
+C-W23(b) and (d) — R7, confirmation between B and C (B2). ... FAIL
+test_C_W23c_a_nested_confirmation_that_rolls_back_leaves_the_episode (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23c_a_nested_confirmation_that_rolls_back_leaves_the_episode)
+C-W23(c) — R7's third schedule: a witness of incumbent code, GREEN on B by construction. ... ok
+
+======================================================================
+FAIL: test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history)
+C-W23(a) — R7, fence first: a schedule over B/incumbent code.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff_races.py", line 1472, in test_C_W23a_a_confirmation_during_the_fence_waits_and_keeps_the_history
+    self.assertEqual(len(receipts), 1, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCConfirmation.test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels)
+C-W23(b) and (d) — R7, confirmation between B and C (B2).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff_races.py", line 1506, in test_C_W23b_a_confirmation_between_intent_and_fence_reconciles_then_cancels
+    self.assertEqual([a['outbox']['state'] for a in gh.cutc_attempts(self, card)], ['reconcile'], first)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != ['reconcile']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'reconcile'
+
+- []
++ ['reconcile'] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.197s
+
+FAILED (failures=2)

@@ -1,0 +1,8 @@
+{
+  "base": "f5c4a84db8a5d7e285c543225e583c67eb68f730",
+  "branches": [
+    ["claude/gh-console-lexicon-4666", "7b3456e434c302e9a5f48ddd78caa86a4b64af9a"]
+  ],
+  "doors": {"4666": "door 4669 SAFE, no blocking, eight advisories"},
+  "scope": "PR-118: cherry-pick maker 4666's doored commit (three null lexicon entries, the header counts struck-and-moved, DESIGN.md A20/A35 re-derived) onto W2 at f5c4a84d; local only, no push; the map is expected unchanged (door 4669: archmap --check 0 at 7b3456e4; neither path is a map input)."
+}

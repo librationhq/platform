@@ -1,0 +1,54 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C_W15_emergency_pages_need_no_calendar_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W15_emergency_pages_need_no_calendar_window)
+C-W15 — F9 and Contract §4's page rule ("without calendar_window/ ... FAIL
+test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one)
+C-W29 — R20, starvation (plan v2 §3.1, B3), both variants. ... FAIL
+acceptance_C_W15c_an_unacknowledged_emergency_page_seals_stale_without_a_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.acceptance_C_W15c_an_unacknowledged_emergency_page_seals_stale_without_a_window)
+C-W15(c) — explicit acceptance (PR-97): the real 30-minute ack clock. ... FAIL
+
+======================================================================
+FAIL: test_C_W15_emergency_pages_need_no_calendar_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W15_emergency_pages_need_no_calendar_window)
+C-W15 — F9 and Contract §4's page rule ("without calendar_window/
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff.py", line 3583, in test_C_W15_emergency_pages_need_no_calendar_window
+    self.assertEqual(len(pages), 1, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one)
+C-W29 — R20, starvation (plan v2 §3.1, B3), both variants.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff.py", line 3679, in test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one
+    self.assertEqual([r['request']['episode_id'] for r in receipts],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [(cutc_episode(self, card) or {}).get('episode_id')], out)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [None]
+
+Second list contains 1 additional elements.
+First extra element 0:
+None
+
+- []
++ [None] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: acceptance_C_W15c_an_unacknowledged_emergency_page_seals_stale_without_a_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.acceptance_C_W15c_an_unacknowledged_emergency_page_seals_stale_without_a_window)
+C-W15(c) — explicit acceptance (PR-97): the real 30-minute ack clock.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff.py", line 3614, in acceptance_C_W15c_an_unacknowledged_emergency_page_seals_stale_without_a_window
+    self.assertEqual(len(pages), 1, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+----------------------------------------------------------------------
+Ran 3 tests in 78.252s
+
+FAILED (failures=3)

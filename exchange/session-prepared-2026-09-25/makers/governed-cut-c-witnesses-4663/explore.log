@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+START_DB_SECONDS 15.8
+BEAT_ISOLATED {"errors": {}, "understanding": {"unconfigured": "understanding (call \u00b7 prompts \u00b7 model \u00b7 release \u00b7 breaker)"}, "lifecycle": {"expired": 0}, "dispatch": {"armed": 0, "dispatched": [], "refused": [], "released": []}, "last_inch": {"opened": 0, "standing": 0, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "terminal": {"unconfigured": "sign + trusted_ca_pem (the anchor, and the authority the export is verified against)"}, "ratified": {"unconfigured": "calendar_window (which seat answers now)"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"unconfigured": "calendar_window (the page fires after hours)"}}
+INTRANS_AFTER 2
+BEAT_INTRANS_ERRORS {"last_inch": "ValueError: open_restore_reach_tasks requires an idle AUTOCOMMIT connection: each task needs its own transaction and fresh closure reads"}
+CAP ({'cap': 150}, 1) ({'cap': 151}, 2)
+RELEASE_COLUMNS [('release_id',), ('kind',), ('ratified_by',), ('ratified_at',), ('note',)]
+GRAPH [('meridian-ridge-graph/v0', datetime.date(2026, 8, 3), 'synthetic-campus-ontology/v0')]
+ACK_LOSS OperationalError fictional acknowledgment loss after COMMIT closed= True
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.243s
+
+OK

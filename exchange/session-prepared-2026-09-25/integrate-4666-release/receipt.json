@@ -1,0 +1,22 @@
+{
+  "started": "2026-09-29T12:47:33.462218+00:00",
+  "base": "f5c4a84db8a5d7e285c543225e583c67eb68f730",
+  "picked": [
+    {
+      "branch": "claude/gh-console-lexicon-4666",
+      "source": "7b3456e434c302e9a5f48ddd78caa86a4b64af9a",
+      "integrated": "f58b62969011eef1908d822668b1064a4ded390d",
+      "subject": "fix: the console lexicon and \u00a711's register meet 0127's three words \u2014 null, unmapped, on the sheet"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "f58b62969011eef1908d822668b1064a4ded390d",
+  "tree": "9ad52e3fda8a200313efb9b5bc369756fa8b0941",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T12:47:37.559730+00:00"
+}

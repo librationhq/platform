@@ -1,0 +1,78 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels)
+C-W16, invalid set — R5a (plan v2 §5; B1). ... FAIL
+test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims)
+C-W16, drift set — R5b (plan v2 §5; B1; Contract "Epoch drift before entry"). ... FAIL
+test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt)
+C-W16, the opposite order — R6 (plan v2 §5). ... FAIL
+test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent)
+C-W27 — Contract §4's `pending` rail through the worker; `zz_eh_episode_mirrors`. ... FAIL
+
+======================================================================
+FAIL: test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels)
+C-W16, invalid set — R5a (plan v2 §5; B1).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff_races.py", line 956, in test_C_W16a_invalid_authority_between_intent_and_fence_calls_nothing_then_cancels
+    self.assertEqual(self._states(x.card), [('claimed', 1)], out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('claimed', 1)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('claimed', 1)
+
+- []
++ [('claimed', 1)] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims)
+C-W16, drift set — R5b (plan v2 §5; B1; Contract "Epoch drift before entry").
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff_races.py", line 1007, in test_C_W16b_drift_between_intent_and_fence_settles_pending_holds_then_reclaims
+    self.assertEqual(self._states(x.card), [('claimed', 1)], out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('claimed', 1)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('claimed', 1)
+
+- []
++ [('claimed', 1)] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt)
+C-W16, the opposite order — R6 (plan v2 §5).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff_races.py", line 1071, in test_C_W16c_a_first_campus_freeze_during_a_live_fence_waits_and_keeps_the_receipt
+    self.assertEqual(len(receipts), 1, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+======================================================================
+FAIL: test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCAuthorityChange.test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent)
+C-W27 — Contract §4's `pending` rail through the worker; `zz_eh_episode_mirrors`.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-4663/packages/spine/tests/test_governed_handoff_races.py", line 1102, in test_C_W27_invalid_authority_after_discovery_cancels_the_pending_intent
+    self.assertEqual(self._states(x.card), [('claimed', 1)], first)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('claimed', 1)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('claimed', 1)
+
+- []
++ [('claimed', 1)] : {'errors': {}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'armed': 0, 'dispatched': [], 'refused': [], 'released': []}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+----------------------------------------------------------------------
+Ran 4 tests in 16.798s
+
+FAILED (failures=4)
