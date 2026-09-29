@@ -284,6 +284,8 @@ from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.handoff import sweep
+from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
@@ -1646,6 +1648,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     now = now or datetime.now(timezone.utc)
     claimant = claimant or f"spine.worker:{os.getpid()}"
     out: dict = {"errors": {}}
+    # THE GOVERNED HANDOFF FAKE RIDES THE EXISTING SEAM, recognised by its
+    # exact concrete type — never a subclass, never a `wire` string a caller
+    # chooses (Contract §5). With it in the seam the ordinary SMS organ gets
+    # no adapter and says so; every other adapter reaches it as before.
+    handoff_fake = adapter if type(adapter) is GovernedHandoffFake else None
+    sms_adapter = None if handoff_fake is not None else adapter
 
     def organ(name, fn, seam=None, seam_name=""):
         # A stop asked for BETWEEN organs is honored between organs: the
@@ -1678,6 +1686,15 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             raise psycopg.OperationalError(
                 f"the connection closed during the {name} organ")
 
+    # ── the governed emergency handoff (PR-117 Cut C) ── FIRST, before
+    # understanding, and with NO seam gate: it discovers, ages, manualizes
+    # and pages whether or not a seam, a window or a contact is configured
+    # (Contract §5 and its "Actual worker order"). The chain organ stays
+    # where it is; this organ never folds, so a callback committed in beat N
+    # is discovered as waiting_proof in N and can be sent in N+1.
+    organ("emergency_handoff",
+          lambda: sweep(conn, tenant_id=tenant_id, fake=handoff_fake,
+                        claimant=claimant))
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now),
@@ -1692,9 +1709,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # campus would strand them `unroutable`; an email-only gate lands with
     # the first campus that has no SMS provider.
     organ("dispatch",
-          lambda: _dispatch(conn, tenant_id=tenant_id, adapter=adapter,
+          lambda: _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
                             email_adapter=email_adapter, claimant=claimant),
-          adapter, "adapter (the SMS seam — no provider exists at T0)")
+          sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
