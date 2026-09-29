@@ -1,0 +1,25 @@
+test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY)
+**THE LAW WAS ABOUT CARDS AND THE HARM IS ABOUT TENANTS.** ... ok
+test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE)
+**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.** ... ok
+test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING)
+The card-edge case, which is where this law started — ... ok
+test_the_TENANCY_LAW_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_TENANCY_LAW_is_NOT_VACUOUS)
+**THE CLOSURE HAD NO FLOOR AND A RIDER EMPTIED IT.** Seeding ... ok
+test_the_governed_set_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_governed_set_is_NOT_VACUOUS)
+A law computed over an empty set passes every check below. ... ok
+test_the_law_REFUSES_a_cross_tenant_attach_LIVE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_law_REFUSES_a_cross_tenant_attach_LIVE)
+The catalog shape and a live refusal are different proofs. ... ok
+test_EVERY_POLICY_hides_tenant_As_row_from_B_and_REFUSES_Bs_write (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_EVERY_POLICY_hides_tenant_As_row_from_B_and_REFUSES_Bs_write) ... ok
+test_the_TABLES_WITHOUT_RLS_are_exactly_the_DOCUMENTED_GLOBALS (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_TABLES_WITHOUT_RLS_are_exactly_the_DOCUMENTED_GLOBALS) ... ok
+test_the_probe_BITES_on_a_policy_opened_to_USING_true (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_probe_BITES_on_a_policy_opened_to_USING_true)
+The guard's own proof of teeth (PR-17): one policy opened in a ... ok
+test_the_probe_BITES_on_a_read_leak_where_B_cannot_seed (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_probe_BITES_on_a_read_leak_where_B_cannot_seed)
+Door 4584's A6 as the probe's own control: a policy that refuses ... ok
+test_the_probe_BITES_on_an_UPDATE_policy_that_lets_B_relabel (packages.spine.tests.test_rls_probe.RowLevelSecurityProbe.test_the_probe_BITES_on_an_UPDATE_policy_that_lets_B_relabel)
+Door 4563's B1 as the probe's own control: a second policy ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 34.063s
+
+OK

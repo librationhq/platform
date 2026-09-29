@@ -1,0 +1,39 @@
+test: move the tenant-coherence census anchors to the measured 0127 catalogue
+
+Migration 0127 (governed emergency handoff) moved the two measured
+census anchors in packages/spine/tests/test_tenant_coherence.py; this
+moves them to what the tests' own catalogue queries measure, and
+extends each movement record with a dated entry. Nothing else moves:
+no derivation, predicate, regex, skip, negative test or other assertion
+is touched.
+
+- test_the_TENANCY_LAW_is_NOT_VACUOUS: governed foreign-key count
+  35 -> 50. 0127 adds fifteen composite (tenant_id, ...) edges into
+  tenant-scoped tables; its seven tenant_id->tenants edges (the
+  registry exception) and its two settings_version edges into the
+  GLOBAL spine.emergency_handoff_settings (no tenant_id) are not
+  governed edges.
+- test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE: internal
+  RI trigger count 348 -> 440. 0127 adds 24 FKs from its seven new
+  tenant-scoped tables: 22 into tenant-scoped tables at +4 each (+88)
+  and 2 into the global settings table at +2 each, referencing side
+  only (+4); 88 + 4 = 92.
+
+Measured in worker 4657's own container with the test file's own SQL:
+35 and 348 through 0126, 50 and 440 after 0127; 0127 removes no FK and
+no census trigger, and all 92 new census triggers are ENABLE ALWAYS.
+Red first on the untouched tree (440 != 348, 50 != 35; Ran 11,
+FAILED (failures=2)), then green (Ran 11, OK); test_suite_integrity
+OK. tools/archmap.py --check is RED at fa196756 itself (96/455
+committed vs 97/474 generated), unchanged by this test-only edit and
+not regenerated here.
+
+Maker: maker 4657 (Claude Opus 5.5), for the accountable hand.
+
+Work manifest:
+32	4	packages/spine/tests/test_tenant_coherence.py
+
+Landing-Basis: founder 2026-09-29 · PR111 path-13 census reconciliation under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

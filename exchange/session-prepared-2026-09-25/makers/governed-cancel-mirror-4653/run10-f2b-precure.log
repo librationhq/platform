@@ -1,0 +1,37 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+cwd=~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending) ... FAIL
+
+======================================================================
+FAIL: test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending)
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_entry_authority
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_entry_authority')"
+PL/pgSQL function spine.eh_current_epoch(uuid,uuid,boolean) line 35 at PERFORM
+PL/pgSQL function spine.eh_permit_guard() line 9 at assignment
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 1115, in test_cancelled_is_terminal_after_real_revocation_of_unentered_pending
+    with handoff_named(self,'eh_permit_claim'):self._permit(attempt)
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_entry_authority' != 'eh_permit_claim'
+- eh_entry_authority
++ eh_permit_claim
+
+
+----------------------------------------------------------------------
+Ran 1 test in 16.563s
+
+FAILED (failures=1)

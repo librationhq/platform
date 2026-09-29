@@ -1,0 +1,201 @@
+*Landed copy: 11 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+cwd=~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBAcceptResultEdges.test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop) ... ok
+test_unconfigured_page_projection_requires_actual_absent_contact (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBAcceptResultEdges.test_unconfigured_page_projection_requires_actual_absent_contact) ... ok
+test_folded_source_bound_variants_survive_real_file_transport (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBExportTransport.test_folded_source_bound_variants_survive_real_file_transport) ... ok
+test_committed_intent_but_new_permit_in_entry_transaction_refuses (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_committed_intent_but_new_permit_in_entry_transaction_refuses) ... ok
+test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_direct_app_locks_include_absent_freeze_table_and_do_not_need_grant) ... ok
+test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_old_claimant_and_old_permit_cannot_enter_settled_or_reclaimed_work) ... ok
+test_real_freeze_and_revocation_block_current_entry_without_receipt_claim (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_real_freeze_and_revocation_block_current_entry_without_receipt_claim) ... ok
+test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFence.test_same_top_level_intent_and_nested_savepoint_cannot_issue_entry) ... ok
+test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history) ... ok
+test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source) ... HANDOFF_ACTUAL_CATALOGUE {"server_version": "18.6 (Debian 18.6-1.pgdg12+2)", "noninternal_spine_ALWAYS": 99, "spine_ordinary_tables": 74, "ENABLE_RLS": 59, "FORCE_RLS": 59}
+ok
+test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled) ... ok
+test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_historical_known_result_after_revocation_preserves_receipt_and_no_new_permit) ... ok
+test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_incomplete_recovery_closure_refuses_outer_commit_and_rolls_back_outcome) ... ok
+test_known_history_and_recovery_are_distinct_ordered_atomic_facts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBHistory.test_known_history_and_recovery_are_distinct_ordered_atomic_facts) ... ok
+test_later_visible_earlier_transaction_stage_corrects_origin_once (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_later_visible_earlier_transaction_stage_corrects_origin_once) ... ok
+test_legacy_false_sms_stage_cannot_become_web_predecessor (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_legacy_false_sms_stage_cannot_become_web_predecessor) ... ok
+test_literal_version_and_legacy_web_shape_remain_disjoint (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBOrigin.test_literal_version_and_legacy_web_shape_remain_disjoint) ... ok
+test_acquisition_failure_is_typed_separately_from_body_sql_failure (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_acquisition_failure_is_typed_separately_from_body_sql_failure) ... ok
+test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_app_actor_absent_disabled_wrong_tenant_and_machine_are_named) ... ok
+test_body_uuid_spelling_is_canonical_before_replay (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_body_uuid_spelling_is_canonical_before_replay) ... ok
+test_connection_modes_refuse_without_changing_caller_transaction (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_connection_modes_refuse_without_changing_caller_transaction) ... ok
+test_disabled_session_and_unavailable_owner_do_not_ratify (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_disabled_session_and_unavailable_owner_do_not_ratify) ... ok
+test_extra_actor_tenant_and_nested_duplicate_keys_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_extra_actor_tenant_and_nested_duplicate_keys_refuse) ... ok
+test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_missing_actor_quarantines_explicit_machine_folds_and_read_refuses) ... ok
+test_stale_head_conflict_leaves_original_head_and_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_stale_head_conflict_leaves_original_head_and_proof) ... ok
+test_strict_contact_template_and_reason_boundaries (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_strict_contact_template_and_reason_boundaries) ... ok
+test_unknown_ids_and_invalid_list_selection_are_typed (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_unknown_ids_and_invalid_list_selection_are_typed) ... ok
+test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof) ... ok
+test_z_all_new_routes_require_actual_session (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_all_new_routes_require_actual_session) ... ok
+test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact) ... ok
+test_z_independent_canonical_snapshot_and_unicode_request (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_independent_canonical_snapshot_and_unicode_request) ... ok
+test_z_loader_refuses_an_explicit_machine_counterexample_after_folding (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_loader_refuses_an_explicit_machine_counterexample_after_folding) ... ok
+test_z_nested_transaction_refusal_does_not_commit_callers_work (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_nested_transaction_refusal_does_not_commit_callers_work) ... ok
+test_z_replay_is_original_committed_response_even_after_revocation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_replay_is_original_committed_response_even_after_revocation) ... ok
+test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding) ... ok
+test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls) ... ok
+test_z_strict_body_refusals_are_not_artifacts (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_strict_body_refusals_are_not_artifacts) ... ok
+test_actual_declared_conflict_is_absorbing_and_not_seen_cancels (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_actual_declared_conflict_is_absorbing_and_not_seen_cancels) ... ok
+test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context) ... HANDOFF_ACTUAL_FK_SHAPES [["emergency_handoff_artifacts", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_artifacts", "emergency_handoff_settings", ["settings_version"], ["version"], true], ["emergency_handoff_artifacts", "emergency_handoff_artifacts", ["tenant_id", "replaces_artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_artifacts", "operators", ["tenant_id", "ratifier_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoff_artifacts", "operators", ["tenant_id", "owner_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoff_artifacts", "graph_releases", ["tenant_id", "graph_release_ref"], ["tenant_id", "release_id"], true], ["emergency_handoff_attempts", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_attempts", "emergency_handoffs", ["tenant_id", "episode_id"], ["tenant_id", "episode_id"], true], ["emergency_handoff_heads", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_heads", "emergency_handoff_artifacts", ["tenant_id", "artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_outbox", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_outbox", "emergency_handoff_attempts", ["tenant_id", "attempt_id"], ["tenant_id", "attempt_id"], true], ["emergency_handoff_permits", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_permits", "emergency_handoff_settings", ["settings_version"], ["version"], true], ["emergency_handoff_permits", "emergency_handoff_attempts", ["tenant_id", "attempt_id"], ["tenant_id", "attempt_id"], true], ["emergency_handoff_revocations", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_revocations", "emergency_handoff_artifacts", ["tenant_id", "artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_revocations", "emergency_handoff_artifacts", ["tenant_id", "replacement_artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_revocations", "operators", ["tenant_id", "revoker_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoffs", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoffs", "cards", ["tenant_id", "card_id"], ["tenant_id", "card_id"], true], ["emergency_handoffs", "emergency_handoff_artifacts", ["tenant_id", "artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoffs", "operators", ["tenant_id", "owner_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoffs", "pages", ["tenant_id", "page_id"], ["tenant_id", "page_id"], true]]
+ok
+test_card_free_artifact_shape_constraints_use_full_real_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_card_free_artifact_shape_constraints_use_full_real_proof) ... ok
+test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic) ... ok
+test_owner_replica_keeps_new_immutable_and_relationship_guards (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards) ... FAIL
+test_page_link_and_ack_use_existing_real_page_writes_without_confirmation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_page_link_and_ack_use_existing_real_page_writes_without_confirmation) ... ok
+test_settings_exact_types_and_closed_keys_with_real_seed_positive (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settings_exact_types_and_closed_keys_with_real_seed_positive) ... ok
+test_settled_pending_backend_loss_does_not_reopen_uncertainty (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settled_pending_backend_loss_does_not_reopen_uncertainty) ... ok
+test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_accept_unknown_then_known_history_after_real_revoke_or_manual_confirmation) ... ok
+test_all_seven_tenant_writers_have_reachable_scope_opposites (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_all_seven_tenant_writers_have_reachable_scope_opposites) ... ok
+test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals) ... ok
+test_current_permit_and_current_authority_fences_have_actual_app_role_opposites (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_current_permit_and_current_authority_fences_have_actual_app_role_opposites) ... HANDOFF_APP_ENTRY_ENGINE 18.6 (Debian 18.6-1.pgdg12+2)
+ok
+test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_disabled_ratifier_preserves_distinct_active_owner_and_allows_safe_manual_cancellation) ... ok
+test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_later_distinct_compatible_same_card_occurrence_is_not_duplicate_ambiguity) ... ok
+test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_page_source_and_proof_opposites_preserve_real_sent_and_ack_rows) ... ok
+test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_pending_never_claimed_conflict_resolves_only_to_terminal_cancellation) ... ok
+test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity) ... ok
+test_two_proof_capture_survives_immediate_checks_and_nested_rollback (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_two_proof_capture_survives_immediate_checks_and_nested_rollback) ... ok
+test_execution_uncertainty_uses_closed_nonnull_contract_causes (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_execution_uncertainty_uses_closed_nonnull_contract_causes) ... ok
+test_known_receipt_requires_nonnull_provenance_with_lawful_model_positive (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_known_receipt_requires_nonnull_provenance_with_lawful_model_positive) ... ok
+test_standalone_progress_copy_refuses_without_a_source_update (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_standalone_progress_copy_refuses_without_a_source_update) ... ok
+test_unavailable_preserves_absorbing_reason_and_identical_repeat_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBSourceEdges.test_unavailable_preserves_absorbing_reason_and_identical_repeat_is_noop) ... ok
+test_attempt_read_distinguishes_preparation_queue_and_destination (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_attempt_read_distinguishes_preparation_queue_and_destination) ... ok
+test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending) ... FAIL
+test_disabled_ownership_claim_replay_and_cursor_use_real_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_disabled_ownership_claim_replay_and_cursor_use_real_rows) ... ok
+test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) ... 
+  test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) (assignment='predecessor_seq=predecessor_seq+1') ... FAIL
+test_free_settlement_tuple_and_wrong_observation_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_free_settlement_tuple_and_wrong_observation_refuse) ... ok
+test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level) ... HANDOFF_NATIVE_XID_ACTUAL_ENGINE 18.6 (Debian 18.6-1.pgdg12+2)
+ok
+test_new_relations_tenant_isolation_and_global_settings_are_distinct (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_new_relations_tenant_isolation_and_global_settings_are_distinct) ... ok
+test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop) ... ok
+test_permit_requires_current_claim_and_derives_time_settings_generation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_permit_requires_current_claim_and_derives_time_settings_generation) ... ok
+test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable) ... FAIL
+test_settlement_keeps_generation_then_reclaim_emits_historical_name (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_settlement_keeps_generation_then_reclaim_emits_historical_name) ... ok
+test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance) ... ok
+test_wrong_slot_refuses_and_same_slot_preparation_is_read_back (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_wrong_slot_refuses_and_same_slot_preparation_is_read_back) ... ok
+test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt) ... CUT_B_BEFORE_TARGET_ASSERTION {"authority_ready": true, "predecessor_seq": 3, "worker_result": {"errors": {}, "understanding": {"unconfigured": "understanding (call \u00b7 prompts \u00b7 model \u00b7 release \u00b7 breaker)"}, "lifecycle": {"expired": 0}, "dispatch": {"armed": 0, "dispatched": [], "refused": [], "released": []}, "last_inch": {"opened": 0, "standing": 0, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "terminal": {"unconfigured": "sign + trusted_ca_pem (the anchor, and the authority the export is verified against)"}, "ratified": {"unconfigured": "calendar_window (which seat answers now)"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"unconfigured": "calendar_window (the page fires after hours)"}}, "receipt_count": 0, "accepted_calls": 0}
+FAIL
+test_cut_a_authenticated_artifact_is_committed_with_named_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffProducer.test_cut_a_authenticated_artifact_is_committed_with_named_proof) ... GOVERNED_HANDOFF_CUT_A {"login_status": 200, "witnessed_handle": "dean-rivera", "request": {"request_id": "cd1a4a37-6ef1-4819-98cb-3b18d37b879b", "replaces_artifact_id": null, "reason": "Fictional campus approves its simulated safety ladder.", "owner_handle": "dean-rivera", "contacts": [{"contact_ref": "fictional-safety-desk", "endpoint": "555-0142"}], "template_id": "fictional_referral_v1", "mode": "fake_auto"}, "status": 201, "response": {"artifact_id": "fb079342-2a22-4ef4-bb9b-c168c09d21f9", "request_id": "cd1a4a37-6ef1-4819-98cb-3b18d37b879b", "mode": "fake_auto", "revision": 1, "artifact_sha256": "bebb6dae467fd98b56b1ddd8e4dffdb008774f6c5a136de4044a915d9a3707ad", "ratified_by": "dean-rivera", "owner_handle": "dean-rivera", "valid_from": "2026-09-29T10:09:21.738449+00:00", "expires_at": "2026-10-06T10:09:21.738449+00:00", "settings_version": 1, "replaces_artifact_id": null, "graph_release_ref": "meridian-ridge-graph/v0", "class": "emergency_handoff", "simulation": true}}
+ok
+
+======================================================================
+FAIL: test_owner_replica_keeps_new_immutable_and_relationship_guards (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards)
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_attempt_slot
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_attempt_slot')"
+PL/pgSQL function spine.eh_attempt_guard() line 10 at PERFORM
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 1285, in test_owner_replica_keeps_new_immutable_and_relationship_guards
+    with handoff_named(self,'eh_attempt_immutable'):
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_attempt_slot' != 'eh_attempt_immutable'
+- eh_attempt_slot
++ eh_attempt_immutable
+
+
+======================================================================
+FAIL: test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending)
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_entry_authority
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_entry_authority')"
+PL/pgSQL function spine.eh_current_epoch(uuid,uuid,boolean) line 35 at PERFORM
+PL/pgSQL function spine.eh_permit_guard() line 9 at assignment
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 1115, in test_cancelled_is_terminal_after_real_revocation_of_unentered_pending
+    with handoff_named(self,'eh_permit_claim'):self._permit(attempt)
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_entry_authority' != 'eh_permit_claim'
+- eh_entry_authority
++ eh_permit_claim
+
+
+======================================================================
+FAIL: test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) (assignment='predecessor_seq=predecessor_seq+1')
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_episode_transition
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_episode_transition')"
+PL/pgSQL function spine.eh_episode_guard() line 196 at PERFORM
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 945, in test_discovery_slots_and_origin_are_derived_and_immutable
+    with self.subTest(assignment=assignment),handoff_named(self,'eh_episode_immutable'):
+                                             ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_episode_transition' != 'eh_episode_immutable'
+- eh_episode_transition
++ eh_episode_immutable
+
+
+======================================================================
+FAIL: test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable)
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_proof_immutable
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_proof_immutable')"
+PL/pgSQL function spine.eh_staging_guard() line 19 at PERFORM
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 1165, in test_progress_payload_corruption_and_outer_rollback_are_observable
+    with handoff_named(self,'eh_progress_binding'):
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_proof_immutable' != 'eh_progress_binding'
+- eh_proof_immutable
++ eh_progress_binding
+
+
+======================================================================
+FAIL: test_cut_b_ready_folded_authority_requires_first_fake_receipt (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBWalking.test_cut_b_ready_folded_authority_requires_first_fake_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 733, in test_cut_b_ready_folded_authority_requires_first_fake_receipt
+    self.assertEqual(len(rows), 1, 'Ready governed work needs its first durable fake receipt')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : Ready governed work needs its first durable fake receipt
+
+----------------------------------------------------------------------
+Ran 74 tests in 305.804s
+
+FAILED (failures=5)

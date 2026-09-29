@@ -1,0 +1,88 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) ... 
+  test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) (assignment='predecessor_seq=predecessor_seq+1') ... FAIL
+test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable) ... FAIL
+test_owner_replica_keeps_new_immutable_and_relationship_guards (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards) ... FAIL
+
+======================================================================
+FAIL: test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) (assignment='predecessor_seq=predecessor_seq+1')
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_episode_transition
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_episode_transition')"
+PL/pgSQL function spine.eh_episode_guard() line 196 at PERFORM
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 945, in test_discovery_slots_and_origin_are_derived_and_immutable
+    with self.subTest(assignment=assignment),handoff_named(self,'eh_episode_immutable'):
+                                             ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_episode_transition' != 'eh_episode_immutable'
+- eh_episode_transition
++ eh_episode_immutable
+
+
+======================================================================
+FAIL: test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable)
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_proof_immutable
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_proof_immutable')"
+PL/pgSQL function spine.eh_staging_guard() line 19 at PERFORM
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 1165, in test_progress_payload_corruption_and_outer_rollback_are_observable
+    with handoff_named(self,'eh_progress_binding'):
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_proof_immutable' != 'eh_progress_binding'
+- eh_proof_immutable
++ eh_progress_binding
+
+
+======================================================================
+FAIL: test_owner_replica_keeps_new_immutable_and_relationship_guards (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards)
+----------------------------------------------------------------------
+psycopg.errors.CheckViolation: eh_attempt_slot
+CONTEXT:  PL/pgSQL function spine.eh_refuse(text) line 2 at RAISE
+SQL statement "SELECT spine.eh_refuse('eh_attempt_slot')"
+PL/pgSQL function spine.eh_attempt_guard() line 10 at PERFORM
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 1285, in test_owner_replica_keeps_new_immutable_and_relationship_guards
+    with handoff_named(self,'eh_attempt_immutable'):
+         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 239, in handoff_named
+    case.assertEqual(got.exception.diag.constraint_name, constraint)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'eh_attempt_slot' != 'eh_attempt_immutable'
+- eh_attempt_slot
++ eh_attempt_immutable
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 34.143s
+
+FAILED (failures=3)

@@ -1,0 +1,53 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY)
+**THE LAW WAS ABOUT CARDS AND THE HARM IS ABOUT TENANTS.** ... ok
+test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE)
+**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.** ... FAIL
+test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING)
+The card-edge case, which is where this law started — ... ok
+test_the_TENANCY_LAW_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_TENANCY_LAW_is_NOT_VACUOUS)
+**THE CLOSURE HAD NO FLOOR AND A RIDER EMPTIED IT.** Seeding ... FAIL
+test_the_governed_set_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_governed_set_is_NOT_VACUOUS)
+A law computed over an empty set passes every check below. ... ok
+test_the_law_REFUSES_a_cross_tenant_attach_LIVE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_law_REFUSES_a_cross_tenant_attach_LIVE)
+The catalog shape and a live refusal are different proofs. ... ok
+
+======================================================================
+FAIL: test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE)
+**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/acceptance-fa196756/packages/spine/tests/test_tenant_coherence.py", line 364, in test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        len(triggers), 348,
+        ^^^^^^^^^^^^^^^^^^^
+    ...<45 lines>...
+        "derivation that narrows back to a named list drops it far, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "which is exactly what this number exists to show.")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 440 != 348 : the internal RI trigger count moved to 440 (336 → 348 on 2026-09-15: 0124's `spine.ai_prose` added THREE FKs ×4 — tenant_id→tenants, the composite (tenant_id, card_id)→cards, and the composite (tenant_id, run_id)→ai_runs, each RI ENABLE ALWAYS like all. The third is composite because `test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY` above refused the single-column edge 0124 first shipped, and the migration carries the matching parent key it resolves against. Was 336 since 2026-08-28: 0120's page lane added THREE FKs ×4 — oncall_contacts→tenants, pages→tenants, and the composite pages→(tenant,card)s governed edge, each RI ENABLE ALWAYS like all. Before: 322 → 324 on 2026-08-17: 0103's notices_template_fkey — the notice's (template_release, template_id) edge into the INSERT-only template store, D-086 piece 1, so a sealed selection stays resolvable forever. +2 and not +4 because only the REFERENCING side carries a tenant_id: spine.notice_templates is a GLOBAL release table with none, so its two RI triggers are outside this census. The governed-edge pin held at 32 for the same reason — an edge INTO a table with no tenant_id is not a tenancy-carrying edge. Before: 318 → 322 on 2026-08-12: 0092's spine.operators FK→tenants added +4 — the seat's witnessed-name directory, one tenant FK, its RI ENABLE ALWAYS like all; the governed-edge pin held at 32 because a single-column FK to the tenants table is not a composite tenant-carrier edge. Before: 314 → 318 on 2026-08-12: 0091's restore_reach_tasks FK→(tenant,notice)s added +4 — the restore-reach task's tenancy-carrying edge, its RI ENABLE ALWAYS like all. Before: 310 → 314 on 2026-08-08: 0081's channel_suppressions FK→tenants added +4 — Q-37's one tenant FK, its RI ENABLE ALWAYS like all. Before: 318 → 310 on 2026-08-07: 0070 DROPPED spine.deliveries (its 2 FKs ×4 = −8) into the ratified incumbent. Before: 306 → 318: 0069 added THREE FKs ×4 internal triggers — member_contacts→tenants, deliveries→tenants, deliveries→(tenant,notice)s. Before: 302 → 306: 0067's tenant_send_freeze FK→tenants added +4 — the registry exception for tenancy, its RI ENABLE ALWAYS like all. Before that: 298 → 302 on 2026-08-04: 0050's memberships mirror added +4 for its one tenant FK. 298 was itself 0048's +8 going back out with 0049's DROP. A door caught the previous wording asserting 302 while saying "was 302 … adds +4" — the movement record was overwritten, and in a repo whose discipline is measure-then-write that is the defect the pin exists to prevent.) A migration that adds a foreign key to a tenant-scoped table moves this; a derivation that narrows back to a named list drops it far, which is exactly what this number exists to show.
+
+======================================================================
+FAIL: test_the_TENANCY_LAW_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_TENANCY_LAW_is_NOT_VACUOUS)
+**THE CLOSURE HAD NO FLOOR AND A RIDER EMPTIED IT.** Seeding
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/acceptance-fa196756/packages/spine/tests/test_tenant_coherence.py", line 284, in test_the_TENANCY_LAW_is_NOT_VACUOUS
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        governed, 35,
+        ^^^^^^^^^^^^^
+    ...<25 lines>...
+        "it DROPPED sharply, the derivation broke and the law above "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "is passing over an emptier room than it thinks.")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 50 != 35 : the governed foreign-key count moved to 50 (33 → 35 on 2026-09-15: 0124's `spine.ai_prose` added TWO tenancy-carrying edges — composite (tenant_id, card_id) into `spine.cards`, the ANCESTOR report's card rather than the run's, and composite (tenant_id, run_id) into `spine.ai_runs`, the run whose paraphrase the row holds. The second is composite BECAUSE THIS FILE REFUSED IT SINGLE-COLUMN: 0124 first shipped `run_id uuid PRIMARY KEY REFERENCES spine.ai_runs (run_id)` — the exact shape 0004 was written to destroy — and no derived test set reached this census, so the whole oracle is what caught it. The cure is in the migration, not in this number: `ai_runs_tenant_run_key UNIQUE (tenant_id, run_id)` is added for the composite edge to resolve against, and `run_id` stays the primary key. Was 33 since 2026-08-28: 0120's pages→cards edge, composite (tenant_id, card_id) per the law — the page lane's tenancy-carrying FK; an escalation-task page seals beside its card, a fold-quarantine page carries NULL and the composite edge ignores it. Was 32 since 2026-08-12: 0091's restore_reach_tasks→notices edge, composite (tenant_id, notice_id) per the law — the restore-reach slate's tenancy-carrying FK. Before: 31 again since 2026-08-07 (0070 dropped deliveries; the incumbent delivery_projections→notices edge was ALWAYS counted). Was 32: 0069's deliveries→notices edge, composite (tenant_id, notice_id) per the law. Before: 31, measured 2026-08-04 · 0048 added an edge and 0049 withdrew the table that carried it; §5.4's assignment lives on 0007's assignment_states, whose edges were always counted here). If a migration added or removed an edge into a tenant-scoped table, confirm the law above still covers it and move this number with the reason. If it DROPPED sharply, the derivation broke and the law above is passing over an emptier room than it thinks.
+
+----------------------------------------------------------------------
+Ran 6 tests in 15.665s
+
+FAILED (failures=2)

@@ -191,3 +191,7 @@ driver; this one now has both.
 **Spent 2026-09-29 15:23 IST by the same session, appended:** **4656** (investigator: the Cut C performer plan, report-only). Root-owned runtimes keep the Codex hand's **85** (container `spine-intake-test-pg-85`, port 5586). **Next free id for a new agent here: 4657.**
 
 **Spent 2026-09-29 15:28 IST by the same session, appended:** **4657** (maker: path-13 tenant-coherence census anchors) and root-owned **86** (the census discovery run, container `spine-intake-test-pg-86`, port 5587). **Next free id for a new agent here: 4658.**
+
+**Spent 2026-09-29 15:40 IST by the same session, appended:** **4654** (door: maker 4652's refusal-name cures), **4658** (door: maker 4657's census anchors). 4655 is reserved for the door on maker 4653's mirror and is not yet dispatched. **Next free id for a new agent here: 4659.**
+
+**Spent 2026-09-29 15:57 IST by the same session, appended:** **4655** (door: maker 4653's cancellation mirror and F2b, two commits). **Next free id for a new agent here: 4659.**

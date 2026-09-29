@@ -1,0 +1,36 @@
+applied through: 0126_stored_terminal_holds.sql
+AT 0126: governed = 35 ; internal RI triggers = 348
+applied: 0127_governed_emergency_handoff.sql
+AT 0127: governed = 50 ; internal RI triggers = 440
+FKs removed by 0127: 0 []
+FKs added by 0127: 24
+  spine.emergency_handoff_artifacts (settings_version) -> spine.emergency_handoff_settings (version) | emergency_handoff_artifacts_settings_version_fkey | ref tenant-scoped=False | triggers on tbl=2 on ref=2 | census +2 | governed=False
+  spine.emergency_handoff_artifacts (tenant_id) -> spine.tenants (tenant_id) | emergency_handoff_artifacts_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoff_artifacts (tenant_id,graph_release_ref) -> spine.graph_releases (tenant_id,release_id) | emergency_handoff_artifacts_tenant_id_graph_release_ref_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_artifacts (tenant_id,owner_operator_id) -> spine.operators (tenant_id,operator_id) | emergency_handoff_artifacts_tenant_id_owner_operator_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_artifacts (tenant_id,ratifier_operator_id) -> spine.operators (tenant_id,operator_id) | emergency_handoff_artifacts_tenant_id_ratifier_operator_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_artifacts (tenant_id,replaces_artifact_id) -> spine.emergency_handoff_artifacts (tenant_id,artifact_id) | emergency_handoff_artifacts_tenant_id_replaces_artifact_id_fkey | ref tenant-scoped=True | triggers on tbl=4 on ref=4 | census +4 | governed=True
+  spine.emergency_handoff_attempts (tenant_id,episode_id) -> spine.emergency_handoffs (tenant_id,episode_id) | emergency_handoff_attempts_tenant_id_episode_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_attempts (tenant_id) -> spine.tenants (tenant_id) | emergency_handoff_attempts_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoff_heads (tenant_id,artifact_id) -> spine.emergency_handoff_artifacts (tenant_id,artifact_id) | emergency_handoff_heads_tenant_id_artifact_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_heads (tenant_id) -> spine.tenants (tenant_id) | emergency_handoff_heads_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoff_outbox (tenant_id,attempt_id) -> spine.emergency_handoff_attempts (tenant_id,attempt_id) | emergency_handoff_outbox_tenant_id_attempt_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_outbox (tenant_id) -> spine.tenants (tenant_id) | emergency_handoff_outbox_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoff_permits (settings_version) -> spine.emergency_handoff_settings (version) | emergency_handoff_permits_settings_version_fkey | ref tenant-scoped=False | triggers on tbl=2 on ref=2 | census +2 | governed=False
+  spine.emergency_handoff_permits (tenant_id,attempt_id) -> spine.emergency_handoff_attempts (tenant_id,attempt_id) | emergency_handoff_permits_tenant_id_attempt_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_permits (tenant_id) -> spine.tenants (tenant_id) | emergency_handoff_permits_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoff_revocations (tenant_id,artifact_id) -> spine.emergency_handoff_artifacts (tenant_id,artifact_id) | emergency_handoff_revocations_tenant_id_artifact_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_revocations (tenant_id) -> spine.tenants (tenant_id) | emergency_handoff_revocations_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoff_revocations (tenant_id,replacement_artifact_id) -> spine.emergency_handoff_artifacts (tenant_id,artifact_id) | emergency_handoff_revocations_tenant_id_replacement_artifa_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoff_revocations (tenant_id,revoker_operator_id) -> spine.operators (tenant_id,operator_id) | emergency_handoff_revocations_tenant_id_revoker_operator_i_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoffs (tenant_id,page_id) -> spine.pages (tenant_id,page_id) | eh_episode_page_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoffs (tenant_id,artifact_id) -> spine.emergency_handoff_artifacts (tenant_id,artifact_id) | emergency_handoffs_tenant_id_artifact_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoffs (tenant_id,card_id) -> spine.cards (tenant_id,card_id) | emergency_handoffs_tenant_id_card_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+  spine.emergency_handoffs (tenant_id) -> spine.tenants (tenant_id) | emergency_handoffs_tenant_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=False
+  spine.emergency_handoffs (tenant_id,owner_operator_id) -> spine.operators (tenant_id,operator_id) | emergency_handoffs_tenant_id_owner_operator_id_fkey | ref tenant-scoped=True | triggers on tbl=2 on ref=2 | census +4 | governed=True
+sum census contribution of added FKs: 92
+sum governed of added FKs: 15
+census triggers gone: 0
+census triggers new: 92
+non-'A' in 0127 census: []
+{"governed": [35, 50], "triggers": [348, 440]}

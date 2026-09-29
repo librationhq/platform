@@ -1,0 +1,11 @@
+fix: cancel unentered pending handoff work when the episode becomes manual for an absorbing reason
+
+The mirror: a new AFTER UPDATE ROW trigger zz_eh_episode_mirrors (ENABLE ALWAYS) on spine.emergency_handoffs runs spine.eh_episode_mirrors. When an episode newly enters manual_required with a reason other than adapter_missing or backend_unavailable (keyed on the OLD to NEW change), it cancels the episode's pending outbox rows with a plain UPDATE, in eh_existing_fact_mirror's locked loop shape (contract section 4 pending rail; TRANSITION-CORRECTION U6/S4c). It fires after z_eh_stage_capture, so the source proof is staged before its mirror; placed inside the BEFORE guard eh_episode_guard it was refused by PostgreSQL (tuple already modified by an operation triggered by the current command). Named limit: a claimed row under invalid authority, which must become reconcile, is not mirrored; that waits for a source-first witness. The comment-stripped ENABLE ALWAYS anchor in test_migrations moves 103 to 104. test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity now passes. test_cancelled_is_terminal_after_real_revocation_of_unentered_pending now passes its cancelled assertion and still fails later, at its permit refusal, on eh_permit_guard's pre-existing check order (authority before claim state), which this change does not touch. Maker 4653, Claude Opus 5.5.
+
+Work manifest:
+29	0	db/migrations/0127_governed_emergency_handoff.sql
+4	1	packages/spine/tests/test_migrations.py
+
+Landing-Basis: founder 2026-09-29 · PR109 five-failure cures under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>

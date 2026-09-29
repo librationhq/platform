@@ -1,0 +1,198 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_door_a1_authority_bound_binds_seq_from_null (door4654_attacks.DoorAttack.test_door_a1_authority_bound_binds_seq_from_null) ... ok
+test_door_a2_authority_bound_with_filled_seq (door4654_attacks.DoorAttack.test_door_a2_authority_bound_with_filled_seq) ... FAIL
+test_door_b_noop_attempt_update_not_refused (door4654_attacks.DoorAttack.test_door_b_noop_attempt_update_not_refused) ... ok
+test_door_c_identity_moves_are_immutable (door4654_attacks.DoorAttack.test_door_c_identity_moves_are_immutable) ... 
+  test_door_c_identity_moves_are_immutable (door4654_attacks.DoorAttack.test_door_c_identity_moves_are_immutable) (replica=True, assignment='episode_id=%s', param='64f76bf3-7079-4cd1-bbe5-1cba334a6135') ... FAIL
+  test_door_c_identity_moves_are_immutable (door4654_attacks.DoorAttack.test_door_c_identity_moves_are_immutable) (replica=False, assignment='episode_id=%s', param='64f76bf3-7079-4cd1-bbe5-1cba334a6135') ... FAIL
+test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) ... 
+  test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='DELETE progress') ... FAIL
+  test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='UPDATE progress payload') ... FAIL
+  test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='UPDATE progress literal->contact_attempted') ... FAIL
+  test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='UPDATE artifact_ratified literal->progress') ... FAIL
+test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) ... FAIL
+
+======================================================================
+FAIL: test_door_a2_authority_bound_with_filled_seq (door4654_attacks.DoorAttack.test_door_a2_authority_bound_with_filled_seq)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 93, in test_door_a2_authority_bound_with_filled_seq
+    self.assertEqual(got, ('23514', 'eh_episode_immutable'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_episode_transition') != ('23514', 'eh_episode_immutable')
+
+First differing element 1:
+'eh_episode_transition'
+'eh_episode_immutable'
+
+- ('23514', 'eh_episode_transition')
+?                        - ^^^^^^^
+
++ ('23514', 'eh_episode_immutable')
+?                       ++++  ^^^
+
+
+======================================================================
+FAIL: test_door_c_identity_moves_are_immutable (door4654_attacks.DoorAttack.test_door_c_identity_moves_are_immutable) (replica=True, assignment='episode_id=%s', param='64f76bf3-7079-4cd1-bbe5-1cba334a6135')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 145, in test_door_c_identity_moves_are_immutable
+    self.assertEqual(got, ('23514', 'eh_attempt_immutable'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_attempt_slot') != ('23514', 'eh_attempt_immutable')
+
+First differing element 1:
+'eh_attempt_slot'
+'eh_attempt_immutable'
+
+- ('23514', 'eh_attempt_slot')
+?                       ^ ^^
+
++ ('23514', 'eh_attempt_immutable')
+?                       ^^^^^^^ ^
+
+
+======================================================================
+FAIL: test_door_c_identity_moves_are_immutable (door4654_attacks.DoorAttack.test_door_c_identity_moves_are_immutable) (replica=False, assignment='episode_id=%s', param='64f76bf3-7079-4cd1-bbe5-1cba334a6135')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 145, in test_door_c_identity_moves_are_immutable
+    self.assertEqual(got, ('23514', 'eh_attempt_immutable'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_attempt_slot') != ('23514', 'eh_attempt_immutable')
+
+First differing element 1:
+'eh_attempt_slot'
+'eh_attempt_immutable'
+
+- ('23514', 'eh_attempt_slot')
+?                       ^ ^^
+
++ ('23514', 'eh_attempt_immutable')
+?                       ^^^^^^^ ^
+
+
+======================================================================
+FAIL: test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='DELETE progress')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 170, in test_door_d_staging_guard_names
+    self.assertEqual(got, ('23514', want))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_proof_immutable') != ('23514', 'eh_progress_binding')
+
+First differing element 1:
+'eh_proof_immutable'
+'eh_progress_binding'
+
+- ('23514', 'eh_proof_immutable')
++ ('23514', 'eh_progress_binding')
+
+======================================================================
+FAIL: test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='UPDATE progress payload')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 170, in test_door_d_staging_guard_names
+    self.assertEqual(got, ('23514', want))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_proof_immutable') != ('23514', 'eh_progress_binding')
+
+First differing element 1:
+'eh_proof_immutable'
+'eh_progress_binding'
+
+- ('23514', 'eh_proof_immutable')
++ ('23514', 'eh_progress_binding')
+
+======================================================================
+FAIL: test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='UPDATE progress literal->contact_attempted')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 170, in test_door_d_staging_guard_names
+    self.assertEqual(got, ('23514', want))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_proof_immutable') != ('23514', 'eh_progress_binding')
+
+First differing element 1:
+'eh_proof_immutable'
+'eh_progress_binding'
+
+- ('23514', 'eh_proof_immutable')
++ ('23514', 'eh_progress_binding')
+
+======================================================================
+FAIL: test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names) (label='UPDATE artifact_ratified literal->progress')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 170, in test_door_d_staging_guard_names
+    self.assertEqual(got, ('23514', want))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_proof_immutable') != ('23514', 'eh_progress_binding')
+
+First differing element 1:
+'eh_proof_immutable'
+'eh_progress_binding'
+
+- ('23514', 'eh_proof_immutable')
++ ('23514', 'eh_progress_binding')
+
+======================================================================
+FAIL: test_door_d_staging_guard_names (door4654_attacks.DoorAttack.test_door_d_staging_guard_names)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4654/door4654_attacks.py", line 188, in test_door_d_staging_guard_names
+    self.assertEqual(got, ('23514', 'eh_progress_binding'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('23514', 'eh_proof_immutable') != ('23514', 'eh_progress_binding')
+
+First differing element 1:
+'eh_proof_immutable'
+'eh_progress_binding'
+
+- ('23514', 'eh_proof_immutable')
++ ('23514', 'eh_progress_binding')
+
+----------------------------------------------------------------------
+Ran 5 tests in 17.682s
+
+FAILED (failures=8)
+A1_BEFORE {"phase": "waiting_proof", "manual_reason": null, "predecessor_seq": null}
+A1_AFTER {"phase": "queued", "predecessor_seq": 4, "predecessor.seq": 4, "events_seq": [4], "last_op": "authority_bound"}
+A2_BEFORE {"phase": "waiting_proof", "manual_reason": null, "predecessor_seq": 3}
+A2_AFTER {"phase": "queued", "predecessor_seq": 3, "last_op": "authority_bound"}
+A2_DIRECT_SEQ_WRITE ('23514', 'eh_episode_transition')
+B_NOOP True episode_id=episode_id rowcount 1
+B_NOOP True lookup_observations=lookup_observations rowcount 1
+B_NOOP True status=status rowcount 1
+B_NOOP True tenant_id=tenant_id rowcount 1
+B_NOOP False episode_id=episode_id rowcount 1
+B_NOOP False lookup_observations=lookup_observations rowcount 1
+B_NOOP False status=status rowcount 1
+B_NOOP False tenant_id=tenant_id rowcount 1
+C_MOVE True episode_id=%s existing-other ('23514', 'eh_attempt_immutable')
+C_MOVE True episode_id=%s  ('23514', 'eh_attempt_slot')
+C_MOVE True contact_index=1  ('23514', 'eh_attempt_immutable')
+C_MOVE True request_sha256=repeat('0',64)  ('23514', 'eh_attempt_immutable')
+C_MOVE True attempt_id=%s  ('23514', 'eh_attempt_immutable')
+C_MOVE True expected_store_uuid=%s  ('23514', 'eh_attempt_immutable')
+C_MOVE False episode_id=%s existing-other ('23514', 'eh_attempt_immutable')
+C_MOVE False episode_id=%s  ('23514', 'eh_attempt_slot')
+C_MOVE False contact_index=1  ('23514', 'eh_attempt_immutable')
+C_MOVE False request_sha256=repeat('0',64)  ('23514', 'eh_attempt_immutable')
+C_MOVE False attempt_id=%s  ('23514', 'eh_attempt_immutable')
+C_MOVE False expected_store_uuid=%s  ('23514', 'eh_attempt_immutable')
+D_ROWS [('emergency_handoff.artifact_ratified', True, 1), ('redirect.contact_attempted', True, 1), ('redirect.deflection_sealed', True, 1), ('redirect.handoff_progress', False, 1), ('report.received', True, 1)]
+D_CHECK DELETE progress ('23514', 'eh_proof_immutable')
+D_CHECK DELETE artifact_ratified ('23514', 'eh_proof_immutable')
+D_CHECK UPDATE artifact_ratified payload ('23514', 'eh_proof_immutable')
+D_CHECK UPDATE artifact_ratified folded->false ('23514', 'eh_proof_immutable')
+D_CHECK UPDATE progress payload ('23514', 'eh_proof_immutable')
+D_CHECK UPDATE progress literal->contact_attempted ('23514', 'eh_proof_immutable')
+D_CHECK UPDATE artifact_ratified literal->progress ('23514', 'eh_proof_immutable')
+D_CHECK TRUNCATE ('23514', 'eh_proof_immutable')
+D_UNGUARDED_DELETE None
+D_FOLD unfolded_before 1 unfolded_after 0
+D_UNFOLD_PROGRESS ('23514', 'eh_proof_immutable')

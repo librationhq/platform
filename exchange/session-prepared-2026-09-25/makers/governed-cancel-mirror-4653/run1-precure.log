@@ -1,0 +1,48 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+cwd=~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending) ... FAIL
+test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity) ... FAIL
+
+======================================================================
+FAIL: test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 1111, in test_cancelled_is_terminal_after_real_revocation_of_unentered_pending
+    self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'cancelled')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'pending' != 'cancelled'
+- pending
++ cancelled
+
+
+======================================================================
+FAIL: test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 2101, in test_public_cancelled_and_reclaimed_rails_preserve_identity_privacy_and_read_purity
+    self._public_attempt(episode, card, attempt, 'cancelled')
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Work/.libration-platform-worktrees/gh-cancel-mirror-4653/packages/spine/tests/test_governed_handoff.py", line 2081, in _public_attempt
+    self.assertEqual((wire['attempt_id'], wire['status'], wire['outbox_state'], wire['contact_ref']),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (attempt, 'prepared', expected, 'fictional-safety-desk'))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('41a[22 chars]7b2befb6191', 'prepared', 'pending', 'fictional-safety-desk') != ('41a[22 chars]7b2befb6191', 'prepared', 'cancelled', 'fictional-safety-desk')
+
+First differing element 2:
+'pending'
+'cancelled'
+
+  ('41a85f6f-1330-4ee0-b069-e7b2befb6191',
+   'prepared',
+-  'pending',
++  'cancelled',
+   'fictional-safety-desk')
+
+----------------------------------------------------------------------
+Ran 2 tests in 33.797s
+
+FAILED (failures=2)

@@ -1,0 +1,44 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_attempt_read_distinguishes_preparation_queue_and_destination (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_attempt_read_distinguishes_preparation_queue_and_destination) ... ok
+test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending) ... FAIL
+test_disabled_ownership_claim_replay_and_cursor_use_real_rows (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_disabled_ownership_claim_replay_and_cursor_use_real_rows) ... ok
+test_discovery_slots_and_origin_are_derived_and_immutable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_discovery_slots_and_origin_are_derived_and_immutable) ... ok
+test_free_settlement_tuple_and_wrong_observation_refuse (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_free_settlement_tuple_and_wrong_observation_refuse) ... ok
+test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_native_xid8_defaults_override_spoof_and_savepoints_keep_top_level) ... HANDOFF_NATIVE_XID_ACTUAL_ENGINE 18.6 (Debian 18.6-1.pgdg12+2)
+ok
+test_new_relations_tenant_isolation_and_global_settings_are_distinct (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_new_relations_tenant_isolation_and_global_settings_are_distinct) ... ok
+test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_pending_unavailable_is_not_possible_entry_and_repeated_read_is_noop) ... ok
+test_permit_requires_current_claim_and_derives_time_settings_generation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_permit_requires_current_claim_and_derives_time_settings_generation) ... ok
+test_progress_payload_corruption_and_outer_rollback_are_observable (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_progress_payload_corruption_and_outer_rollback_are_observable) ... ok
+test_settlement_keeps_generation_then_reclaim_emits_historical_name (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_settlement_keeps_generation_then_reclaim_emits_historical_name) ... ok
+test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_unknown_provenance_has_no_fictitious_lookup_and_cannot_advance) ... ok
+test_wrong_slot_refuses_and_same_slot_preparation_is_read_back (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_wrong_slot_refuses_and_same_slot_preparation_is_read_back) ... ok
+test_actual_declared_conflict_is_absorbing_and_not_seen_cancels (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_actual_declared_conflict_is_absorbing_and_not_seen_cancels) ... ok
+test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_all_seven_tenant_relations_hide_real_rows_in_other_tenant_context) ... HANDOFF_ACTUAL_FK_SHAPES [["emergency_handoff_artifacts", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_artifacts", "emergency_handoff_settings", ["settings_version"], ["version"], true], ["emergency_handoff_artifacts", "emergency_handoff_artifacts", ["tenant_id", "replaces_artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_artifacts", "operators", ["tenant_id", "ratifier_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoff_artifacts", "operators", ["tenant_id", "owner_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoff_artifacts", "graph_releases", ["tenant_id", "graph_release_ref"], ["tenant_id", "release_id"], true], ["emergency_handoff_attempts", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_attempts", "emergency_handoffs", ["tenant_id", "episode_id"], ["tenant_id", "episode_id"], true], ["emergency_handoff_heads", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_heads", "emergency_handoff_artifacts", ["tenant_id", "artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_outbox", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_outbox", "emergency_handoff_attempts", ["tenant_id", "attempt_id"], ["tenant_id", "attempt_id"], true], ["emergency_handoff_permits", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_permits", "emergency_handoff_settings", ["settings_version"], ["version"], true], ["emergency_handoff_permits", "emergency_handoff_attempts", ["tenant_id", "attempt_id"], ["tenant_id", "attempt_id"], true], ["emergency_handoff_revocations", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoff_revocations", "emergency_handoff_artifacts", ["tenant_id", "artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_revocations", "emergency_handoff_artifacts", ["tenant_id", "replacement_artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoff_revocations", "operators", ["tenant_id", "revoker_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoffs", "tenants", ["tenant_id"], ["tenant_id"], true], ["emergency_handoffs", "cards", ["tenant_id", "card_id"], ["tenant_id", "card_id"], true], ["emergency_handoffs", "emergency_handoff_artifacts", ["tenant_id", "artifact_id"], ["tenant_id", "artifact_id"], true], ["emergency_handoffs", "operators", ["tenant_id", "owner_operator_id"], ["tenant_id", "operator_id"], true], ["emergency_handoffs", "pages", ["tenant_id", "page_id"], ["tenant_id", "page_id"], true]]
+ok
+test_card_free_artifact_shape_constraints_use_full_real_proof (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_card_free_artifact_shape_constraints_use_full_real_proof) ... ok
+test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_incumbent_manual_confirmation_without_episode_stays_named_and_atomic) ... ok
+test_owner_replica_keeps_new_immutable_and_relationship_guards (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_owner_replica_keeps_new_immutable_and_relationship_guards) ... ok
+test_page_link_and_ack_use_existing_real_page_writes_without_confirmation (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_page_link_and_ack_use_existing_real_page_writes_without_confirmation) ... ok
+test_settings_exact_types_and_closed_keys_with_real_seed_positive (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settings_exact_types_and_closed_keys_with_real_seed_positive) ... ok
+test_settled_pending_backend_loss_does_not_reopen_uncertainty (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProofShapes.test_settled_pending_backend_loss_does_not_reopen_uncertainty) ... ok
+
+======================================================================
+FAIL: test_cancelled_is_terminal_after_real_revocation_of_unentered_pending (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBStore.test_cancelled_is_terminal_after_real_revocation_of_unentered_pending)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Work/.libration-platform-worktrees/gh-refusal-names-4652/packages/spine/tests/test_governed_handoff.py", line 1111, in test_cancelled_is_terminal_after_real_revocation_of_unentered_pending
+    self.assertEqual(self._row('emergency_handoff_outbox','attempt_id',attempt)['state'],'cancelled')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'pending' != 'cancelled'
+- pending
++ cancelled
+
+
+----------------------------------------------------------------------
+Ran 21 tests in 90.295s
+
+FAILED (failures=1)

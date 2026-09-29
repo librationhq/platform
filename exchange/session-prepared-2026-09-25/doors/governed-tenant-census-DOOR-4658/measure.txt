@@ -1,0 +1,35 @@
+through 0126: test-query governed=35 mine=35; test-query census=348 mine=348
+through 0127: test-query governed=50 mine=50; test-query census=440 mine=440
+settings table columns: ['version', 'provisional', 'settings']
+FKs removed by 0127: []
+FKs added by 0127: 24
+census triggers removed: []
+census triggers new: 92
+new census triggers not ENABLE ALWAYS: []
+all census triggers not ENABLE ALWAYS at 0127: []
+new census triggers whose constraint is not an added FK: []
+ 1 spine.emergency_handoff_artifacts(settings_version) -> spine.emergency_handoff_settings(version) [emergency_handoff_artifacts_settings_version_fkey] ref_has_tenant=False internal_trigs=4 census+2 governed=False
+ 2 spine.emergency_handoff_artifacts(tenant_id) -> spine.tenants(tenant_id) [emergency_handoff_artifacts_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+ 3 spine.emergency_handoff_artifacts(tenant_id,graph_release_ref) -> spine.graph_releases(tenant_id,release_id) [emergency_handoff_artifacts_tenant_id_graph_release_ref_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+ 4 spine.emergency_handoff_artifacts(tenant_id,owner_operator_id) -> spine.operators(tenant_id,operator_id) [emergency_handoff_artifacts_tenant_id_owner_operator_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+ 5 spine.emergency_handoff_artifacts(tenant_id,ratifier_operator_id) -> spine.operators(tenant_id,operator_id) [emergency_handoff_artifacts_tenant_id_ratifier_operator_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+ 6 spine.emergency_handoff_artifacts(tenant_id,replaces_artifact_id) -> spine.emergency_handoff_artifacts(tenant_id,artifact_id) [emergency_handoff_artifacts_tenant_id_replaces_artifact_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+ 7 spine.emergency_handoff_attempts(tenant_id,episode_id) -> spine.emergency_handoffs(tenant_id,episode_id) [emergency_handoff_attempts_tenant_id_episode_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+ 8 spine.emergency_handoff_attempts(tenant_id) -> spine.tenants(tenant_id) [emergency_handoff_attempts_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+ 9 spine.emergency_handoff_heads(tenant_id,artifact_id) -> spine.emergency_handoff_artifacts(tenant_id,artifact_id) [emergency_handoff_heads_tenant_id_artifact_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+10 spine.emergency_handoff_heads(tenant_id) -> spine.tenants(tenant_id) [emergency_handoff_heads_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+11 spine.emergency_handoff_outbox(tenant_id,attempt_id) -> spine.emergency_handoff_attempts(tenant_id,attempt_id) [emergency_handoff_outbox_tenant_id_attempt_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+12 spine.emergency_handoff_outbox(tenant_id) -> spine.tenants(tenant_id) [emergency_handoff_outbox_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+13 spine.emergency_handoff_permits(settings_version) -> spine.emergency_handoff_settings(version) [emergency_handoff_permits_settings_version_fkey] ref_has_tenant=False internal_trigs=4 census+2 governed=False
+14 spine.emergency_handoff_permits(tenant_id,attempt_id) -> spine.emergency_handoff_attempts(tenant_id,attempt_id) [emergency_handoff_permits_tenant_id_attempt_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+15 spine.emergency_handoff_permits(tenant_id) -> spine.tenants(tenant_id) [emergency_handoff_permits_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+16 spine.emergency_handoff_revocations(tenant_id,artifact_id) -> spine.emergency_handoff_artifacts(tenant_id,artifact_id) [emergency_handoff_revocations_tenant_id_artifact_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+17 spine.emergency_handoff_revocations(tenant_id) -> spine.tenants(tenant_id) [emergency_handoff_revocations_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+18 spine.emergency_handoff_revocations(tenant_id,replacement_artifact_id) -> spine.emergency_handoff_artifacts(tenant_id,artifact_id) [emergency_handoff_revocations_tenant_id_replacement_artifa_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+19 spine.emergency_handoff_revocations(tenant_id,revoker_operator_id) -> spine.operators(tenant_id,operator_id) [emergency_handoff_revocations_tenant_id_revoker_operator_i_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+20 spine.emergency_handoffs(tenant_id,page_id) -> spine.pages(tenant_id,page_id) [eh_episode_page_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+21 spine.emergency_handoffs(tenant_id,artifact_id) -> spine.emergency_handoff_artifacts(tenant_id,artifact_id) [emergency_handoffs_tenant_id_artifact_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+22 spine.emergency_handoffs(tenant_id,card_id) -> spine.cards(tenant_id,card_id) [emergency_handoffs_tenant_id_card_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+23 spine.emergency_handoffs(tenant_id) -> spine.tenants(tenant_id) [emergency_handoffs_tenant_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=False
+24 spine.emergency_handoffs(tenant_id,owner_operator_id) -> spine.operators(tenant_id,operator_id) [emergency_handoffs_tenant_id_owner_operator_id_fkey] ref_has_tenant=True internal_trigs=4 census+4 governed=True
+sum census over added FKs = 92; governed added = 15
