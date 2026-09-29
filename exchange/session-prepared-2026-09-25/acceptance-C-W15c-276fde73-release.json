@@ -1,0 +1,10 @@
+{
+  "source": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+  "worktree": "/Users/deepankerseth/Work/.libration-platform-worktrees/acceptance-276fde73",
+  "worker": 86,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.acceptance_C_W15c_an_unacknowledged_emergency_page_seals_stale_without_a_window"
+  ],
+  "timeout_seconds": 2400,
+  "scope": "Plan v2 §8 / PR-117: C-W15(c), the emergency page's stale half — an unacknowledged emergency page seals stale without a calendar window after the real 30-minute ack policy (projected ~1800 s), outside default discovery by design; no backdating, no clock override. Detached read-only worktree at the integrated C-P tip; one root-owned container spine-intake-test-pg-86 on port 5587. Run concurrently with the 30-minute acceptance on worker 85 (distinct containers)."
+}

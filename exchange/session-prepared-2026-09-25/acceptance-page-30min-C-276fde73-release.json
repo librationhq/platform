@@ -1,0 +1,10 @@
+{
+  "source": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+  "worktree": "/Users/deepankerseth/Work/.libration-platform-worktrees/acceptance-276fde73",
+  "worker": 85,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.acceptance_real_thirty_minute_page_deadline_seals_stale_exactly_once"
+  ],
+  "timeout_seconds": 2100,
+  "scope": "PR-110: the explicit real thirty-minute page acceptance RE-RUN on the Cut C candidate because paging.py changed (page_emergency_handoffs added; sweep_pages/_page must be byte-identical). Actual oncall_page_ack policy (30 min), no backdating, no clock override, the sealed 1800-second oracle untouched; setup plus the method's own <=1850 s wait inside a 2100 s outer lease. Detached read-only worktree at the integrated C-P tip; one root-owned container spine-intake-test-pg-85 on port 5586."
+}

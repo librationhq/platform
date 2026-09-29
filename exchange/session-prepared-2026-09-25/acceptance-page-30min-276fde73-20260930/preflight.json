@@ -1,0 +1,10 @@
+{
+  "at": "2026-09-29T20:09:21.456155+00:00",
+  "name_absent": true,
+  "port_free": true,
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "name": "spine-intake-test-pg-85",
+  "port": 5586,
+  "worktree": "/Users/deepankerseth/Work/.libration-platform-worktrees/acceptance-276fde73",
+  "source": "276fde735d2e0a0aef960a2f956c703a3ca380c2"
+}
