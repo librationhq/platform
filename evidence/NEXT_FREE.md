@@ -231,3 +231,5 @@ driver; this one now has both.
 **Spent 2026-09-29 23:40 IST by the same session, appended:** **4681** (investigator: the capability ledger against the integrated tree; the queue after Cut C). **Next free id for a new agent here: 4682.**
 
 **Spent 2026-09-30 00:12 IST by the same session, appended:** **4682** (maker: G-J3-f, the forged-approval measurement and witness, tests only), **4683** (investigator: the plan for the SMS distress card), **4684** (investigator: the plan for send-crash recovery, G-A10-a), **4685** (investigator: the plan for the ride-back ask, G-LS-1 with G-LS-2). **Next free id for a new agent here: 4686.**
+
+**Correction 2026-09-30 00:14 IST, append-only:** **4682** was spent for a maker (G-J3-f) that was never spawned — the root measured both sabotages itself and no witness was owed. The id stays spent and is not reused. **Next free id for a new agent here: 4686** (unchanged).

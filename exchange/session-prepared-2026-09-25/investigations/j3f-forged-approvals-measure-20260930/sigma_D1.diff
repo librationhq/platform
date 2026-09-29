@@ -1,0 +1,7 @@
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+index 2dfae47f..de042c71 100644
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -1835 +1835 @@ def console_approve_notice(
+-                approver_ref=operator.handle, reason=body.reason)
++                approver_ref="dean-rivera", reason=body.reason)

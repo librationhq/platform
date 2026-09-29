@@ -1,0 +1,61 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_EVERY_console_route_is_gated_except_the_named_exemptions (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_EVERY_console_route_is_gated_except_the_named_exemptions)
+**THE TOTALITY TOOTH.** The eight per-route modules make the list ... FAIL
+test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED)
+**THE REFUSAL TOOTH — a census that cannot classify a shape must ... ok
+test_a_SHADOWED_DUPLICATE_route_is_REFUSED (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_a_SHADOWED_DUPLICATE_route_is_REFUSED)
+**TWO ROUTES ON ONE "VERB /path": STARLETTE SERVES THE FIRST, AND ... ok
+test_a_route_gated_ON_THE_INCLUDE_reads_as_GATED (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_a_route_gated_ON_THE_INCLUDE_reads_as_GATED)
+**THE INVERSE TRAP, PINNED — and it is the shape this repo ... ok
+test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census)
+**THE VERB STARLETTE ADDS IS DROPPED; A ROUTE MADE OF NOTHING ... ok
+test_every_exemption_carries_a_REASON (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_every_exemption_carries_a_REASON)
+An exemption list without reasons is the declared census again, ... ok
+test_no_exemption_OUTLIVES_the_route_it_was_written_for (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_no_exemption_OUTLIVES_the_route_it_was_written_for)
+An exemption for a route that no longer exists is a hole waiting ... ok
+test_the_DOCKET_is_not_a_ratification (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_the_DOCKET_is_not_a_ratification)
+**IT FIRES IN BOTH DIRECTIONS, ON PURPOSE.** ... ok
+test_the_WALK_IS_NOT_VACUOUS (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_the_WALK_IS_NOT_VACUOUS)
+**THE EMPTY WITNESS, REFUSED FROM BOTH SIDES.** ... ok
+
+======================================================================
+FAIL: test_EVERY_console_route_is_gated_except_the_named_exemptions (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_EVERY_console_route_is_gated_except_the_named_exemptions)
+**THE TOTALITY TOOTH.** The eight per-route modules make the list
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/runs/j3f-measure-20260930/wt/packages/spine/tests/test_console_route_guard.py", line 378, in test_EVERY_console_route_is_gated_except_the_named_exemptions
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        declared, ungated,
+        ^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        "column twice is two routes on one key: "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "test_a_SHADOWED_DUPLICATE_route_is_REFUSED names them)")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['GET[239 chars]sole/session/login', 'POST /api/console/session/logout'] != ['GET[239 chars]sole/cards/{card_id}/confessions', 'POST /api/[54 chars]out']
+
+First differing element 6:
+'POST /api/console/session/login'
+'POST /api/console/cards/{card_id}/confessions'
+
+Second list contains 1 additional elements.
+First extra element 8:
+'POST /api/console/session/logout'
+
+  ['GET /api/console/cards/{card_id}/evidence',
+   'GET /api/console/cards/{card_id}/notices',
+   'GET /api/console/queue',
+   'GET /api/console/send-posture',
+   'GET /api/console/session/oidc/callback',
+   'GET /api/console/session/oidc/start',
++  'POST /api/console/cards/{card_id}/confessions',
+   'POST /api/console/session/login',
+   'POST /api/console/session/logout'] : the set of console routes answering a caller with NO SESSION is not the set anybody declared. A route in the left column and not the right is a declaration that has gone stale; a route in the right column and not the left is an opening nobody ruled — write its name and its reason into RATIFIED_PUBLIC, or put the guard on it (a name in the right column twice is two routes on one key: test_a_SHADOWED_DUPLICATE_route_is_REFUSED names them)
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.027s
+
+FAILED (failures=1)
+exit=1
