@@ -1154,3 +1154,75 @@ Automatic approval review rejected the delegated new witness creation under its 
 - **Reasoning and evidence:** T2 fictional proof-adjacent source engineering; no real-use cliff. Root checked actual quarantine schema/folder shape, page clock and source interfaces. Whole r4 handback12697/e3d81dce and entire delta read;10 artifacts verified. Existing4645/4651 actually resumed for SQL/Python cure source review. RW1 independent5029/51737e32 report read and identities verified: bounded source SAFE only.
 - **Reversal cost:** New appended test methods/helpers only in existing16-path ceiling, preserve71 method ASTs and full21413 prefix. No runtime lease or product/guard/permission/scanner/policy change. Long elapsed test remains a separate finite execution obligation.
 - **Undo path:** Reviewed additive revert only; preserve original proposals and reports. Actual runtime and remaining C/admission/real-use obligations remain. General continuation grants no held verifier/percard/PR63/PR76/token/register/external/founder authority.
+
+
+## PR-97 — 2026-09-29T02:03:14.047284+00:00 — preserve the actual page clock within the sealed gate limit
+
+- **Question:** How can the new genuine30-minute deadline witness execute without making the unchanged1800-second automatic oracle time out by construction?
+- **Assumed decision:** Preserve original uncommitted draft, rename only its new long method with acceptance_ prefix, retain every assertion and real clock, and provide exact explicit unittest selector. Ordinary discovery includes the three new finite cases; a separately owned finite runtime must execute the long acceptance method. Its actual receipt remains mandatory and is never inferred from the automatic gate.
+- **Reasoning and evidence:** T2 fictional proof-adjacent source scope, no real-use cliff. Root read sealed run_evals.py267 timeout1800, statespec_shards.py76–77 and ai-code-gates.yml22–23 recording cap increase refused. Setup plus1800s wait cannot fit. Own inert stdlib loader model loads one explicit non-test_ method and zero by default; method itself was not run. This verifies selection semantics only, not any product behavior.
+- **Reversal cost:** One NEW uncommitted method name/selection classification only; all71 incumbent test ASTs, long assertions, deadlines, policy, product and sealed gate unchanged. No skip decorator/environment bypass, no clock simulation or substitute pass. Report74 automatic test methods plus one explicit long acceptance method after this append, not75 automatic tests.
+- **Undo path:** Additive reviewed source amendment/revert; preserve the pre-correction draft and exact source conflict. A future product clock change requires rerunning its real acceptance. Full oracle passage explicitly excludes this separately executed long method; no full coverage/admission claim derives from absence. All prior holds survive.
+
+
+## PR-98 — 2026-09-29T02:10:46.573829+00:00 — integrate the complete independently reviewed B source
+
+- **Question:** What source may be installed for the first actual governed handoff database execution?
+- **Assumed decision:** Apply exact frozen r4 six-path product patch after source-first final cases committed at57a8dcc20b7ec2e7f2473c78d006dcb27976e740, then regenerate only the mechanical architecture map and make a local commit. Existing worker/release/paging/fake/races/126 migrations/guards and all tests remain exact.
+- **Reasoning and evidence:** T2 fictional schema/authority/proof-adjacent source; no production or real-use cliff. Whole SQL and producer original/cure accounts are preserved; independent bounded source signatures close FP1/SQ1/2/3. Root reviewed final cases and independent account before invoking this script. Source-only signatures do not assert actual SQL/roles/triggers/entry correctness.74 automatic methods plus1 explicit real-clock acceptance method remain separately counted.
+- **Reversal cost:** Exact six product paths and generated map within16-path ceiling. No runtime, permission/policy change beyond reviewed product, performer/C expansion, formal admission or external act. Baseline source remains committed and reversible additively.
+- **Undo path:** Reviewed additive cure/revert only; no history rewrite. First finite owned runtime must establish migration and authenticated app-role approval prerequisites before further behavioral verdicts. Live catalogue will be measured before source census anchors move. Full B/C/oracle/examination/real-use and all specific holds persist.
+
+
+## PR-99 — 2026-09-29T02:11:57.292275+00:00 — first finite Cut-B owned runtime prerequisite
+
+- **Question:** What initial execution establishes the reviewed database/producer prerequisites without mistaking setup failure for a behavioral verdict?
+- **Assumed decision:** Run one committed actual app-role authenticated approval/read case on exact54bc56e439d6750bd77798d73f83479792bb66cc through the existing owned wrapper: worker85, port5586, exact named pg18 fixture,240-second child bound. Require pre-acquisition name/port absence, local image, continuously observed exact identities and positive own-container/volume/process closure. Prior R16 and Cut-A leases are closed.
+- **Reasoning and evidence:** T2 fictional isolated schema/authority testing; no production or real-person cliff. Reviewed source locally committed after witnesses; full SQL/Python cure signatures and independent witness source account preserved. Test really installs127 migrations then uses the shipped HTTP/session/role machinery. Absent schema/import/SQL/grant failures are prerequisites, not intended RED or evidence of acceptance.
+- **Reversal cost:** Only explicit disposable fixture and saved logs/receipts; no source changes during lease, new grant, provider call, fake receipt, local TSA, real data or external effect. No source-only count is promoted to live catalogue.
+- **Undo path:** Existing finite wrapper reaps the child, validates exact owned identity before cleanup and positively verifies resource absence and clean unchanged source. Preserve actual failure/success before bounded cure. Broader B, real deadline, C, oracle, formal admission and every held action remain separate.
+
+
+## PR-100 — 2026-09-29T02:14:35.863845+00:00 — fix the actual new-migration IF-expression parse failure
+
+- **Question:** What minimal correction addresses the first actual127-migration application failure?
+- **Assumed decision:** Parenthesize the CASE expression used as the RHS of IS DISTINCT FROM in eh_episode_guard's outer PL/pgSQL IF predicate. Keep every branch, literal and refusal unchanged; one line in new unlanded0127 only. Existing committed prerequisite test reruns after independent cure review.
+- **Reasoning and evidence:** T2 isolated fictional schema correction, no production/real-use cliff. Owned54bc runtime failed setUpClass at0127 with syntax error at end of input, pointing to THEN within the unparenthesized CASE. The enclosing IF parser can delimit at that token; grouping the SQL CASE removes that ambiguity. This is a root cause hypothesis grounded in exact engine error, not a claimed runtime cure until reapplication succeeds. Zero tests ran; no behavioral RED or app success is claimed.
+- **Reversal cost:** Two parentheses only, existing126 migrations/tests/guards/values/authority behavior unchanged. Frozen r4 and failed runtime remain preserved. No resource is active: child91899 reaped/group absent, one container/one volume positively absent, port5586 free and source unchanged.
+- **Undo path:** Additive reviewed revert/cure only. Nonbuilder reviews exact diff; rerun the same finite prerequisite on new exact clean source. Preserve any next failure honestly. Full B/C and all held actions remain unchanged.
+
+
+## PR-101 — 2026-09-29T02:19:58.646462+00:00 — complete the same parser correction and retest locally
+
+- **Question:** How should the second actual migration parse error be corrected without serial paperwork delaying isolated verification?
+- **Assumed decision:** Parenthesize the same scalar CASE shape in eh_page_complete's outer IF (line1761). Keep all values/conditions/refusal unchanged. Commit the one-line cure, dispatch distinct source review, and run the same240s one-selector owned prerequisite in parallel with review. No landing or broader acceptance before independent review.
+- **Reasoning and evidence:** T2 fictional local schema testing, no real-use cliff.7698 run passed the earlier function definition then failed at the later CASE THEN in eh_page_complete,0tests/15.347s. Root inspected every CASE context in0127: other occurrences are assignments, SQL function expressions, function-argument parentheses, EXISTS subqueries or an already parenthesized IF subexpression. This later outer IF is the remaining same-shaped parser defect. Prior source reviewer signed the first exact edit only; this one receives its own review. Local test is the evidence needed to establish the cure, not a deployment.
+- **Reversal cost:** Two parentheses in the new unlanded0127 only; every old migration/test/assertion/source signature preserved. Previous run child92373/group, one container and one volume are positively closed, port5586 free and source unchanged. No fixture overlap/new capability/provider/TSA/fake/sealed change.
+- **Undo path:** Reviewed additive cure/revert; preserve both actual setup failures and whole new results. Reuse exact worker85 wrapper/selector240s cleanup discipline on new clean source. Independent review can still refuse further integration/landing. Full B/C/oracle/admission and specific holds survive.
+
+
+## PR-102 — 2026-09-29T02:22:56.286453+00:00 — four core Cut-B behavior and catalogue cases
+
+- **Question:** Which next finite execution establishes useful behavior after actual migration and restricted-role approval now pass?
+- **Assumed decision:** Run exactly four selectors saved in cut-b-core-runtime-release.json on clean838586: artifact fold/load proof; real retained-source quarantine classification; disabled-ratifier typed discovery; legitimately claimed owner with historical known-result recovery. Same worker85/port5586 wrapper and identity cleanup,600-second bound. No longclock, local TSA or concrete fake resources.
+- **Reasoning and evidence:** T2 fictional isolated authority/proof testing; no real-use cliff. Actual previous1test passed in15.599s, wrapper16.146073s,127 migrations applied. Whole streams/result preserved. Four source cases independently reviewed before execution; catalogue prints measured engine/ALWAYS/RLS under exact query definitions rather than inferred counts. Independent second syntax source review continues; no landing or full verdict depends on it yet.
+- **Reversal cost:** Only disposable owned fixture and evidence; two class fixture lifecycles may create sequential containers/volumes under one owned process. Require every observed identity closed. Source remains unchanged for the lease. No scopes/guards/assertions or permissions are relaxed on failure.
+- **Undo path:** Preserve exact outputs and cleanup before additive source cure. Failures at an earlier prerequisite are not intended negative-case credit. Existing full B/C, longclock, oracle/admission/real-use and all specific holds remain.
+
+
+## PR-103 — 2026-09-29T02:25:41.975738+00:00 — group extracted JSON before projection-key subtraction
+
+- **Question:** What corrects the common commit-time error reached by three genuine handoff discovery fixtures?
+- **Assumed decision:** Change only snap->'episode_after'-ARRAY[...] to (snap->'episode_after')-ARRAY[...] in eh_validate_capture. Preserve key exclusions, comparison and refusal. Independently review the exact edit while rerunning the same three failed cases under the existing600s worker85 lease; do not repeat the passed artifact-fold case.
+- **Reasoning and evidence:** T2 isolated fictional proof correction, no real-use cliff. Actual four-case run passed folded artifact proof and errored three times at outer episode commit with invalid JSON token episode_after. SQL minus binds before extraction; explicit grouping gives the intended JSON object to subtraction. Root searched all extraction/arithmetic contexts; this is the one same-shaped subtraction. No successful quarantine/actor/catalogue claim was reached.
+- **Reversal cost:** Two parentheses, one new0127 line; all tests, old126 migrations, keys, guards and permissions exact. Both observed class containers/volumes and child/group are positively closed, source unchanged.
+- **Undo path:** Additive reviewed cure/revert. Preserve full prior streams, retest actual commit, retain all remaining B/C/clock/oracle/admission/real-use and specific holds. No landing before independent review.
+
+
+## PR-104 — 2026-09-29T02:33:13.217615+00:00 — type-specific deferred capture fields
+
+- **Question:** How should the shared deferred capture trigger avoid binding attempt-only fields for episode rows?
+- **Assumed decision:** Nest the existing lookup-observation predicate and its unchanged consistency guard inside the table-name/UPDATE branch. Commit this local correction and rerun the same three selectors under worker85/600s while a distinct hand reviews it.
+- **Reasoning and evidence:** T2 isolated fictional proof correction, no real-use cliff. The PR103 run reached UndefinedColumn for NEW.lookup_observations in eh_validate_capture on all three episode commits. Combining a table discriminator with a field reference in one SQL expression still binds the absent field. A PL/pgSQL branch prevents compiling that expression for other row types. The field checks and not_seen proof/cancelled-outbox requirements remain identical.
+- **Reversal cost:** One branch boundary in new0127 only; old126 migrations, tests, worker, permissions and all other product files remain exact. Actual3tests/16.154s errored; no later case or catalogue credit. One container, one volume and child/group positively closed.
+- **Undo path:** Additive reviewed correction/revert, with full failure evidence retained. Independent source review and actual runtime remain required. Full B/C/clock/oracle/admission/real-use and all specific holds persist.

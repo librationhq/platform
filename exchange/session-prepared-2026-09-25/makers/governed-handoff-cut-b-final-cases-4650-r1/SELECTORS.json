@@ -1,0 +1,11 @@
+{
+  "scope": "UNRUN source commitments; all future execution needs explicit lease",
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history"
+  ],
+  "long_real_clock_selector": "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.acceptance_real_thirty_minute_page_deadline_seals_stale_exactly_once",
+  "long_case_in_ordinary_discovery": false,
+  "selection_contract": "three default test_ methods; one explicit acceptance_ method, unrun and mandatory separately"
+}

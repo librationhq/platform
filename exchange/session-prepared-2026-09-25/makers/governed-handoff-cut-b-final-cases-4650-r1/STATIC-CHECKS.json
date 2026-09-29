@@ -1,0 +1,34 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "stdlib AST/compile-only; never loaded project source",
+  "base": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+  "base_identity": {
+    "path": "packages/spine/tests/test_governed_handoff.py",
+    "bytes": 179826,
+    "sha256": "641fbc7f29862efb98213ab1454b3cfcbb49a1aec69dc513777f33ad450a999b"
+  },
+  "append": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/final-cases.append.py.txt",
+    "bytes": 21864,
+    "sha256": "9955952352c20e3fc8d485749c42afc20b7890df9d82a3c49a7df977d98f799c"
+  },
+  "recoverable_candidate_identity": {
+    "path": "packages/spine/tests/test_governed_handoff.py",
+    "bytes": 201690,
+    "sha256": "8a94ab183979478dd92c33d4e1c4e91be19d347ce90b6a7e2baaf48427cedff4"
+  },
+  "prior_methods": 71,
+  "new_automatic_methods": 3,
+  "candidate_automatic_methods": 74,
+  "explicit_acceptance_methods": 1,
+  "PR97_only_method_name_changed": true,
+  "prefix_and_all_prior_ASTs_exact": true,
+  "direct_start_and_early_cleanup": true,
+  "aliased_methods_exist_in_exact_baseline": true,
+  "no_NUL_literals": true,
+  "no_skip_or_clock_override": true,
+  "project_runtime_performed": false,
+  "resources_acquired": false,
+  "inherited_full_candidate_written": false
+}

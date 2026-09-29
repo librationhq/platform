@@ -1,0 +1,12 @@
+{
+  "source": "11f708f5282a7914d208aa7a7e85a491bedba10e",
+  "worker": 85,
+  "r16_lease_closed": true,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history"
+  ],
+  "timeout_seconds": 600,
+  "scope": "PR103 three previously errored core cases after JSON grouping cure; independent review in parallel."
+}

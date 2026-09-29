@@ -1,0 +1,48 @@
+{
+  "started": "2026-09-29T02:34:00.189496+00:00",
+  "child_returncode": 1,
+  "pid": 94084,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 17.06367245799629,
+  "observed": {
+    "1d361880b8346124160de6c44a3e79d1277f1976776f58937b58073338dfa442": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:34:00.671816426Z",
+      "volumes": [
+        "0244ab3908ac066845b5aab4280318fe85a8a9ab2ca89600beb1542cc9026bcc"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "source_unchanged": true,
+  "completed": "2026-09-29T02:34:17.387745+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "1d361880b8346124160de6c44a3e79d1277f1976776f58937b58073338dfa442",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 1d361880b8346124160de6c44a3e79d1277f1976776f58937b58073338dfa442\n"
+    },
+    {
+      "kind": "volume",
+      "id": "0244ab3908ac066845b5aab4280318fe85a8a9ab2ca89600beb1542cc9026bcc",
+      "absent": true,
+      "stderr": "Error response from daemon: get 0244ab3908ac066845b5aab4280318fe85a8a9ab2ca89600beb1542cc9026bcc: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "ccd25e88178378d6798e1eaaeea8b18924870f19",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

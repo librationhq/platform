@@ -1,0 +1,10 @@
+{
+  "exact_stdout": "exchange/session-prepared-2026-09-25/cut-b-json-precedence.patch:12: trailing whitespace.\n+ \n",
+  "exceptions": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/cut-b-json-precedence.patch",
+      "line": 12,
+      "kind": "trailing whitespace"
+    }
+  ]
+}

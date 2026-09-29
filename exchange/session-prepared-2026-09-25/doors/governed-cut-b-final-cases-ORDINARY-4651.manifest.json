@@ -1,0 +1,239 @@
+*Landed copy: 20 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "Codex4651 independent nonbuilder",
+  "date": "2026-09-29",
+  "verdict": "bounded source SAFE;74automatic+1mandatoryexplicit, all unrun",
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-final-source-cases-4650.md",
+      "bytes": 4697,
+      "sha256": "819b65840722819e257b6d63d262377d1e31bb49d69c4770b764376e354a8682",
+      "scope": "whole maker brief read as reviewer"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/HANDOFF.md",
+      "bytes": 8430,
+      "sha256": "3fcb8ab4ff09bf676d8b710962b316d3e8ac4f77d28947e2f1e318fbf1a59e6e",
+      "scope": "whole final"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/MANIFEST.json",
+      "bytes": 2103,
+      "sha256": "62624d2f14a9a0877a21126a4f1843be23d317a184b576549501f52452d9eece",
+      "scope": "whole final;13membersverified"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/FINAL-IDENTITY.json",
+      "bytes": 1534,
+      "sha256": "010621c298935193b74e59776cab64334e59f37fdcd920b8ccb6a714ff1a12f4",
+      "scope": "whole final"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/SELECTORS.json",
+      "bytes": 926,
+      "sha256": "2e399cf3e70453378a793902155144c7ef53d64c214e69e6244de2b747039220",
+      "scope": "whole final"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/final-cases.append.py.txt",
+      "bytes": 21864,
+      "sha256": "9955952352c20e3fc8d485749c42afc20b7890df9d82a3c49a7df977d98f799c",
+      "scope": "whole original plus exact selector-only final delta"
+    },
+    {
+      "path": "/opt/homebrew/opt/python@3.14/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py",
+      "bytes": 20820,
+      "sha256": "b715a61e71ad8d23537fde5471067e5c1ca44b266052fdf417c4e1fe3a8d102c",
+      "scope": "loadTestsFromName/getTestCaseNames source; no loader execution"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/handoff.py",
+      "bytes": 39579,
+      "sha256": "99a0d25cb008e8fcb9cc5d692cc8630dcaef12c14c58d22810449b32bc350783",
+      "scope": "claim_handoff plus previously reviewed classifiers"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/0127_governed_emergency_handoff.sql",
+      "bytes": 143699,
+      "sha256": "3a88ac65fde359fde702f6aea8211ea4c2d893ef4a25b412526bff9e2a1fb325",
+      "scope": "targeted actor/discovery/receipt/manual/recovery/page/deferred-consistency guards"
+    }
+  ],
+  "git_inputs": [
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:packages/spine/tests/test_governed_handoff.py",
+      "bytes": 179826,
+      "sha256": "641fbc7f29862efb98213ab1454b3cfcbb49a1aec69dc513777f33ad450a999b",
+      "read_scope": "immutable full bytes/AST conservation; actual named reused helper definitions"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:packages/spine/paging.py",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "read_scope": "whole sweep_pages and _page definitions"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:packages/spine/store/fold.py",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "read_scope": "actual marker construction lines475-497"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "read_scope": "quarantine schema/RLS lines165-190"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+      "bytes": 8435,
+      "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+      "read_scope": "reconciliation columns/constraint lines78-115"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:db/migrations/0107_a_stated_line_must_be_visible.sql",
+      "bytes": 15981,
+      "sha256": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+      "read_scope": "quarantine nullable constraints lines214-229"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+      "bytes": 5676,
+      "sha256": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728",
+      "read_scope": "quarantine overflow index lines68-82"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "read_scope": "existing role/grants/defaults lines38-79"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:evals/run_evals.py",
+      "bytes": 19408,
+      "sha256": "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69",
+      "read_scope": "actual1800 command cap lines255-271"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "object": "21413ccc3ee451003f68c8e3d85f0841fed46300:.github/workflows/ai-code-gates.yml",
+      "bytes": 8848,
+      "sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+      "read_scope": "cap-refusal wording lines14-28"
+    }
+  ],
+  "package_identity_receipts": [
+    {
+      "path": "HANDOFF.md",
+      "bytes": 8430,
+      "sha256": "3fcb8ab4ff09bf676d8b710962b316d3e8ac4f77d28947e2f1e318fbf1a59e6e",
+      "verified": true
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 10091,
+      "sha256": "ee85f04ec1e068d3d25fe7a63e33379689b33d406947be7c11f66edb8ec150b0",
+      "verified": true
+    },
+    {
+      "path": "SELECTORS.json",
+      "bytes": 926,
+      "sha256": "2e399cf3e70453378a793902155144c7ef53d64c214e69e6244de2b747039220",
+      "verified": true
+    },
+    {
+      "path": "STATIC-CHECKS.json",
+      "bytes": 1304,
+      "sha256": "96fd6feeed2a0f137054fe599e98790d88e77aef27cba25ee19716a4865ec48e",
+      "verified": true
+    },
+    {
+      "path": "check_static.py",
+      "bytes": 6691,
+      "sha256": "f8fc106dcf677371f98606766327e731081c74e66a52de96d96bc1a90835f4c5",
+      "verified": true
+    },
+    {
+      "path": "final-cases.append.py.txt",
+      "bytes": 21864,
+      "sha256": "9955952352c20e3fc8d485749c42afc20b7890df9d82a3c49a7df977d98f799c",
+      "verified": true
+    },
+    {
+      "path": "final-cases.patch",
+      "bytes": 22512,
+      "sha256": "b4ac77d0e3aac066fad8a4345a1033ee7fb9e9c13c4cdf47e0ca329e03039448",
+      "verified": true
+    },
+    {
+      "path": "pre-PR97/INPUTS.json",
+      "bytes": 7150,
+      "sha256": "f50f9e58fe61ac174db1861089963ad4c9595e28048da4216b091152cfcae9af",
+      "verified": true
+    },
+    {
+      "path": "pre-PR97/SELECTORS.json",
+      "bytes": 942,
+      "sha256": "43e10a7b2a91baaa731f4034d26bbd935b7825cf7fda669ec020cd56cc025349",
+      "verified": true
+    },
+    {
+      "path": "pre-PR97/STATIC-CHECKS.json",
+      "bytes": 1207,
+      "sha256": "b13984c212aceaa3bc7554c2d849dd6fb83c93694f2acdbc2869fba82847be47",
+      "verified": true
+    },
+    {
+      "path": "pre-PR97/check_static.py",
+      "bytes": 5740,
+      "sha256": "c2976a9b875231f7b3f9fa86dc0ed12557778c928a1517276dab01f8560dc321",
+      "verified": true
+    },
+    {
+      "path": "pre-PR97/final-cases.append.py.txt",
+      "bytes": 21858,
+      "sha256": "71b748e9d2179a9aa74796946a0108aaec59ddecb317a1e58cca5fb177fdf84a",
+      "verified": true
+    },
+    {
+      "path": "pre-PR97/final-cases.patch",
+      "bytes": 22506,
+      "sha256": "4ecdad2081e411e320483b9267f72a4b80acac3d01e534f2f91284cb3246bd99",
+      "verified": true
+    }
+  ],
+  "independent_static": {
+    "old_methods_conserved": 71,
+    "old_prefix_bytes": 179826,
+    "automatic_method_count": 74,
+    "explicit_acceptance_count": 1,
+    "final_total_bytes": 201690,
+    "final_total_sha256": "8a94ab183979478dd92c33d4e1c4e91be19d347ce90b6a7e2baaf48427cedff4",
+    "only_original_to_final_append_change": "new long method prefix test_ -> acceptance_",
+    "all_13_manifest_members_match": true
+  },
+  "reviewer_read_error": {
+    "guessed_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-final-cases-4650-r1/MANIFEST-FINAL.json",
+    "diagnostic": "No such file or directory",
+    "combined_final_exit": 0,
+    "resolution": "scoped listing and actual MANIFEST.json identity read; no source change"
+  },
+  "runtime_executed": false,
+  "owned_resources_acquired": false,
+  "output": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-final-cases-ORDINARY-4651.md",
+    "bytes": 11111,
+    "sha256": "f62d5e4610ebfa8a33da4c52fe585c4b8ee2423c615fc374e02a478bdaf61f31",
+    "scope": "whole report"
+  }
+}

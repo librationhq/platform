@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "SAFE exact source correction only; runtime cure unverified at issuance",
+  "parent": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "candidate": "11f708f5282a7914d208aa7a7e85a491bedba10e",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-json-precedence-ORDINARY-4645.md",
+      "bytes": 5582,
+      "sha256": "54d7f0f3a88e72c54fa1bff9656f4b3694bec1880cf781c3e53618c2c86a6077"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-json-precedence-ORDINARY-4645.audit.json",
+      "bytes": 2416,
+      "sha256": "d172bc3c1e41ca906790d040be13c1308d93439e240504c1467ff1c94df4e638"
+    }
+  ],
+  "inputs": "Bound audit.json contains exact immutable source and whole-read original evidence identities",
+  "reviewer_resources_acquired": false,
+  "original_failures_preserved": true
+}

@@ -1,0 +1,1 @@
+HANDOFF_ACTUAL_CATALOGUE {"server_version": "18.6 (Debian 18.6-1.pgdg12+2)", "noninternal_spine_ALWAYS": 98, "spine_ordinary_tables": 74, "ENABLE_RLS": 59, "FORCE_RLS": 59}

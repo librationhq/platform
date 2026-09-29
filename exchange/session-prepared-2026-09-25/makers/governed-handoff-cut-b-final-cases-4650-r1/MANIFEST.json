@@ -1,0 +1,70 @@
+{
+  "scope": "PR96/97 frozen scratch source witnesses, unrun",
+  "files": [
+    {
+      "path": "HANDOFF.md",
+      "bytes": 8430,
+      "sha256": "3fcb8ab4ff09bf676d8b710962b316d3e8ac4f77d28947e2f1e318fbf1a59e6e"
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 10091,
+      "sha256": "ee85f04ec1e068d3d25fe7a63e33379689b33d406947be7c11f66edb8ec150b0"
+    },
+    {
+      "path": "SELECTORS.json",
+      "bytes": 926,
+      "sha256": "2e399cf3e70453378a793902155144c7ef53d64c214e69e6244de2b747039220"
+    },
+    {
+      "path": "STATIC-CHECKS.json",
+      "bytes": 1304,
+      "sha256": "96fd6feeed2a0f137054fe599e98790d88e77aef27cba25ee19716a4865ec48e"
+    },
+    {
+      "path": "check_static.py",
+      "bytes": 6691,
+      "sha256": "f8fc106dcf677371f98606766327e731081c74e66a52de96d96bc1a90835f4c5"
+    },
+    {
+      "path": "final-cases.append.py.txt",
+      "bytes": 21864,
+      "sha256": "9955952352c20e3fc8d485749c42afc20b7890df9d82a3c49a7df977d98f799c"
+    },
+    {
+      "path": "final-cases.patch",
+      "bytes": 22512,
+      "sha256": "b4ac77d0e3aac066fad8a4345a1033ee7fb9e9c13c4cdf47e0ca329e03039448"
+    },
+    {
+      "path": "pre-PR97/INPUTS.json",
+      "bytes": 7150,
+      "sha256": "f50f9e58fe61ac174db1861089963ad4c9595e28048da4216b091152cfcae9af"
+    },
+    {
+      "path": "pre-PR97/SELECTORS.json",
+      "bytes": 942,
+      "sha256": "43e10a7b2a91baaa731f4034d26bbd935b7825cf7fda669ec020cd56cc025349"
+    },
+    {
+      "path": "pre-PR97/STATIC-CHECKS.json",
+      "bytes": 1207,
+      "sha256": "b13984c212aceaa3bc7554c2d849dd6fb83c93694f2acdbc2869fba82847be47"
+    },
+    {
+      "path": "pre-PR97/check_static.py",
+      "bytes": 5740,
+      "sha256": "c2976a9b875231f7b3f9fa86dc0ed12557778c928a1517276dab01f8560dc321"
+    },
+    {
+      "path": "pre-PR97/final-cases.append.py.txt",
+      "bytes": 21858,
+      "sha256": "71b748e9d2179a9aa74796946a0108aaec59ddecb317a1e58cca5fb177fdf84a"
+    },
+    {
+      "path": "pre-PR97/final-cases.patch",
+      "bytes": 22506,
+      "sha256": "4ecdad2081e411e320483b9267f72a4b80acac3d01e534f2f91284cb3246bd99"
+    }
+  ]
+}

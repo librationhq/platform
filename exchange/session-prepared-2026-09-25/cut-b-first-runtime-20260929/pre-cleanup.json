@@ -1,0 +1,19 @@
+{
+  "started": "2026-09-29T02:12:20.342828+00:00",
+  "child_returncode": 1,
+  "pid": 91899,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 15.954590416979045,
+  "observed": {
+    "a2b125e861f4cd0a5de33d27c5660d49a7c6dcdc7bf4a6a5d0d45f6ce3deaa36": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:12:20.9205675Z",
+      "volumes": [
+        "f2743ad8d45e6f7260710648287d122a2d5fbbc7ab4fcdd1becb18f6022a81e0"
+      ]
+    }
+  },
+  "observer_errors": []
+}

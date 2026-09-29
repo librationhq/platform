@@ -1,0 +1,10 @@
+{
+  "source": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "worker": 85,
+  "r16_lease_closed": true,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof"
+  ],
+  "timeout_seconds": 240,
+  "scope": "PR101 same isolated prerequisite after second outer IF grouping cure; independent source review in parallel."
+}

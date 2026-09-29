@@ -1,0 +1,148 @@
+*Landed copy: 12 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "packages/spine/tests/test_governed_handoff.py",
+    "bytes": 179826,
+    "sha256": "641fbc7f29862efb98213ab1454b3cfcbb49a1aec69dc513777f33ad450a999b",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "whole AST/prefix identity; called fixtures/model helpers/role/source snapshot and RW-1 current prefix"
+  },
+  {
+    "path": "evals/run_evals.py",
+    "bytes": 19408,
+    "sha256": "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "timeout1800 exact line267"
+  },
+  {
+    "path": "evals/statespec_shards.py",
+    "bytes": 29014,
+    "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "cap/child cleanup explanation68-83"
+  },
+  {
+    "path": ".github/workflows/ai-code-gates.yml",
+    "bytes": 8848,
+    "sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "cap increase refused18-27"
+  },
+  {
+    "path": "packages/spine/paging.py",
+    "bytes": 16774,
+    "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "whole"
+  },
+  {
+    "path": "packages/spine/store/fold.py",
+    "bytes": 31887,
+    "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "quarantine marker and exact fold writer459-491"
+  },
+  {
+    "path": "db/migrations/0002_sealed_store.sql",
+    "bytes": 12625,
+    "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "staging_quarantine definition/RLS171-184"
+  },
+  {
+    "path": "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+    "bytes": 8435,
+    "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "whole"
+  },
+  {
+    "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+    "bytes": 4177,
+    "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "whole"
+  },
+  {
+    "path": "packages/spine/tests/test_migrations.py",
+    "bytes": 118986,
+    "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a",
+    "git": "21413ccc3ee451003f68c8e3d85f0841fed46300",
+    "read_scope": "census anchor rationale1641-1686"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-final-source-cases-4650.md",
+    "bytes": 4697,
+    "sha256": "819b65840722819e257b6d63d262377d1e31bb49d69c4770b764376e354a8682",
+    "read_scope": "whole"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+    "bytes": 58377,
+    "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+    "read_scope": "retained prior whole context; reread sections3/4 source,owner,history,page clauses"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+    "bytes": 13870,
+    "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486",
+    "read_scope": "whole"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/HANDOFF.md",
+    "bytes": 12697,
+    "sha256": "e3d81dced45d8b0c88a8050d22790fdb0f8efa62dffc31e674cae087faae568d",
+    "read_scope": "own frozen r4 whole context"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/handoff.py",
+    "bytes": 39579,
+    "sha256": "99a0d25cb008e8fcb9cc5d692cc8630dcaef12c14c58d22810449b32bc350783",
+    "read_scope": "owner claim and current authority/source reader targeted"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r4/0127_governed_emergency_handoff.sql",
+    "bytes": 143699,
+    "sha256": "3a88ac65fde359fde702f6aea8211ea4c2d893ef4a25b412526bff9e2a1fb325",
+    "read_scope": "r4 affected predicates from own prior source preparation"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/06-attempts.sql",
+    "bytes": 15753,
+    "sha256": "61868e940747d80c0f5230ce337a8076891ec1cf3ce1debec89a84644b1fb938",
+    "read_scope": "receipt, uncertainty and known guard ordering"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/08-mirrors.sql",
+    "bytes": 9017,
+    "sha256": "7853cf928f9cb52fc7b6a4e010478b1dd1c695ce680c4754e037ec0e4b6958a1",
+    "read_scope": "whole page guard/fact/mirror sections"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/11-existing-source-checks.sql",
+    "bytes": 4908,
+    "sha256": "284fa0fa405eca0565dfd736425dcab479aa543ece36923f26de9361ee789380",
+    "read_scope": "page completeness26-44"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.additions.txt",
+    "bytes": 5447,
+    "sha256": "794786521900dd861dcb1ab23ac97e356ba38cf3270f067445bd7d7a4c6fad31",
+    "read_scope": "exact claim route109-119"
+  },
+  {
+    "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md",
+    "bytes": 1575,
+    "sha256": "1c7b28ba8797455e5ab0f3432cbc8fa0ffbb4eee3d09717d45711aa915364d46",
+    "read_scope": "PR96 section",
+    "section_text": "## PR-96 \u2014 2026-09-29T01:51:08.033294+00:00 \u2014 final finite B source coverage\n\n- **Question:** How should the four remaining known B source gaps be made executable before product integration?\n- **Assumed decision:** Release four finite additive source witnesses: structural intended-source quarantine, invalid ratifier at typed discovery, later claimed task owner plus historical known receipt after artifact-owner invalidation, and individually selectable genuine overdue page using actual30-minute policy. Existing maker writes scratch only; root integrates with independent review. No altered deadlines or policy.\n- **Reasoning and evidence:** T2 fictional proof-adjacent source engineering; no real-use cliff. Root checked actual quarantine schema/folder shape, page clock and source interfaces. Whole r4 handback12697/e3d81dce and entire delta read;10 artifacts verified. Existing4645/4651 actually resumed for SQL/Python cure source review. RW1 independent5029/51737e32 report read and identities verified: bounded source SAFE only.\n- **Reversal cost:** New appended test methods/helpers only in existing16-path ceiling, preserve71 method ASTs and full21413 prefix. No runtime lease or product/guard/permission/scanner/policy change. Long elapsed test remains a separate finite execution obligation.\n- **Undo path:** Reviewed additive revert only; preserve original proposals and reports. Actual runtime and remaining C/admission/real-use obligations remain. General continuation grants no held verifier/percard/PR63/PR76/token/register/external/founder authority.\n\n"
+  },
+  {
+    "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md",
+    "bytes": 1848,
+    "sha256": "23cd449e935fe77bffbd293aa1bd581d1c1b31dd5fcb2ef8d90718f3af6f0dbf",
+    "read_scope": "PR97 section whole",
+    "section_text": "## PR-97 \u2014 2026-09-29T02:03:14.047284+00:00 \u2014 preserve the actual page clock within the sealed gate limit\n\n- **Question:** How can the new genuine30-minute deadline witness execute without making the unchanged1800-second automatic oracle time out by construction?\n- **Assumed decision:** Preserve original uncommitted draft, rename only its new long method with acceptance_ prefix, retain every assertion and real clock, and provide exact explicit unittest selector. Ordinary discovery includes the three new finite cases; a separately owned finite runtime must execute the long acceptance method. Its actual receipt remains mandatory and is never inferred from the automatic gate.\n- **Reasoning and evidence:** T2 fictional proof-adjacent source scope, no real-use cliff. Root read sealed run_evals.py267 timeout1800, statespec_shards.py76\u201377 and ai-code-gates.yml22\u201323 recording cap increase refused. Setup plus1800s wait cannot fit. Own inert stdlib loader model loads one explicit non-test_ method and zero by default; method itself was not run. This verifies selection semantics only, not any product behavior.\n- **Reversal cost:** One NEW uncommitted method name/selection classification only; all71 incumbent test ASTs, long assertions, deadlines, policy, product and sealed gate unchanged. No skip decorator/environment bypass, no clock simulation or substitute pass. Report74 automatic test methods plus one explicit long acceptance method after this append, not75 automatic tests.\n- **Undo path:** Additive reviewed source amendment/revert; preserve the pre-correction draft and exact source conflict. A future product clock change requires rerunning its real acceptance. Full oracle passage explicitly excludes this separately executed long method; no full coverage/admission claim derives from absence. All prior holds survive.\n"
+  }
+]

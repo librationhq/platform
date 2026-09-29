@@ -1,0 +1,46 @@
+{
+  "started": "2026-09-29T02:17:49.465907+00:00",
+  "child_returncode": 1,
+  "pid": 92373,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 15.853697166981874,
+  "observed": {
+    "50c8863adc506477aa831cd2ea9945907d71dd68bb13600264af36349ef3cbab": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:17:49.953869375Z",
+      "volumes": [
+        "977e50066075beff848494c876581f3db124f121bb7db0d0aab0cb85daa68b06"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "source_unchanged": true,
+  "completed": "2026-09-29T02:18:05.447342+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "50c8863adc506477aa831cd2ea9945907d71dd68bb13600264af36349ef3cbab",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 50c8863adc506477aa831cd2ea9945907d71dd68bb13600264af36349ef3cbab\n"
+    },
+    {
+      "kind": "volume",
+      "id": "977e50066075beff848494c876581f3db124f121bb7db0d0aab0cb85daa68b06",
+      "absent": true,
+      "stderr": "Error response from daemon: get 977e50066075beff848494c876581f3db124f121bb7db0d0aab0cb85daa68b06: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "7698e148494bc2963a4705af53e6ca6885e7b8f9",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

@@ -1,0 +1,10 @@
+{
+  "source": "7698e148494bc2963a4705af53e6ca6885e7b8f9",
+  "worker": 85,
+  "r16_lease_closed": true,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof"
+  ],
+  "timeout_seconds": 240,
+  "scope": "PR100 independently reviewed syntax cure; rerun exact PR99 prerequisite, same240s/worker85/cleanup requirements."
+}

@@ -1,0 +1,32 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index 1c772fbc..23f3c787 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -1704,16 +1704,17 @@ BEGIN
+     THEN PERFORM spine.eh_refuse('eh_recovery_consistency'); END IF;
+   END IF;
+  END LOOP;
+- IF TG_TABLE_NAME='emergency_handoff_attempts' AND TG_OP='UPDATE'
+-  AND NEW.lookup_observations IS DISTINCT FROM OLD.lookup_observations AND NEW.lookup_observations->-1->>'kind'='not_seen' THEN
+-  IF NOT EXISTS(SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=e.tenant_id AND s.literal='redirect.handoff_progress'
+-    AND s.payload->>'episode_id'=ep::text AND s.payload->>'attempt_id'=NEW.attempt_id::text
+-    AND (s.payload->>'observed_at')::timestamptz>=(NEW.lookup_observations->-1->>'observed_at_db')::timestamptz
+-    AND (s.payload->>'operation'='recovery_completed' AND s.payload->'data'->>'outcome'='not_seen'
+-      OR s.payload->>'operation'='seam_restored' AND s.payload->'data'->>'resolution'='not_seen'))
+-   AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_outbox oo WHERE oo.tenant_id=NEW.tenant_id AND oo.attempt_id=NEW.attempt_id
+-     AND oo.state='cancelled' AND oo.transition_snapshot->'episode_after'->>'revision'=e.revision::text)
+-  THEN PERFORM spine.eh_refuse('eh_recovery_consistency'); END IF;
++ IF TG_TABLE_NAME='emergency_handoff_attempts' AND TG_OP='UPDATE' THEN
++  IF NEW.lookup_observations IS DISTINCT FROM OLD.lookup_observations AND NEW.lookup_observations->-1->>'kind'='not_seen' THEN
++   IF NOT EXISTS(SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=e.tenant_id AND s.literal='redirect.handoff_progress'
++     AND s.payload->>'episode_id'=ep::text AND s.payload->>'attempt_id'=NEW.attempt_id::text
++     AND (s.payload->>'observed_at')::timestamptz>=(NEW.lookup_observations->-1->>'observed_at_db')::timestamptz
++     AND (s.payload->>'operation'='recovery_completed' AND s.payload->'data'->>'outcome'='not_seen'
++       OR s.payload->>'operation'='seam_restored' AND s.payload->'data'->>'resolution'='not_seen'))
++    AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_outbox oo WHERE oo.tenant_id=NEW.tenant_id AND oo.attempt_id=NEW.attempt_id
++      AND oo.state='cancelled' AND oo.transition_snapshot->'episode_after'->>'revision'=e.revision::text)
++   THEN PERFORM spine.eh_refuse('eh_recovery_consistency'); END IF;
++  END IF;
+  END IF;
+  RETURN NULL;
+ END $$;

@@ -1,0 +1,43 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "4645",
+  "verdict": "SAFE only for bounded source closure of SQ-1/SQ-2/SQ-3; no runtime/readiness/admission",
+  "base": "538fbb461b0613d078259581279b45e07cf4a7e6",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-r4-sql-cure-ORDINARY-4645.md",
+      "bytes": 11808,
+      "sha256": "910146f8d14300bd39640ff168dc92cf2c1e1fad1b2a29088b26ecb1e45c2e73"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-r4-sql-cure-ORDINARY-4645.audit.py",
+      "bytes": 6243,
+      "sha256": "75b52b3d8755b0b74110d43db32f09e3f123e2fe7e0ec6e8766f27d7e3f6974f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-r4-sql-cure-ORDINARY-4645.audit-r2.py",
+      "bytes": 6442,
+      "sha256": "fd66268e851c09f8091fa39b715543caec8ba03c18b9236fd21433ba58966f6f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-r4-sql-cure-ORDINARY-4645.first-audit-error.txt",
+      "bytes": 529,
+      "sha256": "43c759b8478b924dd40c537444817c51be50e7c60c9dd2dee953ab162c578dc5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-r4-sql-cure-ORDINARY-4645.audit.json",
+      "bytes": 61377,
+      "sha256": "1c21bc459698d325c982aa2a1db883d5d6d7c4a797585cf53619e4369da5e72d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-r4-sql-cure-ORDINARY-4645.manifest-initial.json",
+      "bytes": 1935,
+      "sha256": "ac6b820e8c5906186ae3f803239f2fe4463200725215424d7cf29ea3f82a9bc7",
+      "scope": "historical pre-clarification report prefix manifest; exact original report prefix retained"
+    }
+  ],
+  "inputs": "Bound audit.json records10 package and148 input identities, with exact PR94 original-prefix plus one-LF current-boundary qualification. Substantive examination scope is in report; hashing alone is not a whole read.",
+  "no_resource_acquired": true,
+  "original_conditional_preserved": true
+}

@@ -1,0 +1,26 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-second-case-runtime-20260929/stderr.txt",
+      "bytes": 601,
+      "sha256": "6c3fbc0ecdedd43d393dd6ed04dea85df1250c4e3761826ee30815b36453ebe4",
+      "scope": "whole original read; attributed root runtime"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-second-case-runtime-20260929/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "whole original read; attributed root runtime"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-second-case-runtime-20260929/result.json",
+      "bytes": 1567,
+      "sha256": "3051f295fe964a104d6befdadffeec5a77695ff127983c6e07a6f2180af90b10",
+      "scope": "whole original read; attributed root runtime"
+    }
+  ],
+  "limit": "one observed selector passed; no reviewer runtime or independent catalogue count"
+}

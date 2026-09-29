@@ -1,0 +1,13 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index 1b12ae5e..1c772fbc 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -1679,7 +1679,7 @@ BEGIN
+   UNION ALL SELECT pp.transition_snapshot FROM spine.emergency_handoff_permits pp JOIN spine.emergency_handoff_attempts aa USING(tenant_id,attempt_id)
+     WHERE aa.tenant_id=e.tenant_id AND aa.episode_id=ep
+  ) captures WHERE snap->'episode_after'->>'revision'=e.revision::text
+-   AND (snap->'episode_after'-ARRAY['page_id','page_status']) IS DISTINCT FROM (spine.eh_projection(e)-ARRAY['page_id','page_status']))
++   AND ((snap->'episode_after')-ARRAY['page_id','page_status']) IS DISTINCT FROM (spine.eh_projection(e)-ARRAY['page_id','page_status']))
+  THEN PERFORM spine.eh_refuse('eh_progress_binding'); END IF;
+ 
+  FOR a IN SELECT x.* FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=e.tenant_id AND x.episode_id=ep LOOP

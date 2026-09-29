@@ -1,0 +1,68 @@
+{
+  "started": "2026-09-29T02:23:01.052652+00:00",
+  "child_returncode": 1,
+  "pid": 92948,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 31.965582749980967,
+  "observed": {
+    "7682dc6443248a169fe71ad9bd9e706dbf2841f5925daa29c78fc1d28bdb33f1": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:23:01.54864463Z",
+      "volumes": [
+        "8564b6c4b7eab417409a3d0c14504ed8643f915de64cd2b5624c41f5c0682128"
+      ]
+    },
+    "98c766f68f11151795702e52db308eafd7c80d337343979dbb67304df76f2f3c": {
+      "name": "/spine-intake-test-pg-85",
+      "created": "2026-09-29T02:23:17.156242929Z",
+      "volumes": [
+        "ac28969f5a971d4177a7c1700819dca36b53fd554ff71699fc24120fc05e6138"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "source_unchanged": true,
+  "completed": "2026-09-29T02:23:33.230352+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "7682dc6443248a169fe71ad9bd9e706dbf2841f5925daa29c78fc1d28bdb33f1",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 7682dc6443248a169fe71ad9bd9e706dbf2841f5925daa29c78fc1d28bdb33f1\n"
+    },
+    {
+      "kind": "volume",
+      "id": "8564b6c4b7eab417409a3d0c14504ed8643f915de64cd2b5624c41f5c0682128",
+      "absent": true,
+      "stderr": "Error response from daemon: get 8564b6c4b7eab417409a3d0c14504ed8643f915de64cd2b5624c41f5c0682128: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "98c766f68f11151795702e52db308eafd7c80d337343979dbb67304df76f2f3c",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 98c766f68f11151795702e52db308eafd7c80d337343979dbb67304df76f2f3c\n"
+    },
+    {
+      "kind": "volume",
+      "id": "ac28969f5a971d4177a7c1700819dca36b53fd554ff71699fc24120fc05e6138",
+      "absent": true,
+      "stderr": "Error response from daemon: get ac28969f5a971d4177a7c1700819dca36b53fd554ff71699fc24120fc05e6138: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

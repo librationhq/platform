@@ -1,0 +1,33 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "SAFE exact source correction; inspected root one-selector positive; no full B/runtime signature",
+  "parent": "7698e148494bc2963a4705af53e6ca6885e7b8f9",
+  "candidate": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-second-case-ORDINARY-4645.md",
+      "bytes": 6625,
+      "sha256": "8ce4af2157a09cd429bd13ed8cd0abb8aa8e5e6630f228be1c80883380a0029f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-second-case-ORDINARY-4645.audit.json",
+      "bytes": 2334,
+      "sha256": "ed12c768ac2ed24f5c575b0ec77c3faf5cc406776e640a8de406f3586b4449e6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-second-case-ORDINARY-4645.positive-evidence.json",
+      "bytes": 1175,
+      "sha256": "b028e19456f62d68c9bdefe98a8c580e1670cb2aadf4c7fb918b3b62a6461610"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-second-case-ORDINARY-4645.manifest-initial.json",
+      "bytes": 942,
+      "sha256": "50c73aeaa8038397140e65a75035e0121870e5618085cea6d10cc212261f2a47"
+    }
+  ],
+  "inputs": "Bound audit and positive-evidence JSONs carry exact source and original raw input identities",
+  "initial_manifest_scope": "historical exact4754-byte report prefix, before additive positive evidence",
+  "reviewer_resources_acquired": false,
+  "original_failures_preserved": true
+}

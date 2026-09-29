@@ -1,0 +1,54 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "parent": "7698e148494bc2963a4705af53e6ca6885e7b8f9",
+  "candidate": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "sole_path": "db/migrations/0127_governed_emergency_handoff.sql",
+  "exact_single_two_byte_substitution": true,
+  "saved_patch_equals_git_diff": true,
+  "inputs": [
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143701,
+      "sha256": "6fc90fb64b0d40f13fc75faf1539b3a9449286bb620801b989c960e0c14b8885",
+      "git": "7698e148494bc2963a4705af53e6ca6885e7b8f9"
+    },
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143703,
+      "sha256": "667888c131d6935f5dd358000235f9ad9e8ba4c20e7fd77985bcecab56d6b894",
+      "git": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-syntax-runtime-20260929/stderr.txt",
+      "bytes": 1367,
+      "sha256": "31c3539425d658c8c5c086624da4eaf8c41eb8af4a247b0b5f6457df659a510d",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-syntax-runtime-20260929/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-syntax-runtime-20260929/result.json",
+      "bytes": 1567,
+      "sha256": "26cdab94543643100074807deed6e1f77b5e5af4e82f62dc7098f181598a9e77",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-second-case.patch",
+      "bytes": 787,
+      "sha256": "92530ae72f99ddfe0a4a7468d8afb5c1864ef002ae81db987ba404d47c18677c",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-second-case-result.json",
+      "bytes": 306,
+      "sha256": "5aa13d83c3c4879883570384647795dc982ebe40c2062797448167de3f0d9e74",
+      "scope": "whole read"
+    }
+  ],
+  "scope": "Read-only immutable source and historical evidence; no SQL parse/runtime or resource probes"
+}

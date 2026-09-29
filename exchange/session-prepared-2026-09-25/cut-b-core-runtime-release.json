@@ -1,0 +1,13 @@
+{
+  "source": "8385862289c4b180aaf97ff4b7f3c4de830e6ff7",
+  "worker": 85,
+  "r16_lease_closed": true,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_exact_retained_predecessor_quarantine_marker_refuses_without_rewriting_source",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_initial_discovery_retains_active_owner_when_only_ratifier_is_disabled",
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBFinalCases.test_claimed_task_owner_does_not_restore_artifact_authority_or_erase_known_history"
+  ],
+  "timeout_seconds": 600,
+  "scope": "PR102 four core source/actor/proof cases and measured catalogue; explicit longclock/TSA/fake/performance excluded."
+}

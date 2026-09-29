@@ -1,0 +1,58 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source_parent": "54bc56e439d6750bd77798d73f83479792bb66cc",
+  "source_candidate": "7698e148494bc2963a4705af53e6ca6885e7b8f9",
+  "tree": "7d1ef4562f8d369d46b343c38d33454c35d401ea",
+  "only_path": [
+    "db/migrations/0127_governed_emergency_handoff.sql"
+  ],
+  "exact_single_substitution": true,
+  "added_bytes": 2,
+  "patch_matches_saved": true,
+  "inputs": [
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143699,
+      "sha256": "3a88ac65fde359fde702f6aea8211ea4c2d893ef4a25b412526bff9e2a1fb325",
+      "git": "54bc56e439d6750bd77798d73f83479792bb66cc"
+    },
+    {
+      "path": "db/migrations/0127_governed_emergency_handoff.sql",
+      "bytes": 143701,
+      "sha256": "6fc90fb64b0d40f13fc75faf1539b3a9449286bb620801b989c960e0c14b8885",
+      "git": "7698e148494bc2963a4705af53e6ca6885e7b8f9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-first-runtime-20260929/stderr.txt",
+      "bytes": 1393,
+      "sha256": "8f063b5684860814d8369548778ad80514be1f6b5dc7d3adea5958f1aca4e689",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-first-runtime-20260929/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-first-runtime-20260929/result.json",
+      "bytes": 1565,
+      "sha256": "624a0e12d7e7e65493dd8272d0beeaf55a956245bd6cd644f2dc0a0cb255814b",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-sql-case-syntax.patch",
+      "bytes": 1261,
+      "sha256": "4e1fb280cf0203e09b3a70e5f110397ca66887b557f3ecbe66697ddb002e3349",
+      "scope": "whole read"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-b-sql-case-syntax-result.json",
+      "bytes": 306,
+      "sha256": "c00f92f3d500313ad8890ab26e517ebe225a1a9ee5fdb0eee922f7fb1b7ac30e",
+      "scope": "whole read"
+    }
+  ],
+  "limits": "Source/read-only evidence check. No PostgreSQL parsing, runtime, tests, imports, Docker or resource probes. Recorded cleanup belongs to prior root run."
+}

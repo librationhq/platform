@@ -1,0 +1,10 @@
+{
+  "source": "54bc56e439d6750bd77798d73f83479792bb66cc",
+  "worker": 85,
+  "r16_lease_closed": true,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer.test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof"
+  ],
+  "timeout_seconds": 240,
+  "scope": "First B prerequisite: install all127 migrations and exercise actual authenticated app-role artifact commit/read. No provider/TSA/fake or broad verdict."
+}
