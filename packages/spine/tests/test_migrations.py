@@ -1700,9 +1700,12 @@ class TestMigrationCorpus(unittest.TestCase):
         # moves, which is the day the sentence would otherwise start
         # lying, and the cure is to re-read the number here.
         stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
+        # Re-measured 2026-09-29 (maker 4653 / 0127 cancel mirror): 104 =
+        # the docstring's PR83 103 (now history) plus one ALWAYS for
+        # zz_eh_episode_mirrors. ENABLE RLS stays 63.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 103,
+                for s in stripped), 104,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
