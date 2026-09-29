@@ -1103,5 +1103,1944 @@ class Attestation(unittest.TestCase):
                          "error disowned")
 
 
+class RideBack(unittest.TestCase):
+    """G-LS-1 — THE REPORTER IS ASKED WHETHER THE FIX HELD (the ride-back
+    ask), its witnesses written RED before the product exists.
+
+    **WHOSE, AND FROM WHAT.** Maker 4696 (Claude Opus 5.5), 2026-09-30, from
+    investigator 4685's plan v2 as amended by the orchestrator's Amendment 1
+    (a reporter's NO is HELD, never closed by the machine), which door 4689
+    signed SAFE on re-judgment; under PR-130, PR-134 and PR-135 (the door's
+    thirteen advisories adjudicated — PR-135 governs where it and the plan
+    differ). One maker writes these witnesses, another builds the product
+    until they pass, so no test is shaped to the code it judges.
+
+    **WHAT IS WITNESSED.** When the work on an SMS-reported card on a
+    ride-back leaf is recorded done, a named operator approves ONE ask
+    (`POST /api/console/cards/{id}/ride-back`); the worker's own beat sends
+    one text — the seated sentence with the place filled, a newline, a link —
+    and the reporter's page (`GET /n/{token}`) asks one question with three
+    answers (`POST /n/{token}/yes|no|unsure`). YES seals
+    `verification.confirmed` as the reporter's act. NO is written on the
+    ask's row, seals nothing, and holds the card. "I can't tell from here"
+    is written once and leaves the window running. Until the reporter can
+    no longer be asked, the operator's attestation is refused; every hold
+    the MACHINE makes has a bounded end.
+
+    **THE CAMPUS.** A graph release of its own, in force for this class: an
+    entrance per witness, each routed to one duty seat on `access.entrance`,
+    and ONE mapped person per entrance — a `role` membership, an SMS contact
+    in `555-01xx` and an `example.edu` address — who is also the person who
+    texts the report, so the assessment's audience is exactly the reporter.
+    That is D-13, measured by this maker before any witness was written: on
+    such a campus a texted report walked by the beat gives a newest ordinary
+    snapshot with `recipient_count` 1 whose signed audience is that one
+    member, whose live SMS contact is the report's `reporter_ref`. One
+    entrance maps nobody (the zero-audience card). The model is a stub keyed
+    to each card, as `test_living_loop.py`'s is. Every human act is a route
+    and every machine act is a beat, except the fixture rows each witness
+    names (an ask born in a state, a moved card, a flipped campus).
+
+    **WHY THE CARDS ARE WALKED, NOT INSERTED.** `askable()` reads the
+    report, the newest ordinary impact snapshot, its signed audience, the
+    person's live contact and the card's axes; a fixture that wrote those by
+    hand would witness the fixture. `_walk` carries each card from a text to
+    `('active', 'work_done', 'protect_complete')` by routes and beats, and
+    the protect axis moves with no `UPDATE` (measured by the walk itself).
+
+    **ONE DATABASE FOR THE CLASS, SO THE ORDER IS NAMED.** E1 sorts first:
+    it runs on a campus no NO has touched and carries the zero half of W-NO's
+    count. W-WORDS-CHANGED sorts last: it puts a new graph release in force.
+    Rows one witness leaves are real rows to the next, so a beat's counts
+    are read `>=` and every send is filtered to its own reporter's number or
+    its own ask's `client_ref`.
+
+    **THE FIRST REDS.** Before the build every test FAILS and none ERRORS:
+    each test's first failing assertion runs before any new table, module
+    or route is reached — `packages.spine.ride_back` is imported, and
+    `spine.ride_back_asks` is read or written, only after it. Where a
+    witness begins at the approve route its first red is only "the status
+    is not the one expected": the build-free answer depends on whether the
+    console build is on disk (door 4689 A7), so no docstring names it.
+
+    **REAL WAITS, NAMED AND BOUNDED.** `_room`: the intake damper admits 20
+    unverified texts a minute (`intake/damper.py::ADMISSION`), so a walk
+    waits for headroom (at most 75 s) rather than be queued. W-RACE polls for
+    two lock waiters (at most 10 s). The verifier runs in its own process
+    (`test_living_loop.py`'s `_skeptic`, bounded at 600 s). No clock is
+    overridden and no trigger is disabled: an ask whose clock has run out is
+    a fixture row born past it.
+    """
+
+    RELEASE = "ride-back-campus/v1"
+    DESK = "seat-ride-back-desk"
+    #: The story's clock, `test_living_loop.py`'s: 0051 refuses an `as_of`
+    #: later than the database's own clock, so the roster is dated before it.
+    STORY = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
+    #: slot → (entrance, its ratified label, the ONE person mapped to it,
+    #: that person's SMS contact — who is also the one who texts the report)
+    SLOTS = {
+        "e1": ("entr-rb-e1", "Alder Hall north entrance", "rb-e1",
+               "+15550161"),
+        "nw": ("entr-rb-nw", "Birch Hall east entrance", "rb-nw",
+               "+15550162"),
+        "at": ("entr-rb-at", "Cedar Hall south entrance", "rb-at",
+               "+15550163"),
+        "tok": ("entr-rb-tok", "Dogwood Hall west entrance", "rb-tok",
+                "+15550164"),
+        "no": ("entr-rb-no", "Elm Hall north entrance", "rb-no",
+               "+15550165"),
+        "unsure": ("entr-rb-unsure", "Fir Hall east entrance", "rb-unsure",
+                   "+15550166"),
+        "freeze": ("entr-rb-freeze", "Ginkgo Hall south entrance",
+                   "rb-freeze", "+15550167"),
+        "race": ("entr-rb-race", "Hazel Hall west entrance", "rb-race",
+                 "+15550168"),
+        "recover": ("entr-rb-recover", "Ironwood Hall north entrance",
+                    "rb-recover", "+15550169"),
+        "lapse": ("entr-rb-lapse", "Juniper Hall east entrance", "rb-lapse",
+                  "+15550170"),
+        "withdraw": ("entr-rb-withdraw", "Larch Hall south entrance",
+                     "rb-withdraw", "+15550171"),
+        "priv": ("entr-rb-priv", "Maple Hall west entrance", "rb-priv",
+                 "+15550172"),
+        "words": ("entr-rb-words", "Oak Hall north entrance", "rb-words",
+                  "+15550173"),
+        "encl": ("entr-rb-encl", "Pine Hall east entrance", "rb-encl",
+                 "+15550174"),
+        "wchg": ("entr-rb-wchg", "Quince Hall south entrance", "rb-wchg",
+                 "+15550175"),
+        "who": ("entr-rb-who", "Rowan Hall west entrance", "rb-who",
+                "+15550176"),
+        "holds": ("entr-rb-holds", "Spruce Hall north entrance", "rb-holds",
+                  "+15550177"),
+        "stop1": ("entr-rb-stop1", "Tamarack Hall east entrance", "rb-stop1",
+                  "+15550178"),
+        "stop2": ("entr-rb-stop2", "Tupelo Hall south entrance", "rb-stop2",
+                  "+15550179"),
+        "quiet": ("entr-rb-quiet", "Willow Hall west entrance", "rb-quiet",
+                  "+15550180"),
+        # NOBODY is mapped here: a report about it assesses to zero people.
+        "empty": ("entr-rb-empty", "Yew Hall loading entrance", None,
+                  "+15550190"),
+    }
+    #: A second texter, for the card that carries two reports.
+    SECOND = "+15550191"
+    #: A LAWFUL weakening: today's store accepts it on a ride-back leaf, so
+    #: a 409 here is the ride-back refusal and nothing older (door 4689 A2).
+    ATTEST = {"reason_code": A_CODE, "evidence": EVIDENCE,
+              "override_reason": WEAKENING}
+    APPROVE = {"reason": "the reporter can tell us from where they are "
+                         "whether the entrance works again"}
+    #: `api/app.py::notice_page`'s three headers, which the page keeps.
+    HEADERS = {"Referrer-Policy": "no-referrer",
+               "X-Content-Type-Options": "nosniff",
+               "Cache-Control": "no-store"}
+    #: Every column the plan's §1.2 gives the ask row except `tenant_id`
+    #: and `card_id` — read whole, so a renamed column reds here.
+    ASK = ("ask_id", "report_id", "approval_id", "leaf", "channel",
+           "page_token", "state", "claimant", "sending_at", "provider_ref",
+           "wire", "window_ends_at", "answer", "answered_at", "unsure_at",
+           "why", "created_at")
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        from packages.spine.tests import test_cascade_wire
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.release, cls.entity, cls.serial, cls.proof = (
+            cls.RELEASE, {}, 0, None)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph',%s,'2026-08-13',"
+                "'the ride-back campus')",
+                (cls.RELEASE, "the ride-back witnesses (maker 4696)"))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T, cls.RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"ride-back"}'))
+            nodes = [(cls.DESK, "duty_seat", "Ride-back Facilities")] + [
+                (e, "entrance", label) for e, label, _m, _p in
+                cls.SLOTS.values()]
+            for node, kind, label in nodes:
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T, cls.RELEASE, cls.ontology, node, kind, label))
+            for entrance, _label, member, phone in cls.SLOTS.values():
+                cur.execute(
+                    "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                    "ontology_release, edge_type, src_node, dst_node, "
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}',"
+                    "'{\"issue_class\":\"access.entrance\"}')",
+                    (T, cls.RELEASE, cls.ontology, entrance, cls.DESK))
+                if member is None:
+                    continue
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'role',%s,'sis.roles',"
+                    "%s,%s)",
+                    (T, member, entrance, cls.STORY - timedelta(days=30),
+                     cls.STORY - timedelta(hours=1), cls.STORY))
+                for channel, endpoint in (("sms", phone),
+                                          ("email", f"{member}@example.edu")):
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts (tenant_id, "
+                        "member_ref, channel, endpoint, source, as_of, "
+                        "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',"
+                        "%s,%s)",
+                        (T, member, channel, endpoint,
+                         cls.STORY - timedelta(hours=1), cls.STORY))
+            # THE CAMPUS'S OWN CLOCK (Q-31), a fixture fact like the roster.
+            cur.execute("UPDATE spine.tenants SET timezone = %s "
+                        "WHERE tenant_id = %s", ("America/Los_Angeles", T))
+        # THE RATIFIED QUIET WINDOW, MOVED OFF THE PRESENT MOMENT by the
+        # incumbent fixture that moves it (`test_cascade_wire.py`): the ask
+        # honours quiet hours (PR-135 A5), so a class run at night would
+        # otherwise hold every send. W-QUIET moves it back over the present.
+        test_cascade_wire.CascadeWire._set_quiet(cls, False)
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        cls.conn.close()
+        if cls.proof is not None:
+            shutil.rmtree(cls.proof[3], True)
+        db_util.stop_db()
+
+    # ── fixtures and reads ───────────────────────────────────────────────
+    def _q(self, sql, *params):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else None
+
+    def _now(self):
+        """The DATABASE's clock — every ride-back clock is `now()`."""
+        return self._q("SELECT now()")[0][0]
+
+    def _sign_in(self, handle=HANDLE):
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _mind(self):
+        """The stub model, keyed to the CARD: the prompt names it, and the
+        answer names that card's entrance in the release in force."""
+        from packages.spine import worker
+        from packages.spine.understand.health_store import DbProviderHealth
+        entity, release = type(self).entity, type(self).release
+
+        def prompts_for(conn, card_id, step, card_so_far, **_kw):
+            return f"prompt for {step} :: {card_id}"
+
+        def call(step, prompt, on_progress):
+            base = {"rationale": "because", "confidence": 0.9}
+            where = entity[prompt.rsplit(" :: ", 1)[1]]
+            return {
+                "u1": {**base, "campus_relevant": True,
+                       "emergency_like": False, "person_implicating": False},
+                "u2": {**base, "leaf": "access.entrance"},
+                "u3": {**base, "graph_release_ref": release,
+                       "candidates": [{"entity_ref": where, "rank": 1,
+                                       "score": 0.95}]},
+                "u4": {**base, "urgency": "elevated",
+                       "safety_adjacent": False, "person_implicating": False},
+                "u5": {**base},
+                "u6": {**base},
+                "u7": {**base, "issue_description": "an entrance that will "
+                                                    "not open"},
+                "u8": {**base},
+            }[step]
+
+        return worker.Understanding(
+            call=call, prompts_for=prompts_for,
+            model_for=lambda step: ("stub-model", "v0"),
+            taxonomy_release="issue-taxonomy/v0",
+            window_at=lambda now: "business_hours",
+            health=DbProviderHealth(
+                lambda: psycopg.connect(db_util.DSN, autocommit=True)))
+
+    def _authority(self):
+        """ONE local test authority for the class (`openssl`), made on first
+        use: the terminal organ exports and verifies the WHOLE campus, so a
+        second authority would leave the first one's checkpoints
+        unverifiable and hold every card for a reason no witness is about."""
+        cls = type(self)
+        if cls.proof is None:
+            import tempfile
+
+            from packages.spine import worker
+            from packages.spine.tests.test_proof_export import (
+                _generate_local_tsa)
+            where = tempfile.mkdtemp(prefix="libration-ride-back-tsa-")
+            _generate_local_tsa(where)
+            sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": where})
+            ca_path = os.path.join(where, "ca.crt")
+            with open(ca_path, "rb") as f:
+                cls.proof = (sign, f.read(), ca_path, where)
+        return cls.proof[:3]
+
+    def _beat(self, adapter=None, *, mind=False, proof=False):
+        """ONE beat of the real worker. `adapter=None` is every deployment
+        that exists today: the dispatch organ is `unconfigured`."""
+        from packages.spine import worker
+        sign, ca, _path = self._authority() if proof else (None, None, None)
+        return worker.beat(self.conn, tenant_id=T, adapter=adapter,
+                           understanding=self._mind() if mind else None,
+                           sign=sign, trusted_ca_pem=ca, now=self.STORY)
+
+    def _wire(self):
+        """`test_notice_page.py`'s fake SMS seam: it records `(endpoint,
+        body, client_ref)` and nothing leaves this machine."""
+        from packages.spine.tests import test_notice_page
+        return test_notice_page.Adapter()
+
+    def _room(self, texts):
+        """THE DAMPER'S WINDOW, WAITED OUT: the intake admits 20 unverified
+        texts a minute and queues the rest, and a queued report is not a
+        card. A bounded real wait (at most 75 s) for `texts` of headroom."""
+        import time
+
+        from packages.spine.intake.damper import headroom
+        deadline = time.monotonic() + 75
+        while headroom(self.conn, tenant_id=T,
+                       source_channel="member_sms") < texts:
+            self.assertLess(time.monotonic(), deadline,
+                            "the intake damper never made room in 75 s")
+            time.sleep(1)
+
+    def _walk(self, *specs):
+        """Cards from a report to `('active', 'work_done')`, together, by
+        routes and beats: the report (texted, or `slot@web` by the web
+        form); a beat that understands, routes and drafts; each notice
+        approved by a named human, sent by a beat, and resolved by a named
+        human; each card assigned, acknowledged and its work order closed
+        `done`; every clock on them answered. Returns one dict per card."""
+        cls = type(self)
+        self._room(sum(1 for s in specs if not s.endswith("@web")))
+        walked = []
+        for spec in specs:
+            slot, _, via = spec.partition("@")
+            entrance, label, member, phone = self.SLOTS[slot]
+            cls.serial += 1
+            text = (f"The {label} will not open for a wheelchair user "
+                    f"(report {cls.serial}).")
+            if via == "web":
+                r = self.client.post("/api/reports", json={
+                    "reporter_ref": f"{member}@example.edu",
+                    "content_text": text})
+            else:
+                r = self.client.post("/webhooks/sms/inbound", json={
+                    "from_number": phone, "body": text})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["disposition"], "admitted", r.text)
+            card, report = self._q(
+                "SELECT card_id::text, report_id::text FROM spine.reports "
+                "WHERE tenant_id = %s AND content_text = %s", T, text)[0]
+            cls.entity[card] = entrance
+            walked.append({"card": card, "report": report, "phone": phone,
+                           "label": label, "text": text, "slot": slot,
+                           "people": member is not None})
+        out = self._beat(self._wire(), mind=True)
+        self.assertEqual(out["errors"], {}, out)
+        self._sign_in()
+        notices = {}
+        for c in walked:
+            self.assertEqual(self._tuple(c["card"])[:2],
+                             ("active", "owner_assigned"))
+            drafts = self._q("SELECT notice_id::text, state FROM "
+                             "spine.notices WHERE tenant_id = %s AND "
+                             "card_id = %s", T, c["card"])
+            self.assertEqual([s for _n, s in drafts],
+                             ["draft"] if c["people"] else [], drafts)
+            if drafts:
+                notices[c["card"]] = drafts[0][0]
+                r = self.client.post(
+                    f"/api/console/notices/{drafts[0][0]}/approve",
+                    json={"reason": "the people who use this entrance must "
+                                    "be told"})
+                self.assertEqual(r.status_code, 200, r.text)
+        if notices:
+            out = self._beat(self._wire())
+            self.assertEqual(out["errors"], {}, out)
+            for notice in notices.values():
+                r = self.client.post(
+                    f"/api/console/notices/{notice}/resolve",
+                    json={"reason": "the entrance opens again and the "
+                                    "notice is over"})
+                self.assertEqual(r.status_code, 200, r.text)
+        for c in walked:
+            # D-6's law over real rows: the notice's honest end completed
+            # the protect track — no `UPDATE` anywhere in this class.
+            self.assertEqual(
+                self._tuple(c["card"])[2],
+                "protect_complete" if c["people"] else "impact_estimated")
+            r = self.client.post(f"/api/console/cards/{c['card']}/assign",
+                                 json={"assignee_ref": HANDLE,
+                                       "ack_minutes": 30})
+            self.assertEqual(r.status_code, 200, r.text)
+            r = self.client.post(
+                f"/api/console/assignments/{r.json()['assignment_id']}"
+                "/acknowledge", json={})
+            self.assertEqual(r.status_code, 200, r.text)
+            [(wo,)] = self._q("SELECT wo_id::text FROM spine.work_orders "
+                              "WHERE tenant_id = %s AND card_id = %s",
+                              T, c["card"])
+            r = self.client.post(f"/api/console/work-orders/{wo}/close",
+                                 json={"cause": "done"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(self._tuple(c["card"])[:2],
+                             ("active", "work_done"))
+        self._answer_clocks([c["card"] for c in walked])
+        return walked
+
+    def _answer_clocks(self, cards):
+        """A named human answers every open clock on these cards."""
+        self._sign_in()
+        for task in self.client.get("/api/console/stale").json()["tasks"]:
+            if task["card_id"] in cards:
+                r = self.client.post(
+                    f"/api/console/stale/{task['task_id']}/resolve",
+                    json={"reason": "assigned and acknowledged at the seat"})
+                self.assertEqual(r.status_code, 200, r.text)
+
+    def _tuple(self, card):
+        return self._q("SELECT base, resolve, protect FROM spine.cards "
+                       "WHERE tenant_id = %s AND card_id = %s", T, card)[0]
+
+    def _staged(self, card):
+        return self._q("SELECT literal, payload FROM spine.event_staging "
+                       "WHERE tenant_id = %s AND card_id = %s "
+                       "ORDER BY created_at, staging_seq", T, card)
+
+    def _approvals(self, card):
+        return self._q("SELECT count(*) FROM spine.approvals WHERE "
+                       "tenant_id = %s AND card_id = %s", T, card)[0][0]
+
+    def _asks(self, card):
+        """Every ask on the card, oldest first — AFTER a first red only."""
+        rows = self._q(
+            f"SELECT {', '.join(self.ASK)} FROM spine.ride_back_asks "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "ORDER BY created_at, ask_id", T, card)
+        return [dict(zip(self.ASK, (str(v) if isinstance(v, uuid.UUID)
+                                    else v for v in row))) for row in rows]
+
+    def _fixture_ask(self, c, state, **columns):
+        """An ask ROW born in `state` — INSERT is lawful at the schema in
+        every state (the plan's own fixture rule) — under a fixture approval
+        row of its own. AFTER a first red only."""
+        [(approval,)] = self._q(
+            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+            "reason, rendering_hash, artifact) VALUES (%s,%s,%s,%s,%s,%s) "
+            "RETURNING approval_id::text", T, c["card"], HANDLE,
+            "a fixture approval: the ride-back witness's own row",
+            b"fixture", json.dumps({"fixture": "the ride-back witnesses"}))
+        row = {"tenant_id": T, "card_id": c["card"], "report_id": c["report"],
+               "approval_id": approval, "leaf": "access.entrance",
+               "channel": "sms", "state": state, **columns}
+        [(ask,)] = self._q(
+            f"INSERT INTO spine.ride_back_asks ({', '.join(row)}) VALUES "
+            f"({', '.join(['%s'] * len(row))}) RETURNING ask_id::text",
+            *row.values())
+        return ask
+
+    def _move(self, ask, **columns):
+        """A fixture MOVE along the plan's own list of lawful moves."""
+        self._q(f"UPDATE spine.ride_back_asks SET "
+                f"{', '.join(f'{k} = %s' for k in columns)} "
+                "WHERE tenant_id = %s AND ask_id = %s",
+                *columns.values(), T, ask)
+
+    def _approve(self, card, seat=None):
+        return (seat or self.client).post(
+            f"/api/console/cards/{card}/ride-back", json=self.APPROVE)
+
+    def _attest(self, card):
+        self._sign_in()
+        return self.client.post(
+            f"/api/console/cards/{card}/attest-verification", json=self.ATTEST)
+
+    def _refused(self, card, *words):
+        """The attestation, with a LAWFUL weakening, refused 409 by the
+        ride-back refusal — its sentence carries the class and `words` —
+        and NOTHING moved or was staged."""
+        before = self._tuple(card), self._staged(card)
+        r = self._attest(card)
+        self.assertEqual(r.status_code, 409, r.text)
+        for word in ("reporter_ride_back",) + words:
+            self.assertIn(word, r.json()["detail"])
+        self.assertEqual((self._tuple(card), self._staged(card)), before,
+                         "a refused attestation wrote something")
+
+    def _falls_through(self, card):
+        """The attestation ACCEPTED as today's recorded weakening."""
+        r = self._attest(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card)[:2],
+                         ("active", "verified_resolved"))
+        self.assertEqual(
+            [p["override"]["old"] for lit, p in self._staged(card)
+             if lit == "verification.class_selected"
+             and p.get("class") == "operator_attestation"],
+            ["reporter_ride_back"])
+
+    def _holds(self, card):
+        self._sign_in()
+        r = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def _synthetic(self, flag):
+        """A fixture write to the enclosure's own column, in this test's
+        own database (0001's `synthetic`; nothing guards it)."""
+        self._q("UPDATE spine.tenants SET synthetic = %s "
+                "WHERE tenant_id = %s", flag, T)
+
+    def _overlay(self, card, overlay):
+        """A fixture move of the card's overlay axis. The only production
+        writer of `engaged` is intake's own INSERT of a NEW card
+        (`intake/intake.py`), so no route can engage an existing card."""
+        self._q("UPDATE spine.cards SET overlay = %s "
+                "WHERE tenant_id = %s AND card_id = %s", overlay, T, card)
+
+    def _refusal(self):
+        """Today's unknown-token answer, whole: status, body, headers."""
+        r = self.client.get(f"/n/{uuid.uuid4()}")
+        return r.status_code, r.content, dict(r.headers)
+
+    def _dead(self, token, word, ref, *, get=True):
+        """A token that cannot be answered gets the unknown token's answer,
+        byte for byte, by GET and by POST."""
+        if get:
+            g = self.client.get(f"/n/{token}")
+            self.assertEqual((g.status_code, g.content, dict(g.headers)),
+                             ref, f"GET /n/{token}")
+        p = self.client.post(f"/n/{token}/{word}")
+        self.assertEqual((p.status_code, p.content, dict(p.headers)), ref,
+                         f"POST /n/{token}/{word}")
+
+    def _written(self):
+        """What any act could have written: every staged row, every ask's
+        moving columns, every approval."""
+        return (self._q("SELECT count(*) FROM spine.event_staging "
+                        "WHERE tenant_id = %s", T),
+                self._q("SELECT ask_id, state, answer, answered_at, "
+                        "unsure_at, why FROM spine.ride_back_asks "
+                        "WHERE tenant_id = %s ORDER BY ask_id", T),
+                self._q("SELECT count(*) FROM spine.approvals "
+                        "WHERE tenant_id = %s", T))
+
+    def _window_hours(self):
+        """The ratified window (0005, D-058), read — never a literal."""
+        return int(self._q(
+            "SELECT value FROM spine.verification_params WHERE release_id = "
+            "'verification-map/v0' AND kind = 'window' AND "
+            "key = 'nonresponse_hours'")[0][0])
+
+    def _held_by_no(self):
+        """How many cards a reporter's NO holds: still `('active',
+        'work_done')`, the newest ask answered NO."""
+        return self._q(
+            "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.base = 'active' AND c.resolve = 'work_done' AND ("
+            "  SELECT a.state = 'answered' AND a.answer = 'no' "
+            "  FROM spine.ride_back_asks a WHERE a.tenant_id = %s "
+            "  AND a.card_id = c.card_id "
+            "  ORDER BY a.created_at DESC, a.ask_id DESC LIMIT 1)", T, T)[0][0]
+
+    @staticmethod
+    def _counted(out, organ, key):
+        """A count the ride-back passes report inside their host organ's
+        report, under `ride_back`, present only when non-zero — so a
+        missing key reads as zero, and a miss is a FAIL, never a KeyError."""
+        return out[organ].get("ride_back", {}).get(key, 0)
+
+    @staticmethod
+    def _base():
+        """The link's base, read the way `notify/send.py` reads it."""
+        return os.environ.get("SPINE_PAGE_BASE_URL",
+                              "https://notice.example.edu")
+
+    @staticmethod
+    def _seated():
+        """The founder's seated words, READ FROM DISK — §1 of
+        `exchange/SEATED_SENTENCES_2026-09-24.md` (ruling 90), nothing
+        retyped: the SMS, the lead, the twelve questions, the three answers
+        (keyed by the page's POST words) and the thank-you."""
+        import re
+        seated = (pathlib.Path(__file__).resolve().parents[3] / "exchange"
+                  / "SEATED_SENTENCES_2026-09-24.md")
+        one = seated.read_text(encoding="utf-8").split(
+            "\n## 1. ", 1)[1].split("\n## 2. ", 1)[0]
+        lines = one.splitlines()
+
+        def quoted(marker):
+            at = next(i for i, ln in enumerate(lines) if ln.startswith(marker))
+            return next(ln[2:] for ln in lines[at + 1:] if ln.startswith("> "))
+
+        def bold(marker):
+            line = next(ln for ln in lines if ln.startswith(marker))
+            return line.split("**", 2)[2].strip()
+
+        return {"sms": quoted("**The carrying SMS"),
+                "lead": quoted("**The page's lead"),
+                "questions": dict(re.findall(r"^\| `([a-z_.]+)` \| (.+?) \|$",
+                                             one, re.M)),
+                "buttons": dict(zip(("yes", "no", "unsure"), bold(
+                    "**The answers (buttons):**").rstrip(".").split(" · "))),
+                "thanks": bold("**After an answer:**")}
+
+    @staticmethod
+    def _page(text):
+        """A page read the way a browser reads it: `<html lang>`, the
+        `<title>`, the `<legend>`, each `<button>`'s `formaction` and label,
+        the forms' methods, how many `<script>`s, and the words a person
+        sees (entities decoded, whitespace collapsed)."""
+        from html.parser import HTMLParser
+
+        class Page(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True)
+                self.lang, self.title, self.legend, self.scripts = (
+                    None, "", "", 0)
+                self.buttons, self.forms, self.open, self.data = [], [], [], []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "html":
+                    self.lang = attrs.get("lang")
+                elif tag == "form":
+                    self.forms.append((attrs.get("method") or "").lower())
+                elif tag == "script":
+                    self.scripts += 1
+                elif tag == "button":
+                    self.buttons.append([attrs.get("formaction") or "", ""])
+                self.open.append(tag)
+
+            def handle_endtag(self, tag):
+                if tag in self.open:
+                    while self.open.pop() != tag:
+                        pass
+
+            def handle_data(self, data):
+                if "title" in self.open:
+                    self.title += data
+                if "legend" in self.open:
+                    self.legend += data
+                if "button" in self.open and self.buttons:
+                    self.buttons[-1][1] += data
+                self.data.append(data)
+
+        page = Page()
+        page.feed(text)
+        page.close()
+
+        def tidy(s):
+            return " ".join(s.split())
+
+        page.title, page.legend = tidy(page.title), tidy(page.legend)
+        page.buttons = [(f, tidy(label)) for f, label in page.buttons]
+        page.words = tidy("".join(page.data))
+        page.flat = RideBack._flat(page.words)
+        return page
+
+    @staticmethod
+    def _flat(sentence):
+        """A sentence with its whitespace removed: HTML collapses
+        whitespace, and a builder may break a sentence across elements, so
+        the page's words are compared with it gone — every other character,
+        in order, is still compared exactly."""
+        return "".join(sentence.split())
+
+    # ── E1 · THE STORY ───────────────────────────────────────────────────
+    def test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER(  # noqa: E501
+            self):
+        """**E1 — the story, end to end, by real routes and the worker's own
+        beat, ending in the published verifier's GREEN.**
+
+        *Failure mode:* the operator who closed the work attests to it
+        alone, and the person who reported the problem is never asked
+        whether it held — or is asked, and their YES is not what ends the
+        card.
+
+        *Construction:* a report texted about an entrance whose one mapped
+        person is the texter; the beat; the notice approved, sent and
+        resolved; the work assigned, acknowledged and closed `done`; every
+        clock answered (`_walk`). Then: the operator's attestation with a
+        lawful weakening; the ask approved; ONE beat with the fake wire; the
+        page by GET; `unsure`; `yes`; a beat with the proof authority; the
+        route's export through the published verifier in its own process.
+
+        *Surface read:* the attest and approve routes' answers; the fake
+        wire's record; `spine.ride_back_asks`; `spine.approvals`; staged
+        seals; the page and its answers; the card's axes; the beat's report;
+        the verifier's verdict and the chain it verified.
+
+        *σ:* the refusal hunk in `verification.py::attest_verification` —
+        remove it and the attestation answers 200.
+
+        *First red before the build:* `_refused`'s
+        `assertEqual(r.status_code, 409)` — today the lawful weakening is
+        accepted with 200 (measured by this maker at the base).
+        """
+        from packages.spine.tests import test_living_loop
+        [c] = self._walk("e1")
+        card = c["card"]
+        # ── THE OPERATOR MAY NOT ATTEST WHILE THE REPORTER CAN BE ASKED.
+        self._refused(card, "ask the reporter first")
+        # ── A NAMED OPERATOR APPROVES THE ASK.
+        approvals = self._approvals(card)
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        [ask] = self._asks(card)
+        self.assertEqual((ask["state"], ask["leaf"], ask["channel"],
+                          ask["report_id"]),
+                         ("approved", "access.entrance", "sms", c["report"]))
+        self.assertEqual(self._approvals(card), approvals + 1)
+        self.assertEqual(
+            self._q("SELECT approver_ref, reason FROM spine.approvals WHERE "
+                    "tenant_id = %s AND approval_id = %s",
+                    T, ask["approval_id"]),
+            [(HANDLE, self.APPROVE["reason"])],
+            "the approval is not the named session's, with its own reason")
+        [selected] = [p for lit, p in self._staged(card)
+                      if lit == "verification.class_selected"]
+        self.assertEqual(
+            {k: selected.get(k) for k in ("class", "leaf", "leaf_source",
+                                          "ask_id", "approval_id", "_actor")},
+            {"class": "reporter_ride_back", "leaf": "access.entrance",
+             "leaf_source": "machine", "ask_id": ask["ask_id"],
+             "approval_id": ask["approval_id"],
+             "_actor": {"type": "human", "ref": HANDLE}})
+        # ── ONE BEAT: exactly one text to the reporter — the seated
+        # sentence with the place filled, a newline, and the link.
+        wire, hours = self._wire(), self._window_hours()
+        before = self._now()
+        out = self._beat(wire)
+        after = self._now()
+        self.assertEqual(out["errors"], {}, out)
+        # W-NO's ZERO HALF (PR-135 A3): no card on this campus is held by a
+        # NO — E1 sorts first — so the beat carries no such count.
+        self.assertNotIn("held_by_no", out["lifecycle"].get("ride_back", {}))
+        [ask] = self._asks(card)
+        seated = self._seated()
+        self.assertEqual(
+            [(body, ref) for to, body, ref in wire.sent if to == c["phone"]],
+            [(seated["sms"].replace("{place}", c["label"]) + "\n"
+              + self._base() + "/n/" + ask["page_token"], ask["ask_id"])])
+        self.assertEqual((ask["state"], ask["wire"], ask["provider_ref"]),
+                         ("sent", "fake", f"SM-{ask['ask_id'][:8]}"))
+        self.assertTrue(before + timedelta(hours=hours)
+                        <= ask["window_ends_at"]
+                        <= after + timedelta(hours=hours),
+                        "the window is not the ratified one from the send")
+        [sent] = [p for lit, p in self._staged(card)
+                  if lit == "verification.ride_back_sent"]
+        self.assertEqual(
+            {k: sent.get(k) for k in ("ask_id", "approval_id", "leaf",
+                                      "class", "channel", "wire", "outcome")},
+            {"ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
+             "leaf": "access.entrance", "class": "reporter_ride_back",
+             "channel": "sms", "wire": "fake",
+             "outcome": "gateway_accepted"})
+        self.assertEqual(datetime.fromisoformat(sent["window_ends_at"]),
+                         ask["window_ends_at"])
+        # ── THE PAGE, BY GET: one question, three answers, nothing written.
+        written = self._written()
+        page = self.client.get(f"/n/{ask['page_token']}")
+        self.assertEqual(page.status_code, 200, page.text)
+        read = self._page(page.text)
+        self.assertIn(self._flat(seated["lead"].replace("{place}",
+                                                        c["label"])),
+                      read.flat)
+        self.assertEqual(read.legend, seated["questions"]["access.entrance"])
+        self.assertEqual([label for _f, label in read.buttons],
+                         list(seated["buttons"].values()))
+        self.assertEqual(self._written(), written, "a GET wrote something")
+        # ── "I CAN'T TELL FROM HERE": written on the row, nothing staged.
+        staged = self._staged(card)
+        r = self.client.post(f"/n/{ask['page_token']}/unsure")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._staged(card), staged)
+        [ask] = self._asks(card)
+        self.assertEqual((ask["state"], ask["answer"]), ("sent", None))
+        self.assertIsNotNone(ask["unsure_at"])
+        # ── YES: the reporter's act ends the resolve track.
+        r = self.client.post(f"/n/{ask['page_token']}/yes")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(self._flat(seated["thanks"]), self._page(r.text).flat)
+        [ask] = self._asks(card)
+        self.assertEqual((ask["state"], ask["answer"]), ("answered", "yes"))
+        self.assertIsNotNone(ask["answered_at"])
+        self.assertEqual(self._tuple(card),
+                         ("active", "verified_resolved", "protect_complete"))
+        [confirmed] = [p for lit, p in self._staged(card)
+                       if lit == "verification.confirmed"]
+        self.assertEqual(
+            {k: confirmed.get(k) for k in ("class", "leaf", "ask_id",
+                                           "answer", "_actor")},
+            {"class": "reporter_ride_back", "leaf": "access.entrance",
+             "ask_id": ask["ask_id"], "answer": "yes",
+             "_actor": {"type": "human",
+                        "ref": f"reporter-of:{c['report']}"}})
+        # ── THE PROOF AUTHORITY'S BEAT ENDS THE CARD.
+        self._answer_clocks([card])
+        out = self._beat(self._wire(), proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(self._tuple(card),
+                         ("resolved", "verified_resolved", "protect_complete"))
+        # ── A STRANGER VERIFIES IT: GREEN, and the chain carries the class
+        # chosen, the ask sent and the reporter's confirmation, in order —
+        # and no operator's attestation at all.
+        _sign, _ca, ca_path = self._authority()
+        events = test_living_loop.LivingLoop._skeptic(self, card, ca_path)
+        chain = []
+        for e in events:
+            payload = e.get("payload") or {}
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            if e["card_id"] == card and e["literal"].startswith(
+                    "verification."):
+                chain.append((e["literal"], payload.get("class")))
+        self.assertEqual(chain, [
+            ("verification.class_selected", "reporter_ride_back"),
+            ("verification.ride_back_sent", "reporter_ride_back"),
+            ("verification.confirmed", "reporter_ride_back")])
+
+    # ── W-AT · THE ATTESTATION MATRIX ────────────────────────────────────
+    def test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise(  # noqa: E501
+            self):
+        """**W-AT — every newest-ask state, and every card the reporter
+        cannot be asked about, meets the attestation the plan's §1.4e says
+        it meets.**
+
+        *Failure mode:* the refusal fires where the reporter cannot be asked
+        (a quiet veto: B1), or stays silent while an ask is open, answered
+        NO or lapsed.
+
+        *Construction:* ten cards walked together. REFUSED: an askable card
+        with no ask; then, on it, a fixture ask `approved`, moved `sending`,
+        `outcome_ambiguous`, `answered` NO; on a second card a fixture
+        `sent` moved to `lapsed`. ACCEPTED: `withdrawn`/`not_sent`,
+        `suppressed`/`opted_out`, `failed`/`provider_refused`, a web report,
+        a campus flipped non-synthetic, a card with nobody beyond the
+        reporter and no audience estimate (`impact_estimated`), an elevated
+        report, a card with two reports. Every move is on the plan's list.
+
+        *Surface read:* the attest route's status and sentence — each
+        refusal names the class and the ask's raw state as `repr(state)` —
+        the card's axes, staged seals.
+
+        *σ:* the open-ask branch of the refusal removed — the `approved`
+        row answers 200.
+
+        *First red before the build:* the first row, `_refused`'s
+        `assertEqual(r.status_code, 409)` on the askable card with no ask —
+        200 today.
+        """
+        (a, b, withdrawn, suppressed, failed, web, flipped, nobody, elevated,
+         two) = self._walk("at", "at", "at", "at", "at", "at@web", "at",
+                           "empty", "at", "at")
+        # ── REFUSED: the reporter can answer, or has, or silence ran out.
+        self._refused(a["card"], "ask the reporter first")
+        ask = self._fixture_ask(a, "approved")
+        self._refused(a["card"], "'approved'")
+        self._move(ask, state="sending", claimant="fixture-claimant",
+                   sending_at=self._now())
+        self._refused(a["card"], "'sending'")
+        self._move(ask, state="outcome_ambiguous",
+                   window_ends_at=self._now() + timedelta(hours=72))
+        self._refused(a["card"], "'outcome_ambiguous'")
+        self._move(ask, state="answered", answer="no",
+                   answered_at=self._now())
+        self._refused(a["card"], "'answered'", "'no'")
+        ask = self._fixture_ask(
+            b, "sent", window_ends_at=self._now() + timedelta(hours=72),
+            provider_ref="SM-fixture", wire="fake")
+        self._refused(b["card"], "'sent'")
+        self._move(ask, state="lapsed")
+        self._refused(b["card"], "'lapsed'")
+        # ── FALLS THROUGH to today's recorded weakening.
+        self._fixture_ask(withdrawn, "withdrawn", why="not_sent")
+        self._falls_through(withdrawn["card"])
+        self._fixture_ask(suppressed, "suppressed", why="opted_out")
+        self._falls_through(suppressed["card"])
+        self._fixture_ask(failed, "failed", why="provider_refused")
+        self._falls_through(failed["card"])
+        self._falls_through(web["card"])
+        try:
+            self._synthetic(False)
+            self._falls_through(flipped["card"])
+        finally:
+            self._synthetic(True)
+        self._falls_through(nobody["card"])
+        self._q("UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND card_id = %s", T, elevated["card"])
+        self._falls_through(elevated["card"])
+        self._q("INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "shield_level, content_text, provenance, intake_priority) "
+                "VALUES (%s, %s, 'member_sms', %s, 'unverified', 'default', "
+                "'the same entrance, from a second phone', '{}', 'normal')",
+                T, two["card"], self.SECOND)
+        self._falls_through(two["card"])
+
+    # ── W-ENCL · THE ENCLOSURE ───────────────────────────────────────────
+    def test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked(self):
+        """**W-ENCL — the enclosure is structural: a campus flipped
+        non-synthetic is never asked, whatever it has approved.**
+
+        *Failure mode:* a real person is texted because the absence of a
+        wire was the only thing standing between the ask and them.
+
+        *Construction:* two askable cards. The first's ask is approved while
+        the campus is fictional; then `spine.tenants.synthetic` is flipped
+        false inside this test's own database (restored in `finally`); the
+        second card's approval is attempted; one beat with the fake wire;
+        the first card's attestation.
+
+        *Surface read:* the approve route's status and sentence; the ask
+        rows, approvals and staged seals of the refused card; the wire's
+        record; the first ask's state and why; the attest route.
+
+        *σ:* the synthetic clause dropped from `askable()` and from the
+        approval's enclosure check — the second approval answers 200.
+
+        *First red before the build:* the FIRST card's approval,
+        `assertEqual(r.status_code, 200)` — the route does not exist yet.
+        """
+        first, second = self._walk("encl", "encl")
+        r = self._approve(first["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            self._synthetic(False)
+            nothing = (self._asks(second["card"]),
+                       self._approvals(second["card"]),
+                       self._staged(second["card"]))
+            r = self._approve(second["card"])
+            self.assertEqual(r.status_code, 409, r.text)
+            self.assertIn("not_fictional", r.json()["detail"])
+            self.assertEqual((self._asks(second["card"]),
+                              self._approvals(second["card"]),
+                              self._staged(second["card"])), nothing,
+                             "a refused approval wrote something")
+            wire = self._wire()
+            self._beat(wire)
+            self.assertEqual([s for s in wire.sent if s[0] == first["phone"]],
+                             [], "a NON-FICTIONAL campus was texted")
+            [ask] = self._asks(first["card"])
+            self.assertEqual((ask["state"], ask["why"]),
+                             ("withdrawn", "not_fictional"))
+            self._falls_through(first["card"])
+        finally:
+            self._synthetic(True)
+
+    # ── W-FREEZE ─────────────────────────────────────────────────────────
+    def test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE(
+            self):
+        """**W-FREEZE — the ask obeys the campus send freeze.**
+
+        *Failure mode:* the ask reaches the wire while a named human has
+        stopped every send on the campus.
+
+        *Construction:* an askable card; the ask approved; the freeze thrown
+        by its route; one beat with the fake wire; the freeze lifted by its
+        route (in `finally`); one more beat.
+
+        *Surface read:* the wire's record; the ask's state; the dispatch
+        organ's `ride_back.frozen` count.
+
+        *σ:* the freeze switch-read skipped at the send's first transaction —
+        the frozen beat sends.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("freeze")
+        r = self._approve(c["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        [ask] = self._asks(c["card"])
+        self._sign_in()
+        thrown = self.client.post(
+            "/api/console/send-posture/freeze",
+            json={"reason": "a drill: stop every send until the crews "
+                            "report"})
+        self.assertEqual(thrown.status_code, 200, thrown.text)
+        try:
+            wire = self._wire()
+            out = self._beat(wire)
+            self.assertEqual([s for s in wire.sent if s[0] == c["phone"]], [],
+                             "the ask reached the wire under a FREEZE")
+            self.assertEqual(self._asks(c["card"])[0]["state"], "approved")
+            self.assertGreaterEqual(self._counted(out, "dispatch", "frozen"),
+                                    1)
+        finally:
+            self._sign_in()
+            lifted = self.client.post(
+                "/api/console/send-posture/freeze/lift",
+                json={"reason": "the drill is over"})
+        self.assertEqual(lifted.status_code, 200, lifted.text)
+        wire = self._wire()
+        self._beat(wire)
+        self.assertEqual([ref for _to, _b, ref in wire.sent
+                          if ref == ask["ask_id"]], [ask["ask_id"]])
+        self.assertEqual(self._asks(c["card"])[0]["state"], "sent")
+
+    # ── W-HOLDS ──────────────────────────────────────────────────────────
+    def test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes(self):
+        """**W-HOLDS — "why will this card not close" names the ask.**
+
+        *Failure mode:* an ask holds the card's attestation and no operator
+        surface says so; or a finished ask is shown as holding.
+
+        *Construction:* an askable card; the ask approved; the holds read;
+        one beat with the fake wire; the holds read; the reporter's YES; the
+        holds read.
+
+        *Surface read:* `GET /api/console/cards/{id}/holds`'s `ride_back`
+        list: one row `{ask_id, state, answer, why, unsent_until,
+        window_ends_at}` in raw codes while the ask holds, none once the
+        reporter's YES has ended it.
+
+        *σ:* the read omits the list — the key is missing.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("holds")
+        r = self._approve(c["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        from packages.spine import ride_back
+        [ask] = self._asks(c["card"])
+        [row] = self._holds(c["card"])["ride_back"]
+        self.assertEqual(set(row), {"ask_id", "state", "answer", "why",
+                                    "unsent_until", "window_ends_at"})
+        self.assertEqual(
+            (row["ask_id"], row["state"], row["answer"], row["why"],
+             row["window_ends_at"]),
+            (ask["ask_id"], "approved", None, None, None))
+        self.assertEqual(
+            datetime.fromisoformat(row["unsent_until"]),
+            ask["created_at"] + timedelta(
+                seconds=ride_back.UNSENT_ASK_SECONDS))
+        self._beat(self._wire())
+        [ask] = self._asks(c["card"])
+        [row] = self._holds(c["card"])["ride_back"]
+        self.assertEqual((row["ask_id"], row["state"], row["answer"],
+                          row["unsent_until"]),
+                         (ask["ask_id"], "sent", None, None))
+        self.assertEqual(datetime.fromisoformat(row["window_ends_at"]),
+                         ask["window_ends_at"])
+        r = self.client.post(f"/n/{ask['page_token']}/yes")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._holds(c["card"])["ride_back"], [],
+                         "an ask the reporter's YES ended is still shown "
+                         "as holding the card")
+
+    # ── W-LAPSE ──────────────────────────────────────────────────────────
+    def test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire(
+            self):
+        """**W-LAPSE — silence past the ratified window ends the ask.**
+
+        *Failure mode:* an ask whose window ran out stays `sent` forever,
+        so the card waits on a reporter who will never answer.
+
+        *Construction:* an askable card; after the first red, a fixture ask
+        `sent` born past its window (`window_ends_at` a minute before the
+        database's `now()`); ONE beat with NO adapter.
+
+        *Surface read:* the ask's state; the card's staged `verification.*`
+        and `delivery.*` rows (none new: the lapse is on the row only); the
+        lifecycle organ's `ride_back.lapsed` count.
+
+        *σ:* the LAPSE pass skipped — the ask stays `sent`.
+
+        *First red before the build:* `_refused`'s
+        `assertEqual(r.status_code, 409)` on the askable card with no ask,
+        before any fixture row — 200 today.
+        """
+        [c] = self._walk("lapse")
+        self._refused(c["card"], "ask the reporter first")
+        now = self._now()
+        ask = self._fixture_ask(
+            c, "sent", created_at=now - timedelta(hours=73),
+            window_ends_at=now - timedelta(minutes=1),
+            provider_ref="SM-fixture", wire="fake")
+        seals = [lit for lit, _p in self._staged(c["card"])
+                 if lit.startswith(("verification.", "delivery."))]
+        out = self._beat()
+        self.assertEqual([(a["ask_id"], a["state"])
+                          for a in self._asks(c["card"])], [(ask, "lapsed")])
+        self.assertEqual([lit for lit, _p in self._staged(c["card"])
+                          if lit.startswith(("verification.", "delivery."))],
+                         seals, "a lapse sealed something")
+        self.assertGreaterEqual(self._counted(out, "lifecycle", "lapsed"), 1)
+
+    # ── W-NO ─────────────────────────────────────────────────────────────
+    def test_W_NO_a_reporters_NO_is_RECORDED_HELD_and_NEVER_closed(self):
+        """**W-NO — a reporter's "No" is recorded, held, and never closed
+        (PR-130; Amendment 1 §1; PR-135 A3).**
+
+        *Failure mode:* a person's "not fixed" is sealed as a verification,
+        averaged away by an operator's attestation, closed by the machine as
+        if it were silence, or kept where nobody can see it.
+
+        *Construction:* an askable card; the ask approved and sent; `no` by
+        the reporter's page; the holds read; the attestation with a lawful
+        weakening; each word again on the spent link; a beat; a beat with
+        the proof authority.
+
+        *Surface read:* the ask row; the card's staged rows (none new); the
+        card's axes; the thank-you page; the holds read; the attest route;
+        the refusal's bytes; the lifecycle organ's `ride_back.held_by_no`,
+        which equals the campus's count of cards a NO holds (its zero half
+        is E1's: E1 sorts first); the terminal organ's run and the card's
+        seals.
+
+        *σ:* `no` routed to `resolve_verified` — the card leaves
+        `work_done`.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("no")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [ask] = self._asks(card)
+        self.assertEqual(ask["state"], "sent")
+        staged = self._staged(card)
+        r = self.client.post(f"/n/{ask['page_token']}/no")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(self._flat(self._seated()["thanks"]),
+                      self._page(r.text).flat)
+        [ask] = self._asks(card)
+        self.assertEqual((ask["state"], ask["answer"]), ("answered", "no"))
+        self.assertIsNotNone(ask["answered_at"])
+        self.assertEqual(self._staged(card), staged,
+                         "a reporter's NO staged or sealed something")
+        self.assertEqual(self._tuple(card),
+                         ("active", "work_done", "protect_complete"))
+        self.assertEqual(
+            [(h["ask_id"], h["state"], h["answer"])
+             for h in self._holds(card)["ride_back"]],
+            [(ask["ask_id"], "answered", "no")])
+        self._refused(card, "'answered'", "'no'")
+        ref = self._refusal()
+        for word in ("yes", "no", "unsure"):
+            self._dead(ask["page_token"], word, ref, get=False)
+        self.assertEqual(self._asks(card), [ask], "a spent link moved the ask")
+        out = self._beat()
+        self.assertEqual(out["lifecycle"].get("ride_back", {}).get(
+                             "held_by_no"),
+                         self._held_by_no())
+        self._answer_clocks([card])
+        out = self._beat(self._wire(), proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertNotIn("unconfigured", out["terminal"])
+        self.assertEqual(self._tuple(card),
+                         ("active", "work_done", "protect_complete"),
+                         "the machine closed a card over a person's NO")
+        self.assertEqual([lit for lit, _p in self._staged(card)
+                          if lit == "verification.unobtainable"], [])
+
+    # ── W-NW · NO WIRE ───────────────────────────────────────────────────
+    def test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED(
+            self):
+        """**W-NW — no adapter, which is every deployment that exists today
+        (door 4689 B1; PR-135 A1).**
+
+        *Failure mode:* the refusal holds a card on an ask no text can ever
+        carry — the housekeeping gated on the wire, or starved by a failing
+        neighbour in its host organ — and the operator's lever is gone.
+
+        *Construction:* two askable cards. The first: the attestation; after
+        it, a fixture ask `approved` older than the unsent bound; ONE beat
+        with `adapter=None`; the attestation again. The second: the same
+        fixture ask; ONE beat with no adapter while the notice sweeper
+        raises — `worker.expire_due_notices` replaced by
+        `test_living_loop._boom` for that beat and restored in `finally`,
+        the incumbent's own "the sweeper is DOWN" leg.
+
+        *Surface read:* the dispatch organ's `unconfigured`; the asks' state
+        and why; the lifecycle organ's `ride_back.withdrawn`; the attest
+        route; the beat's `errors`.
+
+        *σ:* the NOT_SENT pass removed, or the housekeeping moved into the
+        dispatch organ (leg 1); the housekeeping run AFTER the notices' own
+        expiry in `_expire` (leg 2).
+
+        *First red before the build:* `_refused`'s
+        `assertEqual(r.status_code, 409)` on the first card — 200 today.
+        """
+        first, second = self._walk("nw", "nw")
+        self._refused(first["card"], "ask the reporter first")
+        from packages.spine import ride_back, worker
+        from packages.spine.tests import test_living_loop
+        age = timedelta(seconds=ride_back.UNSENT_ASK_SECONDS + 60)
+        ask = self._fixture_ask(first, "approved",
+                                created_at=self._now() - age)
+        out = self._beat()
+        self.assertEqual(set(out["dispatch"]), {"unconfigured"})
+        self.assertEqual([(a["ask_id"], a["state"], a["why"])
+                          for a in self._asks(first["card"])],
+                         [(ask, "withdrawn", "not_sent")])
+        self.assertGreaterEqual(self._counted(out, "lifecycle", "withdrawn"),
+                                1)
+        self._falls_through(first["card"])
+        # ── A NEIGHBOUR THAT RAISES DOES NOT STARVE THE HOUSEKEEPING.
+        ask = self._fixture_ask(second, "approved",
+                                created_at=self._now() - age)
+        sweeper = worker.expire_due_notices
+        try:
+            worker.expire_due_notices = test_living_loop._boom
+            out = self._beat()
+        finally:
+            worker.expire_due_notices = sweeper
+        self.assertIn("lifecycle", out["errors"],
+                      "the poisoned sweeper did not raise — this leg would "
+                      "prove nothing")
+        self.assertEqual([(a["ask_id"], a["state"], a["why"])
+                          for a in self._asks(second["card"])],
+                         [(ask, "withdrawn", "not_sent")])
+
+    # ── W-PRIV · A PRIVACY BOUNDARY ──────────────────────────────────────
+    def test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS(  # noqa: E501
+            self):
+        """**W-PRIV — the reporter's number, the link's token and the
+        report's words stay where they are (a privacy boundary: ruling 99's
+        carve-out).**
+
+        *Failure mode:* the ask copies the reporter's number, the capability
+        or the report's text into a permanent seal, an approval, a page or a
+        log line.
+
+        *Construction:* an askable card; the ask approved; a beat with the
+        fake wire; the page by GET; `yes`; a beat that folds it. Scanned:
+        every staged and sealed row of the card since the approval (payload
+        and actor), the ask's approval row, the ask row itself (its own
+        token aside), the page and the thank-you page, and every beat's
+        report.
+
+        *Surface read:* those rows and bytes, as text.
+
+        *σ:* `endpoint` added to the `verification.ride_back_sent` payload.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+
+        **ONE CLAUSE OF THE BRIEF CANNOT HOLD, AND THIS SAYS WHAT DOES.**
+        The page must post its answer to `/n/{token}/{word}` (the plan's
+        §1.4d), so the page carries the token in its three `formaction`
+        targets. What is witnessed instead: the token appears in the page
+        NOWHERE ELSE. And `report.received` seals the reporter's number as
+        its actor (`intake/intake.py`, before this unit), so the scan starts
+        at the approval, not at the report.
+        """
+        [c] = self._walk("priv")
+        card = c["card"]
+        [(staged_mark, sealed_mark)] = self._q(
+            "SELECT (SELECT coalesce(max(staging_seq), 0) FROM "
+            "spine.event_staging WHERE tenant_id = %s AND card_id = %s), "
+            "(SELECT coalesce(max(seq), 0) FROM spine.events WHERE "
+            "tenant_id = %s AND card_id = %s)", T, card, T, card)
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        beats = [self._beat(self._wire())]
+        [ask] = self._asks(card)
+        token = ask["page_token"]
+        page = self.client.get(f"/n/{token}")
+        self.assertEqual(page.status_code, 200, page.text)
+        thanks = self.client.post(f"/n/{token}/yes")
+        self.assertEqual(thanks.status_code, 200, thanks.text)
+        beats.append(self._beat())
+        targets = [f for f, _label in self._page(page.text).buttons]
+        self.assertEqual(len(targets), 3)
+        self.assertTrue(all(token in f for f in targets), targets)
+        rest = page.text
+        for target in targets:
+            rest = rest.replace(target, "")
+        [(row,)] = self._q("SELECT row_to_json(a)::text FROM "
+                           "spine.ride_back_asks a WHERE a.tenant_id = %s "
+                           "AND a.ask_id = %s", T, ask["ask_id"])
+        row = json.loads(row)
+        self.assertEqual(row.pop("page_token"), token)
+        surfaces = {
+            "the card's staged rows since the approval": json.dumps(self._q(
+                "SELECT literal, payload FROM spine.event_staging WHERE "
+                "tenant_id = %s AND card_id = %s AND staging_seq > %s",
+                T, card, staged_mark), default=str),
+            "the card's sealed rows since the approval": json.dumps(self._q(
+                "SELECT literal, payload, actor_type, actor_ref FROM "
+                "spine.events WHERE tenant_id = %s AND card_id = %s AND "
+                "seq > %s", T, card, sealed_mark), default=str),
+            "the ask's approval": json.dumps(self._q(
+                "SELECT approver_ref, reason, artifact FROM spine.approvals "
+                "WHERE tenant_id = %s AND approval_id = %s",
+                T, ask["approval_id"]), default=str),
+            "the page, its three answer targets aside": rest,
+            "the thank-you page": thanks.text,
+            "the beats' reports": json.dumps(beats, default=str),
+        }
+        number = c["phone"][-7:]
+        secrets = {"the reporter's number": number,
+                   "the reporter's number, dashed":
+                       f"{number[:3]}-{number[3:]}",
+                   "the token": token,
+                   "the token, bare": token.replace("-", ""),
+                   "the report's words": "will not open for a wheelchair"}
+        for where, text in surfaces.items():
+            for what, secret in secrets.items():
+                self.assertNotIn(secret, text, f"{what} is in {where}")
+        for what in ("the reporter's number", "the reporter's number, dashed",
+                     "the report's words"):
+            self.assertNotIn(secrets[what], json.dumps(row, default=str),
+                             f"{what} is on the ask's own row")
+
+    # ── W-QUIET ──────────────────────────────────────────────────────────
+    def test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours(self):
+        """**W-QUIET — the ask honours the ratified quiet hours (PR-135 A5;
+        Q-32; `notify/cascade.py`). This witness's design is the
+        orchestrator's, not the planner's, and no plan door has read it.**
+
+        *Failure mode:* a routine question texted at three in the morning;
+        or a night that quietly turns every approved ask into an
+        attestation because the unsent bound ran while the window held it.
+
+        *Construction:* two askable cards. The first's ask approved. The
+        ratified window is moved so the database's own `now()` falls inside
+        it, by the incumbent fixture that moves it
+        (`test_cascade_wire.CascadeWire._set_quiet`; no clock override). Leg
+        2: a fixture ask `approved`, older than the unsent bound, on the
+        second card; ONE beat with no adapter (the housekeeping alone). Leg
+        1: ONE beat with the fake wire. Leg 3: the window moved off the
+        present; ONE beat; one more beat. The window is moved off the
+        present again in `finally`.
+
+        *Surface read:* the wire's record (per `client_ref`); the asks'
+        state; the dispatch organ's `ride_back.quiet_hours` count.
+
+        *σ:* the send's quiet-window check skipped (leg 1 sends); the unsent
+        bound run from the ask's creation alone (leg 2 withdraws).
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the first card's approval.
+        """
+        from packages.spine.tests import test_cascade_wire
+        held, old = self._walk("quiet", "quiet")
+        r = self._approve(held["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        from packages.spine import ride_back
+        [ask] = self._asks(held["card"])
+        try:
+            test_cascade_wire.CascadeWire._set_quiet(self, True)
+            stale = self._fixture_ask(
+                old, "approved", created_at=self._now() - timedelta(
+                    seconds=ride_back.UNSENT_ASK_SECONDS + 60))
+            self._beat()
+            self.assertEqual([(a["ask_id"], a["state"])
+                              for a in self._asks(old["card"])],
+                             [(stale, "approved")],
+                             "the unsent bound ran inside the quiet window")
+            wire = self._wire()
+            out = self._beat(wire)
+            self.assertEqual([s for s in wire.sent if s[0] == held["phone"]],
+                             [], "the ask was texted inside quiet hours")
+            self.assertEqual(self._asks(held["card"])[0]["state"], "approved")
+            self.assertGreaterEqual(
+                self._counted(out, "dispatch", "quiet_hours"), 1)
+            test_cascade_wire.CascadeWire._set_quiet(self, False)
+            wire = self._wire()
+            self._beat(wire)
+            self.assertEqual([ref for _to, _b, ref in wire.sent
+                              if ref == ask["ask_id"]], [ask["ask_id"]])
+            self.assertEqual(self._asks(held["card"])[0]["state"], "sent")
+            wire = self._wire()
+            self._beat(wire)
+            self.assertEqual([ref for _to, _b, ref in wire.sent
+                              if ref == ask["ask_id"]], [],
+                             "one ask was texted twice")
+        finally:
+            test_cascade_wire.CascadeWire._set_quiet(self, False)
+
+    # ── W-RACE · THE SECOND APPROVAL ─────────────────────────────────────
+    def test_W_RACE_two_APPROVALS_at_once_make_ONE_ask(self):
+        """**W-RACE — two named operators approving one card at once make
+        exactly one ask.**
+
+        *Failure mode:* two asks, two approvals, two texts to one person.
+
+        *Construction:* an askable card; two signed-in seats; the test holds
+        the card's row lock, sends both approvals from two threads, polls
+        `pg_stat_activity` until both wait on a lock (bounded 10 s, or both
+        threads done), then releases.
+
+        *Surface read:* the two statuses; the ask rows; the card's approval
+        rows; the staged `verification.class_selected` rows; how many
+        waiters were seen.
+
+        *σ:* the partial unique index (one open ask per card) dropped — the
+        index is the one fence, so both answer 200.
+
+        *First red before the build:* `assertEqual(sorted(statuses),
+        [200, 409])`.
+        """
+        import threading
+        import time
+
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        [c] = self._walk("race")
+        card = c["card"]
+        approvals, staged = self._approvals(card), self._staged(card)
+        seats = []
+        for _ in range(2):
+            seat = TestClient(app)
+            r = seat.post("/api/console/session/login",
+                          json={"handle": HANDLE, "password": PW})
+            self.assertEqual(r.status_code, 200, r.text)
+            seats.append(seat)
+        statuses, threads, seen = [], [], 0
+        holder = psycopg.connect(db_util.DSN)
+        try:
+            with holder.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T,))
+                cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s FOR UPDATE", (T, card))
+            threads = [threading.Thread(
+                target=lambda s=s: statuses.append(
+                    self._approve(card, s).status_code)) for s in seats]
+            for t in threads:
+                t.start()
+            deadline = time.monotonic() + 10
+            while (time.monotonic() < deadline
+                   and any(t.is_alive() for t in threads)):
+                [(seen,)] = self._q(
+                    "SELECT count(*) FROM pg_stat_activity WHERE "
+                    "datname = current_database() AND "
+                    "wait_event_type = 'Lock'")
+                if seen >= 2:
+                    break
+                time.sleep(0.05)
+        finally:
+            holder.commit()
+            holder.close()
+        for t in threads:
+            t.join(30)
+        self.assertEqual(sorted(statuses), [200, 409])
+        self.assertGreaterEqual(seen, 2, "the two approvals never waited on "
+                                         "one lock — no race was run")
+        self.assertEqual(len(self._asks(card)), 1)
+        self.assertEqual(self._approvals(card), approvals + 1)
+        self.assertEqual(
+            len([lit for lit, _p in self._staged(card)
+                 if lit == "verification.class_selected"]),
+            len([lit for lit, _p in staged
+                 if lit == "verification.class_selected"]) + 1)
+
+    # ── W-RECOVER ────────────────────────────────────────────────────────
+    def test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent(  # noqa: E501
+            self):
+        """**W-RECOVER — a worker that died between claiming an ask and
+        recording the wire's answer leaves an ask the housekeeping ends as
+        `outcome_ambiguous`, sealed, and never sends again.**
+
+        *Failure mode:* an ask stuck in `sending` forever (a hold with no
+        end), or re-sent — a second text to a person who may have one.
+
+        *Construction:* an askable card; after the first red, a fixture ask
+        `sending` whose `sending_at` is older than the stale bound; ONE beat
+        with NO adapter; then one beat WITH the fake wire.
+
+        *Surface read:* the ask's state and window; the staged
+        `verification.ride_back_sent` (`outcome: outcome_ambiguous`,
+        `recovered: true`); the lifecycle organ's `ride_back.recovered`; the
+        wire's record.
+
+        *σ:* the RECOVER comparison inverted — the ask stays `sending`.
+
+        *First red before the build:* `_refused`'s
+        `assertEqual(r.status_code, 409)` on the askable card with no ask,
+        before any fixture row — 200 today.
+        """
+        [c] = self._walk("recover")
+        self._refused(c["card"], "ask the reporter first")
+        from packages.spine import ride_back
+        now = self._now()
+        ask = self._fixture_ask(
+            c, "sending", claimant="fixture-claimant",
+            created_at=now - timedelta(
+                seconds=ride_back.STALE_SENDING_SECONDS + 120),
+            sending_at=now - timedelta(
+                seconds=ride_back.STALE_SENDING_SECONDS + 60))
+        hours = self._window_hours()
+        before = self._now()
+        out = self._beat()
+        after = self._now()
+        [row] = self._asks(c["card"])
+        self.assertEqual((row["ask_id"], row["state"]),
+                         (ask, "outcome_ambiguous"))
+        self.assertTrue(before + timedelta(hours=hours)
+                        <= row["window_ends_at"]
+                        <= after + timedelta(hours=hours))
+        self.assertEqual(
+            [(p.get("ask_id"), p.get("outcome"), p.get("recovered"))
+             for lit, p in self._staged(c["card"])
+             if lit == "verification.ride_back_sent"],
+            [(ask, "outcome_ambiguous", True)])
+        self.assertGreaterEqual(self._counted(out, "lifecycle", "recovered"),
+                                1)
+        wire = self._wire()
+        self._beat(wire)
+        self.assertEqual([s for s in wire.sent if s[0] == c["phone"]], [],
+                         "a recovered ask was texted again")
+        self.assertEqual(self._asks(c["card"])[0]["state"],
+                         "outcome_ambiguous")
+
+    # ── W-STOP · CONSENT ─────────────────────────────────────────────────
+    def test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK(self):
+        """**W-STOP — consent, as PR-135 (A2) reads it, in two legs.**
+
+        *Failure mode:* (1) a person who texted STOP is texted anyway, or
+        the housekeeping's withdraw pass pre-empts the send's own consent
+        refusal and the row says the wrong thing; (2) a STOP after the ask
+        was sent kills the link the reporter already holds.
+
+        *Construction:* two askable cards with two reporters. Leg 1: the
+        first ask approved; STOP texted by that reporter through the SMS
+        route; the second ask approved; ONE beat with the fake wire; the
+        first card's attestation. Leg 2: the second reporter's text went out
+        on that beat; STOP texted by the second reporter; a beat with no
+        adapter (the housekeeping); the reporter's `yes`.
+
+        *Surface read:* the wire's record; the asks' state and why; the
+        first card's staged `verification.*`/`delivery.*` rows; the attest
+        route; the page's answer; the second card's axes and seal.
+
+        *σ:* consent skipped at the send's first transaction (leg 1 texts);
+        consent asked by the WITHDRAW pass of a sent ask (leg 2's link
+        dies).
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the first approval.
+        """
+        first, second = self._walk("stop1", "stop2")
+        r = self._approve(first["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        stop = self.client.post("/webhooks/sms/inbound", json={
+            "from_number": first["phone"], "body": "STOP"})
+        self.assertEqual(stop.json()["disposition"], "consent", stop.text)
+        r = self._approve(second["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        seals = [lit for lit, _p in self._staged(first["card"])
+                 if lit.startswith(("verification.", "delivery."))]
+        wire = self._wire()
+        self._beat(wire)
+        # ── LEG 1: STOPped before the send → no bytes, `suppressed`.
+        self.assertEqual([s for s in wire.sent if s[0] == first["phone"]],
+                         [], "a person who texted STOP was texted")
+        [ask] = self._asks(first["card"])
+        self.assertEqual((ask["state"], ask["why"]),
+                         ("suppressed", "opted_out"))
+        self.assertEqual([lit for lit, _p in self._staged(first["card"])
+                          if lit.startswith(("verification.", "delivery."))],
+                         seals, "a suppressed ask sealed something")
+        self._falls_through(first["card"])
+        # ── LEG 2: STOPped after the send → the link still works.
+        [ask] = self._asks(second["card"])
+        self.assertEqual(
+            [ref for to, _b, ref in wire.sent if to == second["phone"]],
+            [ask["ask_id"]])
+        stop = self.client.post("/webhooks/sms/inbound", json={
+            "from_number": second["phone"], "body": "STOP"})
+        self.assertEqual(stop.json()["disposition"], "consent", stop.text)
+        self._beat()
+        self.assertEqual(self._asks(second["card"])[0]["state"], "sent",
+                         "a STOP withdrew the link the reporter holds")
+        r = self.client.post(f"/n/{ask['page_token']}/yes")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(second["card"])[:2],
+                         ("active", "verified_resolved"))
+        self.assertEqual(
+            [p.get("class") for lit, p in self._staged(second["card"])
+             if lit == "verification.confirmed"], ["reporter_ride_back"])
+
+    # ── W-TOK · ONE REFUSAL SHAPE ────────────────────────────────────────
+    def test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE(  # noqa: E501
+            self):
+        """**W-TOK — one refusal shape: no token the page cannot answer is
+        told apart from one that never existed (no oracle).**
+
+        *Failure mode:* a spent, expired, forged, moved-card, non-fictional
+        or bad-word link answers differently from an unknown one — or is
+        answered at all, writing a verdict onto a card it cannot move.
+
+        *Construction:* three askable cards: one ask approved and sent and
+        kept live; one approved, sent and spent by `yes`; on the third, a
+        fixture ask `sent` born past its window. Refused, each by GET and by
+        POST: an unknown token; a forged one (the live token with its last
+        hex digit changed — UUID-shaped, since a non-UUID is a 422 today and
+        after); the spent one; the expired one; the live one while the
+        campus is flipped non-synthetic (restored in `finally`); the live
+        one after its card moved (the overlay engaged, a fixture write).
+        Refused by POST: a bad word on the live token. The live token is
+        shown answering before and after the flip, so each refusal is the
+        condition's own.
+
+        *Surface read:* each response's status, body and headers against
+        today's unknown-token response (itself pinned: 404,
+        `{"detail":"no such notice page"}`); every staged row, ask and
+        approval before and after.
+
+        *σ:* the window clause dropped from the answer's live-ask filter —
+        the expired link's `yes` is accepted.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the first approval.
+
+        **Beyond the plan's GET filter, said plainly.** The plan's §1.4d
+        filters the page's GET by the ask's state, window and campus; the
+        brief lists a moved card's token among those refused by GET too, so
+        this witness requires the GET to ask `askable()` as the POST does.
+        A bad word is POST-only: `GET /n/{token}/{word}` is the console's SPA
+        fallback by the incumbent's own design (`api/app.py`,
+        `_MACHINE_PREFIXES`), not a token page.
+        """
+        live, spent, late = self._walk("tok", "tok", "tok")
+        ref = self._refusal()
+        self.assertEqual(ref[:2], (404, b'{"detail":"no such notice page"}'))
+        for c in (live, spent):
+            r = self._approve(c["card"])
+            self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [on], [used] = self._asks(live["card"]), self._asks(spent["card"])
+        self.assertEqual((on["state"], used["state"]), ("sent", "sent"))
+        r = self.client.post(f"/n/{used['page_token']}/yes")
+        self.assertEqual(r.status_code, 200, r.text)
+        now = self._now()
+        self._fixture_ask(late, "sent", created_at=now - timedelta(hours=73),
+                          window_ends_at=now - timedelta(minutes=1),
+                          provider_ref="SM-fixture", wire="fake")
+        [expired] = self._asks(late["card"])
+        token = on["page_token"]
+        self.assertEqual(self.client.get(f"/n/{token}").status_code, 200)
+        written = self._written()
+        forged = token[:-1] + ("0" if token[-1] != "0" else "1")
+        for dead, word in ((str(uuid.uuid4()), "yes"), (forged, "yes"),
+                           (used["page_token"], "no"),
+                           (expired["page_token"], "yes")):
+            self._dead(dead, word, ref)
+        self._dead(token, "maybe", ref, get=False)
+        try:
+            self._synthetic(False)
+            self._dead(token, "yes", ref)
+        finally:
+            self._synthetic(True)
+        self.assertEqual(self.client.get(f"/n/{token}").status_code, 200,
+                         "the live token stopped answering for a reason "
+                         "that is not the one under test")
+        self._overlay(live["card"], "engaged")
+        self._dead(token, "yes", ref)
+        self.assertEqual(self._written(), written,
+                         "a refused link wrote something")
+
+    # ── W-UNSURE ─────────────────────────────────────────────────────────
+    def test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING(self):
+        """**W-UNSURE — "I can't tell from here" is written once on the row,
+        seals nothing, and leaves the window running.**
+
+        *Failure mode:* the third answer is read as a YES (a verification
+        nobody gave), as a NO, or spends the link.
+
+        *Construction:* an askable card; the ask approved and sent; `unsure`
+        twice; then `yes`.
+
+        *Surface read:* the card's staged rows; the ask's state, answer and
+        `unsure_at`; the card's axes.
+
+        *σ:* `unsure` routed into the WHOLE yes branch (PR-135 A7) — the
+        first `unsure` confirms the card.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("unsure")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [ask] = self._asks(card)
+        staged = self._staged(card)
+        r = self.client.post(f"/n/{ask['page_token']}/unsure")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._staged(card), staged,
+                         "\"I can't tell from here\" staged something")
+        [once] = self._asks(card)
+        self.assertEqual((once["state"], once["answer"]), ("sent", None))
+        self.assertIsNotNone(once["unsure_at"])
+        self.assertEqual(self._tuple(card)[:2], ("active", "work_done"))
+        r = self.client.post(f"/n/{ask['page_token']}/unsure")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._asks(card), [once],
+                         "a second \"I can't tell\" moved the row")
+        r = self.client.post(f"/n/{ask['page_token']}/yes")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card)[:2],
+                         ("active", "verified_resolved"))
+        self.assertEqual([lit for lit, _p in self._staged(card)
+                          if lit == "verification.confirmed"],
+                         ["verification.confirmed"])
+
+    # ── W-WHO ────────────────────────────────────────────────────────────
+    def test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN(  # noqa: E501
+            self):
+        """**W-WHO — the ask is refused where the promotion rule says the
+        reporter is not the one to ask.**
+
+        *Failure mode:* a text to a reporter on a card under a live
+        emergency, a shielded (elevated) card, a card with two reporters, or
+        a card whose people were never assessed.
+
+        *Construction:* three walked cards. On the first, the overlay
+        engaged (a fixture write), the approval, the overlay restored; its
+        report elevated (a fixture write, the column 0006 leaves mutable),
+        the approval, the report restored — then the approval that must
+        succeed, the control that the card was otherwise askable. On the
+        second, a second report inserted. The third reports on the entrance
+        nobody is mapped to (no audience estimate).
+
+        *Surface read:* the approve route's status; the card's asks,
+        approvals and staged rows (nothing written by a refusal).
+
+        *σ:* the elevated clause dropped from `askable()` — the elevated
+        card's approval answers 200.
+
+        *First red before the build:* `assertEqual(r.status_code, 409)` on
+        the first refusal — the route does not exist yet.
+        """
+        plain, crowded, nobody = self._walk("who", "who", "empty")
+
+        def refused(card, why):
+            approvals, staged = self._approvals(card), self._staged(card)
+            r = self._approve(card)
+            self.assertEqual(r.status_code, 409, f"{why}: {r.text}")
+            self.assertEqual((self._asks(card), self._approvals(card),
+                              self._staged(card)), ([], approvals, staged),
+                             f"{why}: a refused approval wrote something")
+
+        self._overlay(plain["card"], "engaged")
+        refused(plain["card"], "a live emergency overlay")
+        self._overlay(plain["card"], "none")
+        self._q("UPDATE spine.reports SET shield_level = %s WHERE "
+                "tenant_id = %s AND card_id = %s", "elevated", T,
+                plain["card"])
+        refused(plain["card"], "an elevated report")
+        self._q("UPDATE spine.reports SET shield_level = %s WHERE "
+                "tenant_id = %s AND card_id = %s", "default", T,
+                plain["card"])
+        r = self._approve(plain["card"])
+        self.assertEqual(r.status_code, 200,
+                         f"the control: the same card, restored, was not "
+                         f"askable — {r.text}")
+        self._q("INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "shield_level, content_text, provenance, intake_priority) "
+                "VALUES (%s, %s, 'member_sms', %s, 'unverified', 'default', "
+                "'the same entrance, from another phone', '{}', 'normal')",
+                T, crowded["card"], self.SECOND)
+        refused(crowded["card"], "a second report")
+        refused(nobody["card"], "nobody beyond the reporter and no audience "
+                                "estimate")
+
+    # ── W-WITHDRAW ───────────────────────────────────────────────────────
+    def test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY(self):
+        """**W-WITHDRAW — an approved ask on a card that moved is withdrawn
+        by the housekeeping, with its why, where an operator can see it.**
+
+        *Failure mode:* a human-approved send cancelled silently, or sent
+        into a live emergency.
+
+        *Construction:* an askable card; the ask approved; the card's
+        overlay engaged (a fixture write: the only production writer of
+        `engaged` is intake's INSERT of a new card, so the plan's "by the
+        tripwire route" cannot reach an existing card); ONE beat with NO
+        adapter.
+
+        *Surface read:* the ask's state and why; the lifecycle organ's
+        `ride_back.withdrawn`; the holds read's `ride_back` row.
+
+        *σ:* the WITHDRAW pass skipped — the ask stays `approved`.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("withdraw")
+        r = self._approve(c["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self._overlay(c["card"], "engaged")
+        out = self._beat()
+        [ask] = self._asks(c["card"])
+        self.assertEqual((ask["state"], ask["why"]),
+                         ("withdrawn", "card_moved"))
+        self.assertGreaterEqual(self._counted(out, "lifecycle", "withdrawn"),
+                                1)
+        self.assertEqual([(h["ask_id"], h["state"], h["why"]) for h in
+                          self._holds(c["card"])["ride_back"]],
+                         [(ask["ask_id"], "withdrawn", "card_moved")])
+
+    # ── W-WORDS ──────────────────────────────────────────────────────────
+    def test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use(  # noqa: E501
+            self):
+        """**W-WORDS — every word a reporter reads is the founder's, byte for
+        byte, on a page built for a person.**
+
+        *Failure mode:* a sentence the founder did not seat reaches a
+        person; a question another leaf's; a page that a screen reader or a
+        phone cannot use; the incumbent page's protections dropped.
+
+        *Construction:* an askable card; the ask approved; the words module
+        read against the seated file ON DISK (§1: the SMS, the lead, the
+        twelve questions, the three answers, the thank-you) and the map's
+        twelve ride-back leaves; one beat with the fake wire; the page.
+
+        *Surface read:* `packages.spine.ride_back`'s constants; the text as
+        sent; the page's headers, `lang`, `<title>`, `<legend>`, buttons,
+        form method, scripts and words.
+
+        *σ:* one byte of any constant.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("words")
+        r = self._approve(c["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        from packages.spine import ride_back
+        seated = self._seated()
+        self.assertEqual((len(seated["questions"]), len(seated["buttons"])),
+                         (12, 3), "the seated file did not read as §1")
+        self.assertEqual(ride_back.SMS, seated["sms"])
+        self.assertEqual(ride_back.LEAD, seated["lead"])
+        self.assertEqual(ride_back.QUESTIONS, seated["questions"])
+        self.assertEqual(ride_back.BUTTONS, seated["buttons"])
+        self.assertEqual(ride_back.THANKS, seated["thanks"])
+        self.assertEqual(
+            set(seated["questions"]),
+            {leaf for (leaf,) in self._q(
+                "SELECT leaf FROM spine.verification_map WHERE "
+                "release_id = 'issue-taxonomy/v0' AND "
+                "default_class = 'reporter_ride_back'")})
+        wire = self._wire()
+        self._beat(wire)
+        [ask] = self._asks(c["card"])
+        self.assertEqual(
+            [body for to, body, _ref in wire.sent if to == c["phone"]],
+            [seated["sms"].replace("{place}", c["label"]) + "\n"
+             + self._base() + "/n/" + ask["page_token"]])
+        page = self.client.get(f"/n/{ask['page_token']}")
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertEqual({h: page.headers.get(h) for h in self.HEADERS},
+                         self.HEADERS)
+        read = self._page(page.text)
+        question = seated["questions"]["access.entrance"]
+        self.assertEqual((read.lang, read.title, read.legend),
+                         ("en", question, question))
+        self.assertEqual(
+            [(target.rsplit("/", 1)[-1], label)
+             for target, label in read.buttons],
+            list(seated["buttons"].items()))
+        self.assertIn("post", read.forms)
+        self.assertEqual(read.scripts, 0)
+        safety = self._flat(seated["sms"].split(". ", 1)[0] + ".")
+        lead = self._flat(seated["lead"].replace("{place}", c["label"]))
+        self.assertIn(safety, read.flat)
+        self.assertIn(lead, read.flat)
+        self.assertLess(read.flat.index(safety), read.flat.index(lead),
+                        "the emergency line is not the page's first line")
+
+    # ── W-WORDS-CHANGED (sorts last: it puts a new release in force) ─────
+    def test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent(
+            self):
+        """**W-WORDS-CHANGED — a named human approved these words; other
+        words are never sent under that approval.**
+
+        *Failure mode:* the place's name changes between the approval and
+        the send, and the reporter is texted words nobody approved.
+
+        *Construction:* an askable card; the ask approved; a new graph
+        release put in force — every node and edge copied, the entrance
+        relabelled (this test sorts last, and the stub model follows the
+        release in force); ONE beat with the fake wire.
+
+        *Surface read:* the wire's record; the ask's state and why.
+
+        *σ:* the send's words-hash re-check skipped — the new words are
+        sent.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        cls = type(self)
+        [c] = self._walk("wchg")
+        r = self._approve(c["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        entrance, label = self.SLOTS["wchg"][:2]
+        old, new = cls.release, cls.RELEASE.rsplit("/", 1)[0] + "/v2"
+        self._q("INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph',%s,'2026-08-14',%s)",
+                new, "the ride-back witnesses (maker 4696)",
+                "the ride-back campus, one entrance relabelled")
+        self._q("INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                T, new, cls.ontology,
+                '{"source":"synthetic fixture","ingestion_run":"relabel"}')
+        self._q("INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) SELECT tenant_id, %s, "
+                "ontology_release, node_id, node_type, CASE WHEN node_id = "
+                "%s THEN %s ELSE label END, epistemic_class, provenance "
+                "FROM spine.graph_nodes WHERE tenant_id = %s AND "
+                "release_id = %s", new, entrance,
+                label.replace("entrance", "doorway"), T, old)
+        self._q("INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) SELECT tenant_id, %s, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs FROM spine.graph_edges "
+                "WHERE tenant_id = %s AND release_id = %s", new, T, old)
+        cls.release = new
+        wire = self._wire()
+        self._beat(wire)
+        self.assertEqual([s for s in wire.sent if s[0] == c["phone"]], [],
+                         "words nobody approved were sent")
+        [ask] = self._asks(c["card"])
+        self.assertEqual((ask["state"], ask["why"]),
+                         ("withdrawn", "words_changed"))
+
+
 if __name__ == "__main__":
     unittest.main()

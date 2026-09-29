@@ -487,3 +487,33 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).not.toContain('[object Object]')
     })
 })
+
+// ── G-LS-1 · the ride-back ask's hold (maker 4696, 2026-09-30) ──────────────
+//
+// The holds read gains a seventh list, `ride_back` (plan v2 §3; PR-135): the
+// ask that holds the card's attestation, in raw codes. This surface renders
+// no row for it yet — its words are the founder's to seat (FF-D) — so, as
+// with `rest_holds` and `correction_holds` (door 4613 A1), a card it holds
+// is never read as calm: the panel stays SILENT. First red before the build:
+// the read's shape check ignores the list, `clear` omits it, and the calm
+// sentence renders. σ: `ride_back.length` dropped from `clear`.
+describe('the ride-back ask — a holding ask is never read as calm', () => {
+  it('a card whose ride_back list is NOT empty renders no calm sentence',
+     async () => {
+       const { container } = await withRead({
+         ...holds(CLEAR),
+         ride_back: [{
+           ask_id: 'cccccccc-0000-4000-8000-000000000001',
+           state: 'sent',
+           answer: null,
+           why: null,
+           unsent_until: null,
+           window_ends_at: new Date(Date.now() + 72 * 3600000).toISOString(),
+         }],
+       })
+       await waitFor(() =>
+         expect(container.querySelector('section.holds')).toBeTruthy())
+       expect(container.querySelector('.escrefused')).toBeNull()
+       expect(container.querySelector('.esccalm')).toBeNull()
+     })
+})
