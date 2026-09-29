@@ -1,0 +1,13 @@
+{
+  "base": "215793c8afb4a2aa29a0bac03a7db397440c8ab4",
+  "branches": [
+    [
+      "claude/gh-cut-c-witnesses-cure-4676",
+      "203309dc76658bc8eaf5243d5a261ba9ccfa4a4a"
+    ]
+  ],
+  "doors": {
+    "4663+4676": "door 4672 REFUSED 3d821f52 on B1; re-check of the cure 203309dc SAFE (none blocking; three advisories)"
+  },
+  "scope": "PR-117/PR-124: cherry-pick maker 4663's ten C-W commits and maker 4676's cure (eleven commits, 215793c8..203309dc) onto W2 at 215793c8; local only, no push. Door 4672 signed the cure SAFE; run now. The map is expected unchanged (no new module)."
+}

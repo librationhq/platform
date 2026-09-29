@@ -1,4 +1,4 @@
-*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
 
 *Saved by the orchestrator, verbatim from the door's hand-back message: the harness's standing instruction to sub-agents refused the door's own report file, and the door did not route around that. The scratch files beside this file are the door's own.*
 
@@ -357,3 +357,141 @@ On the unamended SQL, the witness passes only by certifying the state PR-117 cal
 - **Effort.** I ran at my defined xhigh effort; the founder asked for high.
 
 REFUSED
+
+---
+
+*Appended by the orchestrator, verbatim from the door's second hand-back (the re-check of the cure commit 203309dc, requested by PR-124); the harness refused the door's report file again, and the door did not route around it. The scratch files `recheck-races.log` and `recheck-races.time` beside this file are the door's own.*
+
+# DOOR 4672 re-check: maker 4676's cure of B1 and A1 (PR-124), commit `203309dc`
+
+*Door 4672, Claude Opus 5.5. My definition pins xhigh effort and the founder asked for high; I ran as defined. This judges the one cure commit only, on the same footing as my first review.*
+
+**This message is the whole report.** My harness refuses report files, so none was written, and I did not route around that. My only writes are scratch files under `…/scratchpad/4672/`: `recheck-races.log` and `recheck-races.time`. I wrote nothing in any worktree.
+
+WT is `~/Work/.libration-platform-worktrees/gh-cut-c-witnesses-cure-4676`. R is `packages/spine/tests/test_governed_handoff_races.py`. Line numbers are at HEAD.
+
+## 1. Shape
+- `git -C <WT> rev-parse HEAD` printed `203309dc76658bc8eaf5243d5a261ba9ccfa4a4a`. `git log --format='%H %P %s' -2` shows its parent is `3d821f5254df2c6c38a6552b59c11e370010a165`.
+- `status --porcelain` printed nothing, both before and after my run.
+- `git diff --numstat 3d821f52 HEAD` printed exactly `15	5	packages/spine/tests/test_governed_handoff_races.py`. `--name-only` names only that file.
+- The five removed lines, verbatim from `git diff 3d821f52 HEAD`:
+  - `-        release_changed, owner_unavailable); the claimed row left for D`
+  - ``-        (`zz_eh_episode_mirrors` cancels pending rows only); after the lease,``
+  - ``-        D's lookup `not_seen` settles it `cancelled`, failures == [].``
+  - `-        First RED on B: "a claimed row exists after B" (none), revocation case.`
+  - `-                self.assertEqual(self._states(x.card), [('claimed', 1)], out)`
+- Byte identity:
+  - `git diff --quiet 3d821f52 HEAD -- packages/spine/tests/test_governed_handoff.py db/ packages/spine/triage packages/spine/worker.py packages/spine/paging.py` gave `exit=0`.
+  - The same check over the sealed set, `1_Vision.md`, `CAMPAIGN_CONTRACT.md`, `CLAUDE.md`, `packages/spine/api` and `packages/spine/store` gave `exit=0`.
+
+## 2. B1 is cured as specified
+**The first-beat assertions.**
+- R:976 is now `self.assertEqual(self._states(x.card), [('reconcile', 1)], out)`.
+- R:979 is `self.assertTrue(episode['recovery_pending'], out)`.
+- `gh.cutc_episode` is `SELECT to_jsonb(h) FROM spine.emergency_handoffs h …` (H:3104–3106, unchanged), and `recovery_pending` is a column of that row. So the key is present.
+- The post-lease `([('cancelled', 1)], [])` at R:986–987 is unchanged.
+
+**The docstring (R:936–952) now states the decided behaviour.** It names:
+- PR-117 (4);
+- contract §4's `cancelled` row, quoted: "if an earlier possible entry exists it must be reconcile instead";
+- 0127's `zz_eh_episode_mirrors` claimed arm;
+- TC U6/S4c's proof order, marked "(not asserted here)".
+
+Its "First RED on B" names the same assertion.
+
+**The new expectation matches the integrated SQL.** I checked this read-only in W2:
+- `git show c045ce8e:db/migrations/0127_governed_emergency_handoff.sql` has `ELSIF box.state='claimed' THEN UPDATE spine.emergency_handoff_outbox SET state='reconcile'` inside `spine.eh_episode_mirrors`.
+- Its guard is `NEW.phase='manual_required' AND NEW.manual_reason NOT IN ('adapter_missing','backend_unavailable')` and newly entered.
+- All four C-W16a reasons qualify: artifact_revoked (twice), release_changed and owner_unavailable.
+- `git merge-base --is-ancestor c045ce8e HEAD` in W2 (HEAD `215793c8`) gave `exit=0`.
+
+**No other assertion encodes the superseded premise.**
+- `git show HEAD:<R> | grep -n -E "left for D|cancels pending rows only|\('claimed'"` prints only lines where no manualization has happened:
+  - R:502 (C-W6);
+  - R:532 and R:536 (C-W7 ii/iii);
+  - R:582 (C-W8, before its revoke or freeze);
+  - R:1028 (C-W16b: drift, and freeze or cap is not a reason);
+  - R:1123 (C-W27: a campus freeze at C.1, which is drift).
+- It also matches R:1286, a SQL state list.
+- C-W27's later `('cancelled', 1)` (R:1132) is a pending row, which the mirror cancels in both versions.
+
+## 3. A1 adopted
+- **C-W10.** R:791 is `self.assertTrue(paused.is_set(), 'the race did not happen: the loser never paused, …')`. It sits immediately after R:790 `self.assertEqual(gh.cutc_episodes(self), 1, results)`.
+- **C-W11.** R:831 is the same assertion, immediately after R:830 `self.assertEqual(len(receipts), 1, results)`.
+- Both come after the named first assertion, so the REDs on B do not move (item 4).
+
+## 4. RED discipline, re-run with worker 4672
+**The run.** `env -C <WT> SPINE_TEST_WORKER=4672 python3 -B -m unittest -v packages.spine.tests.test_governed_handoff_races` exited 1.
+- It printed "Ran 32 tests in 110.826s" and "FAILED (failures=20)". Wall time was 112 s (epoch 1790688871 → 1790688983).
+- Counts: ok 12, `^FAIL:` 20, `^ERROR` 0, `^Traceback` 20.
+- The 12 ok are the 11 `GovernedFakeReceiptTest` tests and "C-W23(c) … GREEN on B by construction. ... ok".
+
+**Every FAIL**, with the line of its first failing assertion and the start of its message:
+- C-W6 :502 `Lists differ: [] != [('claimed', 1)]`
+- C-W7 :532 `Lists differ: [] != [('claimed', 1)]`
+- C-W8 :576 `0 != 1`
+- C-W9 :616 `0 != 1`
+- C-W14 :664 `0 != 1`
+- C-W18 :691 `0 != 1`
+- C-W10 :790 `0 != 1 : {'loser': …`
+- C-W11 :830 `0 != 1 : {'winner': …`
+- C-W17 :865 `None != 1`
+- C-W16a :976 `Lists differ: [] != [('reconcile', 1)]`
+- C-W16b :1028 `Lists differ: [] != [('claimed', 1)]`
+- C-W16c :1092 `0 != 1`
+- C-W27 :1123 `Lists differ: [] != [('claimed', 1)]`
+- C-W19 :1196 `Lists differ: [] != ['reconcile']`
+- C-W20 :1233 `None is not True`
+- C-W21a :1307 `0 != 10`
+- C-W21b :1326 `0 != 9`
+- C-W21c :1353 `0 != 9`
+- C-W23a :1493 `0 != 1`
+- C-W23b :1527 `Lists differ: [] != ['reconcile']`
+
+**Against my first review's item 4 table,** every witness fails at the same assertion.
+- The only message change is C-W16a's, which is now `('reconcile', 1)`.
+- Line numbers move by exactly the lines added above them: +0 up to C-W10, +1 for C-W11, +2 for C-W17, +9 for C-W16a, and +10 for everything after it.
+- Nothing ERRORs.
+
+## 5. The commit
+**Trailers.** `git log -1 --format=%B HEAD | git interpret-trailers --parse` printed:
+```
+Landing-Basis: founder 2026-09-29 · PR124 C-W cure under live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+**The fourth line is lawful by reading `evals/check_landing.py`.**
+- `SINGULAR_TRAILERS = frozenset({BASIS_TRAILER})` (line 190) makes only `Landing-Basis` singular.
+- `ATTRIBUTION_TRAILER = "co-authored-by"` (line 248) is checked for presence only (lines 704–705).
+- I did not run `check_landing.py`.
+
+**Manifest.** The body's `Work manifest:` line reads `15	5	packages/spine/tests/test_governed_handoff_races.py`, which equals `git show --numstat --format='' HEAD`.
+
+## 6. Closure
+- `docker ps -a --filter name=spine-intake-test-pg-4672` printed nothing (exit 0), both before and after the run.
+- `ps -axo pid,command | grep -E "cutc_child_main|gh-cut-c-witnesses-cure-4676" | grep -v grep` found no match (exit 1).
+- Volumes by id are the same six before and after, and none is mine: 7e6cf19d, 9cd26430, b68ff35d and d79c49f5 have no owner; 892c55f8 belongs to -1019 and d8b0b02e to -732.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A1. C-W16a's new expectation holds only on a tip that carries the claimed arm.**
+  - That is W2's `c045ce8e`, 4664's integration of `7c622f8c`. The cure's own base `3d821f52` does not carry it.
+  - C-P must therefore be built on a tip that has both C-W and `c045ce8e`, such as W2's line.
+  - The docstring cites 4664's branch sha `7c622f8c`. The durable integrated sha is `c045ce8e` (same subject; an ancestor of W2 HEAD `215793c8`). This is a citation nit only.
+- **A2. None of the three new assertions (R:791, R:831, R:979) executes on B,** because each follows its witness's first RED. Whether they hold, and whether the pauses fire, is unverified until the performer exists. The maker's report says the same.
+- **A3. My first review's other advisories were outside PR-124's scope and stand unchanged:** A2–A9, covering C-W10's unobserved paths, the loop exits, C-W18's timer, C-W21(c), plan v2's stale lines, C-W24's one-beat assumption, the E\* column and the runtime projection.
+
+## Could not verify
+
+- **Every σ bite, and the GREEN paths of C-W16a, C-W10 and C-W11.** All need the performer on a tip with `c045ce8e`.
+- **The fourth trailer.** Its lawfulness is by reading `check_landing.py`; I did not run it.
+- **W2's 0127.** I read one function by `git show` and ran no test on W2.
+- **Effort.** I ran at my defined xhigh effort; the founder asked for high.
+
+SAFE

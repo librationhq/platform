@@ -1,0 +1,82 @@
+{
+  "started": "2026-09-29T13:38:45.000178+00:00",
+  "base": "215793c8afb4a2aa29a0bac03a7db397440c8ab4",
+  "picked": [
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "0477629f9abdd24ab3090c2b15ea1b1ed70f6b42",
+      "integrated": "bce90337043663d090d1ebc4c0582881b87d904e",
+      "subject": "test: Cut C witnesses \u2014 discovery, fold boundary and the ladder (C-W2, C-W3, C-W4, C-W24)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "46e8c5448a8a1e3c8b568d37582e586c2e2c1539",
+      "integrated": "bf920dbd04faec94c2bbd3511ff535a875516fcf",
+      "subject": "test: Cut C witnesses \u2014 process death at every kill point (C-W6, C-W7, C-W8, C-W9, C-W14, C-W18)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "771e715f1fd6e0f79ca31f535ac76643b85504a7",
+      "integrated": "554518c0c07816616c653c36d61ea6e3c1ca3d14",
+      "subject": "test: Cut C witnesses \u2014 two workers on one campus, as spine_app (C-W10, C-W11, C-W17)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "3b5ba4a680234d57c554b55af58354f25fee18f3",
+      "integrated": "de8c4b30f29e364412909d380769e9c6e80e1487",
+      "subject": "test: Cut C witnesses \u2014 the connection, the seam and the clock the organ accepts (C-W13, C-W28, C-W30)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "090eab725d6f91760bbe33aa3d6932f15b554c5d",
+      "integrated": "a5bafee3ccf22c96df83a20f0481090b53ae66fd",
+      "subject": "test: Cut C witnesses \u2014 window-blind emergency pages and no starvation (C-W15, C-W29)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "28dc4032010b969f03c04fcd67f6614e28162fec",
+      "integrated": "e04f2ad503a0fa0b157476c667c645cf7bb97450",
+      "subject": "test: Cut C witnesses \u2014 authority moving between intent and fence (C-W16a, C-W16b, C-W16c, C-W27)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "da352f7080fad708fab1d571ddea79df49eb68b3",
+      "integrated": "a6d04a9867eafb6eb225218bd2b6f975f8f429cf",
+      "subject": "test: Cut C witnesses \u2014 the fake's store busy, missing or foreign (C-W19, C-W20)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "ee227713a47c15a35cac1eac0e9fd12ae5ec6e25",
+      "integrated": "220149318e94fc6e882013264345f1b385900bc9",
+      "subject": "test: Cut C witnesses \u2014 the start cap, its boundary and its racing workers (C-W21a, C-W21b, C-W21c, C-W22)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "7cafd31f3b0c48cc186f6f82da16bc79a9b794d7",
+      "integrated": "35cfbd28170b47b6304182b7cef5b5cfd84d3f7f",
+      "subject": "test: Cut C witnesses \u2014 the human's confirmation racing dispatch (C-W23a, C-W23b with d, C-W23c)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "3d821f5254df2c6c38a6552b59c11e370010a165",
+      "integrated": "fe25c10beeadf2412fea19e21d620140f9ba9e7c",
+      "subject": "test: name the Cut C apparatus's three ceilings (ponytail comments only)"
+    },
+    {
+      "branch": "claude/gh-cut-c-witnesses-cure-4676",
+      "source": "203309dc76658bc8eaf5243d5a261ba9ccfa4a4a",
+      "integrated": "9887e5b5f7db25fbf9efd8c1d5be397813971d72",
+      "subject": "test: C-W16a expects the claimed row to owe reconcile under an absorbing manualization (door 4672 B1); C-W10/C-W11 assert their pause fired (A1)"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "9887e5b5f7db25fbf9efd8c1d5be397813971d72",
+  "tree": "128782fa84d5954064c3c7de5c591a089ffdd29e",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T13:38:49.505575+00:00"
+}
