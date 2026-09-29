@@ -1,0 +1,23 @@
+{
+  "started": "2026-09-29T23:05:10.604181+00:00",
+  "base": "0425c9f981a8cb5e9e357b9ec8c92dd5ebb8d3a5",
+  "picked": [
+    {
+      "branch": "claude/gh-stranger-binding-root",
+      "source": "99b3b45b494cf9ff7d1b628635d987a07feb424c",
+      "integrated": "99b3b45b494cf9ff7d1b628635d987a07feb424c",
+      "fast_forward": true,
+      "subject": "tools: the named replay's source contract binds the living loop's bytes as its doors judged them (ruling 123)"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "99b3b45b494cf9ff7d1b628635d987a07feb424c",
+  "tree": "157adc1278d96c93b782cc569dc7d75d5d7f2595",
+  "upstream": "configured",
+  "completed": "2026-09-29T23:05:14.166248+00:00"
+}

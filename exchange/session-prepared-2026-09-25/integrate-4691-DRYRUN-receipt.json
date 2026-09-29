@@ -1,0 +1,40 @@
+{
+  "started": "2026-09-29T22:55:30.788885+00:00",
+  "base": "0425c9f981a8cb5e9e357b9ec8c92dd5ebb8d3a5",
+  "picked": [
+    {
+      "branch": "claude/gh-sms-distress-4691",
+      "source": "8f72e59d3e4319e01cc33c17a53c5f5ba290f3c9",
+      "integrated": "e3fbe60bc7ea524df053c49db4ef0c0e83d48abb",
+      "subject": "test: a person who texts a danger word must be seen by the human on call \u2014 red on the integrated tip; C-W3's docstring says web (PR-128; door 4687 B1)"
+    },
+    {
+      "branch": "claude/gh-sms-distress-4691",
+      "source": "be93f90d9cdf6dc25d37a8450db4ecdc56d53004",
+      "integrated": "da330c4191f4f708d5c6c048458fc317dd0b78af",
+      "subject": "feat: the emergency handoff discovers an SMS-only engaged card as a manual obligation, and the on-call human is paged (PR-126 (4))"
+    },
+    {
+      "branch": "claude/gh-sms-distress-4691",
+      "source": "7b44f85c9a4398828aab3ca9838b54731cfee634",
+      "integrated": "6079007ef746f507791280f30ae86d67b1404637",
+      "subject": "test: the overlay-release module's script entry point runs the SMS distress witnesses too"
+    },
+    {
+      "branch": "claude/gh-sms-distress-4691",
+      "source": "249bbac2e2d807935f3804fdc9c6f2b0d6dbf0ed",
+      "integrated": "92e25d4dde17a5e034801bbe091bafe95cdd5882",
+      "subject": "test: the SMS distress section's header comment says where its imports sit, truthfully"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "92e25d4dde17a5e034801bbe091bafe95cdd5882",
+  "tree": "6ec3362fa92cd71330eacb577951e566b13603e9",
+  "upstream": "fatal: HEAD does not point to a branch",
+  "completed": "2026-09-29T22:55:34.943388+00:00"
+}
