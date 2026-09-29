@@ -1,0 +1,31 @@
+{
+  "at": "2026-09-29T01:14:50.196823+00:00",
+  "observed_failure": "Root evidence-precommit non_fictional_pii assertion refused phone shape in assembled0127. This is a decimal numeric maximum in code, not observed person-data. No official suite was run. Root read incumbent PHONE and source scanner: ordinary scan also reaches this shape.",
+  "action": "Original frozen artifacts unchanged; exact bound named and explicitly redacted in evidence copies only. Same-value source expression is owed in later product cure; no scanner/exemption change.",
+  "rows": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-4650-r3/0127_governed_emergency_handoff.sql",
+      "raw_source_sha256": "bbd5e1a39f760a6eef81221b11b57fc63eea3e777a2eb1a4930de91f5eace68e",
+      "count": 1,
+      "replacement": "[INT32_MAX decimal code constant redacted by shape guard]"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-4650-r3/02-authority.sql",
+      "raw_source_sha256": "8f1e8d055aa3c3329d308f9141da73b801b9c493d19ed3c7eb8effc93ae2df1e",
+      "count": 1,
+      "replacement": "[INT32_MAX decimal code constant redacted by shape guard]"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-4650-r3/migration.patch",
+      "raw_source_sha256": "79b5115f60e36cd2bc97c10b0bbc347c615a54138d2e6da8530335df7fe2bba8",
+      "count": 1,
+      "replacement": "[INT32_MAX decimal code constant redacted by shape guard]"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-4650-r3/product.patch",
+      "raw_source_sha256": "53a1a296ed1a6977a08bfaae028a37ef7441c5993a36519e3688f39a9bbe6bb7",
+      "count": 1,
+      "replacement": "[INT32_MAX decimal code constant redacted by shape guard]"
+    }
+  ]
+}

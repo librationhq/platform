@@ -1,0 +1,203 @@
+*Landed copy: 39 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+  "scope": "scratch source drafts; no execution",
+  "files": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/01-foundation.sql",
+      "bytes": 13551,
+      "sha256": "08922e212397aecb804748c3a18bac7a19845c2de111ff3174ec179ba1894bdc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/0127_governed_emergency_handoff.sql",
+      "bytes": 139993,
+      "sha256": "bbd5e1a39f760a6eef81221b11b57fc63eea3e777a2eb1a4930de91f5eace68e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/02-authority.sql",
+      "bytes": 11824,
+      "sha256": "8f1e8d055aa3c3329d308f9141da73b801b9c493d19ed3c7eb8effc93ae2df1e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/03-artifacts.sql",
+      "bytes": 14563,
+      "sha256": "ff45036cd5d627d9e3b4f32a0661fe8951a7cf3e4e99c9bb1d664900385cdf55"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/04-proof-capture.scanner-refused.sql.txt",
+      "bytes": 5034,
+      "sha256": "de76d2a4d9a57ccabf626327d35f0a672a17c8de07e7b7932a7f5b63d26e34b5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/04-proof-capture.sql",
+      "bytes": 5111,
+      "sha256": "2c79edde195a73ac4bb338584e324227f6553d9a383c9e188e41646fd5fa77ea"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/05-episodes.sql",
+      "bytes": 18396,
+      "sha256": "034d5e5722b8329e749cd2958745476c533328be20a84315f83c3e85d3f02213"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/06-attempts.sql",
+      "bytes": 15753,
+      "sha256": "61868e940747d80c0f5230ce337a8076891ec1cf3ce1debec89a84644b1fb938"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/07-outbox-permits.sql",
+      "bytes": 14384,
+      "sha256": "11bc0bea57a5fcac1c65fe9f3dc5fb19d89a1613a58b945104e9790edd9eb218"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/08-mirrors.sql",
+      "bytes": 9017,
+      "sha256": "7853cf928f9cb52fc7b6a4e010478b1dd1c695ce680c4754e037ec0e4b6958a1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/09-proof-guards.sql",
+      "bytes": 21398,
+      "sha256": "974bbb028724bfa8af9f0de48905dbdcf0aa0e69bbee21ac03a8739e99c867c6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/10-registration.sql",
+      "bytes": 11078,
+      "sha256": "d96a8dbeb069fd3cf67602c028227084961c265e90b62eb9f33d22e9e61add7d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/11-existing-source-checks.sql",
+      "bytes": 4908,
+      "sha256": "284fa0fa405eca0565dfd736425dcab479aa543ece36923f26de9361ee789380"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/COMMITTED-SELECTORS.json",
+      "bytes": 5901,
+      "sha256": "cf0d5554d96111ad857a18c8955818e1a18ffa72536cb2a15de71df6f80fe722"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/EXPORT_FORMAT.candidate.md",
+      "bytes": 34446,
+      "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/HANDOFF.md",
+      "bytes": 7903,
+      "sha256": "dcd9a929d7210be73c30b890efcc1b1f7ec960e9062e37cb2e1b6c71807533b7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS-FINAL.json",
+      "bytes": 44558,
+      "sha256": "0e4f678ed4a333ae4659296df3f8496dce46ba3c2de71726d421e75d0aaf7684"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INPUTS.json",
+      "bytes": 4771,
+      "sha256": "a7619c701a124be3cb60de8459da0b9776b7171bd6dc0dfa253148874ca1738f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/INVARIANTS-AND-REMAINING.md",
+      "bytes": 9004,
+      "sha256": "61f7fb6f0b870a3ede4d5097f57ed378be564adcee725ac6eb0ac02ceff75d4c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-ATTEMPTS.md",
+      "bytes": 2484,
+      "sha256": "a9a0bf99603fe612f519cf8405dff26d3f07c7590a2bd2854de9df207af11b80"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-CENSUS.json",
+      "bytes": 2772,
+      "sha256": "a53a6d88a8364eef07d3c344784213ca44f05a0d255d14deec1c0b336f52f36f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/STATIC-CHECKS.json",
+      "bytes": 1947,
+      "sha256": "0460b152b9d419d3d6ff77689f3391fedc1b48d2c757e8a49138161ab081ff19"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/WORK-STATUS.md",
+      "bytes": 272,
+      "sha256": "40765cdfcd490f79aeb07bbfa251811172bbbd7f9e1a3cf3c1b45c9bbb1452c2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.patch",
+      "bytes": 6751,
+      "sha256": "179f82a94d20c477e3f12cd750b0dd9b3687489966a6b8e17af3a72f4423499a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/additional-witnesses.PROPOSED.py.txt",
+      "bytes": 6353,
+      "sha256": "648e409bc845fd29d3080485d2857359749f851869004ddcceae8a985cbac215"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.additions.txt",
+      "bytes": 5447,
+      "sha256": "794786521900dd861dcb1ab23ac97e356ba38cf3270f067445bd7d7a4c6fad31"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.candidate.py.txt",
+      "bytes": 196932,
+      "sha256": "86feb140915938baacd8196088c17cee4c197d540e54df76dd4a20108c160cd3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/console_api.patch",
+      "bytes": 5866,
+      "sha256": "8446c97d51402a2b5e6409bf0dfb32d67d1e3a415af16d50a3c90ee582df2da4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/export.patch",
+      "bytes": 1467,
+      "sha256": "366502def8afe94e07279a4bfbd2a54ad5cc35bf45fc97d6ed786163c250ecaa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/finalize_static.py",
+      "bytes": 9440,
+      "sha256": "f462690b2091cc81a74261ca8c1d3f90c24bbd7baffd6e9869be3d3d1d34a9cd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.candidate.py.txt",
+      "bytes": 32052,
+      "sha256": "3985c1f1ffc0c2d010e33e5cc1695832792f9fceb3685e985c251ceb3978d3f0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/fold.patch",
+      "bytes": 632,
+      "sha256": "42ba2d3e44d76c7cda3fb77ba1d164b7f91a5042eed96a3f061662a3f6dfe524"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.patch",
+      "bytes": 38782,
+      "sha256": "af5452278eef13b3525d39d4f03388482df60209456ba67ad841efc8d36a9789"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/handoff.py",
+      "bytes": 37977,
+      "sha256": "5b89c2c4018b597fbcfd408be6f0c9fcd21224b3d3be4565a48af5bb057ffb72"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/migration.patch",
+      "bytes": 141948,
+      "sha256": "79b5115f60e36cd2bc97c10b0bbc347c615a54138d2e6da8530335df7fe2bba8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/product.patch",
+      "bytes": 189314,
+      "sha256": "53a1a296ed1a6977a08bfaae028a37ef7441c5993a36519e3688f39a9bbe6bb7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/scanner-correction.patch",
+      "bytes": 1217,
+      "sha256": "abb43b82fb950f0b8da913aeceb1c60e3298460f1356804bb0f377cd7e5e3960"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec-model.candidate.py.txt",
+      "bytes": 45673,
+      "sha256": "6ec03578e9dd84d98c3bafccbd5ee74e9e26a3ac2ac6c0620eabdbb3fed34815"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r3/statespec.patch",
+      "bytes": 619,
+      "sha256": "5ecd5c7c551552e7ecab1480680597db4d4854a5e5a2def0e2e4b074ac50567c"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+--- 04-proof-capture.scanner-refused.sql.txt
++++ 04-proof-capture.sql
+@@ -42,14 +42,15 @@
+    AND snap->'episode_before'->>'revision'=prior_revision::text)
+ $$;
+ CREATE FUNCTION spine.eh_stage_capture() RETURNS trigger LANGUAGE plpgsql AS $$
+-DECLARE capture jsonb; proof jsonb; projection jsonb;
++DECLARE capture jsonb; proof jsonb; projection jsonb; captured_proofs jsonb[];
+ BEGIN
+  IF TG_TABLE_NAME NOT IN ('emergency_handoffs','emergency_handoff_attempts','emergency_handoff_outbox','emergency_handoff_permits') THEN
+   PERFORM spine.eh_refuse('eh_progress_binding'); END IF;
+  capture:=NEW.transition_snapshot;
+  IF capture IS NULL OR (TG_OP='UPDATE' AND capture IS NOT DISTINCT FROM OLD.transition_snapshot) THEN RETURN NEW; END IF;
+  projection:=capture->'episode_after';
+- FOR proof IN SELECT value FROM jsonb_array_elements(capture->'proofs') LOOP
++ captured_proofs:=ARRAY(SELECT value FROM jsonb_array_elements(capture->'proofs'));
++ FOREACH proof IN ARRAY captured_proofs LOOP
+   INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload)
+    VALUES(NEW.tenant_id,(SELECT card_id FROM spine.emergency_handoffs
+      WHERE tenant_id=NEW.tenant_id AND episode_id=(projection->>'episode_id')::uuid),

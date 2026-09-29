@@ -1,0 +1,113 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/api/console_api.py",
+    "bytes": 191483,
+    "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/statespec/model.py",
+    "bytes": 45503,
+    "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/store/fold.py",
+    "bytes": 31887,
+    "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "verifier/EXPORT_FORMAT.md",
+    "bytes": 33223,
+    "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/worker.py",
+    "bytes": 137443,
+    "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/triage/release.py",
+    "bytes": 4585,
+    "sha256": "56bc74e3fd2b54e75371155ee5a4334a4290e15b867b49bcb3fcceaab1f6ddd3",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/paging.py",
+    "bytes": 16774,
+    "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/triage/handoff_fake.py",
+    "bytes": 16525,
+    "sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/tests/test_governed_handoff.py",
+    "bytes": 112128,
+    "sha256": "def49e00990703b9e3ddee2f21b9409140243aa2e5055eab530de3c2eb294d7d",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/tests/test_governed_handoff_races.py",
+    "bytes": 12954,
+    "sha256": "e0402aa41a6a6a35d458351bb0185e6415d2281c8fbc9235f3f9fba534e3c53d",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "db/apply_harness.py",
+    "bytes": 165603,
+    "sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "git": "7568bc4f9d3380fd916adac6c18bdc92ff5892c3",
+    "path": "packages/spine/tests/test_migrations.py",
+    "bytes": 118986,
+    "sha256": "bd0bb6f7b25889ccd1ba4c6437e62499d2b768a6993fbe31ee16cdd32e7eb85a",
+    "read_scope": "identity; substantive reads recorded separately"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-cut-b-corrected-source-4650.md",
+    "bytes": 4060,
+    "sha256": "6a3740716e2dfa1ef4760a04693a128c51469043d81f8527ee7a1935c8a8a6df"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/SOURCE-INTERFACES.md",
+    "bytes": 13870,
+    "sha256": "6da52fda5fefe6eee3dcaa39d0962c947674df9bf5feb48aa8cdf6c39b077486"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md",
+    "bytes": 28429,
+    "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+    "bytes": 42713,
+    "sha256": "2fdab1e0f5820dffd12890ca4804393ff91d0d30d24db33051577164afadfc6f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-later-witness-ORDINARY-4651.md",
+    "bytes": 11545,
+    "sha256": "54ea040dfb1391d605112e3e49819b40e81e978e2878c3d49646f3df389e6cc5"
+  }
+]

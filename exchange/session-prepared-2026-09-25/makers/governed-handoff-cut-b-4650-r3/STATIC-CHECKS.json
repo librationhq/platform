@@ -1,0 +1,58 @@
+{
+  "base": "14b3fe70a8834d972f98f9b32bd65a2f547e73bd",
+  "checks": [
+    {
+      "candidate": "handoff.py",
+      "ast_and_compile_only": "PASS",
+      "old_top_level_functions_classes_unchanged": false
+    },
+    {
+      "candidate": "console_api.candidate.py.txt",
+      "ast_and_compile_only": "PASS",
+      "old_top_level_functions_classes_unchanged": true
+    },
+    {
+      "candidate": "statespec-model.candidate.py.txt",
+      "ast_and_compile_only": "PASS",
+      "old_top_level_functions_classes_unchanged": true
+    },
+    {
+      "candidate": "fold.candidate.py.txt",
+      "ast_and_compile_only": "PASS",
+      "old_top_level_functions_classes_unchanged": true
+    },
+    {
+      "candidate": "additional-witnesses.PROPOSED.py.txt",
+      "ast_and_compile_only": "PASS",
+      "base_test_methods": 58,
+      "proposed_methods": [
+        "GovernedHandoffCutBAcceptResultEdges.test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop",
+        "GovernedHandoffCutBAcceptResultEdges.test_unconfigured_page_projection_requires_actual_absent_contact"
+      ],
+      "base_prefix_exact": true
+    }
+  ],
+  "old_migrations_unchanged": 126,
+  "product_patch_targets": [
+    "db/migrations/0127_governed_emergency_handoff.sql",
+    "packages/spine/triage/handoff.py",
+    "packages/spine/api/console_api.py",
+    "packages/spine/statespec/model.py",
+    "packages/spine/store/fold.py",
+    "verifier/EXPORT_FORMAT.md"
+  ],
+  "protected_paths": [
+    "packages/spine/worker.py",
+    "packages/spine/triage/release.py",
+    "packages/spine/paging.py",
+    "packages/spine/triage/handoff_fake.py",
+    "packages/spine/tests/test_governed_handoff_races.py",
+    "db/apply_harness.py",
+    "packages/spine/tests/test_migrations.py",
+    "packages/spine/tests/test_tenant_coherence.py",
+    "packages/spine/tests/sqltext.py",
+    "packages/spine/tests/db_util.py"
+  ],
+  "no_project_execution": true,
+  "sql_parser_or_runtime": "NOT RUN"
+}

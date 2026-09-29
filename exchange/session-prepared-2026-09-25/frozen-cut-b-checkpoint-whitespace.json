@@ -1,0 +1,6 @@
+{
+  "at": "2026-09-29T01:16:09.792281+00:00",
+  "exact_stdout": "exchange/session-prepared-2026-09-25/makers/governed-handoff-cut-b-4650-r3/03-artifacts.sql:216: new blank line at EOF.\n",
+  "exit": 2,
+  "retained": "One original final empty SQL-fragment line, exact frozen artifact bytes. Prior finish script assumed pairs of trailing-whitespace output lines and stopped; no commit occurred there. No checker changed."
+}

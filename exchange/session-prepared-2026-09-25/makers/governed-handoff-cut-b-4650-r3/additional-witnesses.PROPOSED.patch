@@ -1,0 +1,98 @@
+--- a/packages/spine/tests/test_governed_handoff.py
++++ b/packages/spine/tests/test_governed_handoff.py
+@@ -1933,3 +1933,95 @@
+             self.conn.execute('SET LOCAL ROLE spine_app')
+             self._known(attempt, receipt)
+         self.assertEqual(self._source_state(episode, card, attempt), after)
++
++
++class GovernedHandoffCutBAcceptResultEdges(unittest.TestCase):
++    """Proposed source-model witnesses, before product integration; never run.
++
++    actual_result_kind is a finite declared accept result on the attempt row.
++    No SQLite operation, callback or authenticated external observation occurs.
++    Each method uses its own tenant and this class directly owns its database.
++    """
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        cls.api = importlib.import_module('packages.spine.api.app')
++
++    def setUp(self):
++        handoff_isolated_store_fixture(self)
++
++    _row = GovernedHandoffCutBStore._row
++    _facts = GovernedHandoffCutBStore._facts
++    _new_episode = GovernedHandoffCutBStore._new_episode
++    _prepare = GovernedHandoffCutBStore._prepare
++    _claim = GovernedHandoffCutBStore._claim
++    _permit = GovernedHandoffCutBStore._permit
++    _prepared_claim = GovernedHandoffCutBStore._prepared_claim
++    _source_state = GovernedHandoffCutBSourceEdges._source_state
++
++    def test_declared_accept_unknown_is_not_a_lookup_and_repeat_is_noop(self):
++        for kind, reason in [('unavailable', 'backend_unavailable'), ('conflict', 'outcome_unknown')]:
++            with self.subTest(kind=kind):
++                episode, card, attempt, claim, permit = self._prepared_claim()
++                before = self._source_state(episode, card, attempt)
++                with self.conn.transaction():
++                    self.conn.execute('SET LOCAL ROLE spine_app')
++                    self.conn.execute('UPDATE spine.emergency_handoff_attempts '
++                        "SET actual_result_kind=%s,result_provenance='accept_result' "
++                        'WHERE tenant_id=%s AND attempt_id=%s', (kind, db_util.TENANT, attempt))
++                after = self._source_state(episode, card, attempt)
++                self.assertEqual(after['attempt']['lookup_observations'], [])
++                self.assertIsNone(after['attempt']['receipt_snapshot'])
++                self.assertEqual(after['attempt']['actual_result_kind'], kind)
++                self.assertEqual(after['outbox']['state'], 'reconcile')
++                self.assertEqual((after['episode']['phase'], after['episode']['manual_reason'],
++                                  after['episode']['recovery_pending']), ('manual_required', reason, True))
++                new_facts = [row[1] for row in after['progress'][len(before['progress']):]]
++                self.assertEqual([f['operation'] for f in new_facts], ['outcome_observed', 'manual_required'])
++                self.assertEqual(new_facts[0]['data'], {'outcome': 'unknown', 'receipt_sha256': None,
++                    'provenance': 'accept_result', 'result_kind': kind})
++                self.assertEqual(after['contacts'], before['contacts'])
++                self.assertEqual(after['permits'], before['permits'])
++                with self.conn.transaction():
++                    self.conn.execute('SET LOCAL ROLE spine_app')
++                    self.conn.execute('UPDATE spine.emergency_handoff_attempts '
++                        "SET actual_result_kind=%s,result_provenance='accept_result' "
++                        'WHERE tenant_id=%s AND attempt_id=%s', (kind, db_util.TENANT, attempt))
++                self.assertEqual(self._source_state(episode, card, attempt), after)
++                for value, provenance in [(None, 'accept_result'), ('not_seen', 'accept_result'),
++                                          ('unknown', 'accept_result'), (kind, None), (kind, 'lookup_result')]:
++                    with self.subTest(value=value, provenance=provenance), self.conn.transaction():
++                        self.conn.execute('SET LOCAL ROLE spine_app')
++                        with handoff_named(self, 'eh_observation_binding'):
++                            self.conn.execute('UPDATE spine.emergency_handoff_attempts '
++                                'SET actual_result_kind=%s,result_provenance=%s WHERE tenant_id=%s AND attempt_id=%s',
++                                (value, provenance, db_util.TENANT, attempt))
++                    self.assertEqual(self._source_state(episode, card, attempt), after)
++
++    def test_unconfigured_page_projection_requires_actual_absent_contact(self):
++        episode, card, report, artifact = self._new_episode()
++        self.assertIsNone(self.conn.execute('SELECT contact_ref FROM spine.oncall_contacts WHERE tenant_id=%s',
++            (db_util.TENANT,)).fetchone())
++        with self.conn.transaction():
++            self.conn.execute('SET LOCAL ROLE spine_app')
++            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='adapter_missing' "
++                'WHERE tenant_id=%s AND episode_id=%s', (db_util.TENANT, episode))
++            self.conn.execute("UPDATE spine.emergency_handoffs SET page_status='unconfigured_contact' "
++                'WHERE tenant_id=%s AND episode_id=%s', (db_util.TENANT, episode))
++        self.assertEqual(self._row('emergency_handoffs', 'episode_id', episode)['page_status'], 'unconfigured_contact')
++        self.assertIsNone(self._row('emergency_handoffs', 'episode_id', episode)['page_id'])
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s "
++            "AND card_id=%s AND literal LIKE 'page.%%'", (db_util.TENANT, card)).fetchone()[0], 0)
++        # Separate episode, actual configured contact; no artificial time reset.
++        other, other_card, report, artifact = self._new_episode()
++        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
++            (db_util.TENANT, 'fictional-handoff-oncall'))
++        with self.conn.transaction():
++            self.conn.execute('SET LOCAL ROLE spine_app')
++            self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='adapter_missing' "
++                'WHERE tenant_id=%s AND episode_id=%s', (db_util.TENANT, other))
++            with handoff_named(self, 'eh_page_binding'):
++                self.conn.execute("UPDATE spine.emergency_handoffs SET page_status='unconfigured_contact' "
++                    'WHERE tenant_id=%s AND episode_id=%s', (db_util.TENANT, other))
++        self.assertEqual(self._row('emergency_handoffs', 'episode_id', other)['page_status'], 'not_due')
