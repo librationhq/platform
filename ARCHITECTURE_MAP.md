@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**96 modules · 455 public symbols**
+**97 modules · 474 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -88,6 +88,7 @@ The operator console's OWN read edge.
 - `def console_attest_verification` — **A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
 - `def console_authorize_confession` — **THE APOLOGY IS AUTHORIZED — C1a·C1b·C1c through one door.**
 - `def console_card_export` — The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
+- `def console_card_handoff` — —
 - `def console_card_holds` — **WHY THIS CARD WILL NOT CLOSE** — the four clauses of
 - `def console_card_ledger` — One card's sealed entries, and the condition of the chain beneath them
 - `def console_card_ledger_as_recorded` — Sealed entries whose stored timestamp is at or before the cutoff.
@@ -97,7 +98,12 @@ The operator console's OWN read edge.
 - `def console_dispatch` — THE DISPATCHER LANE'S READ — the unanswered pages and the
 - `def console_dispose_not_campus` — **THE HONEST SECOND EXIT** — "this is not ours", said by a name,
 - `def console_escalations` — THE LAST INCH — the OPEN restore-reach tasks a named human must work,
+- `def console_handoff_artifact` — —
+- `async def console_handoff_claim` — —
 - `def console_handoff_confirmed` — **THE HOLD RELEASES — ruling ④'s human half (M5a).** No emergency
+- `def console_handoff_list` — —
+- `async def console_handoff_ratify` — —
+- `async def console_handoff_revoke` — —
 - `def console_health` — THE HONEST PICTURE, OPERATOR-GATED — the founder's ruling
 - `def console_issue_correction` — **A NAMED HUMAN SAYS OUR GUIDANCE HARMED THESE PEOPLE.**
 - `def console_late_disposition` — Gated historical facts only; no preparation or terminal authorization.
@@ -720,6 +726,24 @@ One guard for the silent-zero a forgotten tenant context produces.
 
 —
 
+### `packages/spine/triage/handoff.py`
+
+PR89 corrected Cut B: fictional standing authority, without a handoff performer.
+
+- `class HandoffAuthority` — —
+- `class HandoffRefused` — —
+- `def artifact_body` — —
+- `def canonical` — —
+- `def claim_handoff` — —
+- `def load_authority` — Refinement only; current wire permission is deliberately NOT issued here.
+- `def parse_body` — —
+- `def ratify_artifact` — Return (HTTP status, committed result); no worker/fake is called.
+- `def read_artifact` — —
+- `def read_card_handoff` — —
+- `def read_handoffs` — —
+- `def reason_body` — —
+- `def revoke_artifact` — —
+
 ### `packages/spine/triage/handoff_fake.py`
 
 A fixture-owned, independently durable fictional handoff receipt store.
@@ -1105,7 +1129,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**126 migrations**
+**127 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1235,7 +1259,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |
 | `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
-| **Total** | **57** | **60** | **189** | **56** | **52** |
+| `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
+| **Total** | **64** | **90** | **226** | **63** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1252,7 +1277,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `Protect`: `none` · `impact_assessing` · `impact_estimated` · `guiding` · `protect_complete`
 - `Resolve`: `none` · `owner_assigned` · `acknowledged` · `in_progress` · `work_done` · `verified_resolved` · `closed_unverified`
 
-### The closed literals — 89
+### The closed literals — 92
 
 - `access.` `audience_viewed` · `door_answered` · `export_generated` · `export_superseded` · `holder_registered` · `member_view`
 - `anchor.` `superseded`
@@ -1263,12 +1288,13 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `correction.` `issued` · `reach_expired`
 - `degrade.` `entered` · `exited`
 - `delivery.` `endpoint_suppressed` · `page_fetched` · `post_gap_attested` · `reconciled_send` · `release_refused` · `resent_on_ambiguity` · `state_changed` · `suppressed_shadow`
+- `emergency_handoff.` `artifact_ratified` · `artifact_revoked`
 - `impact.` `assessed` · `danger_flagged` · `expanded` · `reassessed`
 - `notice.` `addition_dispatched` · `approved` · `clarify_sent` · `corrected` · `dispatched` · `drafted` · `expired` · `rejected` · `resolved` · `stale_escalated` · `updated` · `withdrawn`
 - `page.` `acknowledged` · `sent` · `stale_escalated`
 - `protect.` `obligation_discharged`
 - `quarantine.` `readmitted`
-- `redirect.` `contact_attempted` · `deflection_sealed` · `handoff_confirmed`
+- `redirect.` `contact_attempted` · `deflection_sealed` · `handoff_confirmed` · `handoff_progress`
 - `report.` `dispositioned` · `media_stored` · `received` · `stale_escalated`
 - `restore.` `performed`
 - `restore_reach.` `opened` · `resolved`
@@ -1284,7 +1310,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**55 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 37 · `api/session.py::router` 5
+**61 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 43 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1296,6 +1322,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/cards/{card_id}/audiences/{audience_idx}/discharge` | `api/console_api.py::router` | `console_discharge_audience` |
 | POST | `/api/console/cards/{card_id}/confessions` | `api/console_api.py::router` | `console_authorize_confession` |
 | POST | `/api/console/cards/{card_id}/corrections` | `api/console_api.py::router` | `console_issue_correction` |
+| GET | `/api/console/cards/{card_id}/emergency-handoff` | `api/console_api.py::router` | `console_card_handoff` |
 | GET | `/api/console/cards/{card_id}/evidence` | `api/app.py::app` | `console_card_evidence` |
 | GET | `/api/console/cards/{card_id}/export` | `api/console_api.py::router` | `console_card_export` |
 | POST | `/api/console/cards/{card_id}/handoff-confirmed` | `api/console_api.py::router` | `console_handoff_confirmed` |
@@ -1309,6 +1336,11 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/cards/{card_id}/reopen` | `api/console_api.py::router` | `console_reopen_for_correction` |
 | POST | `/api/console/cards/{card_id}/route` | `api/console_api.py::router` | `console_route_card_manually` |
 | GET | `/api/console/dispatch` | `api/console_api.py::router` | `console_dispatch` |
+| POST | `/api/console/emergency-handoff/artifacts` | `api/console_api.py::router` | `console_handoff_ratify` |
+| GET | `/api/console/emergency-handoff/artifacts/{artifact_id}` | `api/console_api.py::router` | `console_handoff_artifact` |
+| POST | `/api/console/emergency-handoff/artifacts/{artifact_id}/revoke` | `api/console_api.py::router` | `console_handoff_revoke` |
+| GET | `/api/console/emergency-handoffs` | `api/console_api.py::router` | `console_handoff_list` |
+| POST | `/api/console/emergency-handoffs/{episode_id}/claim` | `api/console_api.py::router` | `console_handoff_claim` |
 | GET | `/api/console/escalations` | `api/console_api.py::router` | `console_escalations` |
 | POST | `/api/console/escalations/{task_id}/resolve` | `api/console_api.py::router` | `console_resolve_escalation` |
 | GET | `/api/console/health` | `api/console_api.py::router` | `console_health` |
