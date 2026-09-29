@@ -2281,6 +2281,12 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         second beat on the same connection.
         Surface: the handoff logger; what left the beat; the connection; the
         attempt; the organ's `failures`; the fake's instance calls and store.
+        Its state — COMMIT read, then an error with no sqlstate on a
+        connection that is open and IDLE — is the ruled case (PR-119 A5)
+        built by the apparatus; a real lost acknowledgment reaches the client
+        as a closed connection (door 4690 A5, by its reading of psycopg
+        3.3.4), which is C-W9's case (`CutCWatch`'s 'lose_ack' closes the
+        socket) and the world path's.
         σ: the probe's test `!= "eh_attempt_immutable"` → `==` (the proof of
         commit re-raised as an error) → RED at the log assertion (no WARNING).
         σ′ (R6's hunk over-reaching): `_unless_idle` closes any open
