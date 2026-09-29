@@ -1,0 +1,12 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+{
+  "source": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+  "worktree": "~/Work/.libration-platform-worktrees/acceptance-276fde73",
+  "worker": 87,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCCap.acceptance_C_W22_the_seventy_second_horizon_retains_a_cap_missed_deadline"
+  ],
+  "timeout_seconds": 600,
+  "scope": "Plan v2 §8 / PR-117: C-W22, the seventy-second reservation horizon retains a cap-missed deadline (projected ~72 s of real wait), outside default discovery; no clock override. Detached read-only worktree at the integrated C-P tip; one root-owned container spine-intake-test-pg-87 on port 5588."
+}

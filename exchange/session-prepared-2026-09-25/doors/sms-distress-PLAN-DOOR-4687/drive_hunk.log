@@ -1,0 +1,31 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_W1 (__main__.Drive.test_W1) ... ERROR
+test_W2 (__main__.Drive.test_W2) ... ok
+test_W3 (__main__.Drive.test_W3) ... ok
+
+======================================================================
+ERROR: test_W1 (__main__.Drive.test_W1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4687/drive_w.py", line 121, in test_W1
+    self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.deliveries WHERE tenant_id=%s', (seed,)).fetchone()[0], 0)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: relation "spine.deliveries" does not exist
+LINE 1: SELECT count(*) FROM spine.deliveries WHERE tenant_id=$1
+                             ^
+
+----------------------------------------------------------------------
+Ran 3 tests in 17.750s
+
+FAILED (errors=1)
+W1 BEAT1 organ: {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 1, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}
+W1 page row keys: ['ack_deadline', 'acked_at', 'acked_by', 'card_id', 'channel', 'contact_ref', 'page_id', 'sent_at', 'stale_sealed_at', 'subject_id', 'subject_kind', 'tenant_id'] page.sent payload: {"_actor": {"ref": "paging.sweep", "type": "system_job"}, "ack_deadline": "2026-09-29T20:15:14.832899+00:00", "channel": "seam", "contact": "fictional-handoff-oncall", "page_id": "0c812605-5bf6-457f-b435-fa2ed836c604", "subject_id": "0b932a01-91ca-4ce6-a276-a7da89bd9693", "subject_kind": "emergency_handoff"}
+W1 confirm: 409 {"detail":"the overlay is 'engaged', not 'contact_attempted' — a handoff can be confirmed only after the deflection was actually rendered to the person (§5.8's order: engaged → contact_attempted → handoff_confirmed)"}
+W1 time: 2026-09-29T19:45:14.747174+00:00 2026-09-29T19:45:14.815730+00:00 2026-09-29T19:45:14.832899+00:00
+W2 taken: ['a_sms'] organ: {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 1}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}
+W3 after beat1: 20 after beat2: 21 discovered per card set: [1] organ1 discovered: 20 organ2 discovered: 1

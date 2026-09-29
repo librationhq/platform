@@ -1,0 +1,65 @@
+{
+  "started": "2026-09-29T20:08:25.576746+00:00",
+  "base": "9887e5b5f7db25fbf9efd8c1d5be397813971d72",
+  "picked": [
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "56e24dfe8e31055d2ecb40d8155c70f786e6a29c",
+      "integrated": "56e24dfe8e31055d2ecb40d8155c70f786e6a29c",
+      "fast_forward": true,
+      "subject": "feat: the governed handoff performer \u2014 discovery, the non-dispatch transitions, intent, the fence and recovery (A, A\u2032, B, C, D)"
+    },
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "95cbe78f34bbe83b1fbea9672a0c338da0916dc1",
+      "integrated": "95cbe78f34bbe83b1fbea9672a0c338da0916dc1",
+      "fast_forward": true,
+      "subject": "feat: the governed handoff performer \u2014 the worker organ, first and ungated, and \u00a711-A35's bucket that it moves"
+    },
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "56bd148474e06a81f0c63f0cca381224a2a0bbef",
+      "integrated": "56bd148474e06a81f0c63f0cca381224a2a0bbef",
+      "fast_forward": true,
+      "subject": "chore: ARCHITECTURE_MAP.md regenerated for the emergency_handoff organ"
+    },
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "419912b4d656bd05387c81cd1ee55fede789f59e",
+      "integrated": "419912b4d656bd05387c81cd1ee55fede789f59e",
+      "fast_forward": true,
+      "subject": "test: the living loop's stopped-before list names the emergency_handoff organ (E-1; PR-115's conditions: register entry, ordinary door, bypass door, revert, digest)"
+    },
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "d683da3f90b9c0016c2f188e520e2b0fb2e8481f",
+      "integrated": "d683da3f90b9c0016c2f188e520e2b0fb2e8481f",
+      "fast_forward": true,
+      "subject": "test: the performer's enclosure, isolation, report and restoration witnesses \u2014 red on the performer's tip (doors 4679 B1/A4/A5, 4678 B1/A3)"
+    },
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "2360c01182caf70b08b7f98855fc0b6a2a4f0f72",
+      "integrated": "2360c01182caf70b08b7f98855fc0b6a2a4f0f72",
+      "fast_forward": true,
+      "subject": "fix: the performer's pass 5 inside the fictional enclosure, isolated per row under the contract's timeouts; the organ keeps its report beside its error; S2 restores only the current attempt; nothing is opened on a connection that is not IDLE; every count defined"
+    },
+    {
+      "branch": "claude/gh-cut-c-performer-cure-4680",
+      "source": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+      "integrated": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+      "fast_forward": true,
+      "subject": "chore: ARCHITECTURE_MAP.md regenerated for the cured emergency_handoff organ"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+  "tree": "dd4372a7ce6a727b1219271ec1a81d9fd0cf5a29",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T20:08:29.288678+00:00"
+}

@@ -1,0 +1,26 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_W1 (__main__.Drive.test_W1) ... ok
+test_W2 (__main__.Drive.test_W2) ... ok
+test_W3 (__main__.Drive.test_W3) ... ok
+test_W4_burst (__main__.Drive.test_W4_burst) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 18.170s
+
+OK
+W1 BEAT1 organ: {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 1, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}
+W1 page row keys: ['ack_deadline', 'acked_at', 'acked_by', 'card_id', 'channel', 'contact_ref', 'page_id', 'sent_at', 'stale_sealed_at', 'subject_id', 'subject_kind', 'tenant_id'] page.sent payload: {"_actor": {"ref": "paging.sweep", "type": "system_job"}, "ack_deadline": "2026-09-29T20:19:20.995537+00:00", "channel": "seam", "contact": "fictional-handoff-oncall", "page_id": "a3e87070-7f1b-4957-bac9-c89f4f7f4420", "subject_id": "722f86ef-ac94-4c95-b572-f916ec9ec647", "subject_kind": "emergency_handoff"}
+W1 confirm: 409 {"detail":"the overlay is 'engaged', not 'contact_attempted' — a handoff can be confirmed only after the deflection was actually rendered to the person (§5.8's order: engaged → contact_attempted → handoff_confirmed)"}
+W1 time: 2026-09-29T19:49:20.912720+00:00 2026-09-29T19:49:20.978874+00:00 2026-09-29T19:49:20.995537+00:00
+W1 second-campus organ: {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 1}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}
+W1 BEAT2 organ: {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 0, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 0}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}
+VERIFIER exit=0 stdout='GREEN: 2 anchored card(s); all 6 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card 306a264c-07aa-4d23-9e66-591b34d6e05c at 2026-09-29T19:49:21Z (checkpoint 971c24ba-edf3-4043-9f83-77b4c7b41a8a)\nanchored: card a1eb28ad-6b1a-486a-abf2-852c059ad0bf at 2026-09-29T19:49:21Z (checkpoint 8ad79347-8ee8-44f4-946d-8cef4076e809)\n'
+W1 chain on the SMS card: [["report.received", null, "human", "+15550147"], ["redirect.handoff_progress", "discovered", "system_job", "emergency_handoff_worker"], ["page.sent", null, "system_job", "paging.sweep"], ["page.acknowledged", null, "human", "dean-rivera"], ["redirect.handoff_progress", "owner_claimed", "human", "dean-rivera"]]
+W1 quarantined rows on seed: 0 unfolded SMS-card staging rows: 0
+W1 wall seconds: 0.96
+W2 taken: ['a_sms'] organ: {"accepted": 0, "advanced": 0, "bound": 0, "claimed": 0, "contention": 0, "deadline_missed": 0, "discovered": 1, "entered": 0, "failures": [], "held": {"cap": 0, "drift": 0}, "manual": {}, "origin_corrected": 0, "over_budget": 0, "pages": {"sent": 0, "stale": 0, "unconfigured": 1}, "recovered": 0, "refused": 0, "restored": 0, "unknown": 0}
+W3 after beat1: 20 after beat2: 21 discovered per card set: [1] organ1 discovered: 20 organ2 discovered: 1
+W4 beat1 20 {'sent': 0, 'unconfigured': 20, 'stale': 0} beat2 5 {'sent': 0, 'unconfigured': 5, 'stale': 0} beat3 (contact configured) 0 {'sent': 25, 'unconfigured': 0, 'stale': 0} pages in beat3 and their spread: 25 0:00:00.184029

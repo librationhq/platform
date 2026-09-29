@@ -1,0 +1,215 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card)
+Door 4470 A4: `_real_state` reads four clauses off the rows, and ... ok
+test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card)
+F1b: the statespec's guard is true the moment a card is reopened ... ok
+test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD)
+F7a — X-11 for the return: every `card.reterminalized` commits ... ok
+test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD)
+F7a's sibling for the other return (door 4611 A1): the verdict ... ok
+test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer) ... ok
+test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat)
+Door 4470 A3: a card held at the terminal earned a new permanent ... ok
+test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED)
+Door 4481 A2, against the any-verifies verifier's line shapes ... ok
+test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM)
+Door 4613's D5 and A3 (F6 on a campus with no SMS seam): the ... ok
+test_a_REWRITTEN_TAIL_EVENT_with_its_leaf_HOLDS_at_merkle (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_REWRITTEN_TAIL_EVENT_with_its_leaf_HOLDS_at_merkle)
+Door 4470 A1's second leg (`launder.terminal`): the card's event ... ok
+test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS)
+Door 4481 A5: with no checkpoint over the card's root the seal's ... ok
+test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard)
+F4a: the organ picks its returning cards, then spends seconds on ... ok
+test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY)
+Ruling 118, witnesses (a), (b) and the ruling's scope (F2–F5, ... ok
+test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH)
+Ruling 118, witnesses (c) and (d) (F1, F3, F6, F8, F9). A named ... ok
+test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after)
+F7c: §5.9's reopen row includes `resolved_pending_proof`, and the ... ok
+test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return)
+B4 (door 4525's second re-check, its E7): a confession that ended ... ok
+test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return)
+C7 (door 4525 B1's family): the return reads each harmed ... ok
+test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT)
+A6 (door 4525's re-check, `RC.test_r5_staged_window`): the chain ... ok
+test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return)
+B3 (door 4525's re-check, its D4 shape): the harm found after the ... ok
+test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING)
+A11 + A11b (door 4525's second re-check): two corrections the ... ok
+test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS)
+C2 + C3 (door 4525's B1 by the sweeper, and its could-not-verify ... ok
+test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH)
+A10 (door 4525's re-check): `unreached` says the machine is still ... ok
+test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it) ... ok
+test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return)
+§11.1 E-d: a harm_correction notice with no tie to a sealed ... ok
+test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE)
+Door 4611 A2 and A10: G-4's reporter-facing branch is ... ok
+test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it)
+F8 (door 4465 A1's shape in organ 10): the card seals, and the ... ok
+test_the_CARDS_OWN_TOKEN_flipped_HOLDS_it_and_ANCHORS_NOTHING (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_CARDS_OWN_TOKEN_flipped_HOLDS_it_and_ANCHORS_NOTHING)
+Door 4470 A1: the flipped byte is in the FINALIZING card's own ... ok
+test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause)
+Door 4525's could-not-verify drive. A card reopened from ... ok
+test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order)
+Door 4481 A1: the seal named the NEWEST checkpoint over the ... ok
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_BOTH_ratifications_survive_and_the_SUPERSEDED_one_RESOLVES (packages.spine.tests.test_triage_exits.TriageExits.test_BOTH_ratifications_survive_and_the_SUPERSEDED_one_RESOLVES)
+**THE POINTER IS `seq` AND NOT `event_id`, AND THIS IS WHY.** ... ok
+test_NOT_CAMPUS_is_the_honest_second_exit (packages.spine.tests.test_triage_exits.TriageExits.test_NOT_CAMPUS_is_the_honest_second_exit) ... ok
+test_TWO_CONCURRENT_ratifications_cannot_BOTH_be_the_FIRST (packages.spine.tests.test_triage_exits.TriageExits.test_TWO_CONCURRENT_ratifications_cannot_BOTH_be_the_FIRST)
+**THE RACE THE ARC CLAIMED TO CLOSE AND DID NOT.** The chain ... ok
+test_TWO_ratifications_INSIDE_ONE_BEAT_still_name_the_second (packages.spine.tests.test_triage_exits.TriageExits.test_TWO_ratifications_INSIDE_ONE_BEAT_still_name_the_second)
+**THE HONEST EDGE, NAMED RATHER THAN PAPERED OVER.** `seq` is ... ok
+test_a_DISPOSITION_past_its_lawful_bases_is_refused_by_NAME (packages.spine.tests.test_triage_exits.TriageExits.test_a_DISPOSITION_past_its_lawful_bases_is_refused_by_NAME) ... ok
+test_a_DISPOSITION_with_no_reason_or_no_name_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_DISPOSITION_with_no_reason_or_no_name_is_refused)
+The second act owes the same two refusals as the first — and the ... ok
+test_a_LANDED_card_LEAVES_triage_when_a_named_human_ratifies (packages.spine.tests.test_triage_exits.TriageExits.test_a_LANDED_card_LEAVES_triage_when_a_named_human_ratifies)
+**THE WHOLE ARC IN ONE ASSERTION.** Before this act existed the ... ok
+test_a_MISSING_safety_adjacent_is_REFUSED_never_defaulted (packages.spine.tests.test_triage_exits.TriageExits.test_a_MISSING_safety_adjacent_is_REFUSED_never_defaulted)
+A `False` default would silently un-reach the exact person ... ok
+test_a_RATIFIED_card_ALWAYS_KEEPS_A_DOOR (packages.spine.tests.test_triage_exits.TriageExits.test_a_RATIFIED_card_ALWAYS_KEEPS_A_DOOR)
+**A DOOR MEASURED THIS ONE.** `ratify` moves a card to ... ok
+test_a_SUPERSESSION_with_no_VISIBLE_reason_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_SUPERSESSION_with_no_VISIBLE_reason_is_refused)
+A supersession without a reason is the silent overwrite wearing ... ok
+test_a_THIRD_act_NEVER_points_at_an_act_it_did_NOT_supersede (packages.spine.tests.test_triage_exits.TriageExits.test_a_THIRD_act_NEVER_points_at_an_act_it_did_NOT_supersede)
+**THE ARRANGEMENT THE FIRST WITNESS HID.** ... ok
+test_a_ratification_from_the_WRONG_STATE_is_refused_by_NAME (packages.spine.tests.test_triage_exits.TriageExits.test_a_ratification_from_the_WRONG_STATE_is_refused_by_NAME)
+`triaged` USED TO BE THIS TEST'S WRONG STATE. It is lawful since ... ok
+test_a_ratification_with_no_NAME_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_ratification_with_no_NAME_is_refused) ... ok
+test_a_ratification_with_no_REASON_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_a_ratification_with_no_REASON_is_refused) ... ok
+test_a_wrong_state_ratify_is_a_409_not_a_500 (packages.spine.tests.test_triage_exits.TriageExits.test_a_wrong_state_ratify_is_a_409_not_a_500) ... ok
+test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash (packages.spine.tests.test_triage_exits.TriageExits.test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash)
+**A DOOR FOUND THIS AS AN HTTP 500.** `early_not_campus`'s ... ok
+test_an_UNNAMED_ENTITY_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_an_UNNAMED_ENTITY_is_refused) ... ok
+test_an_UNRATIFIED_triaged_card_NEVER_OCCUPIES_the_window (packages.spine.tests.test_triage_exits.TriageExits.test_an_UNRATIFIED_triaged_card_NEVER_OCCUPIES_the_window)
+**THE STARVATION A DOOR CAUGHT.** The first cut selected every ... ok
+test_an_urgency_outside_U4s_FOUR_BANDS_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_an_urgency_outside_U4s_FOUR_BANDS_is_refused) ... ok
+test_claim_ratified_is_a_HUMAN_ACT_LITERAL_now_that_it_has_a_writer (packages.spine.tests.test_triage_exits.TriageExits.test_claim_ratified_is_a_HUMAN_ACT_LITERAL_now_that_it_has_a_writer)
+**THE PIN'S SECOND TOOTH, ANSWERED.** `fold.py` held this ... ok
+test_manual_route_REFUSES_without_a_witnessed_session (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_REFUSES_without_a_witnessed_session) ... ok
+test_manual_route_from_the_WRONG_STATE_is_a_409 (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_from_the_WRONG_STATE_is_a_409) ... ok
+test_manual_route_with_a_BLANK_OWNER_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_with_a_BLANK_OWNER_is_refused)
+**THE DOOR'S #1.** A whitespace `owner_ref` passes ... ok
+test_manual_route_with_a_BLANK_REASON_is_refused (packages.spine.tests.test_triage_exits.TriageExits.test_manual_route_with_a_BLANK_REASON_is_refused)
+§5.2 does not say an override MAY carry a reason. 409 exactly: ... ok
+test_the_FIRST_ratification_path_is_UNCHANGED (packages.spine.tests.test_triage_exits.TriageExits.test_the_FIRST_ratification_path_is_UNCHANGED)
+The cure must not tax the ordinary act. A card being ratified ... ok
+test_the_LIMBO_card_HAS_A_LEVER_a_named_human_can_pull (packages.spine.tests.test_triage_exits.TriageExits.test_the_LIMBO_card_HAS_A_LEVER_a_named_human_can_pull)
+**HIS RULING GAVE THE LIMBO A CLOCK; THIS GIVES IT A LEVER.** ... ok
+test_the_MANUAL_ROUTE_door_places_a_card_a_HUMAN_NAMES (packages.spine.tests.test_triage_exits.TriageExits.test_the_MANUAL_ROUTE_door_places_a_card_a_HUMAN_NAMES)
+**A DOOR REFUSED THIS ARC FOR THE LACK OF THIS ROUTE.** The ... ok
+test_the_SAFETY_FLAG_being_turned_off_says_WHO_and_WHY (packages.spine.tests.test_triage_exits.TriageExits.test_the_SAFETY_FLAG_being_turned_off_says_WHO_and_WHY)
+**THE HARM THIS ARC EXISTS TO PREVENT.** `safety_adjacent` is ... ok
+test_the_SECOND_ratification_seals_RERATIFIED_and_POINTS_BACK (packages.spine.tests.test_triage_exits.TriageExits.test_the_SECOND_ratification_seals_RERATIFIED_and_POINTS_BACK)
+**THE ARC IN ONE ASSERTION.** The second act is lawful — that is ... ok
+test_the_claim_NAMESPACE_holds_EXACTLY_ITS_TWO_RATIFIED_WORDS (packages.spine.tests.test_triage_exits.TriageExits.test_the_claim_NAMESPACE_holds_EXACTLY_ITS_TWO_RATIFIED_WORDS)
+~~0122's own law~~ **0120's law** — *"a word and its table row ... ok
+test_the_organ_reads_the_ratified_claims_OFF_THE_CHAIN (packages.spine.tests.test_triage_exits.TriageExits.test_the_organ_reads_the_ratified_claims_OFF_THE_CHAIN)
+**Founder ruling ②: `claim.ratified` seals to the chain and ... ok
+test_the_organ_routes_with_the_SUPERSEDING_claims_NEWEST_WINS (packages.spine.tests.test_triage_exits.TriageExits.test_the_organ_routes_with_the_SUPERSEDING_claims_NEWEST_WINS)
+**NEWEST STILL WINS — that behaviour is right and it is ruled.** ... ok
+test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO (packages.spine.tests.test_triage_exits.TriageExits.test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO)
+No campus calendar is wired anywhere. An organ reporting ... ok
+test_the_ratify_route_REFUSES_without_a_witnessed_session (packages.spine.tests.test_triage_exits.TriageExits.test_the_ratify_route_REFUSES_without_a_witnessed_session) ... ok
+test_the_route_RATIFIES_and_seals_the_SIGNED_IN_SEAT (packages.spine.tests.test_triage_exits.TriageExits.test_the_route_RATIFIES_and_seals_the_SIGNED_IN_SEAT) ... ok
+test_the_supersession_reason_is_sealed_EXACTLY_AS_TYPED (packages.spine.tests.test_triage_exits.TriageExits.test_the_supersession_reason_is_sealed_EXACTLY_AS_TYPED)
+**REASONS TRAVEL AS TYPED, EDGE TO STORE.** `reasons.py`'s law ... ok
+test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (packages.spine.tests.test_living_loop.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit ... /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (packages.spine.tests.test_living_loop.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS) ... ok
+test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (packages.spine.tests.test_living_loop.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.** ... ok
+test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (packages.spine.tests.test_living_loop.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare ... ok
+test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the ... ok
+test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire ... ok
+test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name ... ok
+test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (packages.spine.tests.test_living_loop.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made ... ok
+test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (packages.spine.tests.test_living_loop.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the ... ok
+test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT (packages.spine.tests.test_living_loop.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT)
+**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT (packages.spine.tests.test_living_loop.LivingLoop.test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT)
+**D-7 (`evidence/maps/skeleton-critical-path-2026-09-24.md`): a ... ok
+test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet)
+The measured truth this arc found, KEPT CURRENT as the rows ... ok
+test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key)
+**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition ... ok
+test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED (packages.spine.tests.test_living_loop.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED)
+`python3 -m packages.spine.worker --once` — the real entry point, ... understanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "ratified": {"routed": 0, "drafted": 0, "unclaimed": 0, "failures": []}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "high_need_pages": 0, "unconfigured": "oncall_contact"}}
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}}
+ok
+test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (packages.spine.tests.test_living_loop.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/349a0cd1-23f8-4f14-9a04-57c4e4e7ee7c/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/be20e6af-2ad9-4532-bb22-8fdf7d471b0a/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/be20e6af-2ad9-4532-bb22-8fdf7d471b0a/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/be20e6af-2ad9-4532-bb22-8fdf7d471b0a/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/be20e6af-2ad9-4532-bb22-8fdf7d471b0a/confessions "HTTP/1.1 200 OK"
+ok
+test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED (packages.spine.tests.test_living_loop.LivingLoop.test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED)
+**U11i (door 4471 A4; cured under door 4525 B1/B2): a reopened ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/35f5d56e-ef48-4507-b151-8fcd85f6b97a/approve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/35f5d56e-ef48-4507-b151-8fcd85f6b97a/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/assign "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/assignments/907750cb-5721-4ca5-8e57-4228cac263f0/acknowledge "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/stale "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/stale/94d8cc47-945a-49af-9595-af44c62fbd61/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/attest-verification "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/reopen "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/confessions "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/escalations "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/3e86fee8-d35c-4074-983f-e3f3f6b3ab89/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/escalations/faa65b86-6931-4eae-922f-8b4e968c149d/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/confessions "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/a523e753-e7d4-41f8-a6e4-c47b7aa7ef19/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/658e6f63-39d9-490b-b5b3-f2a8c7fbea81/export "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (packages.spine.tests.test_living_loop.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.** ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY
+/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback (packages.spine.tests.test_living_loop.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback)
+The obligation `test_pipeline.py::walk_known` puts on every ... ok
+
+----------------------------------------------------------------------
+Ran 84 tests in 76.503s
+
+OK
+exit=0
+Wed Sep 30 01:18:20 IST 2026

@@ -1,0 +1,19 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+.
+----------------------------------------------------------------------
+Ran 1 test in 19.563s
+
+OK
+handoff module: /private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4687/wt/packages/spine/triage/handoff.py sms arm present: True
+PROBE card: ('member_web', 'none', 'active', None, None, None, None, 0)
+PROBE card: ('member_sms', 'none', 'active', 'manual_required', 'no_compatible_predecessor', 'discovery_only', 'unconfigured_contact', 1)
+PROBE card: ('member_sms', 'none', 'active', 'manual_required', 'no_compatible_predecessor', 'discovery_only', 'unconfigured_contact', 1)
+PROBE card: ('member_sms', 'engaged', 'active', 'manual_required', 'no_compatible_predecessor', 'discovery_only', 'unconfigured_contact', 1)
+PROBE card: ('member_web', 'none', 'active', None, None, None, None, 0)
+PROBE card: ('member_web', 'none', 'active', None, None, None, None, 0)
+PROBE card: ('member_web', 'handoff_confirmed', 'active', 'human_confirmed', None, 'callback_stage', 'not_due', 2)
+PROBE oncall rows: 0
+PROBE emergency pages: 0

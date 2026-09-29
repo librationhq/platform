@@ -1,0 +1,15 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this copy (records door 4537, B4: the account name in such a path is person-data by shape); nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C_W3_discovery_needs_no_adapter_window_or_configuration (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W3_discovery_needs_no_adapter_window_or_configuration)
+C-W3 — discovery is unconditional (plan v2 §1, §3.1 pass 1). ... ok
+test_C_W15_emergency_pages_need_no_calendar_window (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W15_emergency_pages_need_no_calendar_window)
+C-W15 — F9 and Contract §4's page rule ("without calendar_window/ ... ok
+test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCPagingAndStarvation.test_C_W29_twenty_absorbing_episodes_do_not_starve_a_new_one)
+C-W29 — R20, starvation (plan v2 §3.1, B3), both variants. ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 96.345s
+
+OK
