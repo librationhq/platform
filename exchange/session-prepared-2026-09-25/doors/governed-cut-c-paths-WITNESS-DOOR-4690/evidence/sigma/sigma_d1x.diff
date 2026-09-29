@@ -1,0 +1,9 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..8cd369ee 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1057,3 +1057 @@ def _record(conn, t, ep, out):
+-            cur.execute("UPDATE spine.emergency_handoffs SET origin_at=%s,origin_basis='callback_stage',"
+-                        "first_due_at=%s::timestamptz+interval '60 seconds' WHERE tenant_id=%s AND episode_id=%s",
+-                        (earlier, earlier, t, ep))
++            pass

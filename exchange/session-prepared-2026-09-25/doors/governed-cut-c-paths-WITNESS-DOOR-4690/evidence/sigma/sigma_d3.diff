@@ -1,0 +1,6 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..069eb0a4 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1104,0 +1105 @@ def _recover(conn, t, ep, attempt, fake, out):
++            cur.execute("COMMIT"); cur.execute("BEGIN")

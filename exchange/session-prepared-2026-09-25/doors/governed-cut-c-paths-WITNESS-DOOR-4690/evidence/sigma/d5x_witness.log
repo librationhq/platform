@@ -1,0 +1,9 @@
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_P_W5_the_fence_capability_check_refuses_before_any_lookup (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W5_the_fence_capability_check_refuses_before_any_lookup)
+P-W5 — the fence's capability check (Contract §5 step C: re-read ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 28.073s
+
+OK

@@ -1,0 +1,8 @@
+{
+  "base": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+  "ff": ["claude/gh-cut-c-paths-4686", "1be34465a26686865a02027b66069b2bfc4de706"],
+  "doors": {
+    "4686": "door 4690 — SAFE at 1be34465 (2026-09-30), no blocking finding, six advisories (A1 P-W1 errors rather than fails under one sabotage; A2 P-W5 witnesses one clause of four; A3 P-W3's one-commit is the guard's property; A4 a comment in handoff.py names the wrong row; A5 P-W4's state is constructed; A6 the E* column is the pair only)"
+  },
+  "scope": "PR-133: the second witness unit of Cut C (maker 4686, one commit, tests only: +301/0 in packages/spine/tests/test_governed_handoff_races.py), integrated by FAST-FORWARD so the sha the door signed is the sha integrated; local only, no push."
+}

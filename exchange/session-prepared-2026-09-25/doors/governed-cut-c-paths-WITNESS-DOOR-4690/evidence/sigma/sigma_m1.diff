@@ -1,0 +1,7 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..a480eae2 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1056 +1056 @@ def _record(conn, t, ep, out):
+-        if basis == "discovery_only" and earlier is not None and earlier < origin:
++        if basis == "discovery_only" and earlier is not None and earlier > origin:

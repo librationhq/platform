@@ -1,0 +1,23 @@
+{
+  "started": "2026-09-29T20:45:43.852392+00:00",
+  "base": "276fde735d2e0a0aef960a2f956c703a3ca380c2",
+  "picked": [
+    {
+      "branch": "claude/gh-cut-c-paths-4686",
+      "source": "1be34465a26686865a02027b66069b2bfc4de706",
+      "integrated": "1be34465a26686865a02027b66069b2bfc4de706",
+      "fast_forward": true,
+      "subject": "test: the performer's five driven paths get committed witnesses \u2014 S1 through the beat, callback_error before and after a real accept, the lost fence acknowledgment on a live connection, the capability refusal (door 4678 A4)"
+    }
+  ],
+  "map": {
+    "check_before": 0,
+    "numstat": "",
+    "commit": null,
+    "check_after": 0
+  },
+  "head": "1be34465a26686865a02027b66069b2bfc4de706",
+  "tree": "e622792027cc3dce3ea1318474bedb5c36386ad7",
+  "upstream": "fatal: no upstream configured for branch 'codex/governed-handoff-root-r3'",
+  "completed": "2026-09-29T20:45:47.830143+00:00"
+}

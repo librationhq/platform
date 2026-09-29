@@ -1,0 +1,7 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..dd5b5ff3 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -973 +973 @@ def _unless_idle(conn):
+-    if not conn.closed and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
++    if not conn.closed:

@@ -1,0 +1,26 @@
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+P-W2 — TC U1, "callback throws": an exception escapes `fake.accept` ... FAIL
+
+======================================================================
+FAIL: test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+P-W2 — TC U1, "callback throws": an exception escapes `fake.accept`
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4690/wt/packages/spine/tests/test_governed_handoff_races.py", line 2188, in test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once
+    self.assertEqual(self._attempts(card), [(0, 'prepared', None, 'callback_error', None, 'reconcile', 1, 1)])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [(0, 'prepared', None, None, None, 'claimed', 1, 1)] != [(0, 'prepared', None, 'callback_error', None, 'reconcile', 1, 1)]
+
+First differing element 0:
+(0, 'prepared', None, None, None, 'claimed', 1, 1)
+(0, 'prepared', None, 'callback_error', None, 'reconcile', 1, 1)
+
+- [(0, 'prepared', None, None, None, 'claimed', 1, 1)]
++ [(0, 'prepared', None, 'callback_error', None, 'reconcile', 1, 1)]
+
+----------------------------------------------------------------------
+Ran 1 test in 21.643s
+
+FAILED (failures=1)

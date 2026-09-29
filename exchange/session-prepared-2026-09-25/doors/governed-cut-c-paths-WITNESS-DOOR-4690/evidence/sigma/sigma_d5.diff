@@ -1,0 +1,6 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..41a161f1 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1253 +1252,0 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
+-                    or (request["contact_ref"], request["endpoint"]) != authority.contacts[index]

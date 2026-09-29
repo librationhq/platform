@@ -1,0 +1,29 @@
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+P-W2 — TC U1, "callback throws": an exception escapes `fake.accept` ... FAIL
+
+======================================================================
+FAIL: test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+P-W2 — TC U1, "callback throws": an exception escapes `fake.accept`
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4690/wt/packages/spine/tests/test_governed_handoff_races.py", line 2185, in test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once
+    self.assertEqual(gh.cutc_organ(out).get('failures'),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [{'episode_id': episode['episode_id'], 'error': 'RuntimeError'}], out['errors'])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [{'episode_id': 'aa26f7e9-435a-4823-a47d-1[34 chars]or'}]
+
+Second list contains 1 additional elements.
+First extra element 0:
+{'episode_id': 'aa26f7e9-435a-4823-a47d-1d7a43d8a0a3', 'error': 'RuntimeError'}
+
+- []
++ [{'episode_id': 'aa26f7e9-435a-4823-a47d-1d7a43d8a0a3',
++   'error': 'RuntimeError'}] : {'emergency_handoff': 'RuntimeError: fictional fault inside the callback'}
+
+----------------------------------------------------------------------
+Ran 1 test in 17.456s
+
+FAILED (failures=1)

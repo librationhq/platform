@@ -1,0 +1,62 @@
+Wed Sep 30 01:50:48 IST 2026
+sigma m1 (P-W1): hunks=1 ['@@ -1056 +1056 @@ def _record(conn, t, ep, out):']
+sigma/m1_witness.log: rc=1 wall=18s | Ran 1 test in 17.436s | FAILED (failures=1) || FAIL: test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat)
+sigma/m1_journey1.log: rc=0 wall=22s | Ran 1 test in 21.416s | OK
+sigma/m1_living_loop.log: rc=0 wall=36s | Ran 20 tests in 35.395s | OK
+restored m1: diff_quiet_rc=0 porcelain_lines=0
+sigma d1 (P-W1): hunks=1 ['@@ -1058 +1058 @@ def _record(conn, t, ep, out):']
+sigma/d1_witness.log: rc=1 wall=18s | Ran 1 test in 17.601s | FAILED (failures=1) || FAIL: test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat)
+sigma/d1_journey1.log: rc=0 wall=24s | Ran 1 test in 23.281s | OK
+sigma/d1_living_loop.log: rc=0 wall=40s | Ran 20 tests in 38.879s | OK
+restored d1: diff_quiet_rc=0 porcelain_lines=0
+sigma m2 (P-W2): hunks=1 ['@@ -1291 +1290,0 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/m2_witness.log: rc=1 wall=22s | Ran 1 test in 21.643s | FAILED (failures=1) || FAIL: test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+sigma/m2_journey1.log: rc=0 wall=24s | Ran 1 test in 22.759s | OK
+sigma/m2_living_loop.log: rc=0 wall=36s | Ran 20 tests in 35.568s | OK
+restored m2: diff_quiet_rc=0 porcelain_lines=0
+sigma d2 (P-W2): hunks=1 ['@@ -1273 +1273 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/d2_witness.log: rc=1 wall=18s | Ran 1 test in 17.456s | FAILED (failures=1) || FAIL: test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+sigma/d2_journey1.log: rc=0 wall=22s | Ran 1 test in 20.908s | OK
+sigma/d2_living_loop.log: rc=0 wall=35s | Ran 20 tests in 34.224s | OK
+restored d2: diff_quiet_rc=0 porcelain_lines=0
+sigma m3 (P-W3): hunks=1 ['@@ -1105,2 +1105 @@ def _recover(conn, t, ep, attempt, fake, out):']
+sigma/m3_witness.log: rc=1 wall=28s | Ran 1 test in 27.234s | FAILED (failures=1) || FAIL: test_P_W3_an_exception_after_the_fake_committed_is_closed_by_lookup_in_one_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W3_an_exception_after_the_fake_committed_is_closed_by_lookup_in_one_commit)
+sigma/m3_journey1.log: rc=0 wall=23s | Ran 1 test in 22.238s | OK
+sigma/m3_living_loop.log: rc=0 wall=36s | Ran 20 tests in 34.834s | OK
+restored m3: diff_quiet_rc=0 porcelain_lines=0
+sigma d3 (P-W3): hunks=1 ['@@ -1104,0 +1105 @@ def _recover(conn, t, ep, attempt, fake, out):']
+sigma/d3_witness.log: rc=1 wall=28s | Ran 1 test in 27.088s | FAILED (failures=1) || FAIL: test_P_W3_an_exception_after_the_fake_committed_is_closed_by_lookup_in_one_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W3_an_exception_after_the_fake_committed_is_closed_by_lookup_in_one_commit)
+sigma/d3_journey1.log: rc=0 wall=21s | Ran 1 test in 20.232s | OK
+sigma/d3_living_loop.log: rc=0 wall=37s | Ran 20 tests in 36.067s | OK
+restored d3: diff_quiet_rc=0 porcelain_lines=0
+sigma m4 (P-W4): hunks=1 ['@@ -1308 +1308 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/m4_witness.log: rc=1 wall=19s | Ran 1 test in 18.384s | FAILED (failures=1) || FAIL: test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more)
+sigma/m4_journey1.log: rc=0 wall=21s | Ran 1 test in 20.622s | OK
+sigma/m4_living_loop.log: rc=0 wall=40s | Ran 20 tests in 39.160s | OK
+restored m4: diff_quiet_rc=0 porcelain_lines=0
+sigma m4p (P-W4): hunks=1 ['@@ -973 +973 @@ def _unless_idle(conn):']
+sigma/m4p_witness.log: rc=1 wall=19s | Ran 1 test in 18.184s | FAILED (failures=1) || FAIL: test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more)
+sigma/m4p_journey1.log: rc=0 wall=22s | Ran 1 test in 21.666s | OK
+sigma/m4p_living_loop.log: rc=0 wall=37s | Ran 20 tests in 36.422s | OK
+restored m4p: diff_quiet_rc=0 porcelain_lines=0
+sigma d4 (P-W4): hunks=1 ['@@ -1295 +1295 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/d4_witness.log: rc=1 wall=18s | Ran 1 test in 17.895s | FAILED (failures=1) || FAIL: test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more)
+sigma/d4_journey1.log: rc=0 wall=21s | Ran 1 test in 20.750s | OK
+sigma/d4_living_loop.log: rc=0 wall=33s | Ran 20 tests in 32.873s | OK
+restored d4: diff_quiet_rc=0 porcelain_lines=0
+sigma m5 (P-W5): hunks=1 ['@@ -1255 +1255 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/m5_witness.log: rc=1 wall=17s | Ran 1 test in 16.781s | FAILED (failures=1) || FAIL: test_P_W5_the_fence_capability_check_refuses_before_any_lookup (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W5_the_fence_capability_check_refuses_before_any_lookup)
+sigma/m5_journey1.log: rc=0 wall=20s | Ran 1 test in 19.597s | OK
+sigma/m5_living_loop.log: rc=0 wall=34s | Ran 20 tests in 33.002s | OK
+restored m5: diff_quiet_rc=0 porcelain_lines=0
+sigma d5 (P-W5): hunks=1 ['@@ -1253 +1252,0 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/d5_witness.log: rc=1 wall=17s | Ran 1 test in 16.567s | FAILED (failures=1) || FAIL: test_P_W5_the_fence_capability_check_refuses_before_any_lookup (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W5_the_fence_capability_check_refuses_before_any_lookup)
+sigma/d5_journey1.log: rc=0 wall=21s | Ran 1 test in 20.474s | OK
+sigma/d5_living_loop.log: rc=0 wall=35s | Ran 20 tests in 34.544s | OK
+restored d5: diff_quiet_rc=0 porcelain_lines=0
+sigma d5x (P-W5): hunks=1 ['@@ -1250,3 +1250 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o']
+sigma/d5x_witness.log: rc=0 wall=28s | Ran 1 test in 28.073s | OK
+sigma/d5x_journey1.log: rc=0 wall=21s | Ran 1 test in 19.851s | OK
+sigma/d5x_living_loop.log: rc=0 wall=34s | Ran 20 tests in 32.884s | OK
+restored d5x: diff_quiet_rc=0 porcelain_lines=0
+Wed Sep 30 02:06:37 IST 2026

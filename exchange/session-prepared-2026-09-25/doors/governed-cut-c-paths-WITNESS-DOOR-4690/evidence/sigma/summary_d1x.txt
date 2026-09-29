@@ -1,0 +1,5 @@
+sigma d1x (P-W1): hunks=1 ['@@ -1057,3 +1057 @@ def _record(conn, t, ep, out):']
+sigma/d1x_witness.log: rc=1 wall=17s | Ran 1 test in 16.412s | FAILED (errors=1) || ERROR: test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat)
+sigma/d1x_journey1.log: rc=0 wall=21s | Ran 1 test in 20.153s | OK
+sigma/d1x_living_loop.log: rc=0 wall=33s | Ran 20 tests in 32.333s | OK
+restored d1x: diff_quiet_rc=0 porcelain_lines=0

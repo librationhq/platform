@@ -1,0 +1,7 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..0b6d0c64 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1273 +1273 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
+-                    raise _CallbackError(type(exc).__name__) from exc
++                    raise

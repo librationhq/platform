@@ -1,0 +1,7 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..4815d124 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1058 +1058 @@ def _record(conn, t, ep, out):
+-                        "first_due_at=%s::timestamptz+interval '60 seconds' WHERE tenant_id=%s AND episode_id=%s",
++                        "first_due_at=%s::timestamptz+interval '61 seconds' WHERE tenant_id=%s AND episode_id=%s",

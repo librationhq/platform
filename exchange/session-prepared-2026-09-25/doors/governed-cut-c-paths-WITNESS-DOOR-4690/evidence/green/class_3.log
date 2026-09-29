@@ -1,0 +1,17 @@
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W1_an_earlier_callback_stage_corrects_a_discovery_only_origin_once_through_the_beat)
+P-W1 — TC S1, the once-only origin correction, through the beat ... ok
+test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W2_an_exception_out_of_accept_before_any_receipt_is_reconciled_and_accepted_once)
+P-W2 — TC U1, "callback throws": an exception escapes `fake.accept` ... ok
+test_P_W3_an_exception_after_the_fake_committed_is_closed_by_lookup_in_one_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W3_an_exception_after_the_fake_committed_is_closed_by_lookup_in_one_commit)
+P-W3 — TC U1's `callback_error` AFTER the fake committed its ... ok
+test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W4_a_lost_fence_acknowledgment_after_commit_on_a_live_connection_calls_nothing_more)
+P-W4 — Decision A5 (PR-119; TC U1, "outcome commit acknowledgment ... ok
+test_P_W5_the_fence_capability_check_refuses_before_any_lookup (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCDrivenPaths.test_P_W5_the_fence_capability_check_refuses_before_any_lookup)
+P-W5 — the fence's capability check (Contract §5 step C: re-read ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 56.484s
+
+OK

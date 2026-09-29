@@ -1,0 +1,9 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 69909c17..aab5b627 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1250,3 +1250 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
+-            if ((request["artifact_id"], request["artifact_sha256"])
+-                    != (authority.artifact_id, authority.artifact_sha256)
+-                    or index >= len(authority.contacts)
++            if (index >= len(authority.contacts)
