@@ -826,7 +826,7 @@ BEGIN
      AND NOT EXISTS(SELECT 1 FROM spine.pages WHERE tenant_id=NEW.tenant_id AND subject_kind='emergency_handoff' AND subject_id=NEW.episode_id) THEN RETURN NEW; END IF;
    page_row:=(SELECT x FROM spine.pages x WHERE x.tenant_id=NEW.tenant_id AND x.subject_kind='emergency_handoff' AND x.subject_id=NEW.episode_id);
    IF page_row.page_id IS NULL OR NEW.page_id IS DISTINCT FROM page_row.page_id
-    OR NEW.page_status IS DISTINCT FROM CASE WHEN page_row.acked_at IS NULL THEN 'recorded_seam' ELSE 'acknowledged_seam' END
+    OR NEW.page_status IS DISTINCT FROM (CASE WHEN page_row.acked_at IS NULL THEN 'recorded_seam' ELSE 'acknowledged_seam' END)
     OR NOT EXISTS(SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=NEW.tenant_id AND s.card_id=NEW.card_id
      AND s.literal=CASE WHEN page_row.acked_at IS NULL THEN 'page.sent' ELSE 'page.acknowledged' END
      AND s.payload->>'page_id'=page_row.page_id::text AND s.payload->>'subject_id'=NEW.episode_id::text)
