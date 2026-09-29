@@ -247,3 +247,5 @@ driver; this one now has both.
 **Spent 2026-09-30 02:12 IST by the same session, appended:** **4692** (investigator: the plan for the second reviewed amendment of 0127 — E-16, E-17, E-19, candidate E-21). **Next free id for a new agent here: 4693.**
 
 **Spent 2026-09-30 02:21 IST by the same session, appended:** **4693** (investigator: the plan for the as-of question's valid-time half and the 23P01 leg — G-A9-a, G-A9-c). **Next free id for a new agent here: 4694.**
+
+**Spent 2026-09-30 02:28 IST by the same session, appended:** **4694** (maker: four handoff witnesses say what they prove; P-W1 fails where it errored — tests only). **Next free id for a new agent here: 4695.**

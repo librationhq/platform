@@ -1,0 +1,33 @@
+statespec-shards: 153 modules across 6 workers (containers spine-intake-test-pg-1..6, ports 5502..5507)
+• shard 4/6: 25 modules   368 tests    545.2s  ✓
+• shard 5/6: 25 modules   481 tests    585.4s  ✓
+• shard 3/6: 26 modules   658 tests    667.6s  ✓
+• shard 2/6: 26 modules   523 tests    733.9s  ✓
+• shard 1/6: 26 modules   426 tests    927.1s  ✗ FAIL (exit 1)
+    
+    ======================================================================
+    ERROR: test_source_contract_matches_actual_capture_bindings (packages.spine.tests.test_stranger.StrangerInstrument.test_source_contract_matches_actual_capture_bindings)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "/Users/deepankerseth/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 344, in test_source_contract_matches_actual_capture_bindings
+        contract = stranger.check_source()
+      File "/Users/deepankerseth/.codex/worktrees/platform-landing/Libration AI Platform/tools/stranger.py", line 149, in check_source
+        raise capture.Refused('source differs from reviewed contract: ' + name)
+    packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+    
+    ======================================================================
+    ERROR: test_source_drift_and_loader_error_refuse_before_execution (packages.spine.tests.test_stranger.StrangerInstrument.test_source_drift_and_loader_error_refuse_before_execution)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "/Users/deepankerseth/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 387, in test_source_drift_and_loader_error_refuse_before_execution
+        contract = stranger.check_source()
+      File "/Users/deepankerseth/.codex/worktrees/platform-landing/Libration AI Platform/tools/stranger.py", line 149, in check_source
+        raise capture.Refused('source differs from reviewed contract: ' + name)
+    packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_living_loop.py
+    
+    ----------------------------------------------------------------------
+    Ran 426 tests in 926.302s
+    
+    FAILED (errors=44)
+• shard 6/6: 25 modules   441 tests   1188.2s  ✓
+statespec-shards: RED ❌ · 153 modules · 2897 tests · 6 shards · wall 1188.2s · per-shard 927.1/733.9/667.6/545.2/585.4/1188.2s (slowest 1188.2s, idlest 545.2s)
