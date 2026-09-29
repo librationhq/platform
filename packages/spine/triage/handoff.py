@@ -25,7 +25,9 @@ from uuid import UUID
 import psycopg
 
 from packages.spine.api.session import WitnessedOperator
-from packages.spine.paging import page_emergency_handoffs
+# Pass 5 writes pages with paging's own page writer and clock read, reused
+# byte-identical (E-5); paging never imports this module (PR-125 R2).
+from packages.spine.paging import _ack_minutes, _page
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -195,6 +197,15 @@ def _connection(conn):
         _fail("connection_contract", "This act requires READ COMMITTED.")
 
 
+def _fictional(cur, tenant_id):
+    """The enclosure's one refusal: `_start` reads it under its table locks,
+    and `sweep` at its entry before any nomination or write (PR-125 R1)."""
+    cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id=%s", (tenant_id,))
+    row = cur.fetchone()
+    if row is None or row[0] is not True:
+        _fail("not_fictional", "This handoff unit serves the fictional enclosure only.")
+
+
 def _start(cur, tenant_id, operator=None):
     assert_session_tenant(cur, tenant_id)
     cur.execute("SET LOCAL TIME ZONE 'UTC'")
@@ -204,10 +215,7 @@ def _start(cur, tenant_id, operator=None):
     for table in ("emergency_handoff_settings", "send_policy", "tenant_send_freeze",
                   "releases", "graph_releases", "operators", "tenants"):
         cur.execute("LOCK TABLE spine." + table + " IN SHARE MODE")
-    cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id=%s", (tenant_id,))
-    row = cur.fetchone()
-    if row is None or row[0] is not True:
-        _fail("not_fictional", "This handoff unit serves the fictional enclosure only.")
+    _fictional(cur, tenant_id)
     if operator is not None:
         if not isinstance(operator, WitnessedOperator) or str(operator.tenant_id) != tenant_id:
             _fail("store_refused", "This act requires its witnessed tenant operator.")
@@ -861,13 +869,21 @@ _RECONCILE = (
     " AND a.expected_store_uuid=%s"
     " ORDER BY coalesce(a.lookup_observations->-1->>'kind' IN ('unavailable','conflict'),false),"
     "h.origin_at,h.episode_id LIMIT %s")
+#: S2 restores only what pass 4 can move (PR-125 R5; door 4678 B1): the
+#: latest attempt — the one 0127's seam_restored branch reads — must be the
+#: attempt at the episode's CURRENT index, the one `_intent` joins, or there
+#: must be none. An episode advanced past a refused contact with no attempt
+#: yet at its new index stays manual_required, visible and paged.
+# ponytail: fail-closed; lifted with E-19's reviewed 0127 amendment, which
+# admits queued/no_intent for that case.
+_CURRENT = "(a.attempt_id IS NULL OR a.contact_index=h.contact_index)"
 #: Pass 3, arm 3: seam restorations (S2), store-matched when an attempt exists.
 _RESTORABLE = (
     "SELECT h.episode_id FROM spine.emergency_handoffs h LEFT JOIN LATERAL ("
-    "SELECT x.expected_store_uuid,x.lookup_observations->-1->>'kind' AS kind"
+    "SELECT x.attempt_id,x.contact_index,x.expected_store_uuid,x.lookup_observations->-1->>'kind' AS kind"
     " FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=h.tenant_id"
     " AND x.episode_id=h.episode_id ORDER BY x.contact_index DESC LIMIT 1) a ON true"
-    " WHERE h.tenant_id=%s AND h.phase='manual_required'"
+    " WHERE h.tenant_id=%s AND " + _CURRENT + " AND h.phase='manual_required'"
     " AND h.manual_reason IN ('adapter_missing','backend_unavailable') AND NOT h.recovery_pending"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts y WHERE y.tenant_id=h.tenant_id"
     " AND y.episode_id=h.episode_id AND y.outcome='accepted')"
@@ -883,6 +899,20 @@ _DUE = (
     " ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id) WHERE a.tenant_id=h.tenant_id"
     " AND a.episode_id=h.episode_id AND o.state IN ('claimed','reconcile'))"
     " ORDER BY h.next_due_at,h.origin_at,h.episode_id LIMIT %s")
+#: Pass 5's owed page: eh_page_guard's own admission (manual_required, or
+#: first_due_at passed) on an unconfirmed, unpaged episode (Decision A7).
+_PAGE_OWED = ("h.page_id IS NULL AND h.phase<>'human_confirmed'"
+              " AND (h.phase='manual_required' OR h.first_due_at<clock_timestamp())")
+#: Pass 5, owed pages; with no on-call contact only a not_due row has a
+#: write to make (the unconfigured mark).
+# ponytail: unbounded, as before PR-125 — each row owes one page ever; a
+# LIMIT if a campus ever carries thousands.
+_UNPAGED = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s AND " + _PAGE_OWED +
+            " AND (%s OR h.page_status='not_due') ORDER BY coalesce(h.first_due_at,h.origin_at),h.episode_id")
+#: Pass 5, stale: `sweep_pages`' stale arm restricted to this subject.
+_STALE = ("SELECT p.page_id,p.subject_id FROM spine.pages p WHERE p.tenant_id=%s"
+          " AND p.subject_kind='emergency_handoff' AND p.acked_at IS NULL AND p.stale_sealed_at IS NULL"
+          " AND p.ack_deadline<now() ORDER BY p.ack_deadline,p.page_id")
 
 
 class _CallbackError(Exception):
@@ -930,6 +960,18 @@ def _observe(cur, tenant_id, attempt_id, store, digest, seen):
                 " WHERE tenant_id=%s AND attempt_id=%s",
                 (json.dumps([_seen(tenant_id, attempt_id, store, digest, seen.status, seen.receipt)]),
                  tenant_id, attempt_id))
+
+
+def _unless_idle(conn):
+    """PR-125 R6 (door 4678 A3), first in both uncertain-ACK branches:
+    psycopg opens a TOP-LEVEL transaction only on an IDLE connection. One
+    left open in a transaction whose COMMIT was not acknowledged would turn
+    the branch's "new top-level transaction", and every later move of the
+    beat, into SAVEPOINTs inside the uncommitted one. So nothing is opened
+    on it: it is closed (the server rolls the open transaction back) and the
+    caller leaves by the world path, as for a closed connection."""
+    if not conn.closed and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        conn.close()
 
 
 def _uncertain(conn, tenant_id, attempt_id, cause):
@@ -1079,7 +1121,7 @@ def _restore(conn, t, ep, fake, out):
             "SELECT x.* FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=h.tenant_id"
             " AND x.episode_id=h.episode_id ORDER BY x.contact_index DESC LIMIT 1) a ON true"
             " LEFT JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
-            " WHERE h.tenant_id=%s AND h.episode_id=%s AND h.phase='manual_required'"
+            " WHERE h.tenant_id=%s AND h.episode_id=%s AND " + _CURRENT + " AND h.phase='manual_required'"
             " AND h.manual_reason IN ('adapter_missing','backend_unavailable') AND NOT h.recovery_pending"
             " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts y WHERE y.tenant_id=h.tenant_id"
             " AND y.episode_id=h.episode_id AND y.outcome='accepted')", (t, ep)).fetchone()
@@ -1173,6 +1215,7 @@ def _intent(conn, t, ep, fake, claimant, out):
         # lease, and a slot that never committed is re-prepared as the same id.
         log.warning("emergency_handoff: intent ACK uncertain; attempt %s generation %s — no call made",
                     intent[0], intent[1])
+        _unless_idle(conn)
         if conn.closed:
             raise psycopg.OperationalError(f"intent ACK uncertain for attempt {intent[0]}") from exc
         return None
@@ -1251,6 +1294,7 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
     except psycopg.Error as exc:
         if not body_done or (exc.sqlstate and not conn.closed):
             raise  # rolled back; after a call, D reconciles by lookup once the lease expires
+        _unless_idle(conn)
         if conn.closed:  # as U8: nothing is written; the world path reconnects
             raise psycopg.OperationalError(f"outcome ACK uncertain for attempt {attempt}") from exc
         # Decision A5 (TC U1): the fence's COMMIT ACK is uncertain on a live
@@ -1277,6 +1321,57 @@ def _dispatch(conn, t, ep, fake, claimant, out):
         intent = _intent(conn, t, ep, fake, claimant, out)
     if intent and intent != "advanced":
         _enter(conn, t, ep, fake, claimant, *intent, out)
+
+
+def _page_owed(conn, t, ep, contact, ack_minutes, pages):
+    """Pass 5, one owed episode (PR-125 R2), window-blind (Contract §4:
+    "Immediate manual state or any overdue first/next deadline creates a
+    page"). Under PRE(t) — the enclosure, the timeouts, the table locks —
+    and ROWS(ep), re-read what is owed and act on the re-read: a
+    confirmation or a page that raced the nomination is seen first. With a
+    contact, `_page` (paging's own, byte-identical; its transaction nests)
+    writes the row and its `page.sent`, one per subject ever. Without one,
+    the episode reads `unconfigured_contact` and no page is fabricated; a
+    later contact pages it, since the owed read keys on `page_id IS NULL`."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        row = cur.execute("SELECT h.card_id,h.page_status FROM spine.emergency_handoffs h"
+                          " WHERE h.tenant_id=%s AND h.episode_id=%s AND " + _PAGE_OWED, (t, ep)).fetchone()
+        if row is None:
+            return None
+        card, status = row
+        if contact is not None:
+            pages["sent"] += _page(conn, tenant_id=t, subject_kind="emergency_handoff", subject_id=ep,
+                                   card_id=card, contact_ref=contact[0], channel=contact[1],
+                                   ack_minutes=ack_minutes, extra={})
+        elif status == "not_due":
+            cur.execute("UPDATE spine.emergency_handoffs SET page_status='unconfigured_contact'"
+                        " WHERE tenant_id=%s AND episode_id=%s AND page_id IS NULL AND page_status='not_due'",
+                        (t, ep))
+            pages["unconfigured"] += cur.rowcount
+
+
+def _page_stale(conn, t, page, ep, pages):
+    """Pass 5, one overdue emergency page (PR-125 R2): under PRE(t) and
+    ROWS(ep) for the page's subject episode, seal it stale exactly once —
+    the UPDATE re-reads that it is still unacknowledged, unsealed and past
+    its deadline — and stage `page.stale_escalated`, whose honesty is the
+    incumbent's: no second on-call, no cascade."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        row = cur.execute("UPDATE spine.pages SET stale_sealed_at=now() WHERE tenant_id=%s AND page_id=%s"
+                          " AND subject_kind='emergency_handoff' AND acked_at IS NULL AND stale_sealed_at IS NULL"
+                          " AND ack_deadline<now() RETURNING card_id,ack_deadline", (t, page)).fetchone()
+        if row is None:
+            return None
+        cur.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,%s,%s)",
+                    (t, row[0], "page.stale_escalated", json.dumps({
+                        "page_id": page, "subject_kind": "emergency_handoff", "subject_id": ep,
+                        "ack_deadline": row[1].isoformat(), "cascade": "none_configured",
+                        "_actor": {"type": "system_job", "ref": "paging.sweep"}})))
+        pages["stale"] += 1
 
 
 def _isolated(conn, t, key, out, step, *, label="episode_id", classify=True):
@@ -1312,26 +1407,74 @@ def _nominate(conn, t, sql, params):
         return [tuple(str(v) for v in row) for row in cur.execute(sql, params).fetchall()]
 
 
-def sweep(conn, *, tenant_id, fake, claimant) -> dict:
+def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     """THE GOVERNED HANDOFF PERFORMER — the worker's `emergency_handoff` organ.
 
     Runs on every beat, with or without a seam. `fake` is the concrete
     `GovernedHandoffFake` the worker recognised by its exact type, or None.
     Refuses, before any SQL, a connection that is not idle, autocommit and
     READ COMMITTED — psycopg's own `isolation_level` included — and commits
-    or rolls back nothing of a caller's. Then the passes, in order:
+    or rolls back nothing of a caller's. Then, before any nomination or
+    write, a campus that is not synthetic: `not_fictional`, the enclosure's
+    own refusal, loud even on an idle campus (PR-125 R1). Then the passes,
+    in order, each move its own top-level transaction under PRE(t) and
+    ROWS(ep), isolated per row (`_isolated`):
 
       1. discovery (A); 2a. state the guard can move now — bind or
       manualize; 2b. records owed once — the missed deadline, S1; 3.
       recovery and restoration — expired claims, reconcile rows, seam
       restorations, three bounded arms (Decision A3); 4. the ladder's moves
       and dispatch — B, its observed ACK, then C; 5. the emergency pages,
-      window-blind (`paging.page_emergency_handoffs`).
+      window-blind — owed pages, then stale seals (PR-125 R2, R3).
 
     Decisions read `clock_timestamp()`, never a worker `now`. It never
     confirms a handoff, releases a hold, chooses recipients, re-authorizes,
     resets an origin, refunds a reservation or manualizes a drift. Returns
     counts and record ids only — never a person, endpoint, body or receipt.
+    `out`, when given, is the dict the counts are written into as they are
+    taken, so a caller that catches an error escaping after the entry checks
+    still holds what was counted (the worker's `_handoff`, R4).
+
+    WHAT EACH COUNT COUNTS (PR-125 R7). A count is taken when its statement
+    ran, before its transaction's COMMIT, so a COMMIT refused afterwards
+    leaves it counted — except `claimed`, `accepted`, `refused` and
+    `unknown`, taken after the COMMIT returned.
+      discovered — pass-1 episodes this sweep's INSERT created (a concurrent
+        same-card discovery creates none).
+      bound — waiting_proof→queued bindings `_state` wrote, in pass 2a or
+        in a drift re-read of any pass.
+      claimed — B intents whose COMMIT was acknowledged (pending→claimed,
+        one permit); an uncertain intent ACK (TC U8) is not counted.
+      entered — `fake.accept` calls that returned, counted inside the fence
+        before its outcome write: an outcome write refused afterwards
+        (door 4679 A7, beside `contention`) and Decision A5's uncertain
+        outcome ACK (door 4678 A2) count `entered` and no outcome.
+      accepted / refused — fence transactions that committed with that
+        outcome, from this beat's accept OR from the same-id lookup finding
+        known history (U7: counted though no accept ran, door 4678 A2).
+      unknown — fence transactions that committed with an unavailable or
+        conflict result, from the accept or from the lookup.
+      recovered — pass-3 lookups appended, whatever the seam said
+        (not_seen, accepted, refused, unavailable or conflict).
+      restored — S2 restorations written; advanced — contact_advanced
+        writes; deadline_missed — first-deadline misses written;
+        origin_corrected — S1 origin corrections written.
+      manual — {reason: n}, manual_required writes by reason: the guard's
+        own reason, or the performer's `ladder_exhausted`,
+        `adapter_missing` or `clock_uncertain`.
+      held — {drift: rows refused `eh_entry_authority`/`eh_entry_claim` or
+        a moved authority whose re-read found no guard reason; cap: rows
+        refused `eh_budget`}; neither is retried in the beat.
+      contention — row moves refused 55P03, 57014, 40P01 or 40001, in any
+        pass (pass 5 included), once per refusal.
+      over_budget — accept calls that took over one second (monotonic).
+      failures — [{card_id | episode_id | page_id: the id, error: the
+        exception's type name}], one per row move that raised any other
+        refusal (card_id in pass 1, page_id for a stale seal), and one per
+        `callback_error`.
+      pages — pass 5, present once its configuration reads succeeded:
+        {sent: page rows `_page` inserted, unconfigured: episodes marked
+        `unconfigured_contact`, stale: emergency pages sealed stale}.
     """
     if conn.isolation_level not in (None, psycopg.IsolationLevel.READ_COMMITTED):
         _fail("connection_contract", "This act requires READ COMMITTED.")
@@ -1339,10 +1482,14 @@ def sweep(conn, *, tenant_id, fake, claimant) -> dict:
     # ponytail: the version-1 constant, not a read of the row — the row is
     # immutable and every transaction's _start refuses one that differs.
     t, n = str(tenant_id), SETTINGS["batch_limit"]
-    out = {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
-           "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,
-           "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0,
-           "over_budget": 0, "failures": []}
+    with conn.cursor() as cur:  # R1: the enclosure, before any nomination or write
+        assert_session_tenant(cur, t)
+        _fictional(cur, t)
+    out = {} if out is None else out
+    out.update({"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
+                "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,
+                "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0,
+                "over_budget": 0, "failures": []})
     for (card,) in _nominate(conn, t, _UNDISCOVERED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (ep,) in _nominate(conn, t, _MOVABLE, (t, n)):
@@ -1358,5 +1505,17 @@ def sweep(conn, *, tenant_id, fake, claimant) -> dict:
             _isolated(conn, t, ep, out, lambda: _restore(conn, t, ep, fake, out))
     for (ep,) in _nominate(conn, t, _DUE, (t, n)):
         _isolated(conn, t, ep, out, lambda: _dispatch(conn, t, ep, fake, claimant, out))
-    out["pages"] = page_emergency_handoffs(conn, tenant_id=t)
+    # Pass 5's configuration: plain reads before the loop, as sweep_pages
+    # makes them; a missing ack-clock row raises LookupError loudly.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, t)
+        ack = _ack_minutes(cur)
+        contact = cur.execute("SELECT contact_ref,channel FROM spine.oncall_contacts WHERE tenant_id=%s",
+                              (t,)).fetchone()
+    pages = out["pages"] = {"sent": 0, "unconfigured": 0, "stale": 0}
+    for (ep,) in _nominate(conn, t, _UNPAGED, (t, contact is not None)):
+        _isolated(conn, t, ep, out, lambda: _page_owed(conn, t, ep, contact, ack, pages), classify=False)
+    for page, ep in _nominate(conn, t, _STALE, (t,)):
+        _isolated(conn, t, page, out, lambda: _page_stale(conn, t, page, ep, pages),
+                  label="page_id", classify=False)
     return out
