@@ -1293,6 +1293,11 @@ BEGIN
  PERFORM spine.eh_context(NEW.tenant_id);
  a:=(SELECT x FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);
  IF a.attempt_id IS NULL THEN PERFORM spine.eh_refuse('eh_permit_claim'); END IF;
+ -- Claim before authority (GUARD-DESIGN Permits). Unlocked pre-read: it can only
+ -- ADD a refusal; the lock order (authority tables before rows) is unchanged and
+ -- the locked check below stays authoritative. A missing row refuses too.
+ IF (SELECT state FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id)
+   IS DISTINCT FROM 'claimed' THEN PERFORM spine.eh_refuse('eh_permit_claim'); END IF;
  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
  PERFORM 1 FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;
  o:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);
