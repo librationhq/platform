@@ -3,8 +3,12 @@
 The HTTP route witnesses a directory session. Neither a Python object nor a
 GUC authenticates that session against a hostile holder of application SQL
 credentials. Schema guards bind valid actors, immutable snapshots and atomic
-proof; they are not cryptographic HTTP-session provenance. No provider,
-discover/sweep, retry, clock firing or dispatch is implemented in this cut.
+proof; they are not cryptographic HTTP-session provenance. ~~No provider,
+discover/sweep, retry, clock firing or dispatch is implemented in this cut.~~
+RETIRED by Cut C (PR-117, 2026-09-29): `sweep`, at the end of this module, is
+the worker's performer — discovery, the non-dispatch transitions, intent, the
+fence around the concrete fake's one call, and lookup-first recovery. Still no
+provider and no broad retry; every decision reads the database's clock.
 """
 from __future__ import annotations
 
@@ -13,14 +17,19 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import re
+import time
 from uuid import UUID
 
 import psycopg
 
 from packages.spine.api.session import WitnessedOperator
+from packages.spine.paging import page_emergency_handoffs
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+
+log = logging.getLogger(__name__)
 
 SCHEMA = "emergency-handoff/v1"
 TEMPLATE_ID = "fictional_referral_v1"
@@ -770,3 +779,584 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
                     (operator.operator_id, json.dumps(request), tenant_id, episode_id))
         result = _episode(cur, tenant_id, episode_id)
     return result
+
+
+# ═════════════════════════════════════════════════════════════════════════
+# PR-117 CUT C — THE PERFORMER (maker 4677, 2026-09-29): plan v2 §1–§6 and
+# §9.2 as amended by PR-119 (A3–A7, A9), PR-121, PR-123 and PR-124. Five
+# bounded passes over actionable work only. Each pass NOMINATES by a plain
+# SELECT outside any transaction; each move is its own top-level transaction
+# that takes PRE(t) and ROWS(ep), re-reads its row under those locks and acts
+# on what it read there, never on the nomination (TC U8).
+# ═════════════════════════════════════════════════════════════════════════
+_CONTENTION = frozenset({"55P03", "57014", "40P01", "40001"})
+_RECOVERABLE = ("adapter_missing", "backend_unavailable")
+_LIVE = ("waiting_proof", "queued", "awaiting_human")
+#: load_authority's refusals (C.1) that mean the authority moved under a
+#: committed claim: the guard's own reason then decides, hold or manual.
+_MOVED = frozenset({"artifact_head_changed", "artifact_already_revoked", "invalid_transition",
+                    "owner_unavailable", "artifact_proof_pending", "artifact_proof_refused"})
+
+#: eh_episode_guard's own waiting_proof→queued admission, over the row `h`.
+_BINDABLE = (
+    "(h.phase='waiting_proof' AND spine.eh_predecessor(h.tenant_id,h.card_id)->>'status'='eligible'"
+    " AND EXISTS(SELECT 1 FROM spine.emergency_handoff_heads hd JOIN spine.emergency_handoff_artifacts x"
+    " ON (x.tenant_id,x.artifact_id)=(hd.tenant_id,hd.artifact_id) WHERE hd.tenant_id=h.tenant_id"
+    " AND spine.eh_artifact_proof(x)='sealed' AND x.expires_at>clock_timestamp() AND x.mode='fake_auto'"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
+    " WHERE r.tenant_id=x.tenant_id AND r.artifact_id=x.artifact_id)"
+    " AND spine.eh_authority_actors(x,coalesce(h.owner_operator_id,x.owner_operator_id))))")
+#: Decision A6's one manual arm: a live or seam-manual episode whose
+#: guard-computed reason is non-null and not a confirmation. Since U2
+#: (0127's eh_invalid_reason, null-artifact branch) the function computes
+#: discovery's own reason — source first, then the head — and NULL while a
+#: stage awaits its fold, so no separate "no head at all" arm exists.
+_INVALID = (
+    "((h.phase IN ('waiting_proof','queued','awaiting_human') OR (h.phase='manual_required'"
+    " AND h.manual_reason IN ('adapter_missing','backend_unavailable')))"
+    " AND spine.eh_invalid_reason(h) IS NOT NULL AND spine.eh_invalid_reason(h)<>'human_confirmed')")
+#: eh_episode_guard's own deadline_missed admission.
+_LATE = (
+    "(h.first_due_at<clock_timestamp() AND h.first_deadline_missed_at IS NULL AND NOT EXISTS("
+    "SELECT 1 FROM spine.emergency_handoff_attempts a WHERE a.tenant_id=h.tenant_id"
+    " AND a.episode_id=h.episode_id AND a.outcome='accepted' AND a.entry_at<=h.first_due_at))")
+#: S1: the retained stage's origin, once one is visible.
+_EARLIER = "(spine.eh_predecessor(h.tenant_id,h.card_id)->>'origin_at')::timestamptz"
+
+# ── the nominations (plan v2 §3.1), each LIMIT batch_limit ─────────────────
+#: Pass 1 (A): contact_attempted cards with no episode yet; `engaged`-only
+#: cards are Contract §1's visible exclusions.
+_UNDISCOVERED = (
+    "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='contact_attempted'"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
+    " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
+    " ORDER BY c.created_at,c.card_id LIMIT %s")
+#: Pass 2a: a state the guard can move now — bind, or manualize (A6).
+_MOVABLE = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
+            " AND h.phase<>'human_confirmed' AND (" + _BINDABLE + " OR " + _INVALID + ")"
+            " ORDER BY coalesce(h.first_due_at,h.origin_at),h.origin_at,h.episode_id LIMIT %s")
+#: Pass 2b: records owed once — the missed first deadline, S1's earlier origin.
+_OWED = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
+         " AND h.phase<>'human_confirmed' AND (" + _LATE + " OR (h.origin_basis='discovery_only' AND "
+         + _EARLIER + "<h.origin_at))"
+         " ORDER BY coalesce(h.first_due_at,h.origin_at),h.origin_at,h.episode_id LIMIT %s")
+# Pass 3 is three bounded arms, in order (Decision A3), so no arm starves
+# another; inside each, rows whose last recorded lookup is still
+# unavailable/conflict sink behind the fresh.
+#: Pass 3, arm 1: expired claims.
+_EXPIRED = (
+    "SELECT a.episode_id,a.attempt_id FROM spine.emergency_handoff_outbox o"
+    " JOIN spine.emergency_handoff_attempts a ON (a.tenant_id,a.attempt_id)=(o.tenant_id,o.attempt_id)"
+    " JOIN spine.emergency_handoffs h ON (h.tenant_id,h.episode_id)=(a.tenant_id,a.episode_id)"
+    " WHERE o.tenant_id=%s AND o.state='claimed' AND o.lease_expires_at<=clock_timestamp()"
+    " ORDER BY coalesce(a.lookup_observations->-1->>'kind' IN ('unavailable','conflict'),false),"
+    "h.origin_at,h.episode_id LIMIT %s")
+#: Pass 3, arm 2: reconcile rows past their lease, pinned to this seam's store.
+_RECONCILE = (
+    "SELECT a.episode_id,a.attempt_id FROM spine.emergency_handoff_outbox o"
+    " JOIN spine.emergency_handoff_attempts a ON (a.tenant_id,a.attempt_id)=(o.tenant_id,o.attempt_id)"
+    " JOIN spine.emergency_handoffs h ON (h.tenant_id,h.episode_id)=(a.tenant_id,a.episode_id)"
+    " WHERE o.tenant_id=%s AND o.state='reconcile'"
+    " AND (o.lease_expires_at IS NULL OR o.lease_expires_at<=clock_timestamp())"
+    " AND a.expected_store_uuid=%s"
+    " ORDER BY coalesce(a.lookup_observations->-1->>'kind' IN ('unavailable','conflict'),false),"
+    "h.origin_at,h.episode_id LIMIT %s")
+#: Pass 3, arm 3: seam restorations (S2), store-matched when an attempt exists.
+_RESTORABLE = (
+    "SELECT h.episode_id FROM spine.emergency_handoffs h LEFT JOIN LATERAL ("
+    "SELECT x.expected_store_uuid,x.lookup_observations->-1->>'kind' AS kind"
+    " FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=h.tenant_id"
+    " AND x.episode_id=h.episode_id ORDER BY x.contact_index DESC LIMIT 1) a ON true"
+    " WHERE h.tenant_id=%s AND h.phase='manual_required'"
+    " AND h.manual_reason IN ('adapter_missing','backend_unavailable') AND NOT h.recovery_pending"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts y WHERE y.tenant_id=h.tenant_id"
+    " AND y.episode_id=h.episode_id AND y.outcome='accepted')"
+    " AND (a.expected_store_uuid IS NULL OR a.expected_store_uuid=%s)"
+    " ORDER BY coalesce(a.kind IN ('unavailable','conflict'),false),h.origin_at,h.episode_id LIMIT %s")
+#: Pass 4 (B, C and the ladder): Contract §6's "sweep batch20 oldest due
+#: items ordered (due_at,origin_at,episode_id)"; held rows stay nominated.
+_DUE = (
+    "SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
+    " AND h.phase IN ('queued','awaiting_human')"
+    " AND NOT h.recovery_pending AND h.next_due_at<=clock_timestamp()"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts a JOIN spine.emergency_handoff_outbox o"
+    " ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id) WHERE a.tenant_id=h.tenant_id"
+    " AND a.episode_id=h.episode_id AND o.state IN ('claimed','reconcile'))"
+    " ORDER BY h.next_due_at,h.origin_at,h.episode_id LIMIT %s")
+
+
+class _CallbackError(Exception):
+    """An exception escaped `fake.accept` itself (TC U1); carries its type name."""
+
+
+def _pre(cur, tenant_id):
+    """PRE(t): Contract §5 lock steps 1–7 with the timeouts — load_authority's prelude."""
+    _start(cur, tenant_id)
+    cur.execute("LOCK TABLE spine.emergency_handoff_heads IN SHARE MODE")
+    cur.execute("LOCK TABLE spine.emergency_handoff_revocations IN SHARE MODE")
+
+
+def _rows(cur, tenant_id, episode_id):
+    """ROWS(ep): steps 8–10 in the guards' own order — the card, the tenant's
+    head, the episode, then its outbox and attempt rows — so the guards
+    re-take held locks and add no edge."""
+    card = cur.execute("SELECT card_id FROM spine.emergency_handoffs WHERE tenant_id=%s AND episode_id=%s",
+                       (tenant_id, episode_id)).fetchone()[0]
+    cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE", (tenant_id, card))
+    cur.execute("SELECT 1 FROM spine.emergency_handoff_heads WHERE tenant_id=%s FOR UPDATE", (tenant_id,))
+    cur.execute("SELECT 1 FROM spine.emergency_handoffs WHERE tenant_id=%s AND episode_id=%s FOR UPDATE",
+                (tenant_id, episode_id))
+    cur.execute("SELECT 1 FROM spine.emergency_handoff_outbox o JOIN spine.emergency_handoff_attempts a"
+                " ON (a.tenant_id,a.attempt_id)=(o.tenant_id,o.attempt_id) WHERE o.tenant_id=%s"
+                " AND a.episode_id=%s ORDER BY o.attempt_id FOR UPDATE", (tenant_id, episode_id))
+
+
+def _manual(cur, tenant_id, episode_id, reason, out):
+    cur.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason=%s"
+                " WHERE tenant_id=%s AND episode_id=%s", (reason, tenant_id, episode_id))
+    out["manual"][reason] = out["manual"].get(reason, 0) + 1
+
+
+def _seen(tenant_id, attempt_id, store, digest, kind, receipt=None):
+    """The typed observation: the guard binds it to the attempt and stamps its DB time."""
+    return {"kind": kind, "store_uuid": str(store), "tenant_id": tenant_id, "attempt_id": attempt_id,
+            "request_sha256": digest, "observed_at_db": None, "receipt": receipt}
+
+
+def _observe(cur, tenant_id, attempt_id, store, digest, seen):
+    """Append the one lookup this transaction acts on (GD: an observation used
+    for a real transition); the fake's status is passed through unchanged."""
+    cur.execute("UPDATE spine.emergency_handoff_attempts SET lookup_observations=lookup_observations||%s::jsonb"
+                " WHERE tenant_id=%s AND attempt_id=%s",
+                (json.dumps([_seen(tenant_id, attempt_id, store, digest, seen.status, seen.receipt)]),
+                 tenant_id, attempt_id))
+
+
+def _uncertain(conn, tenant_id, attempt_id, cause):
+    """TC U1 in a new top-level transaction: the possible entry owes reconciliation (reconcile, P)."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, tenant_id)
+        cur.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause=%s"
+                    " WHERE tenant_id=%s AND attempt_id=%s", (cause, tenant_id, attempt_id))
+
+
+def _discover(conn, t, card, out):
+    """A (plan §3.2): one card per transaction; the guard derives origin, basis,
+    slots, phase, artifact and owner. A concurrent same-card discovery is a
+    no-op (ON CONFLICT DO NOTHING). No lookup, no accept."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        if cur.execute("INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES(%s,%s)"
+                       " ON CONFLICT (tenant_id,card_id) DO NOTHING RETURNING episode_id",
+                       (t, card)).fetchone():
+            out["discovered"] += 1
+
+
+def _state(conn, t, ep, out):
+    """A′ (plan §3.3): bind a waiting_proof episode the guard admits, or
+    manualize a live or seam-manual one with the reason the guard computes,
+    read here under ROWS(ep) — never a reason composed in Python. Returns
+    the reason read (None while the authority is valid)."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        phase, manual, reason, bindable = cur.execute(
+            "SELECT h.phase,h.manual_reason,spine.eh_invalid_reason(h)," + _BINDABLE +
+            " FROM spine.emergency_handoffs h WHERE h.tenant_id=%s AND h.episode_id=%s", (t, ep)).fetchone()
+        if bindable:  # authority_bound; next_due_at := origin, so pass 4 takes it this beat
+            cur.execute("UPDATE spine.emergency_handoffs SET phase='queued' WHERE tenant_id=%s AND episode_id=%s",
+                        (t, ep))
+            out["bound"] += 1
+        elif reason is not None and reason != "human_confirmed" and (phase in _LIVE or manual in _RECOVERABLE):
+            # zz_eh_episode_mirrors then cancels pending rows and turns a
+            # claimed one into reconcile (the guard sets recovery_pending).
+            _manual(cur, t, ep, reason, out)
+        return reason
+
+
+def _drift(conn, t, ep, out):
+    """Where holds are classified (Decision A9). A freeze, or a newly invalid
+    authority, refuses `eh_entry_authority` at B or at the fence; a valid cap
+    change does NOT refuse B (eh_current_epoch checks only the cap's shape) —
+    at the fence it refuses `eh_entry_claim`, the pinned epoch no longer
+    current. A null guard reason is drift: held, never manualized (B1). A
+    non-null one is A′ now. PR-121 (iii): a queued episode whose artifact
+    proof stopped being sealed (E-12) also reads as drift here — held,
+    visible, paged; the label is approximate until E-12 is decided."""
+    if _state(conn, t, ep, out) is None:
+        out["held"]["drift"] += 1
+
+
+def _clock(conn, t, ep, out):
+    """PR-123: a DB clock regression manualizes `clock_uncertain` FIRST, in
+    its own transaction, through the episode's manual branch (which sets
+    recovery_pending). Only a live or seam-manual episode can take it."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        phase, manual = cur.execute("SELECT phase,manual_reason FROM spine.emergency_handoffs"
+                                    " WHERE tenant_id=%s AND episode_id=%s", (t, ep)).fetchone()
+        if phase in _LIVE or manual in _RECOVERABLE:
+            _manual(cur, t, ep, "clock_uncertain", out)
+
+
+def _record(conn, t, ep, out):
+    """Pass 2b: S1's once-only earlier origin, else the missed first deadline."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        row = cur.execute("SELECT h.origin_basis,h.origin_at," + _EARLIER + "," + _LATE +
+                          " FROM spine.emergency_handoffs h WHERE h.tenant_id=%s AND h.episode_id=%s"
+                          " AND h.phase<>'human_confirmed'", (t, ep)).fetchone()
+        if row is None:
+            return
+        basis, origin, earlier, late = row
+        if basis == "discovery_only" and earlier is not None and earlier < origin:
+            cur.execute("UPDATE spine.emergency_handoffs SET origin_at=%s,origin_basis='callback_stage',"
+                        "first_due_at=%s::timestamptz+interval '60 seconds' WHERE tenant_id=%s AND episode_id=%s",
+                        (earlier, earlier, t, ep))
+            out["origin_corrected"] += 1
+        elif late:  # the guard overwrites the value with its own moment
+            cur.execute("UPDATE spine.emergency_handoffs SET first_deadline_missed_at=clock_timestamp()"
+                        " WHERE tenant_id=%s AND episode_id=%s", (t, ep))
+            out["deadline_missed"] += 1
+
+
+def _recover(conn, t, ep, attempt, fake, out):
+    """D (plan §3.6, §4): lookup first, under the locks, for the same id and
+    request hash — never an accept, and no permit consumed."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        row = cur.execute(
+            "SELECT o.state,a.expected_store_uuid,a.request_sha256,h.recovery_pending,"
+            "clock_timestamp()<h.last_observed_at FROM spine.emergency_handoff_outbox o"
+            " JOIN spine.emergency_handoff_attempts a ON (a.tenant_id,a.attempt_id)=(o.tenant_id,o.attempt_id)"
+            " JOIN spine.emergency_handoffs h ON (h.tenant_id,h.episode_id)=(a.tenant_id,a.episode_id)"
+            " WHERE o.tenant_id=%s AND o.attempt_id=%s AND o.state IN ('claimed','reconcile')"
+            " AND (o.lease_expires_at IS NULL OR o.lease_expires_at<=clock_timestamp())",
+            (t, attempt)).fetchone()
+        if row is None:
+            return None
+        state, store, digest, pending, regressed = row
+        if regressed:
+            return "regressed"  # PR-123: never a not_seen under a regression
+        if fake is None or str(store) != fake.store_uuid:
+            # No lookup is possible, and a different store never turns an old
+            # uncertain attempt into not_seen (GD §1): an expired claim is
+            # marked once (U1: reconcile, P); a reconcile row waits.
+            if state == "claimed":
+                cur.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause="
+                            "'unresolved_claim_recovered' WHERE tenant_id=%s AND attempt_id=%s", (t, attempt))
+            return None
+        seen = fake.lookup(tenant_id=t, attempt_id=attempt, request_sha256=digest)
+        _observe(cur, t, attempt, store, digest, seen)
+        if seen.status == "not_seen":
+            # The settle target is the guard's: pending while no reason is
+            # computed (drift included), cancelled once one is (U5/U6).
+            reason = cur.execute("SELECT spine.eh_invalid_reason(h) FROM spine.emergency_handoffs h"
+                                 " WHERE h.tenant_id=%s AND h.episode_id=%s", (t, ep)).fetchone()[0]
+            cur.execute("UPDATE spine.emergency_handoff_outbox SET state=%s WHERE tenant_id=%s AND attempt_id=%s",
+                        ("pending" if reason is None else "cancelled", t, attempt))
+        elif seen.status in ("accepted", "refused") and pending:
+            # S5a: the known outcome and the close of its recovery, one commit.
+            cur.execute("UPDATE spine.emergency_handoffs SET recovery_pending=false"
+                        " WHERE tenant_id=%s AND episode_id=%s", (t, ep))
+        out["recovered"] += 1
+    return None
+
+
+def _restore(conn, t, ep, fake, out):
+    """S2: a seam-manual episode resumes on its same authority once the seam
+    answers; with a pending attempt, only after a fresh not_seen appended in
+    this same transaction. A refusal by drift is a hold (Decision A3)."""
+    with conn.transaction(), conn.cursor() as cur:
+        _pre(cur, t)
+        _rows(cur, t, ep)
+        row = cur.execute(
+            "SELECT a.attempt_id,a.status,a.outcome,a.expected_store_uuid,a.request_sha256,o.state,"
+            "clock_timestamp()<h.last_observed_at FROM spine.emergency_handoffs h LEFT JOIN LATERAL ("
+            "SELECT x.* FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=h.tenant_id"
+            " AND x.episode_id=h.episode_id ORDER BY x.contact_index DESC LIMIT 1) a ON true"
+            " LEFT JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
+            " WHERE h.tenant_id=%s AND h.episode_id=%s AND h.phase='manual_required'"
+            " AND h.manual_reason IN ('adapter_missing','backend_unavailable') AND NOT h.recovery_pending"
+            " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts y WHERE y.tenant_id=h.tenant_id"
+            " AND y.episode_id=h.episode_id AND y.outcome='accepted')", (t, ep)).fetchone()
+        if row is None:
+            return None
+        attempt, status, outcome, store, digest, state, regressed = row
+        if regressed:
+            return "regressed"
+        phase = "queued"
+        if attempt is not None:
+            if status == "observed":
+                if outcome != "refused":
+                    return None
+                phase = "awaiting_human"  # a known refusal keeps its entry-based cadence
+            else:
+                if state != "pending" or str(store) != fake.store_uuid:
+                    return None
+                seen = fake.lookup(tenant_id=t, attempt_id=str(attempt), request_sha256=digest)
+                _observe(cur, t, str(attempt), store, digest, seen)
+                if seen.status != "not_seen":
+                    return None  # U2a/U3/U7: the guard records what the seam said
+        cur.execute("UPDATE spine.emergency_handoffs SET phase=%s,manual_reason=NULL"
+                    " WHERE tenant_id=%s AND episode_id=%s", (phase, t, ep))
+        out["restored"] += 1
+    return None
+
+
+def _intent(conn, t, ep, fake, claimant, out):
+    """Pass 4's one episode under ROWS(ep): the ladder's A′ moves, U0, or B
+    (plan §3.4). Returns "advanced" after contact_advanced, the committed
+    intent (attempt, generation, permit, artifact) once B's COMMIT
+    acknowledgment is observed — the block returned normally — or None."""
+    intent, body_done = None, False
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            _pre(cur, t)
+            _rows(cur, t, ep)
+            row = cur.execute(
+                "SELECT h.phase,h.contact_index,h.artifact_id,spine.eh_invalid_reason(h),"
+                "jsonb_array_length(x.artifact_snapshot->'contacts'),a.attempt_id,a.status,"
+                "a.expected_store_uuid,o.state FROM spine.emergency_handoffs h"
+                " LEFT JOIN spine.emergency_handoff_artifacts x ON (x.tenant_id,x.artifact_id)=(h.tenant_id,h.artifact_id)"
+                " LEFT JOIN spine.emergency_handoff_attempts a"
+                " ON (a.tenant_id,a.episode_id,a.contact_index)=(h.tenant_id,h.episode_id,h.contact_index)"
+                " LEFT JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
+                " WHERE h.tenant_id=%s AND h.episode_id=%s AND h.phase IN ('queued','awaiting_human')"
+                " AND NOT h.recovery_pending AND h.next_due_at<=clock_timestamp() AND NOT EXISTS("
+                "SELECT 1 FROM spine.emergency_handoff_attempts y JOIN spine.emergency_handoff_outbox z"
+                " ON (z.tenant_id,z.attempt_id)=(y.tenant_id,y.attempt_id) WHERE y.tenant_id=h.tenant_id"
+                " AND y.episode_id=h.episode_id AND z.state IN ('claimed','reconcile'))", (t, ep)).fetchone()
+            if row is None:
+                return None
+            phase, index, artifact, reason, contacts, attempt, status, store, state = row
+            if reason is not None:
+                if reason != "human_confirmed":
+                    _manual(cur, t, ep, reason, out)
+                return None
+            if phase == "awaiting_human":
+                if status != "observed":
+                    return None
+                if index + 1 < contacts:  # contact_advanced; due at the prior DB entry_at + 60 s
+                    cur.execute("UPDATE spine.emergency_handoffs SET contact_index=contact_index+1,phase='queued'"
+                                " WHERE tenant_id=%s AND episode_id=%s", (t, ep))
+                    out["advanced"] += 1
+                    return "advanced"
+                _manual(cur, t, ep, "ladder_exhausted", out)
+                return None
+            if fake is None or (store is not None and str(store) != fake.store_uuid):
+                _manual(cur, t, ep, "adapter_missing", out)  # U0: no seam, or the pinned store absent
+                return None
+            if attempt is None:
+                attempt = cur.execute(
+                    "INSERT INTO spine.emergency_handoff_attempts(tenant_id,episode_id,contact_index,"
+                    "expected_store_uuid) VALUES(%s,%s,%s,%s) RETURNING attempt_id",
+                    (t, ep, index, fake.store_uuid)).fetchone()[0]
+            elif state != "pending":
+                return None
+            generation = cur.execute(
+                "UPDATE spine.emergency_handoff_outbox SET state='claimed',claimant=%s"
+                " WHERE tenant_id=%s AND attempt_id=%s AND state='pending' RETURNING lease_generation",
+                (claimant, t, attempt)).fetchone()[0]
+            permit = cur.execute("INSERT INTO spine.emergency_handoff_permits(tenant_id,attempt_id)"
+                                 " VALUES(%s,%s) RETURNING permit_id", (t, attempt)).fetchone()[0]
+            intent = (str(attempt), generation, str(permit), str(artifact))
+            body_done = True  # PR-90's body-end marker: only the COMMIT is left
+    except psycopg.Error as exc:
+        if not body_done or (exc.sqlstate and not conn.closed):
+            raise  # a certain rollback; the caller classifies the refusal
+        # TC U8: B's COMMIT acknowledgment is uncertain. This invocation calls
+        # nothing and looks nothing up; a committed claim is D's, after its
+        # lease, and a slot that never committed is re-prepared as the same id.
+        log.warning("emergency_handoff: intent ACK uncertain; attempt %s generation %s — no call made",
+                    intent[0], intent[1])
+        if conn.closed:
+            raise psycopg.OperationalError(f"intent ACK uncertain for attempt {intent[0]}") from exc
+        return None
+    out["claimed"] += 1
+    return intent
+
+
+def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, out):
+    """C (plan §3.5), only for the (attempt, generation, permit) whose B this
+    invocation committed with an observed ACK. C.1 refines the capability in
+    its own transaction; C.2 is the fence: PRE, ROWS, the re-read, the
+    same-id lookup, lock 3 (eh_validate_entry) and the one bounded call, with
+    every lock held until outcome, proof and projection commit together."""
+    authority = load_authority(conn, tenant_id=t, artifact_id=artifact)  # C.1: a refusal is no call
+    outcome, body_done = None, False
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            _pre(cur, t)
+            _rows(cur, t, ep)
+            row = cur.execute(
+                "SELECT a.request_snapshot,a.request_sha256,a.request_canonical_hex,a.expected_store_uuid"
+                " FROM spine.emergency_handoff_attempts a"
+                " JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
+                " JOIN spine.emergency_handoff_permits p ON (p.tenant_id,p.attempt_id)=(a.tenant_id,a.attempt_id)"
+                " WHERE a.tenant_id=%s AND a.attempt_id=%s AND a.status='prepared' AND o.state='claimed'"
+                " AND o.claimant=%s AND o.lease_generation=%s AND p.permit_id=%s AND p.generation=%s",
+                (t, attempt, claimant, generation, permit, generation)).fetchone()
+            if row is None:
+                return None  # the fence's re-read refuses first (door 4659 A9): zero calls
+            request, digest, raw, store = row
+            index = request["contact_index"]
+            if ((request["artifact_id"], request["artifact_sha256"])
+                    != (authority.artifact_id, authority.artifact_sha256)
+                    or index >= len(authority.contacts)
+                    or (request["contact_ref"], request["endpoint"]) != authority.contacts[index]
+                    or hashlib.sha256(bytes.fromhex(raw)).hexdigest() != digest):
+                _fail("store_refused", "The prepared request does not bind its loaded authority.")
+            seen = fake.lookup(tenant_id=t, attempt_id=attempt, request_sha256=digest)
+            if seen.status != "not_seen":
+                # U7 (known history, no accept) or U2b/U3 (reconcile, P).
+                _observe(cur, t, attempt, store, digest, seen)
+                outcome = seen.status
+            else:
+                # The not_seen used for entry is not appended; lock 3 returns
+                # entry_at = clock_timestamp(), the last statement before the call.
+                entry = cur.execute("SELECT spine.eh_validate_entry(%s,%s,%s,%s,%s::jsonb)",
+                                    (t, attempt, permit, claimant,
+                                     json.dumps(_seen(t, attempt, store, digest, "not_seen")))).fetchone()[0]
+                if entry.get("first_due_at_db") is None:
+                    _fail("store_refused", "The episode has no first due time to bind an entry to.")
+                started = time.monotonic()
+                try:
+                    result = fake.accept(bytes.fromhex(raw), entry=canonical(entry))
+                except Exception as exc:  # noqa: BLE001 — U1, whatever escaped the callback
+                    raise _CallbackError(type(exc).__name__) from exc
+                # Contract §5: over 1 s is an over-budget observation, never a
+                # proof of preemption; the locks stayed held throughout.
+                out["over_budget"] += int(time.monotonic() - started > 1.0)
+                out["entered"] += 1
+                outcome = result.status
+                if outcome in ("accepted", "refused"):
+                    cur.execute("UPDATE spine.emergency_handoff_attempts SET receipt_snapshot=%s::jsonb,"
+                                "result_provenance='accept_result' WHERE tenant_id=%s AND attempt_id=%s",
+                                (json.dumps(result.receipt), t, attempt))
+                else:  # unavailable/conflict, passed through unchanged (PR-121 (ii))
+                    cur.execute("UPDATE spine.emergency_handoff_attempts SET actual_result_kind=%s,"
+                                "result_provenance='accept_result' WHERE tenant_id=%s AND attempt_id=%s",
+                                (outcome, t, attempt))
+            body_done = True
+    except _CallbackError as exc:
+        # TC U1: the callback raised, so its outcome transaction rolled back;
+        # the possible entry is marked in a new one. Never a second accept.
+        _uncertain(conn, t, attempt, "callback_error")
+        out["failures"].append({"episode_id": ep, "error": str(exc)})
+        return None
+    except psycopg.Error as exc:
+        if not body_done or (exc.sqlstate and not conn.closed):
+            raise  # rolled back; after a call, D reconciles by lookup once the lease expires
+        if conn.closed:  # as U8: nothing is written; the world path reconnects
+            raise psycopg.OperationalError(f"outcome ACK uncertain for attempt {attempt}") from exc
+        # Decision A5 (TC U1): the fence's COMMIT ACK is uncertain on a live
+        # connection. One new transaction asks the attempt guard: a refusal
+        # `eh_attempt_immutable` proves the fence committed (the attempt is
+        # observed); success proves it did not — the row is now reconcile with
+        # P, and pass 3 reconciles it lookup-first after the lease.
+        try:
+            _uncertain(conn, t, attempt, "outcome_commit_ack_uncertain")
+        except psycopg.Error as refused:
+            if refused.diag.constraint_name != "eh_attempt_immutable":
+                raise
+            log.warning("emergency_handoff: outcome ACK uncertain; attempt %s already observed", attempt)
+        return None
+    out[outcome if outcome in ("accepted", "refused") else "unknown"] += 1
+    return None
+
+
+def _dispatch(conn, t, ep, fake, claimant, out):
+    """Pass 4's one episode: an advance and the next contact's start happen
+    in ONE beat (PR-124), then the fence for the intent just acknowledged."""
+    intent = _intent(conn, t, ep, fake, claimant, out)
+    if intent == "advanced":
+        intent = _intent(conn, t, ep, fake, claimant, out)
+    if intent and intent != "advanced":
+        _enter(conn, t, ep, fake, claimant, *intent, out)
+
+
+def _isolated(conn, t, key, out, step, *, label="episode_id", classify=True):
+    """One nominated row's move, isolated (plan §3.7). Contention is counted
+    and the next row taken (no broad retry); `eh_budget` is held.cap; drift
+    and a moved authority go to `_drift`; a clock regression to `_clock`;
+    any other refusal is a failure `{episode_id, error: TypeName}`.
+    `not_fictional` (Decision A4) and a closed connection escape to the organ."""
+    try:
+        if step() == "regressed":
+            _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
+    except (HandoffRefused, psycopg.Error) as exc:
+        refusal = exc.code if isinstance(exc, HandoffRefused) else None
+        if conn.closed or refusal == "not_fictional":
+            raise
+        name = exc.diag.constraint_name if isinstance(exc, psycopg.Error) else None
+        if isinstance(exc, psycopg.Error) and exc.sqlstate in _CONTENTION:
+            out["contention"] += 1
+        elif name == "eh_budget":
+            out["held"]["cap"] += 1  # Contract §6: overload queues visibly; nothing refunded
+        elif classify and name == "eh_clock_uncertain":
+            _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
+        elif classify and (name in ("eh_entry_authority", "eh_entry_claim") or refusal in _MOVED):
+            _isolated(conn, t, key, out, lambda: _drift(conn, t, key, out), classify=False)
+        else:
+            out["failures"].append({label: key, "error": type(exc).__name__})
+
+
+def _nominate(conn, t, sql, params):
+    """A pass's nomination: a plain SELECT outside any transaction, after THE ONE GUARD."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, t)
+        return [tuple(str(v) for v in row) for row in cur.execute(sql, params).fetchall()]
+
+
+def sweep(conn, *, tenant_id, fake, claimant) -> dict:
+    """THE GOVERNED HANDOFF PERFORMER — the worker's `emergency_handoff` organ.
+
+    Runs on every beat, with or without a seam. `fake` is the concrete
+    `GovernedHandoffFake` the worker recognised by its exact type, or None.
+    Refuses, before any SQL, a connection that is not idle, autocommit and
+    READ COMMITTED — psycopg's own `isolation_level` included — and commits
+    or rolls back nothing of a caller's. Then the passes, in order:
+
+      1. discovery (A); 2a. state the guard can move now — bind or
+      manualize; 2b. records owed once — the missed deadline, S1; 3.
+      recovery and restoration — expired claims, reconcile rows, seam
+      restorations, three bounded arms (Decision A3); 4. the ladder's moves
+      and dispatch — B, its observed ACK, then C; 5. the emergency pages,
+      window-blind (`paging.page_emergency_handoffs`).
+
+    Decisions read `clock_timestamp()`, never a worker `now`. It never
+    confirms a handoff, releases a hold, chooses recipients, re-authorizes,
+    resets an origin, refunds a reservation or manualizes a drift. Returns
+    counts and record ids only — never a person, endpoint, body or receipt.
+    """
+    if conn.isolation_level not in (None, psycopg.IsolationLevel.READ_COMMITTED):
+        _fail("connection_contract", "This act requires READ COMMITTED.")
+    _connection(conn)
+    # ponytail: the version-1 constant, not a read of the row — the row is
+    # immutable and every transaction's _start refuses one that differs.
+    t, n = str(tenant_id), SETTINGS["batch_limit"]
+    out = {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
+           "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,
+           "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0,
+           "over_budget": 0, "failures": []}
+    for (card,) in _nominate(conn, t, _UNDISCOVERED, (t, n)):
+        _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
+    for (ep,) in _nominate(conn, t, _MOVABLE, (t, n)):
+        _isolated(conn, t, ep, out, lambda: _state(conn, t, ep, out))
+    for (ep,) in _nominate(conn, t, _OWED, (t, n)):
+        _isolated(conn, t, ep, out, lambda: _record(conn, t, ep, out))
+    for ep, attempt in _nominate(conn, t, _EXPIRED, (t, n)):
+        _isolated(conn, t, ep, out, lambda: _recover(conn, t, ep, attempt, fake, out))
+    if fake is not None:
+        for ep, attempt in _nominate(conn, t, _RECONCILE, (t, fake.store_uuid, n)):
+            _isolated(conn, t, ep, out, lambda: _recover(conn, t, ep, attempt, fake, out))
+        for (ep,) in _nominate(conn, t, _RESTORABLE, (t, fake.store_uuid, n)):
+            _isolated(conn, t, ep, out, lambda: _restore(conn, t, ep, fake, out))
+    for (ep,) in _nominate(conn, t, _DUE, (t, n)):
+        _isolated(conn, t, ep, out, lambda: _dispatch(conn, t, ep, fake, claimant, out))
+    out["pages"] = page_emergency_handoffs(conn, tenant_id=t)
+    return out

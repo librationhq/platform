@@ -335,3 +335,94 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, "page.acknowledged",
                  json.dumps(payload)))
+
+
+def page_emergency_handoffs(conn, *, tenant_id: str) -> dict:
+    """THE EMERGENCY HANDOFF PAGES — the performer's pass 5 (PR-117 Cut C;
+    plan v2 §6). Contract §4: "Immediate manual state or any overdue
+    first/next deadline creates a page", and "Emergency page creation and
+    stale-page processing must run without calendar_window/business-hour
+    predicates" — so nothing here reads a window, and `sweep_pages` stays
+    byte-identical (E-5).
+
+    OWED is `eh_page_guard`'s own admission (`manual_required` or
+    `first_due_at` passed), on episodes not confirmed and not yet paged —
+    so an episode nobody can move is still paged, and one whose first
+    contact was on time is paged once `first_due_at` passes (Decision A7,
+    the queue-age reading). One page per subject ever: `_page`, reused,
+    and its `page_one_per_subject`. With no on-call contact the episode
+    reads `unconfigured_contact` and no `page.sent` is fabricated; a later
+    configuration pages it, because the selection keys on `page_id IS NULL`.
+    The oncall_page_ack value is read, never changed. Returns counts."""
+    out = {"sent": 0, "unconfigured": 0, "stale": 0}
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        ack_minutes = _ack_minutes(cur)
+        cur.execute(
+            "SELECT contact_ref, channel FROM spine.oncall_contacts "
+            "WHERE tenant_id = %s", (tenant_id,))
+        contact = cur.fetchone()
+        # ponytail: unbounded — one transaction per owed row and each row
+        # owes one page ever; a LIMIT if a campus ever carries thousands.
+        cur.execute(
+            "SELECT episode_id, card_id, page_status "
+            "FROM spine.emergency_handoffs WHERE tenant_id = %s "
+            "  AND page_id IS NULL AND phase <> 'human_confirmed' "
+            "  AND (phase = 'manual_required' "
+            "       OR first_due_at < clock_timestamp()) "
+            "ORDER BY coalesce(first_due_at, origin_at), episode_id",
+            (tenant_id,))
+        owed = cur.fetchall()
+    for episode_id, card_id, page_status in owed:
+        if contact is not None:
+            out["sent"] += _page(
+                conn, tenant_id=tenant_id, subject_kind="emergency_handoff",
+                subject_id=str(episode_id), card_id=card_id,
+                contact_ref=contact[0], channel=contact[1],
+                ack_minutes=ack_minutes, extra={})
+        elif page_status == "not_due":
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.emergency_handoffs "
+                        "SET page_status = 'unconfigured_contact' "
+                        "WHERE tenant_id = %s AND episode_id = %s "
+                        "  AND page_id IS NULL AND page_status = 'not_due'",
+                        (tenant_id, episode_id))
+                    out["unconfigured"] += cur.rowcount
+
+    # ── stale, window-blind, emergency subjects only: `sweep_pages`' stale
+    # arm restricted to this subject; idempotent on stale_sealed_at ──────
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT page_id, subject_id, card_id, ack_deadline "
+            "FROM spine.pages WHERE tenant_id = %s "
+            "  AND subject_kind = 'emergency_handoff' "
+            "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
+            "  AND ack_deadline < now()",
+            (tenant_id,))
+        overdue = cur.fetchall()
+    for page_id, subject_id, card_id, deadline in overdue:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.pages SET stale_sealed_at = now() "
+                    "WHERE tenant_id = %s AND page_id = %s "
+                    "  AND stale_sealed_at IS NULL "
+                    "RETURNING page_id",
+                    (tenant_id, page_id))
+                if cur.fetchone() is None:
+                    continue
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, "page.stale_escalated", json.dumps({
+                        "page_id": str(page_id),
+                        "subject_kind": "emergency_handoff",
+                        "subject_id": str(subject_id),
+                        "ack_deadline": deadline.isoformat(),
+                        "cascade": "none_configured",
+                        "_actor": {"type": "system_job",
+                                   "ref": "paging.sweep"}})))
+        out["stale"] += 1
+    return out
