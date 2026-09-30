@@ -1,0 +1,21 @@
+# MAKER 4794 — DL-1's cure after door 4746's refusal: three comments true before and after ruling 161, the eighteen probes at every origin state, a `fetch_count = 0` probe (ledger row G-A3, ruling 149; test-only)
+
+**Read `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/briefs/STANDING-BUILD-BRIEF-r17.md` whole first — it binds you.** Your id is 4794 (worker id, container `spine-intake-test-pg-4794`, scratch `<S>/4794/`). A fresh maker: DL-1's maker (4733) built `c3e62e5c`; you cure it and change nothing else.
+
+## Read, whole (C under `exchange/session-prepared-2026-09-25/`)
+1. Door 4746's two reports: `doors/dl1-delivery-matrix-DOOR-4746/REPORT.md` and `REPORT-DELTA-C3E62E5C.md` (REFUSED on B1; A11–A13). Its sabotage diffs under `<S>/4746/sigma/` (D2, D3, D4 `eee3eb0e…`, D5 `5c5fe009…`) are claims you may re-run.
+2. The maker's reports under `makers/dl1-delivery-matrix-MAKER-4733/` (`REPORT.md`, `REPORT-FOLLOWUP.md`).
+3. The two files at `c3e62e5c`: `packages/spine/tests/delivery_receipt_model.py` and `test_delivery_receipt_matrix.py`.
+4. Ruling 161 with the hand's reading and D-17 (C `exchange/RULINGS_2026-09-30.md`, BATCH 11; on the records branch, not on `main` — rule 36: the landed comments cite it by date only, never its content), and the SMS-1 errata's W-5 (`investigations/sms-accept-rung-INV-4749/SMS1-PLAN-ERRATA-1.md`, "W-5 keyed by symbol and test name") — SMS-1 re-derives this model after you; your comments must be true before and after it.
+
+## The hand's decisions (THIS governs)
+- **B1, in the door's own wording:** the three phrases that call the SMS accept rung "the founder's open question" (`delivery_receipt_model.py` ~:20–21 and ~:60–61; `test_delivery_receipt_matrix.py` ~:24) become sentences true both before and after the SMS rung changes, for example (the door's): ACCEPT — "The accept rung the send path records as built (`send.py`). It is neither canon's evidence table nor ruling 71, which chose the channel pair. When the send path's SMS rung changes, this constant and the SMS branch of `expected()` change with it."; the headers — "… not canon's evidence table; whether the SMS accept rung matches canon's table is not what these witnesses can see." No witness changes for B1.
+- **A11, taken whole:** the eighteen probes run on a row at each of the eight origin states per channel (one more loop; 288 writes; no new database), plus a `fetch_count = 0` probe; the door's D4 (the history guard skipping `queued` rows) and D5 (the fetch count reset to zero) are then measured RED by you and stay green nowhere.
+- **A13:** "Correcting the sentence above" names the sentence it corrects ("Correcting 'Ruling71 … selects SMS/email fake wires and their accept states' above: …").
+- **A12** is SMS-1's, not yours.
+
+## Base, branch, worktree
+Base `c3e62e5c6114fd282169a719fa122164b8bddecb` (W2's local branch `claude/dl1-delivery-matrix-4733`; the remote has only `bd16bd18`). `git -C "<W2>" worktree add -b claude/dl1-delivery-matrix-cure-4794 "$HOME/Work/.libration-platform-worktrees/dl1-delivery-matrix-cure-4794" c3e62e5c6114fd282169a719fa122164b8bddecb`. Root every run in your worktree (print `packages.__file__`).
+
+## Evidence, pasted from tool output
+The module green at your tip (`Ran 16 tests` — say the count); the door's D2, D3, D4, D5 and the maker's five sabotages each re-applied to your bytes, uncommitted, red at the named line (D4 and D5 now red — the point of A11), restored with `cmp` equal; the observation lines (probes 288 + the fetch probe); the base's paired sample for seconds; `grep -c "open question"` → 0 in both files; `test_suite_integrity`, `test_fictional_register`, `test_pii`, `archmap --check`; `check_landing --base aec4670b --head HEAD` clean; your container gone. Words only where B1/A13 say; no product byte. Do not push. Trailer paragraph: `Landing-Basis: founder 2026-09-30 · ruling 149 (exchange/RULINGS_2026-09-30.md, on main since 6192c2f3) · the hand's plan DL-1 and its door`, then exactly one `Claude-Session: https://claude.ai/code/session_013AbZj4T1ENzVnQQK4eUre6`, then `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
