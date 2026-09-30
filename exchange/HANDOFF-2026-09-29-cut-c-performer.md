@@ -316,3 +316,7 @@ The hand's one shell call that saved door 4716's L7 hand-back into P, saved pull
 
 ### Capacity and cost
 Week 55% (05:24) → 61% (07:1x) → 66% (08:39) → 73% (11:12) → 82% (14:36). Agents since CHECKPOINT 5 by id: 4722, 4723, 4724, 4725 new; resumptions 4715 ×5 (L4, L5, L6, L6 r2, L7), 4716 ×4, 4720 ×1, 4721 ×1, 4722 ×1. Deliberately not delegated: the merges, the two mark cherry-picks onto the candidate, the digest, the refusal recording.
+
+## CHECKPOINT 7 — 2026-09-30 16:20 IST (the machine's clock) — the recorded stop of the landing day
+
+*The founder's live instruction at 16:17 IST: finish what is in progress, start nothing new, integrate, commit everything, write the handoff, stop. The full handoff is `exchange/HANDOFF-2026-09-30-landing-day-close.md` — the restore point that supersedes CHECKPOINT 6's "where things stand" (the rules, the errors ledger and the capacity curve above still stand). In one line: L8 merged (`main` = `aec4670b`, the candidate whole, PR-179); the evening digest sent; nothing running; the fallback cron cancelled; the ride-back pair complete and waiting on his item 1; records part 15 and the ledger re-derivation are the next hand's first acts. Week 85% at 16:14 IST.*
