@@ -103,3 +103,16 @@ Week 55% (05:24 IST) → 61% (07:1x) → 66% (08:39) → 73% (11:12) → 82% (14
 ---
 
 *Addendum, 16:37 IST (the machine's clock), appended after the recorded stop and before the hand went quiet: **`main`'s push CI on `aec4670b` is GREEN** (run `36704090281`, completed 11:06:39Z; all six shards, vitest and the oracle's success condition). Roadmap item 1 in §3 is therefore answered: proceed from item 2. Nothing else changed.*
+
+## CORRECTIONS to this note — appended Wed Sep 30 21:14:52 IST 2026 (the machine's clock); nothing above is edited
+
+*Two records doors read this note line by line (door 4710's full reading, its A8; door 4745, its B2) and found figures that are false of `main` or do not reproduce. They were the hand's own errors when written (errors ledger 24). Each is corrected here with the command that settles it; the text above stays as it was written.*
+
+1. **§1, the ride-back pair: "twelve commits over the witness tip `923b9b40`"** is wrong. `git rev-list --count 923b9b40..5e1e4c4f` prints 9; over the base `8e9a12da` it prints 13; twelve is the count over `2d168052` only.
+2. **§2, the sentence above the table: "every landing declares `Landing-Basis: founder 2026-09-30 · ruling 122 …`"** is false of the table's first row: records part 14 (#302 → `6192c2f3`) declares `Landing-Basis: unattended · rulings 89 100 …` (`git log -1 --format='%(trailers:key=Landing-Basis)' 6192c2f3`). The eight product landings L1–L8 declare the founder basis.
+3. **§2, row L3: "units 23–28 … three tools/ instruments"** — `main`'s subject is "land: r16 units 23–25 …" (`f42d6527`), and the landing added four `tools/` paths of which two are instruments (`stranger_ceremony.py`, `stranger_namespace.py`; register entries 15–16) and two are accounts (`STRANGER_NAMESPACE.md`, `STRANGER_STAGE2.md`).
+4. **§2, row L4: "units 29–30"** — `main`'s subject is "land: r16 units 26–30 …" (`6efd8538`).
+5. **§2, row L8: "121 evidence files"** — the records commit added 120 paths under `evidence/` and one under `exchange/` (the contract); 121 files in all.
+6. **"Counts, defined": "Register entries on `main`: 24 — 1–10 before today, 11–16 by L1–L3 today"** — headings matching `^## [0-9]+ ` in `exchange/CHECKER_CHANGES.md` number 8 at `6192c2f3`, 13 at `afa45e80` (L1), 14 at `a53fc6a8` (L2), 16 at `f42d6527` (L3) and 24 at `aec4670b` (L8). So entries 1–8 were on `main` before today; L1 added 9–13, L2 added 14, L3 added 15–16, L8 added 17–24.
+7. **§3 item 2: "(records landings are under its cap)"** was false of the very next one: records part 15 (pull request 316) measured 1,147,667 bytes against the CI door's 800,000-byte cap, and the door could not judge it.
+8. **§3 item 3: "213 rows on `main`"** — the ledger's own generated block on `main` reads `rows: 212` (line 105), and the ledger did not change that day.
