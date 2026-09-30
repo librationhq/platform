@@ -259,6 +259,7 @@ from functools import partial
 
 import psycopg
 
+from packages.spine import ride_back
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import sweep_stale
 from packages.spine.paging import sweep_pages
@@ -705,13 +706,26 @@ def _expire(conn, *, tenant_id: str) -> dict:
     So the sweeper reads the process clock and the fence reads the
     database's; both are wall clocks, and a skew between them only decides
     WHICH of the two refuses first — the notice is refused either way.
+
+    **AND THE RIDE-BACK ASK'S HOUSEKEEPING RUNS FIRST, IN ITS OWN CATCH
+    (2026-09-30; PR-135 A1; plan v3 §1.5b).** This organ is ungated, so an
+    ask no text can ever carry still ends here on every campus; first,
+    because `expire_due_notices` has no per-notice isolation and a raise
+    there must not starve it. Its report rides out under `ride_back` only
+    when non-zero, so every exact `{"expired": n}` this organ answered
+    before still reads the same.
     """
+    try:
+        asks = ride_back.housekeep(conn, tenant_id=tenant_id)
+    except Exception as exc:  # noqa: BLE001 — the asks, never the notices
+        asks = {"errors": [{"code": "housekeeping",
+                            "error": type(exc).__name__}]}
     ended = expire_due_notices(conn, tenant_id=tenant_id,
                                now=datetime.now(timezone.utc))
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
-    return {"expired": len(ended)}
+    return {"expired": len(ended), **({"ride_back": asks} if asks else {})}
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
@@ -868,8 +882,16 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # once due.
     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
                                 email_adapter=email_adapter)
+    # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
+    # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
+    # asks, each isolated, reported under `ride_back` only when non-zero.
+    try:
+        asks = ride_back.send_due(conn, tenant_id=tenant_id, adapter=adapter,
+                                  claimant=claimant, limit=RATIFIED_PER_BEAT)
+    except Exception as exc:  # noqa: BLE001 — the asks, never the notices
+        asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     return {"armed": armed, "dispatched": dispatched, "refused": refused,
-            "released": released}
+            "released": released, **({"ride_back": asks} if asks else {})}
 
 
 # ── organ 6: the ratified card ───────────────────────────────────────────
