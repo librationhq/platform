@@ -1115,17 +1115,32 @@ class RideBack(unittest.TestCase):
     differ). One maker writes these witnesses, another builds the product
     until they pass, so no test is shaped to the code it judges.
 
+    **REVISED 2026-09-30 (maker 4696, second round), and the record of the
+    first round is kept, not rewritten.** The founder's rulings 134–137 and
+    147 changed what a reporter's NO does; the plan now standing is v3 as
+    corrected by Errata 1, revision 2 (PR-146, PR-149, PR-151; door 4689
+    SAFE). The first round's commit is cherry-picked onto the product tip
+    and changed by new commits: seven witnesses CHANGE, W-NO is REPLACED by
+    N1 (a checker change; its register entry is drafted in the errata's
+    §8), and N2, N3 and N5 are new here (N4 is `test_statespec.py`'s).
+
     **WHAT IS WITNESSED.** When the work on an SMS-reported card on a
     ride-back leaf is recorded done, a named operator approves ONE ask
     (`POST /api/console/cards/{id}/ride-back`); the worker's own beat sends
     one text — the seated sentence with the place filled, a newline, a link —
     and the reporter's page (`GET /n/{token}`) asks one question with three
     answers (`POST /n/{token}/yes|no|unsure`). YES seals
-    `verification.confirmed` as the reporter's act. NO is written on the
-    ask's row, seals nothing, and holds the card. "I can't tell from here"
-    is written once and leaves the window running. Until the reporter can
-    no longer be asked, the operator's attestation is refused; every hold
-    the MACHINE makes has a bounded end.
+    `verification.confirmed` as the reporter's act. NO seals
+    `verification.negative` and moves the card `work_done → in_progress`
+    (rulings 134, 135): the work reopens, and after the next fix the
+    reporter is asked again; a second NO opens an escalation a named human
+    must answer. "I can't tell from here" is written once and leaves the
+    window running. A NO and "I can't tell" are taken while the ask is live
+    on an unshielded `('active', 'work_done')` card on a fictional campus; a
+    YES needs the whole asking predicate. Only a number the intake matched
+    to a member is asked (ruling 137). Until the reporter can no longer be
+    asked, the operator's attestation is refused; every hold the MACHINE
+    makes has a bounded end or a named human's lever.
 
     **THE CAMPUS.** A graph release of its own, in force for this class: an
     entrance per witness, each routed to one duty seat on `access.entrance`,
@@ -1149,11 +1164,19 @@ class RideBack(unittest.TestCase):
     the protect axis moves with no `UPDATE` (measured by the walk itself).
 
     **ONE DATABASE FOR THE CLASS, SO THE ORDER IS NAMED.** E1 sorts first:
-    it runs on a campus no NO has touched and carries the zero half of W-NO's
-    count. W-WORDS-CHANGED sorts last: it puts a new graph release in force.
-    Rows one witness leaves are real rows to the next, so a beat's counts
-    are read `>=` and every send is filtered to its own reporter's number or
-    its own ask's `client_ref`.
+    it runs on a campus no NO has touched and carries the zero half of N1's
+    `answered_no` count. W-WORDS-CHANGED sorts last: it puts a new graph
+    release in force. Rows one witness leaves are real rows to the next, so
+    a beat's counts are read `>=` and every send is filtered to its own
+    reporter's number or its own ask's `client_ref`.
+
+    **NO EMERGENCY IS LEFT STANDING FOR A BEAT TO FIND.** Since the SMS
+    distress unit, the emergency-handoff organ — first in every beat —
+    nominates any `engaged` card whose reports are all texts
+    (`triage/handoff.py`'s `_SMS_ONLY_ENGAGED`). Every card here is
+    texted, so a fixture that engages an overlay restores it in a `finally`
+    with no beat between (W-WHO, W-TOK), and W-WITHDRAW moves the shield
+    instead. The handoff's arm finds nothing on this campus.
 
     **THE FIRST REDS.** Before the build every test FAILS and none ERRORS:
     each test's first failing assertion runs before any new table, module
@@ -1220,18 +1243,38 @@ class RideBack(unittest.TestCase):
                   "+15550179"),
         "quiet": ("entr-rb-quiet", "Willow Hall west entrance", "rb-quiet",
                   "+15550180"),
+        "reask": ("entr-rb-reask", "Hickory Hall north entrance",
+                  "rb-reask", "+15550181"),
+        "escalate": ("entr-rb-escalate", "Sassafras Hall east entrance",
+                     "rb-escalate", "+15550182"),
+        "reopened": ("entr-rb-reopened", "Buckeye Hall west entrance",
+                     "rb-reopened", "+15550183"),
+        # Mapped, but with NO SMS contact on the roster when the text
+        # arrives: the intake records `endpoint_matched: false` (ruling 137).
+        "unmatched": ("entr-rb-unmatched", "Vine Hall south entrance",
+                      "rb-unmatched", "+15550184"),
         # NOBODY is mapped here: a report about it assesses to zero people.
         "empty": ("entr-rb-empty", "Yew Hall loading entrance", None,
                   "+15550190"),
     }
+    #: The slot whose person has no SMS contact at intake (W-WHO's
+    #: ruling-137 row): `setUpClass` seats that person's email only.
+    UNMATCHED = "unmatched"
     #: A second texter, for the card that carries two reports.
     SECOND = "+15550191"
+    #: The campus's one fictional on-call contact (0120), seated by N3 as
+    #: `test_journey_2_operator_accepts.py` seats its own.
+    ONCALL = "rb-oncall"
     #: A LAWFUL weakening: today's store accepts it on a ride-back leaf, so
     #: a 409 here is the ride-back refusal and nothing older (door 4689 A2).
     ATTEST = {"reason_code": A_CODE, "evidence": EVIDENCE,
               "override_reason": WEAKENING}
     APPROVE = {"reason": "the reporter can tell us from where they are "
                          "whether the entrance works again"}
+    #: The mark every member page carries until the founder's member design
+    #: round (his ruling 147 of 2026-09-30, its own words: "carry the mark
+    #: 'DRAFT, not locked'").
+    DRAFT_MARK = "DRAFT, not locked"
     #: `api/app.py::notice_page`'s three headers, which the page keeps.
     HEADERS = {"Referrer-Policy": "no-referrer",
                "X-Content-Type-Options": "nosniff",
@@ -1283,7 +1326,7 @@ class RideBack(unittest.TestCase):
                     "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
                     "'{\"source_document\":\"plan.pdf\"}')",
                     (T, cls.RELEASE, cls.ontology, node, kind, label))
-            for entrance, _label, member, phone in cls.SLOTS.values():
+            for slot, (entrance, _label, member, phone) in cls.SLOTS.items():
                 cur.execute(
                     "INSERT INTO spine.graph_edges (tenant_id, release_id, "
                     "ontology_release, edge_type, src_node, dst_node, "
@@ -1301,8 +1344,9 @@ class RideBack(unittest.TestCase):
                     "%s,%s)",
                     (T, member, entrance, cls.STORY - timedelta(days=30),
                      cls.STORY - timedelta(hours=1), cls.STORY))
-                for channel, endpoint in (("sms", phone),
-                                          ("email", f"{member}@example.edu")):
+                contacts = (("sms", phone), ("email", f"{member}@example.edu"))
+                for channel, endpoint in (
+                        contacts if slot != cls.UNMATCHED else contacts[1:]):
                     cur.execute(
                         "INSERT INTO spine.member_contacts (tenant_id, "
                         "member_ref, channel, endpoint, source, as_of, "
@@ -1400,14 +1444,17 @@ class RideBack(unittest.TestCase):
                 cls.proof = (sign, f.read(), ca_path, where)
         return cls.proof[:3]
 
-    def _beat(self, adapter=None, *, mind=False, proof=False):
+    def _beat(self, adapter=None, *, mind=False, proof=False,
+              window_at=None):
         """ONE beat of the real worker. `adapter=None` is every deployment
-        that exists today: the dispatch organ is `unconfigured`."""
+        that exists today: the dispatch organ is `unconfigured`. `window_at`
+        (N3's after-hours beat alone) configures the page organ."""
         from packages.spine import worker
         sign, ca, _path = self._authority() if proof else (None, None, None)
         return worker.beat(self.conn, tenant_id=T, adapter=adapter,
                            understanding=self._mind() if mind else None,
-                           sign=sign, trusted_ca_pem=ca, now=self.STORY)
+                           sign=sign, trusted_ca_pem=ca, window_at=window_at,
+                           now=self.STORY)
 
     def _wire(self):
         """`test_notice_page.py`'s fake SMS seam: it records `(endpoint,
@@ -1658,12 +1705,15 @@ class RideBack(unittest.TestCase):
             "'verification-map/v0' AND kind = 'window' AND "
             "key = 'nonresponse_hours'")[0][0])
 
-    def _held_by_no(self):
-        """How many cards a reporter's NO holds: still `('active',
-        'work_done')`, the newest ask answered NO."""
+    def _answered_no(self):
+        """The beat's `answered_no` count, derived here from the rows: the
+        ACTIVE cards whose newest ask is answered NO, of any `resolve` (a NO
+        moves the card to `in_progress`; door 4689 A8). ~~`_held_by_no`,
+        the cards a NO held at `work_done`~~ — retired with the hold by
+        rulings 134 and 135."""
         return self._q(
             "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'active' AND c.resolve = 'work_done' AND ("
+            "AND c.base = 'active' AND ("
             "  SELECT a.state = 'answered' AND a.answer = 'no' "
             "  FROM spine.ride_back_asks a WHERE a.tenant_id = %s "
             "  AND a.card_id = c.card_id "
@@ -1840,9 +1890,11 @@ class RideBack(unittest.TestCase):
         out = self._beat(wire)
         after = self._now()
         self.assertEqual(out["errors"], {}, out)
-        # W-NO's ZERO HALF (PR-135 A3): no card on this campus is held by a
-        # NO — E1 sorts first — so the beat carries no such count.
-        self.assertNotIn("held_by_no", out["lifecycle"].get("ride_back", {}))
+        # N1's ZERO HALF (PR-135 A3; the key renamed by the errata): no card
+        # on this campus has a NO for its newest answer — E1 sorts first — so
+        # the beat carries no such count.
+        self.assertNotIn("answered_no",
+                         out["lifecycle"].get("ride_back", {}))
         [ask] = self._asks(card)
         seated = self._seated()
         self.assertEqual(
@@ -1941,7 +1993,12 @@ class RideBack(unittest.TestCase):
 
         *Construction:* ten cards walked together. REFUSED: an askable card
         with no ask; then, on it, a fixture ask `approved`, moved `sending`,
-        `outcome_ambiguous`, `answered` NO; on a second card a fixture
+        `outcome_ambiguous`, `answered` NO — a NO found at `work_done` is an
+        earlier cycle's (a real NO moves the card to `in_progress`, rulings
+        134/135), so there is no current ask and the reporter is asked
+        first; then, on it, an open `ride_back_negatives` escalation (the
+        task row and `stale_pending`, as `escalation.py::_open` writes them:
+        fixture rows in existing tables); on a second card a fixture
         `sent` moved to `lapsed`. ACCEPTED: `withdrawn`/`not_sent`,
         `suppressed`/`opted_out`, `failed`/`provider_refused`, a web report,
         a campus flipped non-synthetic, a card with nobody beyond the
@@ -1949,8 +2006,10 @@ class RideBack(unittest.TestCase):
         report, a card with two reports. Every move is on the plan's list.
 
         *Surface read:* the attest route's status and sentence — each
-        refusal names the class and the ask's raw state as `repr(state)` —
-        the card's axes, staged seals.
+        refusal names the class and the ask's raw state as `repr(state)`,
+        or "ask the reporter first", or the escalation's "a named human
+        answers the escalation first" (v3 §1.5e) — the card's axes, staged
+        seals.
 
         *σ:* the open-ask branch of the refusal removed — the `approved`
         row answers 200.
@@ -1974,7 +2033,12 @@ class RideBack(unittest.TestCase):
         self._refused(a["card"], "'outcome_ambiguous'")
         self._move(ask, state="answered", answer="no",
                    answered_at=self._now())
-        self._refused(a["card"], "'answered'", "'no'")
+        self._refused(a["card"], "ask the reporter first")
+        self._q("INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+                "kind) VALUES (%s, %s, 'ride_back_negatives')", T, a["card"])
+        self._q("UPDATE spine.cards SET stale_pending = true "
+                "WHERE tenant_id = %s AND card_id = %s", T, a["card"])
+        self._refused(a["card"], "a named human answers the escalation first")
         ask = self._fixture_ask(
             b, "sent", window_ends_at=self._now() + timedelta(hours=72),
             provider_ref="SM-fixture", wire="fake")
@@ -2197,29 +2261,34 @@ class RideBack(unittest.TestCase):
                          seals, "a lapse sealed something")
         self.assertGreaterEqual(self._counted(out, "lifecycle", "lapsed"), 1)
 
-    # ── W-NO ─────────────────────────────────────────────────────────────
-    def test_W_NO_a_reporters_NO_is_RECORDED_HELD_and_NEVER_closed(self):
-        """**W-NO — a reporter's "No" is recorded, held, and never closed
-        (PR-130; Amendment 1 §1; PR-135 A3).**
+    # ── N1 · A REPORTER'S NO (replaces W-NO; a checker change) ───────────
+    def test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work(self):
+        """**N1 — a reporter's "No" is sealed, shown, and reopens the work
+        (rulings 134 and 135; it replaces W-NO, whose assertions of PR-134's
+        interim hold are withdrawn — a checker change, its register entry
+        drafted in the errata's §8).**
 
-        *Failure mode:* a person's "not fixed" is sealed as a verification,
-        averaged away by an operator's attestation, closed by the machine as
-        if it were silence, or kept where nobody can see it.
+        *Failure mode:* a person's "not fixed" is not sealed, not visible to
+        the operator or the maintainer, or does not reopen the work; or the
+        reporter is asked again before the next fix (door 4689 A5).
 
         *Construction:* an askable card; the ask approved and sent; `no` by
         the reporter's page; the holds read; the attestation with a lawful
-        weakening; each word again on the spent link; a beat; a beat with
-        the proof authority.
+        weakening; a second approval; each word again on the spent link; a
+        beat; the ledger; a beat with the proof authority.
 
-        *Surface read:* the ask row; the card's staged rows (none new); the
-        card's axes; the thank-you page; the holds read; the attest route;
-        the refusal's bytes; the lifecycle organ's `ride_back.held_by_no`,
-        which equals the campus's count of cards a NO holds (its zero half
-        is E1's: E1 sorts first); the terminal organ's run and the card's
-        seals.
+        *Surface read:* the ask row; the staged `verification.negative`
+        (payload and actor); the card's axes; the thank-you page; the holds
+        read; the attest route's 409 in the STORE's tuple sentence (not
+        `_refused`, which asserts the ride-back class: A8); the approve
+        route's 409 naming `not_work_done`, and nothing written; the
+        refusal's bytes; the lifecycle organ's `ride_back.answered_no`,
+        equal to `_answered_no` (its zero half is E1's: E1 sorts first);
+        `GET /api/console/cards/{id}/ledger`; the terminal organ's run and
+        the card's seals.
 
-        *σ:* `no` routed to `resolve_verified` — the card leaves
-        `work_done`.
+        *σ:* the NO seals but omits the edge — the card stays `work_done`,
+        red at the tuple.
 
         *First red before the build:* `assertEqual(r.status_code, 200)` on
         the approval.
@@ -2231,7 +2300,6 @@ class RideBack(unittest.TestCase):
         self._beat(self._wire())
         [ask] = self._asks(card)
         self.assertEqual(ask["state"], "sent")
-        staged = self._staged(card)
         r = self.client.post(f"/n/{ask['page_token']}/no")
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIn(self._flat(self._seated()["thanks"]),
@@ -2239,32 +2307,318 @@ class RideBack(unittest.TestCase):
         [ask] = self._asks(card)
         self.assertEqual((ask["state"], ask["answer"]), ("answered", "no"))
         self.assertIsNotNone(ask["answered_at"])
-        self.assertEqual(self._staged(card), staged,
-                         "a reporter's NO staged or sealed something")
+        [negative] = [p for lit, p in self._staged(card)
+                      if lit == "verification.negative"]
+        self.assertEqual(
+            {k: negative.get(k) for k in ("class", "leaf", "ask_id",
+                                          "answer", "negatives", "_actor")},
+            {"class": "reporter_ride_back", "leaf": "access.entrance",
+             "ask_id": ask["ask_id"], "answer": "no", "negatives": 1,
+             "_actor": {"type": "human",
+                        "ref": f"reporter-of:{c['report']}"}})
+        self.assertNotIn("escalation_task_id", negative,
+                         "a FIRST No opened an escalation")
         self.assertEqual(self._tuple(card),
-                         ("active", "work_done", "protect_complete"))
+                         ("active", "in_progress", "protect_complete"),
+                         "a reporter's No did not reopen the work")
         self.assertEqual(
             [(h["ask_id"], h["state"], h["answer"])
              for h in self._holds(card)["ride_back"]],
             [(ask["ask_id"], "answered", "no")])
-        self._refused(card, "'answered'", "'no'")
+        before = self._tuple(card), self._staged(card)
+        r = self._attest(card)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("an attestation expected the card in ('active', "
+                      "'work_done')", r.json()["detail"])
+        self.assertEqual((self._tuple(card), self._staged(card)), before,
+                         "a refused attestation wrote something")
+        # NOT ASKED AGAIN BEFORE THE NEXT FIX (door 4689 A5).
+        approvals = self._approvals(card)
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("not_work_done", r.json()["detail"])
+        self.assertEqual(
+            (self._asks(card), self._approvals(card), self._staged(card)),
+            ([ask], approvals, before[1]),
+            "a refused approval wrote something")
         ref = self._refusal()
         for word in ("yes", "no", "unsure"):
             self._dead(ask["page_token"], word, ref, get=False)
         self.assertEqual(self._asks(card), [ask], "a spent link moved the ask")
         out = self._beat()
-        self.assertEqual(out["lifecycle"].get("ride_back", {}).get(
-                             "held_by_no"),
-                         self._held_by_no())
+        self.assertEqual(
+            out["lifecycle"].get("ride_back", {}).get("answered_no"),
+            self._answered_no())
+        self._sign_in()
+        r = self.client.get(f"/api/console/cards/{card}/ledger")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("verification.negative",
+                      [e["literal"] for e in r.json()["entries"]],
+                      "the operator's ledger does not show the reporter's No")
         self._answer_clocks([card])
         out = self._beat(self._wire(), proof=True)
         self.assertEqual(out["errors"], {}, out)
         self.assertNotIn("unconfigured", out["terminal"])
-        self.assertEqual(self._tuple(card),
-                         ("active", "work_done", "protect_complete"),
-                         "the machine closed a card over a person's NO")
         self.assertEqual([lit for lit, _p in self._staged(card)
                           if lit == "verification.unobtainable"], [])
+
+    def _next_fix(self, card):
+        """THE NEXT FIX, by the product's own road (v3 §1.3): a beat, whose
+        organ 9 drafts a new work order for the reopened card, and a named
+        human's close of it `done`, which walks `in_progress → work_done`."""
+        out = self._beat()
+        self.assertEqual(out["errors"], {}, out)
+        [(wo,)] = self._q("SELECT wo_id::text FROM spine.work_orders WHERE "
+                          "tenant_id = %s AND card_id = %s AND "
+                          "state <> 'closed'", T, card)
+        self._sign_in()
+        r = self.client.post(f"/api/console/work-orders/{wo}/close",
+                             json={"cause": "done"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card)[:2], ("active", "work_done"))
+
+    # ── N2 · ASKED AGAIN AFTER THE NEXT FIX ──────────────────────────────
+    def test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN(self):
+        """**N2 — after a No and the next fix, the reporter is asked again
+        (ruling 134), under a new approval and a new link.**
+
+        *Failure mode:* after a No the reporter is never asked again, or the
+        old link still answers.
+
+        *Construction:* an askable card; the ask approved and sent; `no`;
+        the next fix (`_next_fix`: a beat whose organ 9 drafts the next work
+        order, and the console close of it `done`); the attestation; the old
+        link; a second approval; one beat with the fake wire; `yes` on the
+        new link.
+
+        *Surface read:* the attest route's sentence; the old link's bytes;
+        the approve route; the wire's record (the second text's link and
+        `client_ref`); the asks; the card's axes; the order of the staged
+        `verification.negative` and `verification.confirmed`.
+
+        *σ:* the approval refuses when the newest ask is `answered/no` (the
+        retired interim rule) — red at the second approval.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the first approval.
+        """
+        [c] = self._walk("reask")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [first] = self._asks(card)
+        r = self.client.post(f"/n/{first['page_token']}/no")
+        self.assertEqual(r.status_code, 200, r.text)
+        self._next_fix(card)
+        self._refused(card, "ask the reporter first")
+        self._dead(first["page_token"], "yes", self._refusal())
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200,
+                         f"the reporter was not asked again after the next "
+                         f"fix: {r.text}")
+        wire = self._wire()
+        self._beat(wire)
+        old, new = self._asks(card)
+        self.assertEqual((old["ask_id"], new["state"]),
+                         (first["ask_id"], "sent"))
+        self.assertNotEqual(new["page_token"], first["page_token"])
+        self.assertEqual(
+            [(ref, body.rsplit("/n/", 1)[1]) for to, body, ref in wire.sent
+             if to == c["phone"]],
+            [(new["ask_id"], new["page_token"])])
+        r = self.client.post(f"/n/{new['page_token']}/yes")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card)[:2],
+                         ("active", "verified_resolved"))
+        self.assertEqual(
+            [lit for lit, _p in self._staged(card) if lit in (
+                "verification.negative", "verification.confirmed")],
+            ["verification.negative", "verification.confirmed"])
+
+    # ── N3 · THE SECOND NO ESCALATES ─────────────────────────────────────
+    def test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers(
+            self):
+        """**N3 — at the second No a named human is made to answer (ruling
+        134; the count is PROVISIONAL, 2).**
+
+        *Failure mode:* a second "not fixed" reaches no named human, or the
+        reporter is asked a third time before anyone has answered it.
+
+        *Construction:* an askable card; the campus's one fictional on-call
+        contact seated (`test_journey_2_operator_accepts.py`'s way); two
+        cycles of ask, send, `no` and the next fix between them; one beat
+        with an after-hours window; the next fix BEFORE the task is
+        answered (door 4689 A8); the approval and the attestation; the
+        seat's answer to the task on the stale lane; the approval again. No
+        clock on this card is answered by `_answer_clocks` after the walk.
+
+        *Surface read:* `spine.escalation_tasks` and the card's
+        `stale_pending`; the staged `verification.negative` payloads;
+        `GET /api/console/stale`; the holds read's `open_tasks`; the page
+        row filtered by this task's own id (arm 1 pages every open task on
+        the campus); the approve route's 409 naming the kind; the attest
+        route's escalation sentence; the stale lane's answer.
+
+        *σ:* the count's `>=` made `>` — red at the task assertion.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the first approval.
+        """
+        [c] = self._walk("escalate")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._q("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+                "VALUES (%s, %s) ON CONFLICT (tenant_id) DO NOTHING",
+                T, self.ONCALL)
+        self._beat(self._wire())
+        [first] = self._asks(card)
+        r = self.client.post(f"/n/{first['page_token']}/no")
+        self.assertEqual(r.status_code, 200, r.text)
+        self._next_fix(card)
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        _first, second = self._asks(card)
+        r = self.client.post(f"/n/{second['page_token']}/no")
+        self.assertEqual(r.status_code, 200, r.text)
+        from packages.spine import ride_back
+        self.assertEqual((ride_back.RIDE_BACK_NEGATIVES_BEFORE_ESCALATION,
+                          ride_back.ESCALATION_KIND),
+                         (2, "ride_back_negatives"))
+        tasks = self._q("SELECT task_id::text FROM spine.escalation_tasks "
+                        "WHERE tenant_id = %s AND card_id = %s AND "
+                        "kind = 'ride_back_negatives' AND resolved_at IS NULL",
+                        T, card)
+        self.assertEqual(len(tasks), 1,
+                         "the second No opened no clock a named human answers")
+        [(task,)] = tasks
+        self.assertEqual(self._q("SELECT stale_pending FROM spine.cards "
+                                 "WHERE tenant_id = %s AND card_id = %s",
+                                 T, card), [(True,)])
+        self.assertEqual(
+            [(p.get("negatives"), p.get("escalation_task_id"))
+             for lit, p in self._staged(card)
+             if lit == "verification.negative"],
+            [(1, None), (2, task)])
+        self._sign_in()
+        lane = self.client.get("/api/console/stale").json()["tasks"]
+        self.assertEqual([(t["card_id"], t["kind"]) for t in lane
+                          if t["task_id"] == task],
+                         [(card, "ride_back_negatives")])
+        self.assertEqual([t["kind"] for t in self._holds(card)["open_tasks"]
+                          if t["task_id"] == task], ["ride_back_negatives"])
+        self._beat(window_at=lambda _now: "after_hours")
+        self.assertEqual(
+            self._q("SELECT card_id::text, contact_ref FROM spine.pages "
+                    "WHERE tenant_id = %s AND subject_kind = "
+                    "'escalation_task' AND subject_id = %s", T, task),
+            [(card, self.ONCALL)])
+        # THE NEXT FIX FIRST (A8): the approval's escalation clause, not its
+        # tuple term, is what refuses the third ask.
+        self._next_fix(card)
+        approvals, staged = self._approvals(card), self._staged(card)
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("ride_back_negatives", r.json()["detail"])
+        self.assertEqual(
+            (len(self._asks(card)), self._approvals(card),
+             self._staged(card)), (2, approvals, staged),
+            "a refused approval wrote something")
+        self._refused(card, "a named human answers the escalation first")
+        self._sign_in()
+        r = self.client.post(f"/api/console/stale/{task}/resolve", json={
+            "reason": "the facilities lead walked the entrance with the "
+                      "reporter's report in hand"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._q("SELECT stale_pending FROM spine.cards "
+                                 "WHERE tenant_id = %s AND card_id = %s",
+                                 T, card), [(False,)])
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200,
+                         f"a named human answered and the reporter still "
+                         f"cannot be asked: {r.text}")
+
+    # ── N5 · A SENT ASK STAYS ANSWERABLE ─────────────────────────────────
+    def test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT(  # noqa: E501
+            self):
+        """**N5 — once sent, an ask stays answerable for its window: a No is
+        taken, a Yes is not, while the card's protect track is reopened
+        (door 4689 A1; PR-146; PR-149 as corrected by PR-151).**
+
+        *Failure mode:* a person's "not fixed" is dropped because the card's
+        protect track reopened after the send; or a Yes is sealed as
+        verified on such a card; or the housekeeping withdraws a sent ask
+        that is still answerable.
+
+        *Construction:* an askable card; the ask approved and sent. Then the
+        protect track is reopened by the errata's SECOND choice, the
+        smallest fixture write, in one transaction: an owed
+        `spine.audiences` slot at the next `audience_idx`, and `protect =
+        'guiding'` — the state `audience_added` writes (`statespec/
+        model.py`). The first choice, the correction route then the
+        confession route, was not used: it mints and approves a confession
+        notice to a harmed person that later beats of this shared campus
+        would dispatch, and the errata leaves its cost on this campus
+        unmeasured. Then: the page by GET; `yes`; one beat with no adapter;
+        `no`.
+
+        *Surface read:* the page's status; the refusal's bytes; the card's
+        staged rows; the ask's state; the thank-you page; the staged
+        `verification.negative`; the card's axes.
+
+        *σ:* σ1 the NO asks the full `askable` — red at step 4's 200; σ2 a
+        YES asks only `receivable` — red at step 2's refusal; σ3 WITHDRAW
+        asks the full predicate of a sent ask — red at step 3, the ask
+        found `withdrawn`.
+
+        *First red before the build:* `assertEqual(r.status_code, 200)` on
+        the approval.
+        """
+        [c] = self._walk("reopened")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [ask] = self._asks(card)
+        self.assertEqual(ask["state"], "sent")
+        [(owed,)] = self._q("SELECT coalesce(max(audience_idx), -1) + 1 "
+                            "FROM spine.audiences WHERE tenant_id = %s AND "
+                            "card_id = %s", T, card)
+        with self.conn.transaction():
+            self._q("INSERT INTO spine.audiences (tenant_id, card_id, "
+                    "audience_idx) VALUES (%s, %s, %s)", T, card, owed)
+            self._q("UPDATE spine.cards SET protect = 'guiding' "
+                    "WHERE tenant_id = %s AND card_id = %s", T, card)
+        self.assertEqual(self._tuple(card), ("active", "work_done", "guiding"))
+        # 1. the page renders.
+        page = self.client.get(f"/n/{ask['page_token']}")
+        self.assertEqual(page.status_code, 200, page.text)
+        # 2. a YES is refused, and nothing moves.
+        staged = self._staged(card)
+        self._dead(ask["page_token"], "yes", self._refusal(), get=False)
+        self.assertEqual(self._staged(card), staged,
+                         "a refused Yes staged something")
+        self.assertEqual(self._asks(card), [ask],
+                         "a refused Yes moved the ask")
+        # 3. the housekeeping leaves a sent ask answerable.
+        self._beat()
+        self.assertEqual(self._asks(card)[0]["state"], "sent",
+                         "the housekeeping withdrew a sent ask that is still "
+                         "answerable")
+        # 4. a NO is taken, sealed, and reopens the work.
+        r = self.client.post(f"/n/{ask['page_token']}/no")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(self._flat(self._seated()["thanks"]),
+                      self._page(r.text).flat)
+        self.assertEqual([lit for lit, _p in self._staged(card)
+                          if lit == "verification.negative"],
+                         ["verification.negative"])
+        [ask] = self._asks(card)
+        self.assertEqual((ask["state"], ask["answer"]), ("answered", "no"))
+        self.assertEqual(self._tuple(card),
+                         ("active", "in_progress", "guiding"))
 
     # ── W-NW · NO WIRE ───────────────────────────────────────────────────
     def test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED(
@@ -2333,91 +2687,116 @@ class RideBack(unittest.TestCase):
         report's words stay where they are (a privacy boundary: ruling 99's
         carve-out).**
 
-        *Failure mode:* the ask copies the reporter's number, the capability
-        or the report's text into a permanent seal, an approval, a page or a
-        log line.
+        *Failure mode:* the ask, or the reporter's answer, copies the
+        reporter's number, the capability or the report's text into a
+        permanent seal, an approval, a page, an escalation or a log line.
 
-        *Construction:* an askable card; the ask approved; a beat with the
-        fake wire; the page by GET; `yes`; a beat that folds it. Scanned:
-        every staged and sealed row of the card since the approval (payload
-        and actor), the ask's approval row, the ask row itself (its own
-        token aside), the page and the thank-you page, and every beat's
-        report.
+        *Construction:* two askable cards, one answered YES and one answered
+        NO (the NO leg added under rulings 134 and 135): both asks approved;
+        a beat with the fake wire; each page by GET; `yes` on the first and
+        `no` on the second; a beat that folds them. Scanned, per card: every
+        staged and sealed row of the card since its approval (payload and
+        actor — for the NO, the `verification.negative` itself), the ask's
+        approval row, the ask row itself (its own token aside), the card's
+        escalation rows (a single NO opens none; the table is scanned so a
+        build that opened one would be read too), the page and the
+        thank-you page, and every beat's report.
 
         *Surface read:* those rows and bytes, as text.
 
-        *σ:* `endpoint` added to the `verification.ride_back_sent` payload.
+        *σ:* `endpoint` added to the `verification.ride_back_sent` payload;
+        and `endpoint` added to the `verification.negative` payload.
 
         *First red before the build:* `assertEqual(r.status_code, 200)` on
-        the approval.
+        the first approval.
 
-        **ONE CLAUSE OF THE BRIEF CANNOT HOLD, AND THIS SAYS WHAT DOES.**
-        The page must post its answer to `/n/{token}/{word}` (the plan's
-        §1.4d), so the page carries the token in its three `formaction`
-        targets. What is witnessed instead: the token appears in the page
-        NOWHERE ELSE. And `report.received` seals the reporter's number as
-        its actor (`intake/intake.py`, before this unit), so the scan starts
-        at the approval, not at the report.
+        **ONE CLAUSE OF THE FIRST BRIEF CANNOT HOLD, AND THIS SAYS WHAT
+        DOES.** The page must post its answer to `/n/{token}/{word}` (the
+        plan's §1.5d), so the page carries the token in its three
+        `formaction` targets. What is witnessed instead: the token appears
+        in the page NOWHERE ELSE. And `report.received` seals the reporter's
+        number as its actor (`intake/intake.py`, before this unit), so the
+        scan starts at the approval, not at the report.
         """
-        [c] = self._walk("priv")
-        card = c["card"]
-        [(staged_mark, sealed_mark)] = self._q(
+        answered = self._walk("priv", "priv")
+        marks = {c["card"]: self._q(
             "SELECT (SELECT coalesce(max(staging_seq), 0) FROM "
             "spine.event_staging WHERE tenant_id = %s AND card_id = %s), "
             "(SELECT coalesce(max(seq), 0) FROM spine.events WHERE "
-            "tenant_id = %s AND card_id = %s)", T, card, T, card)
-        r = self._approve(card)
+            "tenant_id = %s AND card_id = %s)",
+            T, c["card"], T, c["card"])[0] for c in answered}
+        r = self._approve(answered[0]["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self._approve(answered[1]["card"])
         self.assertEqual(r.status_code, 200, r.text)
         beats = [self._beat(self._wire())]
-        [ask] = self._asks(card)
-        token = ask["page_token"]
-        page = self.client.get(f"/n/{token}")
-        self.assertEqual(page.status_code, 200, page.text)
-        thanks = self.client.post(f"/n/{token}/yes")
-        self.assertEqual(thanks.status_code, 200, thanks.text)
+        seen = []
+        for c, word in zip(answered, ("yes", "no")):
+            [ask] = self._asks(c["card"])
+            page = self.client.get(f"/n/{ask['page_token']}")
+            self.assertEqual(page.status_code, 200, page.text)
+            thanks = self.client.post(f"/n/{ask['page_token']}/{word}")
+            self.assertEqual(thanks.status_code, 200, thanks.text)
+            seen.append((c, ask, page, thanks))
         beats.append(self._beat())
-        targets = [f for f, _label in self._page(page.text).buttons]
-        self.assertEqual(len(targets), 3)
-        self.assertTrue(all(token in f for f in targets), targets)
-        rest = page.text
-        for target in targets:
-            rest = rest.replace(target, "")
-        [(row,)] = self._q("SELECT row_to_json(a)::text FROM "
-                           "spine.ride_back_asks a WHERE a.tenant_id = %s "
-                           "AND a.ask_id = %s", T, ask["ask_id"])
-        row = json.loads(row)
-        self.assertEqual(row.pop("page_token"), token)
-        surfaces = {
-            "the card's staged rows since the approval": json.dumps(self._q(
-                "SELECT literal, payload FROM spine.event_staging WHERE "
-                "tenant_id = %s AND card_id = %s AND staging_seq > %s",
-                T, card, staged_mark), default=str),
-            "the card's sealed rows since the approval": json.dumps(self._q(
-                "SELECT literal, payload, actor_type, actor_ref FROM "
-                "spine.events WHERE tenant_id = %s AND card_id = %s AND "
-                "seq > %s", T, card, sealed_mark), default=str),
-            "the ask's approval": json.dumps(self._q(
-                "SELECT approver_ref, reason, artifact FROM spine.approvals "
-                "WHERE tenant_id = %s AND approval_id = %s",
-                T, ask["approval_id"]), default=str),
-            "the page, its three answer targets aside": rest,
-            "the thank-you page": thanks.text,
-            "the beats' reports": json.dumps(beats, default=str),
-        }
-        number = c["phone"][-7:]
-        secrets = {"the reporter's number": number,
-                   "the reporter's number, dashed":
-                       f"{number[:3]}-{number[3:]}",
-                   "the token": token,
-                   "the token, bare": token.replace("-", ""),
-                   "the report's words": "will not open for a wheelchair"}
-        for where, text in surfaces.items():
-            for what, secret in secrets.items():
-                self.assertNotIn(secret, text, f"{what} is in {where}")
-        for what in ("the reporter's number", "the reporter's number, dashed",
-                     "the report's words"):
-            self.assertNotIn(secrets[what], json.dumps(row, default=str),
-                             f"{what} is on the ask's own row")
+        self.assertEqual([lit for lit, _p in self._staged(answered[1]["card"])
+                          if lit == "verification.negative"],
+                         ["verification.negative"],
+                         "the NO leg sealed no `verification.negative` to "
+                         "scan")
+        for c, ask, page, thanks in seen:
+            card, token = c["card"], ask["page_token"]
+            staged_mark, sealed_mark = marks[card]
+            targets = [f for f, _label in self._page(page.text).buttons]
+            self.assertEqual(len(targets), 3)
+            self.assertTrue(all(token in f for f in targets), targets)
+            rest = page.text
+            for target in targets:
+                rest = rest.replace(target, "")
+            [(row,)] = self._q("SELECT row_to_json(a)::text FROM "
+                               "spine.ride_back_asks a WHERE a.tenant_id = %s "
+                               "AND a.ask_id = %s", T, ask["ask_id"])
+            row = json.loads(row)
+            self.assertEqual(row.pop("page_token"), token)
+            surfaces = {
+                "the card's staged rows since the approval": json.dumps(
+                    self._q("SELECT literal, payload FROM spine.event_staging "
+                            "WHERE tenant_id = %s AND card_id = %s AND "
+                            "staging_seq > %s", T, card, staged_mark),
+                    default=str),
+                "the card's sealed rows since the approval": json.dumps(
+                    self._q("SELECT literal, payload, actor_type, actor_ref "
+                            "FROM spine.events WHERE tenant_id = %s AND "
+                            "card_id = %s AND seq > %s",
+                            T, card, sealed_mark), default=str),
+                "the ask's approval": json.dumps(self._q(
+                    "SELECT approver_ref, reason, artifact FROM "
+                    "spine.approvals WHERE tenant_id = %s AND "
+                    "approval_id = %s", T, ask["approval_id"]), default=str),
+                "the card's escalation rows": json.dumps(self._q(
+                    "SELECT row_to_json(t)::text FROM spine.escalation_tasks "
+                    "t WHERE t.tenant_id = %s AND t.card_id = %s",
+                    T, card), default=str),
+                "the page, its three answer targets aside": rest,
+                "the thank-you page": thanks.text,
+                "the beats' reports": json.dumps(beats, default=str),
+            }
+            number = c["phone"][-7:]
+            secrets = {"the reporter's number": number,
+                       "the reporter's number, dashed":
+                           f"{number[:3]}-{number[3:]}",
+                       "the token": token,
+                       "the token, bare": token.replace("-", ""),
+                       "the report's words": "will not open for a wheelchair"}
+            for where, text in surfaces.items():
+                for what, secret in secrets.items():
+                    self.assertNotIn(secret, text,
+                                     f"{what} is in {where} ({card})")
+            for what in ("the reporter's number",
+                         "the reporter's number, dashed",
+                         "the report's words"):
+                self.assertNotIn(secrets[what], json.dumps(row, default=str),
+                                 f"{what} is on the ask's own row ({card})")
 
     # ── W-QUIET ──────────────────────────────────────────────────────────
     def test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours(self):
@@ -2695,9 +3074,10 @@ class RideBack(unittest.TestCase):
         """**W-TOK — one refusal shape: no token the page cannot answer is
         told apart from one that never existed (no oracle).**
 
-        *Failure mode:* a spent, expired, forged, moved-card, non-fictional
+        *Failure mode:* a spent, expired, forged, non-fictional, moved-card
         or bad-word link answers differently from an unknown one — or is
-        answered at all, writing a verdict onto a card it cannot move.
+        answered at all, writing a verdict onto a card it cannot move; or an
+        overlay-engaged card's page refuses the No it must take.
 
         *Construction:* three askable cards: one ask approved and sent and
         kept live; one approved, sent and spent by `yes`; on the third, a
@@ -2705,11 +3085,18 @@ class RideBack(unittest.TestCase):
         POST: an unknown token; a forged one (the live token with its last
         hex digit changed — UUID-shaped, since a non-UUID is a 422 today and
         after); the spent one; the expired one; the live one while the
-        campus is flipped non-synthetic (restored in `finally`); the live
-        one after its card moved (the overlay engaged, a fixture write).
-        Refused by POST: a bad word on the live token. The live token is
-        shown answering before and after the flip, so each refusal is the
-        condition's own.
+        campus is flipped non-synthetic (restored in `finally`). Refused by
+        POST: a bad word on the live token. The live token is shown
+        answering before and after the flip, so each refusal is the
+        condition's own. Then two legs on the live card, each a fixture
+        write restored in a `finally` before any beat (no `engaged` card of
+        texts outlives the leg — the SMS distress arm would nominate it):
+        (a) the overlay engaged — the page RENDERS (a No would be taken:
+        `receivable` has no overlay term) and a `yes` gets the unknown
+        token's bytes (a Yes needs the whole predicate); (b) the card's
+        `resolve` moved to `in_progress`, the smallest write that takes it
+        off `('active', 'work_done')` — the page and every word get the
+        unknown token's bytes.
 
         *Surface read:* each response's status, body and headers against
         today's unknown-token response (itself pinned: 404,
@@ -2717,18 +3104,21 @@ class RideBack(unittest.TestCase):
         approval before and after.
 
         *σ:* the window clause dropped from the answer's live-ask filter —
-        the expired link's `yes` is accepted.
+        the expired link's `yes` is accepted; and the page's GET asks the
+        whole `askable` — leg (a)'s page refuses.
 
         *First red before the build:* `assertEqual(r.status_code, 200)` on
         the first approval.
 
-        **Beyond the plan's GET filter, said plainly.** The plan's §1.4d
-        filters the page's GET by the ask's state, window and campus; the
-        brief lists a moved card's token among those refused by GET too, so
-        this witness requires the GET to ask `askable()` as the POST does.
-        A bad word is POST-only: `GET /n/{token}/{word}` is the console's SPA
-        fallback by the incumbent's own design (`api/app.py`,
-        `_MACHINE_PREFIXES`), not a token page.
+        **Revised under PR-146 (door 4689 A1).** The first round required a
+        moved card's GET to be refused; the page now renders wherever a No
+        would be taken (`receivable`: a live ask, a fictional campus, an
+        unshielded `('active', 'work_done')` card), so an overlay-engaged
+        card's page renders and only its Yes is refused, while a card that
+        left `work_done` refuses everything. A bad word is POST-only:
+        `GET /n/{token}/{word}` is the console's SPA fallback by the
+        incumbent's own design (`api/app.py`, `_MACHINE_PREFIXES`), not a
+        token page.
         """
         live, spent, late = self._walk("tok", "tok", "tok")
         ref = self._refusal()
@@ -2763,8 +3153,23 @@ class RideBack(unittest.TestCase):
         self.assertEqual(self.client.get(f"/n/{token}").status_code, 200,
                          "the live token stopped answering for a reason "
                          "that is not the one under test")
-        self._overlay(live["card"], "engaged")
-        self._dead(token, "yes", ref)
+        try:
+            self._overlay(live["card"], "engaged")
+            self.assertEqual(self.client.get(f"/n/{token}").status_code, 200,
+                             "an overlay-engaged card's page refused the No "
+                             "it must take")
+            self._dead(token, "yes", ref, get=False)
+        finally:
+            self._overlay(live["card"], "none")
+        try:
+            self._q("UPDATE spine.cards SET resolve = 'in_progress' "
+                    "WHERE tenant_id = %s AND card_id = %s", T, live["card"])
+            self._dead(token, "yes", ref)
+            for word in ("no", "unsure"):
+                self._dead(token, word, ref, get=False)
+        finally:
+            self._q("UPDATE spine.cards SET resolve = 'work_done' "
+                    "WHERE tenant_id = %s AND card_id = %s", T, live["card"])
         self.assertEqual(self._written(), written,
                          "a refused link wrote something")
 
@@ -2822,39 +3227,53 @@ class RideBack(unittest.TestCase):
         reporter is not the one to ask.**
 
         *Failure mode:* a text to a reporter on a card under a live
-        emergency, a shielded (elevated) card, a card with two reporters, or
-        a card whose people were never assessed.
+        emergency, a shielded (elevated) card, a card with two reporters, a
+        card whose people were never assessed, or — ruling 137 — to a number
+        the intake did not match to a member.
 
-        *Construction:* three walked cards. On the first, the overlay
-        engaged (a fixture write), the approval, the overlay restored; its
-        report elevated (a fixture write, the column 0006 leaves mutable),
-        the approval, the report restored — then the approval that must
-        succeed, the control that the card was otherwise askable. On the
-        second, a second report inserted. The third reports on the entrance
-        nobody is mapped to (no audience estimate).
+        *Construction:* four walked cards. On the first, the overlay engaged
+        (a fixture write), the approval, the overlay restored in a `finally`
+        with no beat between (no `engaged` card of texts is left for the SMS
+        distress arm to nominate); its report elevated (a fixture write, the
+        column 0006 leaves mutable), the approval, the report restored —
+        then the approval that must succeed, the control that the card was
+        otherwise askable. On the second, a second report inserted. The
+        third reports on the entrance nobody is mapped to (no audience
+        estimate). The fourth is texted from a number no live contact on the
+        roster carries, so the intake records `endpoint_matched: false`;
+        then a fixture roster write seats that person's SMS contact at the
+        number, so every later term holds and only the match refuses.
 
-        *Surface read:* the approve route's status; the card's asks,
-        approvals and staged rows (nothing written by a refusal).
+        *Surface read:* the approve route's status (and, for the fourth, its
+        sentence naming `number_unmatched`); the report's provenance; the
+        card's asks, approvals and staged rows (nothing written by a
+        refusal).
 
         *σ:* the elevated clause dropped from `askable()` — the elevated
-        card's approval answers 200.
+        card's approval answers 200; and the match term dropped — the
+        fourth card's approval answers 200.
 
         *First red before the build:* `assertEqual(r.status_code, 409)` on
         the first refusal — the route does not exist yet.
         """
-        plain, crowded, nobody = self._walk("who", "who", "empty")
+        plain, crowded, nobody, unmatched = self._walk(
+            "who", "who", "empty", self.UNMATCHED)
 
-        def refused(card, why):
+        def refused(card, why, term=None):
             approvals, staged = self._approvals(card), self._staged(card)
             r = self._approve(card)
             self.assertEqual(r.status_code, 409, f"{why}: {r.text}")
+            if term is not None:
+                self.assertIn(term, r.json()["detail"], why)
             self.assertEqual((self._asks(card), self._approvals(card),
                               self._staged(card)), ([], approvals, staged),
                              f"{why}: a refused approval wrote something")
 
-        self._overlay(plain["card"], "engaged")
-        refused(plain["card"], "a live emergency overlay")
-        self._overlay(plain["card"], "none")
+        try:
+            self._overlay(plain["card"], "engaged")
+            refused(plain["card"], "a live emergency overlay")
+        finally:
+            self._overlay(plain["card"], "none")
         self._q("UPDATE spine.reports SET shield_level = %s WHERE "
                 "tenant_id = %s AND card_id = %s", "elevated", T,
                 plain["card"])
@@ -2875,42 +3294,79 @@ class RideBack(unittest.TestCase):
         refused(crowded["card"], "a second report")
         refused(nobody["card"], "nobody beyond the reporter and no audience "
                                 "estimate")
+        # RULING 137: before any real wire, a texter is asked only at a
+        # number the intake matched to a member.
+        self.assertEqual(self._q(
+            "SELECT provenance->>'endpoint_matched' FROM spine.reports "
+            "WHERE tenant_id = %s AND card_id = %s", T, unmatched["card"]),
+            [("false",)])
+        self._q("INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s, %s, 'sms', %s, 'sis.contacts', %s, %s)", T,
+                self.SLOTS[self.UNMATCHED][2], unmatched["phone"],
+                self.STORY - timedelta(hours=1), self.STORY)
+        refused(unmatched["card"], "a number the intake did not match",
+                "number_unmatched")
 
     # ── W-WITHDRAW ───────────────────────────────────────────────────────
     def test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY(self):
-        """**W-WITHDRAW — an approved ask on a card that moved is withdrawn
-        by the housekeeping, with its why, where an operator can see it.**
+        """**W-WITHDRAW — an ask on a card that changed is withdrawn by the
+        housekeeping, with its why, where an operator can see it — and a
+        sent one is withdrawn only for the few reasons that end a No too.**
 
-        *Failure mode:* a human-approved send cancelled silently, or sent
-        into a live emergency.
+        *Failure mode:* a human-approved send cancelled silently, or sent to
+        a reporter whose report is now shielded; or a sent ask left
+        answerable on a shielded card.
 
-        *Construction:* an askable card; the ask approved; the card's
-        overlay engaged (a fixture write: the only production writer of
-        `engaged` is intake's INSERT of a new card, so the plan's "by the
-        tripwire route" cannot reach an existing card); ONE beat with NO
-        adapter.
+        *Construction:* two askable cards. Leg 1: the first ask approved;
+        the card's report elevated by the fixture idiom W-AT uses (a write
+        to `spine.reports.shield_level`, a column 0006 declares mutable);
+        ONE beat with NO adapter. Leg 2: the second ask approved and sent by
+        a beat; its report elevated the same way; ONE beat with NO adapter;
+        `no` on its link. (Revised under the errata: the first round engaged
+        an overlay, which leaves an `engaged` card of texts for the SMS
+        distress arm to nominate, and an overlay no longer withdraws a sent
+        ask.)
 
-        *Surface read:* the ask's state and why; the lifecycle organ's
-        `ride_back.withdrawn`; the holds read's `ride_back` row.
+        *Surface read:* the asks' state and why; the lifecycle organ's
+        `ride_back.withdrawn`; the holds read's `ride_back` row; the
+        refusal's bytes.
 
-        *σ:* the WITHDRAW pass skipped — the ask stays `approved`.
+        *σ:* leg 1, the WITHDRAW pass skipped — the ask stays `approved`;
+        leg 2, `receivable` drops its shield term — the ask stays `sent`.
 
         *First red before the build:* `assertEqual(r.status_code, 200)` on
-        the approval.
+        the first approval.
         """
-        [c] = self._walk("withdraw")
-        r = self._approve(c["card"])
+        approved, sent = self._walk("withdraw", "withdraw")
+        r = self._approve(approved["card"])
         self.assertEqual(r.status_code, 200, r.text)
-        self._overlay(c["card"], "engaged")
+        self._q("UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND card_id = %s", T, approved["card"])
         out = self._beat()
-        [ask] = self._asks(c["card"])
+        [ask] = self._asks(approved["card"])
         self.assertEqual((ask["state"], ask["why"]),
-                         ("withdrawn", "card_moved"))
+                         ("withdrawn", "not_askable:elevated"))
         self.assertGreaterEqual(self._counted(out, "lifecycle", "withdrawn"),
                                 1)
         self.assertEqual([(h["ask_id"], h["state"], h["why"]) for h in
-                          self._holds(c["card"])["ride_back"]],
-                         [(ask["ask_id"], "withdrawn", "card_moved")])
+                          self._holds(approved["card"])["ride_back"]],
+                         [(ask["ask_id"], "withdrawn",
+                           "not_askable:elevated")])
+        # ── LEG 2: A SENT ASK ON A CARD NOW SHIELDED.
+        r = self._approve(sent["card"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [ask] = self._asks(sent["card"])
+        self.assertEqual(ask["state"], "sent")
+        self._q("UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND card_id = %s", T, sent["card"])
+        self._beat()
+        [gone] = self._asks(sent["card"])
+        self.assertEqual((gone["state"], gone["why"]),
+                         ("withdrawn", "not_askable:elevated"),
+                         "a sent ask stayed answerable on a shielded card")
+        self._dead(ask["page_token"], "no", self._refusal(), get=False)
 
     # ── W-WORDS ──────────────────────────────────────────────────────────
     def test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use(  # noqa: E501
@@ -2920,18 +3376,21 @@ class RideBack(unittest.TestCase):
 
         *Failure mode:* a sentence the founder did not seat reaches a
         person; a question another leaf's; a page that a screen reader or a
-        phone cannot use; the incumbent page's protections dropped.
+        phone cannot use; the incumbent page's protections dropped; a page
+        whose design he has not locked presented without the mark ruling
+        147 requires.
 
         *Construction:* an askable card; the ask approved; the words module
         read against the seated file ON DISK (§1: the SMS, the lead, the
         twelve questions, the three answers, the thank-you) and the map's
         twelve ride-back leaves; one beat with the fake wire; the page.
 
-        *Surface read:* `packages.spine.ride_back`'s constants; the text as
-        sent; the page's headers, `lang`, `<title>`, `<legend>`, buttons,
-        form method, scripts and words.
+        *Surface read:* `packages.spine.ride_back`'s constants (with
+        `DRAFT_MARK`); the text as sent; the page's headers, `lang`,
+        `<title>`, `<legend>`, buttons, form method, scripts and words —
+        among them "DRAFT, not locked".
 
-        *σ:* one byte of any constant.
+        *σ:* one byte of any constant; the mark dropped from the page.
 
         *First red before the build:* `assertEqual(r.status_code, 200)` on
         the approval.
@@ -2981,6 +3440,11 @@ class RideBack(unittest.TestCase):
         self.assertIn(lead, read.flat)
         self.assertLess(read.flat.index(safety), read.flat.index(lead),
                         "the emergency line is not the page's first line")
+        # RULING 147: a member page carries the mark until his design round.
+        self.assertEqual(ride_back.DRAFT_MARK, self.DRAFT_MARK)
+        self.assertIn(self._flat(self.DRAFT_MARK), read.flat,
+                      "the reporter's page does not carry the mark "
+                      "'DRAFT, not locked'")
 
     # ── W-WORDS-CHANGED (sorts last: it puts a new release in force) ─────
     def test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent(
