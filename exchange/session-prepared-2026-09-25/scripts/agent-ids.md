@@ -225,3 +225,8 @@
 - 4749 — investigator, the SMS accept rung (canon against code) — `adc6e6fd48ff8ebce` — dispatched 2026-09-30T12:54:31Z
 - 4750 — plan door on the test-database template plan — `a28b21d707fb32640` — dispatched 2026-09-30T12:56:43Z
 - resumed 2026-09-30 between 12:44Z and 12:57Z: 4726 (ledger re-cut, step 1), 4734 (OR-1 plan v2, CP-1 errata), 4731 (screens errata 1), 4732 (MB-1/NP-1 plan v2), 4730 (adapters plan v2), 4728 (EM-1 plan v2), 4710 (re-check of the records tool's cure)
+- 4751 — plan door on PII-1 — `a40b0afe0e20c9abc` — dispatched 2026-09-30 about 21:2x IST (see its transcript's first record)
+- 4752 — template-database witness maker — `a8f84487430174cf3`
+- 4753 — plan investigator, the whole-campus proof (TH-1, ruling 158) — `a534c683100145eee`
+- 4754 — plan investigator, the flood queue's mark-and-scrub and the queued render receipt (OV-1, OV-2; ruling 160) — `ac0d3856e66932b65`
+- resumed in the same dispatch: 4709 (records landing A; B and C staged), doors 4742, 4740, 4743, 4741, 4739 (re-checks of the re-cut plans), 4684 (send-crash plan v5), 4733 (DL-1 follow-up commit), 4747 (one more EM-2 witness)
