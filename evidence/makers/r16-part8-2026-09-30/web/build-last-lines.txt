@@ -1,0 +1,17 @@
+Maker 4715, L8: the web build at the same head, right after the tests.
+Command: npm --prefix <the landing worktree>/web run build ; exit status 0; ended Wed Sep 30 15:09:28 IST 2026 (IST, from date).
+Its whole output follows, with 1 terminal control sequence(s) (ESC [ 2 K, erase line) and 1 carriage return(s) removed; nothing else differs:
+
+
+> libration-member-web@0.1.0 build
+> tsc -b && vite build
+
+vite v8.2.0 building client environment for production...
+transforming...✓ 117 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.28 kB
+dist/assets/index-Ddrg0xJx.css   16.46 kB │ gzip:   4.07 kB
+dist/assets/index-DIp1gufX.js   350.82 kB │ gzip: 104.06 kB
+
+✓ built in 409ms
