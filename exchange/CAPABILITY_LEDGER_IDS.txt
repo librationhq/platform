@@ -210,3 +210,12 @@ G-A14-e
 R-S1.overflow-delete
 G-A14-f
 G-J3-f
+G-A4-sms-reserved
+G-A4-page-count
+G-A4-page-transfer
+G-A10-refused-ended
+G-J3-unknown-reach
+G-LS-no-reopens
+G-LS-ask-standing
+G-LS-ask-web-door
+R-S1.phone-matched
