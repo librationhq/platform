@@ -234,3 +234,11 @@
 - 4735 · a2576e52582ee3393 · Investigator 4735: the plan for the test-database template (the oracle's shard capacity)
 - (17:33 IST, resume) 4710 resumed · a5988da51100b9ce3 · Records door 4710: pull request 316 (records part 15)
 - (17:33 IST, resume) 4701 resumed · a9fee591e686dd282 · Door 4701: the as-of plan v5 (round 5, the delta)
+- 4736 · a998cc9b147e51dc7 · Investigator 4736: the decision brief for the founder — Phase 1 scope questions and the holds that block rows
+- 4737 · a9def99812674d2a1 · Door 4737: the capability ledger after the r16 landings (maker 4726's three commits)
+- 4738 · a063c1e56d24696a7 · Door 4738: the EM-2 plan (the reserved-word hold)
+- 4739 · a96858aa9e1dc9044 · Door 4739: the operator-screens plan
+- 4740 · aa6981dc718336400 · Door 4740: the member receipt-door and notice-page plan
+- 4741 · a9fd281f46023a096 · Door 4741: the EM-1 plan (the texted emergency's lawful end)
+- 4742 · ab4455c3f518c2186 · Door 4742: the OR-1 and CP-1 plans
+- 4743 · a2394c91cd685f05c · Door 4743: the adapters plan
