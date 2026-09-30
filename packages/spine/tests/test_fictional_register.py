@@ -29,12 +29,25 @@
 #
 # CHECKED: email addresses, and telephone numbers in the natural prose
 # forms (trailing punctuation, dots, parens, long-distance `1-`, bare
-# ten-digit runs, `+CC` international).
+# ten-digit runs, `+CC` international in two to four groups of two to four
+# digits, unseparated `+` international (E.164) — PII-1).
 #
 # NOT CHECKED, and no wording here should imply otherwise: **names** (no
 # regex separates a fictional surname from a real one), **postal
 # addresses**, anything split across lines, and anything base64- or
-# JSON-escaped. Those stay a human review duty. A guard that pretended
+# JSON-escaped. Nor these **telephone shapes**, a list that is NOT
+# exhaustive (PII-1; plan door 4751's A3; the same list as `pii.py`'s
+# header): an unseparated `+` number of seven digits or fewer; a
+# percent-encoded `+` (`%2B`); a `+` followed by a space; the `00`
+# international prefix, separated or not; a bare run longer than ten digits
+# (an eleven-digit run starting 1, or an international number written
+# without its `+`), outside the ruled Q-39 band; seven-digit local numbers
+# outside the fiction range; 3+7 and slash groupings; national trunk forms
+# and `+44 (0)`; international groupings the `+CC` branch cannot group
+# (`+33 6 NN NN NN NN`, `+91 NNNNN NNNNN`); non-ASCII separators, digits or
+# plus signs; a dialling URI whose digits carry no telephone shape
+# (`addresses_a_person` sees the scheme; `non_fictional_pii` does not).
+# Those stay a human review duty. A guard that pretended
 # otherwise would be exactly the guard-that-guards-nothing this slice
 # keeps finding — and claiming coverage in a header is the same lie as
 # claiming it in a test name.

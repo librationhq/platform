@@ -180,7 +180,7 @@ class SendWorker(unittest.TestCase):
                         "member_ref, channel, endpoint, source, as_of, "
                         "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
                         "%s,%s)",
-                        (T1, ref, f"+1555010{i:02d}",
+                        (T1, ref, f"+155501{i:02d}",
                          NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(
             self.conn, tenant_id=T1, card_id=card, entities=[space],
@@ -303,7 +303,7 @@ class SendWorker(unittest.TestCase):
 
     def test_a_REFUSAL_is_failed_never_dressed_as_delivered(self):
         card, notice, outbox = self._authorized("ref")
-        adapter = FakeAdapter(refuse={"+155501001"})
+        adapter = FakeAdapter(refuse={"+15550101"})
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-ref", adapter=adapter)
         self.assertEqual((out["accepted"], out["failed"]), (2, 1), out)
@@ -313,7 +313,7 @@ class SendWorker(unittest.TestCase):
 
     def test_a_TRANSPORT_DEATH_is_outcome_ambiguous(self):
         card, notice, outbox = self._authorized("amb")
-        adapter = FakeAdapter(ambiguous={"+155501000"})
+        adapter = FakeAdapter(ambiguous={"+15550100"})
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-amb", adapter=adapter)
         self.assertEqual(out["ambiguous"], 1, out)
@@ -632,7 +632,7 @@ class SendWorker(unittest.TestCase):
         with self.assertRaises(psycopg.errors.RaiseException):
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.delivery_projections SET "
-                            "endpoint='+15559999' WHERE notice_id=%s",
+                            "endpoint='+15550140' WHERE notice_id=%s",
                             (notice,))
         with self.assertRaises(psycopg.errors.RaiseException):
             with self.conn.cursor() as cur:

@@ -26,10 +26,22 @@ reads bytes); the str-facing `non_fictional_pii` encodes.
 
 WHAT IS CHECKED: email addresses, and telephone numbers in natural prose
 forms (trailing punctuation, dots, parens, long-distance `1-`, bare
-ten-digit runs, `+CC` international). NOT CHECKED, and no wording here
-implies otherwise: names (no regex separates a fictional surname from a
-real one), postal addresses, anything split across lines or base64/JSON-
-escaped. Those stay a human-review duty; a guard that pretended to catch
+ten-digit runs, `+CC` international in two to four groups of two to four
+digits, unseparated `+` international (E.164)). NOT CHECKED, and no
+wording here implies otherwise: names (no regex separates a fictional
+surname from a real one), postal addresses, anything split across lines
+or base64/JSON-escaped. Nor these telephone shapes — a list that is NOT
+exhaustive (PII-1; plan door 4751's A3): an unseparated `+` number of
+seven digits or fewer; a percent-encoded `+` (`%2B`); a `+` followed by a
+space; the `00` international prefix, separated or not; a bare run longer
+than ten digits (an eleven-digit run starting 1, or an international
+number written without its `+`), outside the ruled Q-39 band; seven-digit
+local numbers outside the fiction range; 3+7 and slash groupings;
+national trunk forms and `+44 (0)`; international groupings the `+CC`
+branch cannot group (`+33 6 NN NN NN NN`, `+91 NNNNN NNNNN`); non-ASCII
+separators, digits or plus signs; a dialling URI whose digits carry no
+telephone shape (`addresses_a_person` sees the scheme; `non_fictional_pii`
+does not). Those stay a human-review duty; a guard that pretended to catch
 them would be the guard-that-guards-nothing this covenant keeps refusing.
 """
 
@@ -64,8 +76,49 @@ PHONE = re.compile(
     # numbers; a bare run starting 2-9 that is not a phone still
     # over-refuses, fail-safe, as ruled.
     rb"|(?<![0-9A-Fa-f])[2-9]\d{9}(?![0-9A-Fa-f])"
-    rb"|\+\d{1,3}(?:[ .-]\d{2,4}){2,4}")      # +CC space-grouped intl form
-ALLOWED_PHONE = re.compile(rb"555[ .-]?01\d\d")
+    rb"|\+\d{1,3}(?:[ .-]\d{2,4}){2,4}"       # +CC space-grouped intl form
+    # E.164 (PII-1) — how a text-message provider writes EVERY number: `+`,
+    # then 8-15 digits, no separator. The `+` is what the hex boundaries
+    # above stand in for: the hex digests, UUIDs and epochs this tree
+    # carries are not written after one. So this branch takes no hex
+    # lookaround — and must not: a provider's signing string glues a
+    # number to the next field's name (`…From+1…Digits…`, `Called+1…`),
+    # and a hex lookaround loses it. `(?!\d)` keeps E.164's ceiling. NOT a
+    # bare run: Q-39's band above is untouched. Appended LAST, so at any
+    # start the earlier branches win — with ONE span that moves: `+` then
+    # ten digits starting 2-9 was the bare branch's ten alone and is now
+    # the `+`'s eleven bytes (`ALLOWED_PHONE` names what that refuses).
+    # ponytail: fail-safe over-refusal of any `+` then 8-15 digits that is
+    # no number — a base64 digest that happens to carry one (constructed by
+    # plan door 4751, none in the tree), semver build metadata, `x+NNNNNNNN`
+    # arithmetic, a signed quantity, a form-encoded body whose space before
+    # an 8-digit number is written `+`. Upgrade: decode the field (a form
+    # body, a base64 value) before the scan, if one ever blocks real work.
+    # ponytail: the missing hex LOOK-BEHIND is witnessed at pattern level
+    # only — `test_the_TELEPHONE_pattern_is_not_vacuous`'s `Called+…` form
+    # is its one witness, and that test walks the tracked tree, which no
+    # sabotaged scanner may do (ruling 63; plan door 4751's A8), so its
+    # sabotage is shown by a probe of the form, never by running the test.
+    # Upgrade: a pattern-only leg for that form, outside the tree walk.
+    rb"|\+\d{8,15}(?!\d)")
+#: THE WHOLE HIT MUST BE A NANP FICTION NUMBER — optional `+1`, optional
+#: long-distance `1`, optional area code, then 555-01xx, and nothing after.
+#: Unanchored, the rule admitted any hit that merely CONTAINED the fiction
+#: digits (measured: a real-shaped bare ten whose area code ends 55 and
+#: whose exchange is 501 read as fiction, and its E.164 spelling would
+#: have too).
+#: ponytail: over-refuses two spellings of FICTION, fail-safe (Q-39:
+#: over-refusal parks a card to a human) and disclosed rather than
+#: witnessed (plan door 4751's A2, classes iv and v) — the short `+1`
+#: fiction followed by a separated group of two to four digits (an
+#: opening-hours sentence: the `+CC` branch takes the group into the hit,
+#: and the whole hit is then no longer the fiction), and `+NPA55501xx`, a `+`
+#: straight before a bare ten with no country code (the E.164 branch now
+#: starts that hit at the `+`, and no fiction spelling starts `+` then an
+#: area code). Upgrade: admit those two spellings by name if a fictional
+#: campus ever needs to write them.
+ALLOWED_PHONE = re.compile(
+    rb"\A(?:\+1[ .-]?)?(?:1[ .-])?(?:\(?\d{3}\)?[ .-]?)?555[ .-]?01\d\d\Z")
 
 #: **A TELEPHONE NUMBER WEARING A URI SCHEME.** `tel:` and `sms:` are the
 #: two the browser dials; `mailto:` and `callto:` are the same class one
