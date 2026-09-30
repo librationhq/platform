@@ -53,6 +53,12 @@ CRITERIA_VERSION = "criteria/v1"
 #: one; naming it here beats fabricating a floor in silence.
 FRESHNESS_THRESHOLD = timedelta(days=2)
 
+#: The impact window around `now` — (before, after) — that step 3 reads
+#: memberships in: ONE reading, used by the first look (`_assess`) and by the
+#: living-audience comparison (`living_audience.py`, RA-1), never a copy.
+#: Its magnitude is the T0 default step 3's comment names.
+IMPACT_WINDOW = (timedelta(days=1), timedelta(days=7))
+
 
 def assess_and_draft(conn, *, tenant_id: str, card_id: str,
                      entities: list[str], owner_ref: str,
@@ -255,8 +261,8 @@ def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
         # console work (1b). It also reaches no seal (§5.6 makes
         # digest-verification the durable property, not window replay), so
         # it is stated here rather than pretended sealed.
-        window_start = now - timedelta(days=1)
-        window_end = now + timedelta(days=7)
+        window_start = now - IMPACT_WINDOW[0]
+        window_end = now + IMPACT_WINDOW[1]
         audience = resolve_people(
             cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
             window_start=window_start, window_end=window_end, now=now,
@@ -272,13 +278,16 @@ def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
     audience = dedupe(audience)
 
     # ── step 6: seal into impact.assessed (the only irreversible act) ──
+    # The seeds ride into the row (0129) so a later look at a standing
+    # notice expands from exactly these, never from a guess (RA-1).
     snapshot_id = seal_assessment(
         conn, audience=audience, criteria_version=criteria_version,
         registry_thresholds={
             # This computation consumes neither, and says so rather than
             # inventing a value — the `not_consumed()` discipline.
             "magnitude_seeds": NO_MAGNITUDE_SEEDS,
-            "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+            "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING},
+        seeds=list(entities))
 
     # **THE DISCLOSED SCOPE (F1): certain-edge-only.** This return and
     # the seal derive from ONE source — `expansion.thresholds`, which

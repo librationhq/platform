@@ -18,6 +18,12 @@ an already-authorized internal caller; repr, errors and ordinary serialization
 failures reveal no supplied identities. This is not a defense against a caller
 that deliberately extracts the values or inspects internals. A future reader
 still needs purpose-bound access, retention and access logging.
+
+2026-10-01 (RA-1), a dated line; the words above are kept and stay true of
+the evaluator, which is still unused: ONE production reader reaches into this
+module — `notify/living_audience.py` reads `_SEEDS["D048-row6"]`, GROUNDWORK
+§7d row 6's numbers, as the one copy its magnitude guard computes from (the
+founder's ruling of 2026-10-01). An edit to that seed moves production parks.
 """
 from __future__ import annotations
 

@@ -1,0 +1,239 @@
+"""THE LIVING AUDIENCE, COMPARED (RA-1; ledger row G-A14-a). A standing
+(`notice_active`) notice's audience as the mirror now reaches it is compared,
+BY IDENTITY, with the audience its approval bound; a change beyond GROUNDWORK
+§7d row 6 parks for a named human. **NOTHING IS APPLIED AND NOTHING IS SENT.**
+
+The hand's plan RA-1 under its Errata 1 (§1.3) and its plan door (4774). The
+founder's rulings it rests on are recorded on the records branch, not yet on
+`main`, so they are cited by date: 2026-09-30, the comparison is planned
+afresh, and a within-guard addition is recorded and nothing is sent until
+canon's addition ride exists; 2026-10-01, the guard is judged per direction on
+the approved count, and with nobody approved any addition parks.
+
+  * **B**, the approved audience STILL OWED: `send._signed_audience`'s
+    members — the people the approval's snapshot bound, less any member whose
+    own revocation withdrew them (the send's own definition). `approved_count`
+    is |B|, so after a revocation it is below the count the approval bound.
+  * **C**, the audience observed now: `living_candidate.acquire_candidate`
+    under the snapshot's recorded seeds (0129), the signed graph, the same
+    criteria and the first look's window rule (`draft.IMPACT_WINDOW`) at the
+    beat's `now`. It seals nothing.
+  * `added = C − B`, `dropped = B − C`. Either direction beyond row 6 against
+    n = |B| parks: a task of `PARK_KIND` on the card, opened in the same
+    transaction as the seal, answered through the existing stale-task route;
+    while it is open the card reaches no terminal (0115). The seal
+    (`impact.reassessed`) records an UNAPPLIED OBSERVATION — counts, never a
+    person — so canon's `ratified_by` (mandatory on a removal) is not reached:
+    no one is removed.
+
+**WHAT IT NEVER DOES.** It never sends, removes, seals an assessment (so the
+card's newest snapshot never moves), moves the notice, calls
+`reassess_notice`, or closes a task. It never observes with guessed seeds, a
+changed criteria version, an unresolvable baseline or an inactive card — each
+is counted by notice id under `unobservable`. It never reads person membership
+on a campus that is not fictional (THE ENCLOSURE, until §10's access logging
+is ON — the hand's choice under the plan's F-1, reversible by his word). It
+never puts a person where they could travel: the seal and the return carry
+counts and notice ids; the digest column is never sealed, exported or logged.
+
+THE CEILINGS, NAMED: only the LAST delta per notice is remembered (D, then D′,
+then D again re-parks D); the yield to a human rests on PostgreSQL's
+`deadlock_timeout` (default 1 s, set nowhere in this repo) exceeding
+`RECORD_LOCK_TIMEOUT` plus the record step's own milliseconds; C is
+certain-edge only, so the day the first look expands its doubt margin (§5.5
+step 2) `acquire_candidate` must move with it or every new notice reads
+`candidate:computation-unavailable`.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+from packages.spine.criteria.people import assert_active_card
+from packages.spine.escalation import open_task
+from packages.spine.notify.audience_delta import _SEEDS
+from packages.spine.notify.draft import (CRITERIA_VERSION, DEPTH_BOUND,
+                                         FRESHNESS_THRESHOLD, IMPACT_WINDOW)
+from packages.spine.notify.living_candidate import (CandidateUnavailable,
+                                                    acquire_candidate)
+from packages.spine.notify.locking import lock_notice_parent
+from packages.spine.notify.send import _signed_audience
+from packages.spine.tenancy import assert_session_tenant
+
+PARK_KIND = "living_audience_parked"
+ACTOR = {"type": "system_job", "ref": "notify.living_audience"}
+#: How long the record step waits on a lock before it yields and retries next
+#: beat — so a named human answering a park is never refused by a deadlock
+#: behind the machine. A provisional engineering number, not a ratified one:
+#: `triage/handoff.py::_start`'s value.
+RECORD_LOCK_TIMEOUT = "250ms"
+#: §7d row 6 from its one copy (the evaluator's seed table): more than P/Q of
+#: the approved audience, or more than ABSOLUTE members, in either direction.
+_P, _Q, _ABSOLUTE = _SEEDS["D048-row6"]
+
+
+class _Unobservable(Exception):
+    """A notice this beat cannot lawfully compare; `code` names why."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def exceeds_guard(*, changed: int, baseline: int) -> bool:
+    """Row 6 in integers, strict: equality never parks. With nobody
+    approved (baseline 0), any change parks."""
+    return changed * _Q > baseline * _P or changed > _ABSOLUTE
+
+
+def _digest(approval_id: str, added: list, dropped: list) -> bytes:
+    return hashlib.sha256(json.dumps([approval_id, added, dropped],
+                                     separators=(",", ":")).encode()).digest()
+
+
+def observe_standing_notices(conn, *, tenant_id: str, now) -> dict:
+    """One pass over every standing notice, each isolated from the others.
+    Returns counts and notice ids, never people — `{observed, recorded,
+    parked, unobservable: [{notice_id, code}], errors: [{notice_id,
+    error}]}` — or `{"enclosed": "not_fictional"}` on a campus that is not
+    fictional, where nothing further is read."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                    (tenant_id,))
+        row = cur.fetchone()
+        if row is None or row[0] is not True:
+            return {"enclosed": "not_fictional"}
+        # ponytail: every standing notice, every beat; a per-beat bound with a
+        # reported backlog when a campus carries hundreds (the plan's D-8).
+        cur.execute(
+            "SELECT notice_id FROM spine.notices WHERE tenant_id = %s "
+            "AND state = 'notice_active' AND NOT harm_correction "
+            "ORDER BY created_at, notice_id", (tenant_id,))
+        notices = [str(n) for (n,) in cur.fetchall()]
+    out = {"observed": len(notices), "recorded": 0, "parked": 0,
+           "unobservable": [], "errors": []}
+    for notice_id in notices:
+        try:
+            result = _observe(conn, tenant_id=tenant_id, notice_id=notice_id,
+                              now=now)
+        except _Unobservable as refused:
+            out["unobservable"].append({"notice_id": notice_id,
+                                        "code": refused.code})
+        except Exception as exc:  # noqa: BLE001 — one notice, never the pass
+            # A lock timeout or a deadlock rolled the record step back whole;
+            # the next beat retries. The TYPE only: no sentence can carry a
+            # person out of here.
+            out["errors"].append({"notice_id": notice_id,
+                                  "error": type(exc).__name__})
+        else:
+            out["recorded"] += result != "unchanged"
+            out["parked"] += result == "parked"
+    return out
+
+
+def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
+    """Compare one standing notice; record what changed. Returns
+    `unchanged`, `within_guard` or `parked`; raises `_Unobservable`."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT n.card_id, n.approval_id, s.snapshot_id, s.seeds, "
+            "s.criteria_version, s.inclusion_traces FROM spine.notices n "
+            "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+            "AND a.approval_id = n.approval_id AND a.card_id = n.card_id "
+            "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
+            "AND s.card_id = n.card_id "
+            "AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            "AND NOT s.harm_correction "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s "
+            "AND n.state = 'notice_active' AND NOT n.harm_correction",
+            (tenant_id, notice_id))
+        row = cur.fetchone()
+        if row is None:
+            raise _Unobservable("no_row")
+        card_id, approval_id, snapshot_id, seeds, criteria, traces = row
+        card_id, approval_id = str(card_id), str(approval_id)
+        if seeds is None:
+            raise _Unobservable("seeds_unrecorded")
+        if criteria != CRITERIA_VERSION:
+            raise _Unobservable("criteria_changed")
+        # §5.5's anti-locating guard BEFORE any membership read, for B as for C.
+        try:
+            assert_active_card(cur, tenant_id, card_id)
+        except ValueError:
+            raise _Unobservable("inactive_card") from None
+        try:
+            signed, members, _ = _signed_audience(cur, tenant_id=tenant_id,
+                                                  traces=traces)
+        except ValueError:
+            raise _Unobservable("baseline_unavailable") from None
+        if len(signed) != len(traces):
+            raise _Unobservable("baseline_unavailable")
+    approved = set(members)
+    try:
+        candidate = acquire_candidate(
+            conn, tenant_id=tenant_id, card_id=card_id, notice_id=notice_id,
+            seeds=list(seeds), window_start=now - IMPACT_WINDOW[0],
+            window_end=now + IMPACT_WINDOW[1], evaluation_at=now,
+            depth_bound=DEPTH_BOUND, freshness_threshold=FRESHNESS_THRESHOLD)
+    except CandidateUnavailable as exc:
+        raise _Unobservable(f"candidate:{exc.code}") from None
+    context = candidate["context"]
+    if (context["approval_id"], context["signed_snapshot_id"]) != (
+            approval_id, str(snapshot_id)):
+        raise _Unobservable("moved")
+    observed = {person["member_ref"] for person in candidate["people"]}
+    added, dropped = sorted(observed - approved), sorted(approved - observed)
+    owed = len(approved)
+    parked = (exceeds_guard(changed=len(added), baseline=owed)
+              or exceeds_guard(changed=len(dropped), baseline=owed))
+    digest = _digest(approval_id, added, dropped)
+
+    # THE RECORD: one short transaction, card then notice (the parent-first
+    # order of every notice writer), then the task, the digest and the seal.
+    with conn.transaction(), conn.cursor() as cur:
+        # It YIELDS rather than holds a named human: the human's resolve takes
+        # the task row then the card, this takes the card then the task, and
+        # PostgreSQL's deadlock check would refuse whichever it picked.
+        cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                    (RECORD_LOCK_TIMEOUT,))
+        try:
+            locked = lock_notice_parent(cur, tenant_id=tenant_id,
+                                        notice_id=notice_id)
+        except LookupError:
+            raise _Unobservable("moved") from None
+        if (locked.state != "notice_active" or locked.harm_correction
+                or locked.card_id != card_id
+                or str(locked.approval_id) != approval_id):
+            raise _Unobservable("moved")
+        cur.execute("SELECT living_delta_digest FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id))
+        if (cur.fetchone()[0] or _digest(approval_id, [], [])) == digest:
+            return "unchanged"
+        cur.execute(
+            "UPDATE spine.notices SET living_delta_digest = %s "
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND state = 'notice_active' AND approval_id = %s",
+            (digest, tenant_id, notice_id, approval_id))
+        if cur.rowcount != 1:
+            raise _Unobservable("moved")
+        classification = "parked" if parked else "within_guard"
+        task_id = (open_task(cur, tenant_id=tenant_id, card_id=card_id,
+                             kind=PARK_KIND) if parked else None)
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s,%s,'impact.reassessed',%s)",
+            (tenant_id, card_id, json.dumps({
+                "notice_id": notice_id, "approval_id": approval_id,
+                "classification": classification,
+                "delta": {"added": len(added), "dropped": len(dropped)},
+                "approved_count": owed, "observed_count": len(observed),
+                "cause": (f"observed, not applied: added {len(added)}, "
+                          f"dropped {len(dropped)}, against {owed} approved "
+                          f"and still owed; guard: more than {_P}/{_Q} or "
+                          f"more than {_ABSOLUTE} in either direction "
+                          "(GROUNDWORK §7d row 6)"),
+                "task_id": task_id, "_actor": ACTOR})))
+    return classification

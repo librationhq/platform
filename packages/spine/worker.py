@@ -33,7 +33,11 @@ replaced by this one; the two are siblings.
      through the REAL fence: a freeze refuses, a revocation refuses, the
      cap refuses, a suppression is recorded per person.
   4. **THE LAST INCH** — `open_restore_reach_tasks` opens the tasks a named
-     human must work, and seals that it did.
+     human must work, and seals that it did. First, in its own catch, the
+     living audience (`notify.living_audience`, RA-1, 2026-10-01) compares
+     each standing notice's audience with the approved one and parks a
+     change beyond §7d row 6 for a named human — inside this organ, not as
+     a new one, because the organ list is bound.
   5. **THE CHAIN** — `fold_staging` folds this beat's staged events into
      the hash chain, and (only when a TSA signer is configured) anchors
      the cards whose folded events are not yet under a Merkle leaf.
@@ -266,6 +270,7 @@ from packages.spine.paging import sweep_pages
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
+from packages.spine.notify.living_audience import observe_standing_notices
 from packages.spine.notify.lifecycle import (complete_recalls,
                                              expire_due_notices, rest_holds)
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
@@ -1780,7 +1785,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                             email_adapter=email_adapter, claimant=claimant),
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
-          lambda: _sweep(conn, tenant_id=tenant_id))
+          lambda: _sweep(conn, tenant_id=tenant_id, now=now))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
     # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
     # tenant it exports is the one this beat just folded and anchored. Its
@@ -1854,8 +1859,17 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     return out
 
 
-def _sweep(conn, *, tenant_id: str) -> dict:
+def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     """The restore-reach sweep, counted rather than quoted.
+
+    **AND THE LIVING AUDIENCE RUNS FIRST, IN ITS OWN CATCH (RA-1,
+    2026-10-01; `_expire`'s ride-back pattern).** `observe_standing_notices`
+    compares each standing notice's audience with the approved one at the
+    beat's domain `now` (the first look's window rule), and its report rides
+    out under `living_audience` only when something was recorded, parked,
+    unobservable, errored or enclosed — so every exact
+    `{"opened", "standing", "refused"}` this organ answered before still
+    reads the same. Counts and notice ids, never a person.
 
     **THE RETURN IS COUNTS AND NOTHING ELSE, DELIBERATELY.** Every row
     `open_restore_reach_tasks` returns names a PERSON (`member_ref`), and
@@ -1867,14 +1881,22 @@ def _sweep(conn, *, tenant_id: str) -> dict:
     (`restore_reach_tasks` + the sealed `restore_reach.opened`), and the
     console's gated `/escalations` is where a witnessed seat reads them.
     """
+    try:
+        living = observe_standing_notices(conn, tenant_id=tenant_id, now=now)
+    except Exception as exc:  # noqa: BLE001 — the comparison, never the reach
+        living = {"errors": [{"notice_id": None, "error": type(exc).__name__}]}
     tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id)
     # `t["refused"]` rather than `.get` since F-09: `derive_unreached` sets
     # the key on EVERY row, so a missing one is now a real defect and should
     # raise here instead of silently counting as "not refused".
-    return {"opened": sum(1 for t in tasks if t.get("opened")),
-            "standing": sum(1 for t in tasks
-                            if not t.get("opened") and not t["refused"]),
-            "refused": sum(1 for t in tasks if t["refused"])}
+    out = {"opened": sum(1 for t in tasks if t.get("opened")),
+           "standing": sum(1 for t in tasks
+                           if not t.get("opened") and not t["refused"]),
+           "refused": sum(1 for t in tasks if t["refused"])}
+    if any(living.get(k) for k in ("recorded", "parked", "unobservable",
+                                   "errors", "enclosed")):
+        out["living_audience"] = living
+    return out
 
 
 def durable_health(dsn: str, conn):
