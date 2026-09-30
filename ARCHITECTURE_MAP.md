@@ -1071,6 +1071,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_lifecycle.py`
 - `test_living_candidate.py`
 - `test_living_loop.py`
+- `test_member_door.py`
 - `test_member_surface_floor.py`
 - `test_memberships.py`
 - `test_migration_release.py`
