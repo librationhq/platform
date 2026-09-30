@@ -1462,6 +1462,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     disowned by the same seal (`_ratified_claims`), and the reporter's read
     says the card is back (`api/app.py::report_read`).
 
+    **AND THE WINDOW'S END (U-CU, 2026-09-30; plan v3 §1.8 as Errata 1,
+    revision 2 re-derives it).** A card `ride_back.closable` names — at
+    `(active, work_done, protect_complete)`, its newest ride-back ask
+    `lapsed` — is closed by the statespec's `close_unverified` through the
+    same engine and the same gate, sealed `verification.unobtainable{ask_id,
+    checkpoint_id, export_sha256}` as this organ's own act, and counted in
+    `closed`, which rides out only when non-zero. The reporter was asked
+    and did not answer inside the ratified window; D-058: a card cannot
+    wait out a person-facing window and call silence an attestation. A
+    card whose protect track still owes people is not named, so it holds
+    nowhere here and its reason is on its own holds read.
+
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
     BEFORE exporting, so its own fresh signature over what the rows say now
@@ -1506,6 +1518,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             "AND protect = 'protect_complete' "
             "ORDER BY created_at, card_id", (tenant_id,))
         rows = cur.fetchall()
+        # THE WINDOW'S END (U-CU): the cards whose newest ride-back ask
+        # lapsed, each with that ask.
+        closing = ride_back.closable(cur, tenant_id)
     held, pending = [], []
     for card_id, base in rows:
         if base == "active":
@@ -1537,7 +1552,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         pending.append(card_id)
     returning = _corrected(conn, tenant_id=tenant_id)
     reentering = _verdict_errors(conn, tenant_id=tenant_id)
-    if not pending and not returning and not reentering:
+    if not pending and not returning and not reentering and not closing:
         return {"resolved": 0, "returned": 0, "held": held,
                 **({"recalled": recalled} if recalled else {})}
     try:
@@ -1546,7 +1561,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # the bytes a skeptic is handed, hashed as written, read back
             write_export(path, export_card(
                 conn, tenant_id=tenant_id,
-                card_id=(pending or list(returning) or reentering)[0]))
+                card_id=(pending or list(returning) or reentering
+                         or list(closing))[0]))
             with open(path, "rb") as f:
                 export_sha256 = hashlib.sha256(f.read()).hexdigest()
             verdict = verify_export(read_export(path),
@@ -1567,8 +1583,13 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                  lambda card: {"verdict_error": True,
                                "prior_terminal": card.prior_terminal.value},
                  {"expect_base": "reopened_for_correction"})
-                for card_id in reentering])
-    done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0}
+                for card_id in reentering]
+             + [(card_id, "close_unverified",
+                 lambda _card, ask=ask: {"ask_id": ask},
+                 {"expect_base": "active", "expect_resolve": "work_done"})
+                for card_id, ask in closing.items()])
+    done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
+            "close_unverified": 0}
     first, *lines = verdict.detail.split("\n")
     for card_id, action, words, expect in moves:
         if not verdict.ok:
@@ -1601,16 +1622,21 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                          "detail": f"{type(exc).__name__}: {exc}"})
     resolved = done["seal_proof"]
     returned = done["reterminalize"] + done["reopen_verdict_error"]
+    closed = done["close_unverified"]
     # `returned` beside `resolved`, at zero too (door 4525 A3): a beat line
     # that omitted it could not say whether the return leg ran at all.
+    # `closed` rides out only when non-zero (`recalled`'s shape), so every
+    # beat that closed nothing reads exactly as before.
     out = {"resolved": resolved, "returned": returned, "held": held,
+           **({"closed": closed} if closed else {}),
            **({"recalled": recalled} if recalled else {})}
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
                   and any(c in ln for c, *_ in moves)]
     if unverified:
         out["unverified"] = unverified
-    if resolved or returned:  # the seals just staged, folded and anchored
+    # the seals just staged, folded and anchored
+    if resolved or returned or closed:
         try:
             _seal(conn, tenant_id=tenant_id, sign=sign)
         except Exception as exc:  # noqa: BLE001 — the seals stand, and so
