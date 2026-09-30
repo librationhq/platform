@@ -637,12 +637,12 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
     """The hold, through the real webhook, the damper and the worker's beat.
 
     The class builds its own database. W1 runs on the seed campus (the one
-    the living loop's stranger exports); W2, W3, W5 and W6 each on a fresh
-    isolated campus, and W-A1 on five (`gh.handoff_isolated_store_fixture`).
-    No sleep, no clock override, no trigger disablement, no skip. W6 alone
-    is green before the build: it guards the web, which the ruling does not
-    reach. W-A1 was written on the build's tip, where it is green by
-    construction; its signal is the sabotage its docstring names.
+    the living loop's stranger exports); W2, W3, W5, W6 and W-A1 each on a
+    fresh isolated campus (`gh.handoff_isolated_store_fixture`). No sleep,
+    no clock override, no trigger disablement, no skip. W6 alone is green
+    before the build: it guards the web, which the ruling does not reach.
+    W-A1 was written on the build's tip, where it is green by construction;
+    its signal is the sabotage its docstring names.
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -1014,17 +1014,18 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         `reserved_word.hit` True because the hold was sealed in place of the
         rule's own verdict.
 
-        Construction: every `member_sms` row of `_RESERVED_WORD_CASES` but
-        the empty text (the route refuses it: `min_length=1`), texted
-        through `POST /webhooks/sms/inbound` from one 555-01xx number. The
-        campus's cap (20 a minute) and its identical-text burst (a third
-        look-alike inside a minute is deferred) would queue rows, and a
-        queued row has no card, so the rows are dealt across five fresh
-        isolated campuses by stride — campus k takes rows k, k+5, … — at
-        most 17 to a campus, and the table's non-held look-alikes that fold
-        to one content key ("S O S", "S\\u200bOS", "S\\nOS", …) at most two
-        to a campus (measured on this table). A row the damper queued
-        anyway fails `_text`'s FIXTURE line, never a verdict.
+        Construction: one fresh isolated campus; every `member_sms` row of
+        `_RESERVED_WORD_CASES` but the empty text (the route refuses it:
+        `min_length=1`), texted through `POST /webhooks/sms/inbound` from one
+        555-01xx number. The damper's cap (20 a minute) and its
+        identical-text burst (a third look-alike inside a minute is
+        deferred; the table's look-alikes fold to one content key — "S O S",
+        "S\\u200bOS", "S\\nOS", …) would queue rows, and a queued row has no
+        card. So both knobs are lifted for this drive only, in the dicts
+        they live in, as `test_sms_help` lifts the window: they are W3's and
+        W2's subjects, not this one's, and every other step of the path is
+        the real one. A row the damper queued anyway fails `_text`'s FIXTURE
+        line, never a verdict.
 
         Surfaces read, per row: the card's overlay, its report's lane and
         the reply's `emergency_redirect` (W-A1), each against `engages(text,
@@ -1041,19 +1042,15 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         not redirected); (W-A3) `"hit": held` sealed in place of `rw` — red
         at "There is smoke in the fictional stairwell", the one tripwire row.
         """
-        # ponytail: a stride fitted to this table (stride 6 put three
-        # look-alikes on one campus). A row added later can need another
-        # stride, and `_text`'s FIXTURE says so; the upgrade is dealing rows
-        # by `damper.content_key`, so no campus ever sees a third look-alike.
-        stride = 5
-        number = "+15550161"
         texts = [text for channel, text, _held in _RESERVED_WORD_CASES
                  if channel == "member_sms" and text]
-        for k in range(stride):
-            gh.handoff_isolated_store_fixture(self)
-            for words in texts[k::stride]:
+        gh.handoff_isolated_store_fixture(self)
+        lifted = len(texts)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": lifted}), \
+                mock.patch.dict(damper.BURST, {"identical_tolerance": lifted}):
+            for words in texts:
                 with self.subTest(text=words):
-                    reply, card = self._text(number, words)
+                    reply, card = self._text("+15550161", words)
                     held = intake_module.engages(words, "member_sms")
                     lane = self.conn.execute(
                         "SELECT intake_priority FROM spine.reports "
