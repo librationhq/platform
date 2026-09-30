@@ -217,3 +217,11 @@
 - 4725 · aa3e73edc54d96b4d · Bypass door 4725: L8's guard re-pins and instrument changes (door 4708's B3)
 - (14:39 IST) door 4716's L7 round done — SAFE on pull request 313, merged `fba1b162`; the save of its hand-back into C was refused by the guard (docket, 14:39 IST); the L7 report stands in the transcript.
 - (14:53 IST) bypass door 4725 done — NO / SAFE; report saved. Maker 4715 resumed for L8 (`a2830ef5ad4716af0`).
+- (17:04 IST, resume) 4688 resumed · a904a31d5d58c0613 · Door 4688: the send-crash plan's Amendment 1, judged at r17
+- (17:04 IST, resume) 4701 resumed · a9fee591e686dd282 · Door 4701: the as-of plan v4, judged at r17
+- 4726 · ad6ad11cf0674cd2d · Maker 4726: the capability ledger after the r16 landings (ruling 125)
+- 4728 · a2a63f295335aaf01 · Investigator 4728: the plan for EM-1, the texted emergency's lawful end (ruling 126)
+- 4729 · a1f3af165a7235318 · Investigator 4729: the plan for EM-2, the reserved-word hold (ruling 127)
+- 4730 · a43b34f7c2474e9e4 · Investigator 4730: the plan for the four adapters to their seams (rulings 138, 139)
+- 4731 · a9f540748c491875a · Investigator 4731: the plan for the operator screens the console lacks (ruling 147)
+- 4732 · ab7df1848783defa4 · Investigator 4732: the plan for the member's receipt door and the notice page (rulings 144, 147)

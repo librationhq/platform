@@ -1,0 +1,23 @@
+# INVESTIGATOR 4729 — THE PLAN for EM-2: a texted reserved word places the emergency hold and pages (the founder's ruling 127; serves ledger rows J-1.distress, AC-14, AC-4)
+
+**Read `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/briefs/STANDING-PLAN-BRIEF-r17.md` whole first — it is the other half of this brief and binds you.** Your id is 4729; your scratch directory is `<S>/4729/`.
+
+## The unit, in one paragraph
+The founder ruled (127, `exchange/RULINGS_2026-09-30.md` on `main` — read it whole): "A text that is ONLY a reserved word, or that contains 911 or SOS as its own word, is held and paged. EMERGENCY and URGENT inside a longer text stay with the danger tripwire, because they are ordinary words in facilities reports. A false alarm costs a page; a miss costs far more." The hand's reading: "'As its own word' is a token bounded by non-letters and non-digits, case-insensitive; the precision the rule costs is measured against AC-14's floor and reported." Not selected: "Keep reply-only" — which is what the tree does today.
+
+## The tree you plan against
+**`origin/main` at `aec4670ba83f7613a85f83a33628e2034ffa5c3e`** — the program expects no migration, so this unit is built on `main` and lands by itself as soon as it is doored. If your reading shows a migration IS needed, say so at the top of your hand-back: the unit then moves to the r17 queue.
+
+## What the root verified from the bytes at `main` (verify each; say what you find different)
+- `packages/spine/api/app.py:706` `def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:`; `:266` "An SMS cannot render a persistent button, so a reserved …"; `:762` "# A reserved emergency word does NOT short-circuit — it falls through"; `:817` "# The REDIRECT (a tripwire hit or a reserved word — a fact about the …".
+- The witness modules today: `packages/spine/tests/test_sms_inbound.py`, `test_sms_help.py` (the HELP keyword unit, landed with L1), `test_overlay_release.py` (the SMS distress arm: an SMS-only `engaged` card is a manual obligation and the human on call is paged — landed with L8; `packages/spine/triage/handoff.py:839`, `:1445`).
+- The record: door 4695's report on the SMS distress unit (`exchange/session-prepared-2026-09-25/doors/sms-distress-DOOR-4695/REPORT.md` in C) and its plan (`…/investigations/sms-distress-PLAN-INV-4683/`), where this question was S3.
+
+## The questions your plan must answer (beyond the standing sections)
+1. **Today, exactly:** for each of EMERGENCY, 911, URGENT, SOS — alone, with punctuation or whitespace, in any case, inside a longer text, in a text that also trips the danger tripwire, from a matched number and from an unmatched one: what `sms_inbound` does, what is sealed, what reply is returned, whether a card exists, whether a hold is placed, whether anyone is paged. Read the code; quote it; tabulate.
+2. **After, exactly:** the same table under ruling 127. "Held and paged" in the store's own terms: which overlay state, by which writer, sealed with which literal and actor; and that the landed SMS distress arm then pages the human on call without change (or what must change).
+3. **The token rule** as one small pure function with its cases (Unicode letters and digits; "9-1-1", "911!", "SOS.", "sos" inside "isosceles" or "Rossos"; a bare word with a trailing signature line) and where it lives so that the tripwire and the reply path cannot disagree with it.
+4. **What the texter is told** (the reply's words: seated or "DRAFT — not seated"; never a promise the machine cannot keep — a human is paged; nobody has been reached) and what the operator reads.
+5. **The cost, measured:** the rule's false-alarm rate over the texts the repository already carries as fictional fixtures (the tripwire corpus and the SMS fixtures — find them; `packages/spine/tests/corpus_harness.py`; count by definition), reported against AC-14's floor as `exchange/MERGED_FLOORS_PROPOSAL.md` states it. You may run pure-Python measurements in your scratch worktree; no container is needed for that.
+6. **Abuse and storms:** a number that texts "SOS" a hundred times — what bounds the pages (the damper, `packages/spine/intake/damper.py`; SEC-5's comment at `:34`), and what ruling 128's coalesced page (a later unit, EM-3) will change. Plan nothing of EM-3; say what this unit leaves unbounded and disclose it.
+7. **The file owners:** `packages/spine/api/app.py` is also changed by the ride-back pair on r17 (the answer route) and will be by the member-door unit (`report_read`) and the notice-page unit (`notice_page`): keep this unit's hunk inside `sms_inbound` and its helper, and say so in §8.
