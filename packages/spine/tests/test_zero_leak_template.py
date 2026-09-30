@@ -9,7 +9,8 @@
 # BEFORE the mechanism: the plan's §5 witnesses as plan door 4750 amended them
 # and the hand adjudicated (the mutation witness split one per mutation; a
 # template re-opened, written and re-sealed; a parameter privilege granted to
-# the application role; a container left behind by the process that built it).
+# the application role; a container left behind by the process that built it;
+# a system setting written without a reload).
 # Each is red against today's fixture, or its docstring says it is green by
 # construction and names the sabotage that reddens it once the build is green.
 #
@@ -25,7 +26,8 @@
 #
 # CEILINGS NO WITNESS HERE REACHES CHEAPLY (door 4750's A1), each a hazard
 # today as well, with a longer gap: the container's own filesystem (a
-# superuser's server-side `COPY … TO PROGRAM`); an advisory lock held by a
+# superuser's server-side `COPY … TO PROGRAM`), except the settings file,
+# which test_o witnesses through `pg_file_settings`; an advisory lock held by a
 # leaked backend on ANOTHER database, which a cluster-wide `pg_locks` count in
 # the next class still sees; a leaked child process that reconnects into the
 # next class's clone.
@@ -392,6 +394,22 @@ class TheTemplateClone(unittest.TestCase):
         self.assertEqual(_container(), mine,
                          "a process that never built the container removed "
                          "it at exit")
+
+    def test_o_a_SYSTEM_SETTING_written_without_a_RELOAD_is_REBUILT_away(self):
+        """Failure mode (door 4750's attack A3, before the reload): `ALTER
+        SYSTEM` writes `postgresql.auto.conf` in the container, not a catalog,
+        so `pg_settings` does not move until a reload — and any later reload
+        or restart (`test_worker_seams` restarts the container) switches it on
+        for whichever class runs then. The settings file must be read as part
+        of the seal's state, so the next class gets a rebuild.
+        RED AT BASE at `assertRebuilt`; the leftover half is GREEN BY
+        CONSTRUCTION at base, whose next class gets a new container. Its tooth
+        once the build is green: the settings-file term absent from the
+        fingerprint (FAIL at the leftover, `[(1,)] != [(0,)]`)."""
+        self.assertLeftoverGone(
+            "ALTER SYSTEM SET work_mem = '7MB'",
+            "SELECT count(*) FROM pg_file_settings WHERE name = 'work_mem'",
+            [(0,)])
 
 
 if __name__ == "__main__":
