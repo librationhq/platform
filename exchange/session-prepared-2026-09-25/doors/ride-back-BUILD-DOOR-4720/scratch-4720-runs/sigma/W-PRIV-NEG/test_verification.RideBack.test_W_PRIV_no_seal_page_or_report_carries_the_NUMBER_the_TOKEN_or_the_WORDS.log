@@ -1,0 +1,21 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS (packages.spine.tests.test_verification.RideBack.test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS)
+**W-PRIV — the reporter's number, the link's token and the ... FAIL
+
+======================================================================
+FAIL: test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS (packages.spine.tests.test_verification.RideBack.test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS)
+**W-PRIV — the reporter's number, the link's token and the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4720/wt/packages/spine/tests/test_verification.py", line 2947, in test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS
+    self.assertNotIn(secret, text,
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+                     f"{what} is in {where} ({card})")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '5550172' unexpectedly found in '[["verification.class_selected", {"leaf": "access.entrance", "actor": "dean-rivera", "class": "reporter_ride_back", "_actor": {"ref": "dean-rivera", "type": "human"}, "ask_id": "7ed13b14-8dd0-4a3b-b450-18b2e9bae739", "approval_id": "fd262bb3-ef87-427a-a451-762281ac1032", "leaf_source": "machine"}], ["verification.negative", {"leaf": "access.entrance", "class": "reporter_ride_back", "_actor": {"ref": "reporter-of:014db3c5-835b-4e8f-ac40-f3d1745d5c0b", "type": "human"}, "answer": "no", "ask_id": "7ed13b14-8dd0-4a3b-b450-18b2e9bae739", "endpoint": "+15550172", "negatives": 1}], ["verification.ride_back_sent", {"leaf": "access.entrance", "wire": "fake", "class": "reporter_ride_back", "_actor": {"ref": "worker.ride_back", "type": "system_job"}, "ask_id": "7ed13b14-8dd0-4a3b-b450-18b2e9bae739", "channel": "sms", "outcome": "gateway_accepted", "approval_id": "fd262bb3-ef87-427a-a451-762281ac1032", "window_ends_at": "2026-10-03T06:13:46.857498+00:00"}], ["workorder.drafted", {"wo_id": "4f02eb11-133f-4d09-aab9-a81cd6dbd8eb", "_actor": {"ref": "workorder.draft", "type": "system_job"}, "absent_fields": ["issue_description", "recommended_first_action", "missing_information", "affected_people"], "packet_sha256": "f1719218865b07479c3d660eda23675bd27f70a11a0689a861082d16af084922", "idempotency_key": "00000000-0000-4000-8000-000000000001:4130f7e4-2e6a-420b-86de-0d95df7c9e60:contract/v1:g1", "contract_version": "contract/v1", "elevated_minimal": false}], ["workorder.linked", {"wo_id": "4f02eb11-133f-4d09-aab9-a81cd6dbd8eb", "_actor": {"ref": "workorder.link", "type": "system_job"}, "their_ref": "4f02eb11-133f-4d09-aab9-a81cd6dbd8eb"}], ["workorder.pushed", {"wo_id": "4f02eb11-133f-4d09-aab9-a81cd6dbd8eb", "_actor": {"ref": "workorder.push", "type": "system_job"}, "packet_sha256": "f1719218865b07479c3d660eda23675bd27f70a11a0689a861082d16af084922", "idempotency_key": "00000000-0000-4000-8000-000000000001:4130f7e4-2e6a-420b-86de-0d95df7c9e60:contract/v1:g1"}]]' : the reporter's number is in the card's staged rows since the approval (4130f7e4-2e6a-420b-86de-0d95df7c9e60)
+
+----------------------------------------------------------------------
+Ran 1 test in 16.842s
+
+FAILED (failures=1)

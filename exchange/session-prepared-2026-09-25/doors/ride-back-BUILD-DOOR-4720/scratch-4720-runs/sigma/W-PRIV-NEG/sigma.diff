@@ -1,0 +1,15 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..e424b205 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -864,6 +864,10 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
+                 action = "resolve_verified"
+                 if word == "no":
+                     action = "resolve_reopen"
++                    cur.execute("SELECT reporter_ref FROM spine.reports "
++                                "WHERE tenant_id = %s AND report_id = %s",
++                                (tenant_id, ask["report_id"]))
++                    payload["endpoint"] = cur.fetchone()[0]  # SIGMA
+                     cur.execute(
+                         "SELECT count(*) FROM spine.ride_back_asks WHERE "
+                         "tenant_id = %s AND card_id = %s AND "

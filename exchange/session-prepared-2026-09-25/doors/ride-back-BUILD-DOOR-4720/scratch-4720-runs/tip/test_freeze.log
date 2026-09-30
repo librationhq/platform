@@ -1,0 +1,28 @@
+test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands)
+The row's `thrown_by` is the name of an ACT, so only an act may ... ok
+test_a_bare_sql_flip_without_a_named_human_is_REFUSED (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_bare_sql_flip_without_a_named_human_is_REFUSED)
+THE DOOR'S FINDING, as a witness. Both stores, because the ... ok
+test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF)
+The bind, proven the only way it can be: no `set_freeze` in ... ok
+test_a_throw_is_attributable_and_lift_is_history_not_erasure (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_throw_is_attributable_and_lift_is_history_not_erasure) ... ok
+test_a_whitespace_actor_is_refused_by_the_schema (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_whitespace_actor_is_refused_by_the_schema)
+`length(actor_ref) > 0` admitted a single space, and a space ... ok
+test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME)
+The re-door's other half, and then the FOURTH door's ruling on ... ok
+test_an_ARRIVING_row_is_read_the_way_the_FENCE_reads_it (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_ARRIVING_row_is_read_the_way_the_FENCE_reads_it)
+THE FOURTH DOOR'S FINDING. The cure before this one called an ... ok
+test_an_unnamed_throw_is_refused (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_unnamed_throw_is_refused) ... ok
+test_one_GLOBAL_upsert_is_EXACTLY_one_episode (packages.spine.tests.test_freeze.FreezeEpisodes.test_one_GLOBAL_upsert_is_EXACTLY_one_episode)
+The re-door's campus finding, one table over and unfixed: the ... ok
+test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED)
+THE FIFTH DOOR'S FINDING, and the root the four before it kept ... ok
+test_the_campus_SWITCH_is_LIFTED_not_DELETED (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_campus_SWITCH_is_LIFTED_not_DELETED)
+Q-25's ruling says the history is never DELETEd, and that was ... ok
+test_the_episode_log_is_history (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_episode_log_is_history) ... ok
+test_three_tenant_acts_are_EXACTLY_three_episodes (packages.spine.tests.test_freeze.FreezeEpisodes.test_three_tenant_acts_are_EXACTLY_three_episodes)
+THE RE-DOOR'S FINDING, as a witness: one campus throw wrote ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 15.445s
+
+OK

@@ -1,0 +1,23 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..142a610c 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -415,13 +415,17 @@ def _seal_sent(cur, tenant_id: str, ask: dict, *, window, wire, outcome,
+                recovered: bool = False) -> None:
+     """`verification.ride_back_sent` — the wire's answer, the ask's window;
+     never the number, the token or the words."""
++    cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
++                "tenant_id = %s AND report_id = %s",
++                (tenant_id, ask["report_id"]))
++    endpoint = cur.fetchone()[0]  # SIGMA
+     cur.execute(
+         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+         "payload) VALUES (%s, %s, 'verification.ride_back_sent', %s)",
+         (tenant_id, ask["card_id"], json.dumps({
+             "ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
+             "leaf": ask["leaf"], "class": RIDE_BACK_CLASS, "channel": "sms",
+-            "wire": wire, "outcome": outcome,
++            "wire": wire, "outcome": outcome, "endpoint": endpoint,
+             "window_ends_at": window.isoformat(),
+             **({"recovered": True} if recovered else {}),
+             "_actor": _ACTOR})))

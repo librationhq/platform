@@ -1,0 +1,14 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..927ee716 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -587,7 +587,8 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
+             cur.execute("SELECT rendering_hash FROM spine.approvals WHERE "
+                         "tenant_id = %s AND approval_id = %s",
+                         (tenant_id, ask["approval_id"]))
+-            if text is None or _hash(text) != bytes(cur.fetchone()[0]):
++            cur.fetchone()
++            if text is None:
+                 _end(cur, tenant_id, ask_id, "withdrawn", "words_changed")
+                 return "withdrawn"
+             if not ok:  # consent, recorded on the row only (D-9 SECOND)

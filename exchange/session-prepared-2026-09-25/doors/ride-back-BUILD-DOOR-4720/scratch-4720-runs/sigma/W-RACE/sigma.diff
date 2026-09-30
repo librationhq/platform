@@ -1,0 +1,14 @@
+diff --git a/db/migrations/0128_the_reporter_is_asked.sql b/db/migrations/0128_the_reporter_is_asked.sql
+index df661758..797bbbe5 100644
+--- a/db/migrations/0128_the_reporter_is_asked.sql
++++ b/db/migrations/0128_the_reporter_is_asked.sql
+@@ -89,9 +89,6 @@ CREATE TABLE spine.ride_back_asks (
+                OR spine.is_visible_text(why))
+ );
+ 
+-CREATE UNIQUE INDEX ride_back_asks_one_open
+-    ON spine.ride_back_asks (tenant_id, card_id)
+-    WHERE state IN ('approved', 'sending', 'sent', 'outcome_ambiguous');
+ 
+ ALTER TABLE spine.ride_back_asks ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE spine.ride_back_asks FORCE ROW LEVEL SECURITY;

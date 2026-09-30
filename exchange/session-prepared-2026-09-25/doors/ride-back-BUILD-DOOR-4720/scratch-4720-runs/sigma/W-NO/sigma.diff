@@ -1,0 +1,23 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..29ed895b 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -880,7 +880,17 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
+                             "'answered', answer = %s, answered_at = now() "
+                             "WHERE tenant_id = %s AND ask_id = %s",
+                             (word, tenant_id, ask["ask_id"]))
+-            commit_action(conn, tenant_id, card_id, action,
++            if action == "resolve_reopen":  # SIGMA
++                with conn.cursor() as cur:
++                    cur.execute(
++                        "INSERT INTO spine.event_staging (tenant_id, "
++                        "card_id, literal, payload) VALUES (%s, %s, "
++                        "'verification.negative', %s)",
++                        (tenant_id, card_id, json.dumps(
++                            {**payload, "_actor": _human(
++                                f"reporter-of:{ask['report_id']}")})))
++            else:
++              commit_action(conn, tenant_id, card_id, action,
+                           {**payload, "_actor": _human(
+                               f"reporter-of:{ask['report_id']}")},
+                           expect_base="active", expect_resolve="work_done")

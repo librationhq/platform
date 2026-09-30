@@ -1,0 +1,12 @@
+diff --git a/web/src/console/Holds.tsx b/web/src/console/Holds.tsx
+index cafa5e0b..bfcb30c9 100644
+--- a/web/src/console/Holds.tsx
++++ b/web/src/console/Holds.tsx
+@@ -647,7 +647,6 @@ export function Holds(
+     && data.correction_holds.length === 0
+     // AND NO RIDE-BACK ASK (2026-09-30): an ask holds the card's
+     // attestation, and its words are unseated — silent, never calm.
+-    && !data.ride_back?.length
+ 
+   return (
+     // ⚑ the section's name to a screen-reader user.

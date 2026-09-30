@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..ed0a51d4 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -570,7 +570,7 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
+             ask = _lock(cur, tenant_id, ask_id)
+             if ask is None or ask["state"] != "approved":
+                 return "contended"
+-            ok, term = askable(cur, tenant_id, ask["card_id"], at="send")
++            ok, term = askable(cur, tenant_id, ask["card_id"], at="answer")
+             if not ok and term not in _CONSENT:
+                 _end(cur, tenant_id, ask_id, "withdrawn", _why(term))
+                 return "withdrawn"

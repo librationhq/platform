@@ -1,0 +1,17 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..317c0bd6 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -726,10 +726,10 @@ def _withdraw(conn, tenant_id: str, report: dict) -> None:
+     def decide(cur, ask):
+         if ask["state"] == "approved":  # 4a: never the consent term
+             ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw")
+-            why = None if ok else _why(term)
++            why = None if ok or term == "not_work_done" else _why(term)
+         elif ask["state"] in LIVE:  # 4b: only what ends a No too
+             ok, term = receivable(cur, tenant_id, ask["ask_id"])
+-            why = None if ok or term == "not_live" else _why(term)
++            why = None if ok or term in ("not_live", "card_moved") else _why(term)
+         else:
+             why = None
+         if why is None:

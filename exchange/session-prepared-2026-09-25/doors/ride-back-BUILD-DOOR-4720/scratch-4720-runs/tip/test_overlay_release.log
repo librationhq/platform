@@ -1,0 +1,27 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_a_LIVE_overlay_still_blocks_the_terminal_at_the_STORE (packages.spine.tests.test_overlay_release.OverlayRelease.test_a_LIVE_overlay_still_blocks_the_terminal_at_the_STORE)
+I2 is untouched by this movement: an engaged card cannot be ... ok
+test_a_SECOND_confirmation_is_refused_not_resealed (packages.spine.tests.test_overlay_release.OverlayRelease.test_a_SECOND_confirmation_is_refused_not_resealed)
+The CAS is the dedup: handoff_confirmed is not ... ok
+test_a_blank_reason_dies_at_the_MODEL_edge (packages.spine.tests.test_overlay_release.OverlayRelease.test_a_blank_reason_dies_at_the_MODEL_edge)
+The door's #4: a bare `str` let a blank reason past the model ... ok
+test_the_FIRST_emergency_card_EVER_to_TERMINATE (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_FIRST_emergency_card_EVER_to_TERMINATE)
+Before M5a this sequence was IMPOSSIBLE at the store: every ... ok
+test_the_handoff_RELEASES_and_seals_the_operators_own_name (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_RELEASES_and_seals_the_operators_own_name) ... ok
+test_the_handoff_needs_a_NAME_and_a_REASON (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_needs_a_NAME_and_a_REASON) ... ok
+test_the_handoff_refuses_every_WRONG_state_with_the_state_NAMED (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_refuses_every_WRONG_state_with_the_state_NAMED)
+§5.8's order is engaged → contact_attempted → ... ok
+test_the_handoff_seal_REACHES_THE_PERMANENT_CHAIN (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_seal_REACHES_THE_PERMANENT_CHAIN)
+**THE M5a DOOR'S BLOCKING 1, WITNESSED THROUGH THE FOLD.** The ... ok
+test_A_PERSON_WHO_TEXTS_A_DANGER_WORD_is_PAGED_and_OWNED_and_the_RECORD_says_she_CANNOT_yet_be_CLOSED (packages.spine.tests.test_overlay_release.SmsDistressCardIsSeenByTheHumanOnCall.test_A_PERSON_WHO_TEXTS_A_DANGER_WORD_is_PAGED_and_OWNED_and_the_RECORD_says_she_CANNOT_yet_be_CLOSED)
+W1 — end to end, fourteen legs (plan 4683 §5 W1, as amended). ... ok
+test_ONLY_an_engaged_card_whose_EVERY_report_is_SMS_is_TAKEN (packages.spine.tests.test_overlay_release.SmsDistressCardIsSeenByTheHumanOnCall.test_ONLY_an_engaged_card_whose_EVERY_report_is_SMS_is_TAKEN)
+W2 — the arm's predicate, four cards (Amendment 1 §1). ... ok
+test_the_TWENTY_FIRST_sms_distress_card_is_TAKEN_on_the_NEXT_beat (packages.spine.tests.test_overlay_release.SmsDistressCardIsSeenByTheHumanOnCall.test_the_TWENTY_FIRST_sms_distress_card_is_TAKEN_on_the_NEXT_beat)
+W3 — no self-starvation (plan 4683 §5 W3). ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 33.656s
+
+OK

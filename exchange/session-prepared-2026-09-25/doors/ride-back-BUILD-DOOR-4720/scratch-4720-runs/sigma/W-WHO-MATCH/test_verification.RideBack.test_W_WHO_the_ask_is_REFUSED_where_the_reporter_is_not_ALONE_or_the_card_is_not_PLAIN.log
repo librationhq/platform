@@ -1,0 +1,24 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN (packages.spine.tests.test_verification.RideBack.test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN)
+**W-WHO — the ask is refused where the promotion rule says the ... FAIL
+
+======================================================================
+FAIL: test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN (packages.spine.tests.test_verification.RideBack.test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN)
+**W-WHO — the ask is refused where the promotion rule says the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4720/wt/packages/spine/tests/test_verification.py", line 3462, in test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN
+    refused(unmatched["card"], "a number the intake did not match",
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "number_unmatched")
+            ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4720/wt/packages/spine/tests/test_verification.py", line 3419, in refused
+    self.assertEqual(r.status_code, 409, f"{why}: {r.text}")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : a number the intake did not match: {"ask_id":"6f5e4728-5dc5-4d72-b327-af2c8aa5b07a","approval_id":"ec7aaa06-6457-4417-9e92-4554648f8efc","state":"approved","approved_by":"dean-rivera"}
+
+----------------------------------------------------------------------
+Ran 1 test in 17.677s
+
+FAILED (failures=1)

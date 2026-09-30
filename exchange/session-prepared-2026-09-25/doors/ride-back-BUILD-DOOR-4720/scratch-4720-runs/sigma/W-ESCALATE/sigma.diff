@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..ac0021b2 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -870,7 +870,7 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
+                         "state = 'answered' AND answer = 'no'",
+                         (tenant_id, card_id))
+                     payload["negatives"] = n = 1 + cur.fetchone()[0]
+-                    if n >= RIDE_BACK_NEGATIVES_BEFORE_ESCALATION:
++                    if n > RIDE_BACK_NEGATIVES_BEFORE_ESCALATION:
+                         task = open_task(cur, tenant_id=tenant_id,
+                                          card_id=card_id,
+                                          kind=ESCALATION_KIND)

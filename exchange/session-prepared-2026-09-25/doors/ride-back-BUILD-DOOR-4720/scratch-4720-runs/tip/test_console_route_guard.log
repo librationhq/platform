@@ -1,0 +1,23 @@
+test_EVERY_console_route_is_gated_except_the_named_exemptions (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_EVERY_console_route_is_gated_except_the_named_exemptions)
+**THE TOTALITY TOOTH.** The eight per-route modules make the list ... ok
+test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED)
+**THE REFUSAL TOOTH — a census that cannot classify a shape must ... ok
+test_a_SHADOWED_DUPLICATE_route_is_REFUSED (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_a_SHADOWED_DUPLICATE_route_is_REFUSED)
+**TWO ROUTES ON ONE "VERB /path": STARLETTE SERVES THE FIRST, AND ... ok
+test_a_route_gated_ON_THE_INCLUDE_reads_as_GATED (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_a_route_gated_ON_THE_INCLUDE_reads_as_GATED)
+**THE INVERSE TRAP, PINNED — and it is the shape this repo ... ok
+test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census)
+**THE VERB STARLETTE ADDS IS DROPPED; A ROUTE MADE OF NOTHING ... ok
+test_every_exemption_carries_a_REASON (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_every_exemption_carries_a_REASON)
+An exemption list without reasons is the declared census again, ... ok
+test_no_exemption_OUTLIVES_the_route_it_was_written_for (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_no_exemption_OUTLIVES_the_route_it_was_written_for)
+An exemption for a route that no longer exists is a hole waiting ... ok
+test_the_DOCKET_is_not_a_ratification (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_the_DOCKET_is_not_a_ratification)
+**IT FIRES IN BOTH DIRECTIONS, ON PURPOSE.** ... ok
+test_the_WALK_IS_NOT_VACUOUS (packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived.test_the_WALK_IS_NOT_VACUOUS)
+**THE EMPTY WITNESS, REFUSED FROM BOTH SIDES.** ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.025s
+
+OK

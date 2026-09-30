@@ -1,0 +1,22 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..804bffc8 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -231,7 +231,7 @@ def askable(cur, tenant_id: str, card_id: str, *,
+     third phase). The caller holds the card lock where it matters."""
+     if at not in ("approve", "send", "answer", "withdraw"):
+         raise ValueError(f"no such phase {at!r}")
+-    if not _fictional(cur, tenant_id):
++    if False:
+         return False, "not_fictional"
+     try:
+         _leaf, _source, mapped = leaf_and_class(cur, tenant_id, card_id)
+@@ -489,7 +489,7 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
+             # THE ENCLOSURE, before any other read.
+-            if not _fictional(cur, tenant_id):
++            if False:
+                 raise ValueError(_refusal("not_fictional"))
+             cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s FOR UPDATE", (tenant_id, card_id))

@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..57f79d4c 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -778,7 +778,7 @@ def _html(title: str, *parts: str) -> str:
+             f"<title>{html.escape(title)}</title>"
+             "<body style='font:16px/1.5 system-ui;margin:2rem auto;"
+             "max-width:34rem'>" + "".join(parts)
+-            + f"<p><small>{DRAFT_MARK}</small></p></body></html>")
++            + "</body></html>")
+ 
+ 
+ def page(conn, *, tenant_id: str, token: str) -> str | None:

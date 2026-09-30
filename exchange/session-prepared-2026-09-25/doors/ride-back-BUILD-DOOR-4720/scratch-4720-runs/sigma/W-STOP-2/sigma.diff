@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..475c741c 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -729,6 +729,8 @@ def _withdraw(conn, tenant_id: str, report: dict) -> None:
+             why = None if ok else _why(term)
+         elif ask["state"] in LIVE:  # 4b: only what ends a No too
+             ok, term = receivable(cur, tenant_id, ask["ask_id"])
++            if ok:
++                ok, term = askable(cur, tenant_id, ask["card_id"], at="send")  # SIGMA
+             why = None if ok or term == "not_live" else _why(term)
+         else:
+             why = None

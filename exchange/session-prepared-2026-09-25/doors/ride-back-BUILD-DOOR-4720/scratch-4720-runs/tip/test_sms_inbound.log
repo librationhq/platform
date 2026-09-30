@@ -1,0 +1,29 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too (packages.spine.tests.test_sms_inbound.SmsInbound.test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too)
+U2f (doors 4447 A6, 4455 A1/A2/A8). The handler matched this route ... ok
+test_START_re_enables_by_the_same_two_step (packages.spine.tests.test_sms_inbound.SmsInbound.test_START_re_enables_by_the_same_two_step) ... ok
+test_STOP_supersedes_THEN_inserts_and_the_index_refuses_reversal (packages.spine.tests.test_sms_inbound.SmsInbound.test_STOP_supersedes_THEN_inserts_and_the_index_refuses_reversal)
+Both orders, as the law demands. The flow's order works; the ... ok
+test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written)
+Invalid UTF-8 on the wire (a surrogate's 3-byte form, which JSON ... ok
+test_a_NUL_is_REFUSED_400_and_a_well_formed_STOP_still_opts_out (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_NUL_is_REFUSED_400_and_a_well_formed_STOP_still_opts_out)
+A NUL in `body` died at the report INSERT; in `from_number` it ... ok
+test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply) ... ok
+test_a_repeated_STOP_is_IDEMPOTENT_no_undeletable_churn (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_repeated_STOP_is_IDEMPOTENT_no_undeletable_churn)
+The door's P1-6: member_contacts is append-only and ... ok
+test_a_reserved_EMERGENCY_word_still_ENTERS_intake (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_reserved_EMERGENCY_word_still_ENTERS_intake)
+The door's P1-3/P0-2: §5.1a's affirmative control, SMS-native. ... ok
+test_an_UNMATCHED_sender_still_enters_as_a_low_reliability_signal (packages.spine.tests.test_sms_inbound.SmsInbound.test_an_UNMATCHED_sender_still_enters_as_a_low_reliability_signal) ... ok
+test_an_inbound_report_walks_the_SAME_damped_path (packages.spine.tests.test_sms_inbound.SmsInbound.test_an_inbound_report_walks_the_SAME_damped_path) ... ok
+test_the_SAFETY_LINE_LEADS_every_reply_shape (packages.spine.tests.test_sms_inbound.SmsInbound.test_the_SAFETY_LINE_LEADS_every_reply_shape)
+The door's P2-12: the headline claim is the line rides EVERY ... ok
+test_the_STOP_reply_is_an_ANTI_ORACLE (packages.spine.tests.test_sms_inbound.SmsInbound.test_the_STOP_reply_is_an_ANTI_ORACLE)
+A confirmation that varies by match is a member-directory ... ok
+test_the_consent_replies_are_TRUTHFUL_and_CONDITIONAL (packages.spine.tests.test_sms_inbound.SmsInbound.test_the_consent_replies_are_TRUTHFUL_and_CONDITIONAL)
+The door's P1-4: an unmatched or unnormalized number writes ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 16.521s
+
+OK

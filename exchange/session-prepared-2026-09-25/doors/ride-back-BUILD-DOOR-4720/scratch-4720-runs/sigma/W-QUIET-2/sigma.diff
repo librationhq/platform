@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..880ca305 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -682,7 +682,7 @@ def _not_sent(conn, tenant_id: str, report: dict) -> None:
+     def decide(cur, ask):
+         now, tz, quiet = _clock(cur, tenant_id)
+         if (ask["state"] != "approved"
+-                or _unsent_until(ask["created_at"], now, tz, quiet) > now):
++                or ask["created_at"] + timedelta(seconds=UNSENT_ASK_SECONDS) > now):
+             return None
+         _end(cur, tenant_id, ask["ask_id"], "withdrawn", "not_sent")
+         return "withdrawn"

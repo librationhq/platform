@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..e5781d09 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -577,7 +577,7 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
+             if any(send_frozen(cur, tenant_id)):
+                 return "frozen"
+             now, tz, quiet = _clock(cur, tenant_id)
+-            if _quiet(now, tz, quiet):
++            if False:
+                 return "quiet_hours"
+             try:
+                 text = words(conn, tenant_id=tenant_id,

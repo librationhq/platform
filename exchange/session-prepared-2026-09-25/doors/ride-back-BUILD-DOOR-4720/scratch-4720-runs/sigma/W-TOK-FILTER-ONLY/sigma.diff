@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..c7c7763d 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -766,7 +766,7 @@ _LIVE_TOKEN = (
+     "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
+     "WHERE a.tenant_id = %s AND a.page_token = %s "
+     "AND a.state IN ('sent', 'outcome_ambiguous') "
+-    "AND a.window_ends_at > now() AND t.synthetic")
++    "AND t.synthetic")
+ 
+ 
+ def _html(title: str, *parts: str) -> str:

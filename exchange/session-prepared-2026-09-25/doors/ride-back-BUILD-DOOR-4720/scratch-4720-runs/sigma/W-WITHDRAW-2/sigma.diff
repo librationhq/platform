@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..1d04d242 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -303,7 +303,7 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
+         return False, "not_live"
+     if not at_work_done:
+         return False, "card_moved"
+-    if shielded:
++    if False:
+         return False, "elevated"
+     return True, None
+ 

@@ -1,0 +1,120 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_story (__main__.Story.test_story) ... --- 1. the report (texted) walked to work_done; the tuple
+["active", "work_done", "protect_complete"]
+--- 2. queue row for the card
+[{"card_id": "6761867c-a481-45d3-901c-1c162f09e79b", "base": "active", "resolve": "work_done", "protect": "protect_complete", "overlay": "none", "stale_pending": false, "report_id": "0ec780ed-db6a-4e7a-9d60-6d58f30e3ad9", "source_channel": "member_sms", "verification_tier": "unverified", "intake_priority": "normal", "intake_rank": 3, "received_at": "2026-09-30T05:43:59.179685Z", "occurred_at": null, "content_withheld": false, "content_text": "The Elm Hall north entrance will not open for a wheelchair user (report 1).", "assist_state": "understood", "floored": false, "card_created_at": "2026-09-30T05:43:59.179685Z", "content_shredded": false, "report_count": 1}]
+--- 2. holds read before any ask
+{"card_id": "6761867c-a481-45d3-901c-1c162f09e79b", "overlay": "none", "live_overlays": ["contact_attempted", "engaged"], "unserved": [], "in_flight": [], "open_tasks": [], "correction_holds": [], "rest_holds": [], "ride_back": []}
+--- 2. operator tries to attest
+[409, {"detail": "'reporter_ride_back': ask the reporter first"}]
+--- 3. operator approves the ask
+[200, {"ask_id": "4f0dcfd7-ea88-4696-a0a9-43fb9f3986ab", "approval_id": "941c91f2-9df8-4546-9ba1-b08b7fc26471", "state": "approved", "approved_by": "dean-rivera"}]
+--- 3. holds read after approval
+[{"ask_id": "4f0dcfd7-ea88-4696-a0a9-43fb9f3986ab", "state": "approved", "answer": null, "why": null, "unsent_until": "2026-09-30T05:58:59.769103Z", "window_ends_at": null}]
+--- 4. beat report (lifecycle, dispatch)
+{"lifecycle": {"expired": 0}, "dispatch": {"armed": 0, "dispatched": [], "refused": [], "released": [], "ride_back": {"sent": 1}}, "errors": {}}
+--- 4. the text on the fake wire
+[["+15550165", "If this is an emergency, call 911 or campus safety now. Campus follow-up about Elm Hall north entrance: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.\nhttps://notice.example.edu/n/879e7f77-ce5b-4542-952a-8c1ab521307e", "4f0dcfd7-ea88-4696-a0a9-43fb9f3986ab"]]
+--- 5. the page, status and headers
+[200, {"content-type": "text/html; charset=utf-8", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}]
+--- 5. the page's HTML, whole
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>You reported a door or entrance that could not be used. Can it be used now?</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><p>If this is an emergency, call 911 or campus safety now.</p><p>You told us about Elm Hall north entrance. The work has been recorded as done. One question, from where you are:</p><form method=post><fieldset><legend>You reported a door or entrance that could not be used. Can it be used now?</legend><button formaction='/n/879e7f77-ce5b-4542-952a-8c1ab521307e/yes'>Yes</button> <button formaction='/n/879e7f77-ce5b-4542-952a-8c1ab521307e/no'>No</button> <button formaction='/n/879e7f77-ce5b-4542-952a-8c1ab521307e/unsure'>I can&#x27;t tell from here</button> </fieldset></form><p><small>DRAFT, not locked</small></p></body></html>
+--- 5. the page as a person reads it (words in order)
+You reported a door or entrance that could not be used. Can it be used now?If this is an emergency, call 911 or campus safety now.You told us about Elm Hall north entrance. The work has been recorded as done. One question, from where you are:You reported a door or entrance that could not be used. Can it be used now?Yes No I can't tell from here DRAFT, not locked
+--- 5. buttons
+[["/n/879e7f77-ce5b-4542-952a-8c1ab521307e/yes", "Yes"], ["/n/879e7f77-ce5b-4542-952a-8c1ab521307e/no", "No"], ["/n/879e7f77-ce5b-4542-952a-8c1ab521307e/unsure", "I can't tell from here"]]
+--- 5. token outside the three formactions?
+false
+--- 6. the reporter answers No: status
+200
+--- 6. the thank-you, as read
+Thank you. That is recorded against your report.If this is an emergency, call 911 or campus safety now.Thank you. That is recorded against your report.DRAFT, not locked
+--- 6. tuple after the No
+["active", "in_progress", "protect_complete"]
+--- 6. holds read after the No
+{"card_id": "6761867c-a481-45d3-901c-1c162f09e79b", "overlay": "none", "live_overlays": ["contact_attempted", "engaged"], "unserved": [], "in_flight": [], "open_tasks": [], "correction_holds": [], "rest_holds": [], "ride_back": [{"ask_id": "4f0dcfd7-ea88-4696-a0a9-43fb9f3986ab", "state": "answered", "answer": "no", "why": null, "unsent_until": null, "window_ends_at": "2026-10-03T05:43:59.842778Z"}]}
+--- 6. ledger entries (tail)
+[{"event_id": "fa115f9c-3cfc-43bc-b9c7-5e77bb1e0240", "seq": 24, "literal": "assign.acknowledged", "actor_type": "human", "actor_ref": "dean-rivera", "payload_keys": ["by"], "recorded_at": "2026-09-30T05:43:59.844963Z"}, {"event_id": "25b6f1f1-1150-4f6a-a51e-1064935c325c", "seq": 25, "literal": "workorder.closed", "actor_type": "human", "actor_ref": "dean-rivera", "payload_keys": ["cause", "reason", "wo_id"], "recorded_at": "2026-09-30T05:43:59.844963Z"}, {"event_id": "e533afb3-60b0-4eba-871e-62ffefef3270", "seq": 26, "literal": "verification.class_selected", "actor_type": "human", "actor_ref": "dean-rivera", "payload_keys": ["actor", "approval_id", "ask_id", "class", "leaf", "leaf_source"], "recorded_at": "2026-09-30T05:43:59.844963Z"}, {"event_id": "2fda63e9-30a2-47be-8851-ac980634eb12", "seq": 27, "literal": "verification.ride_back_sent", "actor_type": "system_job", "actor_ref": "worker.ride_back", "payload_keys": ["approval_id", "ask_id", "channel", "class", "leaf", "outcome", "window_ends_at", "wire"], "recorded_at": "2026-09-30T05:43:59.844963Z"}]
+--- 6. beat report after the No (lifecycle)
+{"expired": 0, "ride_back": {"answered_no": 1}}
+--- 6. operator tries to attest after the No
+[409, {"detail": "an attestation expected the card in ('active', 'work_done') and found ('active', 'in_progress'): \u00a75.4's verification classes gate work_done \u2192 verified_resolved and no other edge, and attesting work that is not recorded done would be the paperwork that never mints verified_resolved"}]
+--- 6. operator tries to re-ask before the fix
+[409, {"detail": "the ride-back ask is refused: not_work_done"}]
+--- 6. queue row after the No
+[{"card_id": "6761867c-a481-45d3-901c-1c162f09e79b", "base": "active", "resolve": "in_progress", "protect": "protect_complete", "overlay": "none", "stale_pending": false, "report_id": "0ec780ed-db6a-4e7a-9d60-6d58f30e3ad9", "source_channel": "member_sms", "verification_tier": "unverified", "intake_priority": "normal", "intake_rank": 3, "received_at": "2026-09-30T05:43:59.179685Z", "occurred_at": null, "content_withheld": false, "content_text": "The Elm Hall north entrance will not open for a wheelchair user (report 1).", "assist_state": "understood", "floored": false, "card_created_at": "2026-09-30T05:43:59.179685Z", "content_shredded": false, "report_count": 1}]
+--- 6. the spent link by GET
+[404, "{\"detail\":\"no such notice page\"}"]
+--- 6. the reporter's own report read
+[404, "{\"detail\":\"Nothing to tell on this report.\"}"]
+--- 7. tuple after the next fix
+["active", "work_done", "protect_complete"]
+--- 7. holds read after the next fix
+{"card_id": "6761867c-a481-45d3-901c-1c162f09e79b", "overlay": "none", "live_overlays": ["contact_attempted", "engaged"], "unserved": [], "in_flight": [], "open_tasks": [], "correction_holds": [], "rest_holds": [], "ride_back": [{"ask_id": "4f0dcfd7-ea88-4696-a0a9-43fb9f3986ab", "state": "answered", "answer": "no", "why": null, "unsent_until": null, "window_ends_at": "2026-10-03T05:43:59.842778Z"}]}
+--- 7. operator tries to attest after the fix
+[409, {"detail": "'reporter_ride_back': ask the reporter first"}]
+--- 8. the re-ask approved
+[200, {"ask_id": "4558738d-ff75-43bb-88eb-81ef113e31d0", "approval_id": "115d4a7e-8333-4dbb-91fe-009f785a4fbc", "state": "approved", "approved_by": "dean-rivera"}]
+--- 8. the second text
+[["+15550165", "If this is an emergency, call 911 or campus safety now. Campus follow-up about Elm Hall north entrance: the work you reported has been recorded as done. Open the link in this message to tell us whether it held. Reply STOP to opt out of routine texts.\nhttps://notice.example.edu/n/35b132ae-f4d0-4c33-98da-b0332f78189c", "4558738d-ff75-43bb-88eb-81ef113e31d0"]]
+--- 8. every ask on the card (state, answer, why)
+[["answered", "no", null], ["sent", null, null]]
+--- 8. old token vs new token differ
+true
+--- 9. the reporter answers Yes: status
+200
+--- 9. tuple after the Yes
+["active", "verified_resolved", "protect_complete"]
+--- 9. holds ride_back after the Yes
+[]
+--- 9. staged verification.* in order
+[["verification.class_selected", null, null, "dean-rivera"], ["verification.ride_back_sent", null, null, "worker.ride_back"], ["verification.negative", "no", 1, "reporter-of:0ec780ed-db6a-4e7a-9d60-6d58f30e3ad9"], ["verification.class_selected", null, null, "dean-rivera"], ["verification.ride_back_sent", null, null, "worker.ride_back"], ["verification.confirmed", "yes", null, "reporter-of:0ec780ed-db6a-4e7a-9d60-6d58f30e3ad9"]]
+ok
+test_zy_lapsed (__main__.Story.test_zy_lapsed)
+Approve and attest over a LAPSED newest ask (errata §1.5a step 4; ... --- 12. beat over a sent ask past its window (lifecycle)
+{"expired": 0, "ride_back": {"lapsed": 1}}
+--- 12. the ask after the beat
+[["lapsed", null]]
+--- 12. approve over a lapsed newest ask
+[409, {"detail": "the ride-back ask is refused: lapsed"}]
+--- 12. attest over a lapsed newest ask
+[409, {"detail": "'reporter_ride_back': the newest ride-back ask is 'lapsed'"}]
+--- 12. holds read over a lapsed ask
+[{"ask_id": "12b59b33-89eb-42f0-a744-1a55450f1b07", "state": "lapsed", "answer": null, "why": null, "unsent_until": null, "window_ends_at": "2026-09-30T05:43:00.926763Z"}]
+ok
+test_zz_probe (__main__.Story.test_zz_probe)
+After the story (same campus): the per-beat cost of the two ... --- 10. housekeep: mean ms per call over 20 (asks on campus 3, active cards 2)
+[2.22, {}]
+--- 10. send_due: mean ms per call over 20 (asks on campus 3, active cards 2)
+[0.39, {}]
+--- 13. POST /n/<report_id>/no equals the unknown-token bytes
+true
+--- 13. POST /n/<card_id>/no equals the unknown-token bytes
+true
+--- 13. POST /n/<approval_id>/no equals the unknown-token bytes
+true
+--- 13. POST /n/<ask_id>/no equals the unknown-token bytes
+true
+--- 13. non-UUID token: POST and GET
+[[422, "{\"detail\":[{\"type\":\"uuid_parsing\",\"loc\":[\"path\"],\"msg\":\"Invalid input.\"}]}"], [422, "{\"detail\":[{\"type\":\"uuid_parsing\",\"loc\":[\"path\"],\"msg\":\"Invalid input.\"}]}"]]
+--- 13. the unknown-token reference
+[404, "b'{\"detail\":\"no such notice page\"}'"]
+--- 11. trigger probe: DELETE one ask
+REFUSED RaiseException: a ride-back ask is never deleted: it ends by a lawful move, and its row is the record of that end
+--- 11. trigger probe: UPDATE its page_token
+REFUSED RaiseException: a ride-back ask's identity is frozen at its birth
+--- 11. trigger probe: UPDATE answered -> sent
+REFUSED RaiseException: a reporter's answer, once recorded, does not move
+--- 11. trigger probe: UPDATE its answer yes -> no
+REFUSED RaiseException: a reporter's answer, once recorded, does not move
+--- 11. trigger probe: TRUNCATE the ask table
+REFUSED RaiseException: a ride-back ask is never deleted: it ends by a lawful move, and its row is the record of that end
+--- 11. trigger probe: TRUNCATE reports CASCADE (reaches asks)
+REFUSED RaiseException: a ride-back ask is never deleted: it ends by a lawful move, and its row is the record of that end
+ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 17.846s
+
+OK

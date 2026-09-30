@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index e3d73b75..64dacc88 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -261,7 +261,7 @@ def askable(cur, tenant_id: str, card_id: str, *,
+         return False, "not_an_sms_report"
+     # RULING 137: the intake's own fact, read as a reach precondition —
+     # never as authentication, and never ruling 145's tier word.
+-    if matched != "true":
++    if False:  # SIGMA
+         return False, "number_unmatched"
+     member = _the_one_person(cur, tenant_id, card_id, reporter)
+     if member is None:

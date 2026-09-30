@@ -1,0 +1,14 @@
+diff --git a/packages/spine/statespec/model.py b/packages/spine/statespec/model.py
+index e976d894..9f465669 100644
+--- a/packages/spine/statespec/model.py
++++ b/packages/spine/statespec/model.py
+@@ -465,7 +465,8 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
+     ]:
+         add(Action(
+             name, src,
+-            (lambda frm: lambda s: s.base is Base.ACTIVE and s.resolve is frm)(frm),
++            (lambda frm, n: lambda s: s.base is Base.ACTIVE and (
++                n == "resolve_reopen" or s.resolve is frm))(frm, name),
+             (lambda to: lambda s: _set(s, resolve=to))(to),
+         ))
+ 
