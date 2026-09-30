@@ -98,6 +98,22 @@ BACKOFF_SECONDS = 30
 # from running long.
 MAX_ROWS_PER_CHANNEL = 50
 
+# The ACTIVE set only (0129, the founder's ruling 160): a drained row is
+# finished, not deleted, and 0129's partial indexes serve these reads only
+# with `drained_at IS NULL` in them. Module constants so `test_damper` can
+# EXPLAIN the statements this worker runs, never a copy.
+_QUEUED_CHANNELS_SQL = (
+    "SELECT DISTINCT source_channel FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND source_channel IS NOT NULL "
+    "AND drained_at IS NULL")
+# `not_before` matters here too: without it a channel holding only
+# DEFERRED rows looked "still queued", so the tick retried its full
+# budget — taking the arrival lock each time — and drained nothing.
+_STILL_QUEUED_SQL = (
+    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
+    "AND source_channel = %s AND drained_at IS NULL "
+    "AND (not_before IS NULL OR not_before <= now()) LIMIT 1")
+
 
 def _queued_channels(conn, *, tenant_id: str) -> list[str]:
     """The channels with something waiting.
@@ -108,24 +124,13 @@ def _queued_channels(conn, *, tenant_id: str) -> list[str]:
     the dead-letter where they belong.
     """
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT DISTINCT source_channel FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND source_channel IS NOT NULL",
-            (tenant_id,))
+        cur.execute(_QUEUED_CHANNELS_SQL, (tenant_id,))
         return sorted(r[0] for r in cur.fetchall())
 
 
 def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
     with conn.cursor() as cur:
-        cur.execute(
-            # `not_before` matters here too: without it a channel
-            # holding only DEFERRED rows looked "still queued", so the
-            # tick retried its full budget — taking the arrival lock
-            # each time — and drained nothing.
-            "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
-            "AND source_channel = %s "
-            "AND (not_before IS NULL OR not_before <= now()) LIMIT 1",
-            (tenant_id, channel))
+        cur.execute(_STILL_QUEUED_SQL, (tenant_id, channel))
         return cur.fetchone() is not None
 
 

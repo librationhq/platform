@@ -136,6 +136,15 @@ _DRAIN_BATCH = 3
 # Everything OUTSIDE this set — DataError, IntegrityError,
 # ProgrammingError, ValueError, KeyError, TypeError — is row-shaped, and
 # stays poison. Widening here must never narrow that.
+# Corrected 2026-10-01 (OV-1, the founder's ruling 160: "a missing
+# permission is never filed as poison"): ONE ProgrammingError is neither
+# the world nor the row — `psycopg.errors.InsufficientPrivilege` (42501), a
+# CONFIGURATION fault; an RLS WITH CHECK refusal shares its SQLSTATE and is
+# one too. It stays OUT of this tuple, so the standing worker ends loudly
+# on it instead of backing off forever, and `_drain_locked` re-raises it
+# beside this tuple, so the row stays active with its words. RESIDUAL,
+# named: schema skew (42703, 42P01) is ProgrammingError too and still
+# files as poison (plan OV-1's D6, second option, not taken).
 WORLD = (psycopg.OperationalError, psycopg.InternalError,
           psycopg.InterfaceError, OSError, MemoryError)
 
@@ -515,10 +524,16 @@ _ADMISSION_COUNT_SQL = (
 # high and the cap multiplies, guess low and a channel at its cap
 # freezes every other channel's queue. Nine cures oscillated between
 # those horns before the axis was fixed here instead.
+#
+# AND IT READS THE ACTIVE SET ONLY (0129, the founder's ruling 160): a
+# drained row is FINISHED, not deleted — `drained_at` set, its words gone.
+# Every read of this queue says `drained_at IS NULL`, and 0129's three
+# indexes are partial on it, so a read that forgets it falls off its index.
 _CLAIM_SQL = (
     "SELECT overflow_id, payload, priority, enqueued_at "
     "FROM spine.intake_overflow "
     "WHERE tenant_id = %s AND source_channel = %s "
+    "AND drained_at IS NULL "
     "AND (not_before IS NULL OR not_before <= now()) "
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
@@ -542,7 +557,8 @@ _CLAIM_SQL = (
 # whole slice exists to remove.
 _BACKLOG_COUNT_SQL = (
     "SELECT count(*) FROM ("
-    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
+    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
+    "AND drained_at IS NULL LIMIT %s) q")
 
 
 def window_counts(conn, *, tenant_id: str,
@@ -921,9 +937,27 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     Report and its sealed event exist, THEY are the record — leaving the
     payload behind would keep the reporter's words and contact in a
     table no crypto-shred touches.
+
+    Corrected 2026-10-01 (OV-1, the founder's ruling 160): "REMOVED" and
+    "DELETED rather than stamped" above no longer happen. The row is
+    FINISHED by `_FINISH_SQL` — marked, its words and contact replaced by
+    `{}`, and linked to the report it became — in the same transaction as
+    the landing, so door F4's reason holds unchanged: the words leave the
+    queue exactly when they gain their shreddable home. The runtime's role
+    holds no DELETE on this table (0116), and no DELETE of it remains here.
     """
     return _drain_locked(conn, tenant_id=tenant_id,
                          source_channel=source_channel, limit=limit)
+
+
+# THE ONE DEFINITION OF "FINISH" (0129, ruling 160), used by the transfer,
+# the poison arm and the sweep. `drained_at IS NULL` makes a finish that
+# lost a race to another drainer finish NOTHING (rowcount 0), and 0129's
+# guard refuses any later change to a finished row.
+_FINISH_SQL = (
+    "UPDATE spine.intake_overflow SET drained_at = now(), "
+    "payload = '{}'::jsonb, report_id = %s "
+    "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NULL")
 
 
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
@@ -957,6 +991,11 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         # provenance.time. The row is deleted moments
                         # later (door F4), so this is the last chance to
                         # keep it anywhere at all.
+                        # (Corrected 2026-10-01, OV-1: the row is now
+                        # FINISHED, not deleted, and its `enqueued_at`
+                        # stays on it — but no report or export reads
+                        # the queue, so the SEAL is still the one place
+                        # this moment reaches the record.)
                         arrived_at=queued_at,
                         # The row's own tier — but NOT for the reason
                         # this comment first gave. It said "after a
@@ -977,9 +1016,14 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         intake_priority=priority)
                     with conn.cursor() as cur:
                         cur.execute(  # census W1
-                            "DELETE FROM spine.intake_overflow WHERE "
-                            "tenant_id = %s AND overflow_id = %s",
-                            (tenant_id, overflow_id))
+                            _FINISH_SQL,
+                            (out["report_id"], tenant_id, overflow_id))
+                        # The row is ours under FOR UPDATE, so this
+                        # cannot fire (plan OV-1's D8); if it ever did,
+                        # the landing rolls back with it.
+                        if cur.rowcount != 1:
+                            raise RuntimeError(
+                                "the transfer finished no queue row")
                     drained.append({"priority": priority,
                                     "overflow_id": str(overflow_id),
                                     **out})
@@ -995,26 +1039,45 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
             # and asserts something about the data the code has no
             # basis for. Leave it queued and claimable; it will drain
             # when the world recovers.
-            if "id" not in claimed or isinstance(exc, WORLD):
+            # (Corrected 2026-10-01, OV-1: filing one now FINISHES the
+            # row and moves its words to a dead letter rather than
+            # deleting it — a good report still never lands on its own,
+            # so the harm stands in a new shape.) …and a MISSING
+            # PERMISSION is neither the world nor the row (see WORLD).
+            if ("id" not in claimed or isinstance(exc, WORLD)
+                    or isinstance(exc, psycopg.errors.InsufficientPrivilege)):
                 raise
+            # Poison is WHATEVER ELSE failed inside the transfer's
+            # transaction — so a failure in any later step the transfer
+            # carries files a VALID report as poison, its words kept in
+            # the dead letter for a named human to re-admit.
+            #
             # FRESH transaction: the row's own has already rolled back,
-            # so the dead-letter write cannot ride it.
+            # so the dead-letter write cannot ride it. FINISH FIRST, then
+            # file (plan OV-1 §1.2; both points are door 4761's A11,
+            # accepted in writing): a second
+            # drainer that lost the race finds the row finished, finishes
+            # nothing and files nothing. No witness schedules that race;
+            # 0110's `staging_quarantine_one_open_dead_letter_per_overflow_row`
+            # is the belt that refuses a second dead letter if this order
+            # is ever reversed. 0129's dead-letter tie is DEFERRED so this
+            # order can commit — inside a caller's transaction (the
+            # beat's, or an arrival's) it judges at THAT commit.
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute(
-                        "INSERT INTO spine.staging_quarantine "
-                        "(tenant_id, staging_row, reason) "
-                        "VALUES (%s, %s, %s)",
-                        (tenant_id, json.dumps(
-                            {"source": INTAKE_SOURCE,
-                             "overflow_id": str(claimed["id"]),
-                             "payload": claimed["payload"]}),
-                         f"undrainable intake_overflow row: "
-                         f"{type(exc).__name__}"))
                     cur.execute(  # census W2
-                        "DELETE FROM spine.intake_overflow WHERE "
-                        "tenant_id = %s AND overflow_id = %s",
-                        (tenant_id, claimed["id"]))
+                        _FINISH_SQL, (None, tenant_id, claimed["id"]))
+                    if cur.rowcount == 1:
+                        cur.execute(
+                            "INSERT INTO spine.staging_quarantine "
+                            "(tenant_id, staging_row, reason) "
+                            "VALUES (%s, %s, %s)",
+                            (tenant_id, json.dumps(
+                                {"source": INTAKE_SOURCE,
+                                 "overflow_id": str(claimed["id"]),
+                                 "payload": claimed["payload"]}),
+                             f"undrainable intake_overflow row: "
+                             f"{type(exc).__name__}"))
             continue
         if claimed.get("empty"):
             break
@@ -1040,6 +1103,16 @@ def sweep_expired_keys(conn, *, tenant_id: str) -> int:
             "DELETE FROM intake_meta.content_keys "
             "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
         return cur.rowcount
+
+
+# A FINISHED row's channel is NULL too — its payload is `{}` and the
+# column is GENERATED from it — so without `drained_at IS NULL` this sweep
+# would dead-letter the whole finished history, again every tick (0129).
+_UNCHANNELED_CLAIM_SQL = (
+    "SELECT overflow_id, payload FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND source_channel IS NULL "
+    "AND drained_at IS NULL "
+    "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
 
 
 def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
@@ -1082,11 +1155,7 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
     for _ in range(limit):
         with conn.transaction():
             with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT overflow_id, payload FROM spine.intake_overflow "
-                    "WHERE tenant_id = %s AND source_channel IS NULL "
-                    "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
-                    (tenant_id,))
+                cur.execute(_UNCHANNELED_CLAIM_SQL, (tenant_id,))
                 row = cur.fetchone()
                 if row is None:
                     return swept
@@ -1100,9 +1169,7 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
                          "payload": payload}),
                      "queue row names no usable source_channel"))
                 cur.execute(  # census W3
-                    "DELETE FROM spine.intake_overflow WHERE "
-                    "tenant_id = %s AND overflow_id = %s",
-                    (tenant_id, overflow_id))
+                    _FINISH_SQL, (None, tenant_id, overflow_id))
         swept += 1
     return swept
 
@@ -1179,6 +1246,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     is strictly better than the alternative of letting `intake_report`
     default it to `now()`, which would erase the whole dwell. Named as a
     bound rather than presented as the reporter's moment.
+    Corrected 2026-10-01 (OV-1, the founder's ruling 160; door 4761's A4):
+    the queue row is no longer deleted, so its `enqueued_at` — the truer,
+    earlier moment — now stays in the record, on the finished row this dead
+    letter names by `staging_row->>'overflow_id'`. This act does not read
+    it yet: it still fills the quarantine's `created_at` as above.
 
     **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
     ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
@@ -1389,6 +1461,12 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             "readmitted_at": reconciled_at.isoformat(), **out}
 
 
+_AGE_SQL = (
+    "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
+    "FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND drained_at IS NULL")
+
+
 def overflow_age_seconds(conn, *, tenant_id: str):
     """Age of the OLDEST still-queued submission, or None if empty.
 
@@ -1401,9 +1479,6 @@ def overflow_age_seconds(conn, *, tenant_id: str):
     be honest without his number.
     """
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
-            "FROM spine.intake_overflow "
-            "WHERE tenant_id = %s", (tenant_id,))
+        cur.execute(_AGE_SQL, (tenant_id,))
         val = cur.fetchone()[0]
     return float(val) if val is not None else None

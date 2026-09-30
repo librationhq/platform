@@ -1009,6 +1009,14 @@ class ConsoleReadPathTest(unittest.TestCase):
         # asserting a property about something the production artifact
         # does not do, which is the same class as the P0 this slice
         # started with. Drainage is a DELETE, so the witness deletes.
+        # Corrected 2026-10-01 (OV-1, the founder's ruling 160; door 4761's
+        # A4): drainage is no longer a DELETE and `drained_at` now has a
+        # production writer — the drain FINISHES a row (marks it, removes
+        # its words) and 0023's `drained_at IS NULL` is what keeps it out
+        # of `waiting`. That read after a real drain, as the runtime's
+        # role, is witnessed end to end by `test_drain_worker`'s
+        # `TheFloodDrainsAsTheAppRole`; the DELETE below is now only this
+        # fixture's own reset.
         with self.conn.cursor() as cur:
             cur.execute("DELETE FROM spine.intake_overflow WHERE "
                         "tenant_id = %s", (T1,))
