@@ -1,0 +1,4 @@
+archmap: ARCHITECTURE_MAP.md differs from regeneration at line 15
+  committed: **98 modules · 494 public symbols**
+  generated: **98 modules · 495 public symbols**
+regenerate: python3 tools/archmap.py > ARCHITECTURE_MAP.md

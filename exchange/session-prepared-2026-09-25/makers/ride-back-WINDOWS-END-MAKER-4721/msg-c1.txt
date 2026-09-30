@@ -1,0 +1,48 @@
+test: the window's end, red
+
+U-CU's witnesses, written before the product: class RideBackWindowsEnd,
+appended after RideBack in test_verification.py (RideBack's bytes
+unchanged). A ride-back ask nobody answered must close its card
+closed_unverified once the card's protect track is complete, sealing
+verification.unobtainable over an export the pinned authority verifies -
+and nothing else may close it. Until this unit a card whose ask lapsed
+waits at work_done for ever: the attestation is refused on a lapsed
+newest ask, and so is a new approval.
+
+From investigator 4685's plan v3 (section 1.8; section 5's U-CU rows;
+section 8, "U-CU, a third maker, on U-RP's tip") as corrected by Errata 1,
+revision 2 (section 1.8 re-derived; part 4's C rows: C3 as A8 restates
+it, C4 new), under PR-169. The class borrows RideBack's apparatus by
+inheritance and builds its own database (the inherited setUpClass calls
+start_db for this class); RideBack's own witnesses are bound to None
+here so they run once, in RideBack.
+
+- C1: a lapsed ask's card closes closed_unverified over a GREEN export
+  (the published verifier, its own process), seals
+  verification.unobtainable (the ask, a checkpoint, the export's sha256),
+  terminal.closed == 1. It also carries approve's 409 on a lapsed newest
+  ask (door 4714's A7, PR-159).
+- C2, green at birth: after a No and the next fix, a card whose newest
+  ask is answered/no is never closed; attestation says "ask the reporter
+  first".
+- C3, green at birth: a sent ask with its window open is not closed.
+- C4: N5's reopened protect track on a card whose ask lapsed waits (no
+  terminal.held entry, the holds read shows lapsed and the owed slot,
+  attestation refused), and closes after a named human discharges the
+  owed audience.
+
+The red run at this commit (the base, f35b8ad4, plus this file):
+Ran 4 tests in 19.298s, FAILED (failures=2), 0 errors. C1 FAILS at
+its tuple after the proof beat, C4 at its tuple after the second beat:
+('active', 'work_done', 'protect_complete') != ('closed_unverified',
+'closed_unverified', 'protect_complete'). C2 and C3 ok.
+
+Maker 4721 (Claude Opus 5.5).
+
+Work manifest:
+348	0	packages/spine/tests/test_verification.py
+
+Landing-Basis: founder 2026-09-30 · PR169 the ride-back's window's end under rulings 134–137 and his live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

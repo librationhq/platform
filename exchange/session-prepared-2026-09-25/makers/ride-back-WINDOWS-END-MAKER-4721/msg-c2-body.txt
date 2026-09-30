@@ -1,0 +1,40 @@
+feat: a lapsed ask closes unverified
+
+U-CU, the ride-back's window's end. ride_back.closable(cur, tenant_id)
+names the cards at ('active', 'work_done', 'protect_complete') whose
+NEWEST ask (the one ordering, _NEWEST_ASK) is lapsed, each mapped to that
+ask: the reporter was asked and did not answer inside the ratified
+window. worker.py::_terminal takes them into its early return, its
+export's card choice and its moves as close_unverified (expect_base
+active, expect_resolve work_done) through the same engine and the same
+proof gate as every terminal: sealed verification.unobtainable{ask_id,
+checkpoint_id, export_sha256} as worker.terminal's act, counted in
+`closed`, which rides out only when non-zero, so every exact terminal dict
+reads as before. A closing beat folds and anchors its seal as the other
+moves do.
+
+Why: until now a card whose ask lapsed waited at work_done for ever - the
+attestation is refused on a lapsed newest ask and so is a new approval
+(U-RP). A No is never closable (it moved the card, and a card back at
+work_done after it is owed a new ask); an ask still in its window is
+never closable; a card whose protect track still owes people is not
+named and waits until the track completes (a notice's honest end, or a
+named human's discharge), and the statespec's own close_unverified guard
+is asked again under the card lock.
+
+No new SQL object, no migration, no word. From investigator 4685's plan
+v3 section 1.8 as Errata 1, revision 2 re-derives it; PR-169.
+
+Words only, in console_api.py's module docstring (PR-169 item 5): the
+@router.post count read TWENTY-FIVE and is 29 at this tip, counted with
+the docstring's own anchored `^@router.post(` method; the four routes
+the list never named (the governed handoff's three, U-RP's ride-back
+approval) are added and the miss is dated. No test pins that count.
+
+Witnesses turned: test_verification.RideBackWindowsEnd C1 and C4 (FAILED
+at 2dedd20d at their tuples; OK here), C2 and C3 green before and after;
+RideBack's 23 still green (test_verification whole: Ran 47 tests in
+178.816s, OK). ARCHITECTURE_MAP.md moves (494 -> 495 public symbols);
+the next commit regenerates it.
+
+Maker 4721 (Claude Opus 5.5).

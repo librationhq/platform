@@ -1,0 +1,22 @@
+F....
+======================================================================
+FAIL: test_canons_authoritative_table_carries_every_sealed_literal (packages.spine.tests.test_assignment_words.AssignmentWords.test_canons_authoritative_table_carries_every_sealed_literal)
+The canon leg, hardened by doors three→five: anchored inside
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-windows-end-4721/packages/spine/tests/test_assignment_words.py", line 115, in test_canons_authoritative_table_carries_every_sealed_literal
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        db, canon,
+        ^^^^^^^^^^
+        f"canon/store drift — only in DB: {sorted(db - canon)}; "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"only in canon's table: {sorted(canon - db)}")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+'verification.negative' : canon/store drift — only in DB: ['verification.negative']; only in canon's table: []
+
+----------------------------------------------------------------------
+Ran 5 tests in 15.437s
+
+FAILED (failures=1)

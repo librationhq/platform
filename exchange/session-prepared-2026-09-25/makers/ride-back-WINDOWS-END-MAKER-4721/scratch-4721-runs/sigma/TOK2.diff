@@ -1,0 +1,22 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index de3003cb..e96fbf28 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -285,7 +285,7 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
+     as corrected by PR-151)."""
+     cur.execute(
+         "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
+-        "AND a.window_ends_at > now(), c.base = 'active' "
++        ", c.base = 'active' "
+         "AND c.resolve = 'work_done', EXISTS (SELECT 1 FROM spine.reports r "
+         "WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
+         "AND r.shield_level <> 'default') "
+@@ -794,7 +794,7 @@ _LIVE_TOKEN = (
+     "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
+     "WHERE a.tenant_id = %s AND a.page_token = %s "
+     "AND a.state IN ('sent', 'outcome_ambiguous') "
+-    "AND a.window_ends_at > now() AND t.synthetic")
++    "AND t.synthetic")
+ 
+ 
+ def _html(title: str, *parts: str) -> str:

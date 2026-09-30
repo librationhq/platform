@@ -1,0 +1,17 @@
+diff --git a/packages/spine/worker.py b/packages/spine/worker.py
+index 26e2455e..35f6146b 100644
+--- a/packages/spine/worker.py
++++ b/packages/spine/worker.py
+@@ -1583,11 +1583,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
+                  lambda card: {"verdict_error": True,
+                                "prior_terminal": card.prior_terminal.value},
+                  {"expect_base": "reopened_for_correction"})
+-                for card_id in reentering]
+-             + [(card_id, "close_unverified",
+-                 lambda _card, ask=ask: {"ask_id": ask},
+-                 {"expect_base": "active", "expect_resolve": "work_done"})
+-                for card_id, ask in closing.items()])
++                for card_id in reentering])
+     done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
+             "close_unverified": 0}
+     first, *lines = verdict.detail.split("\n")

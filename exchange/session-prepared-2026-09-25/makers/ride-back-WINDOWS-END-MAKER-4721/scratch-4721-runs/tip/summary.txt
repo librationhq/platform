@@ -1,0 +1,23 @@
+test_console_holds: Ran 25 tests in 20.458s · OK · exit 0 · wall 21.1 s
+test_stale_clock: Ran 21 tests in 16.273s · OK · exit 0 · wall 16.5 s
+test_paging: Ran 12 tests in 15.897s · OK · exit 0 · wall 16.4 s
+test_confession: Ran 53 tests in 21.102s · OK · exit 0 · wall 21.6 s
+test_console_dispatch: Ran 23 tests in 17.415s · OK · exit 0 · wall 17.7 s
+test_overlay_release: Ran 11 tests in 33.635s · OK · exit 0 · wall 34.3 s
+test_verification: Ran 47 tests in 176.978s · OK · exit 0 · wall 177.6 s
+test_terminal_organ: Ran 28 tests in 22.771s · OK · exit 0 · wall 23.3 s
+test_worker_seams: Ran 19 tests in 104.517s · OK · exit 0 · wall 105.1 s
+test_living_loop: Ran 20 tests in 32.660s · OK · exit 0 · wall 33.1 s
+test_journey_1_member_reports: Ran 1 test in 19.428s · OK · exit 0 · wall 20.1 s
+test_journey_2_operator_accepts: Ran 1 test in 18.654s · OK · exit 0 · wall 19.3 s
+test_journey_3_recipient_guided: Ran 1 test in 28.325s · OK · exit 0 · wall 28.9 s
+test_journey_4_maintainer_recovers: Ran 1 test in 25.146s · OK · exit 0 · wall 25.7 s
+test_journey_5_verifier_establishes: Ran 1 test in 18.637s · OK · exit 0 · wall 19.1 s
+test_statespec: Ran 34 tests in 3.229s · OK · exit 0 · wall 3.3 s
+test_human_act_actor: Ran 10 tests in 16.665s · OK · exit 0 · wall 17.2 s
+test_assignment_words: Ran 5 tests in 15.437s · FAILED (failures=1) · exit 1 · wall 15.6 s
+test_suite_integrity: Ran 6 tests in 34.819s · OK · exit 0 · wall 35.0 s
+test_archmap: Ran 13 tests in 5.426s · OK · exit 0 · wall 5.5 s
+test_tenancy_guard: Ran 11 tests in 16.916s · OK · exit 0 · wall 17.1 s
+test_fictional_register: Ran 13 tests in 10.222s · OK · exit 0 · wall 10.3 s
+test_console_route_guard: Ran 9 tests in 0.025s · OK · exit 0 · wall 0.6 s
