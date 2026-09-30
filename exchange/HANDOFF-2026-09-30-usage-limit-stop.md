@@ -24,3 +24,30 @@ The scope brief's remaining batches (P/investigations/phase1-scope-decisions-INV
 
 ## Errors of the hand in this stretch (for the ledger)
 24: five false figures in the close-of-day note (door 4710 A8; door 4745 B2 adds the ride-back commit count and an agent count). 25: a docket time written from feel, corrected before commit. The docket's own lines of 12:39Z–12:58Z carry the rest of the record.
+
+## What is complete
+- **On `main` (`aec4670b`, push CI green):** the whole r16 candidate, landed today as L1–L8 (migrations through 0127; register entries 1–24).
+- **Finished and green, waiting only on records:** the reporter ride-back pair with the three canon texts the founder ratified (ruling 150), on r17 `d3c31be4` — full oracle GREEN.
+- **Built and doored, waiting to land:** DL-1 (door SAFE). **Built, door owed:** the ledger re-cut (step 1), EM-2's red witnesses.
+- **Planned and doored SAFE:** EM-2; the operator screens (with Errata 1); the as-of read (v5); the test-database template; CP-1.
+
+## What is next, in order (for the next hand; the founder asked for a clean stop and a fresh agent continues from here)
+0. Read this note; then `exchange/RULINGS_2026-09-30.md` BATCH 8–10 (rulings 150–160); `exchange/PRESUMED_RULINGS.md` PR-179 to PR-187; the tail of `exchange/DOCKET-2026-09-26.md`. Verify the pins. No sub-agent is running and nothing is mid-flight.
+1. Write the hand's readings of rulings 157–160 by a dated line; adjudicate the fourteen saved hand-backs (the next presumed ruling is PR-188); none has been acted on.
+2. **Records first, because everything lands behind them:** close pull request 316 unmerged (door 4745's refusal); commit the cured records tool here with door 4710's two extra witnesses; cut a fresh records part from `main` carrying part 15's content with its false sentence cured, dated corrections for the hand's errors 21–25 and the two doors' lists, rulings 150–160, presumed rulings 181–187 and the saved reports. Keep it under the CI door's 800,000-byte cap if possible (split it); over the cap it needs two full-reading doors (ruling 155). Merge by rebase, as a live-turn act, after green CI.
+3. Land the ride-back pair from r17 (landing maker, landing door; the standing landing brief).
+4. Then, one landing at a time: the ledger re-cut (its step 2, then door 4737's re-check); DL-1 (with a RED row for the twelve conditions he has yet to publish); EM-2 (builder, ordinary door, journey 1's words-only re-binding in the same landing); EM-1 after it.
+5. Doors' re-checks of the five re-cut plans (OR-1/CP-1, MB-1/NP-1, adapters, EM-1, and the screens' docket mechanism decision); a plan door for PII-1; the test-database witness maker with door 4750's A1–A5 applied; the hand's cure decision for the send-crash plan's B1.
+6. New units the evening's rulings open: the whole-campus proof (158, a fresh plan); the flood queue's mark-and-scrub and then the queued-render record (160); end-to-end admissions as a records unit (159). Two store guards named by the doors' drives (the card's overlay column; a staged row naming another campus's card) are to be scheduled.
+7. The founder's open questions, four at a time through the question tool, first and second recommendation each (the list is above). The SMS rung fork goes in the next batch.
+
+## The roadmap and the tools
+- **The program:** `exchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md` — about seventy units to the Phase 1 claim, which ruling 157 now defines: every Phase 1 row GREEN and all sixteen floors measured. The ledger on `main` reads 59 GREEN, 59 AMBER, 64 RED, 12 waiting on the founder.
+- **Standing briefs** (every new agent gets one plus a short unit brief): `…/briefs/STANDING-PLAN-BRIEF-r17.md`, `STANDING-BUILD-BRIEF-r17.md`, `STANDING-DOOR-BRIEF-r17.md`, `STANDING-LANDING-BRIEF-r17.md`. Agent ids for resuming: `…/scripts/agent-ids.md` (next free id 4751).
+- **Laws that bit today:** a sub-agent's report is returned as text and saved verbatim by the hand; one kind of record-saving outcome per shell call; a RED oracle is never read from its capture's tail; times come from `date`; a brief's every fact is checked against the bytes before dispatch; a bound file's words are corrected in the landing that makes them false; a list for the records tool is never committed.
+
+## Open issues, plainly
+- Pull request 316 is open and refused; `main` has none of rulings 150–160 yet.
+- The records tool in this checkout is still the uncured one.
+- The SMS rung collision and the person-data guard's E.164 blind spot are real and unresolved; nothing real is wired, and no real provider is activated before both are settled.
+- The founder's sealed oracle can be fooled by thirteen measured shapes (latent); it is his file, and the question has not yet been put to him.
