@@ -215,3 +215,4 @@
 - 4724 · af94fbcff149bbee7 · Maker 4724: the Ledger cutoff control's DRAFT mark (ruling 147; L6's cure)
 - 4723 · ae85236e6b832691c · Design door 4723: the Ledger cutoff control, marked (ruling 147)
 - 4725 · aa3e73edc54d96b4d · Bypass door 4725: L8's guard re-pins and instrument changes (door 4708's B3)
+- (14:39 IST) door 4716's L7 round done — SAFE on pull request 313, merged `fba1b162`; the save of its hand-back into C was refused by the guard (docket, 14:39 IST); the L7 report stands in the transcript.
