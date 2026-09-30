@@ -24,8 +24,9 @@ provider, key or network is behind it. ONE spelling is driven end to end
 
 **THE NUMBER IS ASSEMBLED AT RUN TIME** (`test_pii`'s `_asm` pattern, the
 same fragments): this file is scanned by the register guard and a literal
-would be the leak. Every assertion message names the leg and the place,
-never the value.
+would be the leak. No assertion message carries the value: every check
+that holds it is written `assertTrue(x not in y, msg)`, whose message names
+the leg and the place.
 """
 import json
 import pathlib
