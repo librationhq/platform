@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index de3003cb..e37b2afb 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -499,7 +499,7 @@ def closable(cur, tenant_id: str) -> dict[str, str]:
+         "SELECT c.card_id::text, n.ask_id::text FROM spine.cards c "
+         "JOIN LATERAL (SELECT a.ask_id, a.state FROM spine.ride_back_asks a "
+         "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
+-        + _NEWEST_ASK + ") n ON true WHERE c.tenant_id = %s "
++        + _NEWEST_ASK + ") n ON true WHERE %s::uuid IS NOT NULL "
+         "AND c.base = 'active' AND c.resolve = 'work_done' "
+         "AND c.protect = 'protect_complete' AND n.state = 'lapsed' "
+         "ORDER BY c.created_at, c.card_id", (tenant_id,))

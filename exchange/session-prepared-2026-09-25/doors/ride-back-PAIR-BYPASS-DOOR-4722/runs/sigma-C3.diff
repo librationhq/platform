@@ -1,0 +1,13 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index de3003cb..463f6b72 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -501,7 +501,7 @@ def closable(cur, tenant_id: str) -> dict[str, str]:
+         "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
+         + _NEWEST_ASK + ") n ON true WHERE c.tenant_id = %s "
+         "AND c.base = 'active' AND c.resolve = 'work_done' "
+-        "AND c.protect = 'protect_complete' AND n.state = 'lapsed' "
++        "AND c.protect = 'protect_complete' AND n.state IN ('lapsed', 'sent') "
+         "ORDER BY c.created_at, c.card_id", (tenant_id,))
+     return dict(cur.fetchall())
+ 

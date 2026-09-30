@@ -1,0 +1,4 @@
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/tokprobe2.py", line 24
+    print(f"POST /n/{tok}/yes -> raised {type(exc).__module__}.{type(exc).__name__} at {last.filename.rsplit(\"/\", 1)[-1]}:{last.lineno} {last.line}")
+                                                                                                              ^
+SyntaxError: unexpected character after line continuation character

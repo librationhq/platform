@@ -1,0 +1,19 @@
+# head 6d4a02602ae22eab89decebf29dc8a3e8dd9a2f2
+# targets ['packages.spine.tests.test_schema_immutability']
+test_EVERY_INSERT_ONLY_TABLE_REFUSES_UPDATE_DELETE_AND_TRUNCATE (packages.spine.tests.test_schema_immutability.ImmutableAtRest.test_EVERY_INSERT_ONLY_TABLE_REFUSES_UPDATE_DELETE_AND_TRUNCATE)
+**THE CLASS CURE.** Twenty tables carry the immutable-at-rest ... ok
+test_EVERY_TRIGGER_IN_THE_CORPUS_IS_ENABLE_ALWAYS (packages.spine.tests.test_schema_immutability.ImmutableAtRest.test_EVERY_TRIGGER_IN_THE_CORPUS_IS_ENABLE_ALWAYS)
+The flag itself, censused rather than sampled. Only the three ... ok
+test_the_INSERT_ONLY_REFUSAL_SURVIVES_REPLICA_MODE (packages.spine.tests.test_schema_immutability.ImmutableAtRest.test_the_INSERT_ONLY_REFUSAL_SURVIVES_REPLICA_MODE)
+`session_replication_role = replica` is a no-DDL superuser ... ok
+test_the_PER_PERSON_RECORDS_ARE_NEVER_DELETED_OR_TRUNCATED (packages.spine.tests.test_schema_immutability.ImmutableAtRest.test_the_PER_PERSON_RECORDS_ARE_NEVER_DELETED_OR_TRUNCATED)
+`member_contacts` and `delivery_projections` are the two rows ... ok
+test_the_PROBE_ACTUALLY_EXERCISES_THE_LAW_AND_NOT_A_DEAD_SESSION (packages.spine.tests.test_schema_immutability.ImmutableAtRest.test_the_PROBE_ACTUALLY_EXERCISES_THE_LAW_AND_NOT_A_DEAD_SESSION)
+The discriminator. "Everything refused" is equally true of a ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 16.447s
+
+OK
+
+# exit 0 wall 16.6

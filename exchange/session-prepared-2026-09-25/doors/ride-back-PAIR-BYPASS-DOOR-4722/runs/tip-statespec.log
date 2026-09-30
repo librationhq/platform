@@ -1,0 +1,54 @@
+# head 6d4a02602ae22eab89decebf29dc8a3e8dd9a2f2
+# targets ['packages.spine.tests.test_statespec']
+test_a_confession_REOPENS_a_completed_track_and_the_law_holds_throughout (packages.spine.tests.test_statespec.TestConfessionReopens.test_a_confession_REOPENS_a_completed_track_and_the_law_holds_throughout) ... ok
+test_every_reachable_state_is_lawful_at_TWO_audiences (packages.spine.tests.test_statespec.TestConfessionReopens.test_every_reachable_state_is_lawful_at_TWO_audiences)
+The default bound fires the edge only from a zero-audience ... ok
+test_on_a_GUIDING_track_the_audience_is_appended_and_protect_stays (packages.spine.tests.test_statespec.TestConfessionReopens.test_on_a_GUIDING_track_the_audience_is_appended_and_protect_stays) ... ok
+test_the_edge_runs_only_on_the_LIVE_track_and_refines_to_a_closed_literal (packages.spine.tests.test_statespec.TestConfessionReopens.test_the_edge_runs_only_on_the_LIVE_track_and_refines_to_a_closed_literal) ... ok
+test_pending_proof_reopens_merged_does_not (packages.spine.tests.test_statespec.TestCorrectionCycle.test_pending_proof_reopens_merged_does_not)
+Door F-1, the row's From-column as written. ... ok
+test_reopen_correct_reterminalize (packages.spine.tests.test_statespec.TestCorrectionCycle.test_reopen_correct_reterminalize) ... ok
+test_completion_requires_verified_never_unverified_resolve (packages.spine.tests.test_statespec.TestDischargeLaw.test_completion_requires_verified_never_unverified_resolve) ... ok
+test_discharge_seal_completes (packages.spine.tests.test_statespec.TestDischargeLaw.test_discharge_seal_completes) ... ok
+test_reject_never_completes_protect (packages.spine.tests.test_statespec.TestDischargeLaw.test_reject_never_completes_protect) ... ok
+test_withdraw_never_completes_protect (packages.spine.tests.test_statespec.TestDischargeLaw.test_withdraw_never_completes_protect) ... ok
+test_stale_moves_nothing_else (packages.spine.tests.test_statespec.TestEscalationAxis.test_stale_moves_nothing_else) ... ok
+test_no_commutation_violations (packages.spine.tests.test_statespec.TestExhaustiveModelCheck.test_no_commutation_violations) ... ok
+test_no_dead_law (packages.spine.tests.test_statespec.TestExhaustiveModelCheck.test_no_dead_law) ... ok
+test_no_invariant_violations (packages.spine.tests.test_statespec.TestExhaustiveModelCheck.test_no_invariant_violations) ... ok
+test_space_is_nontrivial (packages.spine.tests.test_statespec.TestExhaustiveModelCheck.test_space_is_nontrivial) ... ok
+test_table_current (packages.spine.tests.test_statespec.TestGeneratedTable.test_table_current) ... ok
+test_unserved_audience_blocks (packages.spine.tests.test_statespec.TestLateNotCampusGuard.test_unserved_audience_blocks) ... ok
+test_every_terminal_blocked_under_live_overlay (packages.spine.tests.test_statespec.TestOverlayHold.test_every_terminal_blocked_under_live_overlay) ... ok
+test_handoff_confirm_releases (packages.spine.tests.test_statespec.TestOverlayHold.test_handoff_confirm_releases) ... ok
+test_progression_blocked_after_protect_complete (packages.spine.tests.test_statespec.TestOverlayHold.test_progression_blocked_after_protect_complete)
+Door F-3: a resting draft may be disposed but never advanced once ... ok
+test_reengagement_after_confirmation (packages.spine.tests.test_statespec.TestOverlayHold.test_reengagement_after_confirmation)
+Door F-4: a second emergency hit re-opens the overlay and the ... ok
+test_every_action_mapped_or_declared (packages.spine.tests.test_statespec.TestRefinementMap.test_every_action_mapped_or_declared) ... ok
+test_proposals_disjoint_from_table (packages.spine.tests.test_statespec.TestRefinementMap.test_proposals_disjoint_from_table) ... ok
+test_real_targets_are_closed_table_literals (packages.spine.tests.test_statespec.TestRefinementMap.test_real_targets_are_closed_table_literals) ... ok
+test_a_DRAFT_can_be_REJECTED (packages.spine.tests.test_statespec.TestRejectMatchesSign.test_a_DRAFT_can_be_REJECTED)
+The ruling itself, at the model. RED before it: the guard was ... ok
+test_a_REFUSED_DRAFT_still_never_completes_protect (packages.spine.tests.test_statespec.TestRejectMatchesSign.test_a_REFUSED_DRAFT_still_never_completes_protect)
+FX-1's negative leg survives the widening: the ruling gives the ... ok
+test_reject_and_withdraw_are_now_ENABLED_at_exactly_the_same_states (packages.spine.tests.test_statespec.TestRejectMatchesSign.test_reject_and_withdraw_are_now_ENABLED_at_exactly_the_same_states)
+§5.9 B-4 calls them the same law (*"a DRAFT-side terminal; same ... ok
+test_the_WIDENING_DID_NOT_WIDEN_ANYTHING_ELSE (packages.spine.tests.test_statespec.TestRejectMatchesSign.test_the_WIDENING_DID_NOT_WIDEN_ANYTHING_ELSE)
+The neighbours are pinned by their ENABLED SETS, not by reading the ... ok
+test_the_NO_edge_fires_only_from_WORK_DONE_and_moves_only_RESOLVE (packages.spine.tests.test_statespec.TestReopenEdge.test_the_NO_edge_fires_only_from_WORK_DONE_and_moves_only_RESOLVE)
+*Failure mode:* the new edge is wider than ruled (it reopens a ... ok
+test_happy_path (packages.spine.tests.test_statespec.TestWalkingSkeletonPath.test_happy_path) ... ok
+test_a_WITHDRAWN_notice_CANNOT_DISPATCH_in_the_model (packages.spine.tests.test_statespec.TestWithdrawFromApproved.test_a_WITHDRAWN_notice_CANNOT_DISPATCH_in_the_model)
+The safety property, model-level: there is NO edge from a withdrawn ... ok
+test_approved_now_has_a_SECOND_exit_besides_dispatch (packages.spine.tests.test_statespec.TestWithdrawFromApproved.test_approved_now_has_a_SECOND_exit_besides_dispatch) ... ok
+test_withdraw_from_approved_does_NOT_serve_the_audience (packages.spine.tests.test_statespec.TestWithdrawFromApproved.test_withdraw_from_approved_does_NOT_serve_the_audience)
+Like the draft-side withdraw, recalling an approval does not serve ... ok
+test_withdraw_reaches_the_terminal_and_frees_the_card (packages.spine.tests.test_statespec.TestWithdrawFromApproved.test_withdraw_reaches_the_terminal_and_frees_the_card) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 3.150s
+
+OK
+
+# exit 0 wall 3.2

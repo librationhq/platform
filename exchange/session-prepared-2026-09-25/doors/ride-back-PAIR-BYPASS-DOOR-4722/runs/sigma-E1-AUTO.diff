@@ -1,0 +1,22 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index de3003cb..e9756b80 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -573,6 +573,17 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
+     `sending`), the wire with no transaction open, T2 (the wire's answer).
+     Returns counts only when non-zero, and error entries."""
+     report: dict = {}
++    with conn.cursor() as cur:  # SIGMA: the auto-asker
++        cur.execute("SELECT card_id FROM spine.cards WHERE "
++                    "tenant_id = %s AND base = 'active' AND "
++                    "resolve = 'work_done'", (tenant_id,))
++        auto = [str(c) for (c,) in cur.fetchall()]
++    for c in auto:
++        try:
++            approve(conn, tenant_id=tenant_id, card_id=c,
++                    approver_ref='worker.auto', reason='auto')
++        except Exception:  # noqa: BLE001
++            pass
+     if not has_visible_character(getattr(adapter, "wire", None)):
+         raise ValueError("the SMS seam declares no visible `wire`")
+     with conn.cursor() as cur:

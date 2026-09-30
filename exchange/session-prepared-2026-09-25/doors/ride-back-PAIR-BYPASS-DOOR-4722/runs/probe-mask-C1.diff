@@ -1,0 +1,14 @@
+diff --git a/packages/spine/tests/test_verification.py b/packages/spine/tests/test_verification.py
+index 66bfa63c..33e65aa5 100644
+--- a/packages/spine/tests/test_verification.py
++++ b/packages/spine/tests/test_verification.py
+@@ -3835,6 +3835,9 @@ class RideBackWindowsEnd(RideBack):
+                          "the verified export does not carry the window's "
+                          "end")
+ 
++    locals().update(dict.fromkeys(  # DOOR 4722 PROBE
++        ['test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export']))
++
+     # ── C2 · A NO IS NEVER CLOSED ────────────────────────────────────────
+     def test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed(self):
+         """**C2 — GREEN AT BIRTH: a reporter's No is never read as silence

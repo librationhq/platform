@@ -1,0 +1,25 @@
+# head 6d4a02602ae22eab89decebf29dc8a3e8dd9a2f2
+# targets ['packages.spine.tests.test_migrations']
+test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING (packages.spine.tests.test_migrations.TestMigrationCorpus.test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING)
+**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA ... ok
+test_a_vocabulary_WIDENING_DECLARES_THE_WORDS_IT_ADDED (packages.spine.tests.test_migrations.TestMigrationCorpus.test_a_vocabulary_WIDENING_DECLARES_THE_WORDS_IT_ADDED)
+**THE FOUNDER'S C5-10 RULING, HALF TWO:** *"a vocabulary ... ok
+test_counting_tripwire_no_invisible_shapes (packages.spine.tests.test_migrations.TestMigrationCorpus.test_counting_tripwire_no_invisible_shapes)
+F-3: a table-creating shape the strict parser cannot classify is a ... ok
+test_each_migration_records_itself (packages.spine.tests.test_migrations.TestMigrationCorpus.test_each_migration_records_itself) ... ok
+test_every_CITED_probe_name_is_a_LIVE_probe_name (packages.spine.tests.test_migrations.TestMigrationCorpus.test_every_CITED_probe_name_is_a_LIVE_probe_name)
+**THE CLASS, CLOSED — after it cost one door three rounds.** ... ok
+test_fictional_only_seeds (packages.spine.tests.test_migrations.TestMigrationCorpus.test_fictional_only_seeds) ... ok
+test_migrations_exist_and_gapless (packages.spine.tests.test_migrations.TestMigrationCorpus.test_migrations_exist_and_gapless) ... ok
+test_no_silent_weakening_after_migration_zero (packages.spine.tests.test_migrations.TestMigrationCorpus.test_no_silent_weakening_after_migration_zero)
+L6: the ENUMERATED weakening spellings cannot land unreviewed. ... ok
+test_rls_law_every_table (packages.spine.tests.test_migrations.TestMigrationCorpus.test_rls_law_every_table) ... ok
+test_tuple_checks_match_the_model (packages.spine.tests.test_migrations.TestMigrationCorpus.test_tuple_checks_match_the_model)
+H-5's own law at the schema boundary: 0003's CHECK lists must equal ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.396s
+
+OK
+
+# exit 0 wall 0.5

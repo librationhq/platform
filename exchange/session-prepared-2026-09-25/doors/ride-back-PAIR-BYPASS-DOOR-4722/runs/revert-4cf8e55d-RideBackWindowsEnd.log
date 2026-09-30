@@ -1,0 +1,399 @@
+# head 6d4a02602ae22eab89decebf29dc8a3e8dd9a2f2
+# targets ['packages.spine.tests.test_verification.RideBackWindowsEnd']
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export)
+**C1 — silence past the window ends the card, honestly: closed ... ERROR
+test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed)
+**C2 — GREEN AT BIRTH: a reporter's No is never read as silence ... ERROR
+test_C3_a_SENT_ask_whose_window_is_OPEN_is_NEVER_closed (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C3_a_SENT_ask_whose_window_is_OPEN_is_NEVER_closed)
+**C3 — GREEN AT BIRTH: the reporter's window is never cut short.** ... ERROR
+test_C4_a_LAPSED_ask_on_a_REOPENED_protect_track_waits_and_then_CLOSES (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C4_a_LAPSED_ask_on_a_REOPENED_protect_track_waits_and_then_CLOSES)
+**C4 — a lapsed ask on a card whose protect track still owes ... ERROR
+
+======================================================================
+ERROR: test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export)
+**C1 — silence past the window ends the card, honestly: closed
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 3785, in test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export
+    ask = self._silent(c)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 3736, in _silent
+    return self._fixture_ask(
+           ~~~~~~~~~~~~~~~~~^
+        c, "sent", created_at=now - timedelta(hours=73),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        window_ends_at=now - timedelta(minutes=1),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        provider_ref="SM-fixture", wire="fake")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 1619, in _fixture_ask
+    [(ask,)] = self._q(
+               ~~~~~~~^
+        f"INSERT INTO spine.ride_back_asks ({', '.join(row)}) VALUES "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"({', '.join(['%s'] * len(row))}) RETURNING ask_id::text",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        *row.values())
+        ^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 1387, in _q
+    cur.execute(sql, params)
+    ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: relation "spine.ride_back_asks" does not exist
+LINE 1: INSERT INTO spine.ride_back_asks (tenant_id, card_id, report...
+                    ^
+
+======================================================================
+ERROR: test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed)
+**C2 — GREEN AT BIRTH: a reporter's No is never read as silence
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 3866, in test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed
+    r = self._approve(card)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 1633, in _approve
+    return (seat or self.client).post(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        f"/api/console/cards/{card}/ride-back", json=self.APPROVE)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 555, in post
+    return super().post(
+           ~~~~~~~~~~~~^
+        url,
+        ^^^^
+    ...<10 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 454, in request
+    return super().request(
+           ~~~~~~~~~~~~~~~^
+        method,
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 356, in handle_request
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 353, in handle_request
+    portal.call(self.app, scope, receive, send)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/from_thread.py", line 338, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/from_thread.py", line 263, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 1780, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 2789, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 1800, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 1279, in handle
+    await app(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/_backends/_asyncio.py", line 2641, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/_backends/_asyncio.py", line 1033, in run
+    result = context.run(func, *args)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/api/console_api.py", line 3433, in console_approve_ride_back
+    return ride_back.approve(
+           ~~~~~~~~~~~~~~~~~^
+        conn, tenant_id=tenant_id, card_id=str(card_id),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        approver_ref=operator.handle, reason=body.reason)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/ride_back.py", line 529, in approve
+    last = newest_ask(cur, tenant_id, card_id)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/ride_back.py", line 174, in newest_ask
+    cur.execute(_ASK + "a.card_id = %s" + _NEWEST_ASK, (tenant_id, card_id))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: relation "spine.ride_back_asks" does not exist
+LINE 1: ...d_at, a.window_ends_at, a.wire, a.page_token FROM spine.ride...
+                                                             ^
+
+======================================================================
+ERROR: test_C3_a_SENT_ask_whose_window_is_OPEN_is_NEVER_closed (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C3_a_SENT_ask_whose_window_is_OPEN_is_NEVER_closed)
+**C3 — GREEN AT BIRTH: the reporter's window is never cut short.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 3911, in test_C3_a_SENT_ask_whose_window_is_OPEN_is_NEVER_closed
+    r = self._approve(card)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 1633, in _approve
+    return (seat or self.client).post(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        f"/api/console/cards/{card}/ride-back", json=self.APPROVE)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 555, in post
+    return super().post(
+           ~~~~~~~~~~~~^
+        url,
+        ^^^^
+    ...<10 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 454, in request
+    return super().request(
+           ~~~~~~~~~~~~~~~^
+        method,
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 356, in handle_request
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/testclient.py", line 353, in handle_request
+    portal.call(self.app, scope, receive, send)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/from_thread.py", line 338, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/from_thread.py", line 263, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 1780, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 2789, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 1800, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 1279, in handle
+    await app(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/_backends/_asyncio.py", line 2641, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/anyio/_backends/_asyncio.py", line 1033, in run
+    result = context.run(func, *args)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/api/console_api.py", line 3433, in console_approve_ride_back
+    return ride_back.approve(
+           ~~~~~~~~~~~~~~~~~^
+        conn, tenant_id=tenant_id, card_id=str(card_id),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        approver_ref=operator.handle, reason=body.reason)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/ride_back.py", line 529, in approve
+    last = newest_ask(cur, tenant_id, card_id)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/ride_back.py", line 174, in newest_ask
+    cur.execute(_ASK + "a.card_id = %s" + _NEWEST_ASK, (tenant_id, card_id))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: relation "spine.ride_back_asks" does not exist
+LINE 1: ...d_at, a.window_ends_at, a.wire, a.page_token FROM spine.ride...
+                                                             ^
+
+======================================================================
+ERROR: test_C4_a_LAPSED_ask_on_a_REOPENED_protect_track_waits_and_then_CLOSES (packages.spine.tests.test_verification.RideBackWindowsEnd.test_C4_a_LAPSED_ask_on_a_REOPENED_protect_track_waits_and_then_CLOSES)
+**C4 — a lapsed ask on a card whose protect track still owes
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 3968, in test_C4_a_LAPSED_ask_on_a_REOPENED_protect_track_waits_and_then_CLOSES
+    ask = self._silent(c)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 3736, in _silent
+    return self._fixture_ask(
+           ~~~~~~~~~~~~~~~~~^
+        c, "sent", created_at=now - timedelta(hours=73),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        window_ends_at=now - timedelta(minutes=1),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        provider_ref="SM-fixture", wire="fake")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 1619, in _fixture_ask
+    [(ask,)] = self._q(
+               ~~~~~~~^
+        f"INSERT INTO spine.ride_back_asks ({', '.join(row)}) VALUES "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"({', '.join(['%s'] * len(row))}) RETURNING ask_id::text",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        *row.values())
+        ^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4722/wt/packages/spine/tests/test_verification.py", line 1387, in _q
+    cur.execute(sql, params)
+    ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: relation "spine.ride_back_asks" does not exist
+LINE 1: INSERT INTO spine.ride_back_asks (tenant_id, card_id, report...
+                    ^
+
+----------------------------------------------------------------------
+Ran 4 tests in 17.456s
+
+FAILED (errors=4)
+
+# exit 1 wall 18.0

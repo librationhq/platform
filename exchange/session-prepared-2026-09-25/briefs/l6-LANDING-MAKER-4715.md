@@ -3,7 +3,7 @@
 You are MAKER 4715, resumed: the LANDING maker. Your earlier landing briefs hold except what this brief replaces. Cut, carry, records commit, checks, ONE branch, ONE pull request whose body is the commit message minus its subject line and its trailer paragraph, byte for byte (verified by script); **never merge, never wait, never poll, never push to `main`, never force-push.** Verify every fact here against the bytes; independence sentences from the reports' own words; no sentence events can make false; no unpushed sha.
 
 ## Basis
-- **`main` is `__MAIN__`** (L5 merged). Fetch; equal; no open pull request; `main`'s push CI green (`success-condition (the oracle)` completed/success); else stop.
+- **`main` is `b18c04203c89c0691a776ba8ec917772dd365236`** (L5 merged). Fetch; equal; no open pull request; `main`'s push CI green (`success-condition (the oracle)` completed/success); else stop.
 - Worktree and branch: `claude/land-l6-r16-unit-33-2026-09-30`, `/Users/deepankerseth/Work/.libration-platform-worktrees/land-l6-2026-09-30`.
 
 ## What L6 carries — two commits, one unit, one cut (`git diff --stat fe19e2b5 173274fc`: 3 files, +457 −33 — ALL under `web/`: `Ledger.tsx`, `Ledger.test.tsx`, `console-shell.css`; the `web/` tree moves from `b9aab38b` to `2515eb0d`)

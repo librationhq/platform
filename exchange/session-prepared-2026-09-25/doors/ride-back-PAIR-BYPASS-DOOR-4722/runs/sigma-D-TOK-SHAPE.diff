@@ -1,0 +1,13 @@
+diff --git a/packages/spine/api/app.py b/packages/spine/api/app.py
+index 9315abc1..9120f3e8 100644
+--- a/packages/spine/api/app.py
++++ b/packages/spine/api/app.py
+@@ -1343,7 +1343,7 @@ _PAGE_HEADERS = {"Referrer-Policy": "no-referrer",
+ 
+ 
+ @app.post("/n/{token}/{word}", response_class=HTMLResponse)
+-def ride_back_answer(token: uuid.UUID, word: str) -> HTMLResponse:
++def ride_back_answer(token: str, word: str) -> HTMLResponse:
+     """THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
+     founder's rulings 134–137; plan v3 §1.5d as the errata's revision 2
+     replaces it): `yes`, `no` or `unsure`, by the page's three buttons.
