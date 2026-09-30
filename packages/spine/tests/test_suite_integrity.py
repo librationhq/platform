@@ -295,9 +295,15 @@ class SuiteIntegrityTest(unittest.TestCase):
 
         **IT IS NOT, AND THIS IS WHY:** every TestCase that touches the
         database calls `start_db()` in its own `setUpClass`, and
-        `start_db()` opens with `docker rm -f -v` and re-applies all 88
-        migrations. The database is DESTROYED between classes, so no row
-        of one module's can ever be seen by another's, in ANY partition.
+        `start_db()` REPLACES the class's database: it drops `postgres` and
+        re-creates it as a clone of the worker's sealed template (every
+        migration applied once per process), and rebuilds that template,
+        loudly, whenever the container, the migration list or the cluster's
+        state moved since the seal (`db_util.py`). So no row of one
+        module's can ever be seen by another's, in ANY partition —
+        `test_zero_leak_template` witnesses that a row, a sequence step and
+        each cluster-wide leftover are gone for the next class, and that a
+        clone equals a fresh migration but for the values migrations mint.
         A witness on the shared endpoints would therefore go RED on 19
         harmless collisions and buy nothing — a guard firing on a
         non-hazard is as dishonest as one that cannot fire.
