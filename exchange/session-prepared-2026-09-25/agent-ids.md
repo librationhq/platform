@@ -208,3 +208,4 @@
 - 4718 · afbd3b497250e5530 · Maker 4718: the ride-back build (U-RP) on 923b9b40
 - 4716 · ad4ee33e6491abec1 · Door 4716: the landing door on pull request 303 (L1)
 - 4719 · aef964f880b573632 · Door 4719: the E-27 cure, ordinary
+- 4706 · a4e3678bcecd43d40 · Maker 4706: the second 0127 amendment (added to the map 2026-09-30 08:25 IST — it had been omitted; the id is read from the transcript whose first message brief names MAKER 4706)
