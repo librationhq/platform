@@ -1,0 +1,13 @@
+# SQL alias cure — ordinary review4645
+
+**Bounded source SAFE; runtime cure unverified.** No concrete regression found. This signs only the proposed alias correction, not full B, integration, runtime or admission. No agents spawned.
+
+Basis: immutable `ccd25e88178378d6798e1eaaeea8b18924870f19`. Candidate143,772 bytes SHA256 `df1eb67edb4c1e2c006ff549e56c34186080fce4fe7e6b4fb0a45fe0d0d779b0`. I read whole maker HANDOFF, patch and static account, affected SQL declaration/query context and complete original runtime stdout/stderr/result. Earlier complete function review is reused outside this exact delta.
+
+The original run reports3tests/16.530s: quarantine and disabled-ratifier selectors pass; claimed-owner/history errors on recovery_pending=false. Engine AmbiguousColumn explicitly identifies a.tenant_id as either a PL/pgSQL variable or table column. The function declares artifact record `a`; the recovery query also aliases attempts as `a`. This is an unintended execution error, not a named refusal. Wrapper exit1/17.06367245799629s and recorded closure of its one observed container/volume, child/group and port are preserved with350ms/observed-resource limits; these are root observations, not reviewer probes. Catalogue stdout is retained, not independently remeasured or used to revise anchors.
+
+The repair changes only that query alias to recovery_attempt and its two qualifiers. It preserves the outbox join USING(tenant_id,attempt_id), tenant/episode matching, claimed/reconcile state set, eh_recovery_consistency refusal and subsequent required known outcome/recovery_completed proof. Declared artifact variable `a` and its other uses stay intact. Thus unresolved attempts still block closure; the ambiguity is removed without weakening the condition.
+
+Own exact forward/reverse substitution restores every baseline byte. Reconstructed diff equals the saved patch; only eh_episode_guard changes among50 functions,49 remain exact. The new name occurs exactly three times and was absent from baseline. Its function's inspected locals/range aliases do not collide. Maker's broader41-function lexical census is a claim, not an exhaustive SQL name-resolution proof. All7 manifested artifacts verify; audit binds inputs and checks.
+
+No candidate runtime, imports, resources, checkout/source/C edits or external acts occurred. Root's separate19-case result is not borrowed. Original failures/reviews and all existing held-lane, sealed, authority, token, proof/status/admission and real-use restrictions remain. Actual failing-selector rerun and wider coverage are still owed. No reviewer lease acquired; stopped after handback.

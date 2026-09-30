@@ -1,0 +1,1 @@
+T2 fictional proof/authority product-source draft preparation under released PR89 brief. Scratch only; source incomplete until final handback. No execution, source checkout changes or resources authorized. Old drafts remain frozen. All actual product checks remain unrun.

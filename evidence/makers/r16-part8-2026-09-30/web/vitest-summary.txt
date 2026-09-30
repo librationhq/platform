@@ -1,0 +1,31 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+Maker 4715, L8: the web tests at the landing's product head 6c56a3474279b7a4fa62a672c199878f9304faaa (tree e89f7ef75a887bc589889b9eb4fa61144ca725cc), whose web/ tree equals the candidate tip 5d5a58eb's (git diff --quiet 5d5a58eb HEAD -- web/: exit 0).
+Dependencies: web/node_modules copied with cp -a from the worktree gh-ride-back-windows-end-4721 (read only) after shasum -a 256 web/package-lock.json printed the same digest in both trees (b30a76703eee...); nothing was downloaded, npm ci was not run.
+Command: npm --prefix <the landing worktree>/web test ; exit status 0.
+Clock (IST, from date): started Wed Sep 30 15:08:47 IST 2026; ended Wed Sep 30 15:09:18 IST 2026.
+
+The run's first lines, verbatim, blank lines omitted:
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose
+ RUN  v4.1.10 ~/Work/.libration-platform-worktrees/land-l8-2026-09-30/web
+ ✓ src/console/Quarantine.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 16ms
+
+Per test file, counted by script from the verbose reporter's passing lines (11 files, 370 tests; lines reporting a failure: 0):
+  src/a11y.test.tsx 29
+  src/console/CaseRoom.test.tsx 68
+  src/console/ConsoleShell.test.tsx 65
+  src/console/Dispatch.test.tsx 26
+  src/console/Escalations.test.tsx 27
+  src/console/Holds.test.tsx 30
+  src/console/LateDisposition.test.tsx 20
+  src/console/Ledger.test.tsx 43
+  src/console/Quarantine.test.tsx 30
+  src/console/Storm.test.tsx 13
+  src/console/reason.test.tsx 19
+
+The run's own summary, verbatim:
+ Test Files  11 passed (11)
+      Tests  370 passed (370)
+   Start at  15:08:48
+   Duration  29.82s (transform 1.62s, setup 0ms, import 4.02s, tests 75.73s, environment 8.39s)
