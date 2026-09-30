@@ -1,0 +1,4 @@
+packages/spine/tests/test_verification.py: AST equal with docstrings neutralized: True; assert calls 413 -> 413
+packages/spine/tests/test_console_holds.py: AST equal with docstrings neutralized: True; assert calls 135 -> 135
+packages/spine/console/holds.py: AST equal with docstrings neutralized: True; assert calls 0 -> 0
+packages/spine/tests/test_journey_1_member_reports.py: AST equal with docstrings neutralized: True; assert calls 96 -> 96

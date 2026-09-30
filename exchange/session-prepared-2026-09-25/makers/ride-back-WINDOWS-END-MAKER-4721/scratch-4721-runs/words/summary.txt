@@ -1,0 +1,5 @@
+test_console_holds: Ran 25 tests in 19.982s · OK · exit 0 · wall 20.5 s
+test_journey_1_member_reports: Ran 1 test in 19.040s · OK · exit 0 · wall 19.6 s
+test_stranger: Ran 34 tests in 4.179s · OK · exit 0 · wall 4.3 s
+test_suite_integrity: Ran 6 tests in 33.506s · OK · exit 0 · wall 33.7 s
+test_living_loop: Ran 20 tests in 32.148s · OK · exit 0 · wall 32.7 s

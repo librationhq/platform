@@ -1,0 +1,4 @@
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+real 1.20
+user 1.11
+sys 0.03
