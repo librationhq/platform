@@ -212,3 +212,4 @@
 - 4720 · af47a4f024652f473 · Door 4720: the ride-back build (U-RP), ordinary
 - 4721 · a11dc793e2b13edc5 · Maker 4721: the ride-back's window's end (U-CU)
 - 4722 · a02a81c285886c39b · Bypass door 4722: the ride-back pair (and ruling 123 on the journey-1 re-binding)
+- 4724 · af94fbcff149bbee7 · Maker 4724: the Ledger cutoff control's DRAFT mark (ruling 147; L6's cure)
