@@ -689,9 +689,9 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             self.conn.execute("UPDATE spine.delivery_projections SET first_fetched_at = now(), "
                               "fetch_count = 2, deferred_until = now() + interval '1 day' "
                               "WHERE tenant_id = %s AND delivery_id = %s", (T1, delivery))
-            before = self._row(delivery)
             for guard, write in probes.items():
                 with self.subTest(channel=channel, guard=guard):
+                    before = self._row(delivery)
                     error = None
                     try:
                         with self.conn.transaction():
