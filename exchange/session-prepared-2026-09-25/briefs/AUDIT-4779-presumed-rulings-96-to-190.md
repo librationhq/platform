@@ -1,0 +1,2 @@
+# INVESTIGATOR 4779 — audit scope: presumed rulings PR-96 to PR-190
+Read the common brief `AUDIT-OF-FORKS-COMMON-BRIEF.md` (same directory) whole first. Your scope, in C: `exchange/PRESUMED_RULINGS.md`, entries PR-96 through PR-190. The same charge as for PR-1–95: for each, was it the hand's to settle or a covenant question; was it later ratified, reversed or never revisited (grep the rulings files and the docket for the PR number). PR-188, PR-189 and PR-190 each carry many numbered items: one row per item. Count the entries you read.
