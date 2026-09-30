@@ -1,0 +1,60 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.............understanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "ratified": {"routed": 0, "drafted": 0, "unclaimed": 0, "failures": []}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "high_need_pages": 0, "unconfigured": "oncall_contact"}}
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}}
+.HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/040f88c1-f094-4716-8cd8-9ecf3d0bd388/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/a0818816-7245-45bc-a1ae-ef224bed5b14/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/a0818816-7245-45bc-a1ae-ef224bed5b14/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/a0818816-7245-45bc-a1ae-ef224bed5b14/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/a0818816-7245-45bc-a1ae-ef224bed5b14/confessions "HTTP/1.1 200 OK"
+.HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/ad3458e5-afc6-4a15-af6b-dfd5c171a430/approve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/ad3458e5-afc6-4a15-af6b-dfd5c171a430/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/assign "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/assignments/8bcf6bf2-6fd6-4c4d-a6ce-4959493bd371/acknowledge "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/stale "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/stale/31b7796a-6988-45b7-8d22-6f666307a831/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/attest-verification "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/reopen "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/confessions "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/escalations "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/a5a19a3f-5021-4e0c-9f36-67fa1685f50c/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/escalations/bc67491e-6c18-4e63-8205-ea9f3e9b82dd/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/confessions "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/3cb6baec-3136-4948-a8e2-a9585aadefe2/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/2bdc2851-afd0-4f3f-bd94-c90ca1ae385a/export "HTTP/1.1 200 OK"
+.HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+.HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+.HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY
+/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..
+----------------------------------------------------------------------
+Ran 20 tests in 31.927s
+
+OK
+real 32.47
+user 6.57
+sys 3.81

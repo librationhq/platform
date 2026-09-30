@@ -1,0 +1,15 @@
+.github/workflows/ai-code-gates.yml
+.gitignore
+evals/run_evals.py
+evals/statespec_shards.py
+loop.sh
+evals/check_pins.py
+packages/spine/understand/prompts.py
+PROMPTS_RATIFICATION.md
+AGENTS.md
+CLAUDE.md
+Dockerfile
+packages/spine/pyproject.toml
+3_Engineering.md
+1_Vision.md
+CAMPAIGN_CONTRACT.md

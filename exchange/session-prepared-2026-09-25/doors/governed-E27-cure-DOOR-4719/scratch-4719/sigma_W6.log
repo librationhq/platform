@@ -1,0 +1,40 @@
+HEAD d1af73206e78f440c362a1262589f118d2d35dd7
+pre porcelain lines 0
+apply exit=0
+cmp applied vs maker diff exit=0
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_E27_W1_an_uncertain_write_that_waited_behind_a_named_humans_claim_writes_no_false_clock_uncertain (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W1_an_uncertain_write_that_waited_behind_a_named_humans_claim_writes_no_false_clock_uncertain)
+E27-W1 — hunk (a): `spine.eh_attempt_guard()` reads its clock again ... ok
+test_E27_W2_a_lawful_cancellation_that_waited_behind_a_claim_is_not_refused_as_a_clock_regression (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W2_a_lawful_cancellation_that_waited_behind_a_claim_is_not_refused_as_a_clock_regression)
+E27-W2 — hunk (a+): `spine.eh_outbox_guard()` reads its clock again ... ok
+test_E27_W3_a_permit_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W3_a_permit_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp)
+E27-W3 — hunk (c): `spine.eh_permit_guard()` reads its clock again ... ok
+test_E27_W3b_a_permit_that_waited_behind_a_campus_write_is_stamped_after_its_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W3b_a_permit_that_waited_behind_a_campus_write_is_stamped_after_its_commit)
+E27-W3b — hunk (c): `spine.eh_permit_guard()` locks the tenant row ... ok
+test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp)
+E27-W4 — hunk (d): `spine.eh_episode_guard()`'s INSERT branch reads ... ok
+test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle)
+E27-W5 — hunk (b): the organ's `_uncertain` takes ROWS(ep) before ... ok
+test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit)
+E27-W6 — hunk (a++): in `spine.eh_outbox_guard()`'s claimed branch ... FAIL
+
+======================================================================
+FAIL: test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit)
+E27-W6 — hunk (a++): in `spine.eh_outbox_guard()`'s claimed branch
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4719/wt/packages/spine/tests/test_governed_handoff_races.py", line 2719, in test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit
+    self.assertGreaterEqual(self._at(lease[0]), stamp['pre_commit'],
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                            "the organ's claim is stamped before the commit it waited behind in eh_budget")
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: datetime.datetime(2026, 9, 30, 2, 44, 42, 231503, tzinfo=datetime.timezone.utc) not greater than or equal to datetime.datetime(2026, 9, 30, 2, 44, 42, 236905, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC')) : the organ's claim is stamped before the commit it waited behind in eh_budget
+
+----------------------------------------------------------------------
+Ran 7 tests in 17.960s
+
+FAILED (failures=1)
+unittest exit=1
+restored: porcelain lines 0
+git diff --quiet exit=0

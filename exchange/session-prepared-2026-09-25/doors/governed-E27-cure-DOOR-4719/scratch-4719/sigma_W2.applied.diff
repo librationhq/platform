@@ -1,0 +1,13 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index cb848e24..14d73ccf 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -1228,8 +1228,6 @@ BEGIN
+  PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;
+  PERFORM 1 FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=a.episode_id FOR UPDATE;
+  e:=(SELECT x FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=a.episode_id);initial:=e;
+- -- E-27: read again under the card and episode locks (as in eh_attempt_guard).
+- moment:=clock_timestamp();
+  IF TG_OP='INSERT' THEN
+   IF a.status<>'prepared' OR a.prepared_xid<>pg_catalog.pg_current_xact_id()
+     OR a.transition_snapshot->>'outbox_state'<>'pending' THEN PERFORM spine.eh_refuse('eh_outbox_transition'); END IF;

@@ -1,0 +1,477 @@
+diff --git a/packages/spine/tests/test_governed_handoff_races.py b/packages/spine/tests/test_governed_handoff_races.py
+index f8aead2e..e2456044 100644
+--- a/packages/spine/tests/test_governed_handoff_races.py
++++ b/packages/spine/tests/test_governed_handoff_races.py
+@@ -1636,7 +1636,11 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+     PR-142 (maker 4706, 2026-09-30): E-W6 is replaced by AM2-W1, S2's
+     restoration at the episode's current index once E-19's amendment lifts
+     R5's restriction; AM2-W2 and AM2-W3 witness E-17's pinned binding, and
+-    AM2-W4 S2's refused-current arm."""
++    AM2-W4 S2's refused-current arm.
++    PR-156 (maker 4717, 2026-09-30): residual E-27's seven witnesses —
++    E27-W1 to E27-W6 and E27-W3b — hold that each store guard reads its
++    clock after the locks it waits behind, and that `_uncertain` takes
++    ROWS(ep) before its write."""
+     @classmethod
+     def setUpClass(cls):
+         cls.addClassCleanup(db_util.stop_db)
+@@ -2262,6 +2266,459 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+                          [('observed', 'accepted')], again)
+         self.assertEqual((counts['accept'], gh.cutc_store(path, db_util.TENANT)[1]), (1, {'accepted': 1}))
+ 
++    # ── residual E-27: each guard reads its clock after the waits it meets ──
++    # PR-156 (maker 4717, 2026-09-30); investigator 4703's plan v2, door 4699
++    # SAFE. Every holder raises if it is not released within 30 s; a holder
++    # is released only once its waiter is observed waiting on its lock; every
++    # "the race was not run" outcome is a FAIL.
++    _row = gh.GovernedHandoffCutBStore._row
++    _prepare = gh.GovernedHandoffCutBStore._prepare
++    _claim = gh.GovernedHandoffCutBStore._claim
++    _permit = gh.GovernedHandoffCutBStore._permit
++    _app = gh.GovernedHandoffCutBRemaining._app
++    _discover = gh.GovernedHandoffCutBFinalCases._discover
++    _distinct_owner_artifact = gh.GovernedHandoffCutBFinalCases._distinct_owner_artifact
++    _E27_CLAIM_WRITE = 'UPDATE spine.emergency_handoffs SET owner_operator_id='
++    _E27_HEADS = 'SELECT 1 FROM spine.emergency_handoff_heads WHERE tenant_id=%s FOR UPDATE'
++
++    @staticmethod
++    def _at(text):
++        from datetime import datetime
++        return datetime.fromisoformat(str(text).replace('Z', '+00:00'))
++
++    @staticmethod
++    def _refusal(exc):
++        """(sqlstate, constraint, type, first line) of an error; None for none."""
++        return None if exc is None else (getattr(exc, 'sqlstate', None),
++                                         getattr(getattr(exc, 'diag', None), 'constraint_name', None),
++                                         type(exc).__name__, (str(exc).splitlines() or [''])[0][:160])
++
++    @staticmethod
++    def _permit_on(conn, attempt):
++        """The fixture permit INSERT, as spine_app, on `conn` (no lock_timeout)."""
++        with conn.transaction():
++            conn.execute('SET LOCAL ROLE spine_app')
++            conn.execute('INSERT INTO spine.emergency_handoff_permits(tenant_id,attempt_id) VALUES(%s,%s)',
++                         (db_util.TENANT, attempt))
++
++    def _watching(self, **hooks):
++        conn = cutc_watch(db_util.DSN, db_util.TENANT, **hooks)
++        self.addCleanup(conn.close)
++        return conn
++
++    def _thread(self, fn):
++        """`fn` on its own thread; its value or its error is kept for the witness."""
++        res = {}
++
++        def run():
++            try:
++                res['value'] = fn()
++            except BaseException as exc:  # asserted by the witness, never swallowed
++                res['error'] = exc
++        t = threading.Thread(target=run)
++        t.start()
++        return t, res
++
++    def _observed(self, watch, pid, blocker, alive, bound=10):
++        """Poll until `pid` waits on a Lock that `blocker` holds; False if the
++        waiter ends first or the bound is reached."""
++        deadline = time.monotonic() + bound
++        while time.monotonic() < deadline:
++            row = watch.execute('SELECT wait_event_type,pg_blocking_pids(pid) FROM pg_stat_activity WHERE pid=%s',
++                                (pid,)).fetchone()
++            if row and row[0] == 'Lock' and blocker in row[1]:
++                return True
++            if not alive():
++                return False
++        return False
++
++    def _claimant(self):
++        from packages.spine.api.session import WitnessedOperator
++        r = self.conn.execute("SELECT o.operator_id,o.handle,o.display_name,t.display_name FROM spine.operators o "
++                              'JOIN spine.tenants t ON t.tenant_id=o.tenant_id WHERE o.tenant_id=%s '
++                              "AND o.handle='dean-rivera' AND o.active", (db_util.TENANT,)).fetchone()
++        return WitnessedOperator(operator_id=str(r[0]), handle=r[1], display_name=r[2],
++                                 tenant_id=db_util.TENANT, campus=r[3])
++
++    def _paused_claim(self, episode):
++        """A named human's `claim_handoff`, paused by this test's hook before
++        its one write — after its card and episode FOR UPDATE."""
++        from packages.spine.triage import handoff as H
++        gate = {'paused': threading.Event(), 'go': threading.Event(), 'abort': []}
++
++        def before(text):
++            if text.startswith(self._E27_CLAIM_WRITE):
++                gate['paused'].set()
++                if not gate['go'].wait(30) or gate['abort']:
++                    raise RuntimeError('the claim was not released on an observation')
++        B = self._watching(before_statement=before)
++        op = self._claimant()
++        t, res = self._thread(lambda: H.claim_handoff(B, tenant_id=db_util.TENANT, operator=op, episode_id=episode,
++                              body={'request_id': str(uuid4()), 'reason': 'Fictional duty officer takes the task.'}))
++        self.assertTrue(gate['paused'].wait(30), 'the race was not run: the claim never reached its write')
++        return B, t, res, gate
++
++    def _rows_holder(self, episode, *, pause_before=None, then=None):
++        """Another transaction under PRE(t) and ROWS(ep) — the organ's own
++        helpers — held open until released; optionally paused before one of
++        ROWS' statements; `then(cur)` runs just before its COMMIT."""
++        from packages.spine.triage import handoff as H
++        gate = {'held': threading.Event(), 'go': threading.Event()}
++
++        def before(text):
++            if pause_before and text.startswith(pause_before):
++                gate['held'].set()
++                if not gate['go'].wait(30):
++                    raise RuntimeError('the locker was not released on an observation')
++        L = self._watching(before_statement=before)
++
++        def run():
++            with L.transaction(), L.cursor() as cur:
++                H._pre(cur, db_util.TENANT)
++                H._rows(cur, db_util.TENANT, episode)
++                if not pause_before:
++                    gate['held'].set()
++                    if not gate['go'].wait(30):
++                        raise RuntimeError('the locker was not released on an observation')
++                if then:
++                    then(cur)
++        t, res = self._thread(run)
++        self.assertTrue(gate['held'].wait(30), 'the race was not run: the locker never held its rows')
++        return L, t, res, gate
++
++    def _key_share_holder(self):
++        """An ordinary campus write held open: a card inserted, whose foreign
++        key holds FOR KEY SHARE on the campus's tenant row; its clock is read
++        just before its COMMIT."""
++        gate = {'held': threading.Event(), 'go': threading.Event()}
++        L, stamp = self._watching(), {}
++
++        def hold():
++            with L.transaction():
++                L.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s)', (db_util.TENANT,))
++                gate['held'].set()
++                if not gate['go'].wait(30):
++                    raise RuntimeError('the holder was not released on an observation')
++                stamp['pre_commit'] = L.execute('SELECT clock_timestamp()').fetchone()[0]
++        t, res = self._thread(hold)
++        self.assertTrue(gate['held'].wait(30), 'the race was not run: the holder never inserted')
++        return L, t, res, gate, stamp
++
++    def _claim_race(self, waiter, *, cancel_only=False):
++        """E27-W1/W2's schedule: a distinct owner's artifact; one card, B's
++        typed discovery, its attempt prepared (and, unless `cancel_only`,
++        claimed and permitted) as spine_app; the owner disabled; the named
++        human's claim paused before its write; `waiter(conn, attempt)` on its
++        own connection; the claim released once the waiter is observed
++        waiting on it (aborted, so it raises, if never observed)."""
++        owner, _, _ = self._distinct_owner_artifact()
++        _, card = gh.cutc_card(self)
++        episode = self._discover(card)
++        with self.conn.transaction():
++            self._app()
++            attempt = self._prepare(episode)
++            if not cancel_only:
++                self._claim(attempt)
++                self._permit(attempt)
++        self.assertEqual(self.conn.execute('UPDATE spine.operators SET active=false WHERE tenant_id=%s AND operator_id=%s',
++                                           (db_util.TENANT, owner)).rowcount, 1)
++        start = len(gh.cutc_facts(self, card))
++        B, tb, claim, gate = self._paused_claim(episode)
++        A, watch = self._watching(), self._watching()
++        ta, res = self._thread(lambda: waiter(A, attempt))
++        seen = self._observed(watch, A.info.backend_pid, B.info.backend_pid, ta.is_alive)
++        if not seen:
++            gate['abort'].append(1)
++        gate['go'].set()
++        tb.join(30)
++        ta.join(30)
++        return seen, claim, res, card, attempt, gh.cutc_facts(self, card)[start:]
++
++    def _stamp_race(self, waiter, locker_episode):
++        """E27-W3/W4's schedule: another transaction holds PRE(t) and
++        ROWS(`locker_episode`); `waiter(conn)` runs on its own connection;
++        once it is observed waiting on the locker, the locker prepares an
++        attempt on its own episode (its stamp) and commits."""
++        def then(cur):
++            cur.execute('INSERT INTO spine.emergency_handoff_attempts(tenant_id,episode_id,contact_index,'
++                        'expected_store_uuid) VALUES(%s,%s,0,%s)', (db_util.TENANT, locker_episode, str(uuid4())))
++        L, tl, locker, gate = self._rows_holder(locker_episode, then=then)
++        W, watch = self._watching(), self._watching()
++        tw, res = self._thread(lambda: waiter(W))
++        seen = self._observed(watch, W.info.backend_pid, L.info.backend_pid, tw.is_alive)
++        gate['go'].set()
++        tl.join(30)
++        tw.join(30)
++        return seen, locker, res
++
++    def test_E27_W1_an_uncertain_write_that_waited_behind_a_named_humans_claim_writes_no_false_clock_uncertain(self):
++        """E27-W1 — hunk (a): `spine.eh_attempt_guard()` reads its clock again
++        under the card and episode locks.
++
++        Failure mode: a named human's claim commits while an attempt's
++        uncertainty write waits on the episode's card; the attempt guard's
++        clock, read before that wait, is older than the claim's stamp, so
++        the store writes a false, absorbing manual_required/clock_uncertain.
++        Construction: `_claim_race` — the claim paused before its write
++        (holding the card and the episode), the waiter observed waiting on
++        it, then the claim released.
++        Its waiter is the suite's fixture statement (the one `_execution_uncertain` runs), standing for any attempt writer that reaches this guard's clock before the card lock. The organ's own `_uncertain` did reach it — residual E-27, measured 40 of 40 by investigator 4703 and 1 of 1 by door 4699 — and, after this unit's hunk (b), it takes ROWS first, so its trigger reads the clock only after the card; the fixture statement keeps this witness on hunk (a) alone.
++        Surface: the episode's phase, reason and recovery_pending; the
++        staged progress operations and their stamps.
++        σ: delete hunk (a)'s re-read → RED at the phase assertion.
++        First RED on ca85a7df: the phase assertion (manual_required/clock_uncertain)."""
++        def write(conn, attempt):
++            with conn.transaction():
++                conn.execute('SET LOCAL ROLE spine_app')
++                conn.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause='callback_error' "
++                             'WHERE tenant_id=%s AND attempt_id=%s', (db_util.TENANT, attempt))
++        seen, claim, res, card, _, facts = self._claim_race(write)
++        episode = gh.cutc_episode(self, card)
++        stamps = [(f['operation'], f['reason_code'], f['observed_at']) for f in facts]
++        self.assertTrue(seen, "the race was not run: the uncertain write was never observed waiting on the claim's lock")
++        self.assertNotIn('error', claim, 'the race was not run: the claim did not commit')
++        self.assertIsNone(self._refusal(res.get('error')), 'the uncertain write was refused')
++        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']), ('queued', None, True),
++                         'a claim committed while the uncertain write waited made the store write '
++                         f"{episode['phase']}/{episode['manual_reason']}; facts {stamps}")
++        self.assertEqual([f['operation'] for f in facts], ['owner_claimed', 'outcome_observed'], stamps)
++        self.assertGreaterEqual(self._at(facts[1]['observed_at']), self._at(facts[0]['observed_at']),
++                                'the uncertain write is stamped before the claim it waited behind')
++
++    def test_E27_W2_a_lawful_cancellation_that_waited_behind_a_claim_is_not_refused_as_a_clock_regression(self):
++        """E27-W2 — hunk (a+): `spine.eh_outbox_guard()` reads its clock again
++        under the card and episode locks.
++
++        Failure mode: a lawful outbox move that waited on the card behind a
++        named human's claim is refused `eh_clock_uncertain`: the guard's
++        clock, read before the wait, is older than the claim's stamp.
++        Construction: `_claim_race` with the attempt only prepared; the
++        waiter is the fixture statement `UPDATE spine.emergency_handoff_outbox
++        SET state='cancelled' …` as spine_app, lawful because the disabled
++        owner gives `owner_unavailable`.
++        Its state is constructed by the apparatus; no product path was observed to reach it: every product writer of an outbox row holds the episode's card first.
++        Surface: the waiter's refusal; the outbox state; the episode's phase
++        and reason; the staged operations.
++        σ: delete hunk (a+)'s re-read → RED at "refused"; E27-W6 stays green.
++        First RED on ca85a7df: the refusal assertion (23514, eh_clock_uncertain)."""
++        def cancel(conn, attempt):
++            with conn.transaction():
++                conn.execute('SET LOCAL ROLE spine_app')
++                conn.execute("UPDATE spine.emergency_handoff_outbox SET state='cancelled' WHERE tenant_id=%s AND attempt_id=%s",
++                             (db_util.TENANT, attempt))
++        seen, claim, res, card, attempt, facts = self._claim_race(cancel, cancel_only=True)
++        episode, box = gh.cutc_episode(self, card), self._row('emergency_handoff_outbox', 'attempt_id', attempt)
++        self.assertTrue(seen, "the race was not run: the cancellation was never observed waiting on the claim's lock")
++        self.assertNotIn('error', claim, 'the race was not run: the claim did not commit')
++        self.assertIsNone(self._refusal(res.get('error')),
++                          'a lawful cancellation that waited behind a committed claim was refused')
++        self.assertEqual((box['state'], episode['phase'], episode['manual_reason']),
++                         ('cancelled', 'manual_required', 'owner_unavailable'))
++        self.assertEqual([f['operation'] for f in facts], ['owner_claimed', 'manual_required'])
++
++    def test_E27_W3_a_permit_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp(self):
++        """E27-W3 — hunk (c): `spine.eh_permit_guard()` reads its clock again
++        after the epoch's card, head and episode locks and the outbox lock.
++
++        Failure mode: a permit that waited on the campus's head row behind
++        another episode's transaction is stamped `reserved_at` before a stamp
++        that transaction wrote meanwhile.
++        Construction: a ratified head; two cards, B's typed discovery of
++        each; episode 1's attempt prepared and claimed as spine_app;
++        `_stamp_race` — the locker holds PRE and ROWS(episode 2), the waiter
++        is the fixture permit INSERT for episode 1; on the observation the
++        locker prepares episode 2's attempt and commits.
++        Its state is constructed by the apparatus; no product path was observed to reach it: the organ's permit INSERT follows ROWS and its own claim's budget lock in the same transaction.
++        Surface: the permit's `reserved_at`; the locker's `attempt_prepared`
++        stamp.
++        σ: hunk (c) placed before `eh_current_epoch` → RED; E27-W3b green.
++        First RED on ca85a7df: the stamp assertion (reserved_at before the locker's stamp)."""
++        gh.cutc_ratify(self)
++        _, card1 = gh.cutc_card(self)
++        ep1 = self._discover(card1)
++        _, card2 = gh.cutc_card(self)
++        ep2 = self._discover(card2)
++        with self.conn.transaction():
++            self._app()
++            attempt = self._prepare(ep1)
++            self._claim(attempt)
++        seen, locker, res = self._stamp_race(lambda conn: self._permit_on(conn, attempt), ep2)
++        self.assertTrue(seen, 'the race was not run: the permit was never observed waiting on the locker')
++        self.assertIsNone(self._refusal(locker.get('error')), 'the race was not run: the locker did not commit')
++        self.assertIsNone(self._refusal(res.get('error')), 'the permit was refused')
++        reserved = self._row('emergency_handoff_permits', 'attempt_id', attempt)['reserved_at']
++        theirs = [f['observed_at'] for f in gh.cutc_facts(self, card2) if f['operation'] == 'attempt_prepared']
++        self.assertGreaterEqual(self._at(reserved), self._at(theirs[-1]),
++                                'the permit is stamped reserved_at before the stamp of the transaction it waited behind')
++
++    def test_E27_W3b_a_permit_that_waited_behind_a_campus_write_is_stamped_after_its_commit(self):
++        """E27-W3b — hunk (c): `spine.eh_permit_guard()` locks the tenant row
++        the budget locks before it reads its clock again (door 4699's B1c).
++
++        Failure mode: a permit that waited on the campus's tenant row behind
++        an ordinary campus write is stamped `reserved_at` before that write's
++        commit.
++        Construction: a ratified head; one card, B's typed discovery, its
++        attempt prepared and claimed as spine_app; `_key_share_holder` — a
++        card INSERT held open (FOR KEY SHARE on the tenant row); the waiter is
++        the fixture permit INSERT, released on the observation.
++        Its state is constructed by the apparatus; no product path was observed to reach it: the organ's permit INSERT follows ROWS and its own claim's budget lock in the same transaction.
++        Surface: the permit's `reserved_at`; the holder's clock read just
++        before its COMMIT.
++        σ: delete hunk (c)'s tenant-row lock → RED; E27-W3 green.
++        First RED on ca85a7df: the stamp assertion (reserved_at before the holder's commit)."""
++        gh.cutc_ratify(self)
++        _, card = gh.cutc_card(self)
++        episode = self._discover(card)
++        with self.conn.transaction():
++            self._app()
++            attempt = self._prepare(episode)
++            self._claim(attempt)
++        L, tl, holder, gate, stamp = self._key_share_holder()
++        W, watch = self._watching(), self._watching()
++        tw, res = self._thread(lambda: self._permit_on(W, attempt))
++        seen = self._observed(watch, W.info.backend_pid, L.info.backend_pid, tw.is_alive)
++        gate['go'].set()
++        tl.join(30)
++        tw.join(30)
++        self.assertTrue(seen, 'the race was not run: the permit was never observed waiting on the holder')
++        self.assertIsNone(self._refusal(holder.get('error')), 'the race was not run: the holder did not commit')
++        self.assertIsNone(self._refusal(res.get('error')), 'the permit was refused')
++        reserved = self._row('emergency_handoff_permits', 'attempt_id', attempt)['reserved_at']
++        self.assertGreaterEqual(self._at(reserved), stamp['pre_commit'],
++                                'the permit is stamped reserved_at before the commit it waited behind in eh_budget')
++
++    def test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp(self):
++        """E27-W4 — hunk (d): `spine.eh_episode_guard()`'s INSERT branch reads
++        its clock again after the card and head locks.
++
++        Failure mode: a discovery that waited on the campus's head row behind
++        another episode's transaction is stamped `discovered` before a stamp
++        that transaction wrote meanwhile.
++        Construction: a ratified head; card 2 carded and discovered, card 3
++        carded; `_stamp_race` — the locker holds PRE and ROWS(episode 2), the
++        waiter is the organ's `_discover` on card 3 (its 250 ms lock_timeout);
++        on the observation the locker prepares episode 2's attempt and commits.
++        The pause is the apparatus's. One worker reaches the card-lock variant behind a named human's confirmation (door 4699 A7); two workers on one campus reach this head-row variant; no run has observed either in the product.
++        Surface: `discovered` in the organ's count; the `discovered` fact's
++        stamp; the locker's `attempt_prepared` stamp.
++        σ: delete hunk (d)'s re-read → RED at the stamp assertion.
++        First RED on ca85a7df: the stamp assertion (discovered before the locker's stamp)."""
++        from packages.spine.triage import handoff as H
++        gh.cutc_ratify(self)
++        _, card2 = gh.cutc_card(self)
++        ep2 = self._discover(card2)
++        _, card3 = gh.cutc_card(self)
++        out = {'discovered': 0}
++        seen, locker, res = self._stamp_race(lambda conn: H._discover(conn, db_util.TENANT, card3, out), ep2)
++        self.assertTrue(seen, 'the race was not run: discovery was never observed waiting on the locker')
++        self.assertIsNone(self._refusal(locker.get('error')), 'the race was not run: the locker did not commit')
++        if getattr(res.get('error'), 'sqlstate', None) == '55P03':
++            self.fail("the race was not run: the locker did not commit inside discovery's 250 ms lock_timeout (55P03)")
++        self.assertIsNone(self._refusal(res.get('error')), 'discovery was refused')
++        self.assertEqual(out['discovered'], 1)
++        mine = [f['observed_at'] for f in gh.cutc_facts(self, card3) if f['operation'] == 'discovered']
++        theirs = [f['observed_at'] for f in gh.cutc_facts(self, card2) if f['operation'] == 'attempt_prepared']
++        self.assertGreaterEqual(self._at(mine[0]), self._at(theirs[-1]),
++                                'discovery is stamped before the stamp of the transaction it waited behind')
++
++    def test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle(self):
++        """E27-W5 — hunk (b): the organ's `_uncertain` takes ROWS(ep) before
++        its write, the siblings' order.
++
++        Failure mode: `_uncertain` holds the attempt row while it waits for
++        the card; a sibling holding the card under ROWS then waits on that
++        attempt row; the cycle ends in the write's 55P03 and the
++        `callback_error` mark is lost.
++        Construction: a ratified head; one card, B's typed discovery, its
++        attempt prepared, claimed and permitted as spine_app; `_rows_holder`
++        — PRE and ROWS(ep), paused before its head statement (after the
++        card); the waiter is the organ's `_uncertain` (its 250 ms
++        lock_timeout); on the observation the locker is released, and the
++        cycle is the locker then observed waiting on the waiter.
++        The pause is the apparatus's; a second worker's move on the same episode reaches this schedule by reading; no run has observed it.
++        Surface: the waiter's error; the outbox state, the attempt's cause,
++        the episode's recovery_pending.
++        σ: delete hunk (b)'s `_rows` → RED at the cycle.
++        First RED on ca85a7df: the cycle (the write's 55P03)."""
++        from packages.spine.triage import handoff as H
++        gh.cutc_ratify(self)
++        _, card = gh.cutc_card(self)
++        episode = self._discover(card)
++        with self.conn.transaction():
++            self._app()
++            attempt = self._prepare(episode)
++            self._claim(attempt)
++            self._permit(attempt)
++        L, tl, locker, gate = self._rows_holder(episode, pause_before=self._E27_HEADS)
++        A, watch = self._watching(), self._watching()
++        ta, res = self._thread(lambda: H._uncertain(A, db_util.TENANT, attempt, 'callback_error'))
++        seen = self._observed(watch, A.info.backend_pid, L.info.backend_pid, ta.is_alive)
++        gate['go'].set()
++        cycle = seen and self._observed(watch, L.info.backend_pid, A.info.backend_pid, ta.is_alive, bound=2)
++        tl.join(30)
++        ta.join(30)
++        self.assertTrue(seen, 'the race was not run: the uncertain write was never observed waiting on the sibling')
++        exc = res.get('error')
++        if getattr(exc, 'sqlstate', None) == '55P03':
++            self.fail('the uncertain write and a sibling holding ROWS met in a lock cycle: the write held the attempt row '
++                      "while it waited for the card, the sibling's ROWS waited on that row, and the write got 55P03"
++                      if cycle else
++                      "the race was not run: the sibling did not commit inside the organ's 250 ms lock_timeout (55P03)")
++        self.assertIsNone(self._refusal(exc), 'the uncertain write was refused')
++        self.assertIsNone(self._refusal(locker.get('error')), 'the sibling was refused')
++        box = self._row('emergency_handoff_outbox', 'attempt_id', attempt)
++        cause = self._row('emergency_handoff_attempts', 'attempt_id', attempt)['uncertainty_cause']
++        self.assertEqual((box['state'], cause, gh.cutc_episode(self, card)['recovery_pending']),
++                         ('reconcile', 'callback_error', True))
++
++    def test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit(self):
++        """E27-W6 — hunk (a++): in `spine.eh_outbox_guard()`'s claimed branch
++        the tenant row is locked and the clock read again before the budget
++        is asked (door 4699's B1).
++
++        Failure mode: the organ's claim waits in the budget's tenant-row lock
++        behind an ordinary campus write; its lease and `lease_claimed` fact
++        are stamped, and its budget window counted, from a clock read before
++        that wait.
++        Construction: a ratified head; one card, B's typed discovery; the
++        real fake; `_key_share_holder` — a card INSERT held open; the waiter
++        is the organ's `_dispatch` (its 250 ms lock_timeout), released on the
++        observation; the holder reads its clock and commits.
++        A product path with one worker: the holder is an ordinary campus write (a card inserted, whose foreign key holds FOR KEY SHARE on the campus's tenant row); the organ's own claim waits behind it in the budget's lock — measured by door 4699 and by investigator 4703.
++        Surface: the organ's error; the staged `lease_claimed` fact's stamp;
++        the holder's clock read just before its COMMIT.
++        σ: delete hunk (a++)'s tenant-row lock and re-read → RED at the stamp
++        assertion; E27-W2 stays green.
++        First RED on ca85a7df: the stamp assertion (lease_claimed before the holder's commit)."""
++        from packages.spine.triage import handoff as H
++        gh.cutc_ratify(self)
++        _, card = gh.cutc_card(self)
++        episode = self._discover(card)
++        _, fake = gh.cutc_fake(self)
++        start = len(gh.cutc_facts(self, card))
++        L, tl, holder, gate, stamp = self._key_share_holder()
++        W, watch = self._watching(), self._watching()
++        out = {'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0,
++               'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0,
++               'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0,
++               'over_budget': 0, 'failures': []}
++        tw, res = self._thread(lambda: H._dispatch(W, db_util.TENANT, episode, fake, 'fictional-cure-e27-w6', out))
++        seen = self._observed(watch, W.info.backend_pid, L.info.backend_pid, tw.is_alive)
++        gate['go'].set()
++        tl.join(30)
++        tw.join(30)
++        facts = gh.cutc_facts(self, card)[start:]
++        self.assertTrue(seen, 'the race was not run: the dispatch was never observed waiting on the holder')
++        self.assertIsNone(self._refusal(holder.get('error')), 'the race was not run: the holder did not commit')
++        if getattr(res.get('error'), 'sqlstate', None) == '55P03':
++            self.fail("the race was not run: the holder did not commit inside the organ's 250 ms lock_timeout (55P03)")
++        self.assertIsNone(self._refusal(res.get('error')), 'the dispatch was refused')
++        lease = [f['observed_at'] for f in facts if f['operation'] == 'lease_claimed']
++        self.assertEqual(len(lease), 1, [f['operation'] for f in facts])
++        self.assertGreaterEqual(self._at(lease[0]), stamp['pre_commit'],
++                                "the organ's claim is stamped before the commit it waited behind in eh_budget")
++
+ 
+ # ═════════════════════════════════════════════════════════════════════════
+ # PR-125 (3) — THE PERFORMER'S DRIVEN PATHS, WITNESSED (maker 4686,

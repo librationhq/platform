@@ -1,0 +1,13 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index cb848e24..f722bcfa 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -770,8 +770,6 @@ BEGIN
+   PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id FOR UPDATE;
+   IF NOT FOUND THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
+   PERFORM 1 FROM spine.emergency_handoff_heads WHERE tenant_id=NEW.tenant_id FOR UPDATE;
+-  -- E-27: a discovery that waited on the card or the head is stamped after the wait.
+-  moment:=clock_timestamp();
+   src:=spine.eh_predecessor(NEW.tenant_id,NEW.card_id);
+   NEW.attempt_ids:=ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
+   NEW.predecessor:=NULL;NEW.predecessor_seq:=NULL;

@@ -1,0 +1,11 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_1_fixture_waiter (__main__.Drive.test_1_fixture_waiter) ... DRIVE {"GET.attempts": [{"contact_index": 0, "outbox_state": "reconcile", "status": "prepared"}], "GET.eligibility": "eligible", "GET.episode": {"last_observed_at": "2026-09-30T03:13:17.2493+00:00", "manual_reason": null, "owner_handle": "dean-rivera", "owner_status": "active", "phase": "queued", "recovery_pending": true}, "claim_error": null, "http": 200, "rising": true, "seen": true, "store.attempt.uncertainty_cause": "callback_error", "store.facts_after_start": [["owner_claimed", null, "2026-09-30T03:13:17.228120Z"], ["outcome_observed", null, "2026-09-30T03:13:17.249300Z"]], "trial": "W1 fixture waiter", "waiter_error": null}
+ok
+test_2_organ_uncertain (__main__.Drive.test_2_organ_uncertain) ... DRIVE {"GET.attempts": [{"contact_index": 0, "outbox_state": "reconcile", "status": "prepared"}], "GET.eligibility": "eligible", "GET.episode": {"last_observed_at": "2026-09-30T03:13:17.61995+00:00", "manual_reason": null, "owner_handle": "dean-rivera", "owner_status": "active", "phase": "queued", "recovery_pending": true}, "claim_error": null, "http": 200, "rising": true, "seen": true, "store.attempt.uncertainty_cause": "callback_error", "store.facts_after_start": [["owner_claimed", null, "2026-09-30T03:13:17.595015Z"], ["outcome_observed", null, "2026-09-30T03:13:17.619950Z"]], "trial": "organ _uncertain", "waiter_error": null}
+ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.967s
+
+OK

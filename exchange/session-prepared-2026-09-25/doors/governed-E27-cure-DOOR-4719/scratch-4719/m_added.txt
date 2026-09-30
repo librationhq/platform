@@ -1,0 +1,16 @@
++  -- E-27: a discovery that waited on the card or the head is stamped after the wait.
++  moment:=clock_timestamp();
++ -- E-27 (PR-142 (3)): the clock is read again under the card and episode locks; a
++ -- reading taken before a lock wait is older than what the lock's holder committed.
++ moment:=clock_timestamp();
++ -- E-27: read again under the card and episode locks (as in eh_attempt_guard).
++ moment:=clock_timestamp();
++  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
++  -- E-27 B1 (PR-150): the campus's tenant row is locked, then the clock read again, so the
++  -- budget counts its window and the lease is stamped from a reading taken after every wait.
++  PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;moment:=clock_timestamp();
++  PERFORM spine.eh_budget(NEW.tenant_id,moment);
++ -- E-27 (PR-150 A1): the tenant row the budget locks is locked first, then the clock is read
++ -- again, after the epoch's card, head and episode locks and the outbox lock.
++ PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;
++ moment:=clock_timestamp();

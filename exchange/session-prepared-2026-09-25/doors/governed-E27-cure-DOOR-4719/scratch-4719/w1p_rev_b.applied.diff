@@ -1,0 +1,16 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 6bf56727..47236be6 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -996,11 +996,6 @@ def _uncertain(conn, tenant_id, attempt_id, cause):
+     """TC U1 in a new top-level transaction: the possible entry owes reconciliation (reconcile, P)."""
+     with conn.transaction(), conn.cursor() as cur:
+         _pre(cur, tenant_id)
+-        # E-27: the siblings' order — ROWS(ep), the card before the attempt row, never after;
+-        # an attempt's episode never changes (eh_attempt_immutable), so it is read unlocked.
+-        ep = cur.execute("SELECT episode_id FROM spine.emergency_handoff_attempts WHERE tenant_id=%s"
+-                         " AND attempt_id=%s", (tenant_id, attempt_id)).fetchone()[0]
+-        _rows(cur, tenant_id, ep)
+         cur.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause=%s"
+                     " WHERE tenant_id=%s AND attempt_id=%s", (cause, tenant_id, attempt_id))
+ 

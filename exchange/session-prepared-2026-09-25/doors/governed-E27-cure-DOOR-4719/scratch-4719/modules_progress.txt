@@ -1,0 +1,18 @@
+start 08:16:43 HEAD d1af73206e78f440c362a1262589f118d2d35dd7 porcelain 0
+test_migrations exit=0 08:16:44
+test_archmap exit=0 08:16:49
+test_tenancy_guard exit=0 08:17:05
+test_suite_integrity exit=0 08:17:39
+test_overlay_release exit=0 08:18:12
+test_journey_1_member_reports exit=0 08:18:32
+test_living_loop exit=0 08:19:04
+test_governed_handoff_races exit=0 08:25:29
+test_governed_handoff exit=0 08:35:28
+archmap --check exit=0 08:35:29
+Previous HEAD position was d1af73206 fix: the governed handoff's guards read the clock after the locks they wait behind; the organ's uncertainty write takes the episode's rows first (residual E-27; PR-156)
+HEAD is now at ca85a7dfa fix: 0127's restoration reads the attempt at the episode's current index, and a pinned artifact is never re-pinned — the second reviewed amendment, the organ's restriction lifted (E-19, E-17; PR-142)
+base HEAD ca85a7dfaf1ba5b64058f19e5306095fda300622 porcelain 0
+base races exit=0 08:41:52
+Previous HEAD position was ca85a7dfa fix: 0127's restoration reads the attempt at the episode's current index, and a pinned artifact is never re-pinned — the second reviewed amendment, the organ's restriction lifted (E-19, E-17; PR-142)
+HEAD is now at d1af73206 fix: the governed handoff's guards read the clock after the locks they wait behind; the organ's uncertainty write takes the episode's rows first (residual E-27; PR-156)
+back at HEAD d1af73206e78f440c362a1262589f118d2d35dd7 porcelain 0 end 08:41:52

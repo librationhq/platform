@@ -1,0 +1,21 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index cb848e24..f1b2f210 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -1339,13 +1339,13 @@ BEGIN
+  -- the locked check below stays authoritative. A missing row refuses too.
+  IF (SELECT state FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id)
+    IS DISTINCT FROM 'claimed' THEN PERFORM spine.eh_refuse('eh_permit_claim'); END IF;
+- epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
+- PERFORM 1 FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;
+- o:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);
+  -- E-27 (PR-150 A1): the tenant row the budget locks is locked first, then the clock is read
+  -- again, after the epoch's card, head and episode locks and the outbox lock.
+  PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;
+  moment:=clock_timestamp();
++ epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
++ PERFORM 1 FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;
++ o:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);
+  IF o.state IS DISTINCT FROM 'claimed' OR o.lease_expires_at<=moment OR o.pinned_epoch IS DISTINCT FROM epoch
+    OR a.status<>'prepared' THEN PERFORM spine.eh_refuse('eh_permit_claim'); END IF;
+  PERFORM spine.eh_budget(NEW.tenant_id,moment);

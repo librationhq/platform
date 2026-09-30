@@ -1,0 +1,17 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index cb848e24..27c2df72 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -1270,11 +1270,7 @@ BEGIN
+    OR length(NEW.claimant) NOT BETWEEN 1 AND 128 OR NOT spine.is_visible_text(NEW.claimant)
+    OR (OLD.lease_generation>0 AND (OLD.settled_generation IS DISTINCT FROM OLD.lease_generation
+        OR OLD.settled_revision IS NULL)) THEN PERFORM spine.eh_refuse('eh_outbox_transition'); END IF;
+-  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
+-  -- E-27 B1 (PR-150): the campus's tenant row is locked, then the clock read again, so the
+-  -- budget counts its window and the lease is stamped from a reading taken after every wait.
+-  PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;moment:=clock_timestamp();
+-  PERFORM spine.eh_budget(NEW.tenant_id,moment);
++  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);PERFORM spine.eh_budget(NEW.tenant_id,moment);
+   NEW.lease_generation:=OLD.lease_generation+1;NEW.lease_expires_at:=moment+interval '10 seconds';NEW.pinned_epoch:=epoch;
+   NEW.settled_generation:=NULL;NEW.settled_lookup_index:=NULL;NEW.settled_revision:=NULL;
+   op:=CASE WHEN OLD.lease_generation=0 THEN 'lease_claimed' ELSE 'lease_reclaimed' END;
