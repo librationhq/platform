@@ -444,19 +444,19 @@ class Lifecycle(unittest.TestCase):
         """The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft
         (that is the draft-side withdraw's job) and a live notice both refuse,
         with the actual state in the error."""
-        draft, _, _ = self._drafted("cas1", "+15550200")
+        draft, _, _ = self._drafted("cas1", "+15550150")
         with self.assertRaises(ValueError):
             withdraw_from_approved_notice(
                 self.conn, tenant_id=T1, notice_id=draft,
                 actor_ref="dean-rivera", reason="not approved yet")
-        live, _, _ = self._active("cas2", "+15550201")
+        live, _, _ = self._active("cas2", "+15550151")
         with self.assertRaises(ValueError):
             withdraw_from_approved_notice(
                 self.conn, tenant_id=T1, notice_id=live,
                 actor_ref="dean-rivera", reason="already flew")
 
     def test_withdraw_from_approved_REFUSES_blank_reason_and_actor(self):
-        notice, _, _, _ = self._approved("blank", "+15550202")
+        notice, _, _, _ = self._approved("blank", "+15550152")
         with self.assertRaises(ValueError):
             withdraw_from_approved_notice(
                 self.conn, tenant_id=T1, notice_id=notice,
@@ -491,7 +491,7 @@ class Lifecycle(unittest.TestCase):
         """POST /api/console/notices/{id}/withdraw behind require_operator:
         the withdrawer is the SESSION's witnessed operator (dean-rivera), the
         reason is the body's, and the seal names the session name."""
-        notice, card, ref, approval_id = self._approved("route", "+15550203")
+        notice, card, ref, approval_id = self._approved("route", "+15550153")
         self.assertEqual(self._sign_in().status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
@@ -507,7 +507,7 @@ class Lifecycle(unittest.TestCase):
     def test_route_REFUSES_without_a_session(self):
         """No cookie → the acting-plane guard's flat 401, before any notice
         lookup. A read stays open; this ACT does not."""
-        notice, _, _, _ = self._approved("noauth", "+15550204")
+        notice, _, _, _ = self._approved("noauth", "+15550154")
         self.client.cookies.clear()
         r = self.client.post(f"/api/console/notices/{notice}/withdraw",
                              json={"reason": "no session"})
@@ -522,7 +522,7 @@ class Lifecycle(unittest.TestCase):
         """A reason-only body + the session → the seal names the SESSION
         operator. The withdrawer comes from the signed cookie; there is no
         body field it can come from."""
-        notice, card, ref, _ = self._approved("bodyname", "+15550205")
+        notice, card, ref, _ = self._approved("bodyname", "+15550155")
         self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
@@ -540,7 +540,7 @@ class Lifecycle(unittest.TestCase):
         reinterpretation the covenant distrusts — the request is refused
         outright. RED at be70bdf (extra ignored → 200 with the drop); GREEN
         with WithdrawIn's extra=forbid, matching LoginIn."""
-        notice, card, ref, _ = self._approved("forbidbody", "+15550206")
+        notice, card, ref, _ = self._approved("forbidbody", "+15550156")
         self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
@@ -563,12 +563,12 @@ class Lifecycle(unittest.TestCase):
     def test_route_409_for_a_non_approved_notice_and_422_for_blank_reason(self):
         """The wrong-state CAS refusal is a 409 (distinct from the 404 miss);
         a blank reason is a 422 — each refusal its own honest answer."""
-        live, _, _ = self._active("route409", "+15550206")
+        live, _, _ = self._active("route409", "+15550156")
         self.assertEqual(self._sign_in().status_code, 200)
         r = self.client.post(f"/api/console/notices/{live}/withdraw",
                              json={"reason": "already flew"})
         self.assertEqual(r.status_code, 409, r.text)
-        appr, _, _, _ = self._approved("route422", "+15550207")
+        appr, _, _, _ = self._approved("route422", "+15550157")
         blank = self.client.post(f"/api/console/notices/{appr}/withdraw",
                                 json={"reason": "   "})
         self.assertEqual(blank.status_code, 422, blank.text)
