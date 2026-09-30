@@ -478,6 +478,34 @@ def attestation_refusal(cur, tenant_id: str, card_id: str) -> str | None:
     return None
 
 
+# ── THE WINDOW'S END (U-CU; plan v3 §1.8 as the errata re-derives it) ────
+def closable(cur, tenant_id: str) -> dict[str, str]:
+    """The cards the terminal organ closes `closed_unverified`, each mapped
+    to its lapsed ask: `('active', 'work_done', 'protect_complete')` whose
+    NEWEST ask (`_NEWEST_ASK`) is `lapsed` — the reporter was asked and did
+    not answer inside the ratified window. Never a No (it moved the card,
+    and a card back at `work_done` after it is owed a new ask), never an
+    ask still in its window, and never a card whose protect track still
+    owes people: that one waits until the track completes (a notice's
+    honest end, or a named human's discharge). The caller has asserted the
+    session tenant; the statespec's `close_unverified` guard is asked again
+    under the card's lock.
+
+    ponytail: read before the engine's lock, sound because a lapsed newest
+    ask can only stop being the newest through an approval, and `approve`
+    refuses on it; re-read under the card lock if a writer ever inserts an
+    ask on a card whose newest ask is `lapsed`."""
+    cur.execute(
+        "SELECT c.card_id::text, n.ask_id::text FROM spine.cards c "
+        "JOIN LATERAL (SELECT a.ask_id, a.state FROM spine.ride_back_asks a "
+        "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
+        + _NEWEST_ASK + ") n ON true WHERE c.tenant_id = %s "
+        "AND c.base = 'active' AND c.resolve = 'work_done' "
+        "AND c.protect = 'protect_complete' AND n.state = 'lapsed' "
+        "ORDER BY c.created_at, c.card_id", (tenant_id,))
+    return dict(cur.fetchall())
+
+
 # ── THE ACTS ─────────────────────────────────────────────────────────────
 def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             reason: str) -> dict:
