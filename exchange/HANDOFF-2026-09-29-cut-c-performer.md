@@ -255,3 +255,39 @@ The five-hour window 79% (reset 06:20 IST); the week 55% (all models) and 47% (F
 9. I cited a records path to a resumed agent before checking it existed (it did); the rule is to check first.
 10. The digest's first draft carried two counts I had not counted; corrected before it was sent.
 11. The harness guard refused two read-only commands of mine as "CI Bypass"; I retried neither in any form, told the founder, and he ruled 142.
+
+---
+
+## CHECKPOINT 5 — 2026-09-30 11:36 IST (the machine's clock) — three product landings on `main`; the ride-back built and at its doors; the rules the day taught
+
+*Written by the orchestrator (Claude Fable 5.1) as a restore point while the weekly capacity card reads 73% (Fable 59%) and rises about 2.8 points an hour. Everything below is measured or cited; nothing is from feel. A resuming mind reads this, then the docket's tail, then `PRESUMED_RULINGS.md` from PR-157 on.*
+
+### Where things stand
+- **`main`:** `f42d6527bc030108d23eadd544ad674e4a12fb11` — records part 14 (#302, `6192c2f3`), **L1** (#305 → `afa45e80`; r16 units 1–20; #303 refused by its door for my own false sentence, #304 closed by me for a sentence events had made false), **L2** (#307 → `a53fc6a8`; #306 refused by door 4716 on ruling 123, cured in the ruling's order — refusal recorded first, bypass door 4704's NO, re-cut; the CI door refused #306 on §4.7 (4) and approved the re-run on the old event body), **L3** (#308 → `f42d6527`; the CI door approved at first run). Each merge was a live-turn act after door 4716's SAFE and green CI; each post-merge invariant holds.
+- **Next landings:** L4 (brief filled with `f42d6527`, waits on `main`'s push CI), L5, L6, L7 (briefs filed under `exchange/session-prepared-2026-09-25/briefs/`, `__MAIN__` to fill). L8 waits for the ride-back pair's integration? — NO: L8 is #89–#152 plus the two 0127 amendments and the E-27 cure (the candidate is `e07a3e9b`); it needs its own full oracle and web run, an ordinary door on 0127's final bytes, the bypass door for the guard re-pins (door 4708's B3), and a composition door. The ride-back is NOT part of L8 as planned; it integrates after the founder's ratification (digest item 1).
+- **The candidate:** `codex/governed-handoff-root-r3` at `e07a3e9b` (8e9a12da + the second 0127 amendment `ca85a7df` + the E-27 cure `d1af7320` + its words `e07a3e9b`), pushed. Residual E-27 CLOSED on the record (PR-165).
+- **The ride-back:** witnesses r3 `923b9b40` (23 red; door 4714 SAFE on r2; r3 taken without a door, PR-160); the build `claude/gh-ride-back-build-4718` at `f35b8ad4` (five commits; all witnesses green; commit 5 the ruling-123 re-binding of `test_journey_1_member_reports.py`'s `SESSIONLESS` pin); **door 4720 (ordinary) running; maker 4721 (U-CU, the window's end) building on `f35b8ad4`**; then the bypass door over the pair (charged also with ruling 123's question on the bound file), then integration only after the founder ratifies the three canon texts and the hand enacts the cell (`test_assignment_words`' canon leg is red until then).
+- **Held doors:** 4688 (send-crash amendment) and 4701 (as-of v4) — not dispatched; capacity.
+
+### The rules this day taught (each cost a landing or a re-cut; each is now in the briefs)
+1. **Independence sentences come from the carried reports' own words, never from an adjudication** (PR-154's wording refused by door 4716; PR-163 corrects it). Memory file `libration-independence-sentences-from-reports.md`.
+2. **No sentence whose truth events can change** ("first Linux run"; "pushed before the cut"; an unpushed sha).
+3. **Ruling 123 governs every later change to any of the fourteen bound files**: the refusal recorded first; a second door charged only with "does this bind unreviewed bytes or weaken the instrument?" answering NO in writing; one digest per file; the register entry; the revert; the digest. (#54 in L2; the ride-back's journey-1 pin.)
+4. **§4.7 (4): the pull-request body is the commit message minus its subject and trailer paragraph, at creation; the title is the subject.** The CI door judges the body the event carried; a re-run reads the original payload, so a body edit cannot be re-judged by re-running. No attribution line in the body (the founder's ceremony over the harness's reminder).
+5. **Times are read from a clock**; counts are counted by id.
+6. **A plan's "no re-binding owed" is a claim** the builder's runs test (plan v3 §4 was wrong).
+
+### What waits on the founder (unchanged from the 09:00 digest; nothing answered yet)
+The three canon texts (item 1); capacity (item 2 — now the gating fact); AC-3's twelve and the other lists; the confession fork; the walked-reach row; the SES domain; the two conversations. The digest was sent at 08:39 IST.
+
+### My errors this session, first person (append-only; the earlier eleven stand)
+12. PR-154's independence sentence, relayed into L1's message, was false of the carried report; a door caught it (#303).
+13. I cited ruling 124 to the 09-24 file in a brief; the maker caught it.
+14. I let a sentence stand that #303's CI made false ("the first Linux run"); the maker caught it after the push (#304).
+15. I did not know §4.7 (4) bound the pull-request body until the CI door refused #306 on it; L1 (#305) merged with a body that broke it, disclosed in the docket.
+16. I wrote "~07:20" for a dispatch time from feel; corrected to the clock.
+17. My digest's first count of agents was wrong (nine doors/four makers → eight/five); corrected by id before sending.
+18. I told door 4704's charge in paraphrase where the maker needed the bytes (it quoted the bytes instead); and I told 4715 the carried copies were "on the stack ref" when only the originals are (door 4704's A1).
+
+### Capacity and cost (what I count: the account's card; per-run harness figures in the docket)
+Week 55% (05:24) → 61% (07:1x) → 66% (08:39) → 73% (11:12). Runs since the sitting: nineteen new agents by id (4703–4721, 4713 unused) plus resumptions (4696 ×2, 4699, 4715 ×6, 4716 ×5, 4717 ×1, 4718 ×1, 4704 ×1). Deliberately not delegated: the merges, the fast-forward integrations, the body edit and re-run of #307's door, the refusal recording under ruling 123, the digest.
