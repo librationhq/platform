@@ -199,3 +199,59 @@ Doors: 4688 — 420,308 tokens; 4689 — 416,125; 4687's re-judgment — 414,776
 
 ### Resources at this checkpoint
 Root-owned containers 85, 86 and 87 and their volumes are removed; the oracle's and the shard run's containers 1–6 are swept by their own runner; the acceptance worktree and the binding worktree are removed. Containers `spine-intake-test-pg-4691` and `-4694` belong to makers at work. Worktrees of this session that remain: `gh-cut-c-performer-4677`, `gh-cut-c-performer-cure-4680`, `gh-cut-c-paths-4686` (all integrated; branches kept), `gh-sms-distress-4691`, `gh-witness-words-4694`.
+
+
+---
+
+## CHECKPOINT 4 — 2026-09-30T00:02:00.807178+00:00 (UTC, the machine's clock) — after the founder's sitting: what is established, what is in flight, what is armed, what is held
+
+*Appended; nothing above is edited. A resuming hand reads this checkpoint first, then `exchange/RULINGS_2026-09-30.md` (rulings 122–149 and three corrections at its foot), then `exchange/PRESUMED_RULINGS.md` from PR-140, then the docket's tail, then `exchange/digests/2026-09-30-0900.md`.*
+
+### What is established (each by the evidence named)
+| Fact | Evidence |
+|---|---|
+| The founder sat from about 03:35 to 04:21 IST on 2026-09-30 and gave rulings 122–149, each a selection of the option offered first | `exchange/RULINGS_2026-09-30.md`; the batch times by this branch's commit clocks |
+| Both branches are backed up on the remote; nothing is pushed to `main`; no pull request is open | product `codex/governed-handoff-root-r3` at `8e9a12daa1a1e827421a13e04ec698b807828b31` equals its upstream; this records branch equals its upstream at each commit |
+| The product candidate is 152 commits over `main` (`ac26388c`), linear, clean | `git rev-list --count origin/main..HEAD` in the product checkout |
+| The full oracle is GREEN on `8e9a12da` | `session-prepared-2026-09-25/oracle-8e9a12da-20260930/capture.txt` |
+| The web tests and build pass at the three web-distinct cuts | `oracle-8e9a12da-20260930/web-test.txt` (369), `web-0ae84714-20260930/` (348), `web-173274fc-20260930/` (369); run on a copied dependency tree with the lock file's digest equal to `main`'s; nothing downloaded |
+| The re-binding is made, judged NO and SAFE, integrated | `doors/stranger-binding-BYPASS-DOOR-4704/REPORT.md`; PR-141 |
+| The SMS distress unit is integrated | PR-140; `integrate-4691-receipt.json` in the scratchpad's runs/ (copy it if it is wanted in the record) |
+| Nothing held is in the stack | the landing plan, §B and §F; NOT YET judged by its door |
+
+### In flight when this was written
+| Agent | What | State |
+|---|---|---|
+| maker 4706 | the second amendment of 0127's store guards, branch `claude/gh-0127-amendment-2-4706` off `8e9a12da` | running |
+| door 4708 | the landing plan | running |
+
+### Armed (session-only wake-ups; they die with the session)
+- **06:23 IST** — dispatch, verbatim from their files under the scratchpad's `briefs/` (copies in `session-prepared-2026-09-25/briefs/`): `ride-back-WITNESS-MAKER-4696-r2.md` to maker 4696 (agent `af6cc5f832e2d3f65`); `governed-E27-cure-PLAN-RESUME-4703-v2.md` to investigator 4703 (agent `a2168b367a85263ba`). Nothing else.
+- **08:37 IST** — re-measure the digest's state lines, add its addendum, send it to the founder.
+
+### The queue, in the order capacity is spent (PR-148, PR-149, PR-153)
+1. **The landing**, on door 4708's verdict: a records landing R1; then L1 … L7 as the plan cuts them, serially, each merge an act of a live turn after green CI; L8 only after the second amendment of 0127 AND residual E-27's cure are integrated, with its own full oracle and web run. The plan's `cut-unit.sh` precedent must NOT be run unmodified (it would re-attribute the earlier hand's commits).
+2. **The second amendment of 0127** (maker 4706) → an ordinary door and a bypass door (the replacement of E-W6 is a checker change) → integrate → oracle.
+3. **Residual E-27's cure:** plan v2 (investigator 4703) → door 4699 → a maker, after 2 is integrated.
+4. **The ride-back:** the witness maker's second round → a witness door → the builder (the draft brief of maker 4697 is VOID; write it from "plan v3 as corrected by Errata 1, revision 2") → the window's-end unit's maker → doors → the pair integrates ONLY after the founder has ratified the canon cell by digest and the hand has enacted it (ruling 95). The cell names migration 0128.
+5. **HELD for their turns:** door 4688 on send-crash recovery's amendment (agent `a904a31d5d58c0613`); door 4701 on the as-of plan v4 (agent `a9fee591e686dd282`). Both builds wait behind the ride-back's migration.
+6. **Not started, waiting on the founder's decision on capacity:** every program unit not named above (the program's waves W1 onward).
+
+### What waits on the founder (the digest's §1 is the list he reads)
+The three canon texts for a reporter's No; capacity; the floors' lists; the fork on an ended confession; the walked-reach row; the SES domain; the two conversations.
+
+### Capacity, as read at 05:24 IST
+The five-hour window 79% (reset 06:20 IST); the week 55% (all models) and 47% (Fable), reset 2026-10-06 01:30 IST; extra usage not enabled. If the weekly limit strikes, agents die mid-run and are resumed by message with context intact after the reset; nothing on disk is lost, and every unit branch is local to this machine except the two backed-up branches.
+
+### Errors of this hand since checkpoint 3, in the first person
+1. I wrote seven batch times into the rulings file from my sense of elapsed time; they were wrong by up to 84 minutes. Corrected from the commit clocks.
+2. My option for ruling 149 said "your own lane" without my having established where the list lives.
+3. I told the founder, with ruling 130, that a freeze ends no send; it is false of the tree in one window.
+4. My sentence in PR-142, that the outbox guard's false refusal ends in "the same absorbing outcome", was a reading I had not measured; two agents measured it false.
+5. My stated reason for keeping two CHECKs (PR-145 D4) was wrong; the door showed that deleting either reddens nothing.
+6. My decided backfill (PR-147 A7) was measured REFUSED under the release runner's own role; withdrawn for the planner's variant.
+7. My decision on the ride-back's housekeeping, as worded (PR-149), would have undone a settled behaviour for a reporter who texted STOP; the planner found it and gave the lawful form.
+8. My brief to the landing planner carried a count ("8,800-odd files ahead of main") taken from the wrong comparison.
+9. I cited a records path to a resumed agent before checking it existed (it did); the rule is to check first.
+10. The digest's first draft carried two counts I had not counted; corrected before it was sent.
+11. The harness guard refused two read-only commands of mine as "CI Bypass"; I retried neither in any form, told the founder, and he ruled 142.
