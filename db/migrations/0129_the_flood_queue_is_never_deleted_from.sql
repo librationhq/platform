@@ -52,6 +52,10 @@
 -- four-name census holds by name). 0008's rule that index creation on a
 -- database with live traffic goes CONCURRENTLY does not bind yet: T0, a
 -- fictional campus, no live traffic.
+-- ponytail: the three rebuilds run inside this transaction and block the
+-- queue's writes while they build; the upgrade, from the first database
+-- with live traffic, is 0008's — CONCURRENTLY, in its own
+-- non-transactional file.
 --
 -- EXISTING ROWS. Nothing wrote `drained_at` before this unit, so every
 -- existing row is active and the constraints validate; a hand-stamped row

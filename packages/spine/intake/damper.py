@@ -142,9 +142,10 @@ _DRAIN_BATCH = 3
 # CONFIGURATION fault; an RLS WITH CHECK refusal shares its SQLSTATE and is
 # one too. It stays OUT of this tuple, so the standing worker ends loudly
 # on it instead of backing off forever, and `_drain_locked` re-raises it
-# beside this tuple, so the row stays active with its words. RESIDUAL,
-# named: schema skew (42703, 42P01) is ProgrammingError too and still
-# files as poison (plan OV-1's D6, second option, not taken).
+# beside this tuple, so the row stays active with its words.
+# ponytail: schema skew (42703, 42P01) is ProgrammingError too and still
+# files as poison; the upgrade is plan OV-1's D6 second option — re-raise
+# SQLSTATE class 42 beside this tuple.
 WORLD = (psycopg.OperationalError, psycopg.InternalError,
           psycopg.InterfaceError, OSError, MemoryError)
 
