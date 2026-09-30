@@ -81,6 +81,10 @@ import { hasVisibleCharacter } from './reason'
 // half (the deflection rendered to the person), and an `approved` or
 // `dispatching` notice is ended by another act or by the wire. Each renders
 // as an honest sentence with no ceremony under it.
+// (2026-10-01, EM-1, the founder's ruling 126: an `engaged` overlay on a
+// TEXTED card — the read's `sms_only` — is not waiting on the machine,
+// which can render no deflection for a text; its human act is a named
+// human's own recorded attempt, and the row offers it in both live states.)
 //
 // **⚑ FLAGGED, NOT SMUGGLED (§11-A42, the Storm / quarantine / dispatch
 // precedent): every HUMAN sentence and label on this screen is
@@ -94,6 +98,10 @@ import { hasVisibleCharacter } from './reason'
 // four accountability smalls, the four weight-notes with their wmetas, the
 // four well labels, the four act-refusal fallbacks, and the section's aria
 // label. Chrome, not wire words; none claims a person was told anything.
+// (2026-10-01, EM-1, ruling 126: the texted attempt's sentences are NOT on
+// that sheet. Each is marked "DRAFT — not seated" in its own comment and
+// goes to his weekly batch, and the row that carries them shows the mark
+// "DRAFT, not locked" once, ruling 147.)
 //
 // **THE POINTER WAS THE PROCESS DEFECT (the door's F7), and it is cured
 // here rather than argued.** "The arc report" is not a document his hand
@@ -150,6 +158,10 @@ export type CardHolds = {
   // The seventh (2026-09-30), always served (`holds.py`'s default is
   // `[]`); optional here only so a read from before it still types.
   ride_back?: RideBackHold[]
+  // EM-1 (2026-10-01, ruling 126), always served (`holds.py`'s default is
+  // false): every report on the card arrived by text, so its overlay moves
+  // by a named human's recorded attempt. Optional for the same reason.
+  sms_only?: boolean
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -354,9 +366,16 @@ function ReleaseAct(
  *  operator acknowledging the person reached the emergency channel. From
  *  `engaged` there is no human act at all and the row says so instead of
  *  offering a ceremony `confirm_handoff`'s CAS would refuse. */
+// (2026-10-01, EM-1, the founder's ruling 126: for a TEXTED card, `smsOnly`,
+// the machine's half can never fire, and a named human's own recorded
+// attempt stands in for it — offered at `engaged` and again at
+// `contact_attempted`, beside the incumbent confirmation. Both incumbent
+// sentences below are false for such a card, so the texted branch wraps them
+// and renders its own, each a draft.)
 function OverlayRow(
-  { cardId, overlay, seat, onActed }:
-  { cardId: string; overlay: string; seat: Seat | null; onActed: () => void },
+  { cardId, overlay, smsOnly, seat, onActed }:
+  { cardId: string; overlay: string; smsOnly: boolean; seat: Seat | null
+    onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   return (
@@ -364,6 +383,20 @@ function OverlayRow(
       {/* ⚑ */}
       <div className="esckick">emergency overlay · the hold is live</div>
       <div className="escwho">{overlay}</div>
+      {smsOnly ? (
+        <div className="escmeta">
+          {/* DRAFT — not seated (SR-5; ruling 126): W-2, then W-1. */}
+          {releasable
+            ? 'A named human recorded an attempt to reach this person. A '
+              + 'named human confirms the person reached the emergency '
+              + 'channel — or records another attempt.'
+            : 'This person reported by text. This panel shows no number for '
+              + 'them, and nothing on this console can call or text them. '
+              + 'If your campus tries to reach them by its own means, '
+              + 'record here what was tried and what happened; the handoff '
+              + 'can be confirmed after that.'}
+        </div>
+      ) : (
       <div className="escmeta">
         {/* ⚑ THE ROW DOES NOT CLEAR — IT GROWS A BUTTON. This said "this
             row clears when the member surface records the attempt" for the
@@ -382,6 +415,35 @@ function OverlayRow(
             + 'attempted; this row will offer its act once the member '
             + 'surface records the attempt.'}
       </div>
+      )}
+      {smsOnly && (
+        // RULING 147 — a changed operator screen carries his phrase
+        // "DRAFT, not locked" once, as text an assistive technology reads.
+        // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
+        // rather than minting a rule; it goes when he locks or strikes the
+        // row.
+        <p className="exportnote">DRAFT, not locked</p>
+      )}
+      {smsOnly && (seat
+        ? (
+          <ReleaseAct
+            id={`attempt-${cardId}`}
+            url={`/api/console/cards/${cardId}/contact-attempted`}
+            // DRAFT — not seated (SR-5; ruling 126): W-3 to W-7.
+            well={'What was tried, by what means, and what happened — in '
+              + 'your words. Not their number or name.'}
+            label="Hold to record your attempt"
+            small="recorded"
+            lead="Your attempt is sealed in your name."
+            meta={'your record of what was tried — never a claim that '
+              + 'anyone was reached; the emergency hold stays until a '
+              + 'named human confirms the handoff'}
+            seat={seat}
+            onActed={onActed}
+          />
+        )
+        // DRAFT — not seated (SR-5; ruling 126): W-8.
+        : <Unsigned act="record a contact attempt" />)}
       {releasable && (seat
         ? (
           <ReleaseAct
@@ -677,6 +739,7 @@ export function Holds(
           {/* ⚑ */}
           <div className="escwhat">emergency hold · blocks every terminal</div>
           <OverlayRow cardId={data.card_id} overlay={data.overlay}
+                      smsOnly={data.sms_only === true}
                       seat={seat} onActed={onActed} />
         </div>
       )}

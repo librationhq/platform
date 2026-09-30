@@ -35,6 +35,20 @@ from packages.spine.reasons import has_visible_character
 #: statespec, so this set is derived from the code that seals, and
 #: `test_human_act_actor.py` pins it with both teeth.
 #:
+#: **(Amended 2026-10-01, EM-1 — the founder's ruling 126: ONE member is
+#: seated on a different ground.)** `redirect.contact_attempted` has three
+#: writers — the member surface (`api/app.py::deflection_rendered`, an
+#: explicit `system_job/member_web_surface`), the governed worker (0127's
+#: `eh_contact_payload`, an explicit `system_job/emergency_handoff_worker`)
+#: and, since EM-1, a named human (`triage/release.py::
+#: record_contact_attempt`). Not every writer is human, but EVERY writer
+#: DECLARES its actor, so an omitted one can only be this fold's own
+#: invention — and "human omissions quarantine" is the governed contract's
+#: own law (`exchange/GOVERNED_HANDOFF_CONTRACT_4650.md`, family 13).
+#: Explicit machine declarations still fold faithfully (P-5, below). So
+#: from this date the set reads: the literals this fold refuses without a
+#: declared human.
+#:
 #: **THE FOUR MIXED LITERALS ARE DELIBERATELY ABSENT**, each a ratified act
 #: that MAY lawfully be the machine's, so `system_job` is TRUE for them:
 #: `notice.expired` (Q-35 — the sweeper enforces the human's own clock),
@@ -130,7 +144,16 @@ HUMAN_ACT_LITERALS = frozenset({
     # releases §5.8's hold. The machine's sibling literals
     # (deflection_sealed, contact_attempted) record what the SURFACE
     # did and stay in the default lane.
+    # (2026-10-01, EM-1, ruling 126: `contact_attempted` leaves the
+    # default lane — seated just below; `deflection_sealed` stays.)
     "redirect.handoff_confirmed",
+    # triage/release.py (EM-1, 2026-10-01; the founder's ruling 126) — a
+    # named human's own recorded attempt to reach a person who texted.
+    # Seated on the amended ground above: its surface and worker writers
+    # declare `system_job` explicitly and still fold as declared; an
+    # attempt with NO declared actor, or a human-typed one naming nobody,
+    # quarantines instead of sealing as the machine's.
+    "redirect.contact_attempted",
     # protect.py (THE LAST MILE, 2026-08-30) — THE DISCHARGE LAW's seal: a
     # named human ruling that an audience is no longer owed a notice. HUMAN
     # for the gravest reason on this list: every other member ends a
