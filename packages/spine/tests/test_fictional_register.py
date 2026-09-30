@@ -899,13 +899,30 @@ class FictionalRegisterTest(unittest.TestCase):
         """A door measured ZERO phone matches across 60 files while the
         repo carried a fictional `+1-555-0142` the pattern could not
         see. A check that never fires on real content is not a check,
-        and asserting a clean tree stays clean proves nothing."""
+        and asserting a clean tree stays clean proves nothing.
+
+        **THE E.164 FORMS (PII-1, investigator 4748's plan §5 W2; plan
+        door 4751's A6 and A7), AND WHAT THEY ARE REDUNDANT WITH.**
+        Deleting the pattern's E.164 alternative outright is refused end
+        to end by `test_your_number_never_reaches_the_mind` as well, so
+        these forms add no signal on that sabotage. Their own signal is
+        the boundaries: a hex look-ahead on that alternative loses the
+        number glued to `Digits`, and a hex look-behind loses the one
+        right after `Called` — the provider's signing string glues fields
+        together exactly so. All fiction: a real-shaped value here would
+        be the leak this file exists to refuse."""
         seen = sum(len(_PHONE.findall(p.read_bytes())) for p in _files())
         self.assertGreater(seen, 0,
                            "the telephone pattern matches NOTHING in this "
                            "repo — it is vacuous, not clean")
         for form in (b"617-555-0142.", b"1-617-555-0142", b"617.555.0142",
                      b"(617) 555-0142", b"(617)555-0142", b"6175550142",
+                     # E.164, unseparated: bare, short, a webhook body,
+                     # glued on both sides, hex right before the `+`, a URI
+                     b"+16175550142", b"+15550142",
+                     b"To=+16175550142&From=+16175550143",
+                     b"Caller+16175550142Digits", b"Called+16175550142",
+                     b"tel:+16175550142",
                      b"+1-555-0142", b"+44 20 7946 0958"):
             with self.subTest(form=form.decode()):
                 self.assertTrue(_PHONE.findall(form),
@@ -916,14 +933,29 @@ class FictionalRegisterTest(unittest.TestCase):
         """The other edge of the same blade. A pattern loose enough to
         see every prose form matched a nil UUID and two sha256 digests
         — and a check that fires on every hash gets weakened by whoever
-        meets it next, which is how a guard dies."""
+        meets it next, which is how a guard dies.
+
+        **E.164'S EDGES (PII-1, the plan's W3; plan door 4751's A5).**
+        Quiet before the cure and after it. A `+` then sixteen digits is
+        past E.164's fifteen (dropping the alternative's `(?!\\d)` reds
+        it); a `+` then seven is under the alternative's floor (lowering
+        the floor to seven reds it); the UTC offsets, the millisecond
+        epoch and the run id are no telephone number at all (an
+        alternative that forgot its `+` reds on the epoch, the run id and
+        the basic-format stamp)."""
         for quiet in (b"00000000-0000-4000-8000-000000000001",
                       b"245e655f6e8202920641c8a69673bb5b9477ef779f1b94ac",
                       b"b70a55060fa63f6e8075175727b415ed23923a",
                       b"version 1.20.0400", b"2026-08-02T07:45:00Z",
                       # Q-39 (ruled 2026-08-08): a bare Unix epoch starts
                       # '1' and is no valid NANP number — quiet by law.
-                      b"1754640300"):
+                      b"1754640300",
+                      # E.164's ceiling and floor, and `+` strings that
+                      # are not numbers (a microsecond epoch, 2**20).
+                      b"+1759236000000000", b"+1048576 bytes",
+                      b"2026-09-30T18:20:00+00:00",
+                      b"2026-09-30T18:20:00+05:30", b"20260930T182000+0530",
+                      b"1759236000000", b"run 10987654321"):
             with self.subTest(quiet=quiet.decode()):
                 self.assertFalse(_PHONE.findall(quiet),
                                  "a digest, a UUID or a timestamp read as "

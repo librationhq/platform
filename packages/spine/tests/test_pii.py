@@ -41,6 +41,12 @@ _LOOKALIKE = _asm("x@example", ".edu", ".evil.com")   # extends the domain
 _REAL_555 = _asm("212", "-", "555", "-", "4242")      # 555, but not 01xx
 # fictional register — CLEAN, may be literal.
 _FICTIONAL = "reach the RA at ra@example.edu or 212-555-0134"
+# E.164 (PII-1): `+`, the country code, the digits, no separator — how a
+# text-message provider writes EVERY number. `_REAL_PHONE`'s own fragments,
+# re-spelled. The `+44` one is Ofcom's drama range: outside THIS register
+# (NANP 555-01xx only), and a number that reaches nobody if it ever leaked.
+_REAL_E164 = _asm("+1", "415", "867", "5309")
+_REAL_E164_UK = _asm("+44", "20", "7946", "0958")
 
 
 class PiiDetectorTest(unittest.TestCase):
@@ -107,6 +113,80 @@ class PiiDetectorTest(unittest.TestCase):
         pii.assert_no_person_data(
             {s: f"{_FICTIONAL} — step {s}" for s in C.STEPS},
             ["report:1", "member:00000000-0000-4000-8000-000000000009"])
+
+    # ── PII-1 · E.164 (investigator 4748's plan §5, W4 and W5) ─────────
+    # Every subtest is labelled by its SETTING, never by its value, and
+    # every failure message is the assertion's own: a label that printed
+    # the string would print the number.
+    def test_a_number_in_E164_is_caught_WHEREVER_it_sits(self):
+        """W4. The failure mode: an unseparated `+` number is invisible to
+        the register, so the prompt guard, the notice guard and the typed-
+        line guard all admit it. Each setting is one a provider or a
+        person really puts it in: bare, prose, a form-encoded webhook body,
+        glued to field names on both sides, behind a dialling scheme, and
+        a country other than +1."""
+        for setting, text in (
+                ("bare", _REAL_E164),
+                ("prose", f"call me back on {_REAL_E164} tonight."),
+                ("form body", f"To={_REAL_E164}&Body=door+stuck"),
+                ("glued to field names", f"Caller{_REAL_E164}Digits"),
+                ("tel URI", f"tel:{_REAL_E164}"),
+                ("sms URI", f"sms:{_REAL_E164}"),
+                ("+44", _REAL_E164_UK)):
+            with self.subTest(setting):
+                self.assertEqual(pii.non_fictional_pii(text), ["phone"])
+                self.assertTrue(pii.addresses_a_person(text))
+
+    def test_an_E164_number_in_a_prompt_RAISES_and_is_NEVER_echoed(self):
+        """W4, the guard where the model is: the precondition refuses the
+        prompt, names the kind and the step, and never the value."""
+        with self.assertRaises(pii.PersonalDataInPrompt) as caught:
+            pii.assert_no_person_data(
+                {"u2": f"reach me on {_REAL_E164} please"}, [])
+        msg = str(caught.exception)
+        self.assertIn("phone", msg)
+        self.assertIn("u2", msg)
+        self.assertTrue(_REAL_E164[2:] not in msg,
+                        "the raise re-leaked the value it caught")
+
+    def test_a_number_that_only_CONTAINS_the_fiction_is_NOT_fiction(self):
+        """W5, the refused side. The failure mode: the admission rule
+        admits any telephone hit that merely CONTAINS 555-01xx — a real-
+        shaped ten whose area code ends 55 and whose exchange is 501 (the
+        fiction digits straddle the two), its E.164 spelling, the fiction
+        digits behind another country's code, and the fiction with one
+        digit more. Every one is ASSEMBLED: as a literal each would refuse
+        this file's own landing once the rule is whole."""
+        straddle = _asm("255", "501", "4242")
+        for label, text in (
+                ("straddle, bare ten", straddle),
+                ("straddle, E.164", "+1" + straddle),
+                ("+44 then the fiction seven", _asm("+44", "555", "0142")),
+                ("+44, space-grouped", _asm("+44 ", "555 ", "0142")),
+                ("the fiction and one digit more",
+                 _asm("+1", "555", "0142", "3"))):
+            with self.subTest(label):
+                self.assertEqual(pii.non_fictional_pii(text), ["phone"])
+
+    def test_the_fiction_in_EVERY_SPELLING_is_admitted_and_ADDRESSES(self):
+        """W5, the admitted side, and the half that keeps the rule
+        believable: every way this repository writes its fiction stays
+        admitted, AND still reads as a way to reach a person
+        (`addresses_a_person` applies no exemption, by design). The two
+        E.164 forms — `+1` with an area code, and the fixtures' own short
+        `+1` 555-01xx — are unseen today, so their second assertion fails
+        until the pattern can see them."""
+        for label, text in (
+                ("E.164 with an area code", "+12125550134"),
+                ("E.164, the fixtures' short form", "+15550151"),
+                ("bare ten", "2125550134"),
+                ("parens", "(212) 555-0199"),
+                ("+1, dashed, short", "+1-555-0142"),
+                ("long-distance 1-", "1-617-555-0142"),
+                ("+1, space-grouped", "+1 212 555 0134")):
+            with self.subTest(label):
+                self.assertEqual(pii.non_fictional_pii(text), [])
+                self.assertTrue(pii.addresses_a_person(text))
 
 
 class PiiPipelineTest(unittest.TestCase):
