@@ -1,0 +1,45 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_R1s_LIMBO_a_stuck_triaged_card_ESCALATES (packages.spine.tests.test_stale_clock.StaleClock.test_R1s_LIMBO_a_stuck_triaged_card_ESCALATES)
+**THE 4AM COUNCIL'S R-1 RULING (2026-08-29): "(a) the ... ok
+test_a_FUTURE_sealed_deadline_keeps_an_OLD_card_off_the_row (packages.spine.tests.test_stale_clock.StaleClock.test_a_FUTURE_sealed_deadline_keeps_an_OLD_card_off_the_row)
+Door 4426's A4(a): the sealed clock REPLACES the 240-minute row; ... ok
+test_a_PENDING_APPROVAL_notice_is_the_SAME_clock (packages.spine.tests.test_stale_clock.StaleClock.test_a_PENDING_APPROVAL_notice_is_the_SAME_clock)
+**A DOOR CAUGHT THE FIRST CUT SWEEPING `draft` ALONE.** D-081 ... ok
+test_a_PRE_SEAL_strand_is_NOT_narrow_recovered (packages.spine.tests.test_stale_clock.StaleClock.test_a_PRE_SEAL_strand_is_NOT_narrow_recovered)
+The discriminator's other leg: no completed event ⇒ not the ... ok
+test_a_ROUTED_card_nobody_ASSIGNS_escalates_on_its_SEALED_ack_deadline (packages.spine.tests.test_stale_clock.StaleClock.test_a_ROUTED_card_nobody_ASSIGNS_escalates_on_its_SEALED_ack_deadline)
+**Founder ruling 74 (2026-09-24): the clock of a routed card ... ok
+test_a_ROUTINE_draft_inside_its_clock_is_NOT_escalated (packages.spine.tests.test_stale_clock.StaleClock.test_a_ROUTINE_draft_inside_its_clock_is_NOT_escalated)
+The same 45 minutes that escalates an urgent draft is inside ... ok
+test_a_STRANDED_card_is_PICKED_by_the_beats_queue (packages.spine.tests.test_stale_clock.StaleClock.test_a_STRANDED_card_is_PICKED_by_the_beats_queue)
+**V-M07's still-open half, closed (R-1, 2026-08-28 — the ... ok
+test_a_STRANDED_card_past_the_clock_ESCALATES (packages.spine.tests.test_stale_clock.StaleClock.test_a_STRANDED_card_past_the_clock_ESCALATES)
+The crash-strand nobody recovers — §5.7's repeatedly-failing ... ok
+test_a_WAITING_card_nobody_moves_is_escalated (packages.spine.tests.test_stale_clock.StaleClock.test_a_WAITING_card_nobody_moves_is_escalated) ... ok
+test_a_draft_older_than_its_clock_FORCES_a_visible_escalation (packages.spine.tests.test_stale_clock.StaleClock.test_a_draft_older_than_its_clock_FORCES_a_visible_escalation)
+**FLOOR 4's OPERATIVE CLAUSE, ALIVE.** The 2:14 AM gas leak: a ... ok
+test_an_ACKED_assignment_is_NOT_swept (packages.spine.tests.test_stale_clock.StaleClock.test_an_ACKED_assignment_is_NOT_swept) ... ok
+test_an_ASSIGNED_card_is_the_ACK_arms_and_never_the_routed_clocks (packages.spine.tests.test_stale_clock.StaleClock.test_an_ASSIGNED_card_is_the_ACK_arms_and_never_the_routed_clocks)
+`resolve = 'owner_assigned'` plus NOT EXISTS an open assignment: ... ok
+test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409 (packages.spine.tests.test_stale_clock.StaleClock.test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409)
+**0115's `stale_blocks_terminals`, FIRED FOR THE FIRST TIME ... ok
+test_an_OVERRIDE_routed_card_falls_to_the_RATIFIED_240_minute_row (packages.spine.tests.test_stale_clock.StaleClock.test_an_OVERRIDE_routed_card_falls_to_the_RATIFIED_240_minute_row)
+Ruling 74's second clause: a human's override seals ... ok
+test_an_UNACKED_assignment_past_its_deadline_ESCALATES (packages.spine.tests.test_stale_clock.StaleClock.test_an_UNACKED_assignment_past_its_deadline_ESCALATES)
+**Q-18's original clause, MEASURED AT LAST (R-2).** The sweep ... ok
+test_an_UNCLASSIFIED_draft_gets_the_URGENT_clock (packages.spine.tests.test_stale_clock.StaleClock.test_an_UNCLASSIFIED_draft_gets_the_URGENT_clock)
+0075's NULL means unclassified; the direction of error on an ... ok
+test_an_answer_with_no_NAME_or_no_REASON_or_no_TASK_is_refused (packages.spine.tests.test_stale_clock.StaleClock.test_an_answer_with_no_NAME_or_no_REASON_or_no_TASK_is_refused) ... ok
+test_resolution_is_NAMED_and_REASONED_and_clears_on_the_LAST_task (packages.spine.tests.test_stale_clock.StaleClock.test_resolution_is_NAMED_and_REASONED_and_clears_on_the_LAST_task)
+Two open clocks are two debts; paying one does not pay the ... ok
+test_the_SEAL_ADVANCE_gap_takes_the_RULED_narrow_path (packages.spine.tests.test_stale_clock.StaleClock.test_the_SEAL_ADVANCE_gap_takes_the_RULED_narrow_path)
+**walk.py's own law, executed (the R-1 door's B2).** A crash ... ok
+test_the_stale_read_is_GATED_and_lists_the_open_clocks (packages.spine.tests.test_stale_clock.StaleClock.test_the_stale_read_is_GATED_and_lists_the_open_clocks) ... ok
+test_the_sweep_is_IDEMPOTENT_across_beats (packages.spine.tests.test_stale_clock.StaleClock.test_the_sweep_is_IDEMPOTENT_across_beats)
+An open task means the campus was already told; telling it ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 16.441s
+
+OK

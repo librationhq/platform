@@ -1,0 +1,14 @@
+diff --git a/packages/spine/ride_back.py b/packages/spine/ride_back.py
+index de3003cb..dcf6f9ce 100644
+--- a/packages/spine/ride_back.py
++++ b/packages/spine/ride_back.py
+@@ -526,9 +526,6 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
+             ok, term = askable(cur, tenant_id, card_id, at="approve")
+             if not ok:
+                 raise ValueError(_refusal(term))
+-            last = newest_ask(cur, tenant_id, card_id)
+-            if last is not None and last["state"] == "lapsed":
+-                raise ValueError(_refusal("lapsed"))
+             if _escalation_open(cur, tenant_id, card_id):
+                 raise ValueError(_refusal(ESCALATION_KIND))
+             leaf, leaf_source, _mapped = leaf_and_class(cur, tenant_id,

@@ -1,0 +1,30 @@
+test_canons_authoritative_table_carries_every_sealed_literal (packages.spine.tests.test_assignment_words.AssignmentWords.test_canons_authoritative_table_carries_every_sealed_literal)
+The canon leg, hardened by doors three→five: anchored inside ... FAIL
+test_the_4AM_pair_exists_with_its_ruling_and_its_laws (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_4AM_pair_exists_with_its_ruling_and_its_laws)
+The assign forks' vocabulary (founder, the 4AM council ... ok
+test_the_namespace_is_assign_and_the_sibling_is_untouched (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_namespace_is_assign_and_the_sibling_is_untouched) ... ok
+test_the_ratified_pair_exists_with_its_ruling (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_ratified_pair_exists_with_its_ruling) ... ok
+test_the_statespec_mirror_matches_the_sealed_table (packages.spine.tests.test_assignment_words.AssignmentWords.test_the_statespec_mirror_matches_the_sealed_table)
+The vocabulary door's P2-6: the statespec CLOSED_LITERALS ... ok
+
+======================================================================
+FAIL: test_canons_authoritative_table_carries_every_sealed_literal (packages.spine.tests.test_assignment_words.AssignmentWords.test_canons_authoritative_table_carries_every_sealed_literal)
+The canon leg, hardened by doors three→five: anchored inside
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4720/wt/packages/spine/tests/test_assignment_words.py", line 115, in test_canons_authoritative_table_carries_every_sealed_literal
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        db, canon,
+        ^^^^^^^^^^
+        f"canon/store drift — only in DB: {sorted(db - canon)}; "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"only in canon's table: {sorted(canon - db)}")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+'verification.negative' : canon/store drift — only in DB: ['verification.negative']; only in canon's table: []
+
+----------------------------------------------------------------------
+Ran 5 tests in 15.419s
+
+FAILED (failures=1)

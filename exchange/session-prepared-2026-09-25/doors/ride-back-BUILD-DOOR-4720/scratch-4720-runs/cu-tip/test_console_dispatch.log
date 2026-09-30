@@ -1,0 +1,53 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_NO_OTHER_CAMPUS_rows_leak_onto_this_seat (packages.spine.tests.test_console_dispatch.Dispatch.test_NO_OTHER_CAMPUS_rows_leak_onto_this_seat)
+The read carries its own `WHERE tenant_id = %s` (the belt — RLS ... ok
+test_a_GHOST_or_DEPARTED_seat_is_refused_WITHOUT_its_ref (packages.spine.tests.test_console_dispatch.Dispatch.test_a_GHOST_or_DEPARTED_seat_is_refused_WITHOUT_its_ref)
+Door 4472 A2: both VALIDATE-AT-ASSIGN refusals quoted the ref the ... ok
+test_a_GHOST_seat_refuses_at_assign_time_and_writes_NOTHING (packages.spine.tests.test_console_dispatch.Dispatch.test_a_GHOST_seat_refuses_at_assign_time_and_writes_NOTHING)
+VALIDATE-AT-ASSIGN, the locked-room cure: a seat the ... ok
+test_a_MISSING_or_CROSS_TENANT_id_answers_the_FLAT_404_and_the_rival_stands (packages.spine.tests.test_console_dispatch.Dispatch.test_a_MISSING_or_CROSS_TENANT_id_answers_the_FLAT_404_and_the_rival_stands)
+A fabricated id and a rival campus's real id are ONE answer per ... ok
+test_a_REASSIGNED_AWAY_seat_cannot_ack_the_OLD_row_and_flip_the_LIVE_one (packages.spine.tests.test_console_dispatch.Dispatch.test_a_REASSIGNED_AWAY_seat_cannot_ack_the_OLD_row_and_flip_the_LIVE_one)
+**THE LIVE-ROW GUARD, RED-FIRST (door 1's DRIVEN finding 1).** ... ok
+test_a_SECOND_assign_refuses_409_no_quiet_reassignment (packages.spine.tests.test_console_dispatch.Dispatch.test_a_SECOND_assign_refuses_409_no_quiet_reassignment)
+Re-assigning is a decision somebody must make, not a write that ... ok
+test_a_SECOND_page_ack_refuses_409_with_the_STORES_own_sentence (packages.spine.tests.test_console_dispatch.Dispatch.test_a_SECOND_page_ack_refuses_409_with_the_STORES_own_sentence)
+A page answers ONCE. The second operator learns a colleague (or ... ok
+test_a_TERMINALED_cards_stuck_assignment_LEAVES_the_lane (packages.spine.tests.test_console_dispatch.Dispatch.test_a_TERMINALED_cards_stuck_assignment_LEAVES_the_lane)
+The terminal-orphan cure: the read excludes terminal bases ... ok
+test_a_body_with_EXTRA_fields_or_a_MALFORMED_fact_refuses_422_and_writes_NOTHING (packages.spine.tests.test_console_dispatch.Dispatch.test_a_body_with_EXTRA_fields_or_a_MALFORMED_fact_refuses_422_and_writes_NOTHING)
+`extra="forbid"` on every body: an ack smuggling an actor and an ... ok
+test_an_ACKNOWLEDGED_assignment_REFUSES_the_reassign (packages.spine.tests.test_console_dispatch.Dispatch.test_an_ACKNOWLEDGED_assignment_REFUSES_the_reassign)
+An acknowledged assignment is someone WORKING — taking work ... ok
+test_an_OTHER_SEATS_ack_refuses_403_an_acks_the_assignees_own_act (packages.spine.tests.test_console_dispatch.Dispatch.test_an_OTHER_SEATS_ack_refuses_403_an_acks_the_assignees_own_act)
+**THE GUARD IS THE LOCK'S TRUTH** (door 1's finding 3): a ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_dispatch.Dispatch.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The tenancy tooth, on this lane's own read: with no session ... ok
+test_pages_order_STALE_FIRST_then_longest_waiting (packages.spine.tests.test_console_dispatch.Dispatch.test_pages_order_STALE_FIRST_then_longest_waiting)
+The read's own ORDER BY: a page whose OWN ack clock already ran ... ok
+test_the_ACTS_refuse_401_without_a_session_and_write_NOTHING (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ACTS_refuse_401_without_a_session_and_write_NOTHING)
+No cookie → the guard's flat 401 before any body runs, on all ... ok
+test_the_ASSIGNMENT_ack_starts_the_clock_and_seals_the_ASSIGNEES_statement (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ASSIGNMENT_ack_starts_the_clock_and_seals_the_ASSIGNEES_statement)
+The row moves to `assignee_acknowledged` with its time (0049's ... ok
+test_the_ASSIGN_act_lands_row_seal_and_the_ack_clock (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ASSIGN_act_lands_row_seal_and_the_ack_clock)
+**§5.4's DISPATCHER, ASSIGNING FROM PRODUCTION AT LAST.** The ... ok
+test_the_CLOSE_route_seals_the_SESSIONS_human_and_refuses_like_its_siblings (packages.spine.tests.test_console_dispatch.Dispatch.test_the_CLOSE_route_seals_the_SESSIONS_human_and_refuses_like_its_siblings)
+**F-008 (A)'s DOOR — the "console close, AC-7 debt" ... ok
+test_the_ON_BEHALF_close_is_the_DISPATCHERS_own_sealed_act (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ON_BEHALF_close_is_the_DISPATCHERS_own_sealed_act)
+The third fork: a witnessed seat that is NOT the assignee ... ok
+test_the_PAGE_ack_seals_the_SESSIONS_human_and_FOLDS_clean (packages.spine.tests.test_console_dispatch.Dispatch.test_the_PAGE_ack_seals_the_SESSIONS_human_and_FOLDS_clean)
+**THE FIRST PRODUCTION CALL `acknowledge_page` EVER HAD.** The ... ok
+test_the_READ_refuses_unsigned_401_flat_and_ANSWERS_a_witnessed_seat (packages.spine.tests.test_console_dispatch.Dispatch.test_the_READ_refuses_unsigned_401_flat_and_ANSWERS_a_witnessed_seat)
+The lane was born gated beside its three acts: a witnessed seat ... ok
+test_the_REASSIGN_closes_the_old_row_mints_the_new_and_seals_BOTH (packages.spine.tests.test_console_dispatch.Dispatch.test_the_REASSIGN_closes_the_old_row_mints_the_new_and_seals_BOTH)
+The ruled edge, end to end: old row → 'reassigned' (its seal ... ok
+test_the_new_bodies_refuse_EXTRAS_and_INVISIBLE_reasons_422 (packages.spine.tests.test_console_dispatch.Dispatch.test_the_new_bodies_refuse_EXTRAS_and_INVISIBLE_reasons_422)
+The forbidden-extras family, sixth and seventh instances: a ... ok
+test_the_swept_ack_clock_IGNORES_reassigned_history (packages.spine.tests.test_console_dispatch.Dispatch.test_the_swept_ack_clock_IGNORES_reassigned_history)
+The escalation arm's WHERE covers `state = 'assigned'` only ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 17.274s
+
+OK

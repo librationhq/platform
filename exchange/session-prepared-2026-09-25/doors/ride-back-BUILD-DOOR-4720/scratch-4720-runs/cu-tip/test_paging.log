@@ -1,0 +1,29 @@
+test_a_after_hours_a_breach_pages_the_oncall (packages.spine.tests.test_paging.PageLane.test_a_after_hours_a_breach_pages_the_oncall)
+The 2:14 AM gas leak, carried the last inch: the floor's task ... ok
+test_b_one_page_per_subject_never_a_second (packages.spine.tests.test_paging.PageLane.test_b_one_page_per_subject_never_a_second)
+Re-sweeping an already-paged breach sends nothing: telling the ... ok
+test_c_business_hours_send_nothing_and_say_why (packages.spine.tests.test_paging.PageLane.test_c_business_hours_send_nothing_and_say_why)
+During the window the campus watches itself — the sending arms ... ok
+test_d_unconfigured_oncall_reports_itself (packages.spine.tests.test_paging.PageLane.test_d_unconfigured_oncall_reports_itself)
+A campus with no on-call row gets an honest gap in every beat ... ok
+test_e_acknowledgment_is_a_named_humans_act (packages.spine.tests.test_paging.PageLane.test_e_acknowledgment_is_a_named_humans_act)
+The on-call answers BY NAME; an unnamed or doubled answer is ... ok
+test_f_the_stale_arm_is_window_blind_and_seals_once (packages.spine.tests.test_paging.PageLane.test_f_the_stale_arm_is_window_blind_and_seals_once)
+A page unanswered past its clock seals `page.stale_escalated` ... ok
+test_g_a_fold_quarantined_row_pages_and_fills_the_reserved_seam (packages.spine.tests.test_paging.PageLane.test_g_a_fold_quarantined_row_pages_and_fills_the_reserved_seam)
+The F5 owed pager: a quarantined seal pages the on-call and ... ok
+test_h_the_fold_accepts_all_three_ratified_words (packages.spine.tests.test_paging.PageLane.test_h_the_fold_accepts_all_three_ratified_words)
+End to end into the chain: the three words fold — the human ... ok
+test_i_a_rebreached_subject_pages_anew (packages.spine.tests.test_paging.PageLane.test_i_a_rebreached_subject_pages_anew)
+Resolve the task, let the same card breach again: a NEW task ... ok
+test_j_the_beat_carries_the_page_organ (packages.spine.tests.test_paging.PageLane.test_j_the_beat_carries_the_page_organ)
+The worker's beat runs the lane behind the window seam, and an ... ok
+test_k_an_unreached_high_need_member_pages_the_oncall (packages.spine.tests.test_paging.PageLane.test_k_an_unreached_high_need_member_pages_the_oncall)
+His 'Both, staged' ruling (2026-08-28), the on-call leg: the ... ok
+test_l_only_the_open_high_need_class_pages (packages.spine.tests.test_paging.PageLane.test_l_only_the_open_high_need_class_pages)
+A resolved task and a non-high-need task page nothing — and ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 15.895s
+
+OK
