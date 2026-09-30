@@ -254,21 +254,43 @@ class DeflectionChannel(unittest.TestCase):
         self.assertEqual(self._snapshot(report), before)
 
     def test_nonweb_successful_reentry_readback_remains_channel_neutral(self):
+        # MB-1 (ruling 144; maker 4766): her status opens at her receipt's
+        # door, whatever channel the report came by, and each read is the
+        # whole page with the stored state unchanged around it.
+        from packages.spine import ride_back
+        from packages.spine.tests.test_journey_1_member_reports import _page_texts
+        self.assertIn(ride_back.SAFETY, self.client.get("/r/x").text,
+                      "there is no receipt's door to read a status at")
+        from packages.spine.api import receipt_door as door
+
+        def page(*said):
+            return [ride_back.SAFETY, door.TITLE, *said, ride_back.DRAFT_MARK]
+
+        def drafted(words):
+            return f"{words} {door.NOT_SEATED}"
+
+        def read(report):
+            before = self._snapshot(report)
+            response = self.client.get(f"/r/{door.token(self.tenant, report)}")
+            self.assertEqual(self._snapshot(report), before)
+            return response.status_code, _page_texts(response.text)
+
         report, card = self._fixture("member_sms", overlay="none")
-        self.assertEqual(self.client.get(f"/api/reports/{report}").status_code, 404)
+        private = drafted(door.ANYONE_WITH_THE_LINK)
+        self.assertEqual(read(report), (200, page(
+            drafted(door.DRAFTS["received"]),
+            drafted(door.NO_NEED_TO_REPORT_AGAIN), private)))
         # Eligible projection fixture. The unchanged journey separately drives its producer.
         self.conn.execute("UPDATE spine.cards SET base='triaged' WHERE tenant_id=%s "
                           "AND card_id=%s", (self.tenant, card))
         self.conn.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
                           "VALUES (%s,%s,'card.reterminalized',%s)",
                           (self.tenant, card, json.dumps({"verdict_error": True})))
-        before = self._snapshot(report)
-        response = self.client.get(f"/api/reports/{report}")
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json(), {"state": "reentered_triage",
-                                          "words": self.api.REENTERED_TRIAGE})
-        self.assertEqual(self._snapshot(report), before)
-        self.assertEqual(self.client.get(f"/api/reports/{uuid4()}").status_code, 404)
+        self.assertEqual(read(report),
+                         (200, page(door.REENTERED_TRIAGE, private)))
+        nowhere = self.client.get(f"/r/{door.token(self.tenant, uuid4())}")
+        self.assertEqual((nowhere.status_code, _page_texts(nowhere.text)),
+                         (404, page(door.REFUSED)))
 
     def test_existing_app_role_can_refuse_sms_and_render_web_fixture(self):
         sms, _ = self._fixture("member_sms")
