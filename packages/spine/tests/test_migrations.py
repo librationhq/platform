@@ -1355,6 +1355,9 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-01 (maker 4787, OV-1, 0129): the stripped ALWAYS
+    # anchor is 108 (0129's two spine.intake_overflow triggers); ENABLE RLS
+    # stays 64; 106 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1714,6 +1717,15 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-01 (maker 4787, OV-1, 0129):** 129
+        migrations carry 108 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. 0129 adds two literal ALWAYS statements naming two
+        pairs (`spine.intake_overflow`: `intake_overflow_finished_is_final`,
+        the BEFORE UPDATE guard, and
+        `intake_overflow_reportless_finish_is_a_dead_letter`, the deferred
+        constraint trigger, each on its OWN function) and no RLS statement.
+        106 above is history; the other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1726,9 +1738,12 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-01 (maker 4787, 0129): 108 = 106 plus the
+        # flood queue's guard and its deferred dead-letter tie; ENABLE RLS
+        # stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 108,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
