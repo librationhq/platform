@@ -54,11 +54,19 @@ NOW = datetime(2026, 8, 6, 14, tzinfo=timezone.utc)
 RELEASE = "receipt-matrix/v1"
 
 #: DL-1's generator: fixed, finite, and printed in every failure it raises.
+#: ponytail: the pairs and sequences walk CHANNELS (ruling 71's sms and email)
+#: only; the store admits in_app, push and voice too, where read is lawful.
+#: Add them to the pair matrix when one of them gets a wire.
 SEED = 20260930
 SEQUENCES = 1000  # per channel
 #: People per notice: under E9.2's blast-radius cap (150), and the 555-01xx
 #: fiction has exactly 100 numbers.
+#: ponytail: so the ten notices reuse the same sms numbers, harmless while no
+#: step suppresses an sms endpoint; give each notice its own numbers if an
+#: sms STOP or consent leg joins the sequences.
 CROWD = 100
+#: ponytail: at most seven steps per sequence (the send and six words); raise
+#: it if a published named condition needs a longer history.
 MAX_WORDS = 6
 #: The model's recognized receipt words; an unknown one is the 64 cells' case.
 WORDS = ("delivered", "failed", "complaint")
@@ -780,6 +788,10 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         claimed), one staged event per state change and none on a refusal
         or replay, the accept anchor unmoved. At the end: every model cell
         reachable from the accept was visited within the bound."""
+        # ponytail: receipt words enter `record_dlr` as a library call, not
+        # through POST /webhooks/email/events, so the route's translation of
+        # ESP event names is not walked here; drive the email leg through the
+        # route if a route-level matrix is wanted.
         plans = {channel: _sequences(channel) for channel in CHANNELS}
         cells = {channel: set() for channel in CHANNELS}
         tally = Counter()
