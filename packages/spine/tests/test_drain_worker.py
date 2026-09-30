@@ -14,16 +14,22 @@
 # a DoS on the campus safety desk (SEC-5). A worker that empties the
 # queue at full speed lands the whole flood on the desk anyway — it
 # would MOVE the flood, not damp it.
+import json
+import os
 import pathlib
 import sys
+import time
 import unittest
+import uuid
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.intake import worker  # noqa: E402
+from packages.spine.intake import damper, worker  # noqa: E402
 from packages.spine.intake.damper import ADMISSION, submit_report  # noqa: E402
 
 T = db_util.TENANT
@@ -464,6 +470,364 @@ class DrainWorkerTest(unittest.TestCase):
             self._in_window(), CAP,
             f"a window holding {before} of {CAP} must fill to exactly the "
             "cap — no more, and no less than the room it had")
+
+
+# OV-1 · THE FLOOD QUEUE IS NEVER DELETED FROM (the founder's ruling 160:
+# "a drained queue row is marked done and the person's words are removed
+# from it in the same transaction. The runtime still cannot delete any
+# record"). RED-FIRST, written before the build (plan OV-1 §5, investigator
+# 4754; door 4761). Everything below runs as the RUNTIME's own role —
+# `spine_app` (0116), which holds no DELETE on the queue — and proves it in
+# the run, because every test above runs as the owner and could not see this.
+#
+# The ways it fails, named before the witnesses:
+#   F1  a flood's queued reports never reach an operator, and every later
+#       report on the channel answers 500 and is not stored (W1);
+#   F2  a row that cannot become a report is neither dead-lettered nor
+#       finished, so its channel's drain raises forever (W2 a, b);
+#   F3  a MISSING PERMISSION is filed as poison: a valid report is
+#       dead-lettered for a configuration fault (W2 c);
+#   F4  a finished row is un-marked, rewritten or deleted, or a row is marked
+#       finished with its words kept, or linked to a report that is not one
+#       (W2 d);
+#   F5  a finished history is read as a backlog: it damps arrivals, is
+#       re-swept, or is the queue's age (W2 e; test_damper's W3);
+#   F6  the runtime ends an active row's words with no report and no dead
+#       letter — terminal and invisible to every reader (W-A1, the hand's A1).
+#
+# ponytail: one real 61 s wait in W1 (plan D5) — the incumbent tests above
+# rewrite receipts backwards instead; an end-to-end witness does not.
+
+#: The runtime's own role, by the incumbent idiom (`test_governed_handoff`).
+APP_DSN = make_conninfo(db_util.DSN, options="-c role=spine_app")
+_WHO = ("SELECT current_user, r.rolsuper, r.rolbypassrls FROM pg_roles r "
+        "WHERE r.rolname = current_user")
+APP_ROLE = ("spine_app", False, False)
+REF = "member-ov1@example.edu"
+FINAL = ("a finished queue row does not change: its words are gone and what "
+         "it became is its record")
+
+
+def _words(channel, text):
+    return {"source_channel": channel, "reporter_ref": REF,
+            "verification_tier": "unverified", "content_text": text,
+            "provenance": {"source": channel, "chain": "direct"},
+            "occurred_at": None}
+
+
+def _app_conn(test):
+    conn = psycopg.connect(APP_DSN, autocommit=True)
+    conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+    test.assertEqual(conn.execute(_WHO).fetchone(), APP_ROLE,
+                     "this witness claims the RUNTIME's role; prove it")
+    return conn
+
+
+class TheFloodDrainsAsTheAppRole(unittest.TestCase):
+    """W1, end to end: the member's POST, the worker's beat, the operator's
+    queue — as `spine_app` — ending in the stored reports and the finished
+    queue rows read back, and the console's own read of both."""
+
+    NEIGHBOUR = "00000000-0000-4000-8000-000000004770"
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.owner.close()
+        db_util.stop_db()
+
+    def _one(self, sql, *params):
+        return self.owner.execute(sql, params).fetchone()
+
+    def test_after_a_FLOOD_the_APP_ROLE_drains_the_queue_and_the_NEXT_report_is_STORED(self):  # noqa: E501
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        ordinary = "OV-1 fixture: the north ramp handrail in Loop Hall is loose."
+        emergency = ("OV-1 fixture: there is a gas leak in the west "
+                     "stairwell, please send help.")
+        after = "OV-1 fixture: the east door closer in Loop Hall is broken."
+        # A neighbour campus with one waiting report: the finish is this
+        # campus's act and must never reach it.
+        theirs = _words("member_web", "OV-1 fixture: the neighbour's gate "
+                                      "is stuck open.")
+        self.owner.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s, 'ov1-neighbour-college', "
+            "'OV-1 Neighbour College (synthetic)', true)", (self.NEIGHBOUR,))
+        self.owner.execute(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, priority)"
+            " VALUES (%s, %s, 'normal')", (self.NEIGHBOUR, json.dumps(theirs)))
+        app_conn = _app_conn(self)   # the DSN the API is given below
+        self.addCleanup(app_conn.close)
+        with mock.patch.dict(os.environ, SPINE_DATABASE_URL=APP_DSN,
+                             SPINE_TENANT_ID=T):
+            client = TestClient(app, raise_server_exceptions=False)
+
+            def post(text):
+                return client.post("/api/reports", json={
+                    "reporter_ref": REF, "content_text": text})
+
+            fill = [post(f"OV-1 fixture: hall lamp {n} in Loop Hall is out.")
+                    for n in range(CAP)]
+            self.assertEqual([(r.status_code, r.json()["disposition"])
+                              for r in fill], [(200, "admitted")] * CAP)
+            for text, redirect in ((ordinary, False), (emergency, True)):
+                r = post(text)
+                self.assertEqual(r.status_code, 200, r.text)
+                body = r.json()
+                self.assertEqual(
+                    [body[k] for k in ("disposition", "card_id", "report_id",
+                                       "emergency_redirect")],
+                    ["queued", None, None, redirect])
+            self.assertEqual(self._one(
+                "SELECT count(*) FROM spine.intake_overflow "
+                "WHERE tenant_id = %s", T)[0], 2)
+            # The window rolls in REAL time (plan D5), bounded.
+            deadline = time.monotonic() + 75
+            while damper.headroom(app_conn, tenant_id=T,
+                                  source_channel="member_web") <= 0:
+                self.assertLess(time.monotonic(), deadline,
+                                "the window never reopened within 75 s")
+                time.sleep(1)
+            beat = worker._connect(APP_DSN, T)
+            try:
+                self.assertEqual(beat.execute(_WHO).fetchone(), APP_ROLE)
+                out = worker.drain_tick(beat, tenant_id=T)
+            finally:
+                beat.close()
+            self.assertEqual(
+                (out["drained"], out["swept"], out["age_seconds"]),
+                (2, 0, None), out)
+            landed = {text: (n, rid, cid) for text, n, rid, cid in
+                      self.owner.execute(
+                          "SELECT content_text, count(*), min(report_id::text),"
+                          " min(card_id::text) FROM spine.reports WHERE "
+                          "tenant_id = %s AND content_text IN (%s, %s) "
+                          "GROUP BY content_text", (T, ordinary, emergency))}
+            self.assertEqual({t: v[0] for t, v in landed.items()},
+                             {ordinary: 1, emergency: 1},
+                             "each queued report lands exactly once")
+            finished = self.owner.execute(
+                "SELECT drained_at IS NOT NULL, payload, source_channel, "
+                "report_id::text, row_to_json(o)::text "
+                "FROM spine.intake_overflow o WHERE tenant_id = %s",
+                (T,)).fetchall()
+            self.assertEqual(len(finished), 2,
+                             "nothing is deleted: both rows are still there")
+            self.assertEqual([r[:3] for r in finished],
+                             [(True, {}, None)] * 2,
+                             "each row is marked and its words are gone")
+            self.assertEqual(sorted(r[3] for r in finished),
+                             sorted(v[1] for v in landed.values()),
+                             "each finished row names the report it became")
+            for whole in (r[4] for r in finished):
+                for kept in (ordinary, emergency, REF):
+                    self.assertNotIn(kept, whole)
+            page = client.get("/api/console/queue")
+            self.assertEqual(page.status_code, 200, page.text)
+            self.assertLessEqual({v[2] for v in landed.values()},
+                                 {row["card_id"] for row in page.json()["rows"]},
+                                 "the operator sees both reports as cards")
+            self.assertEqual(page.json()["backlog"], {
+                "waiting": 0, "waiting_tripwire": 0,
+                "oldest_enqueued_at": None, "waiting_deferred": 0})
+            r = post(after)
+            self.assertEqual((r.status_code, r.json().get("disposition")),
+                             (200, "admitted"), r.text)
+        self.assertEqual(self._one(
+            "SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
+            "AND content_text = %s", T, after)[0], 1)
+        self.assertEqual(self._one(
+            "SELECT count(*) FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s", T)[0], 0)
+        self.assertEqual(self.owner.execute(
+            "SELECT drained_at, payload FROM spine.intake_overflow "
+            "WHERE tenant_id = %s", (self.NEIGHBOUR,)).fetchall(),
+            [(None, theirs)], "the neighbour's report still waits, whole")
+
+
+class TheQueueAsTheAppRole(unittest.TestCase):
+    """W2 (a)–(e) and W-A1: one queue row at a time, as `spine_app`."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.owner.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        for t in ("intake_meta.content_keys", "spine.intake_overflow",
+                  "spine.staging_quarantine", "spine.event_staging",
+                  "spine.reports", "spine.dek_registry", "spine.cards"):
+            self.owner.execute(f"DELETE FROM {t}")
+        self.app = _app_conn(self)
+        self.addCleanup(self.app.close)
+
+    def _queue(self, payload):
+        return str(self.owner.execute(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+            "VALUES (%s, %s, 'normal') RETURNING overflow_id",
+            (T, json.dumps(payload))).fetchone()[0])
+
+    def _state(self, oid):
+        return self.owner.execute(
+            "SELECT drained_at IS NOT NULL, payload FROM spine.intake_overflow"
+            " WHERE tenant_id = %s AND overflow_id = %s", (T, oid)).fetchone()
+
+    def _finished(self, oid):
+        return self.owner.execute(
+            "SELECT drained_at IS NOT NULL, payload, report_id::text FROM "
+            "spine.intake_overflow WHERE tenant_id = %s AND overflow_id = %s",
+            (T, oid)).fetchone()
+
+    def _dead_letters(self, oid):
+        return self.owner.execute(
+            "SELECT staging_row, reason FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s AND staging_row->>'overflow_id' = %s",
+            (T, oid)).fetchall()
+
+    def _quarantined(self):
+        return self.owner.execute(
+            "SELECT count(*) FROM spine.staging_quarantine WHERE tenant_id = %s",
+            (T,)).fetchone()[0]
+
+    def test_a_POISON_row_is_dead_lettered_and_FINISHED(self):
+        poison = {"source_channel": "campus_email",
+                  "verification_tier": "unverified", "provenance": {},
+                  "content_text": "OV-1 fixture: a report whose provenance "
+                                  "names no source."}
+        oid = self._queue(poison)
+        self.assertEqual(damper.drain_overflow(
+            self.app, tenant_id=T, source_channel="campus_email", limit=5), [])
+        self.assertEqual(self._dead_letters(oid), [(
+            {"source": damper.INTAKE_SOURCE, "overflow_id": oid,
+             "payload": poison}, "undrainable intake_overflow row: ValueError")],
+            "the words move to the ONE dead letter, under its own law")
+        self.assertEqual(self._finished(oid), (True, {}, None))
+
+    def test_an_UNCHANNELED_row_is_dead_lettered_and_FINISHED(self):
+        words = {k: v for k, v in _words(
+            "member_web", "OV-1 fixture: a report that names no channel."
+        ).items() if k != "source_channel"}
+        oid = self._queue(words)
+        self.assertEqual(damper.sweep_unchanneled(self.app, tenant_id=T), 1)
+        self.assertEqual(
+            damper.sweep_unchanneled(self.app, tenant_id=T), 0,
+            "a FINISHED row's channel is NULL too: it must not be swept again")
+        self.assertEqual(self._dead_letters(oid), [(
+            {"source": damper.INTAKE_SOURCE, "overflow_id": oid,
+             "payload": words}, "queue row names no usable source_channel")])
+        self.assertEqual(self._finished(oid), (True, {}, None))
+
+    def test_a_MISSING_PERMISSION_is_LOUD_keeps_the_row_and_QUARANTINES_NOTHING(self):  # noqa: E501
+        words = _words("outage_page",
+                       "OV-1 fixture: the lift in Loop Hall stopped between "
+                       "floors.")
+        oid = self._queue(words)
+        # The only honest way to produce the fault (plan D7): take the
+        # permission away, on this class's own database, and give it back.
+        self.owner.execute("REVOKE INSERT ON spine.reports FROM spine_app")
+        try:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege) as e:
+                damper.drain_overflow(self.app, tenant_id=T,
+                                      source_channel="outage_page", limit=1)
+        finally:
+            self.owner.execute("GRANT INSERT ON spine.reports TO spine_app")
+        self.assertIn("permission denied for table reports", str(e.exception),
+                      "the fault is the one that happened, not a second one "
+                      "raised while filing it as poison")
+        self.assertNotIsInstance(e.exception, damper.WORLD)
+        self.assertEqual(self._state(oid), (False, words),
+                         "the row stays ACTIVE, with its words")
+        self.assertEqual(self._quarantined(), 0,
+                         "a configuration fault is never filed as poison")
+
+    def test_a_FINISHED_row_REFUSES_every_write(self):
+        oid = self._queue(_words("member_web",
+                                 "OV-1 fixture: the side gate latch is bent."))
+        [landed] = damper.drain_overflow(self.app, tenant_id=T,
+                                         source_channel="member_web", limit=1)
+        self.assertEqual(self._finished(oid), (True, {}, landed["report_id"]))
+        where = " WHERE tenant_id = %s AND overflow_id = %s"
+        for label, sql, params in (
+                ("un-mark", "SET drained_at = NULL", ()),
+                ("rewrite", "SET payload = %s", (json.dumps({"x": 1}),))):
+            with self.subTest(label):
+                with self.assertRaises(psycopg.errors.RaiseException) as e:
+                    self.app.execute("UPDATE spine.intake_overflow " + sql
+                                     + where, (*params, T, oid))
+                self.assertIn(FINAL, str(e.exception))
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            self.app.execute("DELETE FROM spine.intake_overflow" + where,
+                             (T, oid))
+        self.assertEqual(self._finished(oid), (True, {}, landed["report_id"]))
+        words = _words("member_web", "OV-1 fixture: the bike rack is loose.")
+        active = self._queue(words)
+        with self.assertRaises(psycopg.errors.CheckViolation) as kept:
+            self.app.execute("UPDATE spine.intake_overflow SET drained_at = "
+                             "now()" + where, (T, active))
+        self.assertEqual(kept.exception.diag.constraint_name,
+                         "intake_overflow_a_finished_row_holds_no_words")
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation) as nowhere:
+            self.app.execute(
+                "UPDATE spine.intake_overflow SET drained_at = now(), "
+                "payload = '{}', report_id = %s" + where,
+                (str(uuid.uuid4()), T, active))
+        self.assertEqual(nowhere.exception.diag.constraint_name,
+                         "intake_overflow_finished_names_its_report")
+        self.assertEqual(self._finished(active), (False, words, None))
+
+    def test_a_FINISHED_HISTORY_is_not_a_BACKLOG(self):
+        # A cap's worth of rows a past drain finished as dead letters: no
+        # words, each with the open dead letter it became (the hand's A1).
+        self.owner.execute(
+            "WITH f AS (INSERT INTO spine.intake_overflow (tenant_id, "
+            "payload, priority, drained_at) SELECT %s, '{}', 'normal', now() "
+            "FROM generate_series(1, %s) RETURNING tenant_id, overflow_id) "
+            "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, "
+            "reason) SELECT tenant_id, jsonb_build_object('source', %s::text, "
+            "'overflow_id', overflow_id::text, 'payload', '{}'::jsonb), "
+            "'OV-1 fixture: the dead letter this row became' FROM f",
+            (T, CAP, damper.INTAKE_SOURCE))
+        out = damper.submit_report(
+            self.app, tenant_id=T, source_channel="campus_email",
+            reporter_ref=REF, verification_tier="unverified",
+            content_text="OV-1 fixture: the library side door sticks.",
+            provenance={"source": "campus_email", "chain": "direct"})
+        self.assertEqual(out["disposition"], "admitted",
+                         "a finished history damped a live arrival")
+        tick = worker.drain_tick(self.app, tenant_id=T)
+        self.assertEqual(
+            (tick["drained"], tick["swept"], tick["age_seconds"]),
+            (0, 0, None), tick)
+        self.assertEqual(self._quarantined(), CAP,
+                         "a finished row is never dead-lettered twice")
+
+    def test_a_REPORTLESS_FINISH_with_no_DEAD_LETTER_is_REFUSED_at_COMMIT(self):  # noqa: E501
+        words = _words("member_web", "OV-1 fixture: the stair light flickers.")
+        oid = self._queue(words)
+        went_through = []
+        with self.assertRaises((psycopg.errors.RaiseException,
+                                psycopg.IntegrityError)):
+            with self.app.transaction():
+                went_through.append(self.app.execute(
+                    "UPDATE spine.intake_overflow SET drained_at = now(), "
+                    "payload = '{}' WHERE tenant_id = %s AND overflow_id = %s",
+                    (T, oid)).rowcount)
+        self.assertEqual(went_through, [1],
+                         "refused at COMMIT: the statement itself is lawful")
+        self.assertEqual(self._state(oid), (False, words),
+                         "the row stays ACTIVE, with its words")
 
 
 if __name__ == "__main__":

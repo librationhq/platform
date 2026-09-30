@@ -1213,6 +1213,53 @@ class DamperTest(unittest.TestCase):
             "leg 4's queue-age alarm scans the whole queue — an alarm "
             f"that degrades with its subject fails when needed:\n{plan}")
 
+    def test_every_QUEUE_READ_rides_the_ACTIVE_set_at_flood_scale(self):
+        # OV-1's W3 (ruling 160: a drained row is MARKED, never deleted).
+        # RED-FIRST. The failure: a read the arrival path or the beat runs
+        # counts, sweeps or scans the campus's whole FINISHED history. The
+        # history here is old, has no words, and each row carries the open
+        # dead letter it became (the hand's A1); two rows are active.
+        from packages.spine.intake import worker
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "WITH f AS (INSERT INTO spine.intake_overflow (tenant_id, "
+                "payload, priority, enqueued_at, drained_at) SELECT %s, '{}',"
+                " 'normal', now() - interval '3 hours', now() - interval "
+                "'3 hours' FROM generate_series(1, %s) RETURNING tenant_id, "
+                "overflow_id) INSERT INTO spine.staging_quarantine (tenant_id,"
+                " staging_row, reason) SELECT tenant_id, jsonb_build_object("
+                "'source', %s::text, 'overflow_id', overflow_id::text, "
+                "'payload', "
+                "'{}'::jsonb), 'OV-1 fixture: the dead letter it became' "
+                "FROM f", (T, self.FLOOD, damper.INTAKE_SOURCE))
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "VALUES (%s, '{}'), (%s, '{\"source_channel\": "
+                "\"member_web\"}')", (T, T))
+            cur.execute("ANALYZE spine.intake_overflow")
+            cur.execute("ANALYZE spine.staging_quarantine")
+        age = damper.overflow_age_seconds(self.conn, tenant_id=T)
+        self.assertLess(age, 60, "the queue's age is its FINISHED history's, "
+                                 "not the age of what still waits")
+        self.assertEqual(damper.sweep_unchanneled(self.conn, tenant_id=T), 1,
+                         "the sweep takes the one ACTIVE unchanneled row")
+        for sql, params, index in (
+                (damper._AGE_SQL, (T,), "intake_overflow_age"),
+                (damper._UNCHANNELED_CLAIM_SQL, (T,),
+                 "intake_overflow_unchanneled"),
+                (worker._QUEUED_CHANNELS_SQL, (T,),
+                 "intake_overflow_claim_by_channel"),
+                (worker._STILL_QUEUED_SQL, (T, "member_web"),
+                 "intake_overflow_claim_by_channel")):
+            with self.subTest(index=index, sql=sql):
+                with self.conn.cursor() as cur:
+                    cur.execute("EXPLAIN (ANALYZE) " + sql, params)
+                    plan = "\n".join(row[0] for row in cur.fetchall())
+                self.assertRegex(plan, rf"using {index}\b", plan)
+                self.assertNotIn("Seq Scan on intake_overflow", plan, plan)
+                self.assertNotIn("Rows Removed by Filter", plan,
+                                 f"the read walks finished rows:\n{plan}")
+
     #: a second campus sharing the table — fictional, like every other
     NEIGHBOUR = "00000000-0000-4000-8000-0000000000b2"
 
