@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 498 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -97,6 +97,7 @@ The operator console's OWN read edge.
 - `def console_card_ledger_as_recorded` — Sealed entries whose stored timestamp is at or before the cutoff.
 - `def console_card_notices` — One card's notices — §5.6's case-room read: each notice's triad
 - `def console_close_work_order` — **A NAMED HUMAN CLOSES A WORK ORDER IN OUR OWN STORE, WITH A TYPED
+- `def console_contact_attempted` — **A TEXTED EMERGENCY'S HUMAN ATTEMPT — the founder's ruling 126
 - `def console_discharge_audience` — **THE DISCHARGE LAW GETS ITS ONE ACT** — D-059's per-audience seal,
 - `def console_dispatch` — THE DISPATCHER LANE'S READ — the unanswered pages and the
 - `def console_dispose_not_campus` — **THE HONEST SECOND EXIT** — "this is not ours", said by a name,
@@ -797,6 +798,8 @@ A fixture-owned, independently durable fictional handoff receipt store.
 The overlay's HUMAN release — ruling ④'s second half (M5a, THE
 
 - `def confirm_handoff` — `overlay_handoff_confirmed` — the named human's acknowledgment
+- `def record_contact_attempt` — Ruling 126's act: a NAMED human records their own attempt to reach a
+- `def sms_only` — True iff the card holds at least one report and EVERY report on it
 
 ### `packages/spine/understand/__init__.py`
 
@@ -1338,7 +1341,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**63 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 44 · `api/session.py::router` 5
+**64 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 45 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1349,6 +1352,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/cards/{card_id}/attest-verification` | `api/console_api.py::router` | `console_attest_verification` |
 | POST | `/api/console/cards/{card_id}/audiences/{audience_idx}/discharge` | `api/console_api.py::router` | `console_discharge_audience` |
 | POST | `/api/console/cards/{card_id}/confessions` | `api/console_api.py::router` | `console_authorize_confession` |
+| POST | `/api/console/cards/{card_id}/contact-attempted` | `api/console_api.py::router` | `console_contact_attempted` |
 | POST | `/api/console/cards/{card_id}/corrections` | `api/console_api.py::router` | `console_issue_correction` |
 | GET | `/api/console/cards/{card_id}/emergency-handoff` | `api/console_api.py::router` | `console_card_handoff` |
 | GET | `/api/console/cards/{card_id}/evidence` | `api/app.py::app` | `console_card_evidence` |
