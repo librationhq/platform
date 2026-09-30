@@ -401,6 +401,13 @@ _TYPOGRAPHIC = str.maketrans({
 # script, under python3.12 and python3.14, then the two sets compared.
 # OPEN, not cured: the same interpreter-table fork `tripwire.py`'s notes
 # leave his.
+# **APPENDED 2026-10-01 (door 4784's A4):** not exhaustive, and the
+# direction splits. A third probe (each code point standing in for one
+# character of a reserved word) holds 27 code points on 16.0.0 only and
+# none on 15.0.0 only — the 11 OUTLINED LATIN CAPITALs the words spell
+# with and the digits 1 and 9 of the same 8 scripts, listed at the
+# matching note in `tripwire.py`. Beside the word CI's 3.12 holds more;
+# for these the shipping 3.14 does.
 def _script_evidence(text: str) -> bool:
     t = text.translate(_TYPOGRAPHIC)
     t = "".join(c for c in t
@@ -1017,7 +1024,10 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         # `intake_report` now FLOORS it upward against a
                         # fresh tripwire check — which is what actually
                         # protects a report the lexicon learned about
-                        # while it sat in the queue.
+                        # while it sat in the queue. (2026-10-01, door
+                        # 4784's A8: against a fresh check of the HOLD
+                        # since EM-2 — the tripwire, or on a text a
+                        # reserved word, ruling 127; W5 witnesses it.)
                         intake_priority=priority)
                     with conn.cursor() as cur:
                         cur.execute(  # census W1
@@ -1072,7 +1082,9 @@ def sweep_expired_keys(conn, *, tenant_id: str) -> int:
     short clock was "a REAL DELETION and not a column nobody enforces",
     and a door measured that claim false: the only DELETE lived inside
     `record_content_key`, which is called only for `unverified`
-    non-tripwire arrivals. So the sweep stopped for a tenant that went
+    ~~non-tripwire arrivals~~ arrivals that place no hold — neither the
+    tripwire nor, on a text, a reserved word (2026-10-01, door 4784's A8;
+    ruling 127). So the sweep stopped for a tenant that went
     quiet, a tenant whose traffic was verified-tier, and — worst — a
     tenant whose traffic was all emergency-worded, which is a campus IN
     AN EMERGENCY, when digests matter most. 300 expired digests of
@@ -1201,10 +1213,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         act has no parameter that could say otherwise.
       * **THE LEXICON DECIDES AGAIN.** `submit_report` recomputes the lane
         with `priority_of` and `intake_report` then FLOORS IT UPWARD against
-        a fresh tripwire check. A report the lexicon did not understand when
-        it was queued comes back in the emergency lane if it understands it
-        now — which is the direction that matters, since the lexicon only
-        grows.
+        a fresh ~~tripwire check~~ check of the hold — the tripwire, or on
+        a text a reserved word (2026-10-01, door 4784's A8; ruling 127).
+        A report the lexicon did not understand when it was queued comes
+        back in the emergency lane if it understands it now — which is the
+        direction that matters, since the lexicon only grows.
       * **AND THE VALIDATION DECIDES AGAIN**, which is why a payload that
         cannot land NEVER gets marked reconciled: `_validate` raises, the
         whole transaction rolls back, and the row stays open and visible.

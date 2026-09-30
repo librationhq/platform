@@ -200,6 +200,19 @@ _STEMS = [
 # zero: U+10D40, 116D0, 116DA, 11BF0, 16130, 16D70, 1CCF0, 1E5F1), which
 # CI's 3.12 cannot witness. The command is written out beside the same
 # note in `damper.py`. OPEN, not cured: the fork above stays his.
+#
+# **APPENDED 2026-10-01 (door 4784's A4): THAT NOTE IS EXACT FOR ITS TWO
+# PROBES, NOT EXHAUSTIVE, AND IT DID NOT SAY WHICH WAY EACH RUNS.** A third
+# probe — every code point c standing in for one character of each
+# reserved word, `reserved_word_hit(w[:i] + c + w[i+1:])` — holds 27 code
+# points on 16.0.0 only and none on 15.0.0 only (maker 4759, the built
+# function, python3.12 and python3.14): the 11 OUTLINED LATIN CAPITAL
+# letters the words spell with (U+1CCD8, 1CCDA, 1CCDC, 1CCE2, 1CCE3,
+# 1CCE4, 1CCE7, 1CCE8, 1CCE9, 1CCEA, 1CCEE) and the digits 1 and 9 of the 8
+# digit scripts named above. So the direction splits: beside the word
+# (`c + "SOS"`, `"SOS" + c`) CI's 3.12 holds MORE; for these stand-ins and
+# those scripts' "911" the interpreter that SHIPS (`Dockerfile`'s runtime,
+# 3.14) holds more. Still OPEN, still his.
 def _fold(text: str) -> str:
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     return "".join(c for c in norm if not unicodedata.combining(c))
@@ -325,7 +338,9 @@ def tripwire_hit(content_text: str) -> bool:
 # reserved word, or that contains 911 or SOS as its own word, is held and
 # paged. EMERGENCY and URGENT inside a longer text stay with the danger
 # tripwire, because they are ordinary words in facilities reports." The
-# reading built is the hand's, put to him in the digest: a word is a run
+# reading built is the hand's, ~~put to him in the digest~~ to be put to
+# him in the digest (door 4784's A6, 2026-10-01: no digest carries it
+# yet): a word is a run
 # of letters and digits ("a token bounded by non-letters and non-digits,
 # case-insensitive", the reading recorded with the ruling) taken after
 # THIS lexicon's own `_fold` — so a compatibility form, a combining mark
@@ -342,7 +357,10 @@ def tripwire_hit(content_text: str) -> bool:
 RESERVED_WORD_VERSION = "v1"
 _RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
 _ANYWHERE = frozenset({"911", "sos"})
-_TOKEN = re.compile(r"[^\W_]+")  # letters and digits; `_` is a boundary
+_TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
+# (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
+# digits, and No/Nl too, such as U+0BF0 — so "letters and digits" here and
+# in the reading above is the approximation, and this pattern the rule.)
 
 
 def reserved_word_hit(content_text: str) -> bool:
