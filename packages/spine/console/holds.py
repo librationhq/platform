@@ -98,6 +98,7 @@ from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.release import sms_only
 
 #: **DERIVED FROM THE STATESPEC, NEVER RESTATED.** `terminals_unblocked`
 #: reads `s.overlay not in OVERLAY_LIVE` and `n.state in NOTICE_IN_FLIGHT`;
@@ -238,6 +239,9 @@ class CardHolds(BaseModel):
     #: that block every terminal; only `contact_attempted` has a human act
     #: (§5.8's order: engaged → contact_attempted → handoff_confirmed), and
     #: the surface must say that rather than offer a refused button.
+    #: (2026-10-01, EM-1, the founder's ruling 126: for a TEXTED card —
+    #: `sms_only` below — `engaged` has a human act too, a named human's own
+    #: recorded attempt, which the surface offers in both live states.)
     overlay: str
     #: **THE ONE CLAUSE THAT ARRIVES UNFILTERED, so its set travels with
     #: it.** The three lists below are already narrowed to the rows that
@@ -257,6 +261,12 @@ class CardHolds(BaseModel):
     rest_holds: list[RestHold] = []
     #: The ride-back ask (rulings 134–137): the newest one, raw.
     ride_back: list[RideBackHold] = []
+    #: EM-1 (ruling 126): the card holds a report and every report on it
+    #: arrived by text, so no surface can render it a deflection and its
+    #: overlay moves by a named human's recorded attempt instead. The same
+    #: read the act refuses on (`triage/release.py::sms_only`); a boolean,
+    #: never the number.
+    sms_only: bool = False
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -307,6 +317,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             cur, tenant_id=tenant_id, card_id=wanted)]
         asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
                                                       wanted)]
+        texted = sms_only(cur, tenant_id, wanted)
     corrections = ([CorrectionHold(**h) for h in correction_holds(
         conn, tenant_id=tenant_id, card_id=wanted)[1]]
         if card[1] == "reopened_for_correction" else [])
@@ -315,4 +326,4 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
                      in_flight=in_flight, open_tasks=open_tasks,
                      correction_holds=corrections, rest_holds=waits,
-                     ride_back=asks)
+                     ride_back=asks, sms_only=texted)

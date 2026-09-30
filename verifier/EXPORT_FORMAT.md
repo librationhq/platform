@@ -584,3 +584,10 @@ The generic verifier checks its existing integrity contract. It does not certify
 operator authority, v1 semantic correctness, fake receipt authenticity, human
 acknowledgment or physical delivery. Those require the separately enumerated
 semantic and process witnesses. No new real-provider or institutional promise.
+
+## Added 2026-10-01 — A texted report's contact attempt, recorded by a named human
+
+A human-recorded contact (`variant: human_recorded`, the founder's ruling 126)
+carries a card, a human actor, `by` and `reason`, no schema and no artifact
+reference; it records a named human's statement of their own attempt, never a
+delivery.

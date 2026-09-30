@@ -838,6 +838,11 @@ _EARLIER = "(spine.eh_predecessor(h.tenant_id,h.card_id)->>'origin_at')::timesta
 #: does, it would be absorbed as `no_compatible_predecessor` for good. Pass 1b
 #: takes the SMS-only `engaged` ones as manual obligations (Contract §3:
 #: "a manual discovery record with nullable predecessor", never a send identity).
+#: (2026-10-01, EM-1, ruling 126: a texted card a named human has already
+#: recorded an attempt on is `contact_attempted` too, so if no beat found it
+#: at `engaged` this pass takes it; the guard derives no web predecessor for
+#: it and records it manual / `no_compatible_predecessor` / `discovery_only`,
+#: as pass 1b would — measured once by EM-1's builder, held by no witness.)
 _UNDISCOVERED = (
     "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='contact_attempted'"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
@@ -848,11 +853,20 @@ _UNDISCOVERED = (
 #: non-web report, so such a card can never gain a compatible predecessor:
 #: the guard records it manual_required / no_compatible_predecessor /
 #: discovery_only, and pass 5 pages the on-call human. Nothing is sent.
+#: (2026-10-01, EM-1, ruling 126: "can never gain a compatible predecessor"
+#: stands, and the card is no longer unclosable — a named human's recorded
+#: attempt, `triage/release.py::record_contact_attempt`, moves it to
+#: `contact_attempted`, and the incumbent confirmation then releases it.)
 # ponytail: `_discover` does not re-read this predicate under the card lock.
 # Safe because no product path changes a card's reports or moves an SMS-only
 # card's overlay, and the guard derives every recorded value under the card
 # lock, so even a mis-nomination is recorded truthfully. Revisit when a merge
 # performer lands (ledger row G-A15-a): it could join a web report to the card.
+# (2026-10-01, EM-1: ~~"no product path … moves an SMS-only card's
+# overlay"~~ — one does now, a named human's recorded attempt, which moves
+# it to `contact_attempted` under the card lock. The ceiling still holds: a
+# card nominated here and attempted before `_discover` runs is recorded from
+# what the guard reads under that lock, so truthfully.)
 # ponytail: a tenant scan by overlay, as pass 1; an index on (tenant_id,
 # overlay) if a campus ever carries many.
 _SMS_ONLY_ENGAGED = (
