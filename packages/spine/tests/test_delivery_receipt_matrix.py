@@ -10,18 +10,21 @@ That original remains on its preserved branch and in raw history. This unit
 claims recovery only upon an explicit delivered-receipt retry, not whole-call
 atomicity, automatic recovery, or the full crash matrix.
 
-DL-1 (2026-09-30; ruling 149; ledger row G-A3) adds, in this one class, the
-ordered state pairs per channel at the store and 1,000 seeded sequences per
-channel through the send path and `record_dlr`, both against the plain model.
-The failures they witness, written before them: an unlawful pair admitted or a
-lawful one refused; a refusal not in the store's own name; an upward coercion
-(read on sms/email above all); a move without its one staged event, or a
-refusal or replay with one; the accept anchor moved; a guard in 0089's text
-that never refuses; a state the store names that the matrix skips; a receipt
-answered with a state the model does not give; a bounce that does not demote;
-a generator that stops short of the model's reachable cells. "Staged" means
-an `event_staging` row, not an anchored proof. The twelve named conditions
-stay absent: NAMED_CONDITIONS is empty until the founder publishes them.
+G-A3 (ruling 149 of 2026-09-30) adds, in this one class, the ordered state
+pairs per channel at the store and 1,000 seeded sequences per channel through
+the send path and `record_dlr`, both against the plain model. The failures
+they witness, written before them: an unlawful pair admitted or a lawful one
+refused; a refusal not in the store's own name; an upward coercion (read on
+sms or email above all); a move without its one staged event, or a refusal or
+replay with one; the accept anchor moved; a guard in 0089's text that lets any
+write its predicate refuses through; a state the store names that the matrix
+skips; a receipt answered with a state the model does not give; a bounce that
+does not demote; a generator that stops short of the model's reachable cells.
+"Upward" and "coercion" are the store's own ladder and edge list, not canon's
+evidence table: the SMS accept rung is the founder's open question, and these
+witnesses cannot see it. "Staged" means an `event_staging` row, not an
+anchored proof. The twelve named conditions stay absent: NAMED_CONDITIONS is
+empty until the founder publishes them.
 """
 import itertools
 import json
@@ -45,15 +48,15 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous, SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.delivery_receipt_model import (  # noqa: E402
-    ACCEPT, CHANNELS, EVENTS, NAMED_CONDITIONS, READ, STATES, expected,
-    store_move, upward)
+    ACCEPT, CHANNELS, EVENTS, HISTORY, NAMED_CONDITIONS, READ, STATES,
+    expected, store_move, upward)
 
 T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000000002"
 NOW = datetime(2026, 8, 6, 14, tzinfo=timezone.utc)
 RELEASE = "receipt-matrix/v1"
 
-#: DL-1's generator: fixed, finite, and printed in every failure it raises.
+#: G-A3's generator: fixed, finite, and printed in every failure it raises.
 #: ponytail: the pairs and sequences walk CHANNELS (ruling 71's sms and email)
 #: only; the store admits in_app, push and voice too, where read is lawful.
 #: Add them to the pair matrix when one of them gets a wire.
@@ -72,16 +75,24 @@ MAX_WORDS = 6
 WORDS = ("delivered", "failed", "complaint")
 OUTCOMES = ("accept", "refused", "ambiguous")
 LAW = db_util.REPO / "db" / "migrations" / "0089_the_accept_moment_stops_moving.sql"
-#: One write per 0089 guard that must trip that guard, keyed by a phrase of
-#: the guard's own sentence. The edge guard is the ordered pairs' own.
-GUARD_PROBES = {
-    "who was messaged": "recipient_ref = recipient_ref || 'x'",
-    "the provider receipt": "receipt_ref = receipt_ref || '-forged'",
-    "the accept moment": "accepted_at = accepted_at + interval '1 second'",
-    "the first fetch": "first_fetched_at = first_fetched_at + interval '1 second'",
-    "counted forward only": "fetch_count = fetch_count - 1",
-    "never pushed back": "deferred_until = deferred_until + interval '1 hour'",
-}
+#: Writes each 0089 guard must refuse, keyed by a phrase of the guard's own
+#: sentence: every direction its predicate forbids, not one. The first guard's
+#: writes are one per HISTORY column (below); the edge guard is the pairs' own.
+GUARD_PROBES = (
+    ("the provider receipt", "receipt_ref = receipt_ref || '-forged'"),
+    ("the provider receipt", "receipt_ref = NULL"),
+    ("the accept moment", "accepted_at = accepted_at + interval '1 second'"),
+    ("the accept moment", "accepted_at = accepted_at - interval '1 second'"),
+    ("the accept moment", "accepted_at = NULL"),
+    ("the first fetch", "first_fetched_at = first_fetched_at + interval '1 second'"),
+    ("the first fetch", "first_fetched_at = first_fetched_at - interval '1 second'"),
+    ("the first fetch", "first_fetched_at = NULL"),
+    ("counted forward only", "fetch_count = fetch_count - 1"),
+    ("never pushed back", "deferred_until = deferred_until + interval '1 hour'"),
+)
+#: A write that changes a HISTORY column, by the column's type.
+REWRITE = {"text": "COALESCE({0}, '') || '-x'", "uuid": "gen_random_uuid()",
+           "timestamp with time zone": "{0} + interval '1 second'"}
 
 
 class FakeWire:
@@ -172,7 +183,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         '{"source":"synthetic fixture","ingestion_run":"receipt"}'))
 
     def _notice(self, organic=False, members=None):
-        """`members`: (ref, sms, email) triples of one space (DL-1's crowd);
+        """`members`: (ref, sms, email) triples of one space (G-A3's crowd);
         None is the single member this fixture always had."""
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = f"receipt-{key}"
@@ -597,7 +608,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         self.assertEqual(self._row(sibling)["state"], "endpoint_suppressed")
         self._assert_only_one_cancellation(card, committed, delivery, primary)
 
-    # ── DL-1: G-A3's ordered pairs and seeded sequences (ruling 149) ──
+    # ── G-A3 (ruling 149): the ordered pairs and the seeded sequences ──
 
     def _one(self, guards, phrase):
         hits = [g for g in guards if phrase in g]
@@ -629,15 +640,19 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         return row, Counter(map(tuple, moves or []))
 
     def test_every_ordered_state_pair_per_channel_at_the_store(self):
-        """Every (from, to) over the store's states, per Phase 1 channel. A
-        row is placed at `from` by INSERT (creation is the store's free grain,
-        0070) and moved by the product's one mover, `send._move`: an UPDATE
-        keyed on tenant, delivery and `state = from`, its staged event in the
-        same transaction. A same-state write is a bare `SET state`, because no
-        product path asks `_move` for one. The role is the fixture's owner:
-        0089's trigger is ENABLE ALWAYS and fires for it. Expectations come
-        from the model's `store_move`, never from `_DLR_MOVE`."""
+        """8 origins × 9 destinations per Phase 1 channel: the eight states an
+        sms or email row can hold, into the nine the store's CHECK names; the
+        ninth origin, read, is asserted unplaceable. A row is placed at `from`
+        by INSERT (creation is the store's free grain, 0070) and moved by the
+        product's one mover, `send._move`: an UPDATE keyed on tenant, delivery
+        and `state = from`, its staged event in the same transaction. A
+        same-state write is a bare `SET state`, because no product path asks
+        `_move` for one. The role is the fixture's owner: 0089's trigger is
+        ENABLE ALWAYS and fires for it. Expectations come from the model's
+        `store_move`, never from `_DLR_MOVE`."""
         body, guards = _law()
+        mutable = set(re.findall(r"'(\w+)'", re.search(
+            r"mutable text\[\] := ARRAY\[(.*?)\]", body, re.S).group(1)))
         with self.conn.cursor() as cur:
             cur.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE "
                         "conrelid = 'spine.delivery_projections'::regclass "
@@ -646,14 +661,19 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             cur.execute("SELECT prosrc FROM pg_proc WHERE "
                         "oid = 'spine.delivery_moves_are_lawful()'::regprocedure")
             live = cur.fetchone()[0]
+            cur.execute("SELECT column_name, data_type FROM information_schema.columns "
+                        "WHERE table_schema = 'spine' AND table_name = 'delivery_projections'")
+            types = dict(cur.fetchall())
         self.assertEqual(store_states, set(STATES) | {READ},
                          "the store names states this matrix does not walk")
         self.assertEqual(live.strip(), body.strip(),
                          "the store runs a move law that is not 0089's text")
         name = {"edge": self._one(guards, "no such edge"),
                 "ceiling": "delivery_honesty_ceiling"}
-        probes = {self._one(guards, phrase): write for phrase, write in GUARD_PROBES.items()}
-        self.assertEqual(set(probes) | {name["edge"]}, set(guards),
+        history = self._one(guards, "who was messaged")
+        probes = [(history, f"{c} = " + REWRITE[types[c]].format(c)) for c in sorted(HISTORY)]
+        probes += [(self._one(guards, phrase), write) for phrase, write in GUARD_PROBES]
+        self.assertEqual({guard for guard, _ in probes} | {name["edge"]}, set(guards),
                          "a guard in 0089's text has no probe here")
         card, notice, _, _ = self._notice()
         seen = {channel: set() for channel in CHANNELS}
@@ -693,13 +713,21 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         self.assertEqual(after["accepted_at"], before["accepted_at"])
                     self.assertEqual(moves, Counter({(frm, to): 1}))
         for channel in CHANNELS:
+            with self.subTest(channel=channel, origin=READ):
+                error = None
+                try:
+                    with self.conn.transaction():
+                        self._insert(notice, channel, READ)
+                except psycopg.Error as exc:
+                    error = self._refusal(exc, guards)
+                self.assertEqual(error, name["ceiling"], "a read row was placed")
             delivery, _, _ = self._insert(notice, channel, "gateway_accepted")
             self.conn.execute("UPDATE spine.delivery_projections SET first_fetched_at = now(), "
                               "fetch_count = 2, deferred_until = now() + interval '1 day' "
                               "WHERE tenant_id = %s AND delivery_id = %s", (T1, delivery))
-            for guard, write in probes.items():
-                with self.subTest(channel=channel, guard=guard):
-                    before = self._row(delivery)
+            for guard, write in probes:
+                with self.subTest(channel=channel, write=write):
+                    before, _ = self._state(card, delivery)
                     error = None
                     try:
                         with self.conn.transaction():
@@ -710,23 +738,26 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         error = self._refusal(exc, guards)
                         seen[channel].add(error)
                     self.assertEqual(error, guard)
-                    self.assertEqual(self._row(delivery), before)
+                    self.assertEqual(self._state(card, delivery)[0], before)
             self._observe("pair-matrix", channel=channel,
                           pairs=sum(1 for v in visited if v[0] == channel),
                           admitted=answers[channel, "admitted"],
-                          refused=answers[channel, "refused"],
+                          refused=answers[channel, "refused"], probes=len(probes),
                           refusal_names_seen=len(seen[channel]), guards_in_0089=len(guards))
         self.assertEqual(visited, set(itertools.product(CHANNELS, STATES, STATES + (READ,))))
         self.assertEqual(len(visited), 144)
-        self.assertEqual(coerced, [], "a pair coerced a row upward")
+        self.assertEqual(coerced, [], "a pair coerced a row up the store's own ladder")
         for channel in CHANNELS:
             self.assertEqual(seen[channel], set(guards) | {name["ceiling"]},
                              f"{channel}: a store refusal was never seen, or seen unnamed")
+        self.assertEqual(set(types) - mutable, HISTORY,
+                         "0089's first guard keeps other columns than the model's HISTORY")
 
     def _walk(self, card, delivery, channel, index, plan, cells, tally):
         """One seeded sequence: the send's outcome, then each receipt word
         through `record_dlr`. After every step the row and its staged moves
-        are held to the model, so a failure names the minimal prefix."""
+        are held to the model, so a failure names the first failing
+        sequence's shortest failing prefix (not a shrunk counterexample)."""
         outcome, words = plan
         cells.add(("sending", outcome))
         tally[channel, "send:" + outcome] += 1
@@ -736,13 +767,13 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         moves = [("queued", "sending"), ("sending", landed)]
 
         def where():
-            return (f"seed {SEED}, {channel} sequence {index}, "
-                    f"minimal failing prefix {prefix}")
+            return (f"seed {SEED}, block {index - index % CROWD}, {channel} sequence "
+                    f"{index}, the first failing sequence's shortest failing prefix {prefix}")
 
         def held(staged):
             extra = staged - Counter(moves)
-            self.assertFalse([m for m in extra if upward(*m)],
-                             "an upward coercion (a read claim is one): " + where())
+            self.assertFalse([m for m in extra if upward(*m)], "an upward coercion on the "
+                             "store's own ladder (a read claim is one): " + where())
             self.assertEqual(staged, Counter(moves), "one staged event per state "
                              "change, none on a refusal or replay: " + where())
 
@@ -784,10 +815,11 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         """SEQUENCES seeded sequences per Phase 1 channel, CROWD people to a
         notice: the real send path over a seeded fake wire decides each
         row's outcome, then `record_dlr` takes each receipt word. After every
-        step: the row the model gives, zero upward coercions (no read
-        claimed), one staged event per state change and none on a refusal
-        or replay, the accept anchor unmoved. At the end: every model cell
-        reachable from the accept was visited within the bound."""
+        step: the row the model gives, zero upward coercions on the store's
+        own ladder (no read claimed), one staged event per state change and
+        none on a refusal or replay, the accept anchor unmoved. At the end:
+        every model cell reachable from the accept was visited within the
+        bound. The SMS accept rung is the model's ACCEPT, as built."""
         # ponytail: receipt words enter `record_dlr` as a library call, not
         # through POST /webhooks/email/events, so the route's translation of
         # ESP event names is not walked here; drive the email leg through the
@@ -802,9 +834,13 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             sms, email = (SeededWire({m[k]: plans[channel][start + j][0]
                                       for j, m in enumerate(members)})
                           for k, channel in ((1, "sms"), (2, "email")))
-            send.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                          claimant="dl1-sequences", adapter=sms, email_adapter=email)
-            self.assertEqual((len(sms.calls), len(email.calls)), (CROWD, CROWD))
+            block = f"seed {SEED}, block {start}"
+            try:
+                send.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                              claimant="g-a3-sequences", adapter=sms, email_adapter=email)
+            except Exception as exc:  # a send-path failure names its block too
+                self.fail(f"{block}: run_send raised {type(exc).__name__}: {exc}")
+            self.assertEqual((len(sms.calls), len(email.calls)), (CROWD, CROWD), block)
             with self.conn.cursor() as cur:
                 cur.execute("SELECT recipient_ref, channel, delivery_id::text "
                             "FROM spine.delivery_projections "
