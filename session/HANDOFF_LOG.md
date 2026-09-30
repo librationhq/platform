@@ -1522,3 +1522,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-30 06:36 IST — records part 14 of 2026-09-30: the founder's rulings 122–149 (exchange/RULINGS_2026-09-30.md), the presumed rulings PR-20 to PR-154, the docket to the records commit 5ef85272, his continuation prompt, the three handoff notes of 2026-09-29, the activation sheet, the two procurement scopes, and the pin of the records they cite (exchange/RETRIEVABLE-2026-09-30.md); two docket tokens redacted and disclosed; records door 4710; no ledger row moves; ruling 89's one line — cut from main ac26388c
 
 ## 2026-09-30 08:42 IST — landing: r16 units 1–20 (#1–#51, #53 of codex/governed-handoff-root-r3); twenty unit doors and the R7 composition door under evidence/; register entries 9–13; no ledger row moves — cut from main 6192c2f3
+
+## 2026-09-30 09:28 IST — landing: r16 units 21–22 (#54–#55 of codex/governed-handoff-root-r3); two unit doors, two bypasses and the R9 composition and runtime-evidence doors under evidence/; register entry 14; no ledger row moves — cut from main afa45e80d2417333176538d06afd7c9348f62e93
