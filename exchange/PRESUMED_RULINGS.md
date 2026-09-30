@@ -1723,3 +1723,11 @@ Automatic approval review rejected the delegated new witness creation under its 
 - **Reasoning and evidence:** `…/doors/governed-E27-cure-DOOR-4719/REPORT.md` and its scripts and logs under `scratch-4719/`.
 - **Reversal cost:** a revert of three commits on the candidate before L8 is cut.
 - **Undo path:** the maker's revert lines.
+
+## PR-165 — 2026-09-30T03:19:33.062509+00:00 — the E-27 cure is integrated into the candidate (`e07a3e9b`); residual E-27 is CLOSED on the record; what stays open is named
+
+- **Question:** Maker 4717's words-only commit (`e07a3e9b`; `11 3` on the races module; the syntax trees equal with docstrings and the one assertion-message string neutralized; the seven witnesses green) carries door 4719's A1 and A4. May the unit integrate, and what is E-27's state?
+- **Assumed decision:** **Integrated by fast-forward:** `codex/governed-handoff-root-r3` moved `ca85a7df → e07a3e9b` (tree `4d60104b`; 157 commits over `main`); `archmap --check` byte-equal; the backup pushed (ruling 122). No full oracle at this tip (as PR-158: the doors ran the whole modules the unit touches; L8's cut gets its own full oracle and web run). **Residual E-27 is closed**: the false absorbing `clock_uncertain` and the false refusal `eh_clock_uncertain` are no longer written; every wait that remains after a re-read is fixture-only and gives a stale stamp (or, for (a)'s UPDATE-branch outbox wait, a stale stamp or a false refusal) — by door 4719's reading of the bytes. **Open and named:** (i) the budget's cap-edge false refusal is closed by reading and has NO witness (about 70 s of real wait would be needed) — a disclosed unwitnessed claim; (ii) E-32 (the human claim's after-trigger stamp) stays a residual of its own; (iii) E-30, E-31, E-28, E-29 unchanged. The corrected landing paragraph (the maker's, per door 4719's finding 9) is the text L8's landing body uses for this unit.
+- **Reasoning and evidence:** `…/makers/governed-E27-cure-MAKER-4717/REPORT-r2-words.md`; the root's own `merge --ff-only`, `archmap --check` and push at 08:49 IST.
+- **Reversal cost:** a revert of three commits on the candidate before L8 is cut.
+- **Undo path:** `git revert e07a3e9b d1af7320 2f44eb37` restores `ca85a7df`'s bytes (the maker's revert lines, extended by one).
