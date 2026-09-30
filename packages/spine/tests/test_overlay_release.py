@@ -235,8 +235,13 @@ class OverlayRelease(unittest.TestCase):
 # card never renders one: no episode, no page, no human on call told. Pass 1b
 # (`triage/handoff.py`, `_SMS_ONLY_ENGAGED`) discovers an `engaged` card whose
 # EVERY report is `member_sms` as a MANUAL obligation, and pass 5 pages the
-# on-call human. Nothing is sent to the person, nothing is sealed, and the
-# card stays unclosable until the founder rules (FF-8).
+# on-call human where a contact is configured (otherwise the episode reads
+# `unconfigured_contact` and no page is fabricated: door 4695's A2, added
+# 2026-09-30). Nothing is sent to the person, nothing is sealed, and the
+# card stays unclosable ~~until the founder rules (FF-8)~~ until a named
+# human records an attempt and a named human confirms — the founder's
+# ruling 126 of 2026-09-30, which answered FF-8; corrected that day by EM-1's
+# witness maker (4765), whose class at this file's foot witnesses that end.
 #
 # The imports sit beside the section they serve, which was appended whole
 # after the incumbent class.
@@ -266,6 +271,8 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
     the living loop's stranger exports); W2 and W3 each run on a fresh
     isolated campus (`gh.handoff_isolated_store_fixture`). No sleep, no
     clock override, no trigger disablement, no skip.
+    (2026-09-30, EM-1 plan v2 §5.3-§5.4: W-E28 runs on a fresh isolated
+    campus too, and W1's leg 12 carries a positive control.)
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -414,7 +421,9 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         self.assertEqual(claim.status_code, 200, claim.text)
         self.assertEqual((claim.json()["owner_handle"], claim.json()["owner_status"]),
                          ("dean-rivera", "active"))
-        # 9. the human tries to close it: REFUSED until the founder rules (FF-8)
+        # 9. the human tries to close it: REFUSED ~~until the founder rules
+        # (FF-8)~~ until a named human records an attempt (ruling 126, which
+        # answered FF-8; corrected 2026-09-30 — no attempt is recorded here)
         confirm = self.client.post(f"/api/console/cards/{sms}/handoff-confirmed",
                                    json=gh.CUTC_CONFIRM)
         self.assertEqual(confirm.status_code, 409, confirm.text)
@@ -443,10 +452,15 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
                 f"SELECT count(*) FROM spine.{table} WHERE tenant_id = %s",
                 (seed,)).fetchone()[0], 0, table)
         # 12. a second campus: authority ratified, the fake in the seam — no send
+        # (2026-09-30, door 4695's A4, EM-1 plan v2 §5.4: a rendered web card
+        # beside the text is the POSITIVE CONTROL — the same beat and the same
+        # fake send it, so the text's no-send is not a campus where nothing
+        # sends; its one accepted call and one receipt are the web card's.)
         other = self._second_tenant()
         with gh.cutc_on(self, other):
             gh.cutc_ratify(self)
             path, fake = gh.cutc_fake(self)
+            _, web_there = gh.cutc_card(self)
             _, other_sms = self._text("+15550148",
                                       "There is smoke in the fictional annex " + _label())
             gh.cutc_beat(self, fake, "fictional-sms-w1")
@@ -456,7 +470,14 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
                  there.get("owner_operator_id")),
                 ("manual_required", "no_compatible_predecessor", None, None))
             self.assertEqual(gh.cutc_attempts(self, other_sms), [])
-            self.assertEqual(gh.cutc_store(path, other), ([], {}))
+            control = gh.cutc_attempts(self, web_there)
+            self.assertEqual([(a["status"], a["outcome"]) for a in control],
+                             [("observed", "accepted")], "the positive control did not send")
+            # ~~self.assertEqual(gh.cutc_store(path, other), ([], {}))~~ (A4)
+            receipts, calls = gh.cutc_store(path, other)
+            self.assertEqual([r["request"]["attempt_id"] for r in receipts],
+                             [a["attempt_id"] for a in control])
+            self.assertEqual(calls, {"accepted": 1})
         # 13. BEAT 2: nothing discovered or paged twice
         second = gh.cutc_beat(self, None, "fictional-sms-w1", sign=self.sign)
         self.assertEqual(second["errors"], {}, second["errors"])
@@ -483,10 +504,12 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
     def test_ONLY_an_engaged_card_whose_EVERY_report_is_SMS_is_TAKEN(self):
         """W2 — the arm's predicate, four cards (Amendment 1 §1).
 
-        Failure mode: the arm takes a card it must not — a web card that may
-        still render, a mixed card, a report-less card, or an ordinary text
-        that named no danger — and makes of it a permanent emergency
-        obligation with an immediate, window-blind page.
+        Failure mode: the arm takes a card it must not — ~~a web card that
+        may still render,~~ a mixed card, a report-less card, or an ordinary
+        text that named no danger — and makes of it a permanent emergency
+        obligation with an immediate, window-blind page. (Struck 2026-09-30,
+        door 4695's A3: W2 builds no pure web card; W1's step-3 web control,
+        read at leg 5, and C-W3(d) witness that one.)
 
         Construction: one fresh isolated campus. (a) a danger text through
         the real webhook, `engaged`; (b) a mixed card, one `member_sms` and
@@ -554,6 +577,352 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         self.assertEqual(self._taken(), set(cards))
         self.assertEqual([gh.cutc_operations(self, c).count("discovered") for c in cards],
                          [1] * 21)
+
+    def test_W_E28_the_OLDEST_texters_are_TAKEN_FIRST_when_more_than_a_batch_wait(self):
+        """W-E28 — the arm's oldest-first order (PR-140 (2); door 4695's A1;
+        EM-1 plan v2 §5.3). Added 2026-09-30 by witness maker 4765, green at
+        birth: it witnesses incumbent bytes nothing else held.
+
+        Failure mode: in a backlog larger than the batch (a deploy, a worker
+        that was down), the arm takes the NEWEST texters first, and the
+        person who texted earliest waits longest to be paged.
+
+        Construction: one fresh isolated campus; twenty-one `engaged` cards,
+        each with one `member_sms` report, by direct fixture; their
+        `created_at` read back and asserted strictly increasing (FIXTURE);
+        one beat, no seam.
+
+        Surface read: the campus's taken set.
+
+        σ d4 (one hunk of the arm): `_SMS_ONLY_ENGAGED`'s `ORDER BY
+        c.created_at` made `DESC` — the newest twenty are taken, the oldest
+        card is left, and the taken set is not the oldest twenty.
+        """
+        from packages.spine.triage.handoff import SETTINGS
+        self.assertEqual(SETTINGS["batch_limit"], 20, "FIXTURE: the batch moved")
+        gh.handoff_isolated_store_fixture(self)
+        cards = [self._engaged_card("member_sms") for _ in range(21)]
+        made = [self.conn.execute(
+            "SELECT created_at FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (db_util.TENANT, card)).fetchone()[0] for card in cards]
+        self.assertTrue(all(a < b for a, b in zip(made, made[1:])),
+                        "FIXTURE: the cards were not made in a strict order")
+        gh.cutc_beat(self, None, "fictional-sms-e28")
+        self.assertEqual(self._taken(), set(cards[:20]),
+                         "the arm did not take the oldest twenty texters first")
+
+
+# ═════════════════════════════════════════════════════════════════════════
+# A TEXTED EMERGENCY'S LAWFUL END — the founder's ruling 126 of 2026-09-30
+# (`exchange/RULINGS_2026-09-30.md`), as offered and selected: "A named human
+# records their own contact attempt (a call-back, say), which moves the hold
+# from engaged to contact-attempted by a human act; your existing
+# confirmation then applies unchanged."
+#
+# EM-1 plan v2 §5.1-§5.2 (investigator 4728) with its Errata 1, which governs
+# where they differ; signed by plan door 4741. Written by EM-1's witness
+# maker (4765) on 2026-09-30, RED at r17 `d3c31be4` before the act exists:
+# no route `POST /api/console/cards/{card_id}/contact-attempted`, no
+# `sms_only` in the holds read. The builder changes no line of this class.
+#
+# Fictional campuses, handles and 555-01xx numbers only. The two real-shaped
+# probes are assembled at run time (the `_asm` precedent,
+# `test_console_instruction.py`), and no assertion message carries one.
+# ═════════════════════════════════════════════════════════════════════════
+#: A human's own words for what was tried; no digit in either.
+_R1 = "Fictional: rang back from the campus desk; no answer."
+_R2 = "Fictional: second call-back from the desk; voicemail left."
+#: The texted card's whole verified chain once it has ended lawfully.
+_TEXTED_END = ["report.received", "redirect.handoff_progress", "page.sent",
+               "redirect.contact_attempted", "redirect.contact_attempted",
+               "redirect.handoff_confirmed", "redirect.handoff_progress"]
+
+
+class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
+    """Ruling 126: a texted emergency ends by a NAMED human's own recorded
+    contact attempt, then the incumbent confirmation — and by nothing else.
+
+    The class builds its own database. W-E1 runs on the seed campus (the
+    one the living loop's stranger exports) beside a second campus; W-I1 on
+    a fresh isolated campus beside a second one. No sleep, no clock
+    override, no trigger disablement, no skip.
+    """
+    _sign_in = living.LivingLoop._sign_in
+    _authority = living.LivingLoop._authority
+    _skeptic = living.LivingLoop._skeptic
+    _second_tenant = gh.GovernedHandoffCutBRemaining._second_tenant
+    _text = SmsDistressCardIsSeenByTheHumanOnCall._text
+    _engaged_card = SmsDistressCardIsSeenByTheHumanOnCall._engaged_card
+    _overlay_of = SmsDistressCardIsSeenByTheHumanOnCall._overlay_of
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def _attempt(self, card, reason=_R1):
+        """The act, through its route, as the signed-in human."""
+        return self.client.post(f"/api/console/cards/{card}/contact-attempted",
+                                json={"reason": reason})
+
+    def _attempts_staged(self, card):
+        """Staged `redirect.contact_attempted` rows naming `card` in ANY
+        campus: the owner DSN reads past RLS, which is the point."""
+        return self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE card_id = %s "
+            "AND literal = 'redirect.contact_attempted'", (card,)).fetchone()[0]
+
+    def test_a_TEXTED_EMERGENCY_reaches_its_LAWFUL_END_by_a_HUMANS_OWN_ATTEMPT_then_the_CONFIRMATION_and_a_STRANGER_VERIFIES_IT(self):
+        """W-E1 — end to end (plan v2 §5.1).
+
+        Failure mode: a person who texted a danger word holds a card that
+        can never end lawfully; or it ends by a record that claims more than
+        happened — a machine attempt, a send, a deflection, a reach; or a
+        stranger holding the export cannot see who did what.
+
+        Construction: campus O (`_second_tenant`, inside `gh.cutc_on`) with
+        a ratified `fake_auto` artifact, the concrete fake in the seam, a
+        rendered web card as the control and a texted card `osms`; then the
+        seed campus (`gh.handoff_fixture`) with the local test TSA, one
+        on-call row and a texted card `sms`. Every human act is a console
+        route as `dean-rivera`; every machine act is the worker's own beat.
+
+        Legs: O1 campus O's beat sends the web control and nothing for the
+        text; L1 the seed beat discovers `sms` as a manual obligation; L2
+        the confirmation is refused at `engaged`; L3 a named human records
+        an attempt; L4 the holds read shows `contact_attempted` and
+        `sms_only`; L5 on campus O the same act moves `osms` and still
+        nothing sends; L6 the seed beat widens nothing; L7 a second attempt
+        is sealed; L8 the incumbent confirmation applies; L9 the episode
+        ends `human_confirmed`; L10 the stranger verifies the route's export
+        GREEN, and the chain carries both attempts under the human's name
+        and no deflection.
+
+        σ (the builder's, once green): σ1 delete the act's overlay swap →
+        L4; σ2 drop the payload's `_actor` → the seated fold quarantines both
+        attempts → L10.
+
+        First assertion expected to fail before the build: L3, `404 != 200`
+        (`405 != 200` where the console build is mounted: app.py's catch-all
+        is GET-only). A red before L3 is a fixture failure.
+        """
+        gh.handoff_fixture(self)
+        seed = db_util.TENANT
+        self.sign, _ca, ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (seed, "fictional-em1-oncall"))
+        # O1. campus O: the fake sends the web control, and nothing for the text
+        other = self._second_tenant()
+        with gh.cutc_on(self, other):
+            gh.cutc_ratify(self)
+            path, fake = gh.cutc_fake(self)
+            _, web = gh.cutc_card(self)
+            _, osms = self._text("+15550152",
+                                 "There is smoke in the fictional annex " + _label())
+            beat = gh.cutc_beat(self, fake, "fictional-em1-o")
+            self.assertEqual(beat["errors"], {}, beat["errors"])
+            control = gh.cutc_attempts(self, web)
+            self.assertEqual([(a["status"], a["outcome"]) for a in control],
+                             [("observed", "accepted")], "the web control did not send")
+            web_ids = [a["attempt_id"] for a in control]
+            found = gh.cutc_episode(self, osms) or {}
+            self.assertEqual(
+                (found.get("phase"), found.get("manual_reason"), found.get("artifact_id")),
+                ("manual_required", "no_compatible_predecessor", None))
+            self.assertEqual(gh.cutc_attempts(self, osms), [])
+            self.assertEqual([r["request"]["attempt_id"]
+                              for r in gh.cutc_store(path, other)[0]], web_ids)
+        # the seed campus: a fictional person texts a danger word
+        _, sms = self._text("+15550151",
+                            "There is smoke in the fictional boathouse " + _label())
+        self.assertEqual(self._overlay_of(sms), "engaged", "FIXTURE: the wire did not trip")
+        # L1. the beat discovers her card as a manual obligation
+        first = gh.cutc_beat(self, None, "fictional-em1", sign=self.sign)
+        self.assertEqual(first["errors"], {}, first["errors"])
+        discovered = gh.cutc_episode(self, sms) or {}
+        self.assertEqual(
+            (discovered.get("phase"), discovered.get("manual_reason"),
+             discovered.get("origin_basis")),
+            ("manual_required", "no_compatible_predecessor", "discovery_only"))
+        # L2. before any attempt, the confirmation is refused, the state named
+        gh.handoff_login(self)
+        early = self.client.post(f"/api/console/cards/{sms}/handoff-confirmed",
+                                 json=gh.CUTC_CONFIRM)
+        self.assertEqual(early.status_code, 409, early.text)
+        self.assertIn("the overlay is 'engaged'", early.json()["detail"])
+        # L3. a named human records their own attempt
+        attempted = self._attempt(sms)
+        self.assertEqual(attempted.status_code, 200, attempted.text)
+        # L4. the hold moved by a human act, and the read says she texted
+        holds = self.client.get(f"/api/console/cards/{sms}/holds")
+        self.assertEqual(holds.status_code, 200, holds.text)
+        self.assertEqual(holds.json()["overlay"], "contact_attempted")
+        self.assertIs(holds.json().get("sms_only"), True)
+        # L5. campus O: the same act moves `osms`, and still nothing is sent
+        with gh.cutc_on(self, other):
+            gh.handoff_login(self)
+            there = self._attempt(osms)
+            self.assertEqual(there.status_code, 200, there.text)
+            beat = gh.cutc_beat(self, fake, "fictional-em1-o")
+            self.assertEqual(beat["errors"], {}, beat["errors"])
+            self.assertEqual(self._overlay_of(osms), "contact_attempted")
+            self.assertEqual(gh.cutc_attempts(self, osms), [])
+            self.assertEqual([r["request"]["attempt_id"]
+                              for r in gh.cutc_store(path, other)[0]], web_ids)
+            read = self.client.get(f"/api/console/cards/{osms}/emergency-handoff")
+            self.assertEqual(read.status_code, 200, read.text)
+            self.assertEqual(read.json()["eligibility"], "no_compatible_predecessor")
+            after = gh.cutc_episode(self, osms) or {}
+            self.assertEqual(
+                (after.get("phase"), after.get("manual_reason"), after.get("revision")),
+                (found.get("phase"), found.get("manual_reason"), found.get("revision")))
+        # L6. the seed campus's next beat widens nothing and seals no deflection
+        gh.handoff_login(self)
+        second = gh.cutc_beat(self, None, "fictional-em1", sign=self.sign)
+        self.assertEqual(second["errors"], {}, second["errors"])
+        kept = gh.cutc_episode(self, sms) or {}
+        self.assertEqual(
+            (kept.get("phase"), kept.get("manual_reason"), kept.get("revision")),
+            (discovered.get("phase"), discovered.get("manual_reason"),
+             discovered.get("revision")))
+        read = self.client.get(f"/api/console/cards/{sms}/emergency-handoff")
+        self.assertEqual(read.status_code, 200, read.text)
+        self.assertEqual(read.json()["eligibility"], "no_compatible_predecessor")
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'redirect.deflection_sealed'",
+            (seed, sms)).fetchone()[0], 0)
+        # L7. a second attempt is recorded; the hold does not move again
+        again = self._attempt(sms, _R2)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(self._overlay_of(sms), "contact_attempted")
+        # L8. the incumbent confirmation, unchanged, now applies
+        confirmed = self.client.post(f"/api/console/cards/{sms}/handoff-confirmed",
+                                     json=gh.CUTC_CONFIRM)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        # L9. the beat ends the episode by the human's confirmation
+        third = gh.cutc_beat(self, None, "fictional-em1", sign=self.sign)
+        self.assertEqual(third["errors"], {}, third["errors"])
+        self.assertEqual((gh.cutc_episode(self, sms) or {}).get("phase"), "human_confirmed")
+        self.assertEqual(gh.cutc_operations(self, sms), ["discovered", "human_confirmed"])
+        # L10. the stranger: the route's export, the published verifier, GREEN
+        events = self._skeptic(sms, ca_path)
+        chain = [e for e in events if e["card_id"] == sms]
+        self.assertEqual([e["literal"] for e in chain], _TEXTED_END)
+        self.assertEqual(
+            [(e["actor_type"], e["actor_ref"], e["payload"]) for e in chain
+             if e["literal"] == "redirect.contact_attempted"],
+            [("human", "dean-rivera",
+              {"variant": "human_recorded", "by": "dean-rivera", "reason": _R1}),
+             ("human", "dean-rivera",
+              {"variant": "human_recorded", "by": "dean-rivera", "reason": _R2})])
+        self.assertEqual(
+            [(e["actor_type"], e["actor_ref"]) for e in chain
+             if e["literal"] == "redirect.handoff_confirmed"],
+            [("human", "dean-rivera")])
+
+    def test_ONLY_a_TEXTED_card_whose_hold_is_LIVE_and_in_THIS_campus_takes_a_HUMANS_ATTEMPT(self):
+        """W-I1 — the act's refusals (plan v2 §5.2; Errata 1 E1; the hand's
+        A2 of 2026-09-30).
+
+        Failure mode: the act moves or seals where it must not — a card that
+        holds a report that did not arrive by text, a card with no report, a
+        hold that is not live, a card of another campus — or it seals an
+        invisible reason, or a real person's number typed into the reason.
+
+        Construction: one fresh isolated campus: (a) a danger text through
+        the real webhook, `engaged`; (b) a mixed card and (c) a report-less
+        `engaged` card, direct fixtures; (d) a web danger report never
+        rendered, `engaged`; (e) an ordinary text, overlay `none` (FIXTURE);
+        and (f) a REAL texted card on a second campus.
+
+        Legs: I1 (a) takes the attempt; I2 (b), (c), (d) and (e) are refused
+        409 with nothing staged, (e)'s sentence naming `'none'`; I3 an
+        invisible reason is refused 422; I4 and I4b a reason holding a
+        real-shaped number — dashed, then `+1` and ten digits written
+        together, each assembled at run time — is refused 422, never echoed,
+        and (a)'s staged count is unchanged by the refused call (never a
+        literal zero: I1 staged one); I5 a card no campus holds, and I6 the
+        real card of campus two, each read the flat 404 with nothing staged
+        in any campus; I7 after the confirmation the act is refused, the
+        state named.
+
+        CEILING (Errata 1 E1): I4b is green only on a base that carries
+        PII-1's cure of the person-data guard; on any other base, once
+        built, it is red by that ceiling, not by a build defect.
+
+        σ (the builder's, once green): σ1 drop `NOT EXISTS(… <> 'member_sms')`
+        → (b) 200; σ2 drop `EXISTS` → (c) 200; σ3 drop the state check → (e)
+        200 and I7 200; σ4 drop the visible-reason belt → I3 409; σ5 drop the
+        person-data belt → I4 and I4b 200; σ6 drop `tenant_id` from the act's
+        card lock → I6 409.
+
+        First assertion expected to fail before the build: I1, `404 != 200`.
+        """
+        from packages.spine.api import console_api
+        gh.handoff_isolated_store_fixture(self)
+        danger, a = self._text("+15550155", "There is smoke in the fictional gym " + _label())
+        self.assertIs(danger["emergency_redirect"], True, "FIXTURE (a): no danger word read")
+        self.assertEqual(self._overlay_of(a), "engaged", "FIXTURE (a): the wire did not trip")
+        b = self._engaged_card("member_sms", "member_web")
+        c = self._engaged_card()
+        web = self.client.post("/api/reports", json={
+            "content_text": "There is a fire near the fictional hall " + _label()})
+        self.assertEqual(web.status_code, 200, web.text)
+        d = web.json()["card_id"]
+        self.assertEqual(self._overlay_of(d), "engaged", "FIXTURE (d): the wire did not trip")
+        ordinary, e = self._text("+15550156",
+                                 "The fictional study lamp needs a new shade " + _label())
+        self.assertIs(ordinary["emergency_redirect"], False, "FIXTURE (e): read as danger")
+        self.assertEqual(self._overlay_of(e), "none",
+                         "FIXTURE (e): the ordinary text tripped the wire")
+        with gh.cutc_on(self, self._second_tenant()):
+            _, f = self._text("+15550157", "There is smoke in the fictional barn " + _label())
+            self.assertEqual(self._overlay_of(f), "engaged", "FIXTURE (f): the wire did not trip")
+        gh.handoff_login(self)
+        # I1. the texted card whose hold is live takes the attempt
+        first = self._attempt(a)
+        self.assertEqual(first.status_code, 200, first.text)
+        # I2. a card that is not wholly texted, or whose hold is not live
+        for name, card in (("b mixed", b), ("c report-less", c), ("d web", d)):
+            refused = self._attempt(card)
+            self.assertEqual(refused.status_code, 409, name)
+            self.assertEqual(self._attempts_staged(card), 0, name)
+        not_live = self._attempt(e)
+        self.assertEqual(not_live.status_code, 409, "e ordinary text")
+        self.assertEqual(self._attempts_staged(e), 0, "e ordinary text")
+        self.assertIn("'none'", not_live.json()["detail"])
+        # I3. an invisible reason is no reason
+        staged = self._attempts_staged(a)
+        blank = self._attempt(a, "​")
+        self.assertEqual(blank.status_code, 422)
+        self.assertEqual(self._attempts_staged(a), staged)
+        # I4, I4b. a real-shaped number in the reason: refused, never echoed
+        for leg, number in (("I4", "".join(("212", "-", "555", "-", "4242"))),
+                            ("I4b", "".join(("+1", "212", "555", "4242")))):
+            dirty = self._attempt(a, "Rang " + number + " from the desk; no answer.")
+            self.assertEqual(dirty.status_code, 422, leg)
+            self.assertFalse(number in dirty.text, leg + ": the refusal echoes the number")
+            self.assertEqual(self._attempts_staged(a), staged, leg)
+        # I5. a card no campus holds: the flat miss
+        missing = self._attempt(str(uuid.uuid4()))
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.json().get("detail"), console_api._FLAT_MISS)
+        # I6. a REAL texted card of another campus: the same flat miss, and
+        # nothing staged for it in any campus
+        foreign = self._attempt(f)
+        self.assertEqual(foreign.status_code, 404)
+        self.assertEqual(foreign.json().get("detail"), console_api._FLAT_MISS)
+        self.assertEqual(self._attempts_staged(f), 0)
+        # I7. after the confirmation the hold is not live: refused, the state named
+        confirmed = self.client.post(f"/api/console/cards/{a}/handoff-confirmed",
+                                     json=gh.CUTC_CONFIRM)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        late = self._attempt(a)
+        self.assertEqual(late.status_code, 409, late.text)
+        self.assertIn("'handoff_confirmed'", late.json()["detail"])
+        self.assertEqual(self._attempts_staged(a), staged)
 
 
 if __name__ == "__main__":

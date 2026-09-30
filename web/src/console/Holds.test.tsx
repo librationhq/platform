@@ -18,6 +18,10 @@
  *    * the two states with NO human act (`engaged`, `approved`/`dispatching`)
  *      render an honest sentence and NO ceremony, rather than a button the
  *      store would refuse.
+ *      (2026-09-30, EM-1, the founder's ruling 126: for a TEXTED card
+ *      `engaged` HAS a human act — a named human's own recorded contact
+ *      attempt — witnessed by H-1 and H-2 at this file's foot; a web card
+ *      keeps the sentence above.)
  */
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
@@ -516,4 +520,54 @@ describe('the ride-back ask — a holding ask is never read as calm', () => {
        expect(container.querySelector('.escrefused')).toBeNull()
        expect(container.querySelector('.esccalm')).toBeNull()
      })
+})
+
+// ── EM-1 · a TEXTED emergency's human act (the founder's ruling 126; the
+// witness maker 4765, 2026-09-30; EM-1 plan v2 §5.5) ─────────────────────────
+//
+// A person who TEXTED a danger word has no deflection any surface can
+// render, so on her card both incumbent sentences of the overlay row are
+// false: at `engaged` no member surface will ever record the attempt, and
+// at `contact_attempted` no deflection was rendered. Ruling 126 gives a
+// named human their OWN recorded attempt, after which the incumbent
+// confirmation applies unchanged. The read says the card is texted
+// (`sms_only`, plan v2 §1.7), and these two hold the row to it. Each fails
+// first at `holdFor` (no "record your attempt" button) before the build.
+// The sabotage the builder runs: the texted branch of `OverlayRow` removed.
+const TEXTED = (overlay: string) =>
+  ({ ...holds({ ...CLEAR, overlay }), sms_only: true }) as CardHolds
+
+describe('a TEXTED emergency — a named human records their own attempt', () => {
+  it('H-1 at ENGAGED: the attempt is the one act, and it posts the reason '
+     + 'alone to its own path', async () => {
+    const { container, calls } = await withActs(SEAT, [{}, 200],
+      TEXTED('engaged'))
+    const btn = holdFor(container, 'record your attempt')
+    const acts = [...container.querySelectorAll('.signhold')]
+      .map((el) => el.textContent!)
+    expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+    expect(container.textContent)
+      .not.toContain('member surface records the attempt')
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(1)
+    typeReason(btn, 'rang back from the campus desk; no answer')
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+    expect(JSON.parse(String(post.init!.body)))
+      .toEqual({ reason: 'rang back from the campus desk; no answer' })
+  })
+
+  it('H-2 at CONTACT_ATTEMPTED: both acts, and no word of a rendered '
+     + 'deflection', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      TEXTED('contact_attempted'))
+    holdFor(container, 'record your attempt')
+    holdFor(container, 'confirm the handoff')
+    expect(container.textContent).not.toContain('the deflection was rendered')
+  })
 })
