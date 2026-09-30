@@ -255,3 +255,72 @@ The five-hour window 79% (reset 06:20 IST); the week 55% (all models) and 47% (F
 9. I cited a records path to a resumed agent before checking it existed (it did); the rule is to check first.
 10. The digest's first draft carried two counts I had not counted; corrected before it was sent.
 11. The harness guard refused two read-only commands of mine as "CI Bypass"; I retried neither in any form, told the founder, and he ruled 142.
+
+---
+
+## CHECKPOINT 5 — 2026-09-30 11:36 IST (the machine's clock) — three product landings on `main`; the ride-back built and at its doors; the rules the day taught
+
+*Written by the orchestrator (Claude Fable 5.1) as a restore point while the weekly capacity card reads 73% (Fable 59%) and rises about 2.8 points an hour. Everything below is measured or cited; nothing is from feel. A resuming mind reads this, then the docket's tail, then `PRESUMED_RULINGS.md` from PR-157 on.*
+
+### Where things stand
+- **`main`:** `f42d6527bc030108d23eadd544ad674e4a12fb11` — records part 14 (#302, `6192c2f3`), **L1** (#305 → `afa45e80`; r16 units 1–20; #303 refused by its door for my own false sentence, #304 closed by me for a sentence events had made false), **L2** (#307 → `a53fc6a8`; #306 refused by door 4716 on ruling 123, cured in the ruling's order — refusal recorded first, bypass door 4704's NO, re-cut; the CI door refused #306 on §4.7 (4) and approved the re-run on the old event body), **L3** (#308 → `f42d6527`; the CI door approved at first run). Each merge was a live-turn act after door 4716's SAFE and green CI; each post-merge invariant holds.
+- **Next landings:** L4 (brief filled with `f42d6527`, waits on `main`'s push CI), L5, L6, L7 (briefs filed under `exchange/session-prepared-2026-09-25/briefs/`, `__MAIN__` to fill). L8 waits for the ride-back pair's integration? — NO: L8 is #89–#152 plus the two 0127 amendments and the E-27 cure (the candidate is `e07a3e9b`); it needs its own full oracle and web run, an ordinary door on 0127's final bytes, the bypass door for the guard re-pins (door 4708's B3), and a composition door. The ride-back is NOT part of L8 as planned; it integrates after the founder's ratification (digest item 1).
+- **The candidate:** `codex/governed-handoff-root-r3` at `e07a3e9b` (8e9a12da + the second 0127 amendment `ca85a7df` + the E-27 cure `d1af7320` + its words `e07a3e9b`), pushed. Residual E-27 CLOSED on the record (PR-165).
+- **The ride-back:** witnesses r3 `923b9b40` (23 red; door 4714 SAFE on r2; r3 taken without a door, PR-160); the build `claude/gh-ride-back-build-4718` at `f35b8ad4` (five commits; all witnesses green; commit 5 the ruling-123 re-binding of `test_journey_1_member_reports.py`'s `SESSIONLESS` pin); **door 4720 (ordinary) running; maker 4721 (U-CU, the window's end) building on `f35b8ad4`**; then the bypass door over the pair (charged also with ruling 123's question on the bound file), then integration only after the founder ratifies the three canon texts and the hand enacts the cell (`test_assignment_words`' canon leg is red until then).
+- **Held doors:** 4688 (send-crash amendment) and 4701 (as-of v4) — not dispatched; capacity.
+
+### The rules this day taught (each cost a landing or a re-cut; each is now in the briefs)
+1. **Independence sentences come from the carried reports' own words, never from an adjudication** (PR-154's wording refused by door 4716; PR-163 corrects it). Memory file `libration-independence-sentences-from-reports.md`.
+2. **No sentence whose truth events can change** ("first Linux run"; "pushed before the cut"; an unpushed sha).
+3. **Ruling 123 governs every later change to any of the fourteen bound files**: the refusal recorded first; a second door charged only with "does this bind unreviewed bytes or weaken the instrument?" answering NO in writing; one digest per file; the register entry; the revert; the digest. (#54 in L2; the ride-back's journey-1 pin.)
+4. **§4.7 (4): the pull-request body is the commit message minus its subject and trailer paragraph, at creation; the title is the subject.** The CI door judges the body the event carried; a re-run reads the original payload, so a body edit cannot be re-judged by re-running. No attribution line in the body (the founder's ceremony over the harness's reminder).
+5. **Times are read from a clock**; counts are counted by id.
+6. **A plan's "no re-binding owed" is a claim** the builder's runs test (plan v3 §4 was wrong).
+
+### What waits on the founder (unchanged from the 09:00 digest; nothing answered yet)
+The three canon texts (item 1); capacity (item 2 — now the gating fact); AC-3's twelve and the other lists; the confession fork; the walked-reach row; the SES domain; the two conversations. The digest was sent at 08:39 IST.
+
+### My errors this session, first person (append-only; the earlier eleven stand)
+12. PR-154's independence sentence, relayed into L1's message, was false of the carried report; a door caught it (#303).
+13. I cited ruling 124 to the 09-24 file in a brief; the maker caught it.
+14. I let a sentence stand that #303's CI made false ("the first Linux run"); the maker caught it after the push (#304).
+15. I did not know §4.7 (4) bound the pull-request body until the CI door refused #306 on it; L1 (#305) merged with a body that broke it, disclosed in the docket.
+16. I wrote "~07:20" for a dispatch time from feel; corrected to the clock.
+17. My digest's first count of agents was wrong (nine doors/four makers → eight/five); corrected by id before sending.
+18. I told door 4704's charge in paraphrase where the maker needed the bytes (it quoted the bytes instead); and I told 4715 the carried copies were "on the stack ref" when only the originals are (door 4704's A1).
+
+### Capacity and cost (what I count: the account's card; per-run harness figures in the docket)
+Week 55% (05:24) → 61% (07:1x) → 66% (08:39) → 73% (11:12). Runs since the sitting: nineteen new agents by id (4703–4721, 4713 unused) plus resumptions (4696 ×2, 4699, 4715 ×6, 4716 ×5, 4717 ×1, 4718 ×1, 4704 ×1). Deliberately not delegated: the merges, the fast-forward integrations, the body edit and re-run of #307's door, the refusal recording under ruling 123, the digest.
+
+## CHECKPOINT 6 — 2026-09-30 14:49 IST (the machine's clock) — seven product landings on `main`; the ride-back pair complete and doored; L8 at its bypass door with the oracle GREEN at its tip; a guard refusal held
+
+*Written by the orchestrator (Claude Fable 5.1) as a restore point while the weekly capacity card reads 82% (Fable 65%; read at 14:36 IST from the app's usage card) — up from 73% at 11:12 IST, about 2.6 points an hour; at that pace the week binds tonight. Everything below is measured or cited. A resuming mind reads this, then the docket's tail, then `PRESUMED_RULINGS.md` from PR-179 on (none yet past PR-178 at this checkpoint).*
+
+### Where things stand
+- **`main`:** `fba1b16222028d82775f5ca0db7b975a9ee79918` — after CHECKPOINT 5's three: **L4** (#309 → `6efd8538`), **L5** (#310 → `b18c0420`), **L6** (#312 → `76453f0d`; #311 closed under ruling 147 — the Ledger cutoff control lacked a design door and the mark; maker 4724 made the witnessed mark, design door 4723 SAFE with eight advisories for his weekly lock, PR-177/178), **L7** (#313 → `fba1b162`, merged 2026-09-30T09:04:08Z; door 4716 SAFE with three advisories owed to records part 15). Every merge a live-turn act by rebase after door 4716's SAFE, both required checks green and the CI door's APPROVE at first run. `main`'s push CI on `fba1b162` is NOT read by the hand (the refusal below); the L8 maker's brief carries the check.
+- **L8 — the last landing** (69 commits, `76ba356a..e07a3e9b`: #89–#152, the second 0127 amendment, the E-27 cure; NOT the candidate's two mark cherry-picks, whose patch-ids are `main`'s `d18d023a`/`e935b0d0`): the full oracle at the candidate's tip `5d5a58eb` is **GREEN** (S/runs/oracle-5d5a58eb-20260930/capture.txt, "== RESULT: GREEN ✅ ==", started 08:42:25Z, completed 09:03:16Z); **bypass door 4725** (`aa3e73edc54d96b4d`) is running on the range's guard re-pins and instrument changes (door 4708's B3); the landing brief is filed at `exchange/session-prepared-2026-09-25/briefs/l8-LANDING-MAKER-4715.md` — it carries the invariant against `5d5a58eb` with no exclusion, the register entries 17–N (#97, `db/apply_harness.py`, the re-pins with 4725's NO, #141, #148 under ruling 123's five conditions with the RED oracle at `276fde73` as the refusal recorded first, the second amendment from maker 4706's draft with doors 4711/4712's corrections; E-27 and #119 as a note), the contract landed as `exchange/GOVERNED_HANDOFF_CONTRACT_4650.md` (PR-153 (3)), 0127's chain of doors (4670 → 4711/4712 → 4719, the landing door reading the final bytes whole, PR-164 (1)), the web run at the head, ruling 147 stated as not reached (words mapped to `null`; no screen element). **Dispatch order:** 4725's report saved to P → maker 4715 resumed with the brief → door 4716 on the pull request → CI green and the CI door read → merge as a live-turn act → the post-merge invariant → records part 15.
+- **The ride-back pair:** complete and doored whole at `5e1e4c4f` (`claude/gh-ride-back-windows-end-4721`; doors 4720 ×2, bypass 4722 NO/NO with its re-check; PR-176); integration waits on the founder's ratification of the three canon texts (digest item 1) and the hand's enactment under ruling 95, then a cherry-pick onto the candidate, the full oracle and web run on the combined tip, a design door and the DRAFT mark on `Holds.tsx` (ruling 147; PR-177 (5)).
+- **Held doors:** 4688 (send-crash amendment) and 4701 (as-of v4) — not dispatched; capacity.
+
+### A guard refusal, held under ruling 142 (docket, 14:3x IST)
+The hand's one shell call that saved door 4716's L7 hand-back into P, saved pull request 313's reviews, copied the oracle capture into P, removed the oracle's scratch worktree and listed `main`'s push CI was refused whole by the harness's auto-mode classifier with no explanation and no flagged item named. Nothing of it was re-done by any means; the docket carries the refusal verbatim; the founder decides. Consequences a resuming mind must know: door 4716's L7 report exists only in its transcript (`tasks/ad4ee33e6491abec1.output`) and in the session; the oracle capture at `5d5a58eb` exists only under S (the L8 maker copies it into `evidence/` as the ceremony's own step, disclosed); the scratch worktree `S/runs/oracle-5d5a58eb-20260930/wt` stays registered in W2; records part 15 owes the two saves if he allows them.
+
+### The rules this day taught, continued (7–9 new since CHECKPOINT 5)
+7. **Ruling 147 reaches every operator-screen change landing after it** (PR-177): a design door that did not build it, the mark "DRAFT, not locked", his weekly lock from screenshots. Words mapped to `null` (no sentence minted, no element) are not a screen change — stated as a claim for the landing door, never assumed.
+8. **The guard can refuse a batched record-saving step; batch less.** One refusal took five outcomes at once; the denial forbids re-running any piece. Record-saving calls go one outcome at a time from now on.
+9. **A brief's quotation of a verdict is checked against the report's last line and its own first account** (the L7 brief called bypass 4651's first account "SAFE final signature" where it reads "INCOMPLETE — final bypass signature withheld"; the maker caught it).
+
+### My errors this session, first person (append-only; the earlier eighteen stand)
+19. The L7 brief misquoted bypass 4651's first account as its final signature; the maker corrected it from the bytes.
+20. I batched five record-saving outcomes into one call and lost all five to one refusal.
+
+### Capacity and cost
+Week 55% (05:24) → 61% (07:1x) → 66% (08:39) → 73% (11:12) → 82% (14:36). Agents since CHECKPOINT 5 by id: 4722, 4723, 4724, 4725 new; resumptions 4715 ×5 (L4, L5, L6, L6 r2, L7), 4716 ×4, 4720 ×1, 4721 ×1, 4722 ×1. Deliberately not delegated: the merges, the two mark cherry-picks onto the candidate, the digest, the refusal recording.
+
+## CHECKPOINT 7 — 2026-09-30 16:20 IST (the machine's clock) — the recorded stop of the landing day
+
+*The founder's live instruction at 16:17 IST: finish what is in progress, start nothing new, integrate, commit everything, write the handoff, stop. The full handoff is `exchange/HANDOFF-2026-09-30-landing-day-close.md` — the restore point that supersedes CHECKPOINT 6's "where things stand" (the rules, the errors ledger and the capacity curve above still stand). In one line: L8 merged (`main` = `aec4670b`, the candidate whole, PR-179); the evening digest sent; nothing running; the fallback cron cancelled; the ride-back pair complete and waiting on his item 1; records part 15 and the ledger re-derivation are the next hand's first acts. Week 85% at 16:14 IST.*
+
+## CORRECTION to CHECKPOINT 5 — appended Wed Sep 30 21:14:52 IST 2026 (the machine's clock); nothing above is edited
+
+CHECKPOINT 5 says "nineteen new agents by id (4703–4721, 4713 unused)". The range 4703–4721 holds nineteen ids; with 4713 unused that is **eighteen** agents (records door 4745's B2). The morning digest of the same day counts the same way correctly.

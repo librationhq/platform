@@ -456,3 +456,111 @@
 - *#120 `e547c83a` (maker 4667; door 4671 SAFE on `00bbd5a1`): the product's governed console routes read the request as `req`, conforming to the unchanged template-store reader scan; no instrument changes.*
 - *The new witness modules (`test_governed_handoff.py`, `test_governed_handoff_races.py`, the SMS distress additions to `test_overlay_release.py`): behaviour witnesses the `spine-statespec` shards sweep, the class the notes after entry 16 and in L7 left unentered. Two `acceptance_…` methods in `test_governed_handoff.py` sit outside default discovery by design (PR-97, PR-110), so the 30-minute stale seal is not in the gate (door 4725's A6).*
 - *The SMS distress unit (#149–#152; door 4695 SAFE at `249bbac2`), the path witnesses (#145; door 4690 SAFE at `1be34465`), the witness words (#146–#147; door 4700 SAFE at `0425c9f9`), the Cut C witnesses (#127–#137; door 4672 REFUSED at `3d821f52`, then SAFE on `203309dc`), the performer (#138–#144, less the element of entry 22), the durable fake (#90–#94) and the Cut A and Cut B units: product and added witnesses; none parses, scans or counts other code, and door 4725's AST comparison of every incumbent instrument file finds no other changed item. If the landing door reads any of them otherwise, it says so.*
+
+*Note, 2026-09-30 (records part 15, re-cut A): three statements in entries 17, 23 and 24 are corrected here in landing door 4716's own words, advisories A1, A2 and A7 of its report on L8 (pull request 315), on the records branch as `exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L8-REPORT.md` (its object at the records commit `83721028` is listed in `exchange/RETRIEVABLE-2026-09-30.md`; this landing does not carry the report). Nothing in the entries is edited; each item points back to its entry. Under each quotation, what the hand measured on `main` at `aec4670b` before writing this note.*
+
+- *Entry 17, its item "What it admits, measured", the parenthetical "(0003, 0120 and 0127 are the only three that do)":*
+
+> - **A1. Register entry 17's parenthetical "(0003, 0120 and 0127 are the only three that do)" omits 0002.** `db/migrations/0002_sealed_store.sql:125` defines `CONSTRAINT card_scope CHECK (` inside `CREATE TABLE`.
+>   - The parenthetical is true only if "define" means an `ADD CONSTRAINT` statement.
+>   - The proof is unaffected: 0120 is the last definer before 0127, and 0127 minus its arm equals 0120 (finding 5).
+>   - A later dated note can correct it; nothing is edited.
+
+  *Measured: `db/migrations/0002_sealed_store.sql:125` reads `CONSTRAINT card_scope CHECK (`; the `ADD CONSTRAINT card_scope` statements are at `0003_cards_and_tuple.sql:29`, `0120_the_page_lane.sql:69` and `0127_governed_emergency_handoff.sql:1878`.*
+
+- *Entry 23, condition 1 ("The changed file signed by an ordinary door: doors 4678 and 4679"):*
+
+> - **A2. "the ordinary doors 4678 and 4679" is a mislabel.** The phrase is in the message's ruling-123 (i), #148's added trailer and entry 23's condition 1. Door 4679 is the unit's bypass door (`BYPASS-4679*.md`, "I built none of this unit."). Condition (i) is met by 4678 alone.
+
+  *Measured: entry 23's condition 1 reads, bold marks aside, "The changed file signed by an ordinary door: doors 4678 and 4679"; the door's quoted phrase itself stands in L8's landing message (`aec4670b`, twice) and in #148's added trailer (`47f862a4`, once), which are commits and are not edited. `evidence/doors/governed-cut-c-performer-2026-09-30/BYPASS-4679.md` is headed "DOOR 4679 — BYPASS door on maker 4677's Cut C performer"; `DOOR-4678.md` beside it is headed "DOOR 4678 — ordinary door on maker 4677's unit C-P".*
+
+- *Entry 24, the bypass door's line (door 4712):*
+
+> - **A7. Entry 24 quotes a charge not found in 4712's report.** The charge is "enumerate every check before and after; does any weaken, skip or acquire a bypass?". It is in maker 4706's draft, not in `BYPASS-4712.md`, which answers "The bypass question" in its own words. The message's sentence "0127 takes eleven table locks … none is ACCESS EXCLUSIVE or EXCLUSIVE" counts only the explicit `LOCK TABLE` statements. The migration's own DDL takes its ordinary implicit locks at apply, as every migration's does.
+
+  *Measured: the quoted charge occurs 0 times in `evidence/doors/governed-0127-amendment-2-2026-09-30/BYPASS-4712.md`, whose section is headed "The bypass question, answered", and once in `evidence/makers/governed-0127-amendment-2-2026-09-30/MAKER-4706.md`.*
+
+*Note, 2026-09-30 (records part 15, re-cut A): the other advisories of landing door 4716 that the record owes as dated notes — on L8, A3, A4 and A6 (PR-179 (4)); on L7, A1, A2 and A3 (§3 item 2 of `exchange/HANDOFF-2026-09-30-landing-day-close.md`); on its re-check of L1, A1 and A2 (PR-166) — each quoted from the door's report on the records branch (`exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L8-REPORT.md`, `exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L7-REPORT.md` and `exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/RECHECK-REPORT.md`; their objects at the records commit `83721028` are listed in `exchange/RETRIEVABLE-2026-09-30.md`). L8's A5 is not here: PR-179 (3) sent it to the founder, and it is item 3 of the evening digest of 2026-09-30. Nothing landed is edited. Under each quotation, what the hand measured on `main` at `aec4670b` before writing this note, and what stays owed.*
+
+- *L8, A3 (0127's first line):*
+
+> - **A3. 0127's first line is stale.** It still reads `-- PR89 corrected source draft, NOT APPLIED: emergency-handoff/v1 fictional Cut B.`, on a migration the apply harness applies on `main`. It is a comment only, and no door in the chain named it.
+
+  *Measured: line 1 of `db/migrations/0127_governed_emergency_handoff.sql` reads as the door quotes it. Stays owed: the line belongs to an applied migration and changes only in a product landing; this records landing changes no product path.*
+
+- *L8, A4 (the log line of L8's first cut):*
+
+> - **A4. The log line's "closed before any door" is loose.** `libration-door` posted a could-not-judge COMMENT on #314 at 10:05:36Z, before the 10:16:54Z close. The message's own "which no door judged" is the exact form.
+
+  *Measured: the loose phrase is on line 1538 of `session/HANDOFF_LOG.md`; the GitHub API gives the CI door's review on pull request 314 as `COMMENTED` at 10:05:36Z and the pull request as closed, unmerged, at 10:16:54Z. The log is append-only; this note is the correction.*
+
+- *L8, A6 (the performer on a non-synthetic tenant):*
+
+> - **A6. The performer refuses non-synthetic tenants loudly on every beat.** It runs first and has no seam gate, so every beat on a `synthetic=false` tenant (the column's default, 0001:37) carries an `emergency_handoff` error. This is by design and in `sweep`'s docstring (PR-125 R1). The same is true of the SMS dispatch organ getting no adapter whenever the governed fake rides the seam (worker.py). No tenant in today's fictional tree is affected; name it for the first real campus.
+
+  *Measured: line 37 of `db/migrations/0001_tenants_and_rls.sql` declares the `synthetic` column `boolean NOT NULL DEFAULT false`. A fact for the first real campus's plan; no byte of `main` is owed a change for it.*
+
+- *L7, A1 (who reads the deflection witness):*
+
+> - **A1. The register note overstates who reads the module.** The note says "no gate, guard or census reads it except as one more `test*.py` module the `spine-statespec` shards sweep". Two more things read it:
+>   - the generated census lists it by name (`ARCHITECTURE_MAP.md:986`; the count moves from 159 to 160);
+>   - `packages/spine/tests/test_suite_integrity.py` parses every `test*.py` (lines 62, 153, 191, 263, 321–322).
+>
+>   Both read it as a test module, not as a check of other code, so the decision in finding 4 stands. The universal should have named them. I agree with the CI door's advisory. A later dated note can correct it; this one is never edited.
+
+  *Measured: the sentence the door quotes stands in the note of 2026-09-30 (L7), line 308 of this register; on `main` the census lists `test_deflection_channel.py` at line 1021 of `ARCHITECTURE_MAP.md` (line 986 at L7's head `fba1b162`, where the door read it). This note is the correction.*
+
+- *L7, A2 (the journey-1 docstring):*
+
+> - **A2. A test docstring still describes the shortcut L7 closes.** `packages/spine/tests/test_journey_1_member_reports.py:96–99` still says, in the present tense, that the render route "is session-less and keyed by `report_id` alone, which the open queue serves, so anyone could advance an SMS card by it and seal a false `surface: member_web` deflection". After L7, an SMS report's id gets the fixed 409 (`app.py:443–446`; witnessed at `test_deflection_channel.py:170–174`).
+>   - The maker disclosed this in `MAKER-HAND.md` ("The old Journey1 header describes the pre-cure SMS-ID shortcut. It is retained as historical text"), but the landing message does not.
+>   - The sentence errs by claiming less than exists, not more.
+>   - The ledger row `exchange/CAPABILITY_LEDGER.md:227` states the same point as what door 4550 "read, and did not drive", which remains true as an attribution.
+>   - A later landing can add a dated correction beside the docstring.
+
+  *Measured: lines 96–99 of `packages/spine/tests/test_journey_1_member_reports.py` read as the door quotes them, and the file is one of the files `tools/stranger_sources.json` binds, so a words-only change to it is a landing under ruling 123's conditions. Stays owed: that change, in a product landing; this records landing changes no product path.*
+
+- *L7, A3 (a rounded time):*
+
+> - **A3. One reflog time is rounded.** The message says the branch was "carried at 14:13:54 IST". The reflog shows the first pick at 14:13:54 and the second at 14:13:55. This is immaterial and noted only for exactness.
+
+  *Measured: L7's message (`fba1b162`) carries the rounded time; the reflog the door read is its own reading and was not re-read by the hand.*
+
+- *L1's re-check, A1 (ruling 28 without its proviso):*
+
+> - **A1. The A9 sentence paraphrases ruling 28 without its proviso.**
+>   - The message says "ruling 28, under which a could-not-judge is recorded and does not block".
+>   - `exchange/STANDING_AUTHORITY.md` (rule 28) reads "does not block, provided the oracle is green and at least two checkers that built none of it signed".
+>   - The merge condition stands on ruling 89 ("the CI door is advisory") either way, so nothing false is relied on.
+>   - My own round-1 A9 and item 3 compressed ruling 28 the same way; that error is mine.
+>   - Correct it in the next records part.
+
+  *Measured: L1's message (`afa45e80`) carries the compressed clause, and rule 28 of `exchange/STANDING_AUTHORITY.md` (lines 69–71) carries the proviso. This note is the correction.*
+
+- *L1's re-check, A2 ("pushed at this landing"):*
+
+> - **A2. "pushed at this landing" in register entries 9–12 means L1, not this cut.**
+>   - The phrase occurs 4 times.
+>   - It is true of L1 as one landing: the refs were pushed for it at 07:16–07:33.
+>   - It is not true of #305's cut; the message's A2 sentence gives the exact times. Wording only.
+
+  *Measured: the phrase occurs 6 times in this register: 4 in entries 9–12 (lines 211, 220, 229 and 242), the four the door counted, and 2 in entries 15 and 16 (lines 288 and 299), which L3 landed and of which it is true. This note is the correction for entries 9–12.*
+
+*Note, 2026-09-30 (records part 15, re-cut A): the records copy tool's phone marking, the refusal of it, and its cure. The tool is `exchange/session-prepared-2026-09-25/scripts/copy-report.py` on the records branch, with its witness `exchange/session-prepared-2026-09-25/scripts/test_copy_report.py` beside it; neither is on `main`, and this register records them because every records landing's copies pass through the tool. Their objects at the records commit `83721028`, and the reports named below, are listed in `exchange/RETRIEVABLE-2026-09-30.md`.*
+
+- *What the first cut of part 15 did.* Pull request 316, closed unmerged, was copied by the tool at sha256 `c145ee4a3d03e5fbb40fdd72f1f1ad568f35712ee5d88826ac464b978bed5989`. That version marked every phone-shaped run the person-data guard refuses, with a middle dot after its fifth digit and every digit kept, and wrote a disclosure asserting a machine origin it never checked. It marked two runs in that cut, each a GitHub review id, and records door 4710 verified both against the API. No copy made by that version is on `main`.
+- *The finding.* Records door 4710, in its report on part 15 (`exchange/session-prepared-2026-09-25/doors/records-part-15-DOOR-4710/REPORT.md`), finding 3 and:
+
+> - **A1. The phone marking is a person-data guard bypass by construction; cure it before the script is used again.**
+
+  Second records door 4745 concurred (its A1, `exchange/session-prepared-2026-09-25/doors/records-part-15-SECOND-DOOR-4745/REPORT.md`).
+- *The cure, in the eight parts door 4710's re-check (`exchange/session-prepared-2026-09-25/doors/records-part-15-DOOR-4710/REPORT-COPY-REPORT-CURE-RECHECK.md`, its verdict item 7) asks this note to hold:*
+  1. *What changed.* `copy-report.py` sha256 `c145ee4a3d03e5fbb40fdd72f1f1ad568f35712ee5d88826ac464b978bed5989` → `41203bad03da2d8494d44d18b9cc9c3f9ec9177351a68932f2ab80d46fd63517`; `test_copy_report.py` `4e823876d9347d7b0b2e92b35e69644779e96888dacc4b009810dd52d5637c27` → `7071d1554a3dc37ade3d8d9a76b58d6a05237b4a27e76ea3849246ff329d63f0`. The arguments: three positional and an optional `--machine-numbers <file>`; any other extra argument exits with its usage line (before, extra arguments were ignored). The phone runs: a gate over exactly the bytes the copy writes; each guard-refused run must match a row of the list on source path (by realpath), source line and the sha256 of the run, or the tool exits 2, writes nothing and prints only the source path and line numbers; a listed run is marked as before, and the disclosure names each as its source line and kind. The writing: the directory is made only after the gate passes.
+  2. *What the list admits, and what it cannot.* It admits exactly the runs a row names: that file, that line, that exact run. It cannot admit an unlisted run, a listed run on another line, another file, a run differing in any byte, or a second refused run on a line unless that run is listed too. The tool checks only the match; a careless list can land any number, dotted, under any kind word.
+  3. *The hand's rule for the list.* It is a working file in the landing's scratch and is never committed to any branch that reaches the remote. Each row is a run verified at its origin by a read-only request, compared in memory and never printed. Its kind word names the origin. The landing's message names each marked run by landed path, landed line, kind and origin.
+  4. *The records door's added duty.* It re-verifies every marked run in the landing's added bytes at its origin, dot removed, compared in memory, by read-only requests only, and refuses any it cannot verify.
+  5. *Ceilings* (door 4710's re-check, its findings 1, 2 and 6): the guard's own blindness (a compact E.164 number, a compact `tel:` link and a number split across a line break pass the guard, this tool and `check_landing` alike); the dotted form, which `check_landing` does not see; the kind word, written unfiltered into `main`'s disclosure; the disclosure naming the source line, not the landed line; the build account's name in every list's path column; two properties no witness pins (a line with two refused runs, one listed; no directory made on a refusal); a malformed list row, which stops with a traceback and exit 1; the sha256 of a ten-digit run, which is reversible by enumeration; realpath matching. **Owed a follow-up (PR-188 (2)):** the two unwitnessed properties, the unconstrained kind word and the source-line-only disclosure.
+  6. *The copies.* None of pull request 316's copies reached `main`. This landing's copies were made by the cured tool. The cure's `align()` reads a mark `main` already carries: with `origin/main` set to 316's head in a scratch clone, the cured tool over both marked sources, with no list, appended 0 bytes (measured by the maker and again by door 4710's re-check, its finding 4).
+  7. *The witnesses.* Against the previous script: 7 tests, 12 failures. Against the cure: 7 tests, all passing. Nine sabotages of the cure: the maker's five each fail the witness (never refusing: 8 failures; no digest match, no line match, no path match: 1 each; the kinds dropped from the disclosure: 4); door 4710's four: the refusal printing the source, 5 failures; extensions numbered from line 1, 2 failures; the gate reading only the first refused run on a line, and the directory made before the gate, both passing: the two unwitnessed properties of item 5. Door 4710's re-check made none of the cure and answers the bypass question; its verdict is SAFE.
+  8. *Revert.* Restore the two previous blobs on the records branch. That re-opens the bypass, so no phone-marked copy may land under a revert until the tool is cured again.
+- *In this landing.* The cured tool marked two runs, both in `exchange/DOCKET-2026-09-26.md`, both on the landing's list: landed line 1020 (source line 1014), a GitHub review id on pull request 313, verified against that pull request's reviews; landed line 1035 (source line 1029), the decimal value of the bit mask `0xffffffff`, verified by computing it. The list is not committed.
