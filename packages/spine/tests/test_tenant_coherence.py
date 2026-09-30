@@ -282,8 +282,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 50,
-            f"the governed foreign-key count moved to {governed} (35 → 50 "
+            governed, 53,
+            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
+            "added THREE tenancy-carrying edges, each composite (tenant_id, "
+            "…) per the law — spine.ride_back_asks→cards (tenant_id, "
+            "card_id), →reports (tenant_id, report_id) and →approvals "
+            "(tenant_id, approval_id). Its fourth FK, tenant_id→tenants, is "
+            "the registry's own edge and is not counted here. Before: 35 → 50 "
             "on 2026-09-29: 0127's governed emergency handoff added FIFTEEN "
             "tenancy-carrying edges, every one composite (tenant_id, …) per "
             "the law: emergency_handoff_artifacts→itself (replaces), "
@@ -378,9 +384,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 440,
+            len(triggers), 456,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(348 → 440 on 2026-09-29: 0127's governed emergency handoff "
+            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "spine.ride_back_asks added FOUR FKs, every one into a "
+            "tenant-scoped table — tenant_id→tenants and the three composite "
+            "edges into cards, reports and approvals that move the "
+            "governed-edge pin 50 → 53 — ×4 each = +16, each RI ENABLE "
+            "ALWAYS like all. Before: "
+            "348 → 440 on 2026-09-29: 0127's governed emergency handoff "
             "added TWENTY-FOUR FKs from its seven new tenant-scoped tables. "
             "Twenty-two reach tenant-scoped tables, ×4 each = +88 — seven "
             "tenant_id→tenants, one per table (emergency_handoff_artifacts, "

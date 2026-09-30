@@ -1352,6 +1352,9 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-29 (PR-114, door 4655's A2): the current
     # stripped ALWAYS anchor is 104 after 0127's `zz_eh_episode_mirrors`;
     # the 103 above is the PR83 figure, now history. ENABLE RLS stays 63.
+    # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
+    # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
+    # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1702,6 +1705,15 @@ class TestMigrationCorpus(unittest.TestCase):
         stripped ALWAYS anchor is 104 after 0127's `zz_eh_episode_mirrors`;
         the 103 above is the PR83 figure, now history. ENABLE RLS stays 63.
         The PR83 paragraph's other counts were not re-measured here.
+
+        **Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128):**
+        128 migrations carry 106 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. 0128 adds two literal ALWAYS statements naming two
+        pairs (`spine.ride_back_asks`: `ride_back_ask_moves`, the row
+        trigger, and `ride_back_asks_no_truncate`, the statement trigger,
+        both on the table's OWN function) and one ENABLE/FORCE RLS table.
+        104 and 63 above are history; the other counts were not
+        re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1711,15 +1723,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-29 (maker 4653 / 0127 cancel mirror): 104 =
         # the docstring's PR83 103 (now history) plus one ALWAYS for
         # zz_eh_episode_mirrors. ENABLE RLS stays 63.
+        # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
+        # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
+        # spine.ride_back_asks.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 104,
+                for s in stripped), 106,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 63,
+                               re.IGNORECASE)) for s in stripped), 64,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
