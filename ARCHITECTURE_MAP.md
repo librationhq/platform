@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 494 public symbols**
+**98 modules · 495 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -624,6 +624,7 @@ THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
 - `def approve` — A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
 - `def askable` — May this card's reporter be asked — `(True, None)`, or `(False,
 - `def attestation_refusal` — Why an operator may not attest this ride-back card now, or `None`.
+- `def closable` — The cards the terminal organ closes `closed_unverified`, each mapped
 - `def holds_rows` — The holds read's `ride_back` list — the card's newest ask in raw row
 - `def housekeep` — THE HOUSEKEEPING — first in the lifecycle organ (PR-135 A1), every
 - `def newest_ask` — The card's newest ask (`_NEWEST_ASK`), or `None`.
