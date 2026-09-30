@@ -168,3 +168,34 @@
 - 4559 · a3d10f2b977d9409a · Maker 4559: the worker's database-restart recovery
 - 4561 · a69d7597b124cf274 · Maker 4561: shard 3's order-dependent red (journey 4's model-outage leg in CI's shared process)
 - 4562 · ab779c40ac6acd881 · Records door 4562: part 8 (#248)
+- 4677 · a7a1d8457ab7608f9 · Maker 4677: Cut C performer
+- 4678 · aa7fe06e8295d0eb4 · Door 4678: Cut C performer, ordinary
+- 4679 · a1ce587d9d0948098 · Door 4679: Cut C performer, bypass
+- 4680 · a8c856e74a09aaf12 · Maker 4680: Cut C performer cure
+- 4681 · a6911338925f3d3c7 · Investigator 4681: roadmap after Cut C; the program for the Phase 1 claim
+- 4683 · ad548c1a948ece3cf · Investigator 4683: SMS distress plan
+- 4684 · a7569483997888724 · Investigator 4684: send-crash recovery plan (v1–v3, amendment 1)
+- 4685 · ac17eca6b1f5bb745 · Investigator 4685: ride-back plan (v1–v3, errata 1 and its revision 2)
+- 4686 · adb56ab7dfe8b3e10 · Maker 4686: five path witnesses
+- 4687 · a084772dd64aaea63 · Door 4687: SMS distress plan
+- 4688 · a904a31d5d58c0613 · Door 4688: send-crash recovery plan
+- 4689 · aba84a1007ab3912b · Door 4689: ride-back plan
+- 4690 · a0e9cb1be699d7403 · Door 4690: path witnesses
+- 4691 · a198e8748bd8c21f1 · Maker 4691: SMS distress unit
+- 4692 · a4fe580319513d889 · Investigator 4692: second 0127 amendment plan
+- 4693 · a09a66bf5ec911f27 · Investigator 4693: as-of read plan (v1–v4)
+- 4694 · a90d380f5495332d1 · Maker 4694: witness words
+- 4695 · a03c83322847a0afa · Door 4695: SMS distress unit
+- 4696 · af6cc5f832e2d3f65 · Maker 4696: ride-back witnesses (rounds 1 and 2)
+- 4699 · a15c30a03b81e0ab6 · Door 4699: second 0127 amendment plan; the E-27 cure's plan
+- 4700 · ae14d29ffe272f0b0 · Door 4700: witness words
+- 4701 · a9fee591e686dd282 · Door 4701: as-of read plan (rounds 1–3)
+- 4702 · a5dc0ab65198833f9 · Maker 4702: send-crash witnesses
+- 4703 · a2168b367a85263ba · Investigator 4703: E-27 measurement; the cure's plan (v1, v2)
+- 4704 · ad44351b1ac47571b · Bypass door 4704: the stranger re-binding
+- 4705 · a4af5059352ff1d51 · Investigator 4705: the landing plan
+- 4707 · afb2de0ee3f3716de · Investigator 4707: the activation sheet and the two procurement scopes
+- 4708 · a3df4ff9f3b054666 · Door 4708: the landing plan
+- 4709 · acf7044fe435e9c95 · Maker 4709: records part 14 (landing R1)
+- 4711 · a4d90f819910695e2 · Door 4711: second 0127 amendment, ordinary
+- 4712 · acadcf635c8f4fcfe · Door 4712: second 0127 amendment, bypass
