@@ -111,7 +111,7 @@ class MigrationReleaseTests(unittest.TestCase):
         # Modules run sequentially within a worker. Reset its prior fixture
         # using the same ownership protocol as every start_db() caller. The
         # sealed shard sweep can then remove this fixture after forced death.
-        stop_db()
+        stop_db(cluster=True)
         cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
         cls.addClassCleanup(cls.temp.cleanup)
         cls.scratch = Path(cls.temp.name)

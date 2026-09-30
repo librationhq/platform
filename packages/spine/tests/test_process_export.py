@@ -54,7 +54,7 @@ class ProcessExport(unittest.TestCase):
         # Register removal before start_db can acquire its container/volume.
         self.addCleanup(self._stop_db)
         with mock.patch.object(db_util, "_run", self._db_command):
-            db_util.start_db()
+            db_util.start_db(fresh_cluster=True)
         bound = self._db_command(
             "docker", "inspect", "--format", "{{json .HostConfig.PortBindings}}",
             db_util.CONTAINER)
