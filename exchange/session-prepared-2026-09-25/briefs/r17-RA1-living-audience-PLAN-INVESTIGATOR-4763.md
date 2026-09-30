@@ -1,0 +1,18 @@
+# INVESTIGATOR 4763 — the PLAN for RA-1: the living-audience comparison and the over-magnitude park (G-A14-a; the founder's ruling 164 — planned afresh)
+
+**Read `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/briefs/STANDING-PLAN-BRIEF-r17.md` whole first — it binds you (r17 is `d3c31be4`, green).** Your id is 4763 (scratch `<S>/4763/`; worker id 4763 for measurements). Plan against `origin/main` `aec4670ba83f7613a85f83a33628e2034ffa5c3e`.
+
+## The founder's word (C: `exchange/RULINGS_2026-09-30.md`, BATCH 11, ruling 164 and the hand's reading)
+"The comparison is planned again inside its own unit against today's main: plan, plan door, witnesses red first, build, doors, with the earlier signed design as prior art. The refused files are not replayed." The two files an automatic review refused (a witness test and a generated map for a signed audience comparison) stay absent and are not reconstructed from any branch or memory.
+
+## The sources (prior art, read as claims against older trees)
+- The ledger row G-A14-a on `main` ("A caller for `reassess_notice`, so that the magnitude guard parks a notice for ratification") and AC-14's floor row in `exchange/MERGED_FLOORS_PROPOSAL.md` (its founder-lane column ends "24 magnitude boundary + 10,000 property cases" — read the row whole and say which part this unit serves).
+- The program's RA-1 entry (C `…/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md`), which names a dependency: "the 'access-audit custody' question (`living_candidate.py:3`), possibly his".
+- The earlier design and its reviews in C `exchange/session-prepared-2026-09-25/`: `briefs/living-audience-*`, `briefs/living-candidate-*`, `doors/approved-reassess-identity-FEASIBILITY-4651.md` and the `doors/` entries naming the living audience or candidate; the frontier report `doors/remaining-public-code-frontier-4651.md` ("real gap, not a caller-only unit", needing "active revisions, identity-set comparison, ratification").
+- On `main`: `packages/spine/notify/living_candidate.py` and every caller and reader of `reassess_notice`.
+
+## What the plan must establish
+1. What exists and what is missing, by the bytes: `reassess_notice`, the magnitude guard, the living candidate's reads, what "the audience a human approved" is on the record (the approval's bound snapshot) and what "the audience now observed" is (the living read), and what parks today versus what should.
+2. **The design, smallest honest:** the comparison of the approved identity set with the observed one (never by counts alone: who is added, who is dropped), the ratified magnitude it is judged against (read where it is ratified), what parks and for whom (a named human's ratification; what the notice does while parked — it never silently sends to a changed audience), idempotency, locks, every failure path; **the access-audit custody question** — establish what `living_candidate.py:3` means and whether it is the founder's (a question of who may see a person's membership changes) or engineering; if his, lay it out as a fork with two recommendations and design the unit so the rest is built meanwhile.
+3. Witnesses red first (end to end through the product's own routes and the worker's beat); privacy (no person's identity in a sealed payload or a log line beyond what the approval already binds); what a person sees (the operator who must ratify; the member who would or would not be told); instruments; migration or not (and so the lane); the cut.
+Report-only. Hand back the PLAN whole as text in the standing brief's shape, with your clock from `date`.

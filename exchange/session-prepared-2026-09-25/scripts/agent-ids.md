@@ -230,3 +230,11 @@
 - 4753 — plan investigator, the whole-campus proof (TH-1, ruling 158) — `a534c683100145eee`
 - 4754 — plan investigator, the flood queue's mark-and-scrub and the queued render receipt (OV-1, OV-2; ruling 160) — `ac0d3856e66932b65`
 - resumed in the same dispatch: 4709 (records landing A; B and C staged), doors 4742, 4740, 4743, 4741, 4739 (re-checks of the re-cut plans), 4684 (send-crash plan v5), 4733 (DL-1 follow-up commit), 4747 (one more EM-2 witness)
+- 4759 — EM-2 builder — `a3904bf92945fe60b` — dispatched 2026-09-30T17:10:49.088Z
+- 4758 — PII-1 witness maker — `ab82a61cff4390216` — dispatched 2026-09-30T17:10:49.104Z
+- 4755 — ordinary door completing the held verifier fix's review (ruling 162) — `ad6a31ebc65e1543b` — dispatched 2026-09-30T17:10:49.127Z
+- resumed in the same wave: 4710 (records door on #317), 4746 (DL-1 delta), 4737 (ledger r2 step 1), 4752 (one more template witness), 4688 (send-crash v5), 4734 (OR-1 v3 text), 4728 (EM-1 Errata 1 to v2), 4730 (adapters Errata 1 to v2), 4749 (SMS-1 plan)
+- 4760 — plan door on TH-1 — `ad2cd13c25230b433` — dispatched 2026-09-30T17:15:31.250Z
+- 4761 — plan door on OV-1/OV-2 — `a0f9a0f76da6278bf` — dispatched 2026-09-30T17:15:31.255Z
+- 4762 — plan investigator, LK-1 and LK-2 (ruling 163) — `af976f1a509df6eb8` — dispatched 2026-09-30T17:15:31.260Z
+- 4763 — plan investigator, RA-1 (ruling 164) — `ae6d851a914984bb8` — dispatched 2026-09-30T17:15:31.262Z
