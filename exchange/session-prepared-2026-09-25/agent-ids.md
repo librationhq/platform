@@ -225,3 +225,9 @@
 - 4730 · a43b34f7c2474e9e4 · Investigator 4730: the plan for the four adapters to their seams (rulings 138, 139)
 - 4731 · a9f540748c491875a · Investigator 4731: the plan for the operator screens the console lacks (ruling 147)
 - 4732 · ab7df1848783defa4 · Investigator 4732: the plan for the member's receipt door and the notice page (rulings 144, 147)
+- (17:21 IST, resume) 4709 resumed · acf7044fe435e9c95 · Maker 4709: records part 15
+- (17:21 IST, resume) 4723 resumed and done · ae85236e6b832691c · Design door 4723: the Holds panel as the ride-back pair changes it — SAFE
+- 4733 · a812392ba881ce6ab · Maker 4733: DL-1, the delivery states' ordered-pair matrix and seeded sequences (tests only, on main)
+- 4734 · a527700eca91ce992 · Investigator 4734: plans for OR-1 (the oracle meta-suite) and CP-1 (the grading law's confusion matrices)
+- (17:21 IST, resume) 4684 resumed · a7569483997888724 · Investigator 4684: send-crash plan v4 (door 4688's B1 and A1–A11)
+- (17:21 IST, resume) 4693 resumed · a09a66bf5ec911f27 · Investigator 4693: as-of plan v5 (door 4701's B1 and A1–A10)
