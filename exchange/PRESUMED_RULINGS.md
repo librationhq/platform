@@ -1779,3 +1779,11 @@ Automatic approval review rejected the delegated new witness creation under its 
 - **Reasoning and evidence:** `…/makers/ride-back-WINDOWS-END-MAKER-4721/REPORT.md` and its runs under `scratch-4721-runs/`; the root's own `numstat` of the branch.
 - **Reversal cost:** the branch is local; nothing to reverse.
 - **Undo path:** the maker's revert line.
+
+## PR-172 — 2026-09-30T06:21:53.091306+00:00 — L4 is pull request 309; the RED intermediate trees are landed as disclosed history; the fourth backup and the R13 question adjudicated; door 4716 resumed
+
+- **Question:** Maker 4715 cut L4 (#65–#78; fourteen commits; product head `367f2b85`; head `a4eb2209`) with 11 evidence copies, no register entry (no instrument changes — the R11 composition door's and the fixture door's words), four backup branches (one beyond the brief: `codex/approved-reassess-identity-root`, the first cut whose shas the carried `-x` lines name), and the two RED intermediate oracles disclosed with their causes and cures from the logs; it flags that the cut's GREEN (R13) has no runtime-evidence door and that each unit has one non-builder reviewer. What is decided?
+- **Assumed decision:** (1) The fourth backup stays (retrievability of what `-x` lines name). (2) **The RED intermediate trees land as history, disclosed** — door 4708's A2 accepted this for `--rebase` merges; the cut's tree is GREEN on the record and this pull request's CI is the independent runtime evidence at the landed bytes; no runtime-evidence door is owed beyond CI. (3) One non-builder reviewer per unit meets ruling 89's letter; door 4716 is the landing's second checker. (4) `records-pr74-76-DOOR-4645.md` not carried — right, it reviews a records range. **Door 4716 resumed on #309.**
+- **Reasoning and evidence:** `…/makers/l1-LANDING-MAKER-4715/REPORT-L4.md`; the root's checks at 11:51 IST.
+- **Reversal cost:** a closed pull request.
+- **Undo path:** `gh pr close 309`.
