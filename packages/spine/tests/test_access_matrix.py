@@ -251,9 +251,14 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 84,
+            len(self.surfaces), 85,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (76→84 on 2026-09-29 is 0127's "
+            "view entered or left the system. (84→85 on 2026-09-30, measured "
+            "by maker 4718, is 0128's spine.ride_back_asks — the ride-back "
+            "ask's row, tenant-scoped, RLS-ENABLED and RLS-FORCED, GRANTED "
+            "TO NO MATRIX ROLE: 0128 writes no GRANT, and spine_app's reach "
+            "rides 0116's DEFAULT PRIVILEGES as 0127's tables' does. Before: "
+            "76→84 on 2026-09-29 is 0127's "
             "eight spine.emergency_handoff* tables — the governed fictional "
             "emergency handoff. SEVEN are tenant-scoped, RLS-ENABLED "
             "and RLS-FORCED: emergency_handoff_artifacts, _heads, "
