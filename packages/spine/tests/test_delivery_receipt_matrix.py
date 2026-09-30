@@ -88,6 +88,7 @@ GUARD_PROBES = (
     ("the first fetch", "first_fetched_at = first_fetched_at - interval '1 second'"),
     ("the first fetch", "first_fetched_at = NULL"),
     ("counted forward only", "fetch_count = fetch_count - 1"),
+    ("counted forward only", "fetch_count = 0"),
     ("never pushed back", "deferred_until = deferred_until + interval '1 hour'"),
 )
 #: A write that changes a HISTORY column, by the column's type.
@@ -721,28 +722,38 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                 except psycopg.Error as exc:
                     error = self._refusal(exc, guards)
                 self.assertEqual(error, name["ceiling"], "a read row was placed")
-            delivery, _, _ = self._insert(notice, channel, "gateway_accepted")
-            self.conn.execute("UPDATE spine.delivery_projections SET first_fetched_at = now(), "
-                              "fetch_count = 2, deferred_until = now() + interval '1 day' "
-                              "WHERE tenant_id = %s AND delivery_id = %s", (T1, delivery))
-            for guard, write in probes:
-                with self.subTest(channel=channel, write=write):
-                    before, _ = self._state(card, delivery)
-                    error = None
-                    try:
-                        with self.conn.transaction():
-                            self.conn.execute(f"UPDATE spine.delivery_projections SET {write} "
-                                              "WHERE tenant_id = %s AND delivery_id = %s",
-                                              (T1, delivery))
-                    except psycopg.Error as exc:
-                        error = self._refusal(exc, guards)
-                        seen[channel].add(error)
-                    self.assertEqual(error, guard)
-                    self.assertEqual(self._state(card, delivery)[0], before)
+            # Every probe on a row at each origin: a guard narrowed by the
+            # row's state (a queued row's address rewritten before any send)
+            # is refused here too. The row is given an accept moment, a fetch
+            # record and a deferral first, so each predicate has one to guard.
+            probed = 0
+            for origin in STATES:
+                delivery, _, _ = self._insert(notice, channel, origin)
+                self.conn.execute("UPDATE spine.delivery_projections SET "
+                                  "accepted_at = COALESCE(accepted_at, now()), "
+                                  "first_fetched_at = now(), fetch_count = 2, "
+                                  "deferred_until = now() + interval '1 day' "
+                                  "WHERE tenant_id = %s AND delivery_id = %s", (T1, delivery))
+                for guard, write in probes:
+                    with self.subTest(channel=channel, origin=origin, write=write):
+                        before, _ = self._state(card, delivery)
+                        error = None
+                        try:
+                            with self.conn.transaction():
+                                self.conn.execute(f"UPDATE spine.delivery_projections SET {write} "
+                                                  "WHERE tenant_id = %s AND delivery_id = %s",
+                                                  (T1, delivery))
+                        except psycopg.Error as exc:
+                            error = self._refusal(exc, guards)
+                            seen[channel].add(error)
+                        probed += 1
+                        self.assertEqual(error, guard)
+                        self.assertEqual(self._state(card, delivery)[0], before)
             self._observe("pair-matrix", channel=channel,
                           pairs=sum(1 for v in visited if v[0] == channel),
                           admitted=answers[channel, "admitted"],
                           refused=answers[channel, "refused"], probes=len(probes),
+                          probe_origins=len(STATES), probe_writes=probed,
                           refusal_names_seen=len(seen[channel]), guards_in_0089=len(guards))
         self.assertEqual(visited, set(itertools.product(CHANNELS, STATES, STATES + (READ,))))
         self.assertEqual(len(visited), 144)
