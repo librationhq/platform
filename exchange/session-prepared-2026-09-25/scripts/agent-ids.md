@@ -217,3 +217,6 @@
 4612 a8ecc3676aa5da6f2
 4613 a508187d32fa09424
 4586 ac0835104c8a95f0b
+- 4745 — second records door on pull request 316 (ruling 155) — `af9fb2954008fcd66` — dispatched 2026-09-30T12:38:50Z
+- 4746 — ordinary door on DL-1 (`claude/dl1-delivery-matrix-4733`) — `aeb876251bc1c297a` — dispatched 2026-09-30T12:38:50Z
+- resumed 2026-09-30T12:38Z: 4688 (send-crash plan door; delta re-check of v4 + Errata 1), 4709 (the copy-report phone-marking cure), 4710 (completing its line-by-line reading of part 15)
