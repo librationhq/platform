@@ -220,3 +220,8 @@
 - 4745 — second records door on pull request 316 (ruling 155) — `af9fb2954008fcd66` — dispatched 2026-09-30T12:38:50Z
 - 4746 — ordinary door on DL-1 (`claude/dl1-delivery-matrix-4733`) — `aeb876251bc1c297a` — dispatched 2026-09-30T12:38:50Z
 - resumed 2026-09-30T12:38Z: 4688 (send-crash plan door; delta re-check of v4 + Errata 1), 4709 (the copy-report phone-marking cure), 4710 (completing its line-by-line reading of part 15)
+- 4747 — EM-2 witness maker — `a1ebf6efe23dc25e9` — dispatched 2026-09-30T12:48:15Z
+- 4748 — PII-1 plan investigator (the phone guard sees E.164) — `a59cee53b6360096d` — dispatched 2026-09-30T12:54:31Z
+- 4749 — investigator, the SMS accept rung (canon against code) — `adc6e6fd48ff8ebce` — dispatched 2026-09-30T12:54:31Z
+- 4750 — plan door on the test-database template plan — `a28b21d707fb32640` — dispatched 2026-09-30T12:56:43Z
+- resumed 2026-09-30 between 12:44Z and 12:57Z: 4726 (ledger re-cut, step 1), 4734 (OR-1 plan v2, CP-1 errata), 4731 (screens errata 1), 4732 (MB-1/NP-1 plan v2), 4730 (adapters plan v2), 4728 (EM-1 plan v2), 4710 (re-check of the records tool's cure)
