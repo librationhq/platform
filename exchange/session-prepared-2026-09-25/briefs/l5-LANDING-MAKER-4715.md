@@ -3,7 +3,7 @@
 You are MAKER 4715, resumed: the LANDING maker. Your earlier landing briefs hold except what this brief replaces. Cut, carry, records commit, checks, ONE branch, ONE pull request whose body is the commit message minus its subject line and its trailer paragraph, byte for byte (§4.7 (4); verified by script before `gh pr create`); **never merge, never wait, never poll, never push to `main`, never force-push.** Verify every fact here against the bytes and say which you found wrong. Independence sentences from the carried reports' own words, quoted; no sentence events can make false; no unpushed sha.
 
 ## Basis — pin these
-- **`main` is `__MAIN__`** (L4 merged). Fetch; `rev-parse origin/main` equal; no open pull request; `main`'s push CI on that sha green (`success-condition (the oracle)` completed/success); else stop.
+- **`main` is `6efd8538fbca90342e08558a0ba822fe4ace3283`** (L4 merged). Fetch; `rev-parse origin/main` equal; no open pull request; `main`'s push CI on that sha green (`success-condition (the oracle)` completed/success); else stop.
 - Worktree and branch: `claude/land-l5-r16-units-31-32-2026-09-30`, `/Users/deepankerseth/Work/.libration-platform-worktrees/land-l5-2026-09-30`. W2, C, P, the precedents as before.
 
 ## What L5 carries — six commits (#79–#84), two units, one cut (`git diff --stat 88f9603a fe19e2b5`: 3 files, +1150 −2; `web/` unchanged, tree `b9aab38b`). Both units were made by the Codex root (`P/makers/living-candidate-acquisition-MAKER-root.md`; `P/makers/living-candidate-consistency-MAKER-root.md` — read each and say what it says of itself).
