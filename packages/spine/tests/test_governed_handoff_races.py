@@ -1639,8 +1639,8 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
     AM2-W4 S2's refused-current arm.
     PR-156 (maker 4717, 2026-09-30): residual E-27's seven witnesses —
     E27-W1 to E27-W6 and E27-W3b — hold that each store guard reads its
-    clock after the locks it waits behind, and that `_uncertain` takes
-    ROWS(ep) before its write."""
+    clock after the waits these witnesses construct, and that
+    `_uncertain` takes ROWS(ep) before its write."""
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
@@ -2532,6 +2532,14 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         Surface: the permit's `reserved_at`; the locker's `attempt_prepared`
         stamp.
         σ: hunk (c) placed before `eh_current_epoch` → RED; E27-W3b green.
+        Where that red lands (door 4719 A1, 2026-09-30): at the locker
+        assertion, not the stamp. The σ inverts the lock order — the
+        waiter's permit guard holds the tenant row while it waits for the
+        head row the locker holds in ROWS; the locker's attempt INSERT then
+        needs KEY SHARE on that tenant row; the locker's 250 ms lock_timeout
+        fires first (55P03). The stamp assertion is reddened only together
+        with E27-W3b, by (c)'s re-read alone moved before `eh_current_epoch`
+        (maker 4717's σ_W3r).
         First RED on ca85a7df: the stamp assertion (reserved_at before the locker's stamp)."""
         gh.cutc_ratify(self)
         _, card1 = gh.cutc_card(self)
@@ -2544,7 +2552,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
             self._claim(attempt)
         seen, locker, res = self._stamp_race(lambda conn: self._permit_on(conn, attempt), ep2)
         self.assertTrue(seen, 'the race was not run: the permit was never observed waiting on the locker')
-        self.assertIsNone(self._refusal(locker.get('error')), 'the race was not run: the locker did not commit')
+        self.assertIsNone(self._refusal(locker.get('error')), 'the locker did not commit after the waiter was observed')
         self.assertIsNone(self._refusal(res.get('error')), 'the permit was refused')
         reserved = self._row('emergency_handoff_permits', 'attempt_id', attempt)['reserved_at']
         theirs = [f['observed_at'] for f in gh.cutc_facts(self, card2) if f['operation'] == 'attempt_prepared']
