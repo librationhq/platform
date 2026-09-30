@@ -481,6 +481,12 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "๙๑๑", True),
     ("member_sms", "​SOS​", True),
     ("member_sms", "SOS️", True),
+    # HELD — a fold that leaves a CAPITAL (door 4784's A2): a squared and a
+    # mathematical letter have no lowercase mapping, so `_fold`'s `.lower()`
+    # passes them and NFKD then yields "S" and "O" — the word only through
+    # `reserved_word_hit`'s `.casefold()`, on 15.0.0 and 16.0.0 alike
+    ("member_sms", "\U0001F142\U0001F13E\U0001F142", True),
+    ("member_sms", "\U0001D412\U0001D40E\U0001D412", True),
     # HELD — 911 or SOS as its own word anywhere; false alarms he accepted
     ("member_sms", "call 911 now", True),
     ("member_sms", "room 911 heater broken", True),
@@ -488,6 +494,8 @@ _RESERVED_WORD_CASES = (
     ("member_sms", "911.5", True),
     ("member_sms", "SOS button in lot C is broken", True),
     ("member_sms", "SOS\nSent from my phone", True),
+    # a line break BEFORE the word does not hide it (door 4784's B1)
+    ("member_sms", "The fictional lift in hall B is stuck\ncall 911", True),
     ("member_sms", "911_", True),
     ("member_sms", "sos_help", True),
     ("member_sms", "sos@example.edu", True),
@@ -578,6 +586,14 @@ class ReservedWordRule(unittest.TestCase):
         (`isosceles`); the channel condition dropped (the web row). First
         assertion expected to fail before the build: `engages` exists —
         `intake.py` defines only `intake_report` today.
+
+        2026-10-01 (maker 4799, after door 4784's B1 and A2): "the ONE
+        answer the overlay … all read" was the plan's design, not the
+        build — `intake_report` computes the overlay from the same two
+        parts itself. W-A1 (the last test of the database class) holds the
+        two to one answer through the webhook, row by row. One σ more: the
+        `.casefold()` in `reserved_word_hit` dropped (the squared and the
+        mathematical rows; no other row depends on it).
         """
         engages = getattr(intake_module, "engages", None)
         self.assertTrue(callable(engages),
@@ -622,9 +638,11 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
 
     The class builds its own database. W1 runs on the seed campus (the one
     the living loop's stranger exports); W2, W3, W5 and W6 each on a fresh
-    isolated campus (`gh.handoff_isolated_store_fixture`). No sleep, no
-    clock override, no trigger disablement, no skip. W6 alone is green
-    before the build: it guards the web, which the ruling does not reach.
+    isolated campus, and W-A1 on five (`gh.handoff_isolated_store_fixture`).
+    No sleep, no clock override, no trigger disablement, no skip. W6 alone
+    is green before the build: it guards the web, which the ruling does not
+    reach. W-A1 was written on the build's tip, where it is green by
+    construction; its signal is the sabotage its docstring names.
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -982,6 +1000,79 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         self.assertEqual([gh.cutc_episode(self, card) for card in cards],
                          [None, None])
         self.assertEqual(gh.cutc_pages(self), [])
+
+    def test_EVERY_ROW_TEXTED_through_the_WEBHOOK_is_HELD_LANED_and_ANSWERED_as_ONE_and_SEALS_the_RULES_OWN_VERDICTS(self):
+        """W-A1 and W-A3 — door 4784's A1 and A3, the hand's cure of its B1.
+
+        Failure modes. (W-A1) The hold and the answer disagree: the reply
+        and the lane read `intake.engages` while `intake_report` computes
+        the overlay itself, so a text can be answered with the redirect and
+        laned as an emergency while its card is `none` and never paged —
+        "answered by a machine and held by nobody", the failure ruling 127
+        cures — or held while its reply says nothing. (W-A3) The sealed
+        record gives a false reason: a tripwire-held text seals
+        `reserved_word.hit` True because the hold was sealed in place of the
+        rule's own verdict.
+
+        Construction: every `member_sms` row of `_RESERVED_WORD_CASES` but
+        the empty text (the route refuses it: `min_length=1`), texted
+        through `POST /webhooks/sms/inbound` from one 555-01xx number. The
+        campus's cap (20 a minute) and its identical-text burst (a third
+        look-alike inside a minute is deferred) would queue rows, and a
+        queued row has no card, so the rows are dealt across five fresh
+        isolated campuses by stride — campus k takes rows k, k+5, … — at
+        most 17 to a campus, and the table's non-held look-alikes that fold
+        to one content key ("S O S", "S\\u200bOS", "S\\nOS", …) at most two
+        to a campus (measured on this table). A row the damper queued
+        anyway fails `_text`'s FIXTURE line, never a verdict.
+
+        Surfaces read, per row: the card's overlay, its report's lane and
+        the reply's `emergency_redirect` (W-A1), each against `engages(text,
+        "member_sms")`; the staged `report.received` payload's two verdicts
+        (W-A3), each against its own rule, `tripwire_hit` and
+        `reserved_word_hit`.
+
+        GREEN AT THE BUILD'S TIP BY CONSTRUCTION, SAID PLAINLY: there
+        `intake_report`'s `hit or rw` is `engages`' formula written twice,
+        and the sealed verdicts are `hit` and `rw`. σ: (W-A1) `intake_report`'s
+        `rw` taken on the text's first line only (door 4784's own) — red at
+        "The fictional lift in hall B is stuck\\ncall 911" (redirected and
+        laned, not held) and "EMERGENCY\\nSent from my phone" (held and laned,
+        not redirected); (W-A3) `"hit": held` sealed in place of `rw` — red
+        at "There is smoke in the fictional stairwell", the one tripwire row.
+        """
+        # ponytail: a stride fitted to this table (stride 6 put three
+        # look-alikes on one campus). A row added later can need another
+        # stride, and `_text`'s FIXTURE says so; the upgrade is dealing rows
+        # by `damper.content_key`, so no campus ever sees a third look-alike.
+        stride = 5
+        number = "+15550161"
+        texts = [text for channel, text, _held in _RESERVED_WORD_CASES
+                 if channel == "member_sms" and text]
+        for k in range(stride):
+            gh.handoff_isolated_store_fixture(self)
+            for words in texts[k::stride]:
+                with self.subTest(text=words):
+                    reply, card = self._text(number, words)
+                    held = intake_module.engages(words, "member_sms")
+                    lane = self.conn.execute(
+                        "SELECT intake_priority FROM spine.reports "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card)).fetchone()[0]
+                    # W-A1: the hold, the lane and the reply are ONE answer
+                    self.assertEqual(
+                        (self._overlay_of(card), lane == "tripwire_lexicon",
+                         reply["emergency_redirect"]),
+                        ("engaged" if held else "none", held, held),
+                        "the hold, the lane and the reply disagree")
+                    # W-A3: each sealed verdict is its own rule's, never the hold
+                    staged = self._received(card)
+                    self.assertEqual(
+                        (staged["tripwire"]["hit"], staged.get("reserved_word")),
+                        (tripwire.tripwire_hit(words),
+                         {"version": tripwire.RESERVED_WORD_VERSION,
+                          "hit": tripwire.reserved_word_hit(words)}),
+                        "the sealed record gives a false reason for the hold")
 
 
 if __name__ == "__main__":
