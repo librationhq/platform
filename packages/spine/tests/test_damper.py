@@ -699,12 +699,15 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:  # the flood is over
             cur.execute("UPDATE spine.reports "
                         "SET received_at = now() - interval '2 hours'")
-        before = self._q(
-            "SELECT count(*) FROM spine.intake_overflow")[0][0]
+        # Moved 2026-10-01 (OV-1, the founder's ruling 160): a drained row
+        # is FINISHED, not deleted, so the queue's size is its ACTIVE rows.
+        # The present-row count measured `41 not less than 41` on the build.
+        waiting = ("SELECT count(*) FROM spine.intake_overflow "
+                   "WHERE drained_at IS NULL")
+        before = self._q(waiting)[0][0]
         self.assertGreaterEqual(before, cap)
         self._submit("A calm-day arrival, long after the surge.")
-        after = self._q(
-            "SELECT count(*) FROM spine.intake_overflow")[0][0]
+        after = self._q(waiting)[0][0]
         self.assertLess(after, before + 1,
                         "a full queue must still drain — otherwise one "
                         "flood bricks member intake forever and the "
@@ -791,8 +794,12 @@ class DamperTest(unittest.TestCase):
                 self.assertEqual(
                     self._q("SELECT count(*) FROM spine.staging_quarantine"
                             )[0][0], 1, "the poison is dead-lettered")
+                # Moved 2026-10-01 (OV-1, ruling 160): a dead-lettered row
+                # stays, FINISHED, so "never wedges" counts ACTIVE rows.
+                # The present-row count measured `1 != 0` on the build.
                 self.assertEqual(
-                    self._q("SELECT count(*) FROM spine.intake_overflow"
+                    self._q("SELECT count(*) FROM spine.intake_overflow "
+                            "WHERE drained_at IS NULL"
                             )[0][0], 0, "and never wedges the queue")
 
     def test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO(self):
@@ -1047,8 +1054,12 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
             1, "poison is still poison")
+        # Moved 2026-10-01 (OV-1, ruling 160): the dead-lettered row stays,
+        # FINISHED; nothing ACTIVE is left. The present-row count measured
+        # `1 != 0` on the build.
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
+            self._q("SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE drained_at IS NULL")[0][0], 0)
 
     def test_bad_occurred_at_refused_at_entry_door_r5b(self):
         # DOOR R5-B (P3): R4-B named TWO fields; I moved provenance to
@@ -1205,9 +1216,13 @@ class DamperTest(unittest.TestCase):
         # unconstrained `priority`, so no MIN optimisation is possible
         # there — leg 4's own reading needs its own index (door P2-2).
         self._seed_flood()
-        plan = self._plan(
-            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
-            "FROM spine.intake_overflow WHERE tenant_id = %s", (T,))
+        # Moved 2026-10-01 (OV-1, ruling 160): this EXPLAINed a COPY of the
+        # age read, against the rule above ("the module's OWN statement
+        # constant, never a copy") — there was no constant to read. 0129
+        # makes `intake_overflow_age` partial on the active set, and the
+        # copy, which lacks `drained_at IS NULL`, measured a Seq Scan on
+        # the build; `damper._AGE_SQL` is the statement the module runs.
+        plan = self._plan(damper._AGE_SQL, (T,))
         self.assertRegex(
             plan, r"using intake_overflow_age\b",
             "leg 4's queue-age alarm scans the whole queue — an alarm "

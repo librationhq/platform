@@ -104,8 +104,13 @@ class DrainWorkerTest(unittest.TestCase):
         # ever touch these rows again.
         out = worker.drain_tick(self.conn, tenant_id=T)
         self.assertGreater(out["drained"], 0)
+        # Moved 2026-10-01 (OV-1, the founder's ruling 160): a drained row
+        # is FINISHED, not deleted, so "fewer waiting" counts ACTIVE rows.
+        # The present-row count it read before measured `40 not less than
+        # 40` on the build.
         self.assertLess(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), queued,
+            self._q("SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE drained_at IS NULL"), queued,
             "the standing tick drained without a member arriving")
 
     # ── the law: rate, not speed ──────────────────────────────────────
@@ -146,13 +151,18 @@ class DrainWorkerTest(unittest.TestCase):
         # The promise the surface makes to a queued reporter is that the
         # report WILL be picked up. Over enough rolled windows, it is.
         queued = self._flood(CAP * 3)
+        # Moved 2026-10-01 (OV-1, ruling 160): "empty" is no ACTIVE row —
+        # drained rows stay, finished. The present-row count measured
+        # `40 != 0` on the build.
+        waiting = ("SELECT count(*) FROM spine.intake_overflow "
+                   "WHERE drained_at IS NULL")
         for _ in range(10):
             self._roll_the_window()
             worker.drain_tick(self.conn, tenant_id=T)
-            if self._q("SELECT count(*) FROM spine.intake_overflow") == 0:
+            if self._q(waiting) == 0:
                 break
         self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), 0,
+            self._q(waiting), 0,
             f"{queued} queued reports never landed")
         self.assertIsNone(worker.damper.overflow_age_seconds(
             self.conn, tenant_id=T))
@@ -452,9 +462,13 @@ class DrainWorkerTest(unittest.TestCase):
                          "the unchanneled row was not dead-lettered")
         self.assertGreater(out["drained"], 0,
                            "one row that can never land stopped the queue")
+        # Moved 2026-10-01 (OV-1, ruling 160): a FINISHED row's channel is
+        # NULL too (its payload is `{}`), so "no unchanneled row left"
+        # counts ACTIVE rows. Without `drained_at IS NULL` it measured
+        # `6 != 0` on the build — the swept row and the five drained ones.
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.intake_overflow "
-                    "WHERE source_channel IS NULL"), 0)
+                    "WHERE source_channel IS NULL AND drained_at IS NULL"), 0)
 
     def test_a_partly_full_window_admits_exactly_its_remainder(self):
         # The production steady state, and the one every other test
