@@ -248,7 +248,8 @@ def _exempt_email(rel: str, hit: bytes) -> bool:
                    for tree, addr in _COMMIT_TRAILER))
 
 
-#: ONE NUMBER IN ONE FILE — `_SEALED_FOREIGN`'s FORM, and deliberately NOT
+#: ONE NUMBER IN ONE FILE, PER ROW (four rows since PII-1, below) —
+#: `_SEALED_FOREIGN`'s FORM, and deliberately NOT
 #: its reason. Saying which half is borrowed is the point.
 #:
 #: **IT IS NOT ANOTHER OFFICE'S SEALED RECORD.** `research/FORK_SWEEP_RAW.md`
@@ -273,9 +274,38 @@ def _exempt_email(rel: str, hit: bytes) -> bool:
 #: non-fiction-range number into a second file; a `bytes` pin like the one
 #: above would do exactly that. A DIFFERENT number in the same file still
 #: fires, and this one appearing anywhere else still fires.
+#:
+#: **THREE MORE ROWS, 2026-09-30 (PII-1; investigator 4748's plan §1 and
+#: its fork F-1 option (a), plan door 4751's §5).** The pattern learned to
+#: see an unseparated `+` number (E.164) and three landed records carry one
+#: that no scan had ever seen, so no check is weaker for pinning them: main's
+#: pattern could not produce any of these hits, and every hit it refused
+#: is still refused or still pinned. Each value occurs once in its
+#: file, and all three are `+1555` then digits outside 01xx — 555-prefixed,
+#: so none is an assignable number. The same reason as the first row: the
+#: hand that wants the green would be the hand rewriting the record, and the
+#: founder refused redacting landed transcripts (ruling 6 of 2026-09-05).
+#:  - `research/FORK_SWEEP_RAW.md` (line 447): the E.164 spelling in the
+#:    SAME format-comparison example as the first row — the example's two
+#:    spellings of one number, now both seen;
+#:  - `exchange/blind-investigation-2026-09-01/FABLE-RECORD.md` (line 98): a
+#:    door's evidence line quoting a suppression row its own test run read
+#:    back — the record of what that door found;
+#:  - `fix_plan.md` (line 17788): a scenario's example sender, eight digits,
+#:    in the ledger that is append-only (THE_HANDOFF §2.3).
+#: The line numbers are where each value sits today and are NOT part of the
+#: pin — the table's form is (path, digest) — so the same value added again
+#: on another line of the same file would pass. That ceiling is the table's,
+#: not this change's.
 _VERBATIM_RECORD = {
     ("research/FORK_SWEEP_RAW.md",
      "a28583fa6bb7d64371561ad4c4d8beef22b78b808ea89665d4cc01aee6a4105d"),
+    ("research/FORK_SWEEP_RAW.md",
+     "8a59780bb8cd2ba022bfa5ba2ea3b6e07af17a7d8b30c1f9b3390e36f69019e4"),
+    ("exchange/blind-investigation-2026-09-01/FABLE-RECORD.md",
+     "7a8e1bad42416f9a364e27b5494f2499090def39371344dfe39915f3c5dd1a75"),
+    ("fix_plan.md",
+     "905a43770135d0e3915dc6e53354c7f71b9619a37adef11e55e6876dd5f2501e"),
 }
 
 
@@ -1519,8 +1549,14 @@ class FictionalRegisterTest(unittest.TestCase):
         self.assertEqual(
             _VERBATIM_RECORD,
             {("research/FORK_SWEEP_RAW.md",
-              "a28583fa6bb7d64371561ad4c4d8beef22b78b808ea89665d4cc01aee6a4105d")},
-            "`_VERBATIM_RECORD` no longer holds exactly the one digest the "
+              "a28583fa6bb7d64371561ad4c4d8beef22b78b808ea89665d4cc01aee6a4105d"),
+             ("research/FORK_SWEEP_RAW.md",
+              "8a59780bb8cd2ba022bfa5ba2ea3b6e07af17a7d8b30c1f9b3390e36f69019e4"),
+             ("exchange/blind-investigation-2026-09-01/FABLE-RECORD.md",
+              "7a8e1bad42416f9a364e27b5494f2499090def39371344dfe39915f3c5dd1a75"),
+             ("fix_plan.md",
+              "905a43770135d0e3915dc6e53354c7f71b9619a37adef11e55e6876dd5f2501e")},
+            "`_VERBATIM_RECORD` no longer holds exactly the four digests the "
             "verbatim-record carve-out covers. Same rule as its two "
             "siblings: a row is a ruling, and a ruling shows in the diff")
 
