@@ -35,7 +35,14 @@ it has no caller either, so the conclusion below stands and only the count
 moved)** terminal-committing actions the statespec declares,
 exactly ONE has a production caller (`early_not_campus`, via
 `triage/ratify.py::dispose_not_campus`), so releasing every hold on an
-`active` card still leaves it with no act to fire. But the surface renders
+`active` card still leaves it with no act to fire. **Stale, corrected
+2026-09-30 (maker 4721, words only): four of the six now have a production
+caller — `early_not_campus` as above, and the terminal organ's
+(`worker.py::_terminal`) `seal_proof` (U11e) and `reterminalize` (U11i),
+and, from 2026-09-30, `close_unverified` for a card at `work_done` whose
+newest ride-back ask lapsed (U-CU); `late_not_campus` and `merge` still
+have none. The reason this read carries no `base` is unchanged.** But the
+surface renders
 no such sentence and cannot honestly invent one: WHICH terminals a human may
 reach is the founder's ruling, not this read's. A field nothing renders is a
 claim waiting to be made up, so it is gone and the fact is on the arc report

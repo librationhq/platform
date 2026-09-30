@@ -87,6 +87,14 @@ statespec declares, exactly ONE has a production caller
 `seal_proof` **and `reterminalize`** have none, and `resolved` is
 ~~unreachable BY CONSTRUCTION (0003's `resolved_requires_verified`)~~
 **unreachable because nothing advances the axes it needs**.
+**Stale, corrected 2026-09-30 (maker 4721, words only; doors 4720 and
+4722): four of the six now have a production caller — `early_not_campus`
+as above, and the terminal organ's (`worker.py::_terminal`) `seal_proof`
+(U11e, 2026-09-24) and `reterminalize` (U11i, 2026-09-24), and, from
+2026-09-30, `close_unverified` for a card at `work_done` whose newest
+ride-back ask lapsed (U-CU). `late_not_campus` and `merge` still have none, and
+`resolved` is reached: the terminal organ seals it over a verified
+export.**
 
 **BOTH CORRECTIONS ARE THE DOOR'S (F8, F9; 2026-08-30), old words kept
 because HOW each slipped is the lesson.**
@@ -162,7 +170,11 @@ U11f-b, which seals no word of its own and rides the mint's
 `impact.assessed`; a presumed ruling, SR-7).** So both tracks
 can now reach what 0003's CHECK asks, and `resolved` stays unreachable for
 a narrower reason: no production caller commits `resolve_pending_proof` or
-`seal_proof`.
+`seal_proof`. **Stale, corrected 2026-09-30 (maker 4721, words only): the
+terminal organ (`worker.py::_terminal`, U11e) commits both, over an export
+verified against the pinned authority, and `resolved` is reached; since
+2026-09-30 it also commits `close_unverified` for a card at `work_done`
+whose newest ride-back ask lapsed (U-CU).**
 
 Leg 8 therefore closes the loop for a TRIAGE-stage card — which is exactly
 the card the finding named — and the rest is the founder's ruling, not this

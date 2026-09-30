@@ -68,9 +68,11 @@ serves her words, and no GET names a reporter's contact; the ledger (gated
 with no session. The session-less POSTs are the member's two doors and the
 render seal, whose answers ①–⑥ pin (the SMS reply and the render answers
 whole, the web receipt by its disposition, redirect flag and ids), and the
-seat's sign-in and sign-out, the mail provider's callback and the email
+seat's sign-in and sign-out, the mail provider's callback, the email
 opt-out's act (ruling 116; its GET, asked with her ids above, is refused
-flat), which are not probed for what they return: for those four the pin
+flat) and, since 2026-09-30 (U-RP), the reporter's answer to the
+ride-back ask (`POST /n/{token}/{word}`), which are not probed for what
+they return: for those ~~four~~ five the pin
 sees a new or removed route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
@@ -168,13 +170,15 @@ WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: (`_resolved()`'s rows — HEAD and OPTIONS only where they are all a route
 #: has — that `_is_gated` calls ungated), measured at `9cda4210`; the same
 #: set at `23cf69b7` under the cured census (door 4550's A15); grown by the
-#: email opt-out's two (ruling 116; G-J1-b2). The GETs: the console's
+#: email opt-out's two (ruling 116; G-J1-b2), and by the ride-back answer's
+#: one (2026-09-30, U-RP). The GETs: the console's
 #: declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC and
 #: DOCKETED_OPEN), the member's one read (⑥b's, J-1.outsider), the intake
 #: posture, the notice page, the email opt-out's confirmation, the liveness
 #: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
 #: the render seal, the seat's sign-in and sign-out, the two provider
-#: webhooks, and the email opt-out's act.
+#: webhooks, the email opt-out's act, and the reporter's answer to the
+#: ride-back ask (2026-09-30).
 SESSIONLESS = {
     "GET /api/reports/{report_id}",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
@@ -189,9 +193,16 @@ SESSIONLESS = {
     #: 2026-09-30 (the ride-back ask, U-RP; maker 4718; re-bound under
     #: ruling 123): the reporter's answer to the ride-back ask. It takes a
     #: per-ask token and one of the words `yes`, `no` or `unsure`; it gives
-    #: a holder of a member's ids nothing — every refusal is the unknown
-    #: token's 404 bytes; it answers only a live ask on a fictional campus,
-    #: and returns only the seated thank-you.
+    #: a holder of a member's ids nothing — ~~every refusal is the unknown
+    #: token's 404 bytes~~ every refusal made with a UUID-shaped token —
+    #: one naming no live ask, a spent or expired one, or a word outside
+    #: the three — is the unknown token's 404 bytes, and a token that is not
+    #: UUID-shaped is refused 422 by the route's type before any read; it
+    #: answers only a live ask on a fictional campus, and ~~returns only the
+    #: seated thank-you~~ its success page carries the seated safety line,
+    #: the thank-you and the mark. (Corrected 2026-09-30, words only, by
+    #: maker 4721 — doors 4720 A4 and 4722 A4 — and re-bound again under
+    #: ruling 123.)
     "POST /n/{token}/{word}",
     "GET /docs/oauth2-redirect", "GET /redoc",
     "GET /stop-email/{token}", "POST /stop-email/{token}"}
