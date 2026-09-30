@@ -1,0 +1,31 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+Landing maker 4786, the ride-back pair's landing: the web tests at the landing's product head e32f110a57b2951221b3f9ef1500c99cbfac6811 (tree 2914ae98ec8262f96436dd1321384dfa78f25868), whose web/ tree equals r17's tip d3c31be4's (git diff --quiet d3c31be4 HEAD -- web/: exit 0).
+Dependencies: web/node_modules copied with cp -a from the worktree gh-ride-back-windows-end-4721 (read only) after shasum -a 256 web/package-lock.json printed the same digest in both trees (b30a76703eee...); nothing was downloaded, npm ci was not run.
+Command: npm --prefix <the landing worktree>/web test ; exit status 0.
+Clock: the run's own "Start at" line below; the hand's `date` after it returned read Thu Oct  1 02:40:23 IST 2026.
+
+The run's first lines, verbatim, blank lines omitted:
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose
+ RUN  v4.1.10 ~/Work/.libration-platform-worktrees/land-rideback-pair-2026-10-01/web
+ ✓ src/console/Dispatch.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 15ms
+
+Per test file, counted by script from the verbose reporter's passing lines (11 files, 371 tests; lines reporting a failure: 0):
+  src/a11y.test.tsx 29
+  src/console/CaseRoom.test.tsx 68
+  src/console/ConsoleShell.test.tsx 65
+  src/console/Dispatch.test.tsx 26
+  src/console/Escalations.test.tsx 27
+  src/console/Holds.test.tsx 31
+  src/console/LateDisposition.test.tsx 20
+  src/console/Ledger.test.tsx 43
+  src/console/Quarantine.test.tsx 30
+  src/console/Storm.test.tsx 13
+  src/console/reason.test.tsx 19
+
+The run's own summary, verbatim:
+ Test Files  11 passed (11)
+      Tests  371 passed (371)
+   Start at  02:39:52
+   Duration  30.94s (transform 2.33s, setup 0ms, import 5.77s, tests 76.88s, environment 13.57s)
