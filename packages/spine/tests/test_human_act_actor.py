@@ -301,6 +301,15 @@ HUMAN_ACTOR_SITES = {
     # block says why).**
     "verification.py": (1, ("verification.class_selected",
                             "verification.confirmed")),
+    # 2026-09-30 (the ride-back ask, U-RP; maker 4718; rulings 134–137):
+    # ONE mention (`_human`, one dict builder reused by all three seals,
+    # measured by this sweep), THREE literals — the named operator's
+    # approval staged as `class_selected`, and the reporter's Yes and No
+    # by the ask's link (`reporter-of:<report_id>`), which `commit_action`
+    # stages from REFINEMENT as `confirmed` and `negative`.
+    "ride_back.py": (1, ("verification.class_selected",
+                         "verification.confirmed",
+                         "verification.negative")),
     # TWO since F-008 (A) (2026-09-24): the manual entry's keying human,
     # and `close_work_order`'s `actor_ref` — the console close's human.
     "workorder/store.py": (2, ("workorder.linked", "workorder.closed")),
