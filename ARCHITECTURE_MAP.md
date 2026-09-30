@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**99 modules · 501 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -33,7 +33,6 @@
 - `class Refusal` — A fixed refusal's whole body: one sentence, no piece of the input.
 - `class ReportIn` — The member web channel's body — the TRUST BOUNDARY.
 - `class ReportOut` — —
-- `class ReportReadOut` — —
 - `class SafetyPostureOut` — —
 - `class SmsInboundIn` — The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 - `class SmsInboundOut` — —
@@ -48,7 +47,7 @@
 - `def intake_safety_posture` — §5.1a(iv): the intake surface reads this ON LOAD. True when the
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
-- `def report_read` — THE REPORTER'S READ — and it tells ONE thing (J-1.outsider, ruling
+- `def report_read` — THE RECEIPT'S DOOR — the reporter's read (ruling 144): her receipt
 - `def ride_back_answer` — THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member
 - `async def validation_refused` — Every validation refusal, on every route, gives back nothing the caller
@@ -141,6 +140,18 @@ THE CAMPUS IdP — the identity half of the T1 crossing, and ONLY that half.
 - `def provider` — The configured IdP, or None when this deployment has none.
 - `def required` — Has the founder DECLARED this deployment SSO-only? `SPINE_OIDC_REQUIRED`,
 - `def validate_id_token` — The provider's claim → a subject we can look a seat up by, or None.
+
+### `packages/spine/api/receipt_door.py`
+
+THE RECEIPT'S DOOR — a receipt opens that one report's status and nothing
+
+- `class Status` — —
+- `def read` — The report id THIS campus's key signed, or None — touching no
+- `def refused_page` — The one page for every link that opens nothing here.
+- `def render` — Her status page: the safety line, the title, what it says of her
+- `def status` — Her report's status on this fictional campus, or None — no such
+- `def token` — Her receipt: the report's 16 bytes and 16 of their MAC, base64url
+- `def unavailable_page` — The page when the database cannot answer.
 
 ### `packages/spine/api/session.py`
 
@@ -1396,11 +1407,11 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/work-orders/{wo_id}/close` | `api/console_api.py::router` | `console_close_work_order` |
 | GET | `/api/intake/safety-posture` | `api/app.py::app` | `intake_safety_posture` |
 | POST | `/api/reports` | `api/app.py::app` | `create_report` |
-| GET | `/api/reports/{report_id}` | `api/app.py::app` | `report_read` |
 | POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |
 | GET | `/healthz` | `api/app.py::app` | `healthz` |
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |
 | POST | `/n/{token}/{word}` | `api/app.py::app` | `ride_back_answer` |
+| GET | `/r/{receipt}` | `api/app.py::app` | `report_read` |
 | GET | `/stop-email/{token}` | `api/app.py::app` | `email_stop_confirm` |
 | POST | `/stop-email/{token}` | `api/app.py::app` | `email_stop_record` |
 | POST | `/webhooks/email/events` | `api/app.py::app` | `email_events` |
