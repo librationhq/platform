@@ -891,3 +891,20 @@ describe('PR77 bounded as-recorded Ledger', () => {
     if (result.incomplete.length) console.log('PR77 axe incomplete (not passes):', result.incomplete.map((r) => r.id))
   })
 })
+
+// Ruling 147 (2026-09-30, exchange/RULINGS_2026-09-30.md): a derived operator
+// screen lands marked "DRAFT, not locked" until the founder locks it. The
+// cutoff form is the derived control on this drawn screen (L6), so the mark
+// sits in it: once, as text an assistive technology reads. Where the form is
+// absent (the first read in flight) the section-7.2 case above already holds
+// that nothing at all renders.
+describe('ruling 147 — the derived cutoff control carries the DRAFT mark', () => {
+  it('marks the cutoff form "DRAFT, not locked", once, beside it', async () => {
+    await cutoffView()
+    const form = screen.getByLabelText('Recorded on or before').closest('form')!
+    const marks = screen.queryAllByText('DRAFT, not locked')
+    expect(marks).toHaveLength(1)
+    expect(form.contains(marks[0])).toBe(true)
+    expect(marks[0].closest('[aria-hidden="true"], [hidden]')).toBeNull()
+  })
+})
