@@ -548,5 +548,64 @@ class TestConfessionReopens(unittest.TestCase):
         self.assertGreater(r.fired["audience_added"], 0)
 
 
+class TestReopenEdge(unittest.TestCase):
+    """N4 (the ride-back plan v3 as corrected by Errata 1, revision 2; the
+    founder's rulings 134 and 135 of 2026-09-30; maker 4696): a reporter's
+    No moves the resolve track `work_done → in_progress` by ONE new edge,
+    `resolve_reopen`, sealed `verification.negative`. Written RED before the
+    model has the edge; its first assertion is a FAIL, never an ERROR."""
+
+    def test_the_NO_edge_fires_only_from_WORK_DONE_and_moves_only_RESOLVE(
+            self):
+        """*Failure mode:* the new edge is wider than ruled (it reopens a
+        card that is not `('active', 'work_done')`), moves an axis besides
+        `resolve`, or maps to no closed word.
+
+        *Construction:* the model's own actions at their default bounds; the
+        edge's guard asked of every `(base, resolve)` pair, and of
+        `('active', 'work_done')` under the other axes a card can carry
+        there; its effect applied to each.
+
+        *Surface read:* `statespec/model.py::actions`, the action's guard
+        and effect, `REFINEMENT` and `CLOSED_LITERALS`.
+
+        *σ:* the guard drops its resolve clause — red at the `in_progress`
+        negative case.
+
+        *First red before the build:* `assertIn("resolve_reopen", names)` —
+        no such action exists yet.
+        """
+        from packages.spine.statespec.model import CLOSED_LITERALS
+        acts = actions()
+        names = [a.name for a in acts]
+        self.assertIn("resolve_reopen", names,
+                      "the model has no edge for a reporter's No")
+        act = _act(acts, "resolve_reopen")
+        self.assertFalse(
+            act.guard(CardState(base=Base.ACTIVE,
+                                resolve=Resolve.IN_PROGRESS)),
+            "the NO edge fired on a card whose work is already in progress")
+        for base in Base:
+            for resolve in Resolve:
+                self.assertEqual(
+                    act.guard(CardState(base=base, resolve=resolve)),
+                    base is Base.ACTIVE and resolve is Resolve.WORK_DONE,
+                    f"resolve_reopen at ({base.value}, {resolve.value})")
+        for s in (CardState(base=Base.ACTIVE, resolve=Resolve.WORK_DONE,
+                            protect=Protect.PROTECT_COMPLETE,
+                            audiences=(Aud.SERVED,)),
+                  CardState(base=Base.ACTIVE, resolve=Resolve.WORK_DONE,
+                            protect=Protect.GUIDING, overlay=Overlay.ENGAGED,
+                            audiences=(Aud.SERVED, Aud.UNSERVED),
+                            stale_pending=True)):
+            self.assertTrue(act.guard(s), f"resolve_reopen refused at {s}")
+            self.assertEqual(act.effect(s),
+                             replace(s, resolve=Resolve.IN_PROGRESS),
+                             f"resolve_reopen moved more than resolve at {s}")
+        self.assertEqual(REFINEMENT["resolve_reopen"],
+                         ("verification.negative",))
+        self.assertIn("verification.negative", CLOSED_LITERALS)
+
+
 if __name__ == "__main__":
     unittest.main()
