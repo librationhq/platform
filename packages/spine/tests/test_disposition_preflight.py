@@ -143,25 +143,42 @@ class DispositionPreflight(unittest.TestCase):
         self.assertNotIn('member_ref',str(facts))
         self.assertEqual(facts['capabilities']['acceptance_transfer'],'unavailable')
 
-    def test_reporter_read_keeps_its_existing_triage_only_scope(self):
-        # Ordinary intake, then a starting fixture representing the existing
-        # verdict-error return. This is a reader regression, not proof of the
-        # return performer or a new reporter-telling mechanism.
+    def test_the_reporters_status_opens_only_through_her_receipt(self):
+        # Ordinary intake, then starting fixtures: the existing verdict-error
+        # return, then a routed card, then one turned away. This is a reader
+        # regression, not proof of the return performer. MB-1 (ruling 144;
+        # maker 4766): her status opens at her receipt's door and says each
+        # state whole; her report id opens nothing there.
         r=self.client.post('/api/reports',json={'content_text':'The fictional path light is out.'})
         self.assertEqual(r.status_code,200,r.text)
+        receipt=r.json().get('receipt')
+        self.assertIsNotNone(receipt,"the web receipt carries no key to her report's status")
+        from packages.spine import ride_back
+        from packages.spine.api import receipt_door as door
+        from packages.spine.tests.test_journey_1_member_reports import _page_texts
         card=r.json()['card_id']
         report=r.json()['report_id']
+        page=lambda *said:[ride_back.SAFETY,door.TITLE,*said,ride_back.DRAFT_MARK]  # noqa: E731
+        drafted=lambda words:f'{words} {door.NOT_SEATED}'  # noqa: E731
+        private=drafted(door.ANYONE_WITH_THE_LINK)
+        def status(path=f'/r/{receipt}'):
+            got=self.client.get(path)
+            return got.status_code,_page_texts(got.text)
         with self.conn.cursor() as c:
             c.execute("UPDATE spine.cards SET base='triaged' WHERE card_id=%s",(card,))
             c.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) VALUES (%s,%s,'card.reterminalized',%s)",(T,card,'{"verdict_error":true}'))
-        self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,200)
+        self.assertEqual(status(),(200,page(door.REENTERED_TRIAGE,private)))
         self.read(card)
-        self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,200)
-        for base in ('active','closed_not_campus'):
-            with self.conn.cursor() as c:
-                c.execute('UPDATE spine.cards SET base=%s WHERE card_id=%s',(base,card))
-            self.read(card)
-            self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,404)
+        self.assertEqual(status(),(200,page(door.REENTERED_TRIAGE,private)))
+        with self.conn.cursor() as c:
+            c.execute("UPDATE spine.cards SET base='active',resolve='owner_assigned' WHERE card_id=%s",(card,))
+        self.read(card)
+        self.assertEqual(status(),(200,page(drafted(door.DRAFTS['routed']),drafted(door.NO_NEED_TO_REPORT_AGAIN),private)))
+        with self.conn.cursor() as c:
+            c.execute("UPDATE spine.cards SET base='closed_not_campus' WHERE card_id=%s",(card,))
+        self.read(card)
+        self.assertEqual(status(),(200,page(door.SEATED['not_campus'],drafted(door.DRAFTS['not_campus']),private)))
+        self.assertEqual(status(f'/r/{report}'),(404,page(door.REFUSED)))
 
     def snapshot(self):
         # Complete tenant rows across the relevant domains, including leases
