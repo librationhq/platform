@@ -21,8 +21,8 @@ write its predicate refuses through; a state the store names that the matrix
 skips; a receipt answered with a state the model does not give; a bounce that
 does not demote; a generator that stops short of the model's reachable cells.
 "Upward" and "coercion" are the store's own ladder and edge list, not canon's
-evidence table: the SMS accept rung is the founder's open question, and these
-witnesses cannot see it. "Staged" means an `event_staging` row, not an
+evidence table; whether the SMS accept rung matches canon's table is not what
+these witnesses can see. "Staged" means an `event_staging` row, not an
 anchored proof. The twelve named conditions stay absent: NAMED_CONDITIONS is
 empty until the founder publishes them.
 """
