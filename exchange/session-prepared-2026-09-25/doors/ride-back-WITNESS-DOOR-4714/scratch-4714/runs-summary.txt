@@ -1,0 +1,6 @@
+test_statespec exit=1 wall=3
+test_verification exit=1 wall=154
+test_suite_integrity exit=0 wall=34
+test_archmap exit=0 wall=5
+test_tenancy_guard exit=0 wall=17
+test_verification(script) exit=1 wall=155

@@ -1,0 +1,12 @@
+test_governed_handoff_races exit=0 Ran 50 tests in 381.976s OK  WALL_SECONDS=382 EXIT=0 END=2026-09-30T06:34:48+0530
+test_governed_handoff exit=0 Ran 91 tests in 607.696s OK  WALL_SECONDS=609 EXIT=0 END=2026-09-30T06:44:57+0530
+test_migrations exit=0 Ran 10 tests in 0.427s OK  WALL_SECONDS=0 EXIT=0 END=2026-09-30T06:44:57+0530
+test_archmap exit=0 Ran 13 tests in 5.238s OK  WALL_SECONDS=6 EXIT=0 END=2026-09-30T06:45:03+0530
+test_tenant_coherence exit=0 Ran 6 tests in 15.882s OK  WALL_SECONDS=16 EXIT=0 END=2026-09-30T06:45:19+0530
+test_suite_integrity exit=0 Ran 6 tests in 35.544s OK  WALL_SECONDS=36 EXIT=0 END=2026-09-30T06:45:55+0530
+test_tenancy_guard exit=0 Ran 11 tests in 17.382s OK  WALL_SECONDS=17 EXIT=0 END=2026-09-30T06:46:12+0530
+test_paging exit=0 Ran 12 tests in 16.598s OK  WALL_SECONDS=17 EXIT=0 END=2026-09-30T06:46:29+0530
+test_overlay_release exit=0 Ran 11 tests in 33.923s OK  WALL_SECONDS=34 EXIT=0 END=2026-09-30T06:47:04+0530
+test_journey_1_member_reports exit=0 Ran 1 test in 19.772s OK  WALL_SECONDS=20 EXIT=0 END=2026-09-30T06:47:24+0530
+test_living_loop exit=0 Ran 20 tests in 32.227s OK  WALL_SECONDS=33 EXIT=0 END=2026-09-30T06:47:57+0530
+MODULES_DONE

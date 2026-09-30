@@ -1,0 +1,15 @@
+am2w1_s4_no_attempt_arm_admits_any_phase applied-equals-maker-diff cmp=0
+am2w1_s4_no_attempt_arm_admits_any_phase exit=1 Ran 5 tests in 88.412s FAILED (failures=1) 
+am2w2_store_clause_removed applied-equals-maker-diff cmp=0
+am2w2_store_clause_removed exit=1 Ran 7 tests in 120.046s FAILED (failures=1) 
+am2w3_sS_store_second_conjunct_dropped applied-equals-maker-diff cmp=0
+am2w3_sS_store_second_conjunct_dropped exit=1 Ran 7 tests in 119.757s FAILED (failures=1) 
+am2w3_sO_organ_second_disjunct_dropped applied-equals-maker-diff cmp=0
+am2w3_sO_organ_second_disjunct_dropped exit=1 Ran 7 tests in 119.891s FAILED (failures=1) 
+am2w4_store_read_unobserved_only applied-equals-maker-diff cmp=0
+am2w4_store_read_unobserved_only exit=1 Ran 5 tests in 88.219s FAILED (failures=1) 
+ew6b_restore_returns_none applied-equals-maker-diff cmp=0
+ew6b_restore_returns_none exit=1 Ran 5 tests in 87.941s FAILED (failures=3) 
+a2_store_first_conjunct_dropped applied-equals-maker-diff cmp=0
+a2_store_first_conjunct_dropped exit=1 Ran 7 tests in 119.935s FAILED (failures=1, errors=1) 
+SIGMAS_DONE

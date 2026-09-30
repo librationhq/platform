@@ -1,0 +1,67 @@
+TREE=/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4711/wt HEAD=ca85a7dfaf1ba5b64058f19e5306095fda300622 DIRTY=1 START=2026-09-30T06:59:59+0530 ARGS=packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store)
+AM2-W1 — E-19 end to end (PR-138; plan v2 §5.1), in place of E-W6. ... FAIL
+test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual)
+AM2-W2 — E-17 end to end (PR-138; plan v2 §5.2). ... ok
+test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals)
+AM2-W3 — FM-6, the lawful pinned binding (door 4699's B1; plan v2 ... ok
+test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence)
+AM2-W4 — S2's refused-current arm (door 4699's A3 of its first ... FAIL
+test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches)
+E-W6b — R5 keeps what worked (door 4678's drive D8). ... FAIL
+
+======================================================================
+FAIL: test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store)
+AM2-W1 — E-19 end to end (PR-138; plan v2 §5.1), in place of E-W6.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4711/wt/packages/spine/tests/test_governed_handoff_races.py", line 1973, in test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store
+    self.assertEqual(gh.cutc_organ(back).get('restored'), 1,
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     (gh.cutc_organ(back), gh.cutc_episode(self, card), gh.cutc_pages(self)))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : ({'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, {'phase': 'manual_required', 'card_id': '9d56d9b2-f153-4cb7-bf7d-36fab4ed253a', 'page_id': 'b54444f0-eb91-4bf8-990c-43bff9eead20', 'revision': 8, 'origin_at': '2026-09-30T01:30:15.741496+00:00', 'tenant_id': '135c1046-b811-44fd-808b-9c71136d24f8', 'episode_id': '33e7112c-7db0-4112-8560-ca0657292be7', 'artifact_id': '93b60b52-a054-4347-bb27-a9160d25914b', 'attempt_ids': ['3d12d4d5-9072-409b-aeb4-9226773bf4cf', '7029b8c1-fd86-417b-bd08-0a5db358f58a', '3949833e-f9f8-4ad9-85cc-728ca37b0615', '3259d4e6-30ae-4152-b25f-0aa8b4dcf6aa'], 'next_due_at': '2026-09-30T01:31:15.861018+00:00', 'page_status': 'recorded_seam', 'predecessor': {'seq': 4, 'tenant_id': '135c1046-b811-44fd-808b-9c71136d24f8', 'row_hash_sha256_hex': '1187aea2595ee684c311ecb896621fc0ff6097e78ebee4e606742272ad8d68df'}, 'first_due_at': '2026-09-30T01:31:15.741496+00:00', 'origin_basis': 'callback_stage', 'claim_request': None, 'contact_index': 1, 'manual_reason': 'adapter_missing', 'claim_requests': {}, 'artifact_sha256': 'ddc9bf1ebe3a17b6d325896d67f1dfa87e4b92ea5466c834e64a835b2bfd88b6', 'predecessor_seq': 4, 'first_attempt_at': '2026-09-30T01:30:15.861018+00:00', 'last_observed_at': '2026-09-30T01:31:15.977167+00:00', 'recovery_pending': False, 'owner_operator_id': '6dc47047-c660-455e-a52c-a2b910087c0d', 'transition_snapshot': {'proofs': [{'data': {}, '_actor': {'ref': 'emergency_handoff_worker', 'type': 'system_job'}, 'schema': 'emergency-handoff/v1', 'revision': 8, 'to_phase': 'manual_required', 'operation': 'manual_required', 'permit_id': None, 'attempt_id': None, 'episode_id': '33e7112c-7db0-4112-8560-ca0657292be7', 'from_phase': 'queued', 'simulation': True, 'artifact_id': '93b60b52-a054-4347-bb27-a9160d25914b', 'observed_at': '2026-09-30T01:31:15.977167Z', 'predecessor': {'seq': 4, 'tenant_id': '135c1046-b811-44fd-808b-9c71136d24f8', 'row_hash_sha256_hex': '1187aea2595ee684c311ecb896621fc0ff6097e78ebee4e606742272ad8d68df'}, 'reason_code': 'adapter_missing', 'effective_at': '2026-09-30T01:31:15.977167Z', 'owner_status': 'active', 'artifact_sha256': 'ddc9bf1ebe3a17b6d325896d67f1dfa87e4b92ea5466c834e64a835b2bfd88b6', 'owner_operator_id': '6dc47047-c660-455e-a52c-a2b910087c0d'}], 'after_sha256': 'f6933d8c58d968418fee41738229cf451ab77c54094a11c999ae822805b2218e', 'before_sha256': '32fd989e5533470cf6ec9f9e3ff6ce5ee2c3c45de309b3feeb5948bd017d741a', 'episode_after': {'phase': 'manual_required', 'page_id': None, 'revision': 8, 'tenant_id': '135c1046-b811-44fd-808b-9c71136d24f8', 'episode_id': '33e7112c-7db0-4112-8560-ca0657292be7', 'next_due_at': '2026-09-30T01:31:15.861018+00:00', 'page_status': 'not_due', 'contact_index': 1, 'manual_reason': 'adapter_missing', 'first_attempt_at': '2026-09-30T01:30:15.861018+00:00', 'last_observed_at': '2026-09-30T01:31:15.977167+00:00', 'recovery_pending': False, 'first_deadline_missed_at': '2026-09-30T01:31:15.92128+00:00'}, 'episode_before': {'phase': 'queued', 'page_id': None, 'revision': 7, 'tenant_id': '135c1046-b811-44fd-808b-9c71136d24f8', 'episode_id': '33e7112c-7db0-4112-8560-ca0657292be7', 'next_due_at': '2026-09-30T01:31:15.861018+00:00', 'page_status': 'not_due', 'contact_index': 1, 'manual_reason': None, 'first_attempt_at': '2026-09-30T01:30:15.861018+00:00', 'last_observed_at': '2026-09-30T01:31:15.95402+00:00', 'recovery_pending': False, 'first_deadline_missed_at': '2026-09-30T01:31:15.92128+00:00'}}, 'first_deadline_missed_at': '2026-09-30T01:31:15.92128+00:00'}, [{'card_id': '9d56d9b2-f153-4cb7-bf7d-36fab4ed253a', 'channel': 'seam', 'page_id': 'b54444f0-eb91-4bf8-990c-43bff9eead20', 'sent_at': '2026-09-30T01:31:15.991003+00:00', 'acked_at': None, 'acked_by': None, 'tenant_id': '135c1046-b811-44fd-808b-9c71136d24f8', 'subject_id': '33e7112c-7db0-4112-8560-ca0657292be7', 'contact_ref': 'fictional-cure-oncall', 'ack_deadline': '2026-09-30T02:01:15.991003+00:00', 'subject_kind': 'emergency_handoff', 'stale_sealed_at': None}])
+
+======================================================================
+FAIL: test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence)
+AM2-W4 — S2's refused-current arm (door 4699's A3 of its first
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4711/wt/packages/spine/tests/test_governed_handoff_races.py", line 2162, in test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence
+    self.assertEqual([(f['data'], f['attempt_id']) for f in gh.cutc_facts(self, card)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if f['operation'] == 'seam_restored'],
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [({'from_reason': 'backend_unavailable', 'restored_phase': 'awaiting_human',
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        'resolution': 'refused'}, attempts[0]['attempt_id'])], (organ, back['errors']))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [({'from_reason': 'backend_unavailable', '[96 chars]63')]
+
+Second list contains 1 additional elements.
+First extra element 0:
+({'from_reason': 'backend_unavailable', 'restored_phase': 'awaiting_human', 'resolution': 'refused'}, '6e06aabe-9eb1-4c06-b866-796f55402263')
+
+- []
++ [({'from_reason': 'backend_unavailable',
++    'resolution': 'refused',
++    'restored_phase': 'awaiting_human'},
++   '6e06aabe-9eb1-4c06-b866-796f55402263')] : ({'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 1, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, {})
+
+======================================================================
+FAIL: test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches)
+E-W6b — R5 keeps what worked (door 4678's drive D8).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4711/wt/packages/spine/tests/test_governed_handoff_races.py", line 2017, in test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches
+    self.assertEqual(gh.cutc_organ(back).get('restored'), 1, back)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : {'errors': {}, 'emergency_handoff': {'discovered': 0, 'bound': 0, 'claimed': 0, 'entered': 0, 'accepted': 0, 'refused': 0, 'unknown': 0, 'recovered': 0, 'restored': 0, 'advanced': 0, 'deadline_missed': 0, 'origin_corrected': 0, 'manual': {}, 'held': {'drift': 0, 'cap': 0}, 'contention': 0, 'over_budget': 0, 'failures': [], 'pages': {'sent': 0, 'unconfigured': 0, 'stale': 0}}, 'understanding': {'unconfigured': 'understanding (call · prompts · model · release · breaker)'}, 'lifecycle': {'expired': 0}, 'dispatch': {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, 'last_inch': {'opened': 0, 'standing': 0, 'refused': 0}, 'chain': {'sealed': 0, 'quarantined': 0, 'anchored': 0, 'anchoring': 'unconfigured'}, 'terminal': {'unconfigured': 'sign + trusted_ca_pem (the anchor, and the authority the export is verified against)'}, 'ratified': {'unconfigured': 'calendar_window (which seat answers now)'}, 'workorder': {'drafted': 0, 'in_flight': 0, 'push_failed': 0, 'elevated_withheld': 0, 'stranded': 0, 'failures': []}, 'stale': {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0}, 'page': {'unconfigured': 'calendar_window (the page fires after hours)'}}
+
+----------------------------------------------------------------------
+Ran 5 tests in 87.941s
+
+FAILED (failures=3)
+WALL_SECONDS=89 EXIT=1 END=2026-09-30T07:01:28+0530

@@ -1,0 +1,13 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index 55a915a5..5511abe2 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -925,7 +925,7 @@ BEGIN
+     OR NEW.manual_reason IS NOT NULL OR EXISTS(SELECT 1 FROM spine.emergency_handoff_attempts WHERE tenant_id=NEW.tenant_id
+        AND episode_id=NEW.episode_id AND outcome='accepted') THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
+    attempt:=(SELECT x FROM spine.emergency_handoff_attempts x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id
+-       AND x.contact_index=OLD.contact_index);
++       AND x.contact_index=OLD.contact_index AND x.status<>'observed');
+    box:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=attempt.attempt_id);
+    IF attempt.attempt_id IS NULL THEN
+     IF NEW.phase<>'queued' THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;reason:='no_intent';

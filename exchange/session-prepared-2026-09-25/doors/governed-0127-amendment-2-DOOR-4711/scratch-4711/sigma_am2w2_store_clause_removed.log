@@ -1,0 +1,32 @@
+TREE=/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4711/wt HEAD=ca85a7dfaf1ba5b64058f19e5306095fda300622 DIRTY=1 START=2026-09-30T06:52:29+0530 ARGS=packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store)
+AM2-W1 — E-19 end to end (PR-138; plan v2 §5.1), in place of E-W6. ... ok
+test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual)
+AM2-W2 — E-17 end to end (PR-138; plan v2 §5.2). ... FAIL
+test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals)
+AM2-W3 — FM-6, the lawful pinned binding (door 4699's B1; plan v2 ... ok
+test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence)
+AM2-W4 — S2's refused-current arm (door 4699's A3 of its first ... ok
+test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches)
+E-W6b — R5 keeps what worked (door 4678's drive D8). ... ok
+test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat (packages.spine.tests.test_governed_handoff.GovernedHandoffCutCDiscoveryAndLadder.test_C_W4_a_callback_before_the_fold_is_bound_on_the_next_beat)
+C-W4 — the two-beat fold boundary (Contract "Actual worker order"). ... ok
+test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals (packages.spine.tests.test_governed_handoff.GovernedHandoffCutBRemaining.test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals) ... ok
+
+======================================================================
+FAIL: test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual)
+AM2-W2 — E-17 end to end (PR-138; plan v2 §5.2).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4711/wt/packages/spine/tests/test_governed_handoff_races.py", line 2068, in test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual
+    self.assertEqual(probe, ('23514', 'eh_episode_transition'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != ('23514', 'eh_episode_transition')
+
+----------------------------------------------------------------------
+Ran 7 tests in 120.046s
+
+FAILED (failures=1)
+WALL_SECONDS=120 EXIT=1 END=2026-09-30T06:54:29+0530

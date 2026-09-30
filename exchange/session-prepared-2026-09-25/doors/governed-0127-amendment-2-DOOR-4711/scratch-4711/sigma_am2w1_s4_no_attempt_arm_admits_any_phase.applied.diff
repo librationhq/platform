@@ -1,0 +1,13 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index 55a915a5..314adcd1 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -928,7 +928,7 @@ BEGIN
+        AND x.contact_index=OLD.contact_index);
+    box:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=attempt.attempt_id);
+    IF attempt.attempt_id IS NULL THEN
+-    IF NEW.phase<>'queued' THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;reason:='no_intent';
++    reason:='no_intent';
+    ELSIF attempt.status='observed' AND attempt.outcome='refused' THEN
+     IF NEW.phase<>'awaiting_human' THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;reason:='refused';
+    ELSE

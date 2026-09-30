@@ -1,0 +1,350 @@
+diff --git a/packages/spine/tests/test_governed_handoff_races.py b/packages/spine/tests/test_governed_handoff_races.py
+index 7182b112..bd3fdfba 100644
+--- a/packages/spine/tests/test_governed_handoff_races.py
++++ b/packages/spine/tests/test_governed_handoff_races.py
+@@ -1587,8 +1587,23 @@ class GovernedHandoffCutCConfirmation(unittest.TestCase):
+ # no skip; no clock override, backdating or trigger disablement; every wait
+ # polls the DATABASE clock (or a named Timer) under a bound whose breach is
+ # a failure that says so. Fictional campuses, contacts and 555-01xx only.
++#
++# PR-142 (maker 4706, 2026-09-30): the second reviewed amendment of 0127's
++# store guards (E-19, E-17; investigator 4692's plan v2, door 4699 SAFE).
++# E-W6 is replaced by AM2-W1, a checker change (ruling 64); AM2-W2, AM2-W3
++# and AM2-W4 follow E-W6b; `_probe` joins the apparatus. Written before the
++# amendment: AM2-W1 and AM2-W2 RED on 8e9a12da at the assertion each
++# docstring names; AM2-W3 and AM2-W4 green there by construction, each with
++# a mandatory σ. The null-artifact halves of E-17's two clauses are
++# witnessed by `test_governed_handoff`'s C-W4 (a callback staged before the
++# fold, bound on the next beat): the store clause without its first
++# conjunct refuses that binding, `_BINDABLE`'s clause without its first
++# disjunct never nominates it; the store one also reddens
++# `test_awaiting_fold_then_actual_source_and_ambiguous_wrong_link_refusals`
++# (its direct `phase='queued'` UPDATE on an awaiting-fold episode). Door
++# 4699's A2.
+ # ═════════════════════════════════════════════════════════════════════════
+-CUTC_NOT_FICTIONAL = 'HandoffRefused: This handoff unit serves the fictional enclosure only.'
++CUTC_NOT_FICTIONAL ='HandoffRefused: This handoff unit serves the fictional enclosure only.'
+ 
+ 
+ class CutCUnsentCommit(psycopg.Connection):
+@@ -1617,7 +1632,11 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+     pass 5's per-row isolation under the contract's timeouts (E-W5), S2
+     restoration of the attempt the guard reads (E-W6, E-W6b), and the IDLE
+     check after an uncertain ACK (E-W7, E-W7b). Owner DSN; one fresh
+-    fictional campus per method (the isolated store fixture)."""
++    fictional campus per method (the isolated store fixture).
++    PR-142 (maker 4706, 2026-09-30): E-W6 is replaced by AM2-W1, S2's
++    restoration at the episode's current index once E-19's amendment lifts
++    R5's restriction; AM2-W2 and AM2-W3 witness E-17's pinned binding, and
++    AM2-W4 S2's refused-current arm."""
+     @classmethod
+     def setUpClass(cls):
+         cls.addClassCleanup(db_util.stop_db)
+@@ -1703,6 +1722,21 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+         gh.cutc_until(self, 'SELECT NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=%s)', (pid,), 15,
+                       'the closed session ' + str(pid) + ' ended')
+ 
++    def _probe(self, sql, params):
++        """`gh.handoff_named`'s shape — the sqlstate and constraint name, read
++        after `SET CONSTRAINTS ALL IMMEDIATE`, as `spine_app` — but always
++        rolled back and RETURNED, so a witness asserts it last: None when the
++        store admits the write, else (sqlstate, constraint). Any other error,
++        or an update that matched no row, reads red, never a pass."""
++        try:
++            with self.conn.transaction(force_rollback=True):
++                self.conn.execute('SET LOCAL ROLE spine_app')
++                self.conn.execute(sql, params)
++                self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
++        except psycopg.Error as exc:
++            return exc.sqlstate, exc.diag.constraint_name
++        return None
++
+     # ── the enclosure (door 4679 B1, A5) ────────────────────────────────
+     def test_E_W1_a_campus_flagged_false_before_the_beat_is_refused_before_any_write(self):
+         """E-W1 — door 4679 B1 (its B4.c), R1.
+@@ -1882,47 +1916,78 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+         self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [second])
+ 
+     # ── S2 restoration reads the attempt the guard reads (door 4678 B1) ──
+-    def test_E_W6_a_refused_contact_then_a_seamless_advance_stays_manual(self):
+-        """E-W6 — door 4678 B1 (its drive D3), R5.
+-
+-        Failure mode: after a refused contact 0, an advance and a no-seam
+-        manualization at index 1 with no attempt there, the seam's return
+-        restores the episode to `awaiting_human` from the LATEST attempt
+-        (index 0) — a parked ladder: never contacted, never exhausted, no
+-        further page. Construction: a two-contact authority whose first
+-        contact the fake refuses, an on-call row; beat (seam) → refused at 0;
+-        after entry_at + 60 s (real time), a beat with no seam → advanced and
+-        manual `adapter_missing` at 1; then three beats with the seam.
+-        Surface: the episode's phase/reason/index, each organ's `restored`,
+-        the progress operations, the fake's calls, `spine.pages`.
+-        σ (R5's hunk): `_CURRENT` → true (the latest attempt, whatever its
+-        index) → RED at the first assertion.
+-        First RED on 419912b4: the episode after the first seam beat
+-        ("manual_required/adapter_missing at 1"; it reads awaiting_human)."""
++    def test_AM2_W1_a_refused_contact_then_a_seamless_advance_resumes_at_the_current_contact_on_a_new_store(self):
++        """AM2-W1 — E-19 end to end (PR-138; plan v2 §5.1), in place of E-W6.
++
++        Failure modes: FM-1 — after a refused contact 0, an advance and a
++        no-seam manualization at index 1 with no attempt there, the seam's
++        return leaves the ladder parked: never contacted again, never
++        exhausted, no further page. FM-8 — the seam returns on a NEW store
++        identity, and a nomination that matches an older attempt's store
++        excludes the episode. FM-2 (the probe) — the store admits
++        `awaiting_human` at an index with no attempt.
++        Construction: E-W6's — a two-contact authority whose first contact
++        the fake refuses, an on-call row; a beat on the first store →
++        refused at 0; after entry_at + 60 s (real time), a beat with no seam
++        → advanced, then manual `adapter_missing` at 1, one page. That half
++        holds before the amendment too: the ladder is stopped and a human is
++        paged. Then a probe asking `awaiting_human`, a SECOND store with a
++        fresh identity, and one beat on it.
++        Surface: the organ's `restored`; the staged `seam_restored` facts as
++        (data, attempt_id); the route read `GET /api/console/cards/{card_id}/
++        emergency-handoff`; the attempts' `expected_store_uuid` through
++        `gh.cutc_attempts` (the route does not expose it); each store's calls
++        (`gh.cutc_store(path1, db_util.TENANT)[1]`, `…(path2, …)[1]`);
++        `spine.pages`; the probe, asserted LAST.
++        What E-W6 held is kept: the three assertions before the seam returns
++        are its own, and a parking at `awaiting_human` is refused end to end
++        (σ2 below: asked for, the store refuses it) and by the probe.
++        σ1 (0127's `seam_restored` read back to the latest attempt) → RED at
++        "restored 1": the organ asks queued, the store requires
++        awaiting_human. σ2 (`_restore`'s read back to the latest attempt) →
++        RED there: the organ asks awaiting_human, the store requires queued.
++        σ3 (`_RESTORABLE`'s read alone back to the latest attempt) → RED
++        there: index 0's store is the first store's, so the store filter
++        excludes the episode. σ4 (0127's no-attempt arm without its
++        `NEW.phase<>'queued'` refusal) → RED only at the probe.
++        First RED on 8e9a12da: "restored 1" (restored 0; the episode still
++        manual_required/adapter_missing at 1, one page)."""
+         gh.cutc_ratify(self, contacts=(gh.CUTC_DESK, gh.CUTC_SECOND))
+         _, card = gh.cutc_card(self)
+         self._oncall()
+-        path, fake = gh.cutc_fake(self, refused=(gh.CUTC_DESK['contact_ref'],))
+-        first = gh.cutc_beat(self, fake, 'fictional-cure-w6')
++        path1, fake1 = gh.cutc_fake(self, refused=(gh.CUTC_DESK['contact_ref'],))
++        first = gh.cutc_beat(self, fake1, 'fictional-am2-w1')
+         attempts = gh.cutc_attempts(self, card)
+         self.assertEqual([(a['contact_index'], a['status'], a['outcome']) for a in attempts],
+                          [(0, 'observed', 'refused')], first)
+         gh.cutc_after_entry(self, attempts[0]['attempt_id'])
+-        seamless = gh.cutc_beat(self, None, 'fictional-cure-w6')
++        seamless = gh.cutc_beat(self, None, 'fictional-am2-w1')
+         episode = gh.cutc_episode(self, card)
+         self.assertEqual((episode['phase'], episode['manual_reason'], episode['contact_index'],
+                           len(gh.cutc_attempts(self, card))), ('manual_required', 'adapter_missing', 1, 1), seamless)
+-        restored = []
+-        for _ in range(3):
+-            out = gh.cutc_beat(self, fake, 'fictional-cure-w6')
+-            episode = gh.cutc_episode(self, card)
+-            self.assertEqual((episode['phase'], episode['manual_reason'], episode['contact_index']),
+-                             ('manual_required', 'adapter_missing', 1), out)
+-            restored.append(gh.cutc_organ(out).get('restored'))
+-        self.assertEqual(restored, [0, 0, 0])
+-        self.assertNotIn('seam_restored', gh.cutc_operations(self, card))
+-        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'refused': 1})
+         self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
++        probe = self._probe("UPDATE spine.emergency_handoffs SET phase='awaiting_human',manual_reason=NULL "
++                            'WHERE tenant_id=%s AND episode_id=%s', (db_util.TENANT, episode['episode_id']))
++        path2, fake2 = gh.cutc_fake(self)
++        back = gh.cutc_beat(self, fake2, 'fictional-am2-w1')
++        self.assertEqual(gh.cutc_organ(back).get('restored'), 1,
++                         (gh.cutc_organ(back), gh.cutc_episode(self, card), gh.cutc_pages(self)))
++        self.assertEqual([(f['data'], f['attempt_id']) for f in gh.cutc_facts(self, card)
++                          if f['operation'] == 'seam_restored'],
++                         [({'from_reason': 'adapter_missing', 'restored_phase': 'queued', 'resolution': 'no_intent'},
++                           None)])
++        gh.handoff_login(self)
++        read = self.client.get('/api/console/cards/' + card + '/emergency-handoff').json()['episode']
++        self.assertEqual((read['phase'], read['contact_index'], [(a['contact_index'], a['status'], a['outcome'],
++                                                                  a['outbox_state']) for a in read['attempts']]),
++                         ('awaiting_human', 1, [(0, 'observed', 'refused', 'observed'),
++                                                (1, 'observed', 'accepted', 'observed')]))
++        self.assertEqual([a['expected_store_uuid'] for a in gh.cutc_attempts(self, card)],
++                         [fake1.store_uuid, fake2.store_uuid])
++        self.assertEqual((gh.cutc_store(path1, db_util.TENANT)[1], gh.cutc_store(path2, db_util.TENANT)[1]),
++                         ({'refused': 1}, {'accepted': 1}))
++        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
++        self.assertEqual(probe, ('23514', 'eh_episode_transition'))
+ 
+     def test_E_W6b_restoration_with_no_attempt_still_restores_and_dispatches(self):
+         """E-W6b — R5 keeps what worked (door 4678's drive D8).
+@@ -1936,7 +2001,11 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+         operations; the fake's calls.
+         GREEN on 419912b4 BY CONSTRUCTION (the tip's restoration already does
+         this); its σ is mandatory: `_CURRENT` → false (the restoration arm
+-        restores nothing) → RED at "restored 1"."""
++        restores nothing) → RED at "restored 1".
++        PR-138 (maker 4706, 2026-09-30): E-19's amendment removes `_CURRENT`;
++        from it on, the σ is `_restore` returning None directly after
++        `_rows(cur, t, ep)` → RED at "restored 1". Its failure mode is plan
++        v2's FM-5."""
+         gh.cutc_ratify(self)
+         _, card = gh.cutc_card(self)
+         path, fake = gh.cutc_fake(self)
+@@ -1949,6 +2018,163 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
+         self.assertIn('seam_restored', gh.cutc_operations(self, card))
+         self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'accepted': 1})
+ 
++    def test_AM2_W2_an_episode_pinned_before_its_head_is_replaced_stays_bound_and_goes_manual(self):
++        """AM2-W2 — E-17 end to end (PR-138; plan v2 §5.2).
++
++        Failure modes: FM-3 — an episode pinned to head A while A's proof
++        was pending is bound to B, the head that replaced A, and B's ladder
++        is run under an authority the episode never had. FM-4 — the organ
++        asks to bind what the store refuses, and files a failure every beat.
++        Construction: a card folded FIRST (`cutc_card` folds every staged
++        row of the campus, so a head ratified before it would seal before
++        discovery), then A ratified unfolded, an on-call row; a beat with no
++        seam → discovery pins A `waiting_proof` (and `chain` seals A in that
++        beat); B ratified, replacing A (A revoked); a probe asking `queued`;
++        one beat with the seam.
++        Surface: the first beat's organ (`bound` 0, `failures` []: door
++        4699's A1); the route read `GET /api/console/cards/{card_id}/
++        emergency-handoff`; the staged progress operations; the fake's
++        receipts and calls; `spine.pages`; the probe, asserted LAST.
++        σ (0127's new binding clause removed; mandatory) → RED only at the
++        probe; σ (`_BINDABLE`'s new clause removed) → RED at
++        "manual_required/artifact_revoked" (the bind is refused, a failure
++        filed, the episode left waiting_proof); both removed → RED at the
++        first assertion after the second beat; `_BINDABLE`'s clause written
++        without its parentheses → RED at the first beat's `failures` (door
++        4699's A1: the organ asks to bind a pending head, the store refuses).
++        First RED on 8e9a12da: "artifact_id is A" (it reads B; the organ
++        bound 1, claimed 1, accepted 1)."""
++        _, card = gh.cutc_card(self)
++        a = gh.cutc_ratify(self, fold=False)
++        self._oncall()
++        path, fake = gh.cutc_fake(self)
++        pinned = gh.cutc_beat(self, None, 'fictional-am2-w2')
++        episode = gh.cutc_episode(self, card) or {}
++        self.assertEqual((episode.get('phase'), episode.get('artifact_id')), ('waiting_proof', a['artifact_id']), pinned)
++        self.assertEqual((gh.cutc_organ(pinned).get('bound'), gh.cutc_organ(pinned).get('failures')), (0, []), pinned)
++        gh.cutc_ratify(self, contacts=(gh.CUTC_SECOND,))
++        probe = self._probe("UPDATE spine.emergency_handoffs SET phase='queued' WHERE tenant_id=%s AND episode_id=%s",
++                            (db_util.TENANT, episode['episode_id']))
++        out = gh.cutc_beat(self, fake, 'fictional-am2-w2')
++        gh.handoff_login(self)
++        read = self.client.get('/api/console/cards/' + card + '/emergency-handoff').json()['episode']
++        self.assertEqual(read.get('artifact_id'), a['artifact_id'], (gh.cutc_organ(out), out['errors'], read))
++        self.assertEqual((read['phase'], read['manual_reason']), ('manual_required', 'artifact_revoked'),
++                         gh.cutc_organ(out))
++        self.assertEqual(read['attempts'], [])
++        self.assertEqual(gh.cutc_store(path, db_util.TENANT), ([], {}))
++        self.assertNotIn('authority_bound', gh.cutc_operations(self, card))
++        self.assertEqual([p['subject_id'] for p in gh.cutc_pages(self)], [episode['episode_id']])
++        self.assertEqual(probe, ('23514', 'eh_episode_transition'))
++
++    def test_AM2_W3_an_episode_pinned_to_a_pending_head_binds_to_that_same_head_once_it_seals(self):
++        """AM2-W3 — FM-6, the lawful pinned binding (door 4699's B1; plan v2
++        §5.3): Contract 4650:67, "Waiting_proof may become queued once its
++        exact retained predecessor successfully seals".
++
++        Failure mode: FM-6 — a pinned episode whose OWN head seals is refused
++        its binding, or never nominated, and strands.
++        Construction: AM2-W2's first four steps without the on-call row
++        (nothing here reads a page): a card folded first, A ratified
++        unfolded, a beat with no seam → `waiting_proof` pinned to A, nothing
++        bound or filed (door 4699's A1); then one beat with the seam.
++        Surface: the staged progress operations; the organ's `bound` and
++        `failures`; the route read `GET /api/console/cards/{card_id}/
++        emergency-handoff`; the fake's calls.
++        GREEN on 8e9a12da BY CONSTRUCTION (0127's binding branch admits an
++        episode's own head, and neither new clause refuses it); its σs are
++        mandatory, each on one of the amendment's own clauses: σ-S (0127's
++        clause without its second conjunct, `OR (OLD.artifact_id IS NOT
++        NULL)`) → the store refuses, a failure is filed → RED at "one
++        authority_bound"; σ-O (`_BINDABLE`'s clause without its second
++        disjunct, `AND (h.artifact_id IS NULL)`) → never nominated, left
++        waiting_proof → RED there; `_BINDABLE`'s clause written without its
++        parentheses → RED at the first beat's `failures`."""
++        _, card = gh.cutc_card(self)
++        a = gh.cutc_ratify(self, fold=False)
++        path, fake = gh.cutc_fake(self)
++        pinned = gh.cutc_beat(self, None, 'fictional-am2-w3')
++        episode = gh.cutc_episode(self, card) or {}
++        self.assertEqual((episode.get('phase'), episode.get('artifact_id')), ('waiting_proof', a['artifact_id']), pinned)
++        self.assertEqual((gh.cutc_organ(pinned).get('bound'), gh.cutc_organ(pinned).get('failures')), (0, []), pinned)
++        out = gh.cutc_beat(self, fake, 'fictional-am2-w3')
++        organ = gh.cutc_organ(out)
++        self.assertEqual(gh.cutc_operations(self, card).count('authority_bound'), 1, (organ, out['errors']))
++        self.assertEqual((organ.get('bound'), organ.get('failures')), (1, []), out)
++        gh.handoff_login(self)
++        read = self.client.get('/api/console/cards/' + card + '/emergency-handoff').json()['episode']
++        self.assertEqual((read['artifact_id'], read['phase'], [(x['contact_index'], x['status'], x['outcome'],
++                                                                x['outbox_state']) for x in read['attempts']]),
++                         (a['artifact_id'], 'awaiting_human', [(0, 'observed', 'accepted', 'observed')]))
++        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'accepted': 1})
++
++    def test_AM2_W4_a_known_refused_current_attempt_is_restored_to_awaiting_human_on_its_pinned_cadence(self):
++        """AM2-W4 — S2's refused-current arm (door 4699's A3 of its first
++        report; plan v2 §5.4; door 4678's drive D10).
++
++        Failure mode: FM-7 — a known-refused CURRENT attempt is not restored
++        to `awaiting_human` on its pinned cadence, because a rewritten read
++        misses an observed attempt.
++        Construction: a two-contact authority whose first contact the fake
++        refuses; one beat with the fake's class `accept` wrapped, as P-W3
++        wraps it: the real accept commits a refused receipt, then the
++        wrapper returns `Lookup('unavailable')` (TC U4) → `backend_unavailable`
++        with recovery owed; after the real lease, one beat with the real
++        fake: arm 2 looks up the refusal and closes the recovery, arm 3
++        restores.
++        Apparatus, not observation: the wrapper forces TC U4's "committed,
++        then unavailable". The frozen fake reaches that state only if its own
++        COMMIT acknowledgement fails (`handoff_fake.py`'s `except` after its
++        COMMIT: "A failed commit acknowledgement does not assert that nothing
++        was accepted"), which this campaign has not observed.
++        Surface: the staged `seam_restored` facts as (data, attempt_id); the
++        organ's `recovered`, `restored` and `failures`; the route read
++        `GET /api/console/cards/{card_id}/emergency-handoff`; the episode's
++        `next_due_at` against attempt 0's `entry_at`, by SQL; the fake's
++        calls.
++        GREEN on 8e9a12da BY CONSTRUCTION (there the latest attempt IS the
++        current one); its σ is mandatory: 0127's amended `seam_restored` read
++        narrowed to unobserved attempts (`… AND x.status<>'observed'`) → the
++        store reads none and requires queued, the organ asks awaiting_human,
++        the refusal is filed → RED at the first assertion after the lease."""
++        from packages.spine.triage.handoff_fake import GovernedHandoffFake, Lookup
++        gh.cutc_ratify(self, contacts=(gh.CUTC_DESK, gh.CUTC_SECOND))
++        _, card = gh.cutc_card(self)
++        path, fake = gh.cutc_fake(self, refused=(gh.CUTC_DESK['contact_ref'],))
++        real = GovernedHandoffFake.accept
++
++        def refused_but_unavailable(fake_self, request, *, entry):
++            real(fake_self, request, entry=entry)
++            return Lookup('unavailable')
++        with patch.object(GovernedHandoffFake, 'accept', refused_but_unavailable):
++            first = gh.cutc_beat(self, fake, 'fictional-am2-w4')
++        attempts = gh.cutc_attempts(self, card)
++        self.assertEqual([(x['contact_index'], x['status'], x['actual_result_kind'], x['result_provenance'],
++                           x['outbox']['state']) for x in attempts],
++                         [(0, 'prepared', 'unavailable', 'accept_result', 'reconcile')], first)
++        episode = gh.cutc_episode(self, card)
++        self.assertEqual((episode['phase'], episode['manual_reason'], episode['recovery_pending']),
++                         ('manual_required', 'backend_unavailable', True))
++        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'refused': 1})
++        gh.cutc_leases_expired(self)
++        back = gh.cutc_beat(self, fake, 'fictional-am2-w4')
++        organ = gh.cutc_organ(back)
++        self.assertEqual([(f['data'], f['attempt_id']) for f in gh.cutc_facts(self, card)
++                          if f['operation'] == 'seam_restored'],
++                         [({'from_reason': 'backend_unavailable', 'restored_phase': 'awaiting_human',
++                            'resolution': 'refused'}, attempts[0]['attempt_id'])], (organ, back['errors']))
++        self.assertEqual((organ.get('recovered'), organ.get('restored'), organ.get('failures')), (1, 1, []), back)
++        gh.handoff_login(self)
++        read = self.client.get('/api/console/cards/' + card + '/emergency-handoff').json()['episode']
++        self.assertEqual((read['phase'], read['contact_index'], read['recovery_pending'],
++                          [(x['contact_index'], x['status'], x['outcome'], x['outbox_state']) for x in read['attempts']]),
++                         ('awaiting_human', 0, False, [(0, 'observed', 'refused', 'observed')]))
++        self.assertIs(self.conn.execute(
++            "SELECT h.next_due_at=a.entry_at+interval '60 seconds' FROM spine.emergency_handoffs h"
++            ' JOIN spine.emergency_handoff_attempts a ON (a.tenant_id,a.episode_id)=(h.tenant_id,h.episode_id)'
++            ' WHERE h.tenant_id=%s AND h.card_id=%s AND a.contact_index=0', (db_util.TENANT, card)).fetchone()[0], True)
++        self.assertEqual(gh.cutc_store(path, db_util.TENANT)[1], {'refused': 1})
++
+     # ── no transaction on a connection that is not IDLE (door 4678 A3) ──
+     def test_E_W7_an_unsent_fence_commit_on_an_open_connection_leaves_by_the_world_path(self):
+         """E-W7 — R6, Decision A5's branch.

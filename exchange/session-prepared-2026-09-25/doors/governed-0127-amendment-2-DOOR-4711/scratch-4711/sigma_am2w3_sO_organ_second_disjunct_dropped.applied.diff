@@ -1,0 +1,13 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 47236be6..e03b7a77 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -814,7 +814,7 @@ _BINDABLE = (
+     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
+     " WHERE r.tenant_id=x.tenant_id AND r.artifact_id=x.artifact_id)"
+     " AND spine.eh_authority_actors(x,coalesce(h.owner_operator_id,x.owner_operator_id))"
+-    " AND (h.artifact_id IS NULL OR x.artifact_id=h.artifact_id)))")
++    " AND (h.artifact_id IS NULL)))")
+ #: Decision A6's one manual arm: a live or seam-manual episode whose
+ #: guard-computed reason is non-null and not a confirmation. Since U2
+ #: (0127's eh_invalid_reason, null-artifact branch) the function computes

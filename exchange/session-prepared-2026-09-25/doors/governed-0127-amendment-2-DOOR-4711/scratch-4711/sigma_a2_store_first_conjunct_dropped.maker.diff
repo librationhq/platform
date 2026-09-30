@@ -1,0 +1,13 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index 55a915a5..1850e014 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -881,7 +881,7 @@ BEGIN
+     OR a.expires_at<=moment OR a.mode<>'fake_auto' OR NEW.manual_reason IS NOT NULL
+     OR EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations WHERE tenant_id=NEW.tenant_id AND artifact_id=a.artifact_id)
+     OR NOT spine.eh_authority_actors(a,coalesce(OLD.owner_operator_id,a.owner_operator_id))
+-    OR (OLD.artifact_id IS NOT NULL AND a.artifact_id IS DISTINCT FROM OLD.artifact_id)
++    OR (a.artifact_id IS DISTINCT FROM OLD.artifact_id)
+     THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
+    NEW.predecessor:=src->'predecessor';NEW.predecessor_seq:=(src->'predecessor'->>'seq')::bigint;
+    NEW.artifact_id:=a.artifact_id;NEW.artifact_sha256:=a.artifact_sha256;

@@ -1,0 +1,12 @@
+diff --git a/packages/spine/triage/handoff.py b/packages/spine/triage/handoff.py
+index 47236be6..e05594c5 100644
+--- a/packages/spine/triage/handoff.py
++++ b/packages/spine/triage/handoff.py
+@@ -1133,6 +1133,7 @@ def _restore(conn, t, ep, fake, out):
+     with conn.transaction(), conn.cursor() as cur:
+         _pre(cur, t)
+         _rows(cur, t, ep)
++        return None
+         row = cur.execute(
+             "SELECT a.attempt_id,a.status,a.outcome,a.expected_store_uuid,a.request_sha256,o.state,"
+             "clock_timestamp()<h.last_observed_at FROM spine.emergency_handoffs h LEFT JOIN spine.emergency_handoff_attempts a"
