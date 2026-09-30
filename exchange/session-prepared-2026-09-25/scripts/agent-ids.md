@@ -255,3 +255,4 @@
 - 4789 TW-2 plan `ac3f9b3484f0134b4`; 4790 FD-1 plan `ac6e534c866b7492c`; 4791 AU-2 plan door `a1196ff5a6b6b3ccb`; 4792 DM-1 plan door `a5d9f42e5d68c9e28` — dispatched 21:27:55Z
 - 4793 landing door #318 `a68c61efc8a3eb9a9`; 4794 DL-1 cure `a90cdf42a14781f0f`; 4795 MB-1 builder `aaf3291c5910ef323`; 4796 RA-1 witnesses `ad489e90ac10ad4c8`; 4797 template-DB builder `a88e4005927240ef3` — dispatched 21:37:32Z
 - 4799 EM-2 cure witnesses `a24eab562ed9161f3` — dispatched 21:47:45Z
+- 4800 GS-1 plan door `a114a071763a9d87d`; 4801 EM-1 ordinary door `ada56043252b0f017`; 4802 EM-1 bypass door `ab5f66e5e318afe64`; 4803 FD-1 plan door `ab6d4fa1141e0d748` — dispatched 22:03:16Z (2026-10-01). Resumed: 4769 (`a10afbd3efc99f0db`, DM-1 errata 1), 4746 (`aeb876251bc1c297a`, DL-1 re-check at 093314c0).
