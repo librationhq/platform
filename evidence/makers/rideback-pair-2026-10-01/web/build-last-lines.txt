@@ -1,0 +1,18 @@
+Landing maker 4786: the web build at the same head, right after the tests.
+Command: npm --prefix <the landing worktree>/web run build ; exit status 0; the hand's `date` after it returned read Thu Oct  1 02:40:53 IST 2026.
+Its whole output follows, with 1 terminal control sequence(s) (ESC [ 2 K, erase line) and 0 carriage return(s) removed; nothing else differs:
+
+
+> libration-member-web@0.1.0 build
+> tsc -b && vite build
+
+vite v8.2.0 building client environment for production...
+
+transforming...✓ 117 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.28 kB
+dist/assets/index-Ddrg0xJx.css   16.46 kB │ gzip:   4.07 kB
+dist/assets/index-CnGji2fl.js   350.93 kB │ gzip: 104.10 kB
+
+✓ built in 417ms
