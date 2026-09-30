@@ -4,6 +4,8 @@
 
 *One sentence changed by the accountable hand before filing, and only one: in §2 step 3 the draft said the file "becomes public on the remote"; the remote repository is private (measured 2026-09-30: `gh repo view` reports visibility PRIVATE), so the sentence now says who can read it. The drafter had no network and could not know.*
 
+*Three lines changed by the hand on 2026-09-30, in the ledger landing that moved their rows (maker 4726), and only those: under "What must already be true." in §1, §3 and §7, the rows G-I-3g, G-I-6g and G-I-1g were written "today WAITS-FOUNDER" (§1, §3) and "WAITS-FOUNDER" (§7). That landing moves each to RED, the hand's to build under ruling 138, and each line now says so. §4 still names G-I-7g and G-A6-c WAITS-FOUNDER, which stays true.*
+
 *The adapters this sheet serves are not built yet. Every name an adapter will choose is written as a placeholder, ‹P-…›. All of them are collected in the table at the end. The hand fills each one when its unit lands, and regenerates this sheet.*
 
 *Steps in a provider's own console are written from general knowledge. They were not checked today, because no network was used. Each such step is marked (general knowledge, not verified today).*
@@ -37,7 +39,7 @@
 **What must already be true.**
 - For steps 0–5, nothing.
 - For step 6, the SES adapter must have landed behind the email seam, tested against a local fake that stalls, refuses and dies (ruling 138).
-- Ledger row: G-I-3g, today WAITS-FOUNDER.
+- Ledger row: G-I-3g, RED: the adapter is the hand's to build (ruling 138).
 
 **Your steps.** About twenty minutes.
 0. **An AWS account with billing.** If you have none, create one. (general knowledge, not verified today)
@@ -142,7 +144,7 @@
 - The settings live in `.env`, which only you touch.
 
 **What must already be true.**
-- The production signer has landed behind the anchoring seam, tested against a local fake (ruling 138). Ledger row: G-I-6g, today WAITS-FOUNDER.
+- The production signer has landed behind the anchoring seam, tested against a local fake (ruling 138). Ledger row: G-I-6g, RED: the signer is the hand's to build (rulings 138 and 139).
 - Writing a second authority's token into each checkpoint is a separate row, G-A12-a. Today a checkpoint stores one token.
 
 **Your steps.**
@@ -297,7 +299,7 @@
 - Ruling 32.
 
 **What must already be true.**
-- The Twilio adapter has landed behind the SMS seam, tested against a local fake (ruling 138). Ledger row: G-I-1g, WAITS-FOUNDER.
+- The Twilio adapter has landed behind the SMS seam, tested against a local fake (ruling 138). Ledger row: G-I-1g, RED: the adapter is the hand's to build (ruling 138).
 - A pilot shape exists.
 - The hand has brought you ruling 136's question.
 - No incoming-message address is pointed at the platform until Twilio's signature check exists (ledger row G-I-2g).
