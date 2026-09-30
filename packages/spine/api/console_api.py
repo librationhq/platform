@@ -196,6 +196,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from packages.spine import ride_back
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -3333,6 +3334,14 @@ def console_attest_verification(
     4b/4c; F-009 on the founder's desk). The reason code carries the why;
     the weakening is recorded; nothing here pretends to a reachability
     fact it cannot read.
+    **DATED 2026-09-30: the ride-back half landed, so for ONE class the
+    paragraph above is no longer true.** For a leaf the map verifies by
+    `reporter_ride_back`, the store now reads the ask (`ride_back.py`, the
+    founder's rulings 134–137): while the reporter's ask stands or ran out
+    unanswered, while a second No's escalation waits, or while the reporter
+    can be asked and has not been, this route answers 409 in the store's
+    words; the approve route below is the lever. The sample half (4c) is
+    still unbuilt, and for `affected_sample` the paragraph stands.
 
     The refusals: no session → 401; a body naming the attestor, missing a
     fact, or carrying a control character → 422 at the model; an invisible
@@ -3369,6 +3378,59 @@ def console_attest_verification(
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class RideBackIn(BaseModel):
+    """The approve body — a REASON, and only a reason. **THE APPROVER IS
+    NOT HERE AND CANNOT BE** (`extra="forbid"` → 422, the family's law):
+    the name on the approval and on `verification.class_selected` is the
+    session's witnessed operator — ruling 136's "a named operator approves
+    each ask"."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/cards/{card_id}/ride-back")
+def console_approve_ride_back(
+    card_id: uuid.UUID, body: RideBackIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED OPERATOR APPROVES ONE RIDE-BACK ASK** — the question to the
+    person who reported the problem, "did the fix hold?" (the founder's
+    rulings 134–137 of 2026-09-30; ruling 136: *"a named operator approves
+    each ask"*; the earned standing rung is NOT built). `ride_back.approve`
+    is the store: one transaction, the enclosure first, the card locked,
+    `askable()` asked, the words rendered and their hash bound into the
+    approval, the ask born `approved`, `verification.class_selected`
+    staged in the session's name. The worker's dispatch organ sends it.
+
+    The refusals: no session → 401; a body naming the approver, or a blank,
+    oversize or control-character reason → 422; a card this seat cannot see
+    → 404 FLAT (`_FLAT_MISS`); a ride-back refusal → 409 naming its term
+    (`not_fictional`, `not_work_done`, `number_unmatched`, `lapsed`,
+    `ride_back_negatives`, …); an ask already open on the card → 409 (the
+    one fence, the partial unique index)."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="an approval carries its reason — why the reporter is "
+                   "the one to ask")
+    with _conn() as conn:
+        try:
+            return ride_back.approve(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                approver_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except psycopg.errors.UniqueViolation:
+            raise HTTPException(
+                status_code=409,
+                detail="the ride-back ask is refused: an ask is already open "
+                       "on this card (ride_back_asks_one_open)") from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
 

@@ -34,12 +34,13 @@
 // says the opposite of why that task exists.
 //
 // **`null` IS NOT A GAP IN THIS FILE — IT IS THE FLAG.** The map is TOTAL
-// over every word the six registries admit (~~107~~ ~~114~~ **117** keys),
+// over every word the six registries admit (~~107~~ ~~114~~ ~~117~~ **118**
+// keys),
 // so a word he has given
 // no sentence is present and explicitly `null`: the surface renders the
 // literal raw — the safe direction, honest-ugly rather than fluent-false —
 // and the word is on §11-A35's list for his hand. **~~Eighty-one of the 107~~
-// ~~Eighty-eight of the 114~~ Ninety-one of the 117 are
+// ~~Eighty-eight of the 114~~ ~~Ninety-one of the 117~~ Ninety-two of the 118 are
 // null.** He drew eight words and ratified eighteen more, and the eighteen are
 // the ones an operator meets first.
 //
@@ -58,7 +59,12 @@
 // governed fictional emergency handoff, minted THREE words (89 → 92) —
 // `emergency_handoff.artifact_ratified`, `emergency_handoff.artifact_revoked`
 // and `redirect.handoff_progress` — and all three are `null`, because he has
-// drawn and ratified no sentence for any of them.**
+// drawn and ratified no sentence for any of them.** **RE-COUNTED
+// 2026-09-30: 0128, the ride-back ask, minted ONE word (92 → 93) —
+// `verification.negative`, a reporter's No (his rulings 134 and 135) — and
+// it is `null`: he has drawn and ratified no sentence for it (a console
+// headline for it is drafted for his seating, not wired). The map now
+// counts 118 keys · 26 with a sentence · 92 `null`.**
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
@@ -71,9 +77,10 @@
 //   · SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
 //     restore-reach `reason` axis (3 of 3). Those two slots are total.
 //   · SPEAK IN PART — `channel` 3 of 5 (`in_app` and `push` are null),
-//     `delivery` 2 of 8, `event` 9 of ~~82~~ ~~89~~ **92**. The ledger
+//     `delivery` 2 of 8, `event` 9 of ~~82~~ ~~89~~ ~~92~~ **93**. The ledger
 //     headline is the slot
-//     this matters most on: ~~seventy-three~~ ~~eighty~~ **eighty-three**
+//     this matters most on: ~~seventy-three~~ ~~eighty~~ ~~eighty-three~~
+//     **eighty-four** (2026-09-30)
 //     event words reach it with no
 //     sentence and render as the wire's own term.
 //   · RAW BY HIS RULING, and not in the map at all — `delivery:
@@ -138,8 +145,9 @@
 export const LEXICON: Record<string, string | null> = {
   // ── EVENT LITERALS · `spine.event_literals` (~~82 words, 0002+0076+0079+
   //    0084+0094+0095+0102~~ ~~89 words, those seven plus 0114+0120+0122+
-  //    0123~~ — re-counted 2026-08-29, old list struck; **92 words, those
-  //    eleven plus 0127** — re-counted 2026-09-29) → §5.7's ledger
+  //    0123~~ — re-counted 2026-08-29, old list struck; ~~92 words, those
+  //    eleven plus 0127~~ — re-counted 2026-09-29; **93 words, those twelve
+  //    plus 0128** — re-counted 2026-09-30) → §5.7's ledger
   //    headline. HE DREW THREE AND
   //    RATIFIED SIX — the six whose producers are routed or already
   //    observed there.
@@ -306,6 +314,12 @@ export const LEXICON: Record<string, string | null> = {
   'event:understand.step_completed': null,
   'event:verification.class_selected': null,
   'event:verification.confirmed': null,
+  // 0128's word (2026-09-30; his rulings 134 and 135): a reporter's No to
+  // the ride-back ask, card-scoped, which the card Ledger renders the
+  // moment its card is opened. `null`: he has drawn and ratified no
+  // sentence for it — the drafted headline waits for his seating, and raw
+  // is the safe direction. §11-A35 carries it onto the sheet.
+  'event:verification.negative': null,
   'event:verification.ride_back_sent': null,
   'event:verification.sample_sent': null,
   'event:verification.unobtainable': null,

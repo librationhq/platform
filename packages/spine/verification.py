@@ -47,6 +47,19 @@ as a RECORDED WEAKENING (below). A later arc, with the sends live,
 tightens this to the sentence's full strength; the seal this one writes
 is the record that arc will read.
 
+**DATED 2026-09-30 — HALF OF THAT LATER ARC HAS LANDED, AND THE
+HEADING ABOVE IS NOW TRUE OF ONE CLASS ONLY.** The ride-back ask
+(`ride_back.py`; the founder's rulings 134–137) is the ask for
+`reporter_ride_back` leaves, and this act now reads it: where the
+reporter can still answer or be asked, where the ask's window ran out
+unanswered, or where a second No's escalation waits on a named human,
+the attestation is REFUSED in `ride_back.attestation_refusal`'s words —
+and it falls through to the recorded weakening below only where the
+reporter cannot be asked (no text could carry the ask, a STOP, a
+provider's refusal, or a card `askable()` refuses). `affected_sample`
+(arc 4c) has no send yet, so for that class the paragraph above still
+stands as written.
+
 **A WEAKENING IS RECORDED, OR REFUSED.** D-058: *a class override records
 old/new/actor/reason/evidence and a WEAKENING takes floor-1 scrutiny*.
 The map's classes order themselves — attestation IS the floor — so
@@ -175,6 +188,10 @@ from packages.spine.triage.ratify import RATIFICATION_LITERALS
 #: can select — the person-facing two are the sends' (arcs 4b/4c).
 FLOOR_CLASS = "operator_attestation"
 
+#: The class whose verification is the reporter's own answer (0005's CHECK
+#: spells it); the one class the ride-back gate below reads for.
+RIDE_BACK_CLASS = "reporter_ride_back"
+
 #: The literals a ROUTING ACT seals, F-010 (A)'s fallback source — READ
 #: FROM THE STATESPEC'S `REFINEMENT`, never retyped here, so a release
 #: that renames either word moves this act with no edit (the same
@@ -186,6 +203,122 @@ FLOOR_CLASS = "operator_attestation"
 #: that never named one.
 ROUTING_LITERALS: tuple[str, ...] = (
     _literal("routing_success"), _literal("routing_exception"))
+
+
+def leaf_and_class(cur, tenant_id: str, card_id: str
+                   ) -> tuple[str, str, str]:
+    """THE LEAF, AND THE CLASS THE RATIFIED MAP GIVES IT — `(leaf,
+    leaf_source, mapped)`, read off the card's chain under the caller's card
+    lock. Raises `ValueError` for every refusal, each in its own sentence.
+
+    Extracted 2026-09-30 from `attest_verification` below, verbatim (the
+    ride-back ask, U-RP; plan v3 §1.4 term 2; maker 4718), so the ask's
+    `askable()` asks the SAME read the attestation does: one leaf, one
+    class, never a second reading of which verifies what.
+    """
+    # THE LEAF, off the chain: newest ratification wins
+    # (`worker.py::_ratified_claims`'s newest-wins half, not its
+    # live clause: a card a verdict error returned gets here only
+    # through a fresh ratification, the newest — door 4611 A4),
+    # read from staging (arc 3b's reasoning — the fold never
+    # removes a staged row).
+    cur.execute(
+        "SELECT payload->>'issue_class' FROM spine.event_staging "
+        "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
+        "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+        (tenant_id, card_id, list(RATIFICATION_LITERALS)))
+    found = cur.fetchone()
+    # **A RATIFICATION ALWAYS WINS — F-010 (A), and the ORDER OF
+    # THESE TWO READS IS THE RULING.** The fallback is reached
+    # only when the first read came back empty, so no ordering by
+    # time, no `created_at` comparison and no "newest of both"
+    # can put a machine's leaf over a human's: the human's read
+    # runs first and returns, or it found nothing at all.
+    # ~~`found is None or not found[0]`~~ — **"came back empty"
+    # means NO ROW** (item 1's door, A2): the old test let a
+    # ratification whose leaf is null or empty fall through to the
+    # machine's leaf, so "always wins" held only for the rows
+    # `ratify` happens to write. A leafless one is refused below.
+    leaf_source = "ratified"
+    if found is None:
+        # **ON THE KEY, NOT ON THE LITERAL.** `manual_route`
+        # (§5.2's override) refines to `route.resolved` — the
+        # same word `routing_success` seals — and seals no leaf,
+        # because an operator naming an OWNER has not named a
+        # CLASS. Selecting the newest row of these two literals
+        # would find that leafless payload on every
+        # excepted-then-overridden card and refuse a card whose
+        # leaf is sealed one row behind it. `->> IS NOT NULL`
+        # rather than `payload ? 'issue_class'` on purpose: a key
+        # sealed with a JSON null is not a leaf either, and the
+        # two spellings disagree on exactly that row.
+        cur.execute(
+            "SELECT payload->>'issue_class', "
+            "payload->>'issue_class_run' FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = ANY(%s) "
+            "AND payload->>'issue_class' IS NOT NULL "
+            "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+            (tenant_id, card_id, list(ROUTING_LITERALS)))
+        found = cur.fetchone()
+        # **`"machine"` IS READ OFF THE SEAL, NEVER INFERRED FROM
+        # THE MISSING RATIFICATION** (item 1's door, A5). A routed
+        # leaf is the machine's only when its seal names the
+        # `ai_runs` row that chose it. `route_card` seals a null
+        # run for a leaf a named human ratified (`worker.py::
+        # _route_ratified`), and that ratification answers the read
+        # above — so a null run HERE names nobody, and is refused.
+        if found is not None and not found[1]:
+            raise ValueError(
+                "this card carries no ratification, and its newest "
+                f"routing seal names the leaf {found[0]!r} but no "
+                "`ai_runs` row that chose it — so nothing on its "
+                "record says who chose this class. F-010 (A) lets a "
+                "routed leaf stand only as the MACHINE's, recorded "
+                "as such, and this act reads that off the seal's "
+                "run, never off a missing ratification")
+        leaf_source = "machine"
+    elif not found[0]:
+        raise ValueError(
+            "this card's newest ratification names no issue class, "
+            "and a ratification always wins (F-010 (A)): a leafless "
+            "one is refused, never skipped — skipping it would hand "
+            "the class to the machine's routed leaf, or to an older "
+            "ratification the newest one superseded. `ratify` "
+            "refuses an issue class with no visible character, so "
+            "no ratification it seals today looks like this")
+    if found is None or not found[0]:
+        raise ValueError(
+            "this card carries neither a ratified issue class nor a "
+            "routed one on its chain, and a verification class is "
+            "per issue type (§5.4): it was routed before routing "
+            "sealed the leaf it routed on (F-010 (A), 2026-09-02), "
+            "so the only record of the class it was routed on is in "
+            "`ai_runs` — and this act does not read that table or "
+            "guess a leaf. THE REMEDY IS THE FOUNDER'S, and he "
+            "ruled it the same day he ruled the seal: neither a "
+            "backfill from `ai_runs` nor a human door is built now, "
+            "and if such a card appears the backfill is the cure, "
+            "as its own doored arc. A named human re-ratifying this "
+            "card's leaf is not that cure and `ratify` would refuse "
+            "it here anyway — §5.9 admits ratification from "
+            "`triage_review` and `triaged`, and this card is "
+            "`active`")
+    leaf = found[0]
+    cur.execute(
+        "SELECT default_class FROM spine.verification_map WHERE "
+        "release_id = 'issue-taxonomy/v0' AND leaf = %s", (leaf,))
+    mapped = cur.fetchone()
+    if mapped is None:
+        raise ValueError(
+            f"{leaf!r} has no verification class in the ratified map: "
+            "`unknown` cannot inherit a generic verification class "
+            "(D-058 — a named human selects a supported plan before "
+            "verification can begin, which here means re-ratifying "
+            "the card's leaf), and a leaf outside issue-taxonomy/v0 "
+            "has no row to read")
+    mapped = mapped[0]
+    return leaf, leaf_source, mapped
 
 
 def attest_verification(conn, *, tenant_id: str, card_id: str,
@@ -254,108 +387,20 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "was UNAVAILABLE — an inconvenient ride-back window is "
                     "not among them, and attestation is the floor, never a "
                     "convenience downgrade")
-            # THE LEAF, off the chain: newest ratification wins
-            # (`worker.py::_ratified_claims`'s newest-wins half, not its
-            # live clause: a card a verdict error returned gets here only
-            # through a fresh ratification, the newest — door 4611 A4),
-            # read from staging (arc 3b's reasoning — the fold never
-            # removes a staged row).
-            cur.execute(
-                "SELECT payload->>'issue_class' FROM spine.event_staging "
-                "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
-                "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
-                (tenant_id, card_id, list(RATIFICATION_LITERALS)))
-            found = cur.fetchone()
-            # **A RATIFICATION ALWAYS WINS — F-010 (A), and the ORDER OF
-            # THESE TWO READS IS THE RULING.** The fallback is reached
-            # only when the first read came back empty, so no ordering by
-            # time, no `created_at` comparison and no "newest of both"
-            # can put a machine's leaf over a human's: the human's read
-            # runs first and returns, or it found nothing at all.
-            # ~~`found is None or not found[0]`~~ — **"came back empty"
-            # means NO ROW** (item 1's door, A2): the old test let a
-            # ratification whose leaf is null or empty fall through to the
-            # machine's leaf, so "always wins" held only for the rows
-            # `ratify` happens to write. A leafless one is refused below.
-            leaf_source = "ratified"
-            if found is None:
-                # **ON THE KEY, NOT ON THE LITERAL.** `manual_route`
-                # (§5.2's override) refines to `route.resolved` — the
-                # same word `routing_success` seals — and seals no leaf,
-                # because an operator naming an OWNER has not named a
-                # CLASS. Selecting the newest row of these two literals
-                # would find that leafless payload on every
-                # excepted-then-overridden card and refuse a card whose
-                # leaf is sealed one row behind it. `->> IS NOT NULL`
-                # rather than `payload ? 'issue_class'` on purpose: a key
-                # sealed with a JSON null is not a leaf either, and the
-                # two spellings disagree on exactly that row.
-                cur.execute(
-                    "SELECT payload->>'issue_class', "
-                    "payload->>'issue_class_run' FROM spine.event_staging "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND literal = ANY(%s) "
-                    "AND payload->>'issue_class' IS NOT NULL "
-                    "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
-                    (tenant_id, card_id, list(ROUTING_LITERALS)))
-                found = cur.fetchone()
-                # **`"machine"` IS READ OFF THE SEAL, NEVER INFERRED FROM
-                # THE MISSING RATIFICATION** (item 1's door, A5). A routed
-                # leaf is the machine's only when its seal names the
-                # `ai_runs` row that chose it. `route_card` seals a null
-                # run for a leaf a named human ratified (`worker.py::
-                # _route_ratified`), and that ratification answers the read
-                # above — so a null run HERE names nobody, and is refused.
-                if found is not None and not found[1]:
-                    raise ValueError(
-                        "this card carries no ratification, and its newest "
-                        f"routing seal names the leaf {found[0]!r} but no "
-                        "`ai_runs` row that chose it — so nothing on its "
-                        "record says who chose this class. F-010 (A) lets a "
-                        "routed leaf stand only as the MACHINE's, recorded "
-                        "as such, and this act reads that off the seal's "
-                        "run, never off a missing ratification")
-                leaf_source = "machine"
-            elif not found[0]:
-                raise ValueError(
-                    "this card's newest ratification names no issue class, "
-                    "and a ratification always wins (F-010 (A)): a leafless "
-                    "one is refused, never skipped — skipping it would hand "
-                    "the class to the machine's routed leaf, or to an older "
-                    "ratification the newest one superseded. `ratify` "
-                    "refuses an issue class with no visible character, so "
-                    "no ratification it seals today looks like this")
-            if found is None or not found[0]:
-                raise ValueError(
-                    "this card carries neither a ratified issue class nor a "
-                    "routed one on its chain, and a verification class is "
-                    "per issue type (§5.4): it was routed before routing "
-                    "sealed the leaf it routed on (F-010 (A), 2026-09-02), "
-                    "so the only record of the class it was routed on is in "
-                    "`ai_runs` — and this act does not read that table or "
-                    "guess a leaf. THE REMEDY IS THE FOUNDER'S, and he "
-                    "ruled it the same day he ruled the seal: neither a "
-                    "backfill from `ai_runs` nor a human door is built now, "
-                    "and if such a card appears the backfill is the cure, "
-                    "as its own doored arc. A named human re-ratifying this "
-                    "card's leaf is not that cure and `ratify` would refuse "
-                    "it here anyway — §5.9 admits ratification from "
-                    "`triage_review` and `triaged`, and this card is "
-                    "`active`")
-            leaf = found[0]
-            cur.execute(
-                "SELECT default_class FROM spine.verification_map WHERE "
-                "release_id = 'issue-taxonomy/v0' AND leaf = %s", (leaf,))
-            mapped = cur.fetchone()
-            if mapped is None:
-                raise ValueError(
-                    f"{leaf!r} has no verification class in the ratified map: "
-                    "`unknown` cannot inherit a generic verification class "
-                    "(D-058 — a named human selects a supported plan before "
-                    "verification can begin, which here means re-ratifying "
-                    "the card's leaf), and a leaf outside issue-taxonomy/v0 "
-                    "has no row to read")
-            mapped = mapped[0]
+            leaf, leaf_source, mapped = leaf_and_class(cur, tenant_id,
+                                                       card_id)
+            # **THE RIDE-BACK GATE (2026-09-30; the founder's rulings
+            # 134–137; plan v3 §1.5e).** Where the map verifies this leaf
+            # by asking the reporter, the operator's attestation waits
+            # while the reporter can still answer or be asked, and while a
+            # second No's escalation is unanswered — `ride_back.py` says
+            # which, under this act's card lock. Imported here, at call
+            # time, because `ride_back` reads `leaf_and_class` above.
+            if mapped == RIDE_BACK_CLASS:
+                from packages.spine import ride_back
+                held = ride_back.attestation_refusal(cur, tenant_id, card_id)
+                if held is not None:
+                    raise ValueError(held)
             payload = {
                 "class": FLOOR_CLASS,
                 "leaf": leaf,

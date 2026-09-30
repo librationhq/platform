@@ -1,0 +1,889 @@
+"""THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
+
+**WHOSE, AND UNDER WHAT.** The founder's rulings of 2026-09-30
+(`exchange/RULINGS_2026-09-30.md`): a named operator approves each ask
+(136); a texter is asked by text, and before any real wire only at a number
+the intake matched to a member (137); a reporter's No reopens the work, and
+a second No escalates to a named human (134); the word is
+`verification.negative` (135). The plan is investigator 4685's v3 as
+corrected by Errata 1, revision 2 (door 4689 SAFE; PR-146, PR-149, PR-151,
+PR-159). Built by maker 4718 (Claude Opus 5.5) until the witnesses maker
+4696 wrote from that plan pass (`tests/test_verification.py::RideBack`).
+The sentences a reporter reads are the founder's, seated 2026-09-24
+(`exchange/SEATED_SENTENCES_2026-09-24.md` §1), copied byte for byte below.
+
+**WHAT HAPPENS.** A named operator approves one ask for one card where
+`askable()` holds (`approve`, behind the console's seat). The worker's
+dispatch organ texts it on the SMS seam — the seated sentence with the
+place filled, a newline, a link of its own (`send_due`). The reporter's
+page asks one question with three answers (`page`, `answer`). YES seals
+`verification.confirmed` through the statespec's `resolve_verified`; NO
+seals `verification.negative` through `resolve_reopen`, moving the card
+`work_done → in_progress`, and at the second No opens an escalation a named
+human must answer (`escalation.open_task`, in the No's own transaction);
+"I can't tell from here" is written once on the row and seals nothing. The
+housekeeping (`housekeep`, first in the lifecycle organ) ends every ask the
+machine holds: unsent past its bound, stranded mid-send, past its window,
+or on a card it may no longer ask about.
+
+**THE TWO PREDICATES, AND WHO ASKS WHICH.** `askable(at=…)` is the whole
+promotion rule (who may be asked about this card, and may they be texted
+now); `receivable()` is the narrower one a sent ask must keep to stay
+answerable (a fictional campus, a live ask, the card still at
+`('active', 'work_done')`, no shielded report). A NO, "I can't tell" and
+the page's GET ask `receivable`; a YES asks both. The housekeeping asks
+`askable(at="withdraw")` of an unsent ask and `receivable` of a sent one.
+
+**THE ENCLOSURE IS STRUCTURAL.** Approve, send, housekeeping, GET and POST
+each read `spine.tenants.synthetic` and refuse or withdraw where it is not
+true, whatever wire is plugged in. No SMS provider exists behind the seam
+in this repository, and the seam is the only way out.
+
+**PRIVACY.** The reporter's number is read from the report and handed to
+the wire; it is written into no seal, no approval, no beat report and no
+error entry. The page token appears in the text sent and in the page's
+three answer targets, nowhere else. An error entry is an exception's TYPE
+and a fixed code, never its sentence.
+
+**WHAT THIS MODULE DOES NOT DO** (other units', or the founder's): close a
+card (a lapsed ask's card is the window's-end unit's), parse a texted reply
+(a texter answers by the link), ask a web reporter (ruling 137's web half),
+send by email, reach a real provider, or seat a sentence.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
+from packages.spine.escalation import open_task
+from packages.spine.notify.cascade import _in_quiet_hours, _next_window_end
+from packages.spine.notify.compose import NEWEST_SNAPSHOT
+from packages.spine.notify.freeze import send_frozen
+from packages.spine.notify.send import _consent_why, _signed_audience
+from packages.spine.notify.sms import SendAmbiguous, SendRefused
+from packages.spine.notify.templates import PersonDataInNotice, _place
+from packages.spine.notify.token import commit_fields
+from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import has_visible_character
+from packages.spine.route.apply import ActionRefused, commit_action
+from packages.spine.statespec.model import OVERLAY_LIVE
+from packages.spine.tenancy import assert_session_tenant
+from packages.spine.verification import (RIDE_BACK_CLASS, ROUTING_LITERALS,
+                                         leaf_and_class)
+
+# ── THE FOUNDER'S WORDS (SEATED §1, 2026-09-24), byte for byte ──────────
+SMS = ("If this is an emergency, call 911 or campus safety now. Campus "
+       "follow-up about {place}: the work you reported has been recorded "
+       "as done. Open the link in this message to tell us whether it "
+       "held. Reply STOP to opt out of routine texts.")
+LEAD = ("You told us about {place}. The work has been recorded as done. "
+        "One question, from where you are:")
+QUESTIONS = {
+    "access.entrance": "You reported a door or entrance that could not be "
+                       "used. Can it be used now?",
+    "access.wayfinding": "You reported a sign, map, or marking that was "
+                         "missing or wrong. Can you find the way now?",
+    "utility.lighting": "You reported lighting that was out or failing. Is "
+                        "the light working now?",
+    "utility.hot_water": "You reported hot water that was missing. Does "
+                         "hot water run there now?",
+    "condition.water_intrusion": "You reported water coming in where it "
+                                 "should not. Is it dry there now?",
+    "condition.surface_obstruction": "You reported something blocking a "
+                                     "path, stair, or floor. Is the way "
+                                     "clear now?",
+    "condition.environmental": "You reported heat, cold, air, or noise "
+                               "that made a space hard to use. Is the "
+                               "space usable now?",
+    "condition.pest": "You reported pests. Is the space free of them now?",
+    "service.custodial": "You reported an area that needed cleaning. Is it "
+                         "clean now?",
+    "service.waste": "You reported waste that was not collected or was "
+                     "overflowing. Has it been dealt with?",
+    "service.grounds": "You reported a problem with the grounds outdoors. "
+                       "Has it been put right?",
+    "service.food_operations": "You reported a problem with food service "
+                               "there. Is it running as it should now?",
+}
+#: keyed by the page's POST word, in the order the page shows them.
+BUTTONS = {"yes": "Yes", "no": "No", "unsure": "I can't tell from here"}
+THANKS = "Thank you. That is recorded against your report."
+#: The SMS's own first sentence — the standing emergency line, the page's
+#: first words (derived, never retyped).
+SAFETY = SMS.split(". ", 1)[0] + "."
+#: The mark a derived operator screen carries until the founder locks it
+#: (ruling 147); that a member page carries it too until his member design
+#: round is the hand's reading of that ruling, not his words.
+DRAFT_MARK = "DRAFT, not locked"
+
+# ── THE NUMBERS ──────────────────────────────────────────────────────────
+#: PROVISIONAL (ruling 72): an approved ask not sent within this many
+#: seconds — counted from the later of its birth and the end of the ratified
+#: quiet window (PR-135 A5) — is withdrawn `not_sent`. Must exceed a beat
+#: (`worker.BEAT_SECONDS`, 30) widely. His ratification changes it.
+UNSENT_ASK_SECONDS = 900
+#: PROVISIONAL (ruling 72): a `sending` ask older than this is recovered to
+#: `outcome_ambiguous` and never re-sent. Must exceed the adapter's slowest
+#: call. His ratification changes it.
+STALE_SENDING_SECONDS = 300
+#: PROVISIONAL (ruling 72; ruling 134: "after a second No … a provisional
+#: count"): the No that opens the escalation a named human must answer.
+RIDE_BACK_NEGATIVES_BEFORE_ESCALATION = 2
+#: The escalation task's kind, raw on the stale lane and the holds read.
+ESCALATION_KIND = "ride_back_negatives"
+
+#: An ask the reporter may still receive or be sent; the partial unique
+#: index in 0128 admits one per card.
+OPEN = ("approved", "sending", "sent", "outcome_ambiguous")
+LIVE = ("sent", "outcome_ambiguous")
+#: The consent term's two whys (`send._consent_why`).
+_CONSENT = ("opted_out", "no_endpoint")
+_LIVE_OVERLAYS = tuple(o.value for o in OVERLAY_LIVE)
+#: THE ONE ORDERING of a card's asks (the errata's A9): newest first, the
+#: id breaking a tie. Every read of "the newest ask" appends this.
+_NEWEST_ASK = " ORDER BY a.created_at DESC, a.ask_id DESC LIMIT 1"
+_ASK_COLUMNS = ("ask_id", "card_id", "report_id", "approval_id", "leaf",
+                "state", "answer", "why", "created_at", "window_ends_at",
+                "wire", "page_token")
+_ASK = ("SELECT a.ask_id, a.card_id, a.report_id, a.approval_id, a.leaf, "
+        "a.state, a.answer, a.why, a.created_at, a.window_ends_at, a.wire, "
+        "a.page_token FROM spine.ride_back_asks a WHERE a.tenant_id = %s "
+        "AND ")
+_ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
+
+
+def _human(ref: str) -> dict:
+    return {"type": "human", "ref": ref}
+
+
+def _row(row) -> dict | None:
+    if row is None:
+        return None
+    ask = dict(zip(_ASK_COLUMNS, row))
+    for k in ("ask_id", "card_id", "report_id", "approval_id", "page_token"):
+        ask[k] = str(ask[k])
+    return ask
+
+
+# ── READS ────────────────────────────────────────────────────────────────
+def newest_ask(cur, tenant_id: str, card_id: str) -> dict | None:
+    """The card's newest ask (`_NEWEST_ASK`), or `None`."""
+    cur.execute(_ASK + "a.card_id = %s" + _NEWEST_ASK, (tenant_id, card_id))
+    return _row(cur.fetchone())
+
+
+def _fictional(cur, tenant_id: str) -> bool:
+    """The enclosure (`triage/handoff.py::_fictional`'s reading)."""
+    cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                (tenant_id,))
+    row = cur.fetchone()
+    return row is not None and row[0] is True
+
+
+def _escalation_open(cur, tenant_id: str, card_id: str) -> bool:
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks WHERE "
+        "tenant_id = %s AND card_id = %s AND kind = %s "
+        "AND resolved_at IS NULL)", (tenant_id, card_id, ESCALATION_KIND))
+    return cur.fetchone()[0]
+
+
+def _the_one_person(cur, tenant_id: str, card_id: str,
+                    reporter: str) -> str | None:
+    """The member the newest ordinary-lineage assessment names when it names
+    exactly one, and only when that member's live SMS contact is the number
+    the report came from (D-058's promotion, literal: nobody beyond the
+    reporter). `None` otherwise."""
+    cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, False))
+    snap = cur.fetchone()
+    if snap is None or snap[1] != 1:
+        return None
+    cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND snapshot_id = %s",
+                (tenant_id, snap[0]))
+    try:
+        signed, _live, _withdrawn = _signed_audience(
+            cur, tenant_id=tenant_id, traces=cur.fetchone()[0])
+    except ValueError:
+        return None
+    if len(signed) != 1:
+        return None
+    cur.execute("SELECT endpoint FROM spine.member_contacts WHERE "
+                "tenant_id = %s AND member_ref = %s AND channel = 'sms' "
+                "AND superseded_at IS NULL", (tenant_id, signed[0]))
+    row = cur.fetchone()
+    return signed[0] if row is not None and row[0] == reporter else None
+
+
+def askable(cur, tenant_id: str, card_id: str, *,
+            at: str) -> tuple[bool, str | None]:
+    """May this card's reporter be asked — `(True, None)`, or `(False,
+    term)` naming the FIRST term that fails (plan v3 §1.4, in its order).
+
+    `at` is the phase: `"approve"` and `"send"` ask every term, consent
+    included; `"answer"` (a YES) and `"withdraw"` (the housekeeping's pass
+    over an unsent ask) ask every term but consent — a STOP governs texts,
+    never the reporter's own click (PR-135 A2), and the housekeeping must
+    leave a STOPped ask for the send to record `suppressed` (the errata's
+    third phase). The caller holds the card lock where it matters."""
+    if at not in ("approve", "send", "answer", "withdraw"):
+        raise ValueError(f"no such phase {at!r}")
+    if not _fictional(cur, tenant_id):
+        return False, "not_fictional"
+    try:
+        _leaf, _source, mapped = leaf_and_class(cur, tenant_id, card_id)
+    except ValueError:
+        return False, "not_ride_back_class"
+    if mapped != RIDE_BACK_CLASS:
+        return False, "not_ride_back_class"
+    cur.execute("SELECT base, resolve, overlay, protect FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s", (tenant_id, card_id))
+    card = cur.fetchone()
+    if card is None or (card[0], card[1]) != ("active", "work_done"):
+        return False, "not_work_done"
+    if card[2] in _LIVE_OVERLAYS:
+        return False, "overlay"
+    if card[3] != "protect_complete":
+        return False, "protect_incomplete"
+    cur.execute("SELECT shield_level, source_channel, reporter_ref, "
+                "provenance->>'endpoint_matched' FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s", (tenant_id, card_id))
+    reports = cur.fetchall()
+    if any(shield != "default" for shield, *_rest in reports):
+        return False, "elevated"
+    if len(reports) != 1:
+        return False, "not_one_report"
+    _shield, channel, reporter, matched = reports[0]
+    if channel != "member_sms" or not has_visible_character(reporter):
+        return False, "not_an_sms_report"
+    # RULING 137: the intake's own fact, read as a reach precondition —
+    # never as authentication, and never ruling 145's tier word.
+    if matched != "true":
+        return False, "number_unmatched"
+    member = _the_one_person(cur, tenant_id, card_id, reporter)
+    if member is None:
+        return False, "people_beyond_the_reporter"
+    if at in ("approve", "send"):
+        why = _consent_why(cur, tenant_id=tenant_id,
+                           legs=[(member, "sms", reporter)],
+                           urgency="routine", safety_adjacent=False,
+                           harm_correction=False)[(member, "sms")][1]
+        if why is not None:
+            return False, why
+    return True, None
+
+
+def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
+    """May this SENT ask still be answered — `(True, None)`, or `(False,
+    term)`: `not_fictional`, `not_live` (not sent, or its window ended),
+    `card_moved` (the card left `('active', 'work_done')`) or `elevated`
+    (a shielded report). Nothing else of `askable()` is asked: an ask once
+    sent stays answerable for its whole window while these hold (PR-149,
+    as corrected by PR-151)."""
+    cur.execute(
+        "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
+        "AND a.window_ends_at > now(), c.base = 'active' "
+        "AND c.resolve = 'work_done', EXISTS (SELECT 1 FROM spine.reports r "
+        "WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
+        "AND r.shield_level <> 'default') "
+        "FROM spine.ride_back_asks a JOIN spine.cards c "
+        "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+        "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
+        "WHERE a.tenant_id = %s AND a.ask_id = %s", (tenant_id, ask_id))
+    row = cur.fetchone()
+    if row is None:
+        return False, "not_live"
+    synthetic, live, at_work_done, shielded = row
+    if synthetic is not True:
+        return False, "not_fictional"
+    if not live:
+        return False, "not_live"
+    if not at_work_done:
+        return False, "card_moved"
+    if shielded:
+        return False, "elevated"
+    return True, None
+
+
+def _why(term: str) -> str:
+    """The why a withdrawn ask carries (the errata's A2)."""
+    return {"not_fictional": "not_fictional", "not_work_done": "card_moved",
+            "card_moved": "card_moved"}.get(term, f"not_askable:{term}")
+
+
+def _refusal(term: str) -> str:
+    return f"the ride-back ask is refused: {term}"
+
+
+def _place_of(conn, tenant_id: str, card_id: str) -> str:
+    """`{place}`: the label, in the graph release in force, of the one
+    entity the card was routed on (the routing seal's `reached`), through
+    `templates._place`'s NAMEABLE gate and the person-data register."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT payload->'reached' FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
+            "AND payload ? 'reached' "
+            "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+            (tenant_id, card_id, list(ROUTING_LITERALS)))
+        row = cur.fetchone()
+    place = _place(conn, tenant_id=tenant_id,
+                   entities=list(row[0]) if row else [])
+    dirty = non_fictional_pii(place)
+    if dirty:
+        raise PersonDataInNotice(where="the {place} of a ride-back ask",
+                                 kinds=dirty)
+    return place
+
+
+def words(conn, *, tenant_id: str, card_id: str) -> str:
+    """The text a named human approves and the wire carries (before the
+    link): the seated SMS with `{place}` filled. Raises `ValueError` when no
+    lawful place can be named."""
+    return SMS.replace("{place}", _place_of(conn, tenant_id, card_id))
+
+
+def _hash(text: str) -> bytes:
+    return commit_fields((text.encode(),))
+
+
+def _clock(cur, tenant_id: str):
+    """The database's `now()`, the campus's own timezone (Q-31) and the
+    ratified quiet window (0075/0082) — every ride-back clock reads these."""
+    cur.execute(
+        "SELECT now(), t.timezone, (SELECT p.value FROM spine.send_policy p "
+        "WHERE p.policy_key = 'quiet_hours') FROM spine.tenants t "
+        "WHERE t.tenant_id = %s", (tenant_id,))
+    return cur.fetchone()
+
+
+def _quiet(now, tz, quiet) -> bool:
+    # ponytail: a campus with no clock or no ratified window is held as if
+    # quiet (Q-31 makes the clock an activation constraint, so this is an
+    # impossible live state); NOT_SENT then ends the ask from its birth.
+    if tz is None or quiet is None:
+        return True
+    return _in_quiet_hours(now.astimezone(ZoneInfo(tz)), quiet)
+
+
+def _unsent_until(created_at, now, tz, quiet):
+    """When an unsent ask's PROVISIONAL bound runs out: `UNSENT_ASK_SECONDS`
+    after the later of its birth and the end of the quiet window (the one
+    running now, or the last one that ended)."""
+    start = created_at
+    if tz is not None and quiet is not None:
+        local = now.astimezone(ZoneInfo(tz))
+        end = _next_window_end(local, quiet)
+        if not _in_quiet_hours(local, quiet):
+            end -= timedelta(days=1)
+        start = max(created_at, end)
+    return start + timedelta(seconds=UNSENT_ASK_SECONDS)
+
+
+def _window_hours(cur) -> int:
+    """The ratified non-response window (0005, D-058: 72 h)."""
+    cur.execute("SELECT value FROM spine.verification_params WHERE "
+                "release_id = 'verification-map/v0' AND kind = 'window' "
+                "AND key = 'nonresponse_hours'")
+    return int(cur.fetchone()[0])
+
+
+def _lock(cur, tenant_id: str, ask_id: str) -> dict | None:
+    """The card FOR UPDATE, then the ask FOR UPDATE — the one lock order
+    (plan v3 §1.5). The ask as read under both locks, or `None`."""
+    cur.execute("SELECT card_id FROM spine.ride_back_asks WHERE "
+                "tenant_id = %s AND ask_id = %s", (tenant_id, ask_id))
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR UPDATE", (tenant_id, row[0]))
+    cur.execute(_ASK + "a.ask_id = %s FOR UPDATE", (tenant_id, ask_id))
+    return _row(cur.fetchone())
+
+
+def _end(cur, tenant_id: str, ask_id: str, state: str, why: str) -> None:
+    cur.execute("UPDATE spine.ride_back_asks SET state = %s, why = %s "
+                "WHERE tenant_id = %s AND ask_id = %s",
+                (state, why, tenant_id, ask_id))
+
+
+def _seal_sent(cur, tenant_id: str, ask: dict, *, window, wire, outcome,
+               recovered: bool = False) -> None:
+    """`verification.ride_back_sent` — the wire's answer, the ask's window;
+    never the number, the token or the words."""
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload) VALUES (%s, %s, 'verification.ride_back_sent', %s)",
+        (tenant_id, ask["card_id"], json.dumps({
+            "ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
+            "leaf": ask["leaf"], "class": RIDE_BACK_CLASS, "channel": "sms",
+            "wire": wire, "outcome": outcome,
+            "window_ends_at": window.isoformat(),
+            **({"recovered": True} if recovered else {}),
+            "_actor": _ACTOR})))
+
+
+def _tally(report: dict, key: str) -> None:
+    report[key] = report.get(key, 0) + 1
+
+
+def _failed(report: dict, code: str, exc: Exception) -> None:
+    """An error entry is the exception's TYPE and a fixed code, never its
+    sentence (a driver's text can carry a row's values)."""
+    report.setdefault("errors", []).append(
+        {"code": code, "error": type(exc).__name__})
+
+
+def holds_rows(cur, tenant_id: str, card_id: str) -> list[dict]:
+    """The holds read's `ride_back` list — the card's newest ask in raw row
+    codes (no words: none is seated), unless the reporter's YES ended it.
+    `unsent_until` only while it waits unsent; `window_ends_at` once sent."""
+    ask = newest_ask(cur, tenant_id, card_id)
+    if ask is None or (ask["state"], ask["answer"]) == ("answered", "yes"):
+        return []
+    unsent = None
+    if ask["state"] == "approved":
+        now, tz, quiet = _clock(cur, tenant_id)
+        unsent = _unsent_until(ask["created_at"], now, tz, quiet)
+    return [{"ask_id": ask["ask_id"], "state": ask["state"],
+             "answer": ask["answer"], "why": ask["why"],
+             "unsent_until": unsent,
+             "window_ends_at": ask["window_ends_at"]}]
+
+
+# ── THE GATE THE ATTESTATION ASKS (plan v3 §1.5e) ────────────────────────
+def attestation_refusal(cur, tenant_id: str, card_id: str) -> str | None:
+    """Why an operator may not attest this ride-back card now, or `None`.
+    Called by `verification.attest_verification` under its card lock, only
+    where the map verifies the leaf by `reporter_ride_back`."""
+    if _escalation_open(cur, tenant_id, card_id):
+        return (f"{RIDE_BACK_CLASS!r}: a named human answers the escalation "
+                f"first ({ESCALATION_KIND})")
+    ask = newest_ask(cur, tenant_id, card_id)
+    if ask is not None and ask["state"] in OPEN + ("lapsed",):
+        return (f"{RIDE_BACK_CLASS!r}: the newest ride-back ask is "
+                f"{ask['state']!r}")
+    # "No current ask": none, the newest a No (a No moves the card, so one
+    # found at work_done is an earlier cycle's), or withdrawn for any why
+    # but `not_sent`.
+    current = ask is not None and not (
+        (ask["state"], ask["answer"]) == ("answered", "no")
+        or (ask["state"] == "withdrawn" and ask["why"] != "not_sent"))
+    if not current and askable(cur, tenant_id, card_id, at="approve")[0]:
+        return f"{RIDE_BACK_CLASS!r}: ask the reporter first"
+    return None
+
+
+# ── THE ACTS ─────────────────────────────────────────────────────────────
+def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
+            reason: str) -> dict:
+    """A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
+    Raises `LookupError` for a card this campus cannot read, `ValueError`
+    naming the refusing term, and the index's `UniqueViolation` when an ask
+    is already open on the card (the one fence, the errata's A3)."""
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # THE ENCLOSURE, before any other read.
+            if not _fictional(cur, tenant_id):
+                raise ValueError(_refusal("not_fictional"))
+            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
+            if cur.fetchone() is None:
+                raise LookupError(card_id)
+            ok, term = askable(cur, tenant_id, card_id, at="approve")
+            if not ok:
+                raise ValueError(_refusal(term))
+            last = newest_ask(cur, tenant_id, card_id)
+            if last is not None and last["state"] == "lapsed":
+                raise ValueError(_refusal("lapsed"))
+            if _escalation_open(cur, tenant_id, card_id):
+                raise ValueError(_refusal(ESCALATION_KIND))
+            leaf, leaf_source, _mapped = leaf_and_class(cur, tenant_id,
+                                                        card_id)
+            cur.execute("SELECT report_id FROM spine.reports WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (tenant_id, card_id))
+            report_id = str(cur.fetchone()[0])
+            text = words(conn, tenant_id=tenant_id, card_id=card_id)
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) VALUES "
+                "(%s, %s, %s, %s, %s, %s) RETURNING approval_id",
+                (tenant_id, card_id, approver_ref, reason, _hash(text),
+                 json.dumps({"ride_back": {"class": RIDE_BACK_CLASS,
+                                           "leaf": leaf,
+                                           "report_id": report_id}})))
+            approval_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.ride_back_asks (tenant_id, card_id, "
+                "report_id, approval_id, leaf, channel, state) VALUES "
+                "(%s, %s, %s, %s, %s, 'sms', 'approved') RETURNING ask_id",
+                (tenant_id, card_id, report_id, approval_id, leaf))
+            ask_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES "
+                "(%s, %s, 'verification.class_selected', %s)",
+                (tenant_id, card_id, json.dumps({
+                    "class": RIDE_BACK_CLASS, "leaf": leaf,
+                    "leaf_source": leaf_source, "ask_id": ask_id,
+                    "approval_id": approval_id, "actor": approver_ref,
+                    "_actor": _human(approver_ref)})))
+    return {"ask_id": ask_id, "approval_id": approval_id,
+            "state": "approved", "approved_by": approver_ref}
+
+
+def send_due(conn, *, tenant_id: str, adapter, claimant: str,
+             limit: int) -> dict:
+    """THE SEND — the dispatch organ's, after the notices. At most `limit`
+    approved asks, oldest first, each isolated: T1 (the checks, then
+    `sending`), the wire with no transaction open, T2 (the wire's answer).
+    Returns counts only when non-zero, and error entries."""
+    report: dict = {}
+    if not has_visible_character(getattr(adapter, "wire", None)):
+        raise ValueError("the SMS seam declares no visible `wire`")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
+                    "a.tenant_id = %s AND a.state = 'approved' "
+                    "ORDER BY a.created_at, a.ask_id LIMIT %s",
+                    (tenant_id, limit))
+        due = [str(a) for (a,) in cur.fetchall()]
+    for ask_id in due:
+        try:
+            _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
+                                     claimant))
+        except Exception as exc:  # noqa: BLE001 — one ask, never the organ
+            _failed(report, "send", exc)
+    return report
+
+
+def _send_one(conn, tenant_id: str, ask_id: str, adapter,
+              claimant: str) -> str:
+    with conn.transaction():
+        with conn.cursor() as cur:
+            ask = _lock(cur, tenant_id, ask_id)
+            if ask is None or ask["state"] != "approved":
+                return "contended"
+            ok, term = askable(cur, tenant_id, ask["card_id"], at="send")
+            if not ok and term not in _CONSENT:
+                _end(cur, tenant_id, ask_id, "withdrawn", _why(term))
+                return "withdrawn"
+            if any(send_frozen(cur, tenant_id)):
+                return "frozen"
+            now, tz, quiet = _clock(cur, tenant_id)
+            if _quiet(now, tz, quiet):
+                return "quiet_hours"
+            try:
+                text = words(conn, tenant_id=tenant_id,
+                             card_id=ask["card_id"])
+            except ValueError:
+                text = None
+            cur.execute("SELECT rendering_hash FROM spine.approvals WHERE "
+                        "tenant_id = %s AND approval_id = %s",
+                        (tenant_id, ask["approval_id"]))
+            if text is None or _hash(text) != bytes(cur.fetchone()[0]):
+                _end(cur, tenant_id, ask_id, "withdrawn", "words_changed")
+                return "withdrawn"
+            if not ok:  # consent, recorded on the row only (D-9 SECOND)
+                _end(cur, tenant_id, ask_id, "suppressed", term)
+                return "suppressed"
+            cur.execute("UPDATE spine.ride_back_asks SET state = 'sending', "
+                        "claimant = %s, sending_at = now() "
+                        "WHERE tenant_id = %s AND ask_id = %s",
+                        (claimant, tenant_id, ask_id))
+            cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
+                        "tenant_id = %s AND report_id = %s",
+                        (tenant_id, ask["report_id"]))
+            endpoint = cur.fetchone()[0]
+            hours = _window_hours(cur)
+    base = os.environ.get("SPINE_PAGE_BASE_URL", "https://notice.example.edu")
+    wire = adapter.wire
+    try:
+        ref = adapter.send(endpoint=endpoint,
+                           body=f"{text}\n{base}/n/{ask['page_token']}",
+                           client_ref=ask_id)
+    except SendRefused:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("UPDATE spine.ride_back_asks SET state = 'failed', "
+                        "why = 'provider_refused', wire = %s "
+                        "WHERE tenant_id = %s AND ask_id = %s "
+                        "AND state = 'sending'", (wire, tenant_id, ask_id))
+        return "failed"
+    except SendAmbiguous:
+        state, outcome, ref = "outcome_ambiguous", "outcome_ambiguous", None
+    else:
+        state, outcome = "sent", "gateway_accepted"
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.ride_back_asks SET state = %s, provider_ref = %s, "
+            "wire = %s, window_ends_at = now() + make_interval(hours => %s) "
+            "WHERE tenant_id = %s AND ask_id = %s AND state = 'sending' "
+            "RETURNING window_ends_at",
+            (state, ref, wire, hours, tenant_id, ask_id))
+        moved = cur.fetchone()
+        if moved is None:
+            return "contended"
+        _seal_sent(cur, tenant_id, ask, window=moved[0], wire=wire,
+                   outcome=outcome)
+    return "sent" if state == "sent" else "ambiguous"
+
+
+def housekeep(conn, *, tenant_id: str) -> dict:
+    """THE HOUSEKEEPING — first in the lifecycle organ (PR-135 A1), every
+    pass in its own catch and every ask in its own transaction. Passes, in
+    the errata's order: NOT_SENT, RECOVER, LAPSE, WITHDRAW (4a unsent, 4b
+    sent), COUNT. Returns counts only when non-zero, and error entries."""
+    report: dict = {}
+    for code, step in (("not_sent", _not_sent), ("recover", _recover),
+                       ("lapse", _lapse), ("withdraw", _withdraw),
+                       ("count", _count_answered_no)):
+        try:
+            step(conn, tenant_id, report)
+        except Exception as exc:  # noqa: BLE001 — one pass, never the host
+            _failed(report, code, exc)
+    return report
+
+
+def _asks_in(conn, tenant_id: str, states, extra: str = "") -> list[str]:
+    # ponytail: every ask in these states, every beat, one transaction each
+    # and no LIMIT — a pilot campus holds a handful open. A per-beat LIMIT
+    # (the send's `limit`) and an index on (tenant_id, state) when it doesn't.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
+                    "a.tenant_id = %s AND a.state = ANY(%s)" + extra,
+                    (tenant_id, list(states)))
+        return [str(a) for (a,) in cur.fetchall()]
+
+
+def _each(conn, tenant_id: str, report: dict, code: str, ask_ids,
+          decide) -> None:
+    """One ask at a time, each its own transaction under the two locks;
+    `decide(cur, ask)` moves it and names the count, or returns `None`."""
+    for ask_id in ask_ids:
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    ask = _lock(cur, tenant_id, ask_id)
+                    key = decide(cur, ask) if ask is not None else None
+            if key:
+                _tally(report, key)
+        except Exception as exc:  # noqa: BLE001 — one ask, never the pass
+            _failed(report, code, exc)
+
+
+def _not_sent(conn, tenant_id: str, report: dict) -> None:
+    def decide(cur, ask):
+        now, tz, quiet = _clock(cur, tenant_id)
+        if (ask["state"] != "approved"
+                or _unsent_until(ask["created_at"], now, tz, quiet) > now):
+            return None
+        _end(cur, tenant_id, ask["ask_id"], "withdrawn", "not_sent")
+        return "withdrawn"
+    _each(conn, tenant_id, report, "not_sent",
+          _asks_in(conn, tenant_id, ("approved",)), decide)
+
+
+def _recover(conn, tenant_id: str, report: dict) -> None:
+    def decide(cur, ask):
+        cur.execute(
+            "UPDATE spine.ride_back_asks SET state = 'outcome_ambiguous', "
+            "window_ends_at = now() + make_interval(hours => %s) "
+            "WHERE tenant_id = %s AND ask_id = %s AND state = 'sending' "
+            "AND sending_at < now() - make_interval(secs => %s) "
+            "RETURNING window_ends_at",
+            (_window_hours(cur), tenant_id, ask["ask_id"],
+             STALE_SENDING_SECONDS))
+        moved = cur.fetchone()
+        if moved is None:
+            return None
+        _seal_sent(cur, tenant_id, ask, window=moved[0], wire=ask["wire"],
+                   outcome="outcome_ambiguous", recovered=True)
+        return "recovered"
+    _each(conn, tenant_id, report, "recover",
+          _asks_in(conn, tenant_id, ("sending",)), decide)
+
+
+def _lapse(conn, tenant_id: str, report: dict) -> None:
+    def decide(cur, ask):
+        cur.execute("UPDATE spine.ride_back_asks SET state = 'lapsed' "
+                    "WHERE tenant_id = %s AND ask_id = %s AND state = ANY(%s) "
+                    "AND window_ends_at <= now()",
+                    (tenant_id, ask["ask_id"], list(LIVE)))
+        return "lapsed" if cur.rowcount == 1 else None
+    _each(conn, tenant_id, report, "lapse",
+          _asks_in(conn, tenant_id, LIVE, " AND a.window_ends_at <= now()"),
+          decide)
+
+
+def _withdraw(conn, tenant_id: str, report: dict) -> None:
+    def decide(cur, ask):
+        if ask["state"] == "approved":  # 4a: never the consent term
+            ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw")
+            why = None if ok else _why(term)
+        elif ask["state"] in LIVE:  # 4b: only what ends a No too
+            ok, term = receivable(cur, tenant_id, ask["ask_id"])
+            why = None if ok or term == "not_live" else _why(term)
+        else:
+            why = None
+        if why is None:
+            return None
+        _end(cur, tenant_id, ask["ask_id"], "withdrawn", why)
+        return "withdrawn"
+    _each(conn, tenant_id, report, "withdraw",
+          _asks_in(conn, tenant_id, ("approved",) + LIVE), decide)
+
+
+def _count_answered_no(conn, tenant_id: str, report: dict) -> None:
+    """COUNT: active cards whose newest ask is a No, of any `resolve`."""
+    # ponytail: a correlated newest-ask read per active card, every beat;
+    # a LATERAL over an index on (tenant_id, card_id, created_at DESC) when
+    # a campus's active cards make the beat slow.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.base = 'active' AND (SELECT a.state = 'answered' "
+            "AND a.answer = 'no' FROM spine.ride_back_asks a "
+            "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
+            + _NEWEST_ASK + ")", (tenant_id,))
+        n = cur.fetchone()[0]
+    if n:
+        report["answered_no"] = n
+
+
+# ── THE REPORTER'S PAGE ─────────────────────────────────────────────────
+#: The first read of a token, unlocked and filtered, so a dead token takes
+#: no lock (PR-135 A11).
+_LIVE_TOKEN = (
+    "SELECT a.ask_id, a.card_id, a.leaf FROM spine.ride_back_asks a "
+    "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
+    "WHERE a.tenant_id = %s AND a.page_token = %s "
+    "AND a.state IN ('sent', 'outcome_ambiguous') "
+    "AND a.window_ends_at > now() AND t.synthetic")
+
+
+def _html(title: str, *parts: str) -> str:
+    """The page shape `api/app.py::_notice_html` set (D-3): server-rendered,
+    no script, `lang`, charset and viewport — and the mark."""
+    return ("<!doctype html><html lang=en><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width,"
+            "initial-scale=1'>"
+            f"<title>{html.escape(title)}</title>"
+            "<body style='font:16px/1.5 system-ui;margin:2rem auto;"
+            "max-width:34rem'>" + "".join(parts)
+            + f"<p><small>{DRAFT_MARK}</small></p></body></html>")
+
+
+def page(conn, *, tenant_id: str, token: str) -> str | None:
+    """`GET /n/{token}`'s miss branch: the page, when `receivable` holds;
+    `None` otherwise, which the route answers with the unknown token's
+    bytes. Reads only — no lock, nothing written."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_LIVE_TOKEN, (tenant_id, token))
+        row = cur.fetchone()
+        if row is None or not receivable(cur, tenant_id, str(row[0]))[0]:
+            return None
+        card_id, leaf = str(row[1]), row[2]
+    try:
+        place = _place_of(conn, tenant_id, card_id)
+    except ValueError:
+        return None
+    question = QUESTIONS[leaf]
+    buttons = "".join(
+        f"<button formaction='/n/{token}/{word}'>{html.escape(label)}"
+        "</button> " for word, label in BUTTONS.items())
+    return _html(
+        question,
+        f"<p>{html.escape(SAFETY)}</p>",
+        f"<p>{html.escape(LEAD.replace('{place}', place))}</p>",
+        "<form method=post><fieldset>"
+        f"<legend>{html.escape(question)}</legend>{buttons}"
+        "</fieldset></form>")
+
+
+def thanks() -> str:
+    """The page after an answer: the seated thank-you."""
+    return _html(THANKS, f"<p>{html.escape(SAFETY)}</p>",
+                 f"<p>{html.escape(THANKS)}</p>")
+
+
+def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
+    """`POST /n/{token}/{word}` — True when the answer is taken, False for
+    every refusal (the route answers the unknown token's bytes).
+
+    While the card's protect track is reopened, an emergency overlay is
+    engaged or its audience has changed, this page offers three answers and
+    its POST refuses one of them. A No and "I can't tell from here" are
+    taken; a Yes is refused with the unknown token's bytes and the ask is
+    left as it is. That state lasts as long as the card stays in it, and
+    never past the ask's ratified window (72 hours from the send), after
+    which the ask lapses and the page refuses every answer. It is left so
+    because the alternative is a page whose buttons differ by state: a
+    surface for the founder's member design round (ruling 147), not this
+    unit.
+
+    One transaction: the unlocked first read, then the card and the ask
+    locks and the re-check — `receivable` for every word, and for a YES the
+    whole `askable(at="answer")`. The seal's actor is `reporter-of:
+    <report_id>`: the answer came through the per-ask link sent to the
+    number that report came from; it does not claim who held the link."""
+    if word not in BUTTONS:
+        return False
+    try:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute(_LIVE_TOKEN, (tenant_id, token))
+                row = cur.fetchone()
+                if row is None:
+                    return False
+                ask = _lock(cur, tenant_id, str(row[0]))
+                if ask is None or not receivable(cur, tenant_id,
+                                                 ask["ask_id"])[0]:
+                    return False
+                card_id = ask["card_id"]
+                if word == "unsure":
+                    cur.execute("UPDATE spine.ride_back_asks SET unsure_at "
+                                "= now() WHERE tenant_id = %s AND ask_id = %s "
+                                "AND unsure_at IS NULL",
+                                (tenant_id, ask["ask_id"]))
+                    return True
+                if word == "yes" and not askable(cur, tenant_id, card_id,
+                                                 at="answer")[0]:
+                    return False
+                payload = {"class": RIDE_BACK_CLASS, "leaf": ask["leaf"],
+                           "ask_id": ask["ask_id"], "answer": word}
+                action = "resolve_verified"
+                if word == "no":
+                    action = "resolve_reopen"
+                    cur.execute(
+                        "SELECT count(*) FROM spine.ride_back_asks WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "state = 'answered' AND answer = 'no'",
+                        (tenant_id, card_id))
+                    payload["negatives"] = n = 1 + cur.fetchone()[0]
+                    if n >= RIDE_BACK_NEGATIVES_BEFORE_ESCALATION:
+                        task = open_task(cur, tenant_id=tenant_id,
+                                         card_id=card_id,
+                                         kind=ESCALATION_KIND)
+                        if task is not None:
+                            payload["escalation_task_id"] = task
+                cur.execute("UPDATE spine.ride_back_asks SET state = "
+                            "'answered', answer = %s, answered_at = now() "
+                            "WHERE tenant_id = %s AND ask_id = %s",
+                            (word, tenant_id, ask["ask_id"]))
+            commit_action(conn, tenant_id, card_id, action,
+                          {**payload, "_actor": _human(
+                              f"reporter-of:{ask['report_id']}")},
+                          expect_base="active", expect_resolve="work_done")
+    except ActionRefused:
+        return False
+    return True

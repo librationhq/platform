@@ -95,6 +95,16 @@ the guarded door, and only the guarded door reads the store. What the source
 scan makes true is the load-bearing half: **no production module other than
 this one can read a template `body` at all**, so every production path to
 member-facing bytes goes through `render_body` and meets the refusal.
+**DATED 2026-09-30 — "every production path" is now one path short, and
+said so here.** The ride-back ask (`ride_back.py`; the founder's rulings
+134–137) texts a reporter and serves them a page in words that are NOT this
+store's: they are the founder's seated sentences
+(`exchange/SEATED_SENTENCES_2026-09-24.md` §1), held as constants in that
+module byte for byte and pinned against the seated file by its witnesses.
+Its one fill, `{place}`, is `_place` below — the same NAMEABLE gate and the
+same person-data register. No module but this one still reads a template
+`body`; the claim above holds of the notice templates, not of every
+member-facing byte.
 
 ── PIECE 2 IS BUILT, AND THIS IS WHERE IT MEETS THIS MODULE ────────────
 D-086 clause (2) landed with 0106: `notify/compose.py::rendering_artifact`

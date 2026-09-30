@@ -311,35 +311,56 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             "ack_tasks": opened_acks, "routed_tasks": opened_routed}
 
 
+def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
+    """The TASK and the AXIS — the one writer of both. Opens a task of
+    `kind` on the card (idempotent under 0115's one-open-per-kind index) and
+    sets `stale_pending`; returns the new task's id, or `None` when one of
+    that kind is already open (and then writes nothing).
+
+    Extracted 2026-09-30 from `_open` below (the ride-back ask, U-RP; plan
+    v3 §1.7; maker 4718), so a reporter's second No opens its escalation
+    (`kind='ride_back_negatives'`) inside the No's own transaction through
+    the SAME writer the sweep uses. It seals nothing: the sweep's `_open`
+    stages its clock's word beside it, and the second No carries the task
+    id inside its own `verification.negative` — no escalation word is true
+    of "a second No" (`report.stale_escalated` names a clock that ran out).
+    The caller owns the transaction."""
+    cur.execute(
+        "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+        "kind) VALUES (%s, %s, %s) "
+        "ON CONFLICT (tenant_id, card_id, kind) "
+        "  WHERE resolved_at IS NULL DO NOTHING "
+        "RETURNING task_id",
+        (tenant_id, card_id, kind))
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute(
+        "UPDATE spine.cards SET stale_pending = true "
+        "WHERE tenant_id = %s AND card_id = %s",
+        (tenant_id, card_id))
+    return str(row[0])
+
+
 def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
     """Q-18's three writes, one transaction: the task, the seal, the
     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
     seal and the axis then stay untouched — an open task means the campus
     was already told, and telling it again every beat would bury the
-    telling that mattered)."""
+    telling that mattered). The task and the axis are `open_task`'s."""
     with conn.transaction():
         with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
-                "kind) VALUES (%s, %s, %s) "
-                "ON CONFLICT (tenant_id, card_id, kind) "
-                "  WHERE resolved_at IS NULL DO NOTHING "
-                "RETURNING task_id",
-                (tenant_id, card_id, kind))
-            row = cur.fetchone()
-            if row is None:
+            task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
+                                kind=kind)
+            if task_id is None:
                 return 0
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, literal, json.dumps({
-                    **payload, "kind": kind, "task_id": str(row[0]),
+                    **payload, "kind": kind, "task_id": task_id,
                     "_actor": {"type": "system_job",
                                "ref": "escalation.sweep"}})))
-            cur.execute(
-                "UPDATE spine.cards SET stale_pending = true "
-                "WHERE tenant_id = %s AND card_id = %s",
-                (tenant_id, card_id))
     return 1
 
 
