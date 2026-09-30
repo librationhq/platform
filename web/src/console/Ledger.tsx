@@ -352,6 +352,15 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
   return (
     <section className="ledgrid">
       <form className="ledger-cutoff" onSubmit={apply} noValidate>
+        {/* RULING 147 (2026-09-30) — a derived operator screen lands marked
+            "DRAFT, not locked" until the founder locks it, and this form is
+            L6's derivation on his drawn Screen 4. His phrase verbatim, so the
+            human voice; plain text an assistive technology reads, never a
+            control. ponytail: it wears this screen's own quiet-note face
+            (`.exportnote`) rather than minting a rule; a named rule only if
+            the design door or his lock wants the two apart, and the element
+            goes when he locks or strikes the screen. */}
+        <p className="exportnote">DRAFT, not locked</p>
         <label htmlFor={inputId}>Recorded on or before</label>
         <input id={inputId} type="text" value={draft} autoComplete="off" spellCheck={false}
           aria-invalid={inputError ? true : undefined}
