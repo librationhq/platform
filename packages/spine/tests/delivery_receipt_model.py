@@ -9,12 +9,17 @@ contract. The older ARCHITECTURE SMS label history is not renamed here.
 The eight states below are admissible store origins, not eight organic
 provider histories. The ratified twelve conditions are not enumerated here.
 
-DL-1 (2026-09-30, ruling 149) adds the store's move law for G-A3's ordered
-pairs: 0089's edge list and 0006's ceiling, transcribed from the migrations'
-text as canon, never read from a product mover (`_DLR_MOVE`, `_move`,
-`_ACCEPT_STATE`). Until DL-1 this header said "no edge census"; it has one now.
-NAMED_CONDITIONS is the seam for AC-3's twelve and is empty: the founder
-publishes them, and this model invents none.
+G-A3 (ruling 149 of 2026-09-30) adds the store's move law for the ordered
+pairs: 0089's edge list and history columns and 0006's ceiling, transcribed
+from the migrations' text as canon, never read from a product mover
+(`_DLR_MOVE`, `_move`, `_ACCEPT_STATE`). Until G-A3 this header said "no edge
+census"; it has one now. Correcting the sentence above: ruling 71 chose the
+channel pair, and the accept rungs appear only in its option's description,
+so ACCEPT below is the send path as built, not a ruling. "Upward" and
+"coercion" here mean the store's own ladder and edge list, not canon's
+evidence table: whether an SMS provider accept may sit at `gateway_accepted`
+is the founder's open question. NAMED_CONDITIONS is the seam for AC-3's
+twelve and is empty: the founder publishes them, and this model invents none.
 """
 from dataclasses import dataclass
 
@@ -24,9 +29,16 @@ STATES = ("queued", "sending", "dispatched", "gateway_accepted",
           "failed")
 EVENTS = ("delivered", "failed", "complaint", "unknown_receipt_word")
 
-#: The one state no Phase 1 row may hold: §5.6a's ceiling (0006's CHECK)
-#: lets only a channel with first-party evidence claim read.
+#: No sms or email row may hold read: 0006's ceiling CHECK is
+#: `state <> 'confirmed_read' OR channel IN ('in_app','push','voice')`.
 READ = "confirmed_read"
+READ_CHANNELS = ("in_app", "push", "voice")
+
+#: The columns 0089's first guard keeps from ever changing: who was
+#: messaged, on what channel, at what address, under which notice, the
+#: capability token for their page, and the row's own id, tenant and birth.
+HISTORY = frozenset({"recipient_ref", "channel", "endpoint", "notice_id",
+                     "page_token", "delivery_id", "tenant_id", "created_at"})
 
 #: Every (from, to) a delivery row may walk, as 0089's trigger lists them.
 #: A same-state write is lawful too (the trigger's identity clause).
@@ -40,12 +52,14 @@ STORE_EDGES = frozenset({
     ("dispatched", READ), ("dispatched", "outcome_ambiguous"),
 })
 
-#: The rung of evidence a state claims. `failed`, `outcome_ambiguous` and
-#: `endpoint_suppressed` are off the ladder and claim none.
-RUNG = {"queued": 0, "sending": 1, "dispatched": 2, "gateway_accepted": 3,
-        "carrier_delivered": 4, READ: 5}
+#: The store's own ladder of evidence, from the wire's first answer up. The
+#: pre-wire states (`queued`, `sending`) and the three fates (`failed`,
+#: `outcome_ambiguous`, `endpoint_suppressed`) claim no rung.
+RUNG = {"dispatched": 0, "gateway_accepted": 1, "carrier_delivered": 2, READ: 3}
 
-#: The rung each channel's accept earns (§5.6a's table, ruling 71's wires).
+#: The accept rung the send path records as built (`send.py`), pending the
+#: founder's answer on the SMS rung. It is neither canon's evidence table nor
+#: ruling 71, which chose the channel pair.
 ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
 
 #: AC-3's twelve named per-channel conditions, to be asserted as members of
@@ -62,13 +76,13 @@ def store_move(channel, frm, to):
         return None
     if (frm, to) not in STORE_EDGES:
         return "edge"
-    if to == READ and channel in CHANNELS:
+    if to == READ and channel not in READ_CHANNELS:
         return "ceiling"
     return None
 
 
 def upward(frm, to):
-    """The move claims a rung of evidence above the one the row held."""
+    """The move claims a rung of the store's ladder above the row's own."""
     return to in RUNG and (frm not in RUNG or RUNG[to] > RUNG[frm])
 
 
