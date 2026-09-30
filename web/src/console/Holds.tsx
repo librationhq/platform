@@ -123,6 +123,18 @@ export type TaskHold = { task_id: string; kind: string; opened_at: string }
  *  (its sentences are his to seat); read only so the calm cannot speak over
  *  it. */
 export type RestHold = { notice_id: string; state: string; reason: string }
+/** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
+ *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
+ *  rendered (no sentence for it is seated); read only so the calm cannot
+ *  speak over an ask that holds the card. */
+export type RideBackHold = {
+  ask_id: string
+  state: string
+  answer: string | null
+  why: string | null
+  unsent_until: string | null
+  window_ends_at: string | null
+}
 export type CardHolds = {
   card_id: string
   overlay: string
@@ -135,6 +147,9 @@ export type CardHolds = {
   // calm when it holds.
   correction_holds: unknown[]
   rest_holds: RestHold[]
+  // The seventh (2026-09-30), always served (`holds.py`'s default is
+  // `[]`); optional here only so a read from before it still types.
+  ride_back?: RideBackHold[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -600,7 +615,8 @@ export function Holds(
             && Array.isArray(h.unserved) && Array.isArray(h.in_flight)
             && Array.isArray(h.open_tasks)
             && Array.isArray(h.correction_holds)
-            && Array.isArray(h.rest_holds)) {
+            && Array.isArray(h.rest_holds)
+            && (h.ride_back === undefined || Array.isArray(h.ride_back))) {
           setData(h)
         } else {
           // ⚑
@@ -629,6 +645,9 @@ export function Holds(
     && data.open_tasks.length === 0
     && data.rest_holds.length === 0
     && data.correction_holds.length === 0
+    // AND NO RIDE-BACK ASK (2026-09-30): an ask holds the card's
+    // attestation, and its words are unseated — silent, never calm.
+    && !data.ride_back?.length
 
   return (
     // ⚑ the section's name to a screen-reader user.

@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from packages.spine import ride_back
 from packages.spine.api import session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
@@ -1070,6 +1071,25 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
                 (tenant_id, str(token)))
             row = cur.fetchone()
         if row is None:
+            # THE RIDE-BACK ASK'S PAGE (2026-09-30; the founder's rulings
+            # 134–137; plan v3 §1.6, the errata's §1.5d): a token that is
+            # no delivery's may be an ask's. It renders when `receivable`
+            # holds, read without locks, and writes nothing.
+            # While the card's protect track is reopened, an emergency
+            # overlay is engaged or its audience has changed, this page
+            # offers three answers and its POST refuses one of them. A No
+            # and "I can't tell from here" are taken; a Yes is refused with
+            # the unknown token's bytes and the ask is left as it is. That
+            # state lasts as long as the card stays in it, and never past
+            # the ask's ratified window (72 hours from the send), after
+            # which the ask lapses and the page refuses every answer. It is
+            # left so because the alternative is a page whose buttons
+            # differ by state: a surface for the founder's member design
+            # round (ruling 147), not this unit.
+            asked = ride_back.page(conn, tenant_id=tenant_id,
+                                   token=str(token))
+            if asked is not None:
+                return HTMLResponse(asked, headers=dict(_PAGE_HEADERS))
             # No oracle: an unknown token and a token for another tenant
             # look identical from outside.
             raise HTTPException(404, "no such notice page")
@@ -1313,6 +1333,52 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         "record.</p>"
         "<p>If this is an emergency, call 911.</p>"
         "</body></html>")
+
+
+#: The notice page's three headers, which the ride-back ask's page and its
+#: answer keep: the capability rides in the URL path.
+_PAGE_HEADERS = {"Referrer-Policy": "no-referrer",
+                 "X-Content-Type-Options": "nosniff",
+                 "Cache-Control": "no-store"}
+
+
+@app.post("/n/{token}/{word}", response_class=HTMLResponse)
+def ride_back_answer(token: uuid.UUID, word: str) -> HTMLResponse:
+    """THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
+    founder's rulings 134–137; plan v3 §1.5d as the errata's revision 2
+    replaces it): `yes`, `no` or `unsure`, by the page's three buttons.
+    No session: the per-ask token is the capability, and
+    `ride_back.answer` holds the law — the word checked before any read,
+    an unlocked filtered first read so a dead token takes no lock, then the
+    card and ask locks and the re-check.
+
+    While the card's protect track is reopened, an emergency overlay is
+    engaged or its audience has changed, this page offers three answers and
+    its POST refuses one of them. A No and "I can't tell from here" are
+    taken; a Yes is refused with the unknown token's bytes and the ask is
+    left as it is. That state lasts as long as the card stays in it, and
+    never past the ask's ratified window (72 hours from the send), after
+    which the ask lapses and the page refuses every answer. It is left so
+    because the alternative is a page whose buttons differ by state: a
+    surface for the founder's member design round (ruling 147), not this
+    unit.
+
+    **EVERY REFUSAL IS THE UNKNOWN TOKEN'S RESPONSE, BYTE FOR BYTE** — a
+    bad word, a spent, expired, forged or other campus's token, a card that
+    moved: no refusal tells a holder of a link which of those it is. (A
+    token that is not UUID-shaped is FastAPI's validation 422, as on the
+    page's GET.)"""
+    if word not in ride_back.BUTTONS:
+        raise HTTPException(404, "no such notice page")
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        if not ride_back.answer(conn, tenant_id=tenant_id, token=str(token),
+                                word=word):
+            raise HTTPException(404, "no such notice page")
+    return HTMLResponse(ride_back.thanks(), headers=dict(_PAGE_HEADERS))
 
 
 #: THE EMAIL OPT-OUT's ONE REFUSAL (ruling 116) — the same sentence for a

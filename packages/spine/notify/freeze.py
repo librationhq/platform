@@ -105,6 +105,23 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                 (tenant_id, frozen, actor_ref, reason))
 
 
+def send_frozen(cur, tenant_id: str) -> tuple[bool, bool]:
+    """`(global_frozen, campus_frozen)`, read the way the fence reads them:
+    a missing PLATFORM row is FROZEN (fail closed), an absent CAMPUS row is
+    not. Extracted 2026-09-30 from `_refuse_under_freeze` below (the
+    ride-back ask, U-RP; maker 4718) so the ask's send asks the same one
+    reading rather than a second spelling of it."""
+    cur.execute(
+        "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+        "                 FROM spine.send_policy p "
+        "                 WHERE p.policy_key = 'global_send_freeze'), true), "
+        "       COALESCE((SELECT f.frozen "
+        "                 FROM spine.tenant_send_freeze f "
+        "                 WHERE f.tenant_id = %s), false)",
+        (tenant_id,))
+    return cur.fetchone()
+
+
 def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool,
                          leaves: str | None = None) -> None:
     """Canon (ARCHITECTURE.md:695-698): under an active send-freeze a
@@ -133,15 +150,7 @@ def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool,
     exactly the caller the kwarg exists to serve). The switch reading is
     shared; what each refusal says it left is the caller's own fact.
     """
-    cur.execute(
-        "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
-        "                 FROM spine.send_policy p "
-        "                 WHERE p.policy_key = 'global_send_freeze'), true), "
-        "       COALESCE((SELECT f.frozen "
-        "                 FROM spine.tenant_send_freeze f "
-        "                 WHERE f.tenant_id = %s), false)",
-        (tenant_id,))
-    global_frozen, tenant_frozen = cur.fetchone()
+    global_frozen, tenant_frozen = send_frozen(cur, tenant_id)
     if not (global_frozen or tenant_frozen):
         return
     which = "GLOBAL" if global_frozen else "campus"
