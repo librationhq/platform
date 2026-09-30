@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
-from packages.spine.api import session
+from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
@@ -373,31 +373,14 @@ class ReportOut(BaseModel):
     # `web/src/ReportPage.tsx`'s `Result` type omits the field (G-A14-f
     # owes the elevation, through the posture route).
     safety_line_elevated: bool = False
+    # Her key to that one report's status (ruling 144; `receipt_door`),
+    # minted only on a fictional campus; None when queued or not minted.
+    receipt: str | None = None
 
 
 class DeflectionSealOut(BaseModel):
     sealed: bool
     already_sealed: bool = False
-
-
-#: WHAT THE REPORTER'S READ SAYS when the campus turned her report away and
-#: the verdict was the error (J-1.outsider, ruling 117). The hand's words,
-#: under ruling 100 ("wording seatings that change no promise" — the promise
-#: is ruling 117's), in the register of the seated reporter's return
-#: (`exchange/SEATED_SENTENCES_2026-09-24.md` §3, whose not-campus row this
-#: answers); his to strike or amend. What happened, who is answerable (the
-#: campus), what is not known yet, and what she need not do. It claims no
-#: telling that never happened: nothing told her the first verdict.
-REENTERED_TRIAGE = (
-    "Your report was looked at again. The campus had decided it was not "
-    "something the campus can act on, and that decision was wrong. It is "
-    "back with the campus, and a person will look at it next. We do not "
-    "know yet who will handle it. You do not need to report it again.")
-
-
-class ReportReadOut(BaseModel):
-    state: Literal["reentered_triage"]
-    words: str
 
 
 class SafetyPostureOut(BaseModel):
@@ -519,49 +502,42 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
     return DeflectionSealOut(sealed=True)
 
 
-@app.get("/api/reports/{report_id}", response_model=ReportReadOut,
-         responses={404: {"model": Refusal}})
-def report_read(report_id: uuid.UUID) -> ReportReadOut:
-    """THE REPORTER'S READ — and it tells ONE thing (J-1.outsider, ruling
-    117): her report went back to triage because the not-campus verdict was
-    the error. No member read existed before this one (the route census
-    found none under `/api/reports`), so this is a new route, not a new
-    answer on an old one.
+@app.get("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
+def report_read(receipt: str) -> HTMLResponse:
+    """THE RECEIPT'S DOOR — the reporter's read (ruling 144): her receipt
+    opens that one report's status and nothing else, on any device, any day,
+    to whoever holds the link. It replaces the read keyed by her report id
+    (J-1.outsider, ruling 117), which the open queue served to anyone; that
+    read's one telling — back in triage — is now the `returned` row of her
+    status (`worker.py::_verdict_errors` seals it).
 
-    It answers while her card is back in `triaged` and carries the return
-    the verdict error seals (`worker.py::_verdict_errors`, sealed
-    `card.reterminalized{verdict_error}`), read from staging so the telling
-    moves with the row. Everything else — an id that names no report, a
-    report that never went back, one whose card has since left triage — is
-    ONE flat 404, so the read tells no one which reports exist.
-
-    **WHO CAN ASK, said plainly:** it takes no session and is keyed by the
-    report id her receipt gave her, which Q-13's open queue also serves
-    beside every card. So anyone holding an id learns what the queue does
-    not show — that the card went back to triage — and nothing more: no
-    person, no words of hers, no reason of the human who reopened it.
-    ponytail: keyed by the receipt's id; an opaque per-ask token (the seated
-    reporter's-return pattern, F-009 (A)) when the queue closes or this
-    read says more. The other rows of that seated table — routed, done,
-    closed — are this read's to carry when their unit lands; until then a
-    card that left triage reads as the flat 404."""
+    A receipt THIS campus's key did not sign is refused before any
+    connection opens; a signed one over no report here, or on a campus that
+    is not fictional, gets the same bytes after asking. A database that
+    cannot answer gets the outage page, and its log line names neither the
+    receipt nor the report. It writes nothing. Out of the OpenAPI document:
+    a person's page, not the typed API, and its parameter can never 422.
+    The words and what the page never shows: `api/receipt_door.py`."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn, conn.cursor() as cur:
-        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                    (tenant_id,))
-        cur.execute(
-            "SELECT 1 FROM spine.reports r JOIN spine.cards c "
-            "ON c.tenant_id = r.tenant_id AND c.card_id = r.card_id "
-            "WHERE r.tenant_id = %s AND r.report_id = %s "
-            "AND c.base = 'triaged' AND EXISTS (SELECT 1 FROM "
-            "spine.event_staging s WHERE s.tenant_id = c.tenant_id "
-            "AND s.card_id = c.card_id "
-            "AND s.literal = 'card.reterminalized' "
-            "AND s.payload ? 'verdict_error')",
-            (tenant_id, report_id))
-        if cur.fetchone() is None:
-            raise HTTPException(404, "Nothing to tell on this report.")
-    return ReportReadOut(state="reentered_triage", words=REENTERED_TRIAGE)
+    refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
+                           headers=dict(_PAGE_HEADERS))
+    report_id = receipt_door.read(receipt, tenant_id)
+    if report_id is None:
+        return refused
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+            st = receipt_door.status(conn, tenant_id, report_id)
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning(
+            "receipt door: the status read failed (%s)", type(exc).__name__)
+        return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
+                            headers=dict(_PAGE_HEADERS))
+    if st is None:
+        return refused
+    return HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
 
 
 @app.get("/api/console/queue", response_model=QueuePage)
@@ -650,14 +626,24 @@ def create_report(body: ReportIn) -> ReportOut:
         with conn.cursor() as cur:
             # census R7: the overlay drives the member-facing
             # emergency_redirect — scoped to the campus that took the report.
-            cur.execute("SELECT overlay FROM spine.cards WHERE "
-                        "tenant_id = %s AND card_id = %s",
+            # The campus's flag rides the same statement: only a fictional
+            # campus is handed a receipt (ruling 144; SR-5).
+            cur.execute("SELECT c.overlay, t.synthetic FROM spine.cards c "
+                        "JOIN spine.tenants t ON t.tenant_id = c.tenant_id "
+                        "WHERE c.tenant_id = %s AND c.card_id = %s",
                         (tenant_id, out["card_id"]))
-            overlay = cur.fetchone()[0]
+            overlay, synthetic = cur.fetchone()
+    receipt = None
+    if synthetic:
+        try:
+            receipt = receipt_door.token(tenant_id, out["report_id"])
+        except Exception:  # noqa: BLE001 — the report is saved; never a 500
+            logging.getLogger(__name__).warning(
+                "receipt door: a receipt could not be minted")
     return ReportOut(disposition="admitted", card_id=out["card_id"],
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
-                     safety_line_elevated=elevated)
+                     safety_line_elevated=elevated, receipt=receipt)
 
 
 # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),

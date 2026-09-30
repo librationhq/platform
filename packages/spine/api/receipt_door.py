@@ -1,0 +1,297 @@
+"""THE RECEIPT'S DOOR — a receipt opens that one report's status and nothing
+else (the founder's ruling 144 of 2026-09-30, `exchange/RULINGS_2026-09-30.md`).
+
+**WHOSE, AND UNDER WHAT.** Investigator 4732's plan MB-1 (PLAN-V2 §1–§3), door
+4740's re-check (SAFE) and the hand's adjudication of its advisories; the
+witnesses are maker 4766's (`tests/test_member_door.py`, journey 1's legs, the
+deflection and preflight teeth); built by maker 4795 (Claude Opus 5.5).
+
+**WHAT HAPPENS.** `POST /api/reports` hands a web reporter on a fictional
+campus a `token`: her report's id and an HMAC over (campus, report), 43
+characters of base64url. `GET /r/{receipt}` (`api/app.py::report_read`) reads
+it back with `read`, which touches no database, then asks `status` for her
+report's state and `render`s it. A receipt that does not verify, a report
+that does not exist, and a campus that is not fictional all get ONE page,
+`refused_page()`, byte for byte; a database that cannot answer gets
+`unavailable_page()`. Nothing here writes.
+
+**WHAT THE PAGE NEVER SHOWS** (PLAN-V2 §2): any other report — a merged card
+reads as a state this page cannot say (D10), never as a join that tells her
+another report exists (door 4740's A1; D10m is the founder's to seat) — nor a
+reporter, a contact, an operator's name, the raw `owner_ref`, her words, the
+report or card id, an audience, a literal or a reason a human typed. Its only
+filled slots are a place label through `templates._place`'s NAMEABLE gate and
+a role-typed node's label, each through the person-data register and escaped.
+
+**THE WORDS.** `SEATED` is the founder's §3 table
+(`exchange/SEATED_SENTENCES_2026-09-24.md`), byte for byte, shown only where
+its slots fill. `DRAFTS`, D11 and D12 are the hand's drafts, each shown with
+`NOT_SEATED` (ruling 69) and only on a fictional campus. `TITLE`, `REFUSED`,
+`UNAVAILABLE` and `REENTERED_TRIAGE` are the hand's words under ruling 100,
+shown on any campus, his to strike or amend. Every page carries "DRAFT, not
+locked" once, through `ride_back._html`, until his member design round
+(ruling 147). The page is English (`lang=en`): a member's language on the
+record (ruling 187) is another unit's.
+
+**BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
+campus: this receipt is keyed by the operator-session secret
+`SPINE_SESSION_SECRET`, so rotating that secret voids every receipt a person
+holds; a dedicated receipt key held as current-plus-previous, or a stored
+per-report token, is owed first (PR-184)." Also owed then: an access log that
+does not keep the request path, which today records the receipt as it records
+`/n/{token}` (PLAN-V2 §1.8). The receipt carries the report id in clear; it
+names nothing the open queue does not serve today (Q-13).
+
+**COUPLED TO THE RIDE-BACK PAGE** (door 4740's A12): this page is
+`ride_back._html`'s shell, `ride_back.SAFETY` and `DRAFT_MARK`, and
+`ride_back._place_of`'s place rule; a change to any of them moves this page.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import html
+import uuid
+from typing import NamedTuple
+
+from packages.spine import ride_back
+from packages.spine.api import session
+from packages.spine.pii import non_fictional_pii
+from packages.spine.tenancy import assert_session_tenant
+from packages.spine.understand.prompts import graph_release_in_force
+
+# ── THE HAND'S WORDS, UNDER RULING 100 (any campus; his to strike or amend) ──
+TITLE = "Report status"
+REFUSED = ("This link does not open a report here. Check that the whole link "
+           "was copied. To tell the campus about a problem, make a new "
+           "report.")
+UNAVAILABLE = "This page cannot be shown right now. Please try again later."
+#: When the campus turned her report away and the verdict was the error
+#: (J-1.outsider, ruling 117), in the register of the seated reporter's
+#: return (§3, whose not-campus row this answers). What happened, who is
+#: answerable (the campus), what is not known yet, and what she need not do;
+#: it claims no telling that never happened. Moved from `api/app.py`.
+REENTERED_TRIAGE = (
+    "Your report was looked at again. The campus had decided it was not "
+    "something the campus can act on, and that decision was wrong. It is "
+    "back with the campus, and a person will look at it next. We do not "
+    "know yet who will handle it. You do not need to report it again.")
+
+# ── HIS SEATED WORDS (§3, 2026-09-24), byte for byte, slots unfilled ────────
+SEATED = {
+    "received": "We have your report about {place}. It is with the campus. "
+                "This page will say what happens next.",
+    "routed": "Your report about {place} has been given to {owner role}.",
+    "done": "The work you reported at {place} has been recorded as done.",
+    "closed_verified": "Your report about {place} is closed. The fix held.",
+    "closed_unverified": "Your report about {place} is closed. We could not "
+                         "confirm the fix with anyone. If it has not been put "
+                         "right, tell us again.",
+    # its first sentence only: the second promises an appeal that does not
+    # exist until MB-4 (PLAN-V2 F-2), so DRAFTS["not_campus"] follows it.
+    "not_campus": "Your report is not something the campus can act on.",
+}
+
+# ── THE HAND'S DRAFTS (ruling 69: marked, fictional campus only) ────────────
+NOT_SEATED = "DRAFT — not seated"
+DRAFTS = {
+    "received": "We have your report. It is with the campus. This page will "
+                "say what happens next.",
+    "unrouted": "We have your report. The campus has not yet decided who will "
+                "handle it. A person will look at it next.",
+    "routed": "Your report has been given to the people responsible for it.",
+    "done": "The work you reported has been recorded as done.",
+    "closed_verified": "Your report is closed. The fix held.",
+    "closed_unverified": "Your report is closed. We could not confirm the fix "
+                         "with anyone. If it has not been put right, tell us "
+                         "again.",
+    "not_campus": "If you think that is wrong, report it again and say why.",
+    "reopened": "Your report was opened again. We do not know yet what "
+                "happens next.",
+    "unknown": "The campus has your report, but this page cannot say where it "
+               "is now.",
+}
+NO_NEED_TO_REPORT_AGAIN = "You do not need to report it again."
+ANYONE_WITH_THE_LINK = ("Anyone with this link can see this page, so keep it "
+                        "to yourself.")
+#: The states whose page adds D11 (PLAN-V2 §1.4).
+_STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
+
+# ── THE STATE, READ OFF THE CARD'S TUPLE (PLAN-V2 §1.3) ─────────────────────
+#: base → key; `None` means the resolve track decides.
+BASE_KEY = {
+    "received": "received", "understanding": "received",
+    "triage_review": "received", "triaged": "received",
+    "routing_exception": "unrouted",
+    "active": None, "resolved_pending_proof": None,
+    "resolved": "closed_verified",
+    "closed_unverified": "closed_unverified",
+    "closed_not_campus": "not_campus",
+    "merged": "unknown",   # door 4740's A1: never "joined with another"
+    "reopened_for_correction": "reopened",
+}
+RESOLVE_KEY = {
+    "none": "unknown",
+    "owner_assigned": "routed", "acknowledged": "routed",
+    "in_progress": "routed",
+    "work_done": "done", "verified_resolved": "done",   # D-6: done until proof
+    "closed_unverified": "unknown",
+}
+#: The owner's node types whose label may fill `{owner role}` (D-7): a seat,
+#: a team, a unit — never a person or any other node the route names.
+ROLE_TYPES = ("duty_seat", "response_team", "org_unit")
+
+# ── THE CAPABILITY (PLAN-V2 §1.2) ───────────────────────────────────────────
+#: The MAC's own prefix: no other signature under the same key (the operator
+#: session's, the email stop link's) can read as a receipt.
+_DOMAIN = b"libration.receipt\x00"
+
+
+def _mac(tenant_id: str, report: bytes) -> bytes:
+    # ponytail: one key, no keyring — the operator-session secret; the
+    # upgrade is the module docstring's "Before any real campus" line.
+    return hmac.new(session._secret(),
+                    _DOMAIN + uuid.UUID(str(tenant_id)).bytes + report,
+                    hashlib.sha256).digest()[:16]
+
+
+def token(tenant_id: str, report_id: str) -> str:
+    """Her receipt: the report's 16 bytes and 16 of their MAC, base64url
+    without padding — 43 characters."""
+    report = uuid.UUID(str(report_id)).bytes
+    return base64.urlsafe_b64encode(report + _mac(tenant_id, report)).rstrip(
+        b"=").decode("ascii")
+
+
+def read(receipt: str, tenant_id: str) -> str | None:
+    """The report id THIS campus's key signed, or None — touching no
+    database. One spelling opens: the decoded bytes must re-encode to the
+    receipt exactly, which refuses the sibling last characters, `+`, `/`
+    and padding. (Not `session._b64d`: it is lenient.)"""
+    if len(receipt) != 43:
+        return None
+    try:
+        # a character outside ASCII raises ValueError here too
+        raw = base64.b64decode(receipt + "=", altchars=b"-_", validate=True)
+    except ValueError:  # binascii.Error is one
+        return None
+    if (len(raw) != 32
+            or base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != receipt
+            or not hmac.compare_digest(raw[16:], _mac(tenant_id, raw[:16]))):
+        return None
+    return str(uuid.UUID(bytes=raw[:16]))
+
+
+# ── THE STATUS (one statement, then the slots) ──────────────────────────────
+class Status(NamedTuple):
+    key: str
+    card_id: str    # for a later answer keyed by the receipt; never rendered
+    place: str | None
+    role: str | None
+
+
+_STATUS = (
+    "SELECT r.card_id, c.base, c.resolve, EXISTS (SELECT 1 FROM "
+    "spine.event_staging s WHERE s.tenant_id = c.tenant_id "
+    "AND s.card_id = c.card_id AND s.literal = 'card.reterminalized' "
+    "AND s.payload ? 'verdict_error'), (SELECT s.payload->>'owner_ref' FROM "
+    "spine.event_staging s WHERE s.tenant_id = c.tenant_id "
+    "AND s.card_id = c.card_id AND s.literal = 'route.resolved' "
+    "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) "
+    "FROM spine.reports r JOIN spine.cards c ON c.tenant_id = r.tenant_id "
+    "AND c.card_id = r.card_id JOIN spine.tenants t "
+    "ON t.tenant_id = r.tenant_id AND t.synthetic "
+    "WHERE r.tenant_id = %s AND r.report_id = %s")
+
+
+def _role(conn, owner_ref: str | None) -> str | None:
+    """`{owner role}`: the owner's label, when the owner is a role-typed node
+    of the release in force and the label is clean; None otherwise."""
+    release = graph_release_in_force(conn)
+    if owner_ref is None or release is None:
+        return None
+    with conn.cursor() as cur:
+        cur.execute("SELECT label FROM graph.nodes WHERE release_id = %s "
+                    "AND node_id = %s AND node_type = ANY(%s)",
+                    (release, owner_ref, list(ROLE_TYPES)))
+        row = cur.fetchone()
+    return row[0] if row and not non_fictional_pii(row[0]) else None
+
+
+def status(conn, tenant_id: str, report_id: str) -> Status | None:
+    """Her report's status on this fictional campus, or None — no such
+    report here, or a campus that is not fictional. The caller has set the
+    session's tenant; this asserts it."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_STATUS, (tenant_id, report_id))
+        row = cur.fetchone()
+    if row is None:
+        return None
+    card_id, base, resolve, returned, owner_ref = row
+    if base == "triaged" and returned:
+        key = "returned"
+    else:
+        key = BASE_KEY[base] or RESOLVE_KEY[resolve]
+    place = role = None
+    seated = SEATED.get(key, "")
+    if "{place}" in seated:
+        try:
+            place = ride_back._place_of(conn, tenant_id, str(card_id))
+        except ValueError:   # no lawful place: the draft says it instead
+            place = None
+    if "{owner role}" in seated:
+        role = _role(conn, owner_ref)
+    return Status(key, str(card_id), place, role)
+
+
+# ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
+def _p(sentence: str) -> str:
+    return f"<p>{html.escape(sentence)}</p>"
+
+
+def _drafted(sentence: str) -> str:
+    return f"<p>{html.escape(sentence)} <small>{NOT_SEATED}</small></p>"
+
+
+def _filled(sentence: str, place: str | None, role: str | None) -> str | None:
+    """The seated sentence with its slots filled, or None if one cannot."""
+    for slot, value in (("{place}", place), ("{owner role}", role)):
+        if slot in sentence:
+            if value is None:
+                return None
+            sentence = sentence.replace(slot, value)
+    return sentence
+
+
+def _page(*said: str) -> str:
+    return ride_back._html(TITLE, _p(ride_back.SAFETY),
+                           f"<h1>{html.escape(TITLE)}</h1>", *said)
+
+
+def render(st: Status) -> str:
+    """Her status page: the safety line, the title, what it says of her
+    report, D11 while it is still open, D12, and the page's mark."""
+    if st.key == "returned":
+        said = [_p(REENTERED_TRIAGE)]
+    else:
+        seated = SEATED.get(st.key)
+        filled = seated and _filled(seated, st.place, st.role)
+        said = [_p(filled)] if filled else []
+        if not filled or st.key == "not_campus":   # F-2: his first sentence,
+            said.append(_drafted(DRAFTS[st.key]))  # then the draft's second
+    if st.key in _STILL_OPEN:
+        said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
+    said.append(_drafted(ANYONE_WITH_THE_LINK))
+    return _page(*said)
+
+
+def refused_page() -> str:
+    """The one page for every link that opens nothing here."""
+    return _page(_p(REFUSED))
+
+
+def unavailable_page() -> str:
+    """The page when the database cannot answer."""
+    return _page(_p(UNAVAILABLE))
