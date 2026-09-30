@@ -1530,3 +1530,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-30 11:44 IST — landing: r16 units 26–30 (#65–#78 of codex/governed-handoff-root-r3); five unit doors, one re-check and the R11 composition door under evidence/, with four maker accounts; no register entry; no ledger row moves — cut from main f42d6527bc030108d23eadd544ad674e4a12fb11
 
 ## 2026-09-30 12:20 IST — landing: r16 units 31–32 (#79–#84 of codex/governed-handoff-root-r3); the conditional unit door and its re-check and two records doors under evidence/, with two maker accounts; no register entry; no ledger row moves — cut from main 6efd8538fbca90342e08558a0ba822fe4ace3283
+
+## 2026-09-30 12:57 IST — landing: r16 unit 33 (#85–#86 of codex/governed-handoff-root-r3); two unit doors under evidence/, with the maker account; no register entry; no ledger row moves — cut from main b18c04203c89c0691a776ba8ec917772dd365236
