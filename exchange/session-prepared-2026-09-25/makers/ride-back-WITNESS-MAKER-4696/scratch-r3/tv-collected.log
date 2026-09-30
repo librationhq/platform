@@ -1,0 +1,262 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+....................FFFFFFFFFFFFFFFFFFFFFFF
+======================================================================
+FAIL: test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER (packages.spine.tests.test_verification.RideBack.test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER)
+**E1 — the story, end to end, by real routes and the worker's own
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 1881, in test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER
+    self._refused(card, "ask the reporter first")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 1647, in _refused
+    self.assertEqual(r.status_code, 409, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"card_id":"cace0398-d5e2-4640-8173-81686f640969","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise (packages.spine.tests.test_verification.RideBack.test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise)
+**W-AT — every newest-ask state, and every card the reporter
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2054, in test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise
+    self._refused(a["card"], "ask the reporter first")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 1647, in _refused
+    self.assertEqual(r.status_code, 409, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"card_id":"e58b80f9-5a9c-4b38-af04-8136142fdff6","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked (packages.spine.tests.test_verification.RideBack.test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked)
+**W-ENCL — the enclosure is structural: a campus flipped
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2128, in test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers (packages.spine.tests.test_verification.RideBack.test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers)
+**N3 — at the second No a named human is made to answer (ruling
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2600, in test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE (packages.spine.tests.test_verification.RideBack.test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE)
+**W-FREEZE — the ask obeys the campus send freeze.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2175, in test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes (packages.spine.tests.test_verification.RideBack.test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes)
+**W-HOLDS — "why will this card not close" names the ask.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2226, in test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire (packages.spine.tests.test_verification.RideBack.test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire)
+**W-LAPSE — silence past the ratified window ends the ask.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2277, in test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire
+    self._refused(c["card"], "ask the reporter first")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 1647, in _refused
+    self.assertEqual(r.status_code, 409, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"card_id":"880085bb-91f5-47ad-91ef-f4b8141b255c","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED (packages.spine.tests.test_verification.RideBack.test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED)
+**W-MOVED — an ask on a card that left `('active', 'work_done')`
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2351, in test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work (packages.spine.tests.test_verification.RideBack.test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work)
+**N1 — a reporter's "No" is sealed, shown, and reopens the work
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2399, in test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED (packages.spine.tests.test_verification.RideBack.test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED)
+**W-NW — no adapter, which is every deployment that exists today
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2807, in test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED
+    self._refused(first["card"], "ask the reporter first")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 1647, in _refused
+    self.assertEqual(r.status_code, 409, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"card_id":"fcac1651-b2e6-4825-9b85-ad483168b02b","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS (packages.spine.tests.test_verification.RideBack.test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS)
+**W-PRIV — the reporter's number, the link's token and the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2883, in test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours (packages.spine.tests.test_verification.RideBack.test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours)
+**W-QUIET — the ask honours the ratified quiet hours (PR-135 A5;
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2987, in test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_RACE_two_APPROVALS_at_once_make_ONE_ask (packages.spine.tests.test_verification.RideBack.test_W_RACE_two_APPROVALS_at_once_make_ONE_ask)
+**W-RACE — two named operators approving one card at once make
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3087, in test_W_RACE_two_APPROVALS_at_once_make_ONE_ask
+    self.assertEqual(sorted(statuses), [200, 409])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [404, 404] != [200, 409]
+
+First differing element 0:
+404
+200
+
+- [404, 404]
++ [200, 409]
+
+======================================================================
+FAIL: test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN (packages.spine.tests.test_verification.RideBack.test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN)
+**N2 — after a No and the next fix, the reporter is asked again
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2532, in test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent (packages.spine.tests.test_verification.RideBack.test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent)
+**W-RECOVER — a worker that died between claiming an ask and
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3124, in test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent
+    self._refused(c["card"], "ask the reporter first")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 1647, in _refused
+    self.assertEqual(r.status_code, 409, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"card_id":"1bba8ca3-670f-45c1-909e-a49500386f09","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT (packages.spine.tests.test_verification.RideBack.test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT)
+**N5 — once sent, an ask stays answerable for its window: a No is
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 2736, in test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK (packages.spine.tests.test_verification.RideBack.test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK)
+**W-STOP — consent, as PR-135 (A2) reads it, in two legs.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3186, in test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE (packages.spine.tests.test_verification.RideBack.test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE)
+**W-TOK — one refusal shape: no token the page cannot answer is
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3282, in test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING (packages.spine.tests.test_verification.RideBack.test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING)
+**W-UNSURE — "I can't tell from here" is written once on the row,
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3353, in test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN (packages.spine.tests.test_verification.RideBack.test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN)
+**W-WHO — the ask is refused where the promotion rule says the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3428, in test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN
+    refused(plain["card"], "a live emergency overlay")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3419, in refused
+    self.assertEqual(r.status_code, 409, f"{why}: {r.text}")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 409 : a live emergency overlay: {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY (packages.spine.tests.test_verification.RideBack.test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY)
+**W-WITHDRAW — an ask on a card that changed is withdrawn by the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3497, in test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use (packages.spine.tests.test_verification.RideBack.test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use)
+**W-WORDS — every word a reporter reads is the founder's, byte for
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3556, in test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent (packages.spine.tests.test_verification.RideBack.test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent)
+**W-WORDS-CHANGED — a named human approved these words; other
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/gh-ride-back-witness-4696-r2/packages/spine/tests/test_verification.py", line 3631, in test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent
+    self.assertEqual(r.status_code, 200, r.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+----------------------------------------------------------------------
+Ran 43 tests in 154.885s
+
+FAILED (failures=23)

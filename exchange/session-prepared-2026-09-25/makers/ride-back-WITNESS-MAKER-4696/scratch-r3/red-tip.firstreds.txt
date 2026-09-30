@@ -1,0 +1,75 @@
+FAIL: test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER
+    test_verification.py:1881 in test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER: self._refused(card, "ask the reporter first")
+    test_verification.py:1647 in _refused: self.assertEqual(r.status_code, 409, r.text)
+    AssertionError: 200 != 409 : {"card_id":"3ace6c16-1cee-472b-ab20-276fdcd3cebe","resolve":"verified_resolved","class":"op
+FAIL: test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise
+    test_verification.py:2054 in test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise: self._refused(a["card"], "ask the reporter first")
+    test_verification.py:1647 in _refused: self.assertEqual(r.status_code, 409, r.text)
+    AssertionError: 200 != 409 : {"card_id":"06904862-1879-499b-80fc-3d12b4db0adb","resolve":"verified_resolved","class":"op
+FAIL: test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked
+    test_verification.py:2128 in test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers
+    test_verification.py:2600 in test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE
+    test_verification.py:2175 in test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes
+    test_verification.py:2226 in test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire
+    test_verification.py:2277 in test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire: self._refused(c["card"], "ask the reporter first")
+    test_verification.py:1647 in _refused: self.assertEqual(r.status_code, 409, r.text)
+    AssertionError: 200 != 409 : {"card_id":"ade10d51-89e2-4f40-8b34-edf4cb60353f","resolve":"verified_resolved","class":"op
+FAIL: test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED
+    test_verification.py:2351 in test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work
+    test_verification.py:2399 in test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED
+    test_verification.py:2807 in test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED: self._refused(first["card"], "ask the reporter first")
+    test_verification.py:1647 in _refused: self.assertEqual(r.status_code, 409, r.text)
+    AssertionError: 200 != 409 : {"card_id":"ed9cea5b-4585-44d8-8250-bf7c3423f001","resolve":"verified_resolved","class":"op
+FAIL: test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS
+    test_verification.py:2883 in test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours
+    test_verification.py:2987 in test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_RACE_two_APPROVALS_at_once_make_ONE_ask
+    test_verification.py:3087 in test_W_RACE_two_APPROVALS_at_once_make_ONE_ask: self.assertEqual(sorted(statuses), [200, 409])
+    AssertionError: Lists differ: [404, 404] != [200, 409]
+FAIL: test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN
+    test_verification.py:2532 in test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent
+    test_verification.py:3124 in test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent: self._refused(c["card"], "ask the reporter first")
+    test_verification.py:1647 in _refused: self.assertEqual(r.status_code, 409, r.text)
+    AssertionError: 200 != 409 : {"card_id":"f15630c0-5586-48b5-8179-0090ffa78b78","resolve":"verified_resolved","class":"op
+FAIL: test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT
+    test_verification.py:2736 in test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK
+    test_verification.py:3186 in test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE
+    test_verification.py:3282 in test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING
+    test_verification.py:3353 in test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN
+    test_verification.py:3428 in test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN: refused(plain["card"], "a live emergency overlay")
+    test_verification.py:3419 in refused: self.assertEqual(r.status_code, 409, f"{why}: {r.text}")
+    AssertionError: 404 != 409 : a live emergency overlay: {"detail":"Not Found"}
+FAIL: test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY
+    test_verification.py:3497 in test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use
+    test_verification.py:3556 in test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}
+FAIL: test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent
+    test_verification.py:3631 in test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent: self.assertEqual(r.status_code, 200, r.text)
+    AssertionError: 404 != 200 : {"detail":"Not Found"}

@@ -205,3 +205,4 @@
 - correction (2026-09-30 07:16 IST, read from the clock): 4715 was dispatched BEFORE 07:14 IST — the records commit that named it was made at 07:14 IST by the clock; "~07:20" above was an estimate, and estimates are not times.
 - 4717 · afdbbec56ecf40fdb · Maker 4717: the E-27 cure on ca85a7df
 - 4696 (round 3) · af6cc5f832e2d3f65 · resumed by SendMessage for commit 3 (W-MOVED, E1's no-auto-ask assertion, the door's corrections)
+- 4718 · afbd3b497250e5530 · Maker 4718: the ride-back build (U-RP) on 923b9b40

@@ -1,0 +1,46 @@
+test: the ride-back witnesses — a moved card withdraws its ask (W-MOVED), no ask without a named operator's approval (E1), the door's corrections
+
+Door 4714 signed the second round SAFE with no blocking finding. This
+commit carries the advisories the orchestrator adopted, each as the door
+states it, in class RideBack of packages/spine/tests/test_verification.py:
+
+- A1, W-MOVED (new, two legs): a card moved by a fixture write to
+  resolve = verified_resolved (organ 9 drafts nothing for it; no proof
+  authority, so no terminal runs), one no-adapter beat, and the ask is
+  withdrawn('card_moved') with the why on the holds read — once for an
+  approved ask and once for a sent one; the resolve is restored in a
+  finally. It engages no overlay. First red: the first approval, 404 != 200.
+  It pins the why code card_moved, which nothing pinned before.
+- A2, ruling 136's negative half, in E1: after the walk and before the
+  named operator's approval, a wire beat texts the reporter nothing and
+  writes no ask. Read after E1's first red (the ask table is the build's),
+  which stays at _refused's 409. On the product tip it is green by
+  construction; the build's door owes it a mandatory sabotage.
+- A4, a count before each unpacking the door named (N1, _next_fix, N2, N3,
+  W-WITHDRAW), so an undesigned break is a FAIL, never an ERROR; no
+  assertion changes its meaning.
+- A6, the ruling-147 comment: no quotation marks around words the founder
+  did not say; the member-page mark is named as the hand's reading, in the
+  comment and in W-WORDS's docstring and comment.
+- A7, two pins: N1 reads the route's export through the published verifier
+  and finds verification.negative (actor, answer, count) on its card; N3
+  reads the escalation task row whole (kind, card) and scans it and the
+  n=2 seal for the reporter's number, both links and the report's words.
+- A3 adopted as the interface with no change: the approve 409 contains
+  ride_back_negatives; escalation_task_id is absent at n=1.
+- A5 is the register entry's wording, carried in the hand-back, not here.
+
+The 11 KEEP rows stay byte-identical (method digests equal). Red on this
+tree: Ran 23 tests / FAILED (failures=23), 0 errors, each at its named
+first assertion.
+
+Maker 4696 (Claude Opus 5.5), for the orchestrator (Claude Fable 5.1).
+No push, no pull request.
+
+Work manifest:
+179	22	packages/spine/tests/test_verification.py
+
+Landing-Basis: founder 2026-09-30 · PR151 ride-back witnesses under rulings 134–137 and live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
