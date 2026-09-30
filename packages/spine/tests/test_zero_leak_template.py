@@ -46,10 +46,15 @@ from packages.spine.tests import db_util
 #: after a process's first; a rebuild is never silent (§2).
 REBUILT = f"db_util: building the template in {db_util.CONTAINER}: "
 TEMPLATE = "spine_template"
-ROW = ("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
-       "VALUES ('00000000-0000-4000-8000-000000004752', 'template-witness', "
-       "'Template Witness College', true)")
 SEQ = "spine.event_staging_staging_seq_seq"
+
+
+def _row(n):
+    """A fictional campus row of its own for each witness that writes one, so
+    a row one witness leaked cannot collide with the next witness's insert."""
+    return ("INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            f"synthetic) VALUES ('00000000-0000-4000-8000-00000000475{n}', "
+            f"'template-witness-{n}', 'Template Witness College {n}', true)")
 
 #: The columns a migration mints a new value into on every run — a random
 #: UUID, a per-run salted hash, a timestamp — measured by investigator 4735
@@ -104,9 +109,9 @@ def _start():
     return err.getvalue()
 
 
-def _witness_rows():
+def _witness_rows(n):
     return _q("SELECT count(*) FROM spine.tenants "
-              "WHERE slug = 'template-witness'")[0][0]
+              f"WHERE slug = 'template-witness-{n}'")[0][0]
 
 
 def _exec(*cmd):
@@ -150,8 +155,12 @@ def _as_the_class_sees_it():
 
 class TheTemplateClone(unittest.TestCase):
     """Each test opens with a class start of its own (`start_db()`, or
-    test_m's child process), so its verdict never depends on which test ran
-    before it."""
+    test_m's child process), so on a correct fixture no test's verdict
+    depends on which test ran before it. On a broken one a failing witness
+    can leave its leftover for the next: measured on the plan's prototype,
+    test_c's leaked row made test_d's insert collide until each took a row
+    of its own (`_row`). A witness left red by a leftover is still red; read
+    the first red in name order."""
 
     @classmethod
     def setUpClass(cls):
@@ -235,10 +244,10 @@ class TheTemplateClone(unittest.TestCase):
         db_util.start_db()
         self.assertSealed()
         _q(f"ALTER DATABASE {TEMPLATE} WITH ALLOW_CONNECTIONS true")
-        _q(ROW, db=TEMPLATE)
+        _q(_row(2), db=TEMPLATE)
         _q(f"ALTER DATABASE {TEMPLATE} WITH ALLOW_CONNECTIONS false")
         err = _start()
-        self.assertEqual(_witness_rows(), 0,
+        self.assertEqual(_witness_rows(2), 0,
                          "a row written into the template after its seal "
                          "reached the next class")
         self.assertRebuilt(err)
@@ -251,10 +260,10 @@ class TheTemplateClone(unittest.TestCase):
         that runs only after a rebuild (FAIL at the row's absence)."""
         db_util.start_db()
         fresh = _q(f"SELECT last_value, is_called FROM {SEQ}")
-        _q(ROW)
+        _q(_row(3))
         _q(f"SELECT nextval('{SEQ}')")
         db_util.start_db()
-        self.assertEqual(_witness_rows(), 0,
+        self.assertEqual(_witness_rows(3), 0,
                          "the previous class's row is in the next class's "
                          "database")
         self.assertEqual(_q(f"SELECT last_value, is_called FROM {SEQ}"), fresh,
