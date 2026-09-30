@@ -1,0 +1,26 @@
+# INVESTIGATOR 4813 — the PLAN for SB-1: the case room's word for a channel the machine withheld because the text reached the person first (the founder's ruling 171 of 2026-09-30: "New word, keyed by reason")
+
+**Read `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/briefs/STANDING-PLAN-BRIEF-r17.md` whole first — it binds you (r17 is `d3c31be4`; `origin/main` is `e1273607`, product tree equal to r17's).** Your id is 4813 (scratch `<S>/4813/`; worker id 4813 for measurements). **This is a small unit; keep the plan the size of the unit.**
+
+## Why now
+- Ruling 171, verbatim (C `exchange/RULINGS_2026-09-30.md:368`, BATCH 14): he took "New word, keyed by reason" — "The case room keys that fate by the row's recorded reason. My draft, not seated: "not sent — the text reached them first". You strike or accept it in a digest. Cost: one small unit before U5 lands."
+- SMS-1's plan and errata (`…/sms-accept-rung-INV-4749/SMS1-PLAN.md`, `SMS1-PLAN-ERRATA-1.md`): once accept is `dispatched` and the carrier's receipt is the return, the cascade's staggered email leg is withheld when the text reached the person first; today the case room shows that withheld leg with a word that reads as a failure or as nothing. SMS-1's errata A14: "F-2 withdrawn; SB-1 keeps ' delivered first' or moves its readers"; its D-11: SB-1 follows SMS-1, before U5.
+- The operator reading a card's channels must not think a person was failed when the machine, rightly, did not send the second channel.
+
+## What exists (verify each at `main` and r17, and in SMS-1's unlanded design)
+- **The cascade and the withheld leg:** `packages/spine/notify/send.py` (the cascade; the row's `state` and its recorded reason when the email leg is withheld — find the reason word: `endpoint_suppressed`? a `detail`? — and where " delivered first" lives today: grep it), `notify/lifecycle.py`, the delivery projection's columns (0070/0071/0073/0074; `delivery_receipt_model.py` in DL-1's cure `093314c0`).
+- **The case room:** the console's card/notice channel reads (`packages/spine/console/*.py`: `holds.py`, `ledger.py`, `notices` reads), `web/src/console/lexicon.ts` (every rendered word is a lexicon key; `test_console_lexicon.REGISTRIES`; DESIGN.md §11's register rows), the Escalations/Dispatch/Ledger screens' channel rows; ruling 147 (a design door for any rendered change), ruling 69 (DRAFT — not seated), the seated sentences file.
+- **What the row records:** does a withheld leg carry a machine reason today, and is that reason distinguishable from a suppression (STOP), a failure, a freeze, a deferral? (`test_channel_suppressions`, `test_send_deferral`, `test_cascade_wire`, `test_cascade_cancel`.)
+- **Rulings** 171, 161 (SMS-1 — by date only in landed text), 147, 69, 64/89 (a lexicon registry change is an instrument change?), 123.
+
+## What the plan must establish
+1. **The fate and its key:** exactly which rows are "withheld because the text reached the person first" (the state + reason tuple SMS-1 records; name it on SMS-1's design, and what exists on r17 today), and that the key is the row's RECORDED reason (never inferred from timing).
+2. **The word:** where it is rendered (which screen, which lexicon key, its raw fallback), his DRAFT "not sent — the text reached them first" marked `DRAFT — not seated` for his strike; the machine voice beneath it (the reason word).
+3. **What the machine may not do:** never re-label a failure, a STOP, a freeze or a deferral with this word; never send the withheld leg because of the word; never change the row.
+4. **The design:** the console read (one join or one derived field), the lexicon key(s), no migration expected — confirm; idempotent by construction.
+5. **What a person sees:** the operator (the channel row's words before and after), the member (nothing), the verifier (nothing new sealed — confirm), the maintainer.
+6. **Witnesses, red first:** the console read (a withheld row → the key; a STOP row → not the key; a failed row → not the key); a vitest for the screen (the DRAFT mark once — ruling 147); the lexicon registry's instrument (`test_console_lexicon`; DESIGN §11) — a register entry if the registry moves (ruling 64); seconds; the partition (no new Python module expected); bound files (none expected — confirm).
+7. **Sequence:** after SMS-1, before U5; lane M (no migration); what it shares with SMS-1 (`send.py`'s reason word) and with the escalations calm sentence (SMS-1 §3's observation for him).
+8. **Forks for the founder** in SR-13's shape (ruling 188): the word itself (strike or accept); whether the same word covers the reverse case (an email that reached first withholding a text — does SMS-1 produce it?); every option as offered, the ambitious road named, costs in person terms, first and second recommendations. Nothing of his is resolved.
+
+Report-only; no product byte; fictional data only; no walled path; times from `date`. Your definition pins extra-high effort; the founder asked for high — run as defined and say so. Hand back the PLAN whole as text in the standing brief's shape (report files are refused; the hand saves it verbatim).

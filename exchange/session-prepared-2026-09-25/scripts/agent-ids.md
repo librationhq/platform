@@ -260,3 +260,4 @@
 - 4798 PII-1 landing maker (L10) `ad82afdd14b8fb244` — dispatched 22:23Z (2026-10-01), after #318 merged (main e1273607).
 - 4806 OV-1 ordinary door `ae96bf0067ae3e2d2`; 4807 OV-1 bypass door `acdd218f71251be6f` — dispatched 22:26Z (2026-10-01).
 - 4808 SMS-1 witness maker `a375f216f4e3d7124`; 4809 TH-1 witness maker `a21b70c54914ee52d` — dispatched 22:35Z (2026-10-01).
+- 4810 TL-1 plan `aef13be567881ea5b`; 4811 LA-1 plan `a159c4cc107f9c10c`; 4812 AR-1 plan `a013d4de8bdca95de` — dispatched ~22:41Z (2026-10-01). NOT dispatched at the second stop: 4813 (SB-1 plan), 4814 (GS-1 witnesses; waits on EM-2's cure).

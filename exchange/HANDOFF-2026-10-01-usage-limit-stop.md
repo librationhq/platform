@@ -84,3 +84,43 @@ Phase 1 claim = every ledger row GREEN and all sixteen floors measured (157). Th
 ## 8. Cost this night (from the harness's counters, as each agent reported them; the orchestrator's own spend is not measured)
 
 Thirty-three sub-agent runs since the 2026-09-30 evening restart, each 220K–670K tokens by their own readings; every one Opus 5.5 at its definition's extra-high. Nothing was delegated that the hand could have done in one line; the hand itself wrote every brief, every adjudication, every record line, and verified the load-bearing citations of each plan against the bytes before dispatching its door.
+
+---
+
+# SECOND STOP — 2026-10-01 ~04:12 IST (usage limit reached again; the founder is away since 03:33 IST and said: continue, reserve every question in one place, come to a local milestone when the limits hit, lose nothing)
+
+**Read this section, then the docket's tail from 21:59:36Z (2026-10-01), then `exchange/QUESTIONS-RESERVED-2026-10-01.md` whole.** Times below are from `date` unless marked; the docket carries two appended corrections where a time was typed before the clock was read — write no timed line before a separate `date` call has printed.
+
+## Tips (re-verify with `git ls-remote` before trusting)
+- `origin/main` = **`e1273607`** (#318, the reporter ride-back pair, merged 03:52 IST by the hand under rulings 169/28 after landing door 4793's SAFE; the CI door had timed out — "could not judge"; Q2 of the reserved file). No pull request was open at 03:53 IST; **L10 (PII-1's landing, maker 4798 `ad82afdd14b8fb244`) was dispatched and may have opened one — check `gh pr list`.**
+- The record: this branch, C, committed and pushed after every adjudication (last: see `git log -1`).
+- r17 `claude/r17-integration` = `d3c31be4` — its PRODUCT tree equals `main`'s now (door 4793 measured), so lane-M witness makers base on `main` and lane-S makers on r17 (migrations numbered 0129 in each worktree; renumbered at integration).
+
+## Running sub-agents at this stop (their hand-backs land in `<tasks>/<id>.output`; save each with `S/runs/extract-handback.py <transcript> <out> "<who>"` — `mkdir -p` the folder first; one save per shell call)
+| unit | agent | id | on hand-back |
+|---|---|---|---|
+| L10 PII-1 landing | maker 4798 | `ad82afdd14b8fb244` | save under `P/makers/pii1-e164-LANDING-MAKER-4798/`; dispatch a landing door; when SAFE + CI green, merge by rebase (live turn); then dispatch L11 (DL-1) from `S/briefs/l11-DL1-delivery-matrix-LANDING-MAKER-4805.md` (copied to `P/briefs/`) |
+| EM-1 ordinary door | door 4801 | `ada56043252b0f017` | save under `P/doors/em1-texted-end-ORDINARY-DOOR-4801/`; with door 4802's SAFE/NO (saved), EM-1 is ready to land AFTER EM-2 and PII-1 and the founder's re-binding (Q1) |
+| FD-1 plan door | door 4803 | `ab6d4fa1141e0d748` | save under `P/doors/fd1-front-door-PLAN-DOOR-4803/`; SAFE → witness maker on `main` (D-03 + D-04; F1/F2 reserved as Batch B); REFUSED → errata by investigator 4790 (`ac6e534c866b7492c`) |
+| RA-1 builder | maker 4804 | `a3aa38a4e5344cce0` | save under `P/makers/ra1-living-audience-BUILDER-4804/`; then an ordinary door + a bypass door (the migration's anchors) |
+| EM-2 cure | builder 4759 | `a3904bf92945fe60b` | save as `P/makers/em2-reserved-word-BUILDER-4759/REPORT-CURE.md`; resume door 4784 (`acbcc28b27acd3b05`) for its re-check; then dispatch GS-1's witness maker 4814 (brief `S/briefs/r17-GS1-grave-stems-WITNESS-MAKER-4814.md`, base = the cured tip) |
+| AU-2 errata re-check | door 4791 | `a1196ff5a6b6b3ccb` | save as `P/doors/au2-audience-step2-PLAN-DOOR-4791/ERRATA-1-RECHECK-REPORT.md`; AU-2b buildable after LK-1/LK-2/IF-2/RA-1; AU-2a waits on Batch E's F-7 |
+| OV-1 doors | doors 4806 / 4807 | `ae96bf0067ae3e2d2` / `acdd218f71251be6f` | save under `P/doors/ov1-never-deleted-ORDINARY-DOOR-4806/`, `…BYPASS-DOOR-4807/`; SAFE + NO → OV-1 waits in the stack's queue |
+| SMS-1 witnesses | maker 4808 | `a375f216f4e3d7124` | save under `P/makers/sms1-accept-rung-WITNESS-MAKER-4808/`; then the builder (its brief is owed) |
+| TH-1 witnesses | maker 4809 | `a21b70c54914ee52d` | save under `P/makers/th1-whole-chain-WITNESS-MAKER-4809/`; then the builder; then DM-1a's witness maker (`DECISIONS-AFTER-ERRATA-1.md` binds) |
+| MB-1 builder | maker 4795 | `aaf3291c5910ef323` | save under `P/makers/mb1-receipt-door-BUILDER-4795/`; then ordinary + bypass + design doors |
+| template-DB builder | maker 4797 | `a88e4005927240ef3` | save under `P/makers/test-db-template-BUILDER-4797/`; then ordinary + bypass doors |
+| TL-1 plan | investigator 4810 | `aef13be567881ea5b` | save under `P/investigations/tl1-texter-ladder-PLAN-INV-4810/PLAN.md`; then a plan door |
+| LA-1 plan | investigator 4811 | `a159c4cc107f9c10c` | save under `P/investigations/la1-member-language-PLAN-INV-4811/PLAN.md`; then a plan door |
+| AR-1 plan | investigator 4812 | `a013d4de8bdca95de` | save under `P/investigations/ar1-addition-ride-PLAN-INV-4812/PLAN.md`; then a plan door |
+
+**Not dispatched (briefs written and copied to `P/briefs/`):** SB-1's plan investigator 4813 (`r17-SB1-withheld-channel-word-PLAN-INVESTIGATOR-4813.md`); GS-1's witness maker 4814 (waits on EM-2's cure). **Owed briefs:** the records landing L12 (rulings 161–192, `PRESUMED_RULINGS.md`, `PROVISIONAL_SETTINGS.md`, the docket, the reserved file — onto `main`, after L11; SMS-1's and GS-1's landings need it — rule 36); EM-1's landing (after EM-2, PII-1, the re-binding — door 4802's A2/A3); SMS-1's builder; TH-1's builder; DM-1a's witness maker; FD-1's witness maker.
+
+## Done since the first stop (all in the docket, with evidence paths)
+The audit of forks and rulings 181–192; #317 and #318 merged; PII-1 doored (SAFE, NO/SAFE) and its landing dispatched; DL-1 cured and signed SAFE (landing brief L11 ready); EM-2's cure witnesses built (builder resumed); EM-1 built and bypass-doored (NO/SAFE); OV-1 built and doored (pending); RA-1 witnessed and being built; DM-1 planned, refused, errata'd and re-checked SAFE (decisions file beside the errata); AU-2 planned, refused, errata'd (re-check pending); GS-1 planned and SAFE (witness brief ready); FD-1 planned (door pending); SMS-1 and TH-1 witness makers started; TL-1/LA-1/AR-1 plans started; two unit names corrected (TL-1, GS-1); `QUESTIONS-RESERVED-2026-10-01.md` created with Q1, Q2 and Batches A–E; `PROVISIONAL_SETTINGS.md` PS-1…PS-15.
+
+## What waits on the founder (all in the reserved file; ask four at a time, in its order, through the question tool; record every answer whole)
+§0 his three keyboard acts (the re-binding edit, the id read, the LK errata extraction) · Q1 (re-bindings of `stranger_sources.json` from now on — three landings wait on it) · Q2 (could-not-judge CI doors) · Batch A (GS-1: F-1 143 stems for striking, F-2…F-6) · Batch B (FD-1: F1 ruling 186 vs the bytes; F2 D-04's rule; F3–F6) · Batch C re-shaped (DM-1: the hold; harmed people; the bound; TL-1's F-5; page hours; the ledger row) · Batch D (owed from before) · Batch E (AU-2: F-1, F-2, F-4…F-11) · PR-190/PR-191 to name by number.
+
+## Laws that bit this session (keep)
+Times only after `date` has printed; one record-saving outcome per shell call; a sub-agent's guard refusal is never laundered; briefs verified against the bytes (the pair brief's four errors; the FD-1 brief's nine); never `npm ci`; the values law on every copy; ruling 143 — no paid run started by the hand (the CI door was not re-run).
