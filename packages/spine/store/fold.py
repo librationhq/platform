@@ -172,8 +172,22 @@ HUMAN_ACT_LITERALS = frozenset({
     # — those are arcs 4b/4c, and the day they land they re-seat these
     # words with their producer and the evidence, exactly as
     # `notice.expired` moved under Q-35.
+    # **DATED 2026-09-30 (the ride-back ask, U-RP; maker 4718): arc 4b's
+    # per-ask half landed, and it re-seats nothing.** `ride_back.py` is a
+    # SECOND producer of both words and both stay human: `class_selected`
+    # is the named operator's approval of the ask (ruling 136), and
+    # `confirmed` is the reporter's Yes by the ask's own link, sealed
+    # `reporter-of:<report_id>` — a claim about the link, never about who
+    # held it. The machine half D-058 names (a default PROMOTED to a
+    # sample) is still unbuilt, so the reasoning above still binds.
     "verification.class_selected",
     "verification.confirmed",
+    # ride_back.py (U-RP, 2026-09-30; the founder's rulings 134 and 135) —
+    # a reporter's No by the ask's own link, sealed `reporter-of:
+    # <report_id>`, the act that reopens the work. HUMAN for the reason its
+    # sibling `confirmed` is: nothing may answer for a reporter, and a No
+    # the chain could not attribute would be the machine speaking for them.
+    "verification.negative",
 })
 
 
