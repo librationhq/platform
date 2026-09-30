@@ -1,0 +1,31 @@
+# Governed fictional handoff — root Cut-A and standalone fake checkpoint
+
+Recorded 2026-09-28T22:12:54.339325+00:00. Product candidate5812028b06d3aaf058dcfaba2546aff80d535894/tree286bb5cd569fb0ef08a716519046f3fdc4a00388 is NOT integrated or fullyGREEN. W4 remains validatedR16 at76ba356a. Root owns newsource; independent ordinary review is in progress. All formal/external/real-use holds remain.
+
+## Measured first boundary
+
+Witnessc13bb387 added103lines+derivedmap before product. Real fictional sandbox login andwhoami succeeded; newartifactPOST reached unchanged201assertion andreturned405. OneFAIL15.239s, wholeoriginalstreams retained. The contract/design/PR81/docstring404prediction was wrong. Actualroot route-map found soleGETcatchallPARTIAL; realapp405, privatecopywithonlycatchallomitted404. This was missingPOSTproducer, notmissingimport/setup/futureSQLfailure. No post201assertion earnedcredit. Originaltest103lineprefix remains, dated7linecomment appendedwithoutASTchange. Independentwhole9274byte source/evidenceSAFE andmanifest retained; fictionalowner connection doesnotproveapp-roleorrealinstitutionauth.
+
+Worker85 runtimeobservedonecontaineronevolume, bothpositiveabsence; groupgone,port5586free,sourceunchanged,zeroobservererrors.350ms observation remainsfinite, notuniversalresourceorhostlossproof. Debugging changednoapp route/assertion. Skilllearninglogging returnedmissing jsonl-store.ts; originaldiagnosis remainsinrepoevidence instead, no skillinstall/config/CLAUDEchange. Skillend recorded its outcome; externaltelemetry/artifactssync wereoff.
+
+## Witnesses and standalonefake
+
+c7e90315committed10concretefakecontrols beforemodule.5d039ed5explicitlyclosesSQLiteobserverhandles andadds templatepunctuation/oversizedentry negatives; allpriorassertionASTsconserved.5812028badds onlyhandoff_fake.py16525bytes/3d1ecd30 plusderivedmap. Existingworker/confirmation/page bytesremain76ba. No producer ordispatch exists yet.
+
+The fake usesexplicitpreinitializedownedSQLiteWAL/FULL with100msbusytimeout, immutableconfiguration/receipt/auditrows, canonicalclosedrequests, strictduplicate/nonfinite/type/inputbounds, exactfictionalphone/fixedreference-onlytext, independentlycommittedoriginalentrymetadataandhash. Replaysretainoriginalpayload/entry; conflictingpayloadrefuseswithoutwrite. Missing/mismatched/symlinkstore isunavailable, nevercreatedbyconstruction/lookup/accept. OrdinarySMS raisesexistingSendRefused. Entryepoch isstrictcanonicalJSONdeclaredmetadata, notvalidatedDBauthority; thatsemanticguardbelongsinactualperformer. Synthetic/privatefixtures areengineeringenclosures, notrealinstitutioncredentials orhostilehostsecurity. No socket/provider/secret/factory/productionbackend. Process-exit durability is notpowerlossordisasterproof; callbackbudgetcannotpreemptstuckfilesystem.
+
+Root10PASS0.141s, outer0.2405775s; oneintentionalchildexit23aftercommittedaccept, allgroupreapedanddedicatedfixtureparentempty. This doesnotexercisePGrollback, authorizationrace,workerleaseoractualhandoff. Full14families, CutBmeaningfulzeroattempt andCutCperformer remainowed. No fullAC2/AC4/SEC5/status/register claim.
+
+## Two knownintegration failures, preserved
+
+Broaderstaticchecks34methods:33PASS/1FAIL45.176s. Unchangedsuiteownershipguard seesany attribute-callnamedconnect assharedPG; two testreadbacks explicitlyopenprivatetempSQLite via sqlite3.connect. No sharedPG/DButilfixturewasused. Proposed narrowcure istransparentpublicsqlite3.Connection atthosetworeadbacks, sameclosing/query/assertions/ownedfile. This proposal isnotyetapplied, independentlyreviewed runtimeorGREEN. Do notchangeguard, hidealias/helper, addfakestart_db orgrantanexemption.
+
+All-five sourcegate REFUSED allfour newcandidate commitmessages because Landing-Basis mistakenlybegins “live founder continuation” ratherthan required“founder YYYY-MM-DD”. Correctbynewbranchsuffixfrom76ba andexactcontent re-cut withvaliddeclaredbasis; preserveoldbranch/commits, verifyeveryintermediatetreeequal, noamend/reset/historyrewrite. This actionisnotyetperformed. Otherfour gatearms anddiff whitespacePASS. Sourcecleanunchanged; allthree guardchildrenreaped/grouponlyclosed. Do notcallcandidateallgreenfrom10functionaltests.
+
+## OngoingintermediateB andscope
+
+Maker4650 isreport-onlydraftingproducer/schema/route/refinement/newwitnesses, nosourcechanges/imports/runtime. Original15pathceilingprovedinsufficient forglobalsettingsclassification+constraintre-witness. Whole15964-byte independentscopereview supportsPR83's exact16paths, addingdb/apply_harness only; twoexactglobalclassifications, ordered0127constraintallowances, pageKNOWN_WIDENINGS andnewpairednamedpositive/negativeprobes. Oldguards/parsers/negativebodies/resourceshelpers/old126migrations remain. Countsareindependentlymeasured, neverassumed. Newinstrumentordinary+bypassandformalregister/revert/admissionstillowed.
+
+Storeguards/refinement cannot cryptographicallyprove anHTTPsessionagainst ahostileSQLwriteralreadyholdingappcredentialsandforginganactivehumanhandle plusmatchingrecords. Enforceabsent/disabled/wrongtenant/machine/missingactor andimmutablebindings; donotlabelthatstrongerprovenance proved. Newartifactauthoritymustremainunreadyuntil exactartifact_ratifiedhumanfactsuccessfullyfolds; committedstaging isnotsealedproof. Exactreadstatusclarification andBfixtureartifactfold arebeingmadeconcretebeforeintegration. Noexternalanchorclaim.
+
+AllPR63/76rejectedsource,token-maintenance,heldmetadata,sealed/vault,provider/realdata/activation andexternalsequencingholdsremain. Latest generalfounderresume continuesbuild; no newtimer orSTOP isarmed. Next: receivewholefakereview, preserve/correctknownsourceoperabilityissueswithoutalteringguards, review/integrateBdraftswitnessfirst, thenitsboundedactualrole/producercontrols andmeaningfuloldworkerzeroattempt.
