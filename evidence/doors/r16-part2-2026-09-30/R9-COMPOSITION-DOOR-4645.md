@@ -1,0 +1,74 @@
+# R9 independent source-composition door4645
+
+**SAFE for source composition only**, exact `66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1`, tree `260bdbaf3c95e88029760b3592192b4e0f148806`. No composition blocker found. R9 preserves R8 and contains exactly the reviewed PR51 repair and PR52 stored-time read. This is not a fresh full-oracle result, actual Stage1 replay result, M5 completion, capability admission, landing or external authority.
+
+T2 near proof truth; independent checker. I made neither PR51 nor PR52, spawned no agents and changed no source. I previously made the accessibility matrix, so its substantive claims are explicitly excluded from this signature; root's historical separate review remains its substantive witness. Inherited units receive an unchanged-composition assessment here, not a new substantive self-review or a repeat of every old unit review. All laws, never-lines, held lanes and prior refusals remain.
+
+## Exact ancestry and scope
+
+The independently checked chain is:
+
+```
+preserved R8  0ae8471493caf1601b450aa4cb9a6fc67549a374
+PR51 direct  77475881def7f3594806c7e94623d0ab50b100c8
+R9 head      66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+```
+
+PR52's reviewed source `7ef5c855734d926c152624986eb66adfa2ca677c` is independently based on the same0ae. R9's sole newly picked commit has exactly one source trailer naming7ef. Its parent is774;774's parent is0ae. The range0ae..R9 contains exactly those two commits and no new cut-metadata, conflict-resolution or source-cure commit. PR51, source PR52 and its R9 pick all have Codex author and committer. The PR52 pick retains the original author's timestamp and source message, with the disclosed source trailer and new committer time. Parent's saved pick log reports a clean four-path cherry-pick; the independently equal full diffs below rule out an undisclosed source alteration.
+
+The R9 inventory's first20 units are exactly its R8 inventory prefix. Appending these two units gives **54 unique source picks,22 units and55 actual commits over recorded `ac26388c7d8173a6d0942dbbfb351a58ace913b3`**. These are different count boundaries: source picks are the declared reviewed-source inventory; the history retains its inherited integration metadata commit. This is local continuity, not a fresh origin/main cut, remote-state observation or claim that original maker OIDs are all the integrated OIDs. I did not fetch, query a remote, recut inherited history or rewrite attribution. Historical non-Codex source identities remain the previously recorded provenance debt, not proof of actual human work or permission to rewrite history.
+
+Independent0ae→R9 scope is exactly **seven paths,455 additions/13 deletions**. All three PR51 blobs are byte-identical to774. All four PR52 blobs, including the generated map, are byte-identical to7ef. For each of those seven paths, its entire0ae→R9 diff is byte-identical to the corresponding0ae→reviewed-source diff, including context and mode/header information. There is no overlap between the units' changed paths.
+
+| Reviewed unit | Integrated paths | Equality result |
+|---|---|---|
+| PR51 | capture helper; additive synthetic tests; source-binding JSON | All3 final blobs and whole per-file diffs equal774 |
+| PR52 | API route/import; ledger helper/model/query; new DB/API test module; architecture map | All4 final blobs and whole per-file diffs equal7ef |
+
+Source-composition JSON retains exact paths, Git blob IDs, SHA256 values and predicates; the complete seven-path diff and numeric scope are companions. No PR53 source/synthetic work is included: the exact two-commit range and seven-path delta exhaust the R8 additions. I did not inspect or use the moving PR53 implementation.
+
+## Complete review inputs and their limits
+
+I read the whole new PR52 maker4650, ordinary4651 and root-bypass accounts, their complete manifests, the whole PR52 production/map diff and new test module, and root's preparation script, ancestry proof, inventory and release record. The whole PR51 maker, my prior ordinary account and root-bypass account were read; their earlier scope and failures remain unchanged. Prior R7 composition and the R8/PR48 account provide inherited context rather than a claim that all original substantive audits ran again.
+
+All six listed unit manifests were checked against actual payload bytes and hashes: PR51 maker44, ordinary12, root bypass12; PR52 maker25, ordinary18, root bypass3. This is **114 indexed memberships**, not114 unique files or test cases. Duplicate files across manifests remain separately accounted for. All six report identities match `integration-r9-unit-review-release.json`. Hash receipt verification establishes which evidence was reviewed, not independent reexecution of every measurement or raw log narrated there. `source-composition.json` retains the complete manifest results and report receipts.
+
+PR51's ordinary signature is my earlier exact774 source/synthetic review:42 tests/32.701s. Root's separate unchanged24-case probe achieved8/24 expected outcomes on0ae and24/24 on774; its two earlier AST-count audit mistakes and their preserved corrections are not hidden. Maker red4/2.201s with26 failures/two errors, final42/34.303s, Python3.12's34/6.790s and two later public-material verifier calls remain separate maker results. None is an R9 execution in this task.
+
+PR52 ordinary4651 independently ran exact7ef:57 tests/90.821s, child0, with its four-container/four-volume closure, exact name absence and port10152 free. I read the structured result and the parent's later eight exact-ID/volume absence rechecks in the release record. I made no Docker, socket or port probe and claim no current resource measurement. The ordinary account's exact-final run closes the maker's precommit-run boundary; maker57/92.095s occurred before the final new-test fixture strengthening, followed by its four-test16.256s repeat. Its red two-test404/15.622s did not reach the postcommit half; the cookie-name correction preceded the auth test's first execution. Root's15-case semantic bypass uses in-memory rows/cursor, not SQL/auth/concurrency. Its initial sandbox Docker denial was preserved and not called absence; the subsequent approved inspection belongs to root, not this review.
+
+The parent's release records support handoff of those earlier leases. They do not grant this checker a lease or establish universal descendant closure. Root remains responsible for the next separately authorized full oracle.
+
+## Source conservation and interaction judgment
+
+All14 current Stage1 bindings match actual R9 blobs. The JSON contract equals774 exactly; relative to0ae, only the capture-file hash intentionally changes. The six required selectors, five journey bodies, J5 original assertions, driver, published verifier, modes, pins, request/CLI identities and fixture sources are conserved through the exact reviewed PR51 unit. No PR52 binding refresh occurs. The existing Stage1 control/lifecycle predicates are not weakened by this composition.
+
+All67 pre-existing top-level API definitions retain exact bytes including decorators and exact ASTs relative to0ae. The incumbent ledger file is an exact byte prefix of R9's ledger file. Among163 existing recursively tracked test-directory paths, only the reviewed capture source and additive `test_stranger.py` differ. Removing its one additive block restores the complete old test file byte-for-byte. PR52 adds a new module, not edits to an incumbent test. All126 migration paths are byte-identical to0ae. The exact seven-path inventory also preserves all other writers, proof/schema/permission sources, fixtures and sealed source outside those reviewed deltas.
+
+The API's new import names come from the already imported ledger module. The appended model/query/helper introduces no import of Stage1 capture or driver; capture/verifier do not acquire a reverse dependency on this API. The new sibling route uses the existing witnessed-operator dependency, existing tenant connection setup and explicit read helper. It introduces no proof writer or mutation call. The new helper's single event SELECT supplies the same materialized rows to presence, selection and the unchanged `_walk`; its separate context guard is not a second event snapshot. No timestamp or query result is written into the canonical proof or Stage1 source contract.
+
+Static registration agrees with the exact regenerated map: one added sibling GET `/api/console/cards/{card_id}/ledger/as-recorded`, three new public symbols, module count93 unchanged; public symbols442→445, routes54→55, direct test-directory Python files149→150 and swept test modules141→142. The current-ledger route/function remains exact. This source reading finds no registration/name/import collision between the new units. It does not substitute for application import or route execution on R9.
+
+The shared application and new test-module partition are meaningful integration boundaries despite disjoint changed files. Stage1 journey imports still reach the application; the new module changes shard partitioning/collection. Therefore exact source conservation does not transfer standalone green runtime verdicts into an R9 oracle pass. This is precisely why the full unchanged R9 oracle remains owed.
+
+## Claims and qualifications remain unchanged
+
+`exchange/CAPABILITY_LEDGER.md`, `exchange/TESTING_DOCTRINE.md` and `exchange/CHECKER_CHANGES.md` are byte-identical to recordedac. The ledger API's new response is not a change to the capability ledger. No status, ceremony, readiness or instrument-register admission was added. Inherited R7's original strict-path audit refusal and explicit map-only reconciliation, R7's later full-oracle RED, PR48's additive cure and its checker count-boundary corrections, and the original attribution correction remain historical records. This review does not erase them or use source-composition SAFE as a retrospective runtime GREEN.
+
+PR51 still recognizes exactly one anchored verdict with matching expected status; explanation diagnostics may precede it and details may follow. The additional verification's head assertion must be on the conclusion. It remains a framing check, not authentication of fabricated English or a reconstructed history. The actual original0ae replay remains **RED evidence completion after six ordinary tests/107.685s OK**. Its original ten responses/fourteen controls and83-file evidence set are not replaced, rehashed or completed by the fix. Fresh full gate and actual replay remain separate obligations. Preserve raw versus declared redacted derivative identities, original CLI versus later verification, source/CA/head/mode bindings, both intentionally unpinned negatives, explicit J5 ESS emulation, shell-safe OpenSSL path and certificate/platform limitations. No published-CLI interoperability hedge is silently discarded.
+
+PR52's useful claim remains **inclusive selection by stored sealed-event recorded_at**, UTC cutoff and sequence presentation. `statement_timestamp()` is statement start, not commit visibility or authenticated historical time. A later commit can enter the same cutoff result; the ordinary witness's real before[8]/after[8,9] observation demonstrates that limit. Current card presence is required; empty selection means only no matching sealed entries. No pending facts, current/past card state, graph/membership history or last-human-verdict reconstruction follows. Whole current tenant-chain canonical/link checking includes outside-cutoff/other-card rows, not a historical-prefix proof. Merkle/timestamp/coverage remain unchecked; recorded_at is not bound by canonical event bytes or public export. Payload values are absent, but actor references and payload-key names remain exposed under incumbent operator authority, not anonymous data.
+
+There is no bounded-work, indexing, pagination, capacity or latency guarantee: the helper reads/walks the whole tenant chain. Single-event-snapshot dataflow is source-supported; neither this review nor root's fake cursor proves adversarial SQL interposition. The real fixture constructs lawful canonical event rows rather than proving complete domain ratification history. Full AC9 obligations remain absent:5024 cases,1000 histories with20+events/5queries,8x4 matrix,24 fixed cases and23P01/adjacent PERIOD-FK. No new privacy/history eligibility, graph semantics, timestamp trust or full temporal schema ruling is made.
+
+All inherited stored-hold/writer, late-disposition/session, watcher/process, accessibility and other unit limitations survive their preserved source. I neither reopened held exercises nor supplied missing broader terminal/readiness proof. Stage2 fresh acquisition/dependencies/build/claim accounting, qualified process/resource closure and durable original retention remain unimplemented or separately owed. No source signature here authorizes actual replay, external action or real-person use.
+
+## Own checks and release
+
+Only source/Git/stdlib composition work and the requested unchanged static tools ran. Own map check exits0 and reports byte-equal regeneration. Own all-five over recordedac→exactR9 exits0:55 commits,63 changed paths,8245 added lines; all sealed/never-open, append-only, trailers, digests and person-data checks clean. Its sealed count12 is the existing instrument count, not a redefinition of user exclusions. Own0ae→R9 whitespace check exits0. Outer durations were respectively1.046344125s,4.365614875s and0.021723666s; no unittest or full-oracle duration is claimed. Complete original outputs and argv are retained and read. No repository runtime fixture or test was imported/executed by this composition task.
+
+The full oracle at0ae is historical. **No R9 full-oracle outcome has been supplied or inferred for this signature.** Root's next fresh oracle and any later actual replay must identify exact measured source and their own closure. No approval/admission follows merely from static all-five.
+
+Final W3 is clean at66325f on `codex/reviewed-local-integration-r9-door-4645`. Previous PR51 branch remains at774 and previous PR48 branch at0ae. No source commit, branch deletion, dependency link, install, DB/Docker/TSA/network action or runtime lease was created. No port/volume-absence claim is newly made. All static commands terminated; no background work is armed. Explicit stop: bounded source-composition review complete and W3 released for parent's next dispatch.
+
+Companions are in `doors/reviewed-local-integration-r9-DOOR-4645-artifacts/`: full delta/numstat, exact new commit text, independent executable source-audit script/results, complete map/all-five/diff logs, input and clean-release identities, and a bounded manifest. Earlier unit raw outputs remain in their verified original companion locations; this report does not overwrite their histories. Final report/manifest hashes and byte counts are supplied in the handback.
