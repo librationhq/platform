@@ -81,20 +81,27 @@ import sys
 #: own session count (re-opened, written, re-sealed).
 #:
 #: **What it does not see** (door 4750's A1; each a hazard of the old fixture
-#: too, with a 15-25 s gap in place of a fraction of a second): the
-#: container's filesystem beyond the settings file (a superuser's `COPY … TO
-#: PROGRAM`); an advisory lock a leaked backend holds on ANOTHER database,
-#: which a cluster-wide `pg_locks` count in the next class still sees; a
-#: leaked child that reconnects into the next class's clone; comments on
-#: shared objects (`pg_shdescription`) and replication origins.
+#: too, with a 15-25 s gap in place of a fraction of a second).
+#: ponytail: the container's filesystem beyond the settings file (a
+#: superuser's `COPY … TO PROGRAM`); an advisory lock a leaked backend holds
+#: on ANOTHER database, which a cluster-wide `pg_locks` count in the next
+#: class still sees; a leaked child that reconnects into the next class's
+#: clone; comments on shared objects (`pg_shdescription`) and replication
+#: origins. No test or migration writes the filesystem or those catalogs
+#: (grepped at this change). Upgrade path, when one does: a term in
+#: `_FINGERPRINT` for a catalog; terminating every other client backend of
+#: the cluster before the clone for a leaked session; `fresh_cluster=True`
+#: for a class that writes the filesystem; a leaked child is reaped by the
+#: class that spawned it, as `test_worker_seams` reaps its worker.
 #:
 #: **At exit a process removes the worker's container if and only if it
 #: built that container**, so a hand-run, a door or the named replay leaves
 #: none behind — before, a process whose last class skipped `stop_db()` left
 #: its container. A container another path put under the name
 #: (`test_migration_release` runs its own) is not this process's and is left
-#: alone. SIGKILL skips the hook; the shard runner's sweep and the next build
-#: reclaim the name, as before.
+#: alone. ponytail: SIGKILL skips the hook; the shard runner's sweep and the
+#: next build reclaim the name, as before (upgrade path: `run_evals` sends
+#: TERM before KILL — a canon-embedded block, his to change).
 TEMPLATE = "spine_template"
 
 #: One digest of the cluster state a clone cannot carry, read on
