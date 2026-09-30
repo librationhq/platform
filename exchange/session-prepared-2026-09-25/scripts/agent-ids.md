@@ -257,3 +257,5 @@
 - 4799 EM-2 cure witnesses `a24eab562ed9161f3` — dispatched 21:47:45Z
 - 4800 GS-1 plan door `a114a071763a9d87d`; 4801 EM-1 ordinary door `ada56043252b0f017`; 4802 EM-1 bypass door `ab5f66e5e318afe64`; 4803 FD-1 plan door `ab6d4fa1141e0d748` — dispatched 22:03:16Z (2026-10-01). Resumed: 4769 (`a10afbd3efc99f0db`, DM-1 errata 1), 4746 (`aeb876251bc1c297a`, DL-1 re-check at 093314c0).
 - 4804 RA-1 builder `a3aa38a4e5344cce0` — dispatched 22:12Z (2026-10-01). Resumed: 4792 (`a5d9f42e5d68c9e28`, DM-1 errata re-check).
+- 4798 PII-1 landing maker (L10) `ad82afdd14b8fb244` — dispatched 22:23Z (2026-10-01), after #318 merged (main e1273607).
+- 4806 OV-1 ordinary door `ae96bf0067ae3e2d2`; 4807 OV-1 bypass door `acdd218f71251be6f` — dispatched 22:26Z (2026-10-01).
