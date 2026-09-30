@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**97 modules · 475 public symbols**
+**98 modules · 494 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -49,6 +49,7 @@
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
 - `def report_read` — THE REPORTER'S READ — and it tells ONE thing (J-1.outsider, ruling
+- `def ride_back_answer` — THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member
 - `async def validation_refused` — Every validation refusal, on every route, gives back nothing the caller
 
@@ -78,12 +79,14 @@ The operator console's OWN read edge.
 - `class ReopenIn` — The reopen body — a REASON, and only a reason. **THE HUMAN WHO
 - `class ResolveIn` — The resolve body — a REASON, and only a reason.
 - `class ResolveNoticeIn` — The resolve body — a REASON, and only a reason.
+- `class RideBackIn` — The approve body — a REASON, and only a reason. **THE APPROVER IS
 - `class StaleResolveIn` — —
 - `class WithdrawIn` — The withdraw body — a REASON, and only a reason.
 - `def console_acknowledge_assignment` — **THE ASSIGNMENT IS ACKNOWLEDGED AND THE WORK CLOCK STARTS** (§5.4,
 - `def console_acknowledge_on_behalf` — **THE DISPATCHER CLOSES AN ABSENT ASSIGNEE'S ACK AS THEIR OWN
 - `def console_acknowledge_page` — **THE ON-CALL ANSWERS THE PAGE, BY NAME** (the lane ruling's first
 - `def console_approve_notice` — **A NAMED HUMAN, AT THEIR SEAT, APPROVES A NOTICE WITH THEIR OWN HAND.**
+- `def console_approve_ride_back` — **A NAMED OPERATOR APPROVES ONE RIDE-BACK ASK** — the question to the
 - `def console_assign_card` — **A NAMED HUMAN ASSIGNS A CARD'S WORK TO A DUTY SEAT** (§5.4, the
 - `def console_attest_verification` — **A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
 - `def console_authorize_confession` — **THE APOLOGY IS AUTHORIZED — C1a·C1b·C1c through one door.**
@@ -214,6 +217,7 @@ WHAT HOLDS THIS CARD OPEN — the four clauses of `terminals_unblocked`,
 - `class CorrectionHold` — One thing holding a card REOPENED FOR CORRECTION from returning to
 - `class NoticeHold` — One notice with the dispatch machinery LIVE — §5.9: *"an in-flight
 - `class RestHold` — One notice holding a card whose protection reached NOBODY from resting
+- `class RideBackHold` — The card's newest ride-back ask (the reporter asked whether the fix
 - `class TaskHold` — One OPEN escalation on this card — floor 4's quiet veto, which
 - `def read_holds` — The four clauses for one card. Raises `LookupError` when no card row
 
@@ -299,6 +303,7 @@ The operator queue — the first READ PATH this system has ever had.
 
 E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 
+- `def open_task` — The TASK and the AXIS — the one writer of both. Opens a task of
 - `def read_stale_tasks` — The open clocks, oldest first — ids and kinds and ages, never a
 - `def resolve_stale_task` — `stale_resolved` — a NAMED HUMAN answers the clock.
 - `def sweep_stale` — One pass of the clock. Returns counts, never rows with people in
@@ -413,6 +418,7 @@ The EMAIL adapter SEAM (G-23 D3) — the fallback channel's boundary.
 
 Q-25 (ruled card 7): the ONE lawful way to throw the kill switch.
 
+- `def send_frozen` — `(global_frozen, campus_frozen)`, read the way the fence reads them:
 - `def set_freeze` — Throw or lift a send freeze, attributably. Global when
 
 ### `packages/spine/notify/lifecycle.py`
@@ -609,6 +615,23 @@ THE DISCHARGE LAW'S ONE ACT — a named human rules that a notification
 One predicate for "a reason must contain a character a human can see".
 
 - `def has_visible_character` — True when `reason` contains at least one character a human can see.
+
+### `packages/spine/ride_back.py`
+
+THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
+
+- `def answer` — `POST /n/{token}/{word}` — True when the answer is taken, False for
+- `def approve` — A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
+- `def askable` — May this card's reporter be asked — `(True, None)`, or `(False,
+- `def attestation_refusal` — Why an operator may not attest this ride-back card now, or `None`.
+- `def holds_rows` — The holds read's `ride_back` list — the card's newest ask in raw row
+- `def housekeep` — THE HOUSEKEEPING — first in the lifecycle organ (PR-135 A1), every
+- `def newest_ask` — The card's newest ask (`_NEWEST_ASK`), or `None`.
+- `def page` — `GET /n/{token}`'s miss branch: the page, when `receivable` holds;
+- `def receivable` — May this SENT ask still be answered — `(True, None)`, or `(False,
+- `def send_due` — THE SEND — the dispatch organ's, after the notices. At most `limit`
+- `def thanks` — The page after an answer: the seated thank-you.
+- `def words` — The text a named human approves and the wire carries (before the
 
 ### `packages/spine/route/__init__.py`
 
@@ -897,6 +920,7 @@ U2's binding to the RATIFIED taxonomy release (§5.1).
 §5.4's VERIFICATION FLOOR — operator attestation, and the loop's first
 
 - `def attest_verification` — A NAMED OPERATOR attests that the work holds, under a ratified
+- `def leaf_and_class` — THE LEAF, AND THE CLASS THE RATIFIED MAP GIVES IT — `(leaf,
 
 ### `packages/spine/walk.py`
 
@@ -1130,7 +1154,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**127 migrations**
+**128 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1261,13 +1285,14 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
-| **Total** | **64** | **90** | **226** | **63** | **52** |
+| `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
+| **Total** | **65** | **92** | **233** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
 *Measured by running `explore.explore()` at its own defaults (1 audience, 1 notice, commutation checked) — the one import this generator makes. The axes are the `enum.Enum` classes `model.py` declares, sorted by name, each member in the model's own order; the closed literals are `model.CLOSED_LITERALS`, sorted, by family.*
 
-**7144 reachable states · 29492 transitions · 45 actions** · 0 never fired · 0 invariant violations · 0 commutation violations
+**7144 reachable states · 30036 transitions · 46 actions** · 0 never fired · 0 invariant violations · 0 commutation violations
 
 ### The axes
 
@@ -1278,7 +1303,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `Protect`: `none` · `impact_assessing` · `impact_estimated` · `guiding` · `protect_complete`
 - `Resolve`: `none` · `owner_assigned` · `acknowledged` · `in_progress` · `work_done` · `verified_resolved` · `closed_unverified`
 
-### The closed literals — 92
+### The closed literals — 93
 
 - `access.` `audience_viewed` · `door_answered` · `export_generated` · `export_superseded` · `holder_registered` · `member_view`
 - `anchor.` `superseded`
@@ -1302,7 +1327,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `retention.` `clock_paused` · `clock_resumed` · `exit_accounting` · `hold_lifted` · `hold_placed` · `shredded`
 - `route.` `exception` · `resolved`
 - `understand.` `abstained` · `card_landed` · `pipeline_completed` · `pipeline_degraded` · `step_completed`
-- `verification.` `class_selected` · `confirmed` · `ride_back_sent` · `sample_sent` · `unobtainable`
+- `verification.` `class_selected` · `confirmed` · `negative` · `ride_back_sent` · `sample_sent` · `unobtainable`
 - `workorder.` `closed` · `conflict_detected` · `drafted` · `linked` · `pushed` · `status_changed` · `sync_degraded`
 
 **Proposed literals:** none
@@ -1311,7 +1336,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**61 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 43 · `api/session.py::router` 5
+**63 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 44 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1335,6 +1360,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | GET | `/api/console/cards/{card_id}/notices` | `api/console_api.py::router` | `console_card_notices` |
 | POST | `/api/console/cards/{card_id}/ratify` | `api/console_api.py::router` | `console_ratify_card` |
 | POST | `/api/console/cards/{card_id}/reopen` | `api/console_api.py::router` | `console_reopen_for_correction` |
+| POST | `/api/console/cards/{card_id}/ride-back` | `api/console_api.py::router` | `console_approve_ride_back` |
 | POST | `/api/console/cards/{card_id}/route` | `api/console_api.py::router` | `console_route_card_manually` |
 | GET | `/api/console/dispatch` | `api/console_api.py::router` | `console_dispatch` |
 | POST | `/api/console/emergency-handoff/artifacts` | `api/console_api.py::router` | `console_handoff_ratify` |
@@ -1371,6 +1397,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |
 | GET | `/healthz` | `api/app.py::app` | `healthz` |
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |
+| POST | `/n/{token}/{word}` | `api/app.py::app` | `ride_back_answer` |
 | GET | `/stop-email/{token}` | `api/app.py::app` | `email_stop_confirm` |
 | POST | `/stop-email/{token}` | `api/app.py::app` | `email_stop_record` |
 | POST | `/webhooks/email/events` | `api/app.py::app` | `email_events` |
