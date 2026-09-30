@@ -3,7 +3,7 @@
 You are MAKER 4715, resumed: the LANDING maker. Your earlier landing briefs hold except what this brief replaces. Cut, carry, records commit, checks, ONE branch, ONE pull request whose body is the commit message minus its subject line and its trailer paragraph, byte for byte (verified by script); **never merge, never wait, never poll, never push to `main`, never force-push.** Verify every fact here against the bytes; independence sentences from the reports' own words; no sentence events can make false; no unpushed sha.
 
 ## Basis
-- **`main` is `__MAIN__`** (L6 merged). Fetch; equal; no open pull request; `main`'s push CI green; else stop.
+- **`main` is `76453f0d3d3800f9ebb782682e5162c4a59039e6`** (L6 merged). Fetch; equal; no open pull request; `main`'s push CI green; else stop.
 - Worktree and branch: `claude/land-l7-r16-unit-34-2026-09-30`, `/Users/deepankerseth/Work/.libration-platform-worktrees/land-l7-2026-09-30`.
 
 ## What L7 carries — two commits, one unit, one cut (`git diff --stat 173274fc 76ba356a`: 3 files, +308 −4: `packages/spine/api/app.py`, `packages/spine/tests/test_deflection_channel.py` (new), the map; `web/` unchanged at `2515eb0d`)
