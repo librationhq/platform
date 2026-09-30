@@ -1,0 +1,156 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (packages.spine.tests.test_living_loop.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit ... ERROR
+test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (packages.spine.tests.test_living_loop.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS) ... ok
+test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (packages.spine.tests.test_living_loop.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.** ... ok
+test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (packages.spine.tests.test_living_loop.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare ... ok
+test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the ... ok
+test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire ... ok
+test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name ... ok
+test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (packages.spine.tests.test_living_loop.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made ... ok
+test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (packages.spine.tests.test_living_loop.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the ... ok
+test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT (packages.spine.tests.test_living_loop.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT)
+**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT (packages.spine.tests.test_living_loop.LivingLoop.test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT)
+**D-7 (`evidence/maps/skeleton-critical-path-2026-09-24.md`): a ... ok
+test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet)
+The measured truth this arc found, KEPT CURRENT as the rows ... ok
+test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key)
+**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition ... ok
+test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED (packages.spine.tests.test_living_loop.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED)
+`python3 -m packages.spine.worker --once` — the real entry point, ... understanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "ratified": {"routed": 0, "drafted": 0, "unclaimed": 0, "failures": []}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}, "page": {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "high_need_pages": 0, "unconfigured": "oncall_contact"}}
+beat: {"emergency_handoff": {"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0, "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0, "origin_corrected": 0, "manual": {}, "held": {"drift": 0, "cap": 0}, "contention": 0, "over_budget": 0, "failures": [], "pages": {"sent": 0, "unconfigured": 0, "stale": 0}}, "lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 7, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "workorder": {"drafted": 0, "in_flight": 0, "push_failed": 0, "elevated_withheld": 0, "stranded": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0, "routed_tasks": 0}}
+ok
+test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (packages.spine.tests.test_living_loop.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/0a996ba9-9031-48ec-8adc-ccc4811d2d22/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/88436106-4a85-4e0d-b5f3-bc85830b3e38/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/88436106-4a85-4e0d-b5f3-bc85830b3e38/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/88436106-4a85-4e0d-b5f3-bc85830b3e38/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/88436106-4a85-4e0d-b5f3-bc85830b3e38/confessions "HTTP/1.1 200 OK"
+ok
+test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED (packages.spine.tests.test_living_loop.LivingLoop.test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED)
+**U11i (door 4471 A4; cured under door 4525 B1/B2): a reopened ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/1703cc95-760d-4937-bad5-679cd635705c/approve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/1703cc95-760d-4937-bad5-679cd635705c/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/assign "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/assignments/2c9b3e09-ec6c-42da-a7e7-3e99754727fc/acknowledge "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/stale "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/stale/76da0324-e9bc-4381-8daf-afcbfbc6f493/resolve "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/attest-verification "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/reopen "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/confessions "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/escalations "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/2d1c8a88-ebb6-4362-8f63-f9e7a0ff5997/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/holds "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/corrections "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/escalations/7730715d-9e9b-4638-ab67-98d034ce7ce4/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/ledger "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/confessions "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/8a56570f-1719-4fed-a7b1-051f52cf3316/resolve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/holds "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/8e4946b0-6a16-4370-8575-01e2cd208dbd/export "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (packages.spine.tests.test_living_loop.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.** ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY
+ERROR
+test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback (packages.spine.tests.test_living_loop.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback)
+The obligation `test_pipeline.py::walk_known` puts on every ... ok
+
+======================================================================
+ERROR: test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (packages.spine.tests.test_living_loop.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/sigma-wt/packages/spine/tests/test_living_loop.py", line 2158, in test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER
+    astray.call("u1", "prompt for u1", lambda: None)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/sigma-wt/packages/spine/understand/provider.py", line 149, in call
+    raw = stream_call(
+        host=host, port=port, path=_PATH, headers=headers, body=body,
+    ...<2 lines>...
+        hard_timeout_seconds=hard_timeout_seconds,
+        adapter=ANTHROPIC, tls=tls)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/sigma-wt/packages/spine/understand/client.py", line 532, in stream_call
+    conn.connect()
+    ~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1492, in connect
+    super().connect()
+    ~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1023, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 846, in create_connection
+    for res in getaddrinfo(host, port, 0, SOCK_STREAM):
+               ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 983, in getaddrinfo
+    for res in _socket.getaddrinfo(host, port, family, type, proto, flags):
+               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+socket.gaierror: [Errno 8] nodename nor servname provided, or not known
+
+======================================================================
+ERROR: test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (packages.spine.tests.test_living_loop.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/sigma-wt/packages/spine/tests/test_living_loop.py", line 2485, in test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking
+    astray.call("u1", "prompt for u1", lambda: None)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/sigma-wt/packages/spine/understand/provider.py", line 149, in call
+    raw = stream_call(
+        host=host, port=port, path=_PATH, headers=headers, body=body,
+    ...<2 lines>...
+        hard_timeout_seconds=hard_timeout_seconds,
+        adapter=ANTHROPIC, tls=tls)
+  File "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/sigma-wt/packages/spine/understand/client.py", line 532, in stream_call
+    conn.connect()
+    ~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1492, in connect
+    super().connect()
+    ~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1023, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 846, in create_connection
+    for res in getaddrinfo(host, port, 0, SOCK_STREAM):
+               ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 983, in getaddrinfo
+    for res in _socket.getaddrinfo(host, port, family, type, proto, flags):
+               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+socket.gaierror: [Errno 8] nodename nor servname provided, or not known
+
+----------------------------------------------------------------------
+Ran 20 tests in 82.402s
+
+FAILED (errors=2)

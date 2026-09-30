@@ -1,0 +1,59 @@
+test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_EVERY_CLAUSE_the_guards_read_OFF_THE_ROWS_holds_its_card)
+Door 4470 A4: `_real_state` reads four clauses off the rows, and ... ok
+test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card)
+F1b: the statespec's guard is true the moment a card is reopened ... ok
+test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD)
+F7a — X-11 for the return: every `card.reterminalized` commits ... ok
+test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD)
+F7a's sibling for the other return (door 4611 A1): the verdict ... ok
+test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_FLIPPED_BYTE_in_a_stored_token_HOLDS_the_card_and_NAMES_the_layer) ... ok
+test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_HELD_card_is_NOT_RE_ANCHORED_beat_after_beat)
+Door 4470 A3: a card held at the terminal earned a new permanent ... ok
+test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED)
+Door 4481 A2, against the any-verifies verifier's line shapes ... ok
+test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM)
+Door 4613's D5 and A3 (F6 on a campus with no SMS seam): the ... ok
+test_a_REWRITTEN_TAIL_EVENT_with_its_leaf_HOLDS_at_merkle (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_REWRITTEN_TAIL_EVENT_with_its_leaf_HOLDS_at_merkle)
+Door 4470 A1's second leg (`launder.terminal`): the card's event ... ok
+test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS)
+Door 4481 A5: with no checkpoint over the card's root the seal's ... ok
+test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard)
+F4a: the organ picks its returning cards, then spends seconds on ... ok
+test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY)
+Ruling 118, witnesses (a), (b) and the ruling's scope (F2–F5, ... ok
+test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH)
+Ruling 118, witnesses (c) and (d) (F1, F3, F6, F8, F9). A named ... ok
+test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after)
+F7c: §5.9's reopen row includes `resolved_pending_proof`, and the ... ok
+test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return)
+B4 (door 4525's second re-check, its E7): a confession that ended ... ok
+test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return)
+C7 (door 4525 B1's family): the return reads each harmed ... ok
+test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT)
+A6 (door 4525's re-check, `RC.test_r5_staged_window`): the chain ... ok
+test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return)
+B3 (door 4525's re-check, its D4 shape): the harm found after the ... ok
+test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING)
+A11 + A11b (door 4525's second re-check): two corrections the ... ok
+test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS)
+C2 + C3 (door 4525's B1 by the sweeper, and its could-not-verify ... ok
+test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH)
+A10 (door 4525's re-check): `unreached` says the machine is still ... ok
+test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it) ... ok
+test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return)
+§11.1 E-d: a harm_correction notice with no tie to a sealed ... ok
+test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE)
+Door 4611 A2 and A10: G-4's reporter-facing branch is ... ok
+test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it)
+F8 (door 4465 A1's shape in organ 10): the card seals, and the ... ok
+test_the_CARDS_OWN_TOKEN_flipped_HOLDS_it_and_ANCHORS_NOTHING (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_CARDS_OWN_TOKEN_flipped_HOLDS_it_and_ANCHORS_NOTHING)
+Door 4470 A1: the flipped byte is in the FINALIZING card's own ... ok
+test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause)
+Door 4525's could-not-verify drive. A card reopened from ... ok
+test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order (packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order)
+Door 4481 A1: the seal named the NEWEST checkpoint over the ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 21.907s
+
+OK

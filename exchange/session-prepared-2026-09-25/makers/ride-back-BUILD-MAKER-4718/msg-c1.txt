@@ -1,0 +1,45 @@
+db: the ask row and the word
+
+The ride-back ask's store (unit U-RP, commit 1 of 4), under the founder's
+rulings 134, 135, 136 and 137 of 2026-09-30 and his ruling 147, by
+investigator 4685's plan v3 as corrected by Errata 1, revision 2 (door
+4689 SAFE; PR-146, PR-149, PR-151, PR-159).
+
+What it builds. Migration 0128 (the next free number): spine.ride_back_asks
+with its CHECKs, the partial unique index that is the ONE fence against two
+open asks on a card (errata A3), composite FKs to cards, reports and
+approvals, row security (ENABLE, FORCE, tenant_isolation), and two ENABLE
+ALWAYS triggers on the table's OWN function spine.ride_back_ask_moves
+(identity frozen; window and answer frozen once set; the plan's moves only;
+"I can't tell" written once on a live ask; DELETE refused). The literal
+verification.negative (ruling 135) is minted in the same file; its canon
+cell is the hand's to enact after the founder's ratification (ruling 95),
+so test_assignment_words' canon leg is red until then, by construction.
+
+One departure from the plan's letter, measured: the plan's TRUNCATE refusal
+and its report FK together reddened test_schema_immutability's
+discriminator (TRUNCATE spine.reports CASCADE reaches this table). The
+statement trigger therefore refuses every TRUNCATE that would erase an ask
+and admits one that erases none, reading emptiness only with complete
+visibility (0126's row_security_active precedent; under live row security
+it refuses).
+
+The measured anchor moves, each run before and after, each a dated entry:
+test_migrations ENABLE ALWAYS 104 -> 106 and ENABLE RLS 63 -> 64;
+test_tenant_coherence governed FKs 50 -> 53 and RI triggers 440 -> 456;
+test_access_matrix surfaces 84 -> 85. Witnesses turned: none yet (the
+witness class needs the product, commit 3).
+
+Maker 4718 (Claude Opus 5.5), worktree gh-ride-back-build-4718, on the
+witness maker's round-3 tip 923b9b40.
+
+Work manifest:
+182	0	db/migrations/0128_the_reporter_is_asked.sql
+7	2	packages/spine/tests/test_access_matrix.py
+17	2	packages/spine/tests/test_migrations.py
+16	4	packages/spine/tests/test_tenant_coherence.py
+
+Landing-Basis: founder 2026-09-30 · PR151 the ride-back ask under rulings 134–137 and 147 and his live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

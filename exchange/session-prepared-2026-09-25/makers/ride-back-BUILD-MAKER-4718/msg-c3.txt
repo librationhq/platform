@@ -1,0 +1,66 @@
+feat: the ask
+
+The ride-back ask's product (unit U-RP, commit 3 of 4), under the
+founder's rulings 134-137 and 147 of 2026-09-30, by investigator 4685's
+plan v3 as corrected by Errata 1, revision 2 (door 4689 SAFE; PR-146,
+PR-149, PR-151, PR-159).
+
+What it builds. packages/spine/ride_back.py (new): the seated words of
+SEATED §1 as constants, byte for byte; askable(at=approve|send|answer|
+withdraw) in the plan's term order and receivable() for a sent ask;
+approve() (a named operator, one transaction, the words' hash bound into
+the approval, the ask born approved, verification.class_selected in the
+operator's name); send_due() (T1 checks, the wire with no transaction
+open, T2); housekeep() (NOT_SENT, RECOVER, LAPSE, WITHDRAW 4a/4b, COUNT,
+each ask its own transaction, counts non-zero only, an error entry is a
+type and a code); the reporter's page and answer (every refusal the
+unknown token's 404 bytes; YES by resolve_verified, NO by resolve_reopen,
+the second No opening ride_back_negatives in its own transaction; "I can't
+tell from here" written once, sealing nothing). verification.py extracts
+leaf_and_class() verbatim and asks the ask's gate for the ride-back class
+only. escalation.py extracts open_task() from _open; notify/freeze.py
+extracts send_frozen() from _refuse_under_freeze. worker.py runs the
+housekeeping first in the lifecycle organ and the send after the notices in
+dispatch, each in its own catch, reported only when non-zero. api/app.py
+serves the ask's page in GET /n/{token}'s miss branch and adds POST
+/n/{token}/{word}; console_api.py adds POST /api/console/cards/{card_id}/
+ride-back behind the seat. console/holds.py and Holds.tsx carry the
+newest ask as a seventh list, so a holding ask is never read as calm.
+lexicon.ts seats event:verification.negative as null, and DESIGN.md §11
+(A20, A35) moves its counts where the guard forces it. templates.py dates
+its "every production path" claim. test_human_act_actor's census gains
+ride_back.py (one "human" mention, three literals).
+
+Witnesses turned: test_verification.RideBack, all 23 (FAILED
+(failures=23) at 923b9b40; OK here, Ran 23 tests in 142.598s); the web
+case "a card whose ride_back list is NOT empty renders no calm sentence"
+(green here).
+
+Said here, not hidden: test_journey_1_member_reports (a bound file) is red
+at this commit on ONE assertion - its SESSIONLESS set does not name the
+witnessed POST /n/{token}/{word}. The file is not touched; its re-binding
+is the orchestrator's. test_archmap is red until commit 4 regenerates the
+map. The TRUNCATE branch of 0128's trigger admits an ask-less truncate
+(commit 1 says why).
+
+Maker 4718 (Claude Opus 5.5).
+
+Work manifest:
+2	2	design/console/DESIGN.md
+66	0	packages/spine/api/app.py
+62	0	packages/spine/api/console_api.py
+26	2	packages/spine/console/holds.py
+36	15	packages/spine/escalation.py
+18	9	packages/spine/notify/freeze.py
+10	0	packages/spine/notify/templates.py
+889	0	packages/spine/ride_back.py
+9	0	packages/spine/tests/test_human_act_actor.py
+147	102	packages/spine/verification.py
+24	2	packages/spine/worker.py
+20	1	web/src/console/Holds.tsx
+21	7	web/src/console/lexicon.ts
+
+Landing-Basis: founder 2026-09-30 · PR151 the ride-back ask under rulings 134–137 and 147 and his live continuation
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

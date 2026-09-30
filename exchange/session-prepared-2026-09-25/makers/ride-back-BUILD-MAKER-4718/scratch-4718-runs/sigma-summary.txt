@@ -1,0 +1,295 @@
+applied E1: 1 edit(s)
+E1 | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+E1 | target | Ran 23 tests in 140.800s | FAILED (failures=7) | exit 1
+E1 |  FAIL test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"8a6fb135-18af-4e6b-a644-a819ba6fa10e","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 |  FAIL test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"863e6e1a-f7b0-4ecb-ab08-5779ff54d80c","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 |  FAIL test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"5b60ad50-5fd2-482e-87d8-cd921ef28d36","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 |  FAIL test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"30055bf6-2d90-4ddb-8c30-20bd1528ffd5","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 |  FAIL test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"5a2ba57d-c891-486f-9b0b-387a3e816471","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 |  FAIL test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"ff5be29d-7918-4b36-89c6-92793b87b01a","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 |  FAIL test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"29b24bed-96f1-4928-865b-6eb042ba6122","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+E1 | test_journey_1_member_reports | Ran 1 test in 17.127s | FAILED (failures=1) | exit 1
+E1 | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+E1 | test_terminal_organ | Ran 28 tests in 22.135s | OK | exit 0
+E1 | test_living_loop | Ran 20 tests in 31.736s | OK | exit 0
+E1 | restored: status clean at 411ceb32
+E1 | wall 215s
+applied E1-AUTO: 1 edit(s)
+E1-AUTO | sabotage:  1 file changed, 11 insertions(+)
+E1-AUTO | target | Ran 23 tests in 143.427s | FAILED (failures=1, errors=1) | exit 1
+E1-AUTO |  ERROR test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE @ test_verification.py:1387 :: ?
+E1-AUTO |  FAIL test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER @ test_verification.py:1886 :: AssertionError: Lists differ: [('+15550161', 'If this is an emergency, c[331 chars]6e')] != []
+E1-AUTO | test_journey_1_member_reports | Ran 1 test in 16.974s | FAILED (failures=1) | exit 1
+E1-AUTO | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+E1-AUTO | test_terminal_organ | Ran 28 tests in 21.808s | OK | exit 0
+E1-AUTO | test_living_loop | Ran 20 tests in 31.879s | OK | exit 0
+E1-AUTO | restored: status clean at 411ceb32
+E1-AUTO | wall 216s
+applied W-AT: 1 edit(s)
+W-AT | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-AT | target | Ran 23 tests in 139.892s | FAILED (failures=1) | exit 1
+W-AT |  FAIL test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise @ test_verification.py:1647 :: AssertionError: 200 != 409 : {"card_id":"d332cb37-05a6-4e47-8dc9-c66ef35cbb84","resolve":"verified_resolved","class":"operator_attestation","attested_by":"dean-rivera"}
+W-AT | test_journey_1_member_reports | Ran 1 test in 16.888s | FAILED (failures=1) | exit 1
+W-AT | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-AT | test_terminal_organ | Ran 28 tests in 21.888s | OK | exit 0
+W-AT | test_living_loop | Ran 20 tests in 31.856s | OK | exit 0
+W-AT | restored: status clean at 411ceb32
+W-AT | wall 214s
+applied W-ENCL: 2 edit(s)
+W-ENCL | sabotage:  1 file changed, 2 insertions(+), 2 deletions(-)
+W-ENCL | target | Ran 23 tests in 140.774s | FAILED (failures=2) | exit 1
+W-ENCL |  FAIL test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise @ test_verification.py:1656 :: AssertionError: 409 != 200 : {"detail":"'reporter_ride_back': ask the reporter first"}
+W-ENCL |  FAIL test_W_ENCL_a_campus_that_is_NOT_FICTIONAL_is_never_asked @ test_verification.py:2135 :: AssertionError: 200 != 409 : {"ask_id":"38ec3fdb-f37e-4de4-904f-a58d0ea60a80","approval_id":"ed3ff769-754b-439b-a09f-879fa9123345","state":"approved","approved_by":"dean-rivera"}
+W-ENCL | test_journey_1_member_reports | Ran 1 test in 17.053s | FAILED (failures=1) | exit 1
+W-ENCL | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-ENCL | test_terminal_organ | Ran 28 tests in 21.932s | OK | exit 0
+W-ENCL | test_living_loop | Ran 20 tests in 32.009s | OK | exit 0
+W-ENCL | restored: status clean at 411ceb32
+W-ENCL | wall 214s
+applied W-FREEZE: 1 edit(s)
+W-FREEZE | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-FREEZE | target | Ran 23 tests in 141.250s | FAILED (failures=1) | exit 1
+W-FREEZE |  FAIL test_W_FREEZE_a_FROZEN_campus_sends_NOTHING_and_the_lift_sends_ONCE @ test_verification.py:2186 :: AssertionError: Lists differ: [('+15550167', 'If this is an emergency, c[332 chars]4b')] != []
+W-FREEZE | test_journey_1_member_reports | Ran 1 test in 16.866s | FAILED (failures=1) | exit 1
+W-FREEZE | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-FREEZE | test_terminal_organ | Ran 28 tests in 21.755s | OK | exit 0
+W-FREEZE | test_living_loop | Ran 20 tests in 32.077s | OK | exit 0
+W-FREEZE | restored: status clean at 411ceb32
+W-FREEZE | wall 215s
+applied W-HOLDS: 2 edit(s)
+W-HOLDS | sabotage:  1 file changed, 1 insertion(+), 3 deletions(-)
+W-HOLDS | target | Ran 23 tests in 141.237s | FAILED (errors=4) | exit 1
+W-HOLDS |  ERROR test_W_HOLDS_the_holds_read_carries_the_ASK_in_RAW_codes @ test_verification.py:2229 :: KeyError: 'ride_back'
+W-HOLDS |  ERROR test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED @ test_verification.py:2344 :: KeyError: 'ride_back'
+W-HOLDS |  ERROR test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work @ test_verification.py:2429 :: KeyError: 'ride_back'
+W-HOLDS |  ERROR test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY @ test_verification.py:3507 :: KeyError: 'ride_back'
+W-HOLDS | test_journey_1_member_reports | Ran 1 test in 16.880s | FAILED (failures=1) | exit 1
+W-HOLDS | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-HOLDS | test_terminal_organ | Ran 28 tests in 21.876s | OK | exit 0
+W-HOLDS | test_living_loop | Ran 20 tests in 31.912s | OK | exit 0
+W-HOLDS | restored: status clean at 411ceb32
+W-HOLDS | wall 214s
+applied W-LAPSE: 1 edit(s)
+W-LAPSE | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-LAPSE | target | Ran 23 tests in 141.262s | FAILED (failures=1) | exit 1
+W-LAPSE |  FAIL test_W_LAPSE_a_window_that_RAN_OUT_lapses_on_the_row_with_no_wire @ test_verification.py:2286 :: AssertionError: Lists differ: [('a5aef999-71cb-4cea-a173-08625ee8aeee', 'sent')] != [('a5aef999-71cb-4cea-a173-08625ee8aeee', 'lapsed')]
+W-LAPSE | test_journey_1_member_reports | Ran 1 test in 16.860s | FAILED (failures=1) | exit 1
+W-LAPSE | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-LAPSE | test_terminal_organ | Ran 28 tests in 22.005s | OK | exit 0
+W-LAPSE | test_living_loop | Ran 20 tests in 31.816s | OK | exit 0
+W-LAPSE | restored: status clean at 411ceb32
+W-LAPSE | wall 215s
+applied W-MOVED: 2 edit(s)
+W-MOVED | sabotage:  1 file changed, 2 insertions(+), 2 deletions(-)
+W-MOVED | target | Ran 23 tests in 140.416s | FAILED (failures=1) | exit 1
+W-MOVED |  FAIL test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED @ test_verification.py:2336 :: AssertionError: Tuples differ: ('approved', None) != ('withdrawn', 'card_moved')
+W-MOVED | test_journey_1_member_reports | Ran 1 test in 17.059s | FAILED (failures=1) | exit 1
+W-MOVED | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-MOVED | test_terminal_organ | Ran 28 tests in 22.198s | OK | exit 0
+W-MOVED | test_living_loop | Ran 20 tests in 32.169s | OK | exit 0
+W-MOVED | restored: status clean at 411ceb32
+W-MOVED | wall 215s
+applied W-NO: 1 edit(s)
+W-NO | sabotage:  1 file changed, 11 insertions(+), 1 deletion(-)
+W-NO | target | Ran 23 tests in 142.480s | FAILED (failures=4) | exit 1
+W-NO |  FAIL test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers @ test_verification.py:2494 :: AssertionError: 0 != 1 : organ 9 did not draft exactly one next work order for the reopened card
+W-NO |  FAIL test_W_NO_a_reporters_NO_is_SEALED_and_REOPENS_the_work @ test_verification.py:2424 :: AssertionError: Tuples differ: ('active', 'work_done', 'protect_complete') != ('active', 'in_progress', 'protect_complete')
+W-NO |  FAIL test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN @ test_verification.py:2494 :: AssertionError: 0 != 1 : organ 9 did not draft exactly one next work order for the reopened card
+W-NO |  FAIL test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT @ test_verification.py:2774 :: AssertionError: Tuples differ: ('active', 'work_done', 'guiding') != ('active', 'in_progress', 'guiding')
+W-NO | test_journey_1_member_reports | Ran 1 test in 16.989s | FAILED (failures=1) | exit 1
+W-NO | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-NO | test_terminal_organ | Ran 28 tests in 21.907s | OK | exit 0
+W-NO | test_living_loop | Ran 20 tests in 32.034s | OK | exit 0
+W-NO | restored: status clean at 411ceb32
+W-NO | wall 216s
+applied W-REASK: 1 edit(s)
+W-REASK | sabotage:  1 file changed, 2 insertions(+)
+W-REASK | target | Ran 23 tests in 140.611s | FAILED (failures=2) | exit 1
+W-REASK |  FAIL test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers @ test_verification.py:2610 :: AssertionError: 409 != 200 : {"detail":"the ride-back ask is refused: answered_no"}
+W-REASK |  FAIL test_W_REASK_after_a_NO_the_NEXT_FIX_asks_the_reporter_AGAIN @ test_verification.py:2541 :: AssertionError: 409 != 200 : the reporter was not asked again after the next fix: {"detail":"the ride-back ask is refused: answered_no"}
+W-REASK | test_journey_1_member_reports | Ran 1 test in 17.063s | FAILED (failures=1) | exit 1
+W-REASK | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-REASK | test_terminal_organ | Ran 28 tests in 22.973s | OK | exit 0
+W-REASK | test_living_loop | Ran 20 tests in 32.089s | OK | exit 0
+W-REASK | restored: status clean at 411ceb32
+W-REASK | wall 215s
+applied W-ESCALATE: 1 edit(s)
+W-ESCALATE | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-ESCALATE | target | Ran 23 tests in 141.705s | FAILED (failures=1) | exit 1
+W-ESCALATE |  FAIL test_W_ESCALATE_the_SECOND_NO_opens_a_clock_a_NAMED_HUMAN_answers @ test_verification.py:2625 :: AssertionError: 0 != 1 : the second No opened no clock a named human answers
+W-ESCALATE | test_journey_1_member_reports | Ran 1 test in 16.993s | FAILED (failures=1) | exit 1
+W-ESCALATE | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-ESCALATE | test_terminal_organ | Ran 28 tests in 21.903s | OK | exit 0
+W-ESCALATE | test_living_loop | Ran 20 tests in 32.184s | OK | exit 0
+W-ESCALATE | restored: status clean at 411ceb32
+W-ESCALATE | wall 216s
+applied W-REOPENED: 1 edit(s)
+W-REOPENED | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-REOPENED | target | Ran 23 tests in 140.790s | FAILED (failures=1) | exit 1
+W-REOPENED |  FAIL test_W_REOPENED_a_sent_ask_stays_ANSWERABLE_a_NO_is_TAKEN_and_a_YES_is_NOT @ test_verification.py:2766 :: AssertionError: 404 != 200 : {"detail":"no such notice page"}
+W-REOPENED | test_journey_1_member_reports | Ran 1 test in 17.184s | FAILED (failures=1) | exit 1
+W-REOPENED | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-REOPENED | test_terminal_organ | Ran 28 tests in 21.985s | OK | exit 0
+W-REOPENED | test_living_loop | Ran 20 tests in 32.124s | OK | exit 0
+W-REOPENED | restored: status clean at 411ceb32
+W-REOPENED | wall 215s
+applied W-NW: 1 edit(s)
+W-NW | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-NW | target | Ran 23 tests in 140.928s | FAILED (failures=1) | exit 1
+W-NW |  FAIL test_W_NW_with_NO_wire_an_unsent_ask_ENDS_and_attestation_is_ACCEPTED @ test_verification.py:2815 :: AssertionError: Lists differ: [('a96c3cc5-5b92-493b-9aff-6b105d50cdc1', 'approved', None)] != [('a96c3cc5-5b92-493b-9aff-6b105d50cdc1', 'withdrawn', 'not_sent')]
+W-NW | test_journey_1_member_reports | Ran 1 test in 16.943s | FAILED (failures=1) | exit 1
+W-NW | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-NW | test_terminal_organ | Ran 28 tests in 22.096s | OK | exit 0
+W-NW | test_living_loop | Ran 20 tests in 31.911s | OK | exit 0
+W-NW | restored: status clean at 411ceb32
+W-NW | wall 214s
+applied W-PRIV: 2 edit(s)
+W-PRIV | sabotage:  1 file changed, 5 insertions(+), 1 deletion(-)
+W-PRIV | target | Ran 23 tests in 141.333s | FAILED (failures=1) | exit 1
+W-PRIV |  FAIL test_W_PRIV_no_seal_page_or_report_carries_the_NUMBER_the_TOKEN_or_the_WORDS @ test_verification.py:2947 :: AssertionError: '5550172' unexpectedly found in '[["verification.class_selected", {"leaf": "access.entrance", "actor": "dean-rivera", "class": "reporter_ride_back", "_actor": {"ref": "dean-rivera", "type": "human"}, "ask_id": "f48f9715-5895-42ab-acc5-f1adcd7b7f8f", "approval_id": "c707b1a2-c5ba-48b7-935a-211658ff0d32", "leaf_source": "machine"}], ["verificat
+W-PRIV | test_journey_1_member_reports | Ran 1 test in 17.133s | FAILED (failures=1) | exit 1
+W-PRIV | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-PRIV | test_terminal_organ | Ran 28 tests in 22.034s | OK | exit 0
+W-PRIV | test_living_loop | Ran 20 tests in 32.056s | OK | exit 0
+W-PRIV | restored: status clean at 411ceb32
+W-PRIV | wall 216s
+applied W-QUIET: 1 edit(s)
+W-QUIET | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-QUIET | target | Ran 23 tests in 140.832s | FAILED (failures=1) | exit 1
+W-QUIET |  FAIL test_W_QUIET_the_ask_honours_the_RATIFIED_quiet_hours @ test_verification.py:3002 :: AssertionError: Lists differ: [('+15550180', 'If this is an emergency, c[331 chars]ef')] != []
+W-QUIET | test_journey_1_member_reports | Ran 1 test in 16.937s | FAILED (failures=1) | exit 1
+W-QUIET | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-QUIET | test_terminal_organ | Ran 28 tests in 22.160s | OK | exit 0
+W-QUIET | test_living_loop | Ran 20 tests in 32.016s | OK | exit 0
+W-QUIET | restored: status clean at 411ceb32
+W-QUIET | wall 214s
+applied W-RACE: 1 edit(s)
+W-RACE | sabotage:  1 file changed, 3 deletions(-)
+W-RACE | target | Ran 23 tests in 141.466s | FAILED (failures=1) | exit 1
+W-RACE |  FAIL test_W_RACE_two_APPROVALS_at_once_make_ONE_ask @ test_verification.py:3087 :: AssertionError: Lists differ: [200, 200] != [200, 409]
+W-RACE | test_journey_1_member_reports | Ran 1 test in 16.978s | FAILED (failures=1) | exit 1
+W-RACE | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-RACE | test_terminal_organ | Ran 28 tests in 21.979s | OK | exit 0
+W-RACE | test_living_loop | Ran 20 tests in 31.797s | OK | exit 0
+W-RACE | restored: status clean at 411ceb32
+W-RACE | wall 215s
+applied W-RECOVER: 1 edit(s)
+W-RECOVER | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-RECOVER | target | Ran 23 tests in 141.103s | FAILED (failures=1) | exit 1
+W-RECOVER |  FAIL test_W_RECOVER_a_send_that_DIED_mid_wire_becomes_AMBIGUOUS_and_is_never_resent @ test_verification.py:3138 :: AssertionError: Tuples differ: ('fb34fe7e-e520-458e-898a-c90d8e37fd3e', 'sending') != ('fb34fe7e-e520-458e-898a-c90d8e37fd3e', 'outcome_ambiguous')
+W-RECOVER | test_journey_1_member_reports | Ran 1 test in 17.028s | FAILED (failures=1) | exit 1
+W-RECOVER | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-RECOVER | test_terminal_organ | Ran 28 tests in 21.957s | OK | exit 0
+W-RECOVER | test_living_loop | Ran 20 tests in 32.380s | OK | exit 0
+W-RECOVER | restored: status clean at 411ceb32
+W-RECOVER | wall 215s
+applied W-STOP: 1 edit(s)
+W-STOP | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-STOP | target | Ran 23 tests in 141.634s | FAILED (failures=1) | exit 1
+W-STOP |  FAIL test_W_STOP_a_STOP_governs_TEXTS_never_the_reporters_own_CLICK @ test_verification.py:3197 :: AssertionError: Lists differ: [('+15550178', 'If this is an emergency, c[333 chars]24')] != []
+W-STOP | test_journey_1_member_reports | Ran 1 test in 16.859s | FAILED (failures=1) | exit 1
+W-STOP | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-STOP | test_terminal_organ | Ran 28 tests in 21.977s | OK | exit 0
+W-STOP | test_living_loop | Ran 20 tests in 32.252s | OK | exit 0
+W-STOP | restored: status clean at 411ceb32
+W-STOP | wall 216s
+applied W-TOK: 2 edit(s)
+W-TOK | sabotage:  1 file changed, 2 insertions(+), 2 deletions(-)
+W-TOK | target | Ran 23 tests in 142.315s | FAILED (failures=1) | exit 1
+W-TOK |  FAIL test_W_TOK_every_DEAD_token_gets_the_UNKNOWN_tokens_answer_BYTE_for_BYTE @ test_verification.py:1694 :: AssertionError: Tuples differ: (200, b"<!doctype html><html lang=en><meta[1043 chars]-8'}) != (404, b'{"detail":"no such notice page"}',[57 chars]on'})
+W-TOK | test_journey_1_member_reports | Ran 1 test in 17.068s | FAILED (failures=1) | exit 1
+W-TOK | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-TOK | test_terminal_organ | Ran 28 tests in 21.880s | OK | exit 0
+W-TOK | test_living_loop | Ran 20 tests in 32.233s | OK | exit 0
+W-TOK | restored: status clean at 411ceb32
+W-TOK | wall 216s
+applied W-TOK-FILTER-ONLY: 1 edit(s)
+W-TOK-FILTER-ONLY | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-TOK-FILTER-ONLY | target | Ran 23 tests in 141.403s | OK | exit 0
+W-TOK-FILTER-ONLY | test_journey_1_member_reports | Ran 1 test in 17.073s | FAILED (failures=1) | exit 1
+W-TOK-FILTER-ONLY | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-TOK-FILTER-ONLY | test_terminal_organ | Ran 28 tests in 22.454s | OK | exit 0
+W-TOK-FILTER-ONLY | test_living_loop | Ran 20 tests in 32.272s | OK | exit 0
+W-TOK-FILTER-ONLY | restored: status clean at 411ceb32
+W-TOK-FILTER-ONLY | wall 216s
+applied W-UNSURE: 1 edit(s)
+W-UNSURE | sabotage:  1 file changed, 1 insertion(+)
+W-UNSURE | target | Ran 23 tests in 141.095s | FAILED (failures=2) | exit 1
+W-UNSURE |  FAIL test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER @ test_verification.py:1966 :: AssertionError: Lists differ: [('re[7816 chars]00'}), ('verification.confirmed', {'leaf': 'ac[198 chars]5'})] != [('re[7816 chars]00'})]
+W-UNSURE |  FAIL test_W_UNSURE_I_cant_tell_is_recorded_ONCE_and_seals_NOTHING @ test_verification.py:3359 :: AssertionError: Lists differ: [('re[7824 chars]00'}), ('verification.confirmed', {'leaf': 'ac[198 chars]4'})] != [('re[7824 chars]00'})]
+W-UNSURE | test_journey_1_member_reports | Ran 1 test in 17.006s | FAILED (failures=1) | exit 1
+W-UNSURE | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-UNSURE | test_terminal_organ | Ran 28 tests in 21.945s | OK | exit 0
+W-UNSURE | test_living_loop | Ran 20 tests in 32.231s | OK | exit 0
+W-UNSURE | restored: status clean at 411ceb32
+W-UNSURE | wall 215s
+applied W-WHO: 1 edit(s)
+W-WHO | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-WHO | target | Ran 23 tests in 139.081s | FAILED (failures=3) | exit 1
+W-WHO |  FAIL test_W_AT_the_ATTESTATION_is_REFUSED_while_the_reporter_can_answer_and_FALLS_THROUGH_otherwise @ test_verification.py:1656 :: AssertionError: 409 != 200 : {"detail":"'reporter_ride_back': ask the reporter first"}
+W-WHO |  FAIL test_W_WHO_the_ask_is_REFUSED_where_the_reporter_is_not_ALONE_or_the_card_is_not_PLAIN @ test_verification.py:3419 :: AssertionError: 200 != 409 : an elevated report: {"ask_id":"9aa44893-d768-41c5-a3b6-90de49d29a1e","approval_id":"cb5927ad-8290-4df7-a844-6c2a80a76ae6","state":"approved","approved_by":"dean-rivera"}
+W-WHO |  FAIL test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY @ test_verification.py:3502 :: AssertionError: Tuples differ: ('approved', None) != ('withdrawn', 'not_askable:elevated')
+W-WHO | test_journey_1_member_reports | Ran 1 test in 16.959s | FAILED (failures=1) | exit 1
+W-WHO | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-WHO | test_terminal_organ | Ran 28 tests in 21.879s | OK | exit 0
+W-WHO | test_living_loop | Ran 20 tests in 32.494s | OK | exit 0
+W-WHO | restored: status clean at 411ceb32
+W-WHO | wall 213s
+applied W-WITHDRAW: 1 edit(s)
+W-WITHDRAW | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-WITHDRAW | target | Ran 23 tests in 141.268s | FAILED (failures=2) | exit 1
+W-WITHDRAW |  FAIL test_W_MOVED_a_card_that_LEFT_work_done_withdraws_its_ask_as_CARD_MOVED @ test_verification.py:2336 :: AssertionError: Tuples differ: ('approved', None) != ('withdrawn', 'card_moved')
+W-WITHDRAW |  FAIL test_W_WITHDRAW_a_card_that_MOVED_withdraws_its_ask_VISIBLY @ test_verification.py:3502 :: AssertionError: Tuples differ: ('approved', None) != ('withdrawn', 'not_askable:elevated')
+W-WITHDRAW | test_journey_1_member_reports | Ran 1 test in 17.145s | FAILED (failures=1) | exit 1
+W-WITHDRAW | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-WITHDRAW | test_terminal_organ | Ran 28 tests in 21.811s | OK | exit 0
+W-WITHDRAW | test_living_loop | Ran 20 tests in 32.090s | OK | exit 0
+W-WITHDRAW | restored: status clean at 411ceb32
+W-WITHDRAW | wall 215s
+applied W-WORDS: 1 edit(s)
+W-WORDS | sabotage:  1 file changed, 1 insertion(+), 1 deletion(-)
+W-WORDS | target | Ran 23 tests in 140.843s | FAILED (failures=2) | exit 1
+W-WORDS |  FAIL test_E1_the_REPORTER_is_ASKED_and_a_YES_ends_the_card_through_the_VERIFIER @ test_verification.py:1929 :: AssertionError: Lists differ: [('If[62 chars]ollow up about Alder Hall north entrance: the [247 chars]14')] != [('If[62 chars]ollow-up about Alder Hall north entrance: the [247 chars]14')]
+W-WORDS |  FAIL test_W_WORDS_ARE_the_SEATED_words_byte_for_byte_on_a_page_a_person_can_use @ test_verification.py:3561 :: AssertionError: 'If t[60 chars]ollow up about {place}: the work you reported [120 chars]xts.' != 'If t[60 chars]ollow-up about {place}: the work you reported [120 chars]xts.' / - If this is an emergency, call 911 or campus safety now. Campus follow up about {place}: the work you reported has been recorded as done. Open the link in this message to tell us whe
+W-WORDS | test_journey_1_member_reports | Ran 1 test in 17.015s | FAILED (failures=1) | exit 1
+W-WORDS | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-WORDS | test_terminal_organ | Ran 28 tests in 22.049s | OK | exit 0
+W-WORDS | test_living_loop | Ran 20 tests in 31.840s | OK | exit 0
+W-WORDS | restored: status clean at 411ceb32
+W-WORDS | wall 214s
+applied W-WORDS-CHANGED: 1 edit(s)
+W-WORDS-CHANGED | sabotage:  1 file changed, 2 insertions(+), 1 deletion(-)
+W-WORDS-CHANGED | target | Ran 23 tests in 141.668s | FAILED (failures=1) | exit 1
+W-WORDS-CHANGED |  FAIL test_W_WORDS_CHANGED_new_words_under_an_old_approval_are_NEVER_sent @ test_verification.py:3659 :: AssertionError: Lists differ: [('+15550175', 'If this is an emergency, c[331 chars]f4')] != []
+W-WORDS-CHANGED | test_journey_1_member_reports | Ran 1 test in 17.109s | FAILED (failures=1) | exit 1
+W-WORDS-CHANGED | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+W-WORDS-CHANGED | test_terminal_organ | Ran 28 tests in 22.036s | OK | exit 0
+W-WORDS-CHANGED | test_living_loop | Ran 20 tests in 82.402s | FAILED (errors=2) | exit 1
+W-WORDS-CHANGED | test_living_loop |  ERROR test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER @ test_living_loop.py:2158 :: ?
+W-WORDS-CHANGED | test_living_loop |  ERROR test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking @ test_living_loop.py:2485 :: ?
+W-WORDS-CHANGED | restored: status clean at 411ceb32
+W-WORDS-CHANGED | wall 266s
+applied N4: 1 edit(s)
+N4 | sabotage:  1 file changed, 2 insertions(+), 1 deletion(-)
+N4 | target | Ran 34 tests in 3.378s | FAILED (failures=2) | exit 1
+N4 |  FAIL test_table_current @ test_statespec.py:448 :: AssertionError: "# TH[274 chars]s · 30036 transitions ·\n46 actions, every one[10469 chars] |\n" != "# TH[274 chars]s · 32212 transitions ·\n46 actions, every one[10470 chars] |\n" / Diff is 11386 characters long. Set self.maxDiff to None to see it. : regenerate: python3 -m packages.spine.statespec.table > packages/spine/statespec/TRANSITIONS.generated.md
+N4 |  FAIL test_the_NO_edge_fires_only_from_WORK_DONE_and_moves_only_RESOLVE @ test_statespec.py:584 :: AssertionError: True is not false : the NO edge fired on a card whose work is already in progress
+N4 | test_journey_1_member_reports | Ran 1 test in 16.979s | FAILED (failures=1) | exit 1
+N4 | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+N4 | test_terminal_organ | Ran 28 tests in 22.274s | OK | exit 0
+N4 | test_living_loop | Ran 20 tests in 32.879s | FAILED (errors=1) | exit 1
+N4 | test_living_loop |  ERROR test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER @ test_living_loop.py:2158 :: ?
+N4 | restored: status clean at 411ceb32
+N4 | wall 78s
+applied G-LS-1: 1 edit(s)
+G-LS-1 | sabotage:  1 file changed, 1 deletion(-)
+G-LS-1 | target WEB | Tests  1 failed | 30 passed (31) | exit 1
+G-LS-1 | red:  × src/console/Holds.test.tsx > the ride-back ask — a holding ask is never read as calm > a card whose ride_back list is NOT empty renders no calm sentence 5ms
+G-LS-1 | red: AssertionError: expected <p class="esccalm"></p> to be null
+G-LS-1 | test_journey_1_member_reports | Ran 1 test in 17.164s | FAILED (failures=1) | exit 1
+G-LS-1 | test_journey_1_member_reports |  FAIL test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG @ test_journey_1_member_reports.py:512 :: AssertionError: Items in the first set but not the second: / 'POST /n/{token}/{word}' : a session-less route the census classifies was added or removed — say what it gives a holder of a member's ids
+G-LS-1 | test_terminal_organ | Ran 28 tests in 22.077s | OK | exit 0
+G-LS-1 | test_living_loop | Ran 20 tests in 32.121s | OK | exit 0
+G-LS-1 | restored: status clean at 411ceb32
+G-LS-1 | wall 86s
+sigma-all done

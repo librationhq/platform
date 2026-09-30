@@ -1,0 +1,75 @@
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose src/console/Holds.test.tsx
+
+
+ RUN  v4.1.10 /private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4718/base-wt/web
+
+ ✓ src/console/Holds.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 14ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > speaks the calm only when all four clauses are clear 8ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a card held at REST or at its RETURN is never read as calm (door 4613 A1) — the panel stays silent 9ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a FAILED read is an amber admission and never the calm 3ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > the gated read's ORDINARY 401 rides the amber branch, and the sentence says what to do 3ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a 200 that is NOT the contract is admitted, never read as calm 2ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > renders every hold from the full contract 9ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > THE OVERLAY IS A HOLD ONLY WHEN THE READ SAYS SO — this surface keeps no copy of OVERLAY_LIVE 3ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says why there is no act, and offers none 3ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an APPROVED notice says which act owns it, and offers none 3ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the live notice row says its DISPATCH is live — never that a person is reading it 5ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an audience whose slot carries a LIVE NOTICE offers NO discharge and points at the resolve 6ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the audience row is PER-SLOT — a live notice on one slot says nothing about another 5ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the clock act PROMISES NOTHING about the card closing 5ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears 2ms
+ ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > offers no ceremony at all when nobody is at the seat 6ms
+ ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > names the human who will sign, on each button itself 5ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "confirm the handoff" POSTS to its own path with the reason and NOBODY'S NAME 919ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "discharge the obligation" POSTS to its own path with the reason and NOBODY'S NAME 914ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "resolve the notice" POSTS to its own path with the reason and NOBODY'S NAME 915ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "answer the clock" POSTS to its own path with the reason and NOBODY'S NAME 918ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the reason travels AS TYPED — never a cleaned copy 917ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a button with NO VISIBLE reason never arms — a ZWSP is not a reason 1036ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > an EARLY RELEASE commits nothing 1038ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > ENTER never commits — only a pointer-hold or a Space-hold does 1941ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the ring is EXEMPT from reduced motion — deliberation is not decoration 6ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Holds.test.tsx > §7.3 — a refused act shows the SERVER's sentence and the hold STAYS > renders the refusal whole and leaves the row standing 917ms
+ ✓ src/console/Holds.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 113ms
+ ✓ src/console/Holds.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the holds read: a LIST detail earns the existing fallback 3ms
+ ✓ src/console/Holds.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the holds read: a STRING detail is still the server's own words 2ms
+ × src/console/Holds.test.tsx > the ride-back ask — a holding ask is never read as calm > a card whose ride_back list is NOT empty renders no calm sentence 5ms
+   → expected <p class="esccalm"></p> to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Holds.test.tsx > the ride-back ask — a holding ask is never read as calm > a card whose ride_back list is NOT empty renders no calm sentence
+AssertionError: expected <p class="esccalm"></p> to be null
+
+- Expected:
+null
+
++ Received:
+<p
+  class="esccalm"
+>
+  Nothing holds this card open — no emergency hold, no obligation outstanding, no notice in flight, no clock waiting.
+</p>
+
+ ❯ src/console/Holds.test.tsx:517:52
+    515|          expect(container.querySelector('section.holds')).toBeTruthy())
+    516|        expect(container.querySelector('.escrefused')).toBeNull()
+    517|        expect(container.querySelector('.esccalm')).toBeNull()
+       |                                                    ^
+    518|      })
+    519| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 30 passed (31)
+   Start at  08:56:35
+   Duration  10.53s (transform 51ms, setup 0ms, import 170ms, tests 9.73s, environment 488ms)
+
+real 12.04
+user 1.80
+sys 0.27

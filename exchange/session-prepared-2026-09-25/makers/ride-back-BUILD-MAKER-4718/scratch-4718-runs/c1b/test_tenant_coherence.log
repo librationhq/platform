@@ -1,0 +1,17 @@
+test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY)
+**THE LAW WAS ABOUT CARDS AND THE HARM IS ABOUT TENANTS.** ... ok
+test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE)
+**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.** ... ok
+test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING)
+The card-edge case, which is where this law started — ... ok
+test_the_TENANCY_LAW_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_TENANCY_LAW_is_NOT_VACUOUS)
+**THE CLOSURE HAD NO FLOOR AND A RIDER EMPTIED IT.** Seeding ... ok
+test_the_governed_set_is_NOT_VACUOUS (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_governed_set_is_NOT_VACUOUS)
+A law computed over an empty set passes every check below. ... ok
+test_the_law_REFUSES_a_cross_tenant_attach_LIVE (packages.spine.tests.test_tenant_coherence.TenantCoherenceTest.test_the_law_REFUSES_a_cross_tenant_attach_LIVE)
+The catalog shape and a live refusal are different proofs. ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 15.304s
+
+OK

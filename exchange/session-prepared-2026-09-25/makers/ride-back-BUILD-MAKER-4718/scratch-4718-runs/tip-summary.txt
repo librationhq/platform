@@ -1,0 +1,29 @@
+test_verification | Ran 43 tests in 159.328s | OK | FAIL:0 ERROR:0 | exit 0 | wall 160.0s
+test_statespec | Ran 34 tests in 3.318s | OK | FAIL:0 ERROR:0 | exit 0 | wall 3.4s
+test_migrations | Ran 10 tests in 0.413s | OK | FAIL:0 ERROR:0 | exit 0 | wall 0.5s
+test_tenant_coherence | Ran 6 tests in 15.393s | OK | FAIL:0 ERROR:0 | exit 0 | wall 15.6s
+test_access_matrix | Ran 6 tests in 15.635s | OK | FAIL:0 ERROR:0 | exit 0 | wall 15.8s
+test_rls_probe | Ran 5 tests in 16.600s | OK | FAIL:0 ERROR:0 | exit 0 | wall 16.8s
+test_schema_immutability | Ran 5 tests in 16.193s | OK | FAIL:0 ERROR:0 | exit 0 | wall 16.4s
+test_human_act_actor | Ran 10 tests in 16.026s | OK | FAIL:0 ERROR:0 | exit 0 | wall 16.7s
+test_notice_templates | Ran 47 tests in 94.225s | OK | FAIL:0 ERROR:0 | exit 0 | wall 94.6s
+test_notice_page | Ran 23 tests in 35.118s | OK | FAIL:0 ERROR:0 | exit 0 | wall 35.5s
+test_terminal_organ | Ran 28 tests in 23.379s | OK | FAIL:0 ERROR:0 | exit 0 | wall 23.9s
+test_worker_seams | Ran 19 tests in 104.181s | OK | FAIL:0 ERROR:0 | exit 0 | wall 104.7s
+test_living_loop | Ran 20 tests in 32.809s | OK | FAIL:0 ERROR:0 | exit 0 | wall 33.3s
+test_journey_1_member_reports |  | FAILED (failures=1) | FAIL:1 ERROR:0 | exit 1 | wall 18.0s
+test_journey_2_operator_accepts |  | OK | FAIL:0 ERROR:0 | exit 0 | wall 19.6s
+test_journey_3_recipient_guided |  | OK | FAIL:0 ERROR:0 | exit 0 | wall 27.6s
+test_journey_4_maintainer_recovers |  | OK | FAIL:0 ERROR:0 | exit 0 | wall 25.7s
+test_journey_5_verifier_establishes |  | OK | FAIL:0 ERROR:0 | exit 0 | wall 19.1s
+test_console_route_guard | Ran 9 tests in 0.026s | OK | FAIL:0 ERROR:0 | exit 0 | wall 0.6s
+test_console_lexicon | Ran 17 tests in 0.415s | OK | FAIL:0 ERROR:0 | exit 0 | wall 0.5s
+test_assignment_words | Ran 5 tests in 15.326s | FAILED (failures=1) | FAIL:1 ERROR:0 | exit 1 | wall 15.5s
+test_tenancy_guard | Ran 11 tests in 16.929s | OK | FAIL:0 ERROR:0 | exit 0 | wall 17.2s
+test_freeze | Ran 13 tests in 15.565s | OK | FAIL:0 ERROR:0 | exit 0 | wall 15.7s
+test_sms_inbound | Ran 13 tests in 15.983s | OK | FAIL:0 ERROR:0 | exit 0 | wall 16.2s
+test_governed_handoff | Ran 91 tests in 601.348s | OK | FAIL:0 ERROR:0 | exit 0 | wall 601.8s
+test_suite_integrity | Ran 6 tests in 33.820s | OK | FAIL:0 ERROR:0 | exit 0 | wall 34.0s
+test_fictional_register | Ran 13 tests in 9.432s | OK | FAIL:0 ERROR:0 | exit 0 | wall 9.6s
+test_archmap | Ran 13 tests in 4.958s | OK | FAIL:0 ERROR:0 | exit 0 | wall 5.1s
+runner exit=0

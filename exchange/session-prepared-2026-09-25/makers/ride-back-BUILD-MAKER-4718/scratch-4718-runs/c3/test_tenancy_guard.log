@@ -1,0 +1,26 @@
+test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED)
+A real reader whose query filters `tenant_id = %(t)s` never ... ok
+test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject)
+A reword of prose must not change the verdict. When the only ... ok
+test_AN_UNSET_CONTEXT_REFUSES_AND_A_MATCHING_ONE_PASSES (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_AN_UNSET_CONTEXT_REFUSES_AND_A_MATCHING_ONE_PASSES) ... ok
+test_A_NON_CANONICAL_UUID_IS_THE_SAME_TENANT (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_A_NON_CANONICAL_UUID_IS_THE_SAME_TENANT)
+A door passed an UPPER-CASE uuid and got a SPURIOUS refusal ... ok
+test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD)
+**DERIVED OVER THE PACKAGE, NOT OVER A LIST I MAINTAIN.** ... ok
+test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW)
+`triage/order.py` read the GUC itself and compared it by hand. ... ok
+test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED)
+**TOOTH TWO — the D-122 class, bounded at last.** The census ... ok
+test_THE_HOLE_IS_REAL_FOR_A_ROLE_THAT_IS_NOT_A_SUPERUSER (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_THE_HOLE_IS_REAL_FOR_A_ROLE_THAT_IS_NOT_A_SUPERUSER)
+**The measurement this suite structurally cannot make from ... ok
+test_THE_REFUSAL_TELLS_A_BYPASSING_CONNECTION_THE_OPPOSITE (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_THE_REFUSAL_TELLS_A_BYPASSING_CONNECTION_THE_OPPOSITE)
+**A file-header hedge does not travel. The log line does.** ... ok
+test_THE_SEAL_REJECTS_THE_NEGATION_A_SUBSTRING_CHECK_ACCEPTS (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_THE_SEAL_REJECTS_THE_NEGATION_A_SUBSTRING_CHECK_ACCEPTS)
+**A door's own breaking message, kept as the standard.** ... ok
+test_TOOTH_TWO_actually_BITES (packages.spine.tests.test_tenancy_guard.TenancyGuard.test_TOOTH_TWO_actually_BITES)
+A detector trusted without a red witness is a rubber stamp ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 16.497s
+
+OK
