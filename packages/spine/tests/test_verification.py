@@ -3663,5 +3663,353 @@ class RideBack(unittest.TestCase):
                          ("withdrawn", "words_changed"))
 
 
+class RideBackWindowsEnd(RideBack):
+    """U-CU — THE WINDOW'S END: a ride-back ask nobody answered closes its
+    card `closed_unverified` once the card's protect track is complete, and
+    nothing else does. Its witnesses are written RED before the product.
+
+    **WHOSE, AND FROM WHAT.** Maker 4721 (Claude Opus 5.5), 2026-09-30, on
+    U-RP's tip `f35b8ad4` (maker 4718's commit 5), from investigator 4685's
+    plan v3 §1.8 and §5 as corrected by Errata 1, revision 2 (§1.8, and
+    part 4's C rows: C3 as A8 restates it, C4 new), under PR-169. Where the
+    two differ the errata governs. The unit is `ride_back.closable` and the
+    terminal organ's close move (`worker.py::_terminal`).
+
+    **WHAT IS WITNESSED.** A card at `('active', 'work_done',
+    'protect_complete')` whose NEWEST ask is `lapsed` — the reporter was
+    asked and did not answer inside the ratified window — is closed
+    `closed_unverified` by the terminal organ over an export the pinned
+    authority verifies, sealing `verification.unobtainable` (§5.9's
+    `close_unverified`; D-058: a card cannot wait out a person-facing window
+    and call silence an attestation). A card whose newest answer is a No is
+    never closed (the No reopened the work, and after the next fix the
+    reporter is owed a new ask); a `sent` ask whose window is open is never
+    closed; and a lapsed ask on a card whose protect track still owes
+    people waits until that obligation ends — here, by a named human's
+    discharge.
+
+    **THE APPARATUS IS `RideBack`'S, BORROWED BY INHERITANCE; ITS WITNESSES
+    ARE NOT.** The walk, the beat, the fixture rows and the reads are
+    `RideBack`'s own, unchanged. The inherited `setUpClass` builds THIS
+    class's own database (`db_util.start_db()`, a fresh container — the
+    rule `test_suite_integrity` guards), seeded with this class's own four
+    entrances (`SLOTS` below). `RideBack`'s witnesses run once, in
+    `RideBack`: each inherited `test_*` name is bound to `None` here, so the
+    loader collects only C1–C4 from this class.
+
+    **ONE DATABASE FOR THE CLASS, SO THE ORDER IS NAMED.** C1 sorts first,
+    so its beat's `closed` count is exact; the later witnesses read only
+    their own card. No clock is overridden and no trigger is disabled: a
+    lapsed ask is a fixture row born past its window (`_silent`), which the
+    next beat's LAPSE pass (U-RP) ends.
+
+    **THE FIRST REDS.** Before the build, C1 and C4 FAIL at the tuple their
+    docstrings name and never ERROR; C2 and C3 are GREEN AT BIRTH (nothing
+    closes a card at U-RP's tip), and each carries a mandatory sabotage.
+    """
+
+    #: slot → (entrance, its ratified label, the ONE person mapped to it,
+    #: that person's SMS contact — who is also the one who texts the report)
+    SLOTS = {
+        "c1": ("entr-rb-c1", "Linden Hall north entrance", "rb-c1",
+               "+15550192"),
+        "c2": ("entr-rb-c2", "Magnolia Hall east entrance", "rb-c2",
+               "+15550193"),
+        "c3": ("entr-rb-c3", "Poplar Hall south entrance", "rb-c3",
+               "+15550194"),
+        "c4": ("entr-rb-c4", "Redwood Hall west entrance", "rb-c4",
+               "+15550195"),
+    }
+    #: C4's discharge body: a named human's one plain line.
+    DISCHARGE = {"reason": "the one person this slot names was told at the "
+                           "facilities desk in person"}
+    #: The tuple `close_unverified` writes (base and resolve; protect is
+    #: left as read).
+    CLOSED = ("closed_unverified", "closed_unverified", "protect_complete")
+    locals().update(dict.fromkeys(
+        name for name in vars(RideBack) if name.startswith("test_")))
+
+    def _silent(self, c):
+        """A fixture ask `sent` born past its ratified window — W-LAPSE's
+        own row. The next beat's LAPSE pass ends it `lapsed`."""
+        now = self._now()
+        return self._fixture_ask(
+            c, "sent", created_at=now - timedelta(hours=73),
+            window_ends_at=now - timedelta(minutes=1),
+            provider_ref="SM-fixture", wire="fake")
+
+    def _unobtainable(self, card):
+        return [p for lit, p in self._staged(card)
+                if lit == "verification.unobtainable"]
+
+    # ── C1 · THE WINDOW'S END ────────────────────────────────────────────
+    def test_C1_a_LAPSED_ask_CLOSES_the_card_UNVERIFIED_over_a_GREEN_export(  # noqa: E501
+            self):
+        """**C1 — silence past the window ends the card, honestly: closed
+        `closed_unverified` over a GREEN export, sealed
+        `verification.unobtainable`.**
+
+        *Failure mode:* a card whose reporter was asked and never answered
+        waits at `work_done` for ever — the attestation is refused while
+        its newest ask is `lapsed`, a new approval is refused on it, and
+        nothing else moves it — or it is closed with no proof a stranger
+        can check.
+
+        *Construction:* an askable card walked to `('active', 'work_done',
+        'protect_complete')`; a fixture ask `sent` born past its window;
+        ONE beat with no adapter (LAPSE ends it); the attestation, and a
+        second approval — approve's refusal on a lapsed newest ask (the
+        errata's §1.5a step 4; door 4714's A7, PR-159: "C4's lapsed leg is
+        the window's-end unit's"). It is witnessed here, not in C4: on C4's
+        reopened card `askable` refuses at `protect_incomplete` before the
+        lapsed clause is reached. Then every clock on the card answered;
+        ONE beat with the proof authority; the route's export through the
+        published verifier in its own process.
+
+        *Surface read:* the ask's state; the attest and approve routes'
+        409s, and nothing written; the card's axes; the terminal organ's
+        `closed` count; the staged `verification.unobtainable` (the lapsed
+        ask's id, a checkpoint this campus holds, the export's sha256, the
+        terminal organ's actor); the verifier's GREEN chain for the card.
+
+        *σ:* the close move removed from `_terminal`'s `moves` — the card
+        stays at `work_done`, red at the tuple.
+
+        *First red before the build (U-RP's tip):* the tuple after the proof
+        beat, `assertEqual(self._tuple(card), self.CLOSED)` — it is still
+        `('active', 'work_done', 'protect_complete')`.
+        """
+        from packages.spine.tests import test_living_loop
+        [c] = self._walk("c1")
+        card = c["card"]
+        ask = self._silent(c)
+        out = self._beat()
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual([(a["ask_id"], a["state"])
+                          for a in self._asks(card)], [(ask, "lapsed")])
+        # ── WHILE THE LAPSED ASK IS THE NEWEST, NEITHER DOOR OPENS.
+        self._refused(card, "'lapsed'")
+        written = self._asks(card), self._approvals(card), self._staged(card)
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("lapsed", r.json()["detail"])
+        self.assertEqual(
+            (self._asks(card), self._approvals(card), self._staged(card)),
+            written, "a refused approval wrote something")
+        # ── THE PROOF AUTHORITY'S BEAT ENDS THE CARD, UNVERIFIED.
+        self._answer_clocks([card])
+        out = self._beat(proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(self._tuple(card), self.CLOSED,
+                         "a card whose ask lapsed was not closed")
+        self.assertEqual(out["terminal"].get("closed"), 1, out["terminal"])
+        seals = self._unobtainable(card)
+        self.assertEqual(len(seals), 1, seals)
+        [seal] = seals
+        self.assertEqual(
+            (seal.get("ask_id"), seal.get("_actor")),
+            (ask, {"type": "system_job", "ref": "worker.terminal"}))
+        self.assertRegex(seal.get("export_sha256") or "", r"\A[0-9a-f]{64}\Z")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.checkpoints WHERE "
+                    "tenant_id = %s AND checkpoint_id::text = %s",
+                    T, seal.get("checkpoint_id"))[0][0], 1,
+            "the seal names no checkpoint this campus holds")
+        self.assertEqual([(a["ask_id"], a["state"])
+                          for a in self._asks(card)], [(ask, "lapsed")],
+                         "the close moved the ask")
+        # ── A STRANGER VERIFIES IT: GREEN, and the chain says why the card
+        # ended — the window, not an attestation.
+        _sign, _ca, ca_path = self._authority()
+        told = []
+        for e in test_living_loop.LivingLoop._skeptic(self, card, ca_path):
+            payload = e.get("payload") or {}
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            if e["card_id"] == card and e["literal"].startswith(
+                    "verification."):
+                told.append((e["literal"], e["actor_type"], e["actor_ref"],
+                             payload.get("ask_id")))
+        self.assertEqual(told, [("verification.unobtainable", "system_job",
+                                 "worker.terminal", ask)],
+                         "the verified export does not carry the window's "
+                         "end")
+
+    # ── C2 · A NO IS NEVER CLOSED ────────────────────────────────────────
+    def test_C2_a_card_whose_NEWEST_answer_is_a_NO_is_NEVER_closed(self):
+        """**C2 — GREEN AT BIRTH: a reporter's No is never read as silence
+        (v3 §1.8: "A NO is never closable").**
+
+        *Failure mode:* the window's end closes a card back at `work_done`
+        whose newest ask is `answered`/`no` — the No reopened the work and
+        the next fix brought it back — so the reporter who said "not fixed"
+        is never asked about the fix that followed.
+
+        *Construction:* an askable card; the ask approved and sent by a wire
+        beat; `no` by the reporter's page; the next fix (`_next_fix`: organ
+        9's next work order, closed `done` by a named human); every clock
+        on the card answered; ONE beat with the proof authority.
+
+        *Surface read:* the terminal organ ran; the card's axes; the ask;
+        no `verification.unobtainable` staged; the attest route's "ask the
+        reporter first".
+
+        *σ (mandatory):* `closable` also names a newest `answered`/`no` —
+        the card is closed, red at the tuple.
+
+        *Green at birth:* at U-RP's tip nothing closes a card at
+        `work_done`, so every assertion here holds before the build; the σ
+        is what shows it bites.
+        """
+        [c] = self._walk("c2")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [ask] = self._asks(card)
+        self.assertEqual(ask["state"], "sent")
+        r = self.client.post(f"/n/{ask['page_token']}/no")
+        self.assertEqual(r.status_code, 200, r.text)
+        self._next_fix(card)
+        self._answer_clocks([card])
+        out = self._beat(proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertNotIn("unconfigured", out["terminal"])
+        self.assertEqual(self._tuple(card),
+                         ("active", "work_done", "protect_complete"),
+                         "a card whose newest answer is a No was closed")
+        self.assertEqual([(a["ask_id"], a["state"], a["answer"])
+                          for a in self._asks(card)],
+                         [(ask["ask_id"], "answered", "no")])
+        self.assertEqual(self._unobtainable(card), [])
+        self._refused(card, "ask the reporter first")
+
+    # ── C3 · AN OPEN WINDOW IS NEVER CLOSED ──────────────────────────────
+    def test_C3_a_SENT_ask_whose_window_is_OPEN_is_NEVER_closed(self):
+        """**C3 — GREEN AT BIRTH: the reporter's window is never cut short.**
+
+        *Failure mode:* the window's end closes a card while its reporter
+        can still answer — a `sent` ask inside its ratified window.
+
+        *Construction:* an askable card; the ask approved and sent by a wire
+        beat (its window runs from the send); every clock on the card
+        answered; ONE beat with the proof authority.
+
+        *Surface read:* the terminal organ ran; the card's axes; the ask
+        still `sent`, its window still open; no `verification.unobtainable`
+        staged; the attest route's refusal naming `'sent'`.
+
+        *σ (the errata's part 4, as A8 restates it):* `closable`'s state set
+        names `sent` as well as `lapsed` — the card is closed, red at the
+        tuple.
+
+        *Green at birth:* at U-RP's tip nothing closes a card at
+        `work_done`; the σ is what shows it bites.
+        """
+        [c] = self._walk("c3")
+        card = c["card"]
+        r = self._approve(card)
+        self.assertEqual(r.status_code, 200, r.text)
+        self._beat(self._wire())
+        [ask] = self._asks(card)
+        self.assertEqual(ask["state"], "sent")
+        self._answer_clocks([card])
+        out = self._beat(proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertNotIn("unconfigured", out["terminal"])
+        self.assertEqual(self._tuple(card),
+                         ("active", "work_done", "protect_complete"),
+                         "a card was closed while its reporter could answer")
+        [ask] = self._asks(card)
+        self.assertEqual(ask["state"], "sent")
+        self.assertGreater(ask["window_ends_at"], self._now())
+        self.assertEqual(self._unobtainable(card), [])
+        self._refused(card, "'sent'")
+
+    # ── C4 · A REOPENED PROTECT TRACK WAITS, THEN CLOSES ─────────────────
+    def test_C4_a_LAPSED_ask_on_a_REOPENED_protect_track_waits_and_then_CLOSES(  # noqa: E501
+            self):
+        """**C4 — a lapsed ask on a card whose protect track still owes
+        people waits, visibly, and closes once a named human ends that
+        obligation (the errata's §1.8 and part 4).**
+
+        *Failure mode:* a card whose reporter was asked and did not answer,
+        and whose protect track still owes people, is either closed before
+        its protect track completes, or never closed after it does.
+
+        *Construction:* an askable card; a fixture ask `sent` born past its
+        window; N5's reopened protect track by N5's own fixture write, in
+        one transaction (an owed `spine.audiences` slot at the next
+        `audience_idx`, and `protect = 'guiding'`, the state
+        `audience_added` writes); ONE beat with the proof authority (LAPSE
+        ends the ask); a named human's discharge of the owed slot
+        (`POST /api/console/cards/{card_id}/audiences/{audience_idx}/
+        discharge`), which completes the track (`protect.py` →
+        `complete_protect`); every clock on the card answered; ONE more
+        beat with the proof authority.
+
+        *Surface read:* after the first beat — the terminal organ ran; the
+        tuple unchanged; `terminal.held` names nothing for this card; the
+        holds read's `ride_back` row `lapsed` and its `unserved` slot; the
+        attest route's refusal naming `'lapsed'`. After the discharge — the
+        tuple. After the second beat — the tuple `closed_unverified` and
+        the staged `verification.unobtainable` naming the lapsed ask.
+
+        *σ:* `closable` drops its `protect_complete` clause — the first
+        beat takes the card up, the statespec's guard refuses it, and it
+        enters `terminal.held` at `guard`: red at "`held` names nothing".
+
+        *First red before the build (U-RP's tip):* the tuple after the
+        second beat, `assertEqual(self._tuple(card), self.CLOSED)` — it is
+        still `('active', 'work_done', 'protect_complete')`.
+        """
+        [c] = self._walk("c4")
+        card = c["card"]
+        ask = self._silent(c)
+        [(owed,)] = self._q("SELECT coalesce(max(audience_idx), -1) + 1 "
+                            "FROM spine.audiences WHERE tenant_id = %s AND "
+                            "card_id = %s", T, card)
+        with self.conn.transaction():
+            self._q("INSERT INTO spine.audiences (tenant_id, card_id, "
+                    "audience_idx) VALUES (%s, %s, %s)", T, card, owed)
+            self._q("UPDATE spine.cards SET protect = 'guiding' "
+                    "WHERE tenant_id = %s AND card_id = %s", T, card)
+        self.assertEqual(self._tuple(card), ("active", "work_done", "guiding"))
+        # ── THE FIRST BEAT: the ask lapses, and the card waits on its people.
+        out = self._beat(proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertNotIn("unconfigured", out["terminal"])
+        self.assertEqual(self._tuple(card), ("active", "work_done", "guiding"),
+                         "a card whose protect track owes people moved")
+        self.assertEqual([h for h in out["terminal"]["held"]
+                          if h["card_id"] == card], [],
+                         "the terminal organ took up a card whose protect "
+                         "track still owes people")
+        holds = self._holds(card)
+        self.assertEqual([(h["ask_id"], h["state"])
+                          for h in holds["ride_back"]], [(ask, "lapsed")])
+        self.assertEqual([u["audience_idx"] for u in holds["unserved"]],
+                         [owed])
+        self._refused(card, "'lapsed'")
+        # ── A NAMED HUMAN ENDS THE OBLIGATION.
+        self._sign_in()
+        r = self.client.post(
+            f"/api/console/cards/{card}/audiences/{owed}/discharge",
+            json=self.DISCHARGE)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._tuple(card),
+                         ("active", "work_done", "protect_complete"),
+                         "the discharge did not complete the protect track")
+        # ── THE SECOND BEAT ENDS THE CARD, UNVERIFIED.
+        self._answer_clocks([card])
+        out = self._beat(proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(self._tuple(card), self.CLOSED,
+                         "the protect track completed and the card whose "
+                         "ask lapsed was never closed")
+        self.assertEqual([s.get("ask_id") for s in self._unobtainable(card)],
+                         [ask])
+
+
 if __name__ == "__main__":
     unittest.main()
