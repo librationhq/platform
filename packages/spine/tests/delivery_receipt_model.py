@@ -13,13 +13,14 @@ G-A3 (ruling 149 of 2026-09-30) adds the store's move law for the ordered
 pairs: 0089's edge list and history columns and 0006's ceiling, transcribed
 from the migrations' text as canon, never read from a product mover
 (`_DLR_MOVE`, `_move`, `_ACCEPT_STATE`). Until G-A3 this header said "no edge
-census"; it has one now. Correcting the sentence above: ruling 71 chose the
-channel pair, and the accept rungs appear only in its option's description,
-so ACCEPT below is the send path as built, not a ruling. "Upward" and
-"coercion" here mean the store's own ladder and edge list, not canon's
-evidence table: whether an SMS provider accept may sit at `gateway_accepted`
-is the founder's open question. NAMED_CONDITIONS is the seam for AC-3's
-twelve and is empty: the founder publishes them, and this model invents none.
+census"; it has one now. Correcting "Ruling71 ... selects SMS/email fake
+wires and their accept states" above: ruling 71 chose the channel pair, and
+the accept rungs appear only in its option's description, so ACCEPT below is
+the send path as built, not ruling 71's. "Upward" and "coercion" here mean
+the store's own ladder and edge list, not canon's evidence table; whether the
+SMS accept rung matches canon's table is not what these witnesses can see.
+NAMED_CONDITIONS is the seam for AC-3's twelve and is empty: the founder
+publishes them, and this model invents none.
 """
 from dataclasses import dataclass
 
@@ -57,9 +58,10 @@ STORE_EDGES = frozenset({
 #: `outcome_ambiguous`, `endpoint_suppressed`) claim no rung.
 RUNG = {"dispatched": 0, "gateway_accepted": 1, "carrier_delivered": 2, READ: 3}
 
-#: The accept rung the send path records as built (`send.py`), pending the
-#: founder's answer on the SMS rung. It is neither canon's evidence table nor
-#: ruling 71, which chose the channel pair.
+#: The accept rung the send path records as built (`send.py`). It is neither
+#: canon's evidence table nor ruling 71, which chose the channel pair. When
+#: the send path's SMS rung changes, this constant and the SMS branch of
+#: `expected()` change with it.
 ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
 
 #: AC-3's twelve named per-channel conditions, to be asserted as members of
