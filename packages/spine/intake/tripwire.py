@@ -185,6 +185,21 @@ _STEMS = [
 # both interpreters rather than being green on one and unrun on the
 # other. `damper._script_evidence` carries the same defect and the same
 # refutation; see the block above it.
+#
+# **APPENDED 2026-09-30 (ruling 127, EM-2; door 4738's A6): THE EMERGENCY
+# LANE NOW READS THE TABLE ON THREE MORE EXPRESSIONS, NONE OF THEM IN THE
+# FOUR ABOVE.** `reserved_word_hit` (bottom of this file) runs after this
+# fold and adds (1) `[^\W_]`, the same `\w` table `\b` reads; (2)
+# `str.isdecimal` with `unicodedata.decimal`, which reads another script's
+# digits as their values; (3) `str.casefold`. It is the first branch of
+# `damper.priority_of` on a text, through `intake.engages`. Driven over the
+# whole plane on both tables (door 4738 on the prototype; maker 4759 on the
+# built function, the same counts): `c + "SOS"` is held on 15.0.0 only for
+# 5,026 code points and `"SOS" + c` for 5,030, none on 16.0.0 only; "911"
+# in 8 decimal-digit scripts is held on 16.0.0 only (named by their digit
+# zero: U+10D40, 116D0, 116DA, 11BF0, 16130, 16D70, 1CCF0, 1E5F1), which
+# CI's 3.12 cannot witness. The command is written out beside the same
+# note in `damper.py`. OPEN, not cured: the fork above stays his.
 def _fold(text: str) -> str:
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     return "".join(c for c in norm if not unicodedata.combining(c))
@@ -304,3 +319,31 @@ _PATTERN = re.compile(
 
 def tripwire_hit(content_text: str) -> bool:
     return _PATTERN.search(_fold(content_text)) is not None
+
+
+# RULING 127 (2026-09-30), as offered and selected: "A text that is ONLY a
+# reserved word, or that contains 911 or SOS as its own word, is held and
+# paged. EMERGENCY and URGENT inside a longer text stay with the danger
+# tripwire, because they are ordinary words in facilities reports." The
+# reading built is the hand's, put to him in the digest: a word is a run
+# of letters and digits ("a token bounded by non-letters and non-digits,
+# case-insensitive", the reading recorded with the ruling) taken after
+# THIS lexicon's own `_fold` — so a compatibility form, a combining mark
+# of nonzero class and another script's decimal digits count as the word
+# — and "ONLY" is every word reserved. No emoji, no separated form
+# ("S.O.S.", "9-1-1"): those widen his words and are his. The lexicon
+# above is untouched; this is a second rule beside it, and
+# `intake.engages` is where the two become one answer for a text.
+RESERVED_WORD_VERSION = "v1"
+_RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
+_ANYWHERE = frozenset({"911", "sos"})
+_TOKEN = re.compile(r"[^\W_]+")  # letters and digits; `_` is a boundary
+
+
+def reserved_word_hit(content_text: str) -> bool:
+    """Only reserved words, or 911 or SOS as its own word (ruling 127)."""
+    words = ["".join(str(unicodedata.decimal(c)) for c in t)
+             if t.isdecimal() else t
+             for t in _TOKEN.findall(_fold(content_text).casefold())]
+    return bool(words) and (all(w in _RESERVED for w in words)
+                            or not _ANYWHERE.isdisjoint(words))

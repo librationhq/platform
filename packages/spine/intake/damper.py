@@ -74,8 +74,7 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.intake.intake import PRIORITY_ORDER, intake_report
-from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -383,6 +382,25 @@ _TYPOGRAPHIC = str.maketrans({
 # `encode('idna')`, collation and every other library that reads the
 # same table without naming it are outside it. The predicate list is
 # the right shape; this instance of it is not yet exhaustive.
+#
+# **APPENDED 2026-09-30 (ruling 127, EM-2; door 4738's A6) — NOT COUNTED
+# INTO THE EIGHT ABOVE, WHICH ARE THIS SWEEP'S.** `priority_of`'s first
+# branch is now `intake.engages`, and on a text that also reads
+# `tripwire.reserved_word_hit`, which runs after `tripwire._fold` and adds
+# three table-reading expressions of its own: (1) `[^\W_]`, the `\w`
+# table; (2) `str.isdecimal` with `unicodedata.decimal`, which reads
+# another script's digits as their values; (3) `str.casefold`. Driven over
+# the whole plane on both tables (door 4738 on the prototype; maker 4759
+# on the built function, the same counts): `c + "SOS"` is held on 15.0.0
+# only for 5,026 code points and `"SOS" + c` for 5,030, with none held on
+# 16.0.0 only; "911" written in 8 decimal-digit scripts is held on 16.0.0
+# only (named by their digit zero: U+10D40, 116D0, 116DA, 11BF0, 16130,
+# 16D70, 1CCF0, 1E5F1), which CI's 3.12 cannot witness. The command: for
+# every code point c, `reserved_word_hit(c + "SOS")` and
+# `reserved_word_hit("SOS" + c)`, and 9-1-1 in every decimal-digit
+# script, under python3.12 and python3.14, then the two sets compared.
+# OPEN, not cured: the same interpreter-table fork `tripwire.py`'s notes
+# leave his.
 def _script_evidence(text: str) -> bool:
     t = text.translate(_TYPOGRAPHIC)
     t = "".join(c for c in t
@@ -408,7 +426,8 @@ def _looks_lep_or_low_confidence(text: str) -> bool:
     return (hits / len(words)) < 0.15
 
 
-def priority_of(content_text: str) -> str:
+def priority_of(content_text: str, *,
+                source_channel: str | None = None) -> str:
     """The lane a body belongs in, under TODAY's lexicon.
 
     PUBLIC since C4-3, and for `headroom`'s own reason: the quarantine
@@ -416,8 +435,19 @@ def priority_of(content_text: str) -> str:
     DESTROYED report was in, and a second copy of this rule on the console
     would be a second answer to "is this an emergency" — the one question
     on that surface that decides whether a human acts.
+
+    `source_channel` (ruling 127, EM-2): the first branch is the HOLD,
+    `intake.engages`, and a texted reserved word engages only when the
+    channel says it is a text. Keyword-only, so a positional mix-up is a
+    `TypeError`; defaulting to `None` (the web's answer) keeps the one-
+    argument callers' meaning. A caller that FORGETS it never loses the
+    hold — `intake_report` computes that with its own channel — but it
+    costs three things: the queue lane (a queued text waits behind LEP and
+    older `normal` rows), the landed lane (restored only by
+    `intake_report`'s floor on the hold, witnessed by `test_sms_inbound`
+    W5), and the quarantine's displayed lane (witnessed by W4b).
     """
-    if tripwire_hit(content_text):
+    if engages(content_text, source_channel):
         return "tripwire_lexicon"
     if _looks_lep_or_low_confidence(content_text):
         return "lep_low_confidence"
@@ -772,6 +802,17 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # correctness). Known ceiling, named rather than discovered later;
     # the upgrade path is a partitioned counter if a tenant ever
     # approaches it.
+    # ponytail: 2026-09-30 (ruling 127, EM-2) — no new lock, and the rule
+    # adds compute inside this one on `member_sms` only: at most three
+    # `reserved_word_hit` calls for the arrival (the carve-out, the lane,
+    # the landing) and one per queued text it drains (at most
+    # `_DRAIN_BATCH`). At the 20,000-character field cap door 4738 measured
+    # 2.1–7.9 ms a call on its prototype, and maker 4759 1.25–4.07 ms on the
+    # built function (python 3.14, the door's four bodies), beside
+    # 9.47–12.20 ms per `tripwire_hit` in the same run. Ceiling: the text
+    # is folded once per call; the upgrade is one `engages` result
+    # threaded from here into `intake_report` if the lock's hold time
+    # ever matters.
     # ONE DECISION, ONE LOCK (door F6): the read-then-write was a
     # check-then-act race — 40 simultaneous submissions each read a load
     # below the cap and all admitted, so the real cap was cap + workers.
@@ -842,9 +883,12 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # the only measurable output was hundreds of digests of members'
         # words written into the sequestered store for content that will
         # never repeat. Write nothing the decision cannot use.
+        # 2026-09-30 (ruling 127, EM-2): the carve-out is the HOLD's, so a
+        # texted reserved word — a third "SOS" inside a minute is
+        # corroboration too — is never content-throttled either.
         burst = 0
         if (verification_tier == "unverified" and landed + queued < cap
-                and not tripwire_hit(content_text)):
+                and not engages(content_text, source_channel)):
             burst = record_content_key(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 key=content_key(content_text))
@@ -853,7 +897,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # path — the common case, and every case when there is no flood
         # — carried no tier at all and §5.1a(iv)'s floor had nothing to
         # sort by. Two call sites on two branches can also disagree.
-        priority = priority_of(content_text)
+        priority = priority_of(content_text, source_channel=source_channel)
         damped = (verification_tier == "unverified"
                   and (landed + queued >= cap
                        or burst > BURST["identical_tolerance"]))

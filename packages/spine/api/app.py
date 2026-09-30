@@ -33,6 +33,7 @@ from packages.spine.api import session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
+from packages.spine.intake.intake import engages
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (read_email_stop_token, record_dlr,
@@ -260,13 +261,15 @@ SMS_START_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
 SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
                   "out, START to opt in. To report a campus issue, "
                   "describe it in a message.")
-#: §5.1a's affirmative control, SMS-native: canon requires every intake
-#: surface carry an always-present route to the safety-desk handoff
-#: "regardless of keywords or model state" (SEC-4: keyword lists are
-#: evadable). An SMS cannot render a persistent button, so a reserved
-#: word is its equivalent — and it ALSO enters intake (below), because a
-#: person naming an emergency is a report, not only a redirect.
-SMS_EMERGENCY_KEYWORDS = ("EMERGENCY", "911", "URGENT", "SOS")
+# §5.1a's affirmative control, SMS-native: canon requires every intake
+# surface carry an always-present route to the safety-desk handoff
+# "regardless of keywords or model state" (SEC-4: keyword lists are
+# evadable). An SMS cannot render a persistent button, so a reserved
+# word is its equivalent — and it ALSO enters intake (below), because a
+# person naming an emergency is a report, not only a redirect. Since
+# ruling 127 (2026-09-30) the word is judged by `intake.engages` (a text
+# that is only EMERGENCY/911/URGENT/SOS, or carries 911 or SOS as its own
+# word), and intake HOLDS it as it holds a tripwire text.
 
 
 class SmsInboundIn(BaseModel):
@@ -707,7 +710,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
     path as the web form — same tripwire, same damper, same sealed
-    literals — with the §5.1a safety line on every reply.
+    literals — with the §5.1a safety line on every reply. A text that is
+    only a reserved word, or carries 911 or SOS as its own word, is HELD
+    as a tripwire text is (ruling 127): `intake.engages` is the one answer
+    the hold, the lane and this reply's redirect all read.
 
     **THE TIER IS `unverified`, DELIBERATELY.** The ratified vocabulary
     (canon + 0004's CHECK) has no `phone_matched`, and inventing one is
@@ -761,9 +767,8 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     # keyword explicitly, including while the damper holds it in overflow.
     # A reserved emergency word does NOT short-circuit — it falls through
     # to intake so the report is recorded (a bare "911" is a person, not
-    # only a redirect; "no report is ever silently lost"), and the reply
-    # leads with the redirect below via `forced_redirect`.
-    forced_redirect = keyword in SMS_EMERGENCY_KEYWORDS
+    # only a redirect; "no report is ever silently lost"); intake holds it
+    # (ruling 127), and the reply leads with the redirect below.
 
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -808,7 +813,6 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
         # Only return after durable intake, and never call queued intent
         # an admitted card. Storage failures propagate as for any report.
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition)
-    hit = tripwire_hit(body.body)
     elevated = _safety_line_elevated()
     received = ("Your report was received."
                 if disposition == "admitted" else
@@ -819,7 +823,7 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     # system). Either puts the safety line first; only the message-level
     # facts set `emergency_redirect`, which the surface reads as "this
     # message named an emergency", never "our breaker tripped".
-    redirect = hit or forced_redirect
+    redirect = engages(body.body, SMS_CHANNEL)
     if redirect or elevated:
         reply = SMS_EMERGENCY_REDIRECT + " " + received
     else:

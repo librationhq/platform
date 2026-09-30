@@ -289,6 +289,9 @@ def _row(quarantine_id, reason, created_at, staging_row) -> QuarantinedRow:
     if not isinstance(payload, dict):
         payload = {}
     text = payload.get("content_text")
+    channel = payload.get("source_channel")
+    if not isinstance(channel, str):
+        channel = None
     return QuarantinedRow(
         quarantine_id=str(quarantine_id),
         reason=reason,
@@ -296,13 +299,14 @@ def _row(quarantine_id, reason, created_at, staging_row) -> QuarantinedRow:
         source=row.get("source") if isinstance(row.get("source"), str)
         else None,
         readmittable=row.get("source") == INTAKE_SOURCE,
-        claimed_channel=payload.get("source_channel")
-        if isinstance(payload.get("source_channel"), str) else None,
+        claimed_channel=channel,
         claimed_tier=payload.get("verification_tier")
         if isinstance(payload.get("verification_tier"), str) else None,
         # THE WORDS ARE READ AND NOT RETURNED. `priority_of` is the arrival
         # path's own function (one home — `damper.headroom`'s lesson), and
-        # its answer is the only thing that leaves this line.
-        claimed_lane=priority_of(text) if isinstance(text, str) and text
-        else None,
+        # its answer is the only thing that leaves this line. It is asked
+        # with the CLAIMED channel (ruling 127: a texted reserved word is
+        # the emergency lane on a text only).
+        claimed_lane=priority_of(text, source_channel=channel)
+        if isinstance(text, str) and text else None,
     )
