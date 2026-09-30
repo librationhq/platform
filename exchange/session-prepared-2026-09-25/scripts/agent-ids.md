@@ -246,3 +246,6 @@
 - 4769 — DM-1 storm damper plan — `a10afbd3efc99f0db` — dispatched 17:53:30Z
 - 4770 — OV-1 witness maker — `aaa11c22051e8698e` — dispatched 17:53:30Z
 - 4771 — LK-1/LK-2 plan door — `a02fde0e38b1aecd8` — dispatched 17:58:29Z
+- 4772 — held verifier fix, landing maker — `a420da76edd2df63a` — dispatched 18:08:57Z
+- 4773 — held verifier fix, bypass door on the re-binding — `a06cfa1e5ca292501` — dispatched 18:08:57Z
+- 4774 — RA-1 plan door — `a94f55f0efe0ca0e0` — dispatched 18:08:57Z
