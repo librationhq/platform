@@ -160,6 +160,15 @@ SPINE = pathlib.Path(__file__).resolve().parents[1]
 #: machine also performs, each ratified. `system_job` is TRUE for these when
 #: the machine did it, so they are NOT in the refusing set, and naming them
 #: here is what keeps that an argued exclusion rather than an omission.
+#:
+#: (2026-10-01, EM-1, the founder's ruling 126: `redirect.contact_attempted`
+#: is two-handed too — the member surface and the governed worker are
+#: machines, a named human records their own attempt — and it is NOT here.
+#: It sits in the refusing set on `fold.py`'s dated ground: every one of its
+#: writers DECLARES its actor, so the fold still seals a declared machine
+#: faithfully (P-5) and quarantines only an omitted or nameless human.
+#: Seated here, an actor-less attempt would fold as the machine's; no writer
+#: of that literal omits its actor, so there is no true omission to excuse.)
 MIXED_ACTOR_LITERALS = frozenset({
     # Q-35, ruled 2026-08-08: a sweeper may expire a notice on the clock a
     # human already set. `expire_notice` is a human's; `expire_due_notices`
@@ -268,7 +277,14 @@ HUMAN_ACTOR_SITES = {
     # first cut staged "operator" (outside 0002's vocabulary) and the row
     # QUARANTINED at the fold; the through-the-fold witness in
     # test_overlay_release holds the whole journey now.
-    "triage/release.py": (1, ("redirect.handoff_confirmed",)),
+    # ~~"triage/release.py": (1, ("redirect.handoff_confirmed",)),~~ — TWO
+    # since EM-1 (2026-10-01, the founder's ruling 126): the second tooth
+    # fired on `record_contact_attempt`, which seals
+    # `redirect.contact_attempted` in the recording human's own name from
+    # its OWN `"human"` (no builder shared with `confirm_handoff`), and
+    # this is its answer. Measured by this sweep at EM-1's build: 2.
+    "triage/release.py": (2, ("redirect.handoff_confirmed",
+                              "redirect.contact_attempted")),
     # R-2 (2026-08-28): §5.4's write path seals — the dispatcher's act
     # and the assignee's own. FIVE mentions since the 4AM council's
     # assign forks (2026-08-29, 0122): assign_card's seal, acknowledge's,
@@ -421,6 +437,13 @@ _HUMAN_ACT_PAYLOADS = {
     "redirect.handoff_confirmed": {
         "by": "op.reyes",
         "reason": "member reached 911 while on the line"},
+    # EM-1 (2026-10-01, ruling 126): a named human's own recorded attempt,
+    # shaped as `triage/release.py::record_contact_attempt` stages it.
+    # Without it tooth one would raise KeyError on the word `fold.py` now
+    # refuses.
+    "redirect.contact_attempted": {
+        "variant": "human_recorded", "by": "dean-rivera",
+        "reason": "Fictional call-back to the texter; no answer."},
     # THE PAGE LANE (2026-08-28): the on-call's answer, shaped as
     # paging.acknowledge_page seals it (card-scoped here — the fixture
     # card stands in for an escalation task's card).
