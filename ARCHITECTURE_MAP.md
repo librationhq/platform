@@ -986,7 +986,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**162 files** (`*.py` directly under the directory; 153 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1150,6 +1150,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_worker_seams.py`
 - `test_workorder.py`
 - `test_writer_order.py`
+- `test_your_number_never_reaches_the_mind.py`
 
 ## 2 · The migrations — `db/migrations/`
 
