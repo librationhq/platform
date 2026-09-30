@@ -104,8 +104,13 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     witnessed elsewhere; no card of this evening reaches either.
   * Walkable and not walked here: a U3 step that ABSTAINS (J-1.ambiguity's
     other half; ⑤ walks only the ambiguity gap), the SMS reserved words
-    (`EMERGENCY`/`911`/`URGENT`/`SOS`: the reply's redirect, and no hold —
-    the map's "reply-only"), and a web tripwire report the damper QUEUES (the
+    (`EMERGENCY`/`911`/`URGENT`/`SOS`: ~~the reply's redirect, and no hold —
+    the map's "reply-only"~~ a text that is only reserved words, or carries
+    911 or SOS as its own word, gets the reply's redirect AND the hold, and
+    is paged as an SMS tripwire card is: ruling 127, witnessed in
+    `test_sms_inbound`, not walked here. Corrected 2026-09-30, words only,
+    by maker 4759 — door 4738's A13 — and re-bound under ruling 123), and a
+    web tripwire report the damper QUEUES (the
     map's "Web, queued: dead end").
 
 **WHAT THIS CANNOT DO.** The model is a stub — the living loop's
