@@ -494,7 +494,7 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
 // ask that holds the card's attestation, in raw codes. This surface renders
 // no row for it yet — its words are the founder's to seat (FF-D) — so, as
 // with `rest_holds` and `correction_holds` (door 4613 A1), a card it holds
-// is never read as calm: the panel stays SILENT. First red before the build:
+// is never read as calm: the panel stays SILENT. It fails first, before the build:
 // the read's shape check ignores the list, `clear` omits it, and the calm
 // sentence renders. σ: `ride_back.length` dropped from `clear`.
 describe('the ride-back ask — a holding ask is never read as calm', () => {
