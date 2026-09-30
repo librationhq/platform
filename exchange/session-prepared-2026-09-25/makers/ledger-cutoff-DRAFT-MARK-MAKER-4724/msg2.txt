@@ -1,0 +1,49 @@
+feat: the Ledger's cutoff control is marked "DRAFT, not locked" (ruling 147)
+
+The founder's ruling 147 of 2026-09-30 (exchange/RULINGS_2026-09-30.md
+section 147), with the hand's recorded reading: a derived operator screen
+invents no visual language and carries the mark "DRAFT, not locked" until
+he locks it. L6 (PR77, cut 173274fc) derived one control on the drawn
+Ledger screen (DESIGN.md section 5.7, Screen 4): the recorded-time cutoff
+form. This commit gives that form the mark, turning green the witness of
+the commit before it.
+
+What changed: in web/src/console/Ledger.tsx, one element as the form's
+first child, <p className="exportnote">DRAFT, not locked</p>, above the
+"Recorded on or before" label. His phrase verbatim; a paragraph of text,
+not a control, and not hidden from assistive technology. No CSS was
+written: .exportnote is this screen's own quiet-note class
+(console-shell.css, var(--fs-fine) and var(--ink-muted)), so the mark
+wears an existing face and invents none. Nothing else on the screen moves.
+
+Why DESIGN.md and lexicon.ts are untouched: the mark is not a wire word.
+test_console_lexicon holds lexicon.ts's keys EXACTLY equal to the six
+registries' words, and an entry for this phrase would fail its own
+assertion "THE MAP CARRIES A WORD NO REGISTRY ADMITS"; section 11-A35 is
+held equal to the map's null keys, so a line there would fail "section
+11-A35 asks him to rule on a word that is no longer unmapped". No other
+guard requires a registration: test_console_panel_sentences lists
+Ledger.tsx in UNRULED_SURFACES ("no ratified row governs a word on this
+one").
+
+Correction to f3456576's body, pointing back: it said the pull request
+closed for this was "PR177". The closed pull request is 311
+(exchange/DOCKET-2026-09-26.md, 2026-09-30T07:34:25Z line); PR-177 is the
+presumed ruling that closed it (exchange/PRESUMED_RULINGS.md, PR-177).
+
+Green here: npm --prefix web test -- Ledger "Tests  43 passed (43)";
+npm --prefix web test "Test Files  11 passed (11)", "Tests  370 passed
+(370)"; npm --prefix web run build "built in 406ms", exit 0;
+python3 -B -P -m unittest packages.spine.tests.test_console_lexicon (the
+worktree on PYTHONPATH) "Ran 17 tests", "OK"; python3 -B tools/archmap.py
+--check "archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration".
+
+Maker 4724 (Claude Opus 5.5).
+
+Work manifest:
+9	0	web/src/console/Ledger.tsx
+
+Landing-Basis: founder 2026-09-30 · ruling 147 (exchange/RULINGS_2026-09-30.md, on main since 6192c2f3) · L6's cure, PR177
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

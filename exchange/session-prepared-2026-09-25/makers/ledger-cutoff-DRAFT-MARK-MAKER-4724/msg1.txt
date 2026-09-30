@@ -1,0 +1,31 @@
+test: the Ledger's cutoff control carries the DRAFT mark (ruling 147), witnessed first
+
+The founder's ruling 147 of 2026-09-30 (exchange/RULINGS_2026-09-30.md):
+operator screens derived from his locked law land marked "DRAFT, not
+locked", and he locks or strikes them weekly from screenshots. L6 (PR77,
+cut 173274fc) added one derived control to the drawn Ledger screen, the
+recorded-time cutoff form ("Recorded on or before"), and its doors signed
+before the ruling, so nothing carries the mark; its pull request (PR177)
+was closed for that.
+
+This commit is the witness only, red first. One new case in
+web/src/console/Ledger.test.tsx, in the PR77 idiom (cutoffView): once the
+cutoff form renders, the text "DRAFT, not locked" is present exactly once,
+inside that form, and not under aria-hidden or hidden. Where the form is
+absent (the first read in flight) the existing section-7.2 case already
+holds that the section renders nothing, so no second assertion is added.
+No other test changed.
+
+Red here: npm --prefix web test -- Ledger gives "Tests  1 failed | 42
+passed (43)", the new case failing at expect(marks).toHaveLength(1) with
+"expected [] to have a length of 1 but got +0".
+
+Maker 4724 (Claude Opus 5.5).
+
+Work manifest:
+17	0	web/src/console/Ledger.test.tsx
+
+Landing-Basis: founder 2026-09-30 · ruling 147 (exchange/RULINGS_2026-09-30.md, on main since 6192c2f3) · L6's cure, PR177
+Claude-Session: 1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
