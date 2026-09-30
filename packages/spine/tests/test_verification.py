@@ -3257,9 +3257,14 @@ class RideBack(unittest.TestCase):
         `{"detail":"no such notice page"}`); every staged row, ask and
         approval before and after.
 
-        *σ:* the window clause dropped from the answer's live-ask filter —
-        the expired link's `yes` is accepted; and the page's GET asks the
-        whole `askable` — leg (a)'s page refuses.
+        *σ:* ~~the window clause dropped from the answer's live-ask filter —
+        the expired link's `yes` is accepted~~ **the window read dropped from
+        BOTH places a live ask is read — the unlocked first read
+        (`_LIVE_TOKEN`) and `receivable` — → RED at `_dead`'s GET: the
+        expired link's page is served; dropping either alone stays green
+        (maker 4718, door 4720, 2026-09-30; restated in words only by maker
+        4721)**; and the page's GET asks the whole `askable` — leg (a)'s
+        page refuses.
 
         *First red before the build:* `assertEqual(r.status_code, 200)` on
         the first approval.
@@ -3726,6 +3731,9 @@ class RideBackWindowsEnd(RideBack):
     #: The tuple `close_unverified` writes (base and resolve; protect is
     #: left as read).
     CLOSED = ("closed_unverified", "closed_unverified", "protect_complete")
+    # Silences RideBack's inherited test_* (bound to None): only C1–C4 run
+    # here. The name-comparing collection guard can't see it; a test_* defined
+    # ABOVE this line with a RideBack name is silently dropped (door 4720 A1).
     locals().update(dict.fromkeys(
         name for name in vars(RideBack) if name.startswith("test_")))
 
