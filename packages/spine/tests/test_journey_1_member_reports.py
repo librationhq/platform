@@ -89,16 +89,27 @@ with the head pinned — and RED on a re-attributed report.
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
   * **J-1.appeals**: no producer — no route, no organ, no member door. ⑦
     witnesses only the empty container that cannot be removed.
-  * **J-1.distress, the missing half**: the SMS deflection seal, the retry
-    ladder, the ten lanes and SEC-5. ③'s card keeps `engaged`: only the web
-    surface's render moves an overlay past it and the handoff moves only from
-    `contact_attempted`, so under 0003's `overlay_blocks_terminals` an SMS
-    tripwire card reaches no terminal by any lawful path — the journeys
-    map's "SMS: dead end" (`evidence/maps/journeys-2026-09-24.md`), named
-    here, not asserted. Not a lawful path, and not driven here: the render
-    route is session-less and keyed by `report_id` alone, which the open
-    queue serves, so anyone could advance an SMS card by it and seal a false
-    `surface: member_web` deflection.
+  * **J-1.distress, the missing half**: ~~the SMS deflection seal,~~ the retry
+    ladder, the ten lanes and SEC-5. ③'s card keeps `engaged`: ~~only the web
+    surface's render moves an overlay past it~~ the web surface's render, or a
+    named human's recorded attempt on a texted card, moves an overlay past it,
+    and the handoff moves only from `contact_attempted`, ~~so under 0003's
+    `overlay_blocks_terminals` an SMS tripwire card reaches no terminal by any
+    lawful path — the journeys map's "SMS: dead end"
+    (`evidence/maps/journeys-2026-09-24.md`), named here, not asserted~~ so an
+    SMS tripwire card reaches a terminal only through that attempt and then
+    the handoff; the journeys map's "SMS: dead end"
+    (`evidence/maps/journeys-2026-09-24.md`) was true when it was written.
+    Not a lawful path, and not driven here: the render route is session-less
+    and keyed by `report_id` alone, which the open queue serves, ~~so anyone
+    could advance an SMS card by it and seal a false `surface: member_web`
+    deflection.~~ (Corrected 2026-10-01, words only, by EM-1: the founder's
+    ruling 126 chose a named human's own recorded attempt
+    (`POST /api/console/cards/{card_id}/contact-attempted`) over an SMS
+    deflection seal, so that seal is no longer a missing half; this journey
+    does not walk the attempt, and ③'s card keeps `engaged` here; since PR-79
+    (2026-09-29) the render route refuses every report that is not from the
+    web, so nobody can advance an SMS card by it. Re-bound under ruling 123.)
   * **J-1.interrupted's cure** (G-A13-a): no member session and no status
     door; ④ walks the one path there is.
   * The breaker's elevation of the 911 line (§5.1a(iii)) and the manual
