@@ -1518,3 +1518,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 15:25 IST — landing: a bundle nested past 100 is one UNUSABLE line in both verifiers, the table's string types are enforced, a checkpoint_id is bare only as a UUID (door 4624 A1, A2, A4, A5, A6) — maker 4626; door 4628 SAFE; R-S8.tamper's sentence, witnesses and evidence, no state move; ruling 89's one line — cut from main 8829ce77
 
 ## 2026-09-26 16:05 IST — records part 13 of 2026-09-26: the docket and register to the cut, records door 4625's report as evidence; no ledger row moves; ruling 89's one line — cut from main 5f149842
+
+## 2026-09-30 06:36 IST — records part 14 of 2026-09-30: the founder's rulings 122–149 (exchange/RULINGS_2026-09-30.md), the presumed rulings PR-20 to PR-154, the docket to the records commit 5ef85272, his continuation prompt, the three handoff notes of 2026-09-29, the activation sheet, the two procurement scopes, and the pin of the records they cite (exchange/RETRIEVABLE-2026-09-30.md); two docket tokens redacted and disclosed; records door 4710; no ledger row moves; ruling 89's one line — cut from main ac26388c
