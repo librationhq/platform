@@ -898,13 +898,16 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         blank = self._attempt(a, "​")
         self.assertEqual(blank.status_code, 422)
         self.assertEqual(self._attempts_staged(a), staged)
-        # I4, I4b. a real-shaped number in the reason: refused, never echoed
-        for leg, number in (("I4", "".join(("212", "-", "555", "-", "4242"))),
-                            ("I4b", "".join(("+1", "212", "555", "4242")))):
+        def refuses(leg, number):
             dirty = self._attempt(a, "Rang " + number + " from the desk; no answer.")
             self.assertEqual(dirty.status_code, 422, leg)
             self.assertFalse(number in dirty.text, leg + ": the refusal echoes the number")
             self.assertEqual(self._attempts_staged(a), staged, leg)
+
+        # I4. a real-shaped number in the reason: refused, never echoed (I4b,
+        # the same probe written `+1` and ten digits together, is LAST: see
+        # its dated note at this method's foot)
+        refuses("I4", "".join(("212", "-", "555", "-", "4242")))
         # I5. a card no campus holds: the flat miss
         missing = self._attempt(str(uuid.uuid4()))
         self.assertEqual(missing.status_code, 404)
@@ -923,6 +926,14 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertEqual(late.status_code, 409, late.text)
         self.assertIn("'handoff_confirmed'", late.json()["detail"])
         self.assertEqual(self._attempts_staged(a), staged)
+        # I4b, LAST. Moved here from beside I4 on 2026-09-30 by EM-1's
+        # witness maker (4765), on the coordinator's word, for Errata 1 E1's
+        # PII-1 ceiling: on a base without PII-1 the person-data guard does
+        # not see `+1` and ten digits written together, so once the act is
+        # built I4b is red there by that ceiling, not by a build defect.
+        # Placed last, it lets the builder observe I5-I7 on r17 before PII-1
+        # lands. The assertions and the run-time assembly are I4's.
+        refuses("I4b", "".join(("+1", "212", "555", "4242")))
 
 
 if __name__ == "__main__":
