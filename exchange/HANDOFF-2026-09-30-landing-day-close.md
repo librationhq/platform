@@ -99,3 +99,7 @@ The sealed fifteen are never edited. Never open `sheets/`, `exchange/founder-lan
 Week 55% (05:24 IST) → 61% (07:1x) → 66% (08:39) → 73% (11:12) → 82% (14:36) → 85% (16:14). Fable 59% → 66%. About 30 points for: one records landing, eight product landings (thirteen cuts), two unit builds with their doors (the amendment, E-27), the ride-back pair (three makers' rounds, two doors, one bypass twice), the Ledger mark and its design door, the landing plan and its door, bypass 4725, and the digests. Deliberately not delegated: the nine merges and five closes, the two mark cherry-picks, the twenty backup pushes, the ruling-123 refusal recording, the digests, this note. Deliberately not spent: records part 15 and the ledger re-derivation — left for the next hand with the capacity decision, so that the founder's live needs this week are not starved.
 
 *The turn ends here by his word. Nothing is armed.*
+
+---
+
+*Addendum, 16:37 IST (the machine's clock), appended after the recorded stop and before the hand went quiet: **`main`'s push CI on `aec4670b` is GREEN** (run `36704090281`, completed 11:06:39Z; all six shards, vitest and the oracle's success condition). Roadmap item 1 in §3 is therefore answered: proceed from item 2. Nothing else changed.*
