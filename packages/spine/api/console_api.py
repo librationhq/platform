@@ -108,15 +108,16 @@ supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
 ~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ ~~TWENTY~~ ~~TWENTY-FOUR~~
-TWENTY-FIVE (the measured count below), BECAUSE THE SEAT HAD ONLY ONE
-EXIT, then no hands on a CARD, then no way to answer a CLOCK, then no way to
-answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
-close an absent colleague's ack.**
+~~TWENTY-FIVE~~ TWENTY-NINE (the measured count below), BECAUSE THE SEAT HAD
+ONLY ONE EXIT, then no hands on a CARD, then no way to answer a CLOCK, then
+no way to answer a PAGE or hand out the WORK — and then no lawful way to
+REDIRECT it or close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
 *"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
 ~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ ~~TWENTY-THREE, RE-MEASURED
-2026-09-02~~ ~~TWENTY-FOUR, RE-MEASURED 2026-09-24~~ TWENTY-FIVE,
-RE-MEASURED 2026-09-24 (U11g)** (by counting `^@router.post(` lines,
+2026-09-02~~ ~~TWENTY-FOUR, RE-MEASURED 2026-09-24~~ ~~TWENTY-FIVE,
+RE-MEASURED 2026-09-24 (U11g)~~ TWENTY-NINE, RE-MEASURED 2026-09-30
+(U-CU, maker 4721)** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -139,7 +140,11 @@ and no `verification.*` word had a producer) · **work-order-close**
 (F-008 (A), 2026-09-24 — the own store's close, typed, and its first
 production caller) · **reopen** (U11g, 2026-09-24 — §5.9's reopen row,
 performed by nothing until then; the route a confession off the live span
-names) — every
+names) · **emergency-handoff artifacts · artifact revoke ·
+emergency-handoff claim** (the governed emergency handoff, 2026-09-29 —
+`governed_handoff`'s ratify, revoke and claim) · **ride-back** (U-RP,
+2026-09-30 — a named operator approves one ride-back ask, ruling 136) —
+every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
 
@@ -151,7 +156,11 @@ BEHIND AGAIN when the dispatcher lane re-measured it (2026-08-29):
 `handoff-confirmed` (M5a's ruling-④ act) landed after the FOURTEEN sitting
 and the list above never named it — fifteen stood where FOURTEEN was
 written. Same defect, second instance, corrected the same way: measured,
-listed, dated.**
+listed, dated.** **AND FOUR BEHIND WHEN U-CU RE-MEASURED IT (2026-09-30,
+maker 4721): the governed handoff's three routes (2026-09-29) and U-RP's
+ride-back approval landed and this paragraph was not re-measured —
+twenty-nine stood where TWENTY-FIVE was written. Third instance; the same
+cure, words only.**
 
 **THE LAST THREE ARE THE FIRST ACTS ON A CARD, EVER** (THE THIRTEENTH COUNCIL,
 2026-08-27). Every act above them moves a NOTICE, a quarantine row, a
