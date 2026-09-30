@@ -1532,3 +1532,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-30 12:20 IST — landing: r16 units 31–32 (#79–#84 of codex/governed-handoff-root-r3); the conditional unit door and its re-check and two records doors under evidence/, with two maker accounts; no register entry; no ledger row moves — cut from main 6efd8538fbca90342e08558a0ba822fe4ace3283
 
 ## 2026-09-30 13:37 IST — landing: r16 unit 33 and its ruling-147 mark (#85–#86 of codex/governed-handoff-root-r3, and f3456576 and 274d9f34 of claude/gh-ledger-cutoff-draft-mark-4724); two unit doors, the mark maker 4724 and design door 4723 under evidence/, with the unit maker account; no register entry; no ledger row moves — cut from main b18c04203c89c0691a776ba8ec917772dd365236 (re-cut of #311)
+
+## 2026-09-30 14:15 IST — landing: r16 unit 34 (#87–#88 of codex/governed-handoff-root-r3); the ordinary and design doors, four bypass reports and the maker accounts, the instrument proposal and the R16 integration record under evidence/; a register note, no entry; no ledger row moves — cut from main 76453f0d3d3800f9ebb782682e5162c4a59039e6
