@@ -186,6 +186,13 @@ SESSIONLESS = {
     "GET /api/console/session/oidc/start",
     "GET /api/console/session/oidc/callback", "GET /api/intake/safety-posture",
     "GET /n/{token}", "GET /healthz", "GET /openapi.json", "GET /docs",
+    #: 2026-09-30 (the ride-back ask, U-RP; maker 4718; re-bound under
+    #: ruling 123): the reporter's answer to the ride-back ask. It takes a
+    #: per-ask token and one of the words `yes`, `no` or `unsure`; it gives
+    #: a holder of a member's ids nothing — every refusal is the unknown
+    #: token's 404 bytes; it answers only a live ask on a fictional campus,
+    #: and returns only the seated thank-you.
+    "POST /n/{token}/{word}",
     "GET /docs/oauth2-redirect", "GET /redoc",
     "GET /stop-email/{token}", "POST /stop-email/{token}"}
 #: What the three open reads that know her card give back, field by field.
