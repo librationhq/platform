@@ -1,0 +1,68 @@
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose Ledger
+
+
+ RUN  v4.1.10 /private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4723/wt/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken
+axe ledger: 2 rule(s) INCOMPLETE (not passes): aria-prohibited-attr, color-contrast
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken
+axe ledger: 2 rule(s) INCOMPLETE (not passes): aria-prohibited-attr, color-contrast
+
+ ✓ src/console/Ledger.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 10ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > shows entries AND breaks, in the seal register, when clean 11ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > names WHAT IT DID NOT CHECK, so "verified" is not a soft claim 5ms
+ ✓ src/console/Ledger.test.tsx > §2.3 — alarm-red is truth-of-breakage, and here it is true > renders a BREAK as breakage, and REFUSES the sealed mark 5ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > reads a human's act as `act of` and a machine's as `by` 5ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > carries the seal chip with the event id and its sealed time 4ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono 4ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a RATIFIED headline in his words, and drops the machine voice 5ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders HIS SENTENCE where he drew one, and drops the machine voice 4ms
+ ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API’s FLAT refusal without narrowing it 3ms
+ ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 3ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > points at the export route and downloads a file 3ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > WITHHOLDS the link with a reason when nobody is signed in 3ms
+ ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders no ledger on a bare /console 15ms
+ ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders it when `?card=` names one 16ms
+ ✓ src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken 112ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > an UNMAPPED headline really renders mono, not merely asks to 5ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > a MAPPED headline really renders Switzer — the law's other half 4ms
+ ✓ src/console/Ledger.test.tsx > the lexicon answers only what it holds > does not walk Object.prototype for a key the map never had 0ms
+ ✓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a LIST detail earns the existing fallback 4ms
+ ✓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a STRING detail is still the server's own words 2ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps the exact offset and microseconds and displays the returned limits 28ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > shows a cutoff-empty selection without saying nothing was ever sealed 17ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps draft edits separate and clears old rows during an applied read 27ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request:  12ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 2026-08-12T20:13:03 12ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 2026-08-12 12ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > ignores a superseded cutoff success 19ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > ignores a superseded cutoff failure 21ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > returns to current mode and cannot be repopulated by the pending cutoff 18ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > resets scoped data on a card change and ignores its old response 13ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > resets scoped data on a seat change and ignores its old response 14ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: null 13ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: shape 13ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: foreign 12ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: limits 12ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 401 quiet without current fallback 16ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 404 quiet without current fallback 17ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 422 quiet without current fallback 15ms
+stdout | src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains a current tenant-tail break and complete limits in a cutoff view
+PR77 axe incomplete (not passes): [ 'aria-prohibited-attr' ]
+
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains the guarded detail fallback for cutoff reads 12ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > submits through the labelled form and recovers a network refusal by reset 15ms
+ ✓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains a current tenant-tail break and complete limits in a cutoff view 42ms
+ ✓ src/console/Ledger.test.tsx > ruling 147 — the derived cutoff control carries the DRAFT mark > marks the cutoff form "DRAFT, not locked", once, beside it 6ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  13:22:31
+   Duration  1.56s (transform 161ms, setup 0ms, import 368ms, tests 590ms, environment 468ms)
+

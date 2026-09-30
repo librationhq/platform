@@ -1,0 +1,180 @@
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose door4723-probe
+
+
+ RUN  v4.1.10 /private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-platform-continuation-2d201c/1aea38f1-ddbd-4a84-92fa-e5260d6cc5d1/scratchpad/4723/wt/web
+
+stdout | src/console/door4723-probe.test.tsx > door 4723 probe > dumps the Ledger section in four modes
+=== CURRENT (default) (TZ Asia/Calcutta)
+<section .ledgrid>
+  <form .ledger-cutoff>
+      ~ .console .ledger-cutoff { display: grid; gap: 8px; margin: 0 0 18px; }
+    <p .exportnote> "DRAFT, not locked"
+        ~ .console .exportnote { font-size: var(--fs-fine); color: var(--ink-muted); max-width: 320px; }
+        ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+    <label for="_r_0_"> "Recorded on or before"
+        ~ .console .ledger-cutoff label { font-size: var(--fs-meta); }
+    <input aria-describedby="_r_0_-help" type="text">
+        ~ .console .ledger-cutoff input { box-sizing: border-box; min-width: 0; min-height: 44px; width: 100%; background: var(--sunk); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: var(--r-sm); font: var(--fs-note) / 1.5 var(--mono); padding: 10px 12px; }
+    <p .who> "Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff."
+        ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+    <div .ledger-cutoff-controls>
+        ~ .console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+      <button .quiet type="submit"> "Apply cutoff"
+          ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+          ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+      <button .quiet type="button"> "Return to current ledger"
+          ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+          ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+  <div .lhead>
+    <h3> "The ledger"
+    <span .verify>
+      <span .sealchip> "chain verified 01:12 · 41 entries · 0 breaks"
+  <div .who> "this walk checked canonical + chain, genesis-rooted, over the campus's whole chain — it did not check merkle, timestamp, coverage, which need the export and a CA you pin out of band."
+  <article .lentry>
+    <time .when aria-label="2026-08-12T20:12:03.000Z" datetime="2026-08-12T20:12:03.000Z"> "01:42"
+    <div>
+      <h4> "Notice drafted"
+      <div .who> "by · a system job"
+        <b .mono> "notify.compose"
+      <span .sealchip> "aaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03"
+  <article .lentry>
+    <time .when aria-label="2026-08-12T20:14:41.000Z" datetime="2026-08-12T20:14:41.000Z"> "01:44"
+    <div>
+      <h4> "Notice signed"
+      <div .who> "act of"
+        <b> "operator-example"
+      <span .sealchip> "aaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41"
+  <div .exportrow>
+    <a .sealbtn> "Export sealed proof"
+      <small> "a file a skeptic verifies offline — no database, no trust in us"
+    <div .exportnote> "The export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics."
+=== INPUT REFUSED (TZ Asia/Calcutta)
+<form .ledger-cutoff>
+    ~ .console .ledger-cutoff { display: grid; gap: 8px; margin: 0 0 18px; }
+  <p .exportnote> "DRAFT, not locked"
+      ~ .console .exportnote { font-size: var(--fs-fine); color: var(--ink-muted); max-width: 320px; }
+      ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+  <label for="_r_0_"> "Recorded on or before"
+      ~ .console .ledger-cutoff label { font-size: var(--fs-meta); }
+  <input aria-invalid="true" aria-describedby="_r_0_-help _r_0_-error" type="text">
+      ~ .console .ledger-cutoff input { box-sizing: border-box; min-width: 0; min-height: 44px; width: 100%; background: var(--sunk); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: var(--r-sm); font: var(--fs-note) / 1.5 var(--mono); padding: 10px 12px; }
+  <p .who> "Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff."
+      ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+  <p .who role="status"> "Enter a full ISO date and time with seconds and Z or a numeric offset."
+      ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+  <div .ledger-cutoff-controls>
+      ~ .console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    <button .quiet type="submit"> "Apply cutoff"
+        ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+        ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+    <button .quiet type="button"> "Return to current ledger"
+        ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+        ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+
+stdout | src/console/door4723-probe.test.tsx > door 4723 probe > dumps the Ledger section in four modes
+=== CUTOFF (TZ Asia/Calcutta)
+<section .ledgrid>
+  <form .ledger-cutoff>
+      ~ .console .ledger-cutoff { display: grid; gap: 8px; margin: 0 0 18px; }
+    <p .exportnote> "DRAFT, not locked"
+        ~ .console .exportnote { font-size: var(--fs-fine); color: var(--ink-muted); max-width: 320px; }
+        ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+    <label for="_r_0_"> "Recorded on or before"
+        ~ .console .ledger-cutoff label { font-size: var(--fs-meta); }
+    <input aria-describedby="_r_0_-help" type="text">
+        ~ .console .ledger-cutoff input { box-sizing: border-box; min-width: 0; min-height: 44px; width: 100%; background: var(--sunk); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: var(--r-sm); font: var(--fs-note) / 1.5 var(--mono); padding: 10px 12px; }
+    <p .who> "Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff."
+        ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+    <div .ledger-cutoff-controls>
+        ~ .console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+      <button .quiet type="submit"> "Apply cutoff"
+          ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+          ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+      <button .quiet type="button"> "Return to current ledger"
+          ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+          ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+  <div .lhead>
+    <h3> "The ledger"
+    <span .verify>
+      <span .sealchip> "chain verified 02:30 · 41 entries · 0 breaks"
+  <div .who> "this walk checked canonical + chain, genesis-rooted, over the campus's whole chain — it did not check merkle, timestamp, coverage, which need the export and a CA you pin out of band."
+  <div .ledger-cutoff-result>
+      ~ .console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
+    <dl>
+        ~ .console .ledger-cutoff-result dl { margin: 0; }
+      <dt> "Cutoff returned by the server"
+          ~ .console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+      <dd .mono>
+          ~ .console .mono { font-family: var(--mono); }
+          ~ .console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+        <time datetime="2026-08-12T20:13:03+00:00"> "2026-08-12T20:13:03+00:00"
+      <dt> "Read started"
+          ~ .console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+      <dd .mono>
+          ~ .console .mono { font-family: var(--mono); }
+          ~ .console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+        <time datetime="2026-08-12T21:00:00+00:00"> "2026-08-12T21:00:00+00:00"
+      <dt> "Basis"
+          ~ .console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+      <dd .mono> "stored sealed-event recorded_at"
+          ~ .console .mono { font-family: var(--mono); }
+          ~ .console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+      <dt> "Chain scope"
+          ~ .console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
+      <dd .mono> "tenant chain at read time; not a historical prefix proof"
+          ~ .console .mono { font-family: var(--mono); }
+          ~ .console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
+    <p .mono> "matching sealed entries"
+        ~ .console .mono { font-family: var(--mono); }
+        ~ .console .ledger-cutoff-result p { font-size: var(--fs-meta); }
+    <div .who> "Not established"
+    <ul .mono>
+        ~ .console .mono { font-family: var(--mono); }
+        ~ .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+      <li> "commit-time visibility"
+      <li> "pending or unsealed facts"
+      <li> "graph or membership history"
+      <li> "past or current card state"
+      <li> "externally authenticated event time"
+  <article .lentry>
+    <time .when aria-label="2026-08-12T20:12:03.000Z" datetime="2026-08-12T20:12:03.000Z"> "01:42"
+    <div>
+      <h4> "Notice drafted"
+      <div .who> "by · a system job"
+        <b .mono> "notify.compose"
+      <span .sealchip> "aaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03"
+
+stdout | src/console/door4723-probe.test.tsx > door 4723 probe > dumps the Ledger section in four modes
+=== SERVER REFUSED (TZ Asia/Calcutta)
+<section .ledgrid>
+  <form .ledger-cutoff>
+      ~ .console .ledger-cutoff { display: grid; gap: 8px; margin: 0 0 18px; }
+    <p .exportnote> "DRAFT, not locked"
+        ~ .console .exportnote { font-size: var(--fs-fine); color: var(--ink-muted); max-width: 320px; }
+        ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+    <label for="_r_0_"> "Recorded on or before"
+        ~ .console .ledger-cutoff label { font-size: var(--fs-meta); }
+    <input aria-describedby="_r_0_-help" type="text">
+        ~ .console .ledger-cutoff input { box-sizing: border-box; min-width: 0; min-height: 44px; width: 100%; background: var(--sunk); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: var(--r-sm); font: var(--fs-note) / 1.5 var(--mono); padding: 10px 12px; }
+    <p .who> "Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff."
+        ~ .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+    <div .ledger-cutoff-controls>
+        ~ .console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+      <button .quiet type="submit"> "Apply cutoff"
+          ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+          ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+      <button .quiet type="button"> "Return to current ledger"
+          ~ .console .quiet { background: none; border: 1px solid var(--hair-strong); color: var(--ink-soft); border-radius: var(--r-md); font: 500 var(--fs-meta) / 1.2 var(--ui); padding: 10px 14px; }
+          ~ .console .ledger-cutoff-controls button { min-height: 44px; }
+  <div .who> "— fixture refusal"
+    <b> "✕ no ledger"
+
+ ✓ src/console/door4723-probe.test.tsx > door 4723 probe > dumps the Ledger section in four modes 182ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:26:28
+   Duration  924ms (transform 43ms, setup 0ms, import 117ms, tests 184ms, environment 484ms)
+
