@@ -231,3 +231,6 @@
 - 4734 · a527700eca91ce992 · Investigator 4734: plans for OR-1 (the oracle meta-suite) and CP-1 (the grading law's confusion matrices)
 - (17:21 IST, resume) 4684 resumed · a7569483997888724 · Investigator 4684: send-crash plan v4 (door 4688's B1 and A1–A11)
 - (17:21 IST, resume) 4693 resumed · a09a66bf5ec911f27 · Investigator 4693: as-of plan v5 (door 4701's B1 and A1–A10)
+- 4735 · a2576e52582ee3393 · Investigator 4735: the plan for the test-database template (the oracle's shard capacity)
+- (17:33 IST, resume) 4710 resumed · a5988da51100b9ce3 · Records door 4710: pull request 316 (records part 15)
+- (17:33 IST, resume) 4701 resumed · a9fee591e686dd282 · Door 4701: the as-of plan v5 (round 5, the delta)

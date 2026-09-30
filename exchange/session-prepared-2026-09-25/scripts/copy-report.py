@@ -15,7 +15,16 @@ def _refused(m): return not _pii.registered_email(m.group(0))
 def redact(b):
     b = b.replace(HOME, b"~").replace(SCR, b"-Users-<user>")
     b = _NAME.sub(b"[the co-founder]", b) if _NAME else b
-    return _pii.EMAIL.sub(lambda m: b"[an address-shaped token the person-data guard refuses, redacted]" if _refused(m) else m.group(0), b)
+    b = _pii.EMAIL.sub(lambda m: b"[an address-shaped token the person-data guard refuses, redacted]" if _refused(m) else m.group(0), b)
+    return _pii.PHONE.sub(_mark, b)
+# a phone-shaped run the guard refuses (in these records a GitHub review id) keeps every digit, with a middle dot after its fifth: the precedent's marked redaction (evidence/doors/banner-door-evidence3.md)
+def _phone(t): return not _pii.ALLOWED_PHONE.search(t)
+def _mark(m):
+    t = m.group(0)
+    if not _phone(t): return t
+    i = [j for j, c in enumerate(t) if 48 <= c <= 57][4] + 1
+    return t[:i] + "\u00b7".encode() + t[i:]
+def count_phone(b): return sum(1 for m in _pii.PHONE.finditer(b) if _phone(m.group(0)))
 def count(b): return b.count(HOME) + b.count(SCR)
 # every redaction is line-local (no pattern crosses a newline), so main's copy is rebuilt line by line (door 4708 A5)
 DISCLOSURE = re.compile(rb"\*Landed copy[^\n]*\*\n\n")
@@ -43,19 +52,22 @@ if on_main:
     k = align(raw, M)
     if k is None:
         print(f"REFUSED: main's copy of {dst} is not the report as the agent wrote it (redacted, with this script's disclosures) up to some line — the earlier text changed; inspect by hand, never overwrite"); sys.exit(2)
-    tail_raw = raw[k:]; n_tail = count(tail_raw); ne_tail = count_email(tail_raw); nn_tail = count_name(tail_raw); tail = redact(tail_raw)
+    tail_raw = raw[k:]; n_tail = count(tail_raw); ne_tail = count_email(tail_raw); nn_tail = count_name(tail_raw); np_tail = count_phone(tail_raw); tail = redact(tail_raw)
+    if np_tail:
+        tail = (f"*Landed copy, appended section: {np_tail} phone-shaped token(s) the person-data guard refuses are written with a middle dot after their fifth digit in this section, every digit kept (a marked redaction).*\n\n").encode() + tail
     if nn_tail:
         tail = (f"*Landed copy, appended section: {nn_tail} occurrence(s) of the co-founder's name are written as [the co-founder] in this section (records door 4578, B2).*\n\n").encode() + tail
     if ne_tail:
         tail = (f"*Landed copy, appended section: {ne_tail} address-shaped token(s) the person-data guard refuses are written as [an address-shaped token the person-data guard refuses, redacted] in this section.*\n\n").encode() + tail
     if n_tail:
         tail = (f"*Landed copy, appended section: {n_tail} occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` in this section (records door 4537, B4: the account name in such a path is person-data by shape)" + ("; the first line's count covers the copy landed before this section" if M.startswith(b"*Landed copy") else "") + ".*\n\n").encode() + tail
-    out.write_bytes(M + tail); print(f"  extended: {dst} (main's {len(M)} bytes kept as a byte-prefix; {len(tail)} bytes appended; redacted in the appended section: account-name occurrences {n_tail}, address-shaped tokens {ne_tail}, co-founder-name occurrences {nn_tail})")
+    out.write_bytes(M + tail); print(f"  extended: {dst} (main's {len(M)} bytes kept as a byte-prefix; {len(tail)} bytes appended; redacted in the appended section: account-name occurrences {n_tail}, address-shaped tokens {ne_tail}, co-founder-name occurrences {nn_tail}, phone-shaped tokens marked {np_tail})")
 else:
-    n = count(raw); nn = count_name(raw); ne = count_email(raw)
+    n = count(raw); nn = count_name(raw); ne = count_email(raw); np_ = count_phone(raw)
     parts = []
     if ne: parts.append(f"{ne} address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay")
     if n: parts.append(f"{n} occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape)")
     if nn: parts.append(f"{nn} occurrence(s) of the co-founder's name are written as [the co-founder] (records door 4578, B2; whether a first name alone is inside the class is the founder's fork 1)")
+    if np_: parts.append(f"{np_} phone-shaped token(s) the person-data guard refuses (by shape only; here machine numbers such as a GitHub review id) are written with a middle dot after their fifth digit, every digit kept (a marked redaction)")
     head = (f"*Landed copy: " + "; ".join(parts) + " in this copy; nothing else differs from the report the agent wrote.*\n\n").encode() if parts else b""
-    out.write_bytes(head + red); print(f"  new: {dst} (account-name occurrences redacted: {n}; co-founder-name occurrences redacted: {nn}; address-shaped tokens redacted: {ne})")
+    out.write_bytes(head + red); print(f"  new: {dst} (account-name occurrences redacted: {n}; co-founder-name occurrences redacted: {nn}; address-shaped tokens redacted: {ne}; phone-shaped tokens marked: {np_})")

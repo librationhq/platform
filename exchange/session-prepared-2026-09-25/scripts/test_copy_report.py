@@ -23,6 +23,8 @@ from packages.spine import pii  # noqa: E402
 ADDR = b"notify" + b"@" + b"mailer.invalid"      # refused by pii.registered_email, reserved TLD
 HOMEPATH = b"/Users/fixtureuser/Work/scratch/notes.md"
 NAME = b"Quill Ashdown"                            # the fixture co-founder, from the slug below
+REVIEW = str(3141592653).encode()                  # a review-id-shaped run the guard reads as a telephone number
+MARKED = b"31415\xc2\xb792653"                     # the same digits, a middle dot after the fifth (a marked redaction)
 
 
 class Fixture:
@@ -82,17 +84,17 @@ class ExtendAfterRedaction(unittest.TestCase):
             self.assertEqual(m2[len(m1):], b"- (02:00 IST) nothing to redact here\n")
             f.land(dst, m2)
             # 3: all three kinds in one line — main's bytes stay a prefix, each kind disclosed
-            raw3 = raw2 + b"- (03:00 IST) " + ADDR + b" and " + HOMEPATH + b" and " + NAME + b"\n"
+            raw3 = raw2 + b"- (03:00 IST) " + ADDR + b" and " + HOMEPATH + b" and " + NAME + b" and review " + REVIEW + b"\n"
             rc, log, m3 = f.copy(raw3, dst)
             self.assertEqual(rc, 0, log)
             self.assertTrue(m3.startswith(m2)); clean(self, m3)
             tail = m3[len(m2):]
-            self.assertEqual(tail.count(b"*Landed copy, appended section:"), 3, tail)
+            self.assertEqual(tail.count(b"*Landed copy, appended section:"), 4, tail)
             # a copy with no first-line disclosure must not point at one
             self.assertEqual(b"the first line's count" in tail, main0 is None, tail)
             self.assertTrue(tail.endswith(b"- (03:00 IST) [an address-shaped token the person-data "
                                           b"guard refuses, redacted] and ~/Work/scratch/notes.md and "
-                                          b"[the co-founder]\n"), tail)
+                                          b"[the co-founder] and review " + MARKED + b"\n"), tail)
             f.land(dst, m3)
             # 4: a clean extension after a name redaction in main's copy
             raw4 = raw3 + b"- (04:00 IST) still clean\n"
@@ -108,6 +110,14 @@ class ExtendAfterRedaction(unittest.TestCase):
 
     def test_a_new_file_is_extended_after_each_redaction_kind(self):
         self.run_chain("exchange/NEW-X.md", None)
+
+    def test_a_review_id_the_guard_reads_as_a_phone_is_marked_and_disclosed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Fixture(tmp)
+            rc, log, m = f.copy(b"# A DOOR REPORT\nits only output is review " + REVIEW + b" by the bot\n", "evidence/doors/x/DOOR-1.md")
+            self.assertEqual(rc, 0, log); clean(self, m)
+            self.assertTrue(m.startswith(b"*Landed copy: 1 phone-shaped token"), m)
+            self.assertTrue(m.endswith(b"its only output is review " + MARKED + b" by the bot\n"), m)
 
 
 if __name__ == "__main__":
