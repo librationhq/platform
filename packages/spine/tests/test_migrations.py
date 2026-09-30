@@ -1222,6 +1222,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # test_drain_claim_is_indexed_at_flood_scale, which is the re-witness
     # this list asks for.
     "0010": ["DROP INDEX"],
+    # 0129 (OV-1, the founder's ruling 160: a drained queue row is marked
+    # and its words removed, never deleted) RE-CREATES the queue's three
+    # indexes UNDER THEIR OWN NAMES, each now partial on the ACTIVE set
+    # (`drained_at IS NULL`), so the finished history the queue now keeps
+    # stays off every read the arrival path and the beat run. A DROP +
+    # CREATE pair per index, in file order: claim_by_channel, age,
+    # unchanneled. Nothing is left unindexed; the apply harness's
+    # four-name census holds by name.
+    # RE-WITNESSED BY NAME: the claim by
+    # test_damper.test_drain_claim_is_indexed_at_flood_scale; the age by
+    # test_damper.test_queue_age_read_is_indexed_at_flood_scale (which now
+    # EXPLAINs `damper._AGE_SQL`) and by
+    # test_damper.test_every_QUEUE_READ_rides_the_ACTIVE_set_at_flood_scale;
+    # the unchanneled sweep and the worker's two reads by that same test.
+    # RESIDUAL, NAMED: the claim index's PARTIALITY has no witness — a
+    # finished row's channel is NULL, so a full index serves the same
+    # plans; what it costs is size only (plan OV-1's D3, measured by maker
+    # 4770's sabotage s20).
+    "0129": ["DROP INDEX", "DROP INDEX", "DROP INDEX"],
     # 0100 WIDENS `spine.intake_overflow.source_channel`'s GENERATED
     # expression by the one word 0078 ratified (`member_sms`), finishing
     # that migration's own ruling in the home it missed. It is a
