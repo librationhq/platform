@@ -456,3 +456,26 @@
 - *#120 `e547c83a` (maker 4667; door 4671 SAFE on `00bbd5a1`): the product's governed console routes read the request as `req`, conforming to the unchanged template-store reader scan; no instrument changes.*
 - *The new witness modules (`test_governed_handoff.py`, `test_governed_handoff_races.py`, the SMS distress additions to `test_overlay_release.py`): behaviour witnesses the `spine-statespec` shards sweep, the class the notes after entry 16 and in L7 left unentered. Two `acceptance_…` methods in `test_governed_handoff.py` sit outside default discovery by design (PR-97, PR-110), so the 30-minute stale seal is not in the gate (door 4725's A6).*
 - *The SMS distress unit (#149–#152; door 4695 SAFE at `249bbac2`), the path witnesses (#145; door 4690 SAFE at `1be34465`), the witness words (#146–#147; door 4700 SAFE at `0425c9f9`), the Cut C witnesses (#127–#137; door 4672 REFUSED at `3d821f52`, then SAFE on `203309dc`), the performer (#138–#144, less the element of entry 22), the durable fake (#90–#94) and the Cut A and Cut B units: product and added witnesses; none parses, scans or counts other code, and door 4725's AST comparison of every incumbent instrument file finds no other changed item. If the landing door reads any of them otherwise, it says so.*
+
+*Note, 2026-09-30 (records part 15): three statements in entries 17, 23 and 24 are corrected here in landing door 4716's own words, advisories A1, A2 and A7 of its report on L8 (pull request 315), carried in this landing as `evidence/doors/r16-part8-2026-09-30/LANDING-DOOR-4716.md`. Nothing in the entries is edited; each item points back to its entry. Under each quotation, what the hand measured on `main` at `aec4670b` before writing this note.*
+
+- *Entry 17, its item "What it admits, measured", the parenthetical "(0003, 0120 and 0127 are the only three that do)":*
+
+> - **A1. Register entry 17's parenthetical "(0003, 0120 and 0127 are the only three that do)" omits 0002.** `db/migrations/0002_sealed_store.sql:125` defines `CONSTRAINT card_scope CHECK (` inside `CREATE TABLE`.
+>   - The parenthetical is true only if "define" means an `ADD CONSTRAINT` statement.
+>   - The proof is unaffected: 0120 is the last definer before 0127, and 0127 minus its arm equals 0120 (finding 5).
+>   - A later dated note can correct it; nothing is edited.
+
+  *Measured: `db/migrations/0002_sealed_store.sql:125` reads `CONSTRAINT card_scope CHECK (`; the `ADD CONSTRAINT card_scope` statements are at `0003_cards_and_tuple.sql:29`, `0120_the_page_lane.sql:69` and `0127_governed_emergency_handoff.sql:1878`.*
+
+- *Entry 23, condition 1 ("The changed file signed by an ordinary door: doors 4678 and 4679"):*
+
+> - **A2. "the ordinary doors 4678 and 4679" is a mislabel.** The phrase is in the message's ruling-123 (i), #148's added trailer and entry 23's condition 1. Door 4679 is the unit's bypass door (`BYPASS-4679*.md`, "I built none of this unit."). Condition (i) is met by 4678 alone.
+
+  *Measured: entry 23's condition 1 reads, bold marks aside, "The changed file signed by an ordinary door: doors 4678 and 4679"; the door's quoted phrase itself stands in L8's landing message (`aec4670b`, twice) and in #148's added trailer (`47f862a4`, once), which are commits and are not edited. `evidence/doors/governed-cut-c-performer-2026-09-30/BYPASS-4679.md` is headed "DOOR 4679 — BYPASS door on maker 4677's Cut C performer"; `DOOR-4678.md` beside it is headed "DOOR 4678 — ordinary door on maker 4677's unit C-P".*
+
+- *Entry 24, the bypass door's line (door 4712, "charged with …"):*
+
+> - **A7. Entry 24 quotes a charge not found in 4712's report.** The charge is "enumerate every check before and after; does any weaken, skip or acquire a bypass?". It is in maker 4706's draft, not in `BYPASS-4712.md`, which answers "The bypass question" in its own words. The message's sentence "0127 takes eleven table locks … none is ACCESS EXCLUSIVE or EXCLUSIVE" counts only the explicit `LOCK TABLE` statements. The migration's own DDL takes its ordinary implicit locks at apply, as every migration's does.
+
+  *Measured: the quoted charge occurs 0 times in `evidence/doors/governed-0127-amendment-2-2026-09-30/BYPASS-4712.md`, whose section is headed "The bypass question, answered", and once in `evidence/makers/governed-0127-amendment-2-2026-09-30/MAKER-4706.md`.*
