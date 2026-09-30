@@ -259,3 +259,4 @@
 - 4804 RA-1 builder `a3aa38a4e5344cce0` — dispatched 22:12Z (2026-10-01). Resumed: 4792 (`a5d9f42e5d68c9e28`, DM-1 errata re-check).
 - 4798 PII-1 landing maker (L10) `ad82afdd14b8fb244` — dispatched 22:23Z (2026-10-01), after #318 merged (main e1273607).
 - 4806 OV-1 ordinary door `ae96bf0067ae3e2d2`; 4807 OV-1 bypass door `acdd218f71251be6f` — dispatched 22:26Z (2026-10-01).
+- 4808 SMS-1 witness maker `a375f216f4e3d7124`; 4809 TH-1 witness maker `a21b70c54914ee52d` — dispatched 22:35Z (2026-10-01).
