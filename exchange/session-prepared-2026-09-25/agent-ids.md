@@ -202,3 +202,4 @@
 - 4710 · a5988da51100b9ce3 · Records door 4710: pull request 302 (records part 14)
 - 4714 · a8337fa35fb9a5d17 · Door 4714: the ride-back's witnesses, round two
 - 4715 → a2830ef5ad4716af0 (L1 landing maker; dispatched 2026-09-30 ~07:20 IST)
+- correction (2026-09-30 07:16 IST, read from the clock): 4715 was dispatched BEFORE 07:14 IST — the records commit that named it was made at 07:14 IST by the clock; "~07:20" above was an estimate, and estimates are not times.
