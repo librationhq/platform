@@ -252,3 +252,4 @@
 - 4775..4781 — audit of every fork (early rulings+D; rulings 19-118; 119-175+handoffs; PR-1-95; PR-96-190; plans+admissions; canon vs build) — `a2964cf5edfb4e42e` `a9be3e7913c4c9838` `abf1d0d41d40f7e54` `a02b7c53e1833c9a4` `a755b4b855440ee6d` `a1c4e2e4b32fce0a6` `ace28f28c28e686f9` — dispatched 2026-10-01 ~20:45Z
 - 4782 PII-1 ordinary door `a14390b3d26ae8e95`; 4783 PII-1 bypass door `abded6579d245a028`; 4784 EM-2 ordinary door `acbcc28b27acd3b05`; 4785 EM-2 second door `a5fd2a8b7471614bc` — dispatched 2026-10-01 ~20:50Z
 - 4786 — ride-back pair landing maker — `acc9bf71e1fe77dfa` — dispatched 20:58:49Z
+- 4789 TW-2 plan `ac3f9b3484f0134b4`; 4790 FD-1 plan `ac6e534c866b7492c`; 4791 AU-2 plan door `a1196ff5a6b6b3ccb`; 4792 DM-1 plan door `a5d9f42e5d68c9e28` — dispatched 21:27:55Z
