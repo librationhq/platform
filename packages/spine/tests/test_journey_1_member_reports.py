@@ -32,7 +32,7 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | — | every session-less route the route census classifies, pinned; its GETs asked with her ids | ANYONE |
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
 | ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/ratify` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
-| ⑥b the outsider re-enters | `…/reopen` · **BEAT** with the pinned authority · `GET /api/reports/{id}` · `…/ratify` · **BEAT** | NAMED HUMAN · worker · the MEMBER · NAMED HUMAN · worker |
+| ⑥b the outsider re-enters | `…/reopen` · **BEAT** with the pinned authority · ~~`GET /api/reports/{id}`~~ `GET /r/{receipt}` · `…/ratify` · **BEAT** | NAMED HUMAN · worker · the MEMBER · NAMED HUMAN · worker |
 | ⑦ appeals | reads, and one refused TRUNCATE | — |
 | ⑧ the stranger | **BEAT 5** · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
@@ -43,8 +43,13 @@ fixed sentence that echoes nothing; ② a receipt by SMS carrying the standing
 directory; a malformed message refused flat; ③ the tripwire in Spanish leads
 the reply with 911 and puts the card first on the desk's queue; ④ a second
 report is a second card and the first is untouched — and the member surface,
-`/api/reports`, has one read, ⑥b's, which answers her report exactly as it
-answers an id that names no report, so nothing reads her report back. THE
+`/api/reports`, has ~~one read, ⑥b's, which answers her report exactly as it
+answers an id that names no report, so nothing reads her report back~~ no
+read: her report's status opens only at the receipt's door, `/r/{receipt}`,
+for whoever kept the link, on another device too, and her report id there is
+refused exactly as a link that opens nothing — so a member who lost the link
+before keeping it can only report again (corrected 2026-09-30, words only, by
+maker 4766 under ruling 144 — the receipt's door, MB-1). THE
 CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
 `test_console_route_guard._resolved()` classifies the app's routes by method
 and path; its `verbs()` drops HEAD and OPTIONS beside another method
@@ -77,11 +82,17 @@ sees a new or removed route, never a changed answer; ⑤ an ambiguous card is no
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
 after the render, only by a session — and no terminal while the hold is live;
-⑥b her read tells her nothing — the same flat 404 as an id that names no
-report — until her card is back in triage, and then says so in words; the
+⑥b ~~her read tells her nothing — the same flat 404 as an id that names no
+report — until her card is back in triage, and then says so in words~~ her
+status page says where her report is at each step — with the campus while it
+waits in triage, turned away as not the campus's, opened again, back in
+triage in the hand's words; the
 ratification the wrong verdict followed is disowned, so the beat that returns
-the card routes nothing, and only a fresh one carries it on, after which the
-read again has nothing to say that it can stand behind;
+the card routes nothing, and only a fresh one carries it on, after which ~~the
+read again has nothing to say that it can stand behind~~ her page says the
+report was given to the role that owns it, at the place it was about
+(corrected 2026-09-30, words only, by maker 4766 under ruling 144 — the
+receipt's door, MB-1);
 ⑦ nothing produced an appeal, and the table refuses its own removal; ⑧ GREEN
 with the head pinned — and RED on a re-attributed report.
 
@@ -99,8 +110,14 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     route is session-less and keyed by `report_id` alone, which the open
     queue serves, so anyone could advance an SMS card by it and seal a false
     `surface: member_web` deflection.
-  * **J-1.interrupted's cure** (G-A13-a): no member session and no status
-    door; ④ walks the one path there is.
+  * **J-1.interrupted's cure** (G-A13-a): ~~no member session and no status
+    door; ④ walks the one path there is~~ its returning half is built — the
+    receipt's door (MB-1) opens her status on any device, any day, to
+    whoever kept the link, and ④ opens it on another client; its other half
+    is not: there is no member session, so a link lost before it was kept
+    still leaves only a new report, which ④ walks (MB-2's code door is the
+    later cure). (Corrected 2026-09-30, words only, by maker 4766 under
+    ruling 144 — the receipt's door, MB-1.)
   * The breaker's elevation of the 911 line (§5.1a(iii)) and the manual
     route door (`POST …/route`, only from `routing_exception`) are built and
     witnessed elsewhere; no card of this evening reaches either.
@@ -117,9 +134,16 @@ for `window.py::assemble_window`, 0119's row). Nothing is approved or sent:
 the member's journey ends at drafts no human has signed, and the fake wire
 carries nothing. ⑥b's words are the hand's, drafted under ruling 100 in the
 register of the seated reporter's return
-(`exchange/SEATED_SENTENCES_2026-09-24.md` §3) and his to strike or amend; no
+(`exchange/SEATED_SENTENCES_2026-09-24.md` §3) and his to strike or amend; ~~no
 screen links to that read and no text or email carries it, so a reporter
-learns of it only by asking with the report id her receipt gave her. The
+learns of it only by asking with the report id her receipt gave her~~ her
+status page's other words are his seated sentences of that table where
+their slots fill, and the hand's drafts, each marked "DRAFT — not seated",
+where they do not or where none is seated; the refusal page is the hand's
+too, and every page carries "DRAFT, not locked" until his member design
+round; the web receipt links the page, and no text or email carries it yet
+(MB-1s). (Corrected 2026-09-30, words only, by maker 4766 under ruling 144 —
+the receipt's door, MB-1.) The
 anchoring authority is the local test-TSA; doors 4506 and 4510 could not
 verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this file
 drives that same path. The export is the WHOLE tenant chain
@@ -135,16 +159,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from html.parser import HTMLParser
 
 from packages.spine.tests import stranger_capture as capture
-import uuid
 from datetime import timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine import worker  # noqa: E402
+from packages.spine import ride_back, worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
@@ -173,14 +197,24 @@ WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: email opt-out's two (ruling 116; G-J1-b2), and by the ride-back answer's
 #: one (2026-09-30, U-RP). The GETs: the console's
 #: declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC and
-#: DOCKETED_OPEN), the member's one read (⑥b's, J-1.outsider), the intake
+#: DOCKETED_OPEN), ~~the member's one read (⑥b's, J-1.outsider)~~ the
+#: receipt's door (her status page, ④, ⑥ and ⑥b's), the intake
 #: posture, the notice page, the email opt-out's confirmation, the liveness
 #: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
 #: the render seal, the seat's sign-in and sign-out, the two provider
 #: webhooks, the email opt-out's act, and the reporter's answer to the
-#: ride-back ask (2026-09-30).
+#: ride-back ask (2026-09-30). (Corrected 2026-09-30, words only, by maker
+#: 4766 under ruling 144 — the receipt's door, MB-1.)
 SESSIONLESS = {
-    "GET /api/reports/{report_id}",
+    #: 2026-09-30 (the receipt's door, MB-1; maker 4766; ruling 144): the
+    #: receipt's door replaces the member's one read, one for one, so the
+    #: set stays 23 — ~~`GET /api/reports/{report_id}`~~, keyed by a report
+    #: id the open queue serves to anyone, gives way to `GET /r/{receipt}`,
+    #: keyed by the capability only her receipt carries. It gives a holder
+    #: of her ids nothing: her report id there is refused exactly as a link
+    #: that opens nothing (④), and her receipt opens that one report's
+    #: status and nothing else — no words of hers, no id, no person.
+    "GET /r/{receipt}",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
@@ -218,6 +252,43 @@ EVIDENCE_ROW = ["claim", "confidence", "created_at", "evidence_withheld",
 NOTICE = ["approval", "confession", "deliveries", "expiry", "harm_correction",
           "notice_id", "owner_ref", "recipient_count", "state", "urgency",
           "words"]
+
+
+class _PageTexts(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.texts, self._open = [], None
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("p", "h1"):
+            self.end()
+            self._open = []
+
+    def handle_endtag(self, tag):
+        if tag in ("p", "h1"):
+            self.end()
+
+    def handle_data(self, data):
+        if self._open is not None:
+            self._open.append(data)
+
+    def end(self):
+        if self._open is not None:
+            self.texts.append(" ".join(" ".join(self._open).split()))
+            self._open = None
+
+
+def _page_texts(page):
+    """What a person reads on a server-rendered page: the text of each `<p>`
+    and `<h1>`, in order, its whitespace joined and its entities unescaped
+    — the one reader this journey, `test_member_door` and the two teeth the
+    receipt's door rewrote share (MB-1; door 4740's A5). A JSON body or the
+    SPA shell reads as `[]`."""
+    reader = _PageTexts()
+    reader.feed(page)
+    reader.close()
+    reader.end()
+    return reader.texts
 
 
 def _ambiguous(step):
@@ -394,6 +465,26 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual(self._reports(), 0, "a refused report was written")
         receipt = self._report(OKAFOR, "The Loop Hall lounge lights are out "
                                        "and every outlet is dead.")
+        # …and the receipt carries the key to her report's status, which
+        # opens that one report's status and nothing else (ruling 144).
+        self.assertIsNotNone(receipt.get("receipt"),
+                             "the web receipt carries no key to her report's "
+                             "status (the receipt's door, ruling 144)")
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import receipt_door as door
+
+        def page(*said):
+            # her status page as she reads it: the standing safety line,
+            # the title, what it says of her report, and the page's mark
+            return [ride_back.SAFETY, door.TITLE, *said, ride_back.DRAFT_MARK]
+
+        def drafted(words):
+            return f"{words} {door.NOT_SEATED}"
+
+        still = drafted(door.NO_NEED_TO_REPORT_AGAIN)
+        private = drafted(door.ANYONE_WITH_THE_LINK)
+        received = page(drafted(door.DRAFTS["received"]), still, private)
         first = receipt["card_id"]
         self.assertFalse(receipt["emergency_redirect"])
         self.assertEqual(self._card(first), ("received", "none"))
@@ -448,28 +539,40 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual(self._card(nadia_card), ("received", "engaged"))
 
         # ── ④ THE INTERRUPTED MEMBER. She lost the page before reading her
-        # receipt. There is no member session, and the member surface's one
+        # receipt. There is no member session, and ~~the member surface's one
         # read (⑥b's) tells only a report that went back to triage: asked
         # about hers, it answers exactly as it answers an id that names no
-        # report. So she can only report again, and that second report is a
+        # report~~ the member surface has no read: her status opens only at
+        # the receipt's door, for whoever kept the link — on another client
+        # too, as below — and her report id there is refused exactly as a
+        # link that opens nothing (corrected 2026-09-30, words only, by maker
+        # 4766 under ruling 144 — the receipt's door, MB-1). So she can only
+        # report again, and that second report is a
         # second card with the first untouched. (What the console's open
         # reads give anyone holding her ids is pinned after BEAT 1, once
         # there is something to read; the census's reach is the
         # docstring's.)
         served = sorted(verb_path for verb_path, _, _ in _resolved()[0])
         self.assertEqual([v for v in served if " /api/reports" in v],
-                         ["GET /api/reports/{report_id}",
-                          "POST /api/reports", "POST /api/reports/"
+                         ["POST /api/reports", "POST /api/reports/"
                           "{report_id}/deflection-rendered"],
                          "the census finds a new route on the member "
                          "surface: a read-back door for a report, with no "
                          "member session behind it")
-        nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")
+        nowhere = self.client.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404, nowhere.text)
-        self.assertEqual(
-            self.client.get(f"/api/reports/{receipt['report_id']}").json(),
-            nowhere.json(), "the member surface's read told her report "
-                            "apart from one that does not exist")
+        returning = TestClient(self.api.app)
+        self.addCleanup(returning.close)
+        opened = returning.get(f"/r/{receipt['receipt']}")
+        self.assertEqual((opened.status_code, _page_texts(opened.text)),
+                         (200, received),
+                         "her receipt's link did not open her report's "
+                         "status on another client")
+        by_id = self.client.get(f"/r/{receipt['report_id']}")
+        self.assertEqual((by_id.status_code, by_id.text),
+                         (nowhere.status_code, nowhere.text),
+                         "her report id, which the open queue serves to "
+                         "anyone, opened what only her receipt may")
         again = self._report(OKAFOR, "Reporting again: the Loop Hall lounge "
                                      "is still dark and I lost my receipt.")
         self.assertNotEqual(again["card_id"], first)
@@ -534,7 +637,7 @@ class JourneyOne(unittest.TestCase):
         words = ("The Loop Hall lounge lights are out and every outlet is "
                  "dead.")
         ids = {"card_id": first, "report_id": receipt["report_id"],
-               "token": receipt["report_id"]}
+               "token": receipt["report_id"], "receipt": receipt["receipt"]}
         with_words, with_ids = set(), set()
         for read in sorted(v for v in sessionless if v.startswith("GET ")):
             body = self.client.get(
@@ -616,16 +719,17 @@ class JourneyOne(unittest.TestCase):
                                      "building across the street from Loop "
                                      "Hall.")
         fire = smoke["card_id"]
-        mine = f"/api/reports/{smoke['report_id']}"
+        mine = f"/r/{smoke['receipt']}"
 
-        def untold(when):
-            # ⑥b's read of her report, answering as it answers an id that
-            # names no report: it has nothing yet that it may tell her
+        def shown(when, texts):
+            # her status page, opened with her receipt: what it says of her
+            # report at this step, whole, and nothing else
             r = self.client.get(mine)
-            self.assertEqual((r.status_code, r.json()),
-                             (404, nowhere.json()),
-                             f"her read {when} is not the answer an id that "
-                             "names no report gets")
+            self.assertEqual((r.status_code, _page_texts(r.text)),
+                             (200, texts),
+                             f"her status page {when} does not say where her "
+                             "report is, in its words and no others")
+            return r
 
         self.assertTrue(smoke["emergency_redirect"])
         self.assertEqual(self._card(fire), ("received", "engaged"))
@@ -675,7 +779,7 @@ class JourneyOne(unittest.TestCase):
             "reason": "smoke beside the hall; taken as the hall's own"})
         self.assertEqual(taken.status_code, 200, taken.text)
         self.assertEqual(self._card(fire), ("triaged", "handoff_confirmed"))
-        untold("while her card is in triage the first time")
+        shown("while her card is in triage the first time", received)
         closed = self.client.post(dispose, json=verdict)
         self.assertEqual(closed.status_code, 200, closed.text)
         self.assertEqual(self._card(fire),
@@ -688,10 +792,16 @@ class JourneyOne(unittest.TestCase):
         # `triaged` by the statespec's own `reopen_verdict_error` and
         # disowns the ratification the wrong verdict followed — that beat
         # routes nothing, and only a fresh ratification carries the card on.
-        # Her read says nothing until the card is back in triage (the same
+        # ~~Her read says nothing until the card is back in triage (the same
         # answer as an id that names no report), then says so in words, and
-        # says nothing again once the card has left triage for an owner.
-        untold("of her closed report")
+        # says nothing again once the card has left triage for an owner.~~
+        # Her status page says where her report is at each step: turned
+        # away, opened again, back in triage in the hand's words, then given
+        # to the role that owns it. (Corrected 2026-09-30, words only, by
+        # maker 4766 under ruling 144 — the receipt's door, MB-1.)
+        shown("of her closed report",
+              page(door.SEATED["not_campus"],
+                   drafted(door.DRAFTS["not_campus"]), private))
         again_ours = self.client.post(
             f"/api/console/cards/{fire}/reopen",
             json={"reason": "the smoke was the hall's own boiler vent; "
@@ -699,7 +809,8 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual(again_ours.status_code, 200, again_ours.text)
         self.assertEqual(self._card(fire),
                          ("reopened_for_correction", "handoff_confirmed"))
-        untold("before her card is back in triage")
+        shown("before her card is back in triage",
+              page(drafted(door.DRAFTS["reopened"]), still, private))
         b6 = self._beat(ca=ca)
         self.assertEqual(b6["terminal"],
                          {"resolved": 0, "returned": 1, "held": []})
@@ -711,10 +822,8 @@ class JourneyOne(unittest.TestCase):
                          "the beat routed the card on — or held the window "
                          "with — the ratification its verdict error "
                          "disowned")
-        told = self.client.get(mine)
-        self.assertEqual((told.status_code, told.json()),
-                         (200, {"state": "reentered_triage",
-                                "words": self.api.REENTERED_TRIAGE}))
+        told = shown("once her card is back in triage",
+                     page(door.REENTERED_TRIAGE, private))
         for kept in (OKAFOR, SEAT, "boiler", "smoke", fire):
             self.assertNotIn(kept, told.text, "her read says more than that "
                                               "her report is back")
@@ -735,7 +844,10 @@ class JourneyOne(unittest.TestCase):
             self.assertEqual(cur.fetchall(), [("utility.electric_power",)],
                              "the card was routed on the claim its verdict "
                              "error disowned")
-        untold("once her card has an owner")
+        shown("once her card has an owner",
+              page(door.SEATED["routed"].replace("{place}", "Loop Hall")
+                   .replace("{owner role}", "Loop Facilities"),
+                   still, private))
 
         # ── ⑦ APPEALS. A verdict went against her report, and nothing
         # produced an appeal: no route in the census offers one and the
