@@ -621,9 +621,10 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
     """The hold, through the real webhook, the damper and the worker's beat.
 
     The class builds its own database. W1 runs on the seed campus (the one
-    the living loop's stranger exports); W2, W3 and W5 each on a fresh
+    the living loop's stranger exports); W2, W3, W5 and W6 each on a fresh
     isolated campus (`gh.handoff_isolated_store_fixture`). No sleep, no
-    clock override, no trigger disablement, no skip.
+    clock override, no trigger disablement, no skip. W6 alone is green
+    before the build: it guards the web, which the ruling does not reach.
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -913,6 +914,74 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         self.assertEqual(lane, "tripwire_lexicon",
                          "a held text drained from the old queue sorts last")
         self.assertEqual(overlay, "engaged")
+
+    def test_a_WEB_report_carrying_a_RESERVED_WORD_is_NOT_HELD_the_ruling_names_texts(self):
+        """W6 — the web is untouched: ruling 127 is about a TEXTED word.
+
+        Failure mode: the build computes the hold inside `intake_report`
+        without its channel condition, so a WEB report whose words are only
+        a reserved word, or that carries 911 or SOS as its own word among
+        ordinary facilities words, is held at birth — an emergency hold from
+        a channel the ruling does not reach. The web has its own floor: the
+        rendered deflection and the danger tripwire.
+
+        Construction: one fresh isolated campus with one on-call row; two
+        texts the danger tripwire does NOT fire on — proved first by the
+        tripwire's own answer, as FIXTURE lines — a bare "SOS" and a
+        facilities report with 911 as its own word; both filed through
+        `POST /api/reports`; then one beat of the worker.
+
+        Surfaces read: the store's overlays; the route's
+        `emergency_redirect`; each report's lane; the staged
+        `report.received` payload — the design seals `reserved_word` on
+        `member_sms` payloads only (plan 4729 §1.3.1, D-5), so a web payload
+        carries NO `reserved_word` key, beside `tripwire.hit` False; and,
+        after the beat, the campus's episodes and pages.
+
+        GREEN AT THE BASE, SAID PLAINLY: nothing holds a web reserved word
+        today, so this witness is not red first — it is the guard the build
+        must not break. σ once the build exists: the hold computed without
+        its channel condition inside `intake_report` (`held = hit or
+        reserved_word_hit(content_text)`, or `engages` called with the
+        channel fixed to `member_sms`). Expected red: the overlays,
+        `['engaged', 'engaged'] != ['none', 'none']`. The page leg is the
+        downstream promise and not that σ's witness: no pass takes a web
+        card whose deflection never rendered.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (db_util.TENANT, "fictional-web-oncall"))
+        texts = ("SOS", "The fictional printer in room 911 is out of toner")
+        for text in texts:
+            self.assertIs(tripwire.tripwire_hit(text), False,
+                          f"FIXTURE: the danger tripwire fires on {text!r}")
+        filed = []
+        for text in texts:
+            response = self.client.post("/api/reports",
+                                        json={"content_text": text})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["disposition"], "admitted",
+                             "FIXTURE: the web report was queued, not filed")
+            filed.append(response.json())
+        cards = [f["card_id"] for f in filed]
+        self.assertEqual([self._overlay_of(card) for card in cards],
+                         ["none", "none"],
+                         "a web report was held for a word the ruling gives "
+                         "only to texts")
+        self.assertEqual([f["emergency_redirect"] for f in filed],
+                         [False, False])
+        self.assertEqual([self.conn.execute(
+            "SELECT intake_priority FROM spine.reports WHERE tenant_id = %s "
+            "AND report_id = %s", (db_util.TENANT, f["report_id"])).fetchone()[0]
+            for f in filed], ["normal", "normal"])
+        for card in cards:
+            staged = self._received(card)
+            self.assertEqual(("reserved_word" in staged,
+                              staged["tripwire"]["hit"]), (False, False), card)
+        gh.cutc_beat(self, None, "fictional-reserved-w6")
+        self.assertEqual([gh.cutc_episode(self, card) for card in cards],
+                         [None, None])
+        self.assertEqual(gh.cutc_pages(self), [])
 
 
 if __name__ == "__main__":
