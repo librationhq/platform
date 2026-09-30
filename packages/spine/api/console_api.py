@@ -1062,7 +1062,11 @@ class HandoffIn(BaseModel):
     the person was handed off'. Bounded like every sibling act's reason
     (the M5a door: a bare `str` let a blank reason past the model to
     come back as a mislabeled 409, and an unbounded one would seal
-    unlimited operator text into the chain)."""
+    unlimited operator text into the chain).
+
+    (2026-10-01, EM-1, ruling 126: the same body carries a texted report's
+    recorded contact attempt, whose reason is what was tried, in the
+    human's words.)"""
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
     _text = field_validator("reason")(storable_text)
@@ -1117,7 +1121,13 @@ def console_handoff_confirmed(
     at the guard; 422 for a blank or oversize reason at the model's edge;
     409 for everything `confirm_handoff` refuses — the CAS's sentence
     naming the actual overlay state, the visible-character belt beneath
-    the model, and a tenancy-context misconfiguration alike."""
+    the model, and a tenancy-context misconfiguration alike.
+
+    (2026-10-01, EM-1, the founder's ruling 126: for a texted report the
+    first half is not the member surface's — no surface can render a
+    text a deflection — but a named human's own recorded attempt,
+    `POST /cards/{id}/contact-attempted`, below; this door then applies to
+    it unchanged.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:

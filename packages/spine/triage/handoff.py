@@ -856,7 +856,10 @@ _UNDISCOVERED = (
 #: (2026-10-01, EM-1, ruling 126: "can never gain a compatible predecessor"
 #: stands, and the card is no longer unclosable — a named human's recorded
 #: attempt, `triage/release.py::record_contact_attempt`, moves it to
-#: `contact_attempted`, and the incumbent confirmation then releases it.)
+#: `contact_attempted`, and the incumbent confirmation then releases it.
+#: And, door 4695's A2, ~~"pass 5 pages the on-call human"~~: pass 5 pages
+#: the on-call human where a contact is configured; otherwise the episode
+#: reads `unconfigured_contact` and no page is fabricated.)
 # ponytail: `_discover` does not re-read this predicate under the card lock.
 # Safe because no product path changes a card's reports or moves an SMS-only
 # card's overlay, and the guard derives every recorded value under the card
@@ -866,7 +869,10 @@ _UNDISCOVERED = (
 # overlay"~~ — one does now, a named human's recorded attempt, which moves
 # it to `contact_attempted` under the card lock. The ceiling still holds: a
 # card nominated here and attempted before `_discover` runs is recorded from
-# what the guard reads under that lock, so truthfully.)
+# what the guard reads under that lock, so truthfully. And, door 4695's A2,
+# ~~"no product path changes a card's reports"~~: no product path changes a
+# report's channel or card — the content shredder, `store/envelope.py`,
+# changes a report's text only.)
 # ponytail: a tenant scan by overlay, as pass 1; an index on (tenant_id,
 # overlay) if a campus ever carries many.
 _SMS_ONLY_ENGAGED = (
