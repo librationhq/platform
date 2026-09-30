@@ -770,6 +770,8 @@ BEGIN
   PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;
   PERFORM 1 FROM spine.emergency_handoff_heads WHERE tenant_id=NEW.tenant_id FOR UPDATE;
+  -- E-27: a discovery that waited on the card or the head is stamped after the wait.
+  moment:=clock_timestamp();
   src:=spine.eh_predecessor(NEW.tenant_id,NEW.card_id);
   NEW.attempt_ids:=ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
   NEW.predecessor:=NULL;NEW.predecessor_seq:=NULL;
@@ -1046,6 +1048,9 @@ BEGIN
  PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;
  PERFORM 1 FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=NEW.episode_id FOR UPDATE;
  e:=(SELECT x FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id);initial:=e;
+ -- E-27 (PR-142 (3)): the clock is read again under the card and episode locks; a
+ -- reading taken before a lock wait is older than what the lock's holder committed.
+ moment:=clock_timestamp();
  IF TG_OP='INSERT' AND moment<e.last_observed_at THEN PERFORM spine.eh_refuse('eh_clock_uncertain'); END IF;
  IF TG_OP='INSERT' THEN
   epoch:=spine.eh_current_epoch(NEW.tenant_id,NEW.episode_id);
@@ -1223,6 +1228,8 @@ BEGIN
  PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;
  PERFORM 1 FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=a.episode_id FOR UPDATE;
  e:=(SELECT x FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=a.episode_id);initial:=e;
+ -- E-27: read again under the card and episode locks (as in eh_attempt_guard).
+ moment:=clock_timestamp();
  IF TG_OP='INSERT' THEN
   IF a.status<>'prepared' OR a.prepared_xid<>pg_catalog.pg_current_xact_id()
     OR a.transition_snapshot->>'outbox_state'<>'pending' THEN PERFORM spine.eh_refuse('eh_outbox_transition'); END IF;
@@ -1263,7 +1270,11 @@ BEGIN
    OR length(NEW.claimant) NOT BETWEEN 1 AND 128 OR NOT spine.is_visible_text(NEW.claimant)
    OR (OLD.lease_generation>0 AND (OLD.settled_generation IS DISTINCT FROM OLD.lease_generation
        OR OLD.settled_revision IS NULL)) THEN PERFORM spine.eh_refuse('eh_outbox_transition'); END IF;
-  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);PERFORM spine.eh_budget(NEW.tenant_id,moment);
+  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
+  -- E-27 B1 (PR-150): the campus's tenant row is locked, then the clock read again, so the
+  -- budget counts its window and the lease is stamped from a reading taken after every wait.
+  PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;moment:=clock_timestamp();
+  PERFORM spine.eh_budget(NEW.tenant_id,moment);
   NEW.lease_generation:=OLD.lease_generation+1;NEW.lease_expires_at:=moment+interval '10 seconds';NEW.pinned_epoch:=epoch;
   NEW.settled_generation:=NULL;NEW.settled_lookup_index:=NULL;NEW.settled_revision:=NULL;
   op:=CASE WHEN OLD.lease_generation=0 THEN 'lease_claimed' ELSE 'lease_reclaimed' END;
@@ -1331,6 +1342,10 @@ BEGIN
  epoch:=spine.eh_current_epoch(NEW.tenant_id,a.episode_id);
  PERFORM 1 FROM spine.emergency_handoff_outbox WHERE tenant_id=NEW.tenant_id AND attempt_id=NEW.attempt_id FOR UPDATE;
  o:=(SELECT x FROM spine.emergency_handoff_outbox x WHERE x.tenant_id=NEW.tenant_id AND x.attempt_id=NEW.attempt_id);
+ -- E-27 (PR-150 A1): the tenant row the budget locks is locked first, then the clock is read
+ -- again, after the epoch's card, head and episode locks and the outbox lock.
+ PERFORM 1 FROM spine.tenants WHERE tenant_id=NEW.tenant_id FOR UPDATE;
+ moment:=clock_timestamp();
  IF o.state IS DISTINCT FROM 'claimed' OR o.lease_expires_at<=moment OR o.pinned_epoch IS DISTINCT FROM epoch
    OR a.status<>'prepared' THEN PERFORM spine.eh_refuse('eh_permit_claim'); END IF;
  PERFORM spine.eh_budget(NEW.tenant_id,moment);
