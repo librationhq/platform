@@ -1,0 +1,14 @@
+d1af73206e78f440c362a1262589f118d2d35dd7
+start 2026-09-30T07:42:02+0530
+./Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+.....
+----------------------------------------------------------------------
+Ran 6 tests in 33.351s
+
+OK
+real 33.55
+user 32.82
+sys 0.47
+exit=0
+end 2026-09-30T07:42:36+0530

@@ -1,0 +1,2 @@
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+archmap --check exit=0

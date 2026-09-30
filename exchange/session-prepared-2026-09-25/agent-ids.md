@@ -207,3 +207,4 @@
 - 4696 (round 3) · af6cc5f832e2d3f65 · resumed by SendMessage for commit 3 (W-MOVED, E1's no-auto-ask assertion, the door's corrections)
 - 4718 · afbd3b497250e5530 · Maker 4718: the ride-back build (U-RP) on 923b9b40
 - 4716 · ad4ee33e6491abec1 · Door 4716: the landing door on pull request 303 (L1)
+- 4719 · aef964f880b573632 · Door 4719: the E-27 cure, ordinary

@@ -1,0 +1,26 @@
+applied rev_a to db/migrations/0127_governed_emergency_handoff.sql
+W1p tree rev_a = commit d1af73206e78f440c362a1262589f118d2d35dd7 with [rev_a] reverted, uncommitted
+0	3	db/migrations/0127_governed_emergency_handoff.sql
+start 07:40:00
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_trial_00 (__main__.W1p.test_trial_00) ... ok
+test_trial_01 (__main__.W1p.test_trial_01) ... ok
+test_trial_02 (__main__.W1p.test_trial_02) ... ok
+test_trial_03 (__main__.W1p.test_trial_03) ... ok
+test_trial_04 (__main__.W1p.test_trial_04) ... ok
+test_trial_05 (__main__.W1p.test_trial_05) ... ok
+test_trial_06 (__main__.W1p.test_trial_06) ... ok
+test_trial_07 (__main__.W1p.test_trial_07) ... ok
+test_trial_08 (__main__.W1p.test_trial_08) ... ok
+test_trial_09 (__main__.W1p.test_trial_09) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 19.074s
+
+OK
+trials recorded 10 of 10; unittest errors 0 failures 0
+W1p rev_a: false clock_uncertain 0 of 10 run, 0 not run
+exit=0
+end 07:40:20
+restored: porcelain lines 0; git diff --quiet exit 0

@@ -1,0 +1,19 @@
+d1af73206e78f440c362a1262589f118d2d35dd7
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+.......
+Slowest test durations
+----------------------------------------------------------------------
+0.409s     test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W6_the_organs_claim_that_waited_behind_a_campus_write_is_stamped_after_its_commit)
+0.371s     test_E27_W3_a_permit_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W3_a_permit_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp)
+0.347s     test_E27_W1_an_uncertain_write_that_waited_behind_a_named_humans_claim_writes_no_false_clock_uncertain (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W1_an_uncertain_write_that_waited_behind_a_named_humans_claim_writes_no_false_clock_uncertain)
+0.307s     test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W4_a_discovery_that_waited_behind_another_episodes_rows_is_stamped_after_their_stamp)
+0.307s     test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle)
+0.257s     test_E27_W3b_a_permit_that_waited_behind_a_campus_write_is_stamped_after_its_commit (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W3b_a_permit_that_waited_behind_a_campus_write_is_stamped_after_its_commit)
+0.255s     test_E27_W2_a_lawful_cancellation_that_waited_behind_a_claim_is_not_refused_as_a_clock_regression (packages.spine.tests.test_governed_handoff_races.GovernedHandoffCutCPerformerCure.test_E27_W2_a_lawful_cancellation_that_waited_behind_a_claim_is_not_refused_as_a_clock_regression)
+
+----------------------------------------------------------------------
+Ran 7 tests in 18.085s
+
+OK
+exit=0

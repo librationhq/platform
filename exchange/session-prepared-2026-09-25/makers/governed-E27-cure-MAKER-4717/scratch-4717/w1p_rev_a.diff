@@ -1,0 +1,14 @@
+diff --git a/db/migrations/0127_governed_emergency_handoff.sql b/db/migrations/0127_governed_emergency_handoff.sql
+index cb848e24..41544581 100644
+--- a/db/migrations/0127_governed_emergency_handoff.sql
++++ b/db/migrations/0127_governed_emergency_handoff.sql
+@@ -1048,9 +1048,6 @@ BEGIN
+  PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=e.card_id FOR UPDATE;
+  PERFORM 1 FROM spine.emergency_handoffs WHERE tenant_id=NEW.tenant_id AND episode_id=NEW.episode_id FOR UPDATE;
+  e:=(SELECT x FROM spine.emergency_handoffs x WHERE x.tenant_id=NEW.tenant_id AND x.episode_id=NEW.episode_id);initial:=e;
+- -- E-27 (PR-142 (3)): the clock is read again under the card and episode locks; a
+- -- reading taken before a lock wait is older than what the lock's holder committed.
+- moment:=clock_timestamp();
+  IF TG_OP='INSERT' AND moment<e.last_observed_at THEN PERFORM spine.eh_refuse('eh_clock_uncertain'); END IF;
+  IF TG_OP='INSERT' THEN
+   epoch:=spine.eh_current_epoch(NEW.tenant_id,NEW.episode_id);
