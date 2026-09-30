@@ -241,3 +241,7 @@
 - 4764 — AU-2 plan (ruling 166) — `a68b2fa486083f750` — dispatched 17:30:49Z
 - 4765 — EM-1 witness maker — `a114a257413a7cacd` — dispatched 17:30:49Z
 - 4766 — MB-1 witness maker — `aca160c083241dbde` — dispatched 17:30:49Z
+- 4767 — SMS-1 plan door — `a815e3955e0dd06f0` — dispatched 17:53:30Z
+- 4768 — PII-1 builder — `adf3459f07555d302` — dispatched 17:53:30Z
+- 4769 — DM-1 storm damper plan — `a10afbd3efc99f0db` — dispatched 17:53:30Z
+- 4770 — OV-1 witness maker — `aaa11c22051e8698e` — dispatched 17:53:30Z
