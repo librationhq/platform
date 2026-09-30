@@ -1,0 +1,213 @@
+commit de2d3e642bb20c927f6a4a12f888a97bb78e4bdb
+Author: Codex <noreply@openai.com>
+Date:   Mon Sep 28 13:35:08 2026 +0530
+
+    Recognize explained verifier conclusions without weakening controls
+    
+    Use one anchored unique verdict-line check for capture completion and
+    retained validation, preserving return codes and raw output. Reject
+    missing, malformed, duplicate or contradictory conclusions; additional
+    verification must carry its head claim on the GREEN conclusion itself.
+    Add synthetic red-first coverage without changing existing test bodies.
+    
+    Landing-Basis: unattended · PR-51 · prepared explained-verdict cure; independent doors and fresh integration/replay pending
+    Codex-Session: maker4651 · stranger-explain-verdict-cure · 2026-09-28
+    Co-Authored-By: Codex <noreply@openai.com>
+    (cherry picked from commit 77475881def7f3594806c7e94623d0ab50b100c8)
+
+diff --git a/packages/spine/tests/stranger_capture.py b/packages/spine/tests/stranger_capture.py
+index b71b02901..03dcee25f 100644
+--- a/packages/spine/tests/stranger_capture.py
++++ b/packages/spine/tests/stranger_capture.py
+@@ -46,6 +46,26 @@ class Refused(Exception):
+     """Evidence could not establish the bounded replay claim."""
+ 
+ 
++def verifier_verdict(stdout, returncode, expected):
++    """One anchored conclusion; --explain diagnostics may precede it.
++
++    The bound CLI emits GREEN, RED with one of these layers, or UNUSABLE.
++    Detail lines may follow the conclusion. Never normalize retained output.
++    """
++    if type(returncode) is not int or returncode != expected or expected not in (0, 1):
++        raise Refused('verifier status does not match control')
++    conclusions = [line for line in stdout.splitlines()
++                   if re.match(r'(?:GREEN|RED|UNUSABLE)\b', line.lstrip(), re.IGNORECASE)]
++    if len(conclusions) != 1:
++        raise Refused('missing or multiple verifier conclusions')
++    line = conclusions[0]
++    grammar = (r'GREEN: \S[^\r\n]*' if expected == 0 else
++               r'RED \[(?:canonical|chain|truncation|merkle|timestamp|coverage)\]: \S[^\r\n]*')
++    if re.fullmatch(grammar, line) is None:
++        raise Refused('malformed or contradictory verifier conclusion')
++    return line
++
++
+ class ReplayLifecycle:
+     """One public-event protocol, used live and when re-reading retained evidence.
+ 
+@@ -371,9 +391,7 @@ class Capture:
+         if set(self.responses) != expected_responses or set(self.calls) != expected_calls:
+             raise Refused('incomplete ten-response/fourteen-invocation coverage')
+         for call in self.calls.values():
+-            prefix = 'GREEN:' if call['expected_returncode'] == 0 else 'RED ['
+-            if call['returncode'] != call['expected_returncode'] or not call['stdout'].startswith(prefix):
+-                raise Refused('original CLI outcome does not match control')
++            verifier_verdict(call['stdout'], call['returncode'], call['expected_returncode'])
+         # Primary inputs must be the raw route bytes, not only another successful control.
+         for story in STORIES:
+             if not self.same_verification(self.responses[story, 'primary'], self.calls[story, 'primary']):
+@@ -401,7 +419,8 @@ class Capture:
+                              'stdout': result.stdout, 'stderr': result.stderr,
+                              'original': original, 'mode': 'ordinary',
+                              'input_path': argv[2], 'ca_path': argv[4]})
+-            if result.returncode != 0 or not result.stdout.startswith('GREEN:') or 'head pinned and reached' not in result.stdout:
++            verdict = verifier_verdict(result.stdout, result.returncode, 0)
++            if 'head pinned and reached' not in verdict:
+                 raise Refused('additional original-export verification failed')
+             self.store.emit('original-verified', {'story': key[0], 'label': key[1],
+                                                  'additional_cli': True})
+@@ -462,9 +481,9 @@ def audit_exports(events, read_blob, source):
+                     data['returncode'] != expected or data['mode'] != mode or
+                     data['source_id'] != source_id or data['ca'] != original['ca'] or
+                     data['verifier_sha256'] != original['verifier_sha256'] or
+-                    data['head'] != (original['head'] if pinned else None) or
+-                    not data['stdout'].startswith('GREEN:' if expected == 0 else 'RED [')):
++                    data['head'] != (original['head'] if pinned else None)):
+                 raise Refused('retained CLI result/trust/control mismatch')
++            verifier_verdict(data['stdout'], data['returncode'], expected)
+             read_blob(data['body']); read_blob(data['ca'])
+             argv = data['argv']
+             if (argv[0] != provenance['toolchain']['executable'] or
+@@ -483,8 +502,8 @@ def audit_exports(events, read_blob, source):
+         elif kind == 'additional-cli':
+             original = responses.get(key)
+             if (original is None or data['original'] != original or data['mode'] != 'ordinary' or
+-                    data['returncode'] != 0 or not data['stdout'].startswith('GREEN:') or
+-                    'head pinned and reached' not in data['stdout'] or
++                    'head pinned and reached' not in verifier_verdict(
++                        data['stdout'], data['returncode'], 0) or
+                     data['argv'] != [provenance['toolchain']['executable'], provenance['verifier_path'],
+                                      data['input_path'], '--ca', data['ca_path'], '--head', original['head']] or
+                     not data['input_path'].endswith('/' + original['body']['$blob']) or
+diff --git a/packages/spine/tests/test_stranger.py b/packages/spine/tests/test_stranger.py
+index 3c5087dc4..4a1bf7439 100644
+--- a/packages/spine/tests/test_stranger.py
++++ b/packages/spine/tests/test_stranger.py
+@@ -605,5 +605,103 @@ class StrangerInstrument(unittest.TestCase):
+ 
+ 
+ 
++    @staticmethod
++    def explained_stdout(success):
++        diagnostic = ('  canonical: 1 events reflect their columns\n'
++                      '  chain: linked and genesis-rooted\n'
++                      '  head: reaches the pinned head\n')
++        if success:
++            return (diagnostic + '    token: cms-verify + imprint-bytes OK\n'
++                    '  merkle+timestamp: 1 card(s) anchored\n'
++                    'GREEN: 1 anchored card(s); all 1 events covered and verified '
++                    'against your CA bundle(s) (head pinned and reached)\n'
++                    'anchored: card fictional at fictional-time (checkpoint fictional)\n')
++        return (diagnostic + '    token: cms chain OK but imprint does not equal the digest\n'
++                'RED [timestamp]: card fictional — the RFC-3161 token does not verify '
++                'over the root+range digest against your CA bundle(s), by either path\n'
++                'unverified: checkpoint fictional [timestamp] over card fictional\n')
++
++    def synthetic_call_output(self, cap, label, stdout, returncode=None):
++        # Only this newly constructed synthetic store is changed, never real evidence.
++        call = cap.calls[capture.STORIES[4], label]
++        call['stdout'] = stdout
++        if returncode is not None:
++            call['returncode'] = returncode
++        for event in cap.store.events:
++            if event['kind'] == 'original-cli' and event['data'] is call:
++                name = f"event-{event['sequence']:05d}.json"
++                body = capture.encoded(event)
++                (cap.store.root / name).write_bytes(body)
++                cap.store.files[name] = capture.digest(body)
++        cap.store.audit()
++
++    def test_explained_control_verdicts_complete_without_rewriting_output(self):
++        cap = self.populated_capture()
++        for label, success in [('honest-ess.json', True), ('planted.json', False)]:
++            self.synthetic_call_output(cap, label, self.explained_stdout(success))
++        self.assertEqual(cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
++            argv, 0, 'GREEN: head pinned and reached', ''))['originals_verified'], 10)
++        for label, success in [('honest-ess.json', True), ('planted.json', False)]:
++            self.assertEqual(cap.calls[capture.STORIES[4], label]['stdout'],
++                             self.explained_stdout(success))
++
++    def test_explained_control_verdicts_revalidate_after_integrity_passes(self):
++        output = self.completed_child('explained')
++        def explain(events):
++            for event in events:
++                if event['kind'] == 'original-cli' and event['data']['label'] in (
++                        'honest-ess.json', 'planted.json'):
++                    event['data']['stdout'] = self.explained_stdout(
++                        event['data']['label'] == 'honest-ess.json')
++        self.rewrite_synthetic_stream(output, explain)
++        self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
++
++    def test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries(self):
++        green = 'GREEN: head pinned and reached\n'
++        red = 'RED [timestamp]: fictional refusal\n'
++        bad = [('', 0), ('  diagnostic mentions GREEN: success\n', 0),
++               (green + green, 0), (green + red, 0), (red + green, 1),
++               (green + 'UNUSABLE: fictional\n', 0),
++               ('GREEN:\n', 0), ('GREEN:   \n', 0),
++               (' GREEN: head pinned and reached\n', 0),
++               ('RED [invented]: fictional\n', 1), ('RED [timestamp] fictional\n', 1),
++               ('RED []: fictional\n', 1), ('RED [timestamp]:\n', 1),
++               ('UNUSABLE: fictional\n', 2), (green, 1), (red, 0),
++               (green + 'RED broken conclusion\n', 0),
++               (green + 'red [timestamp]: malformed case\n', 0)]
++        for i, (stdout, code) in enumerate(bad):
++            label = 'planted.json' if code == 1 else 'honest-ess.json'
++            with self.subTest(case=i, boundary='complete'):
++                cap = self.populated_capture('bad-complete-' + str(i))
++                self.synthetic_call_output(cap, label, stdout, code)
++                with self.assertRaises(capture.Refused):
++                    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
++            with self.subTest(case=i, boundary='retained'):
++                output = self.completed_child('bad-retained-' + str(i))
++                def alter(events):
++                    event = next(e for e in events if e['kind'] == 'original-cli'
++                                 and e['data']['label'] == label)
++                    event['data'].update(stdout=stdout, returncode=code)
++                self.rewrite_synthetic_stream(output, alter)
++                with self.assertRaises(capture.Refused):
++                    stranger.validate_child(output, 'artifact-run')
++
++    def test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head(self):
++        for i, stdout in enumerate((
++                'GREEN: head pinned and reached\nRED [timestamp]: fictional\n',
++                'GREEN: fictional without a pin\n  diagnostic: head pinned and reached\n')):
++            with self.subTest(case=i, boundary='complete'):
++                cap = self.populated_capture('additional-bad-' + str(i))
++                with self.assertRaises(capture.Refused):
++                    cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout, ''))
++            with self.subTest(case=i, boundary='retained'):
++                output = self.completed_child('additional-retained-' + str(i))
++                def alter(events):
++                    next(e for e in events if e['kind'] == 'additional-cli')['data']['stdout'] = stdout
++                self.rewrite_synthetic_stream(output, alter)
++                with self.assertRaises(capture.Refused):
++                    stranger.validate_child(output, 'artifact-run')
++
++
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/tools/stranger_sources.json b/tools/stranger_sources.json
+index 39f736c64..1441a68bb 100644
+--- a/tools/stranger_sources.json
++++ b/tools/stranger_sources.json
+@@ -12,7 +12,7 @@
+     "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+     "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+     "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+-    "packages/spine/tests/stranger_capture.py": "110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1",
++    "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+     "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+     "packages/spine/tests/test_journey_1_member_reports.py": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+     "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
