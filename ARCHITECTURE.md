@@ -961,7 +961,7 @@ same omission class)* · appeal.* · **card.\*** (`card.merged` ·
 card-level lifecycle plus the terminal proof seal;
 disposition seals as `report.dispositioned`, its single home — cures W4A-3's
 double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
-confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
+confirmed · negative · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
 `exit_accounting` (W8A-2) · **`clock_paused{cause: hold|discovery|restore|exit}`
 · `clock_resumed{cause?}` · `hold_placed` · `hold_lifted`** — the pause/hold family
 named as LITERALS per W9-3: the effective-clock verifier computes over these,
@@ -1042,7 +1042,15 @@ human's act, seated in the fold's human-act census)* ·
 `card.` merged · reopened · reterminalized · proof_finalized *(0002;
 admitted by the 2026-08-09 mirror-sync act, D-059's precedent — a sealed
 literal the table had fallen behind)* · `verification.`
-class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
+class_selected · ride_back_sent · sample_sent · confirmed · negative
+*(founder-ruled 2026-09-30 — his ruling 135, the spelling of his fork
+ruling F-009's option A and of the ride-back sentence he seated on
+2026-09-24, minted in 0128: a reporter's No to the ride-back ask, sealed
+against the card the ask's token names, which moves the resolve track
+from work_done back to in_progress by his ruling 134. Card-scoped; the
+reporter's answer by the ask's link, seated in the fold's human-act
+census)* ·
+unobtainable ·
 `retention.` shredded · exit_accounting · clock_paused · clock_resumed ·
 hold_placed · hold_lifted · `degrade.` entered · exited · `restore.`
 performed · **`restore_reach.` opened · resolved**
@@ -1513,7 +1521,9 @@ coordination (`unassigned → assigned → assignee-acknowledged`) runs *inside*
 `acknowledged → in_progress` where assignment lives with us, and is mirrored
 from the CMMS projection where it lives there. §5.4's verification classes
 gate `work_done → verified_resolved`; an unobtainable verification exits
-`closed_unverified`.
+`closed_unverified`. A reporter's No to the ride-back ask moves the track
+`work_done → in_progress`, sealed `verification.negative` (his ruling
+134): the work reopens, and after the next fix the reporter is asked again.
 
 **Protect track (canonical):** `impact_assessing → impact_estimated →
 guiding → protect_complete`, with the explicit `no_impact_beyond_repair`
