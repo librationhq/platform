@@ -454,6 +454,14 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         ("resolve_verified", "§5.9 resolve track: work_done → verified_resolved "
          "(§5.4's verification classes gate this edge; verification-map/v0)",
          Resolve.WORK_DONE, Resolve.VERIFIED_RESOLVED),
+        # THE FOUNDER'S RULING 134 of 2026-09-30 ("the work reopens"): a
+        # reporter's No to the ride-back ask moves the track back one step,
+        # and nothing else moves. The one new edge the ruling names; the
+        # terminal reopen family (`reopen_for_correction`) does not apply to
+        # an `active` card and is not a second spelling of it.
+        ("resolve_reopen", "§5.4, ruling 134: a reporter's No moves "
+         "work_done → in_progress (verification.negative)",
+         Resolve.WORK_DONE, Resolve.IN_PROGRESS),
     ]:
         add(Action(
             name, src,
@@ -738,6 +746,9 @@ CLOSED_LITERALS = frozenset({
     "verification.class_selected", "verification.ride_back_sent",
     "verification.sample_sent", "verification.confirmed",
     "verification.unobtainable",
+    # the founder's ruling 135 of 2026-09-30 (0128 is the versioned schema
+    # act): a reporter's No to the ride-back ask, `resolve_reopen`'s word.
+    "verification.negative",
     "retention.shredded", "retention.exit_accounting", "retention.clock_paused",
     "retention.clock_resumed", "retention.hold_placed", "retention.hold_lifted",
     "degrade.entered", "degrade.exited", "restore.performed",
@@ -830,6 +841,7 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "overlay_handoff_confirmed": ("redirect.handoff_confirmed",),
     "overlay_reengage": ("redirect.deflection_sealed",),
     "resolve_verified": ("verification.confirmed",),
+    "resolve_reopen": ("verification.negative",),  # ruling 134; the word 135
     "no_impact_determination": ("impact.assessed",),
     # ~~U11f: the confession's own transaction seals it, beside the slot and
     # the reopen (`notify/confession.py::compose_and_approve_confession`).
