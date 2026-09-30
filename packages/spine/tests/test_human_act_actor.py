@@ -431,6 +431,15 @@ _HUMAN_ACT_PAYLOADS = {
     "verification.confirmed": {
         "class": "operator_attestation", "leaf": "utility.fuel_gas",
         "reason_code": "effect_requires_instrumented_or_regulated_test"},
+    # 2026-09-30 (the ride-back ask, U-RP; maker 4718; rulings 134, 135):
+    # a reporter's No, shaped as `ride_back.py` seals it through
+    # `resolve_reopen` — the class, the leaf, the ask, the answer and the
+    # count of Nos. Without it tooth one would raise KeyError on the word
+    # `fold.py` now refuses (door 4689's A13).
+    "verification.negative": {
+        "class": "reporter_ride_back", "leaf": "access.entrance",
+        "ask_id": "00000000-0000-4000-8000-0000000000a5",
+        "answer": "no", "negatives": 1},
     # ~~U11f: §5.5's `{by, reason}`, shaped as `compose_and_approve_confession`
     # seals it beside the confession slot it seats.
     # "impact.expanded": {"audience_ref": "1", "snapshot_id": "…e11f",
@@ -814,9 +823,15 @@ class HumanActActor(unittest.TestCase):
         arc 4a seated, so dropping either from `HUMAN_ACT_LITERALS` reddens
         HERE: an `_actor`-less staging of the act that ends a card's work
         is QUARANTINED, never folded as `('…','system_job','unattributed')`
-        — the shape the re-door drove against the MIXED seating."""
+        — the shape the re-door drove against the MIXED seating.
+
+        **A THIRD WORD SINCE 2026-09-30** (the ride-back ask, U-RP; maker
+        4718): `verification.negative`, the reporter's No (rulings 134,
+        135), named here for the same reason — dropping it from
+        `HUMAN_ACT_LITERALS` reddens this leg."""
         for literal in ("verification.class_selected",
-                        "verification.confirmed"):
+                        "verification.confirmed",
+                        "verification.negative"):
             with self.subTest(literal=literal):
                 card = self._card()
                 self._stage(card, literal, _HUMAN_ACT_PAYLOADS[literal])
