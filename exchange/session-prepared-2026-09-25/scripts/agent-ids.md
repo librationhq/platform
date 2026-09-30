@@ -238,3 +238,6 @@
 - 4761 — plan door on OV-1/OV-2 — `a0f9a0f76da6278bf` — dispatched 2026-09-30T17:15:31.255Z
 - 4762 — plan investigator, LK-1 and LK-2 (ruling 163) — `af976f1a509df6eb8` — dispatched 2026-09-30T17:15:31.260Z
 - 4763 — plan investigator, RA-1 (ruling 164) — `ae6d851a914984bb8` — dispatched 2026-09-30T17:15:31.262Z
+- 4764 — AU-2 plan (ruling 166) — `a68b2fa486083f750` — dispatched 17:30:49Z
+- 4765 — EM-1 witness maker — `a114a257413a7cacd` — dispatched 17:30:49Z
+- 4766 — MB-1 witness maker — `aca160c083241dbde` — dispatched 17:30:49Z
