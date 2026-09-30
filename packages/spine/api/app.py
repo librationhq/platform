@@ -712,8 +712,13 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     path as the web form — same tripwire, same damper, same sealed
     literals — with the §5.1a safety line on every reply. A text that is
     only a reserved word, or carries 911 or SOS as its own word, is HELD
-    as a tripwire text is (ruling 127): `intake.engages` is the one answer
-    the hold, the lane and this reply's redirect all read.
+    as a tripwire text is (ruling 127): ~~`intake.engages` is the one answer
+    the hold, the lane and this reply's redirect all read~~ the hold, the
+    lane and this reply's redirect all read one pair of verdicts,
+    `intake._verdicts` — `intake_report` directly for the hold, the rest
+    through `intake.engages`. (Corrected 2026-10-01 by maker 4759, door
+    4784's B1: the struck words were false of `ef3c77bd`, where
+    `intake_report` computed the pair itself.)
 
     **THE TIER IS `unverified`, DELIBERATELY.** The ratified vocabulary
     (canon + 0004's CHECK) has no `phone_matched`, and inventing one is

@@ -333,7 +333,12 @@ def tripwire_hit(content_text: str) -> bool:
 # — and "ONLY" is every word reserved. No emoji, no separated form
 # ("S.O.S.", "9-1-1"): those widen his words and are his. The lexicon
 # above is untouched; this is a second rule beside it, and
-# `intake.engages` is where the two become one answer for a text.
+# ~~`intake.engages` is where the two become one answer for a text~~
+# `intake._verdicts` is the one place the two are read for a text:
+# `intake_report`'s hold and sealed verdicts read it directly, and
+# `intake.engages` (the lane, the carve-out, the quarantine's lane, the
+# SMS reply) reads it too. (Corrected 2026-10-01 by maker 4759, door
+# 4784's B1: `intake_report` had computed the pair itself.)
 RESERVED_WORD_VERSION = "v1"
 _RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
 _ANYWHERE = frozenset({"911", "sos"})
