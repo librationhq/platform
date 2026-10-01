@@ -579,3 +579,15 @@ Keep the decline effect disabled while preparing the same complete charter and r
 
 
 **Q31/Q32 dispatch receipt — 2026-10-01T23:17:57.561847+00:00:** question tool accepted `call_93Bv9B4PJCLBtPuKm1Qg3Mnk`. Root verified all recorded prompts and options equal the saved14580-byte payload exactly. Both prospective decisions are pending; no preselection is consent. Earlier Q21/Q23–30 remain answered. Q22 remains cost-gated, with B actively retrieving existing safe public dispatch facts under the saved brief.
+
+
+## BATCH29 answered — 2026-10-01T23:50:56.229533+00:00
+
+The founder selected the first recommendation for both questions in `call_fwnOC8o2jVRVQxNnwKjWE4P6`. Root matched both complete questions and answers exactly to the saved reviewed14580-byte payload. The full answers are preserved in `exchange/RULINGS_2026-09-30.md`.
+
+| Question | Ruling | Selected policy |
+|---|---:|---|
+| Q31 | 229 | Bounded constitutional root plus one sealed executable companion, with the complete common loading and transition protections |
+| Q32 | 230 | Complete ten-clause narrow evidence-based first-Judge charter policy |
+
+All presented policy questions are now answered. Q22 remains identified but unasked: its specified full graded-evaluation cost measurement is still owed. These choices establish prospective directions, not operative sealed changes, role appointments, implementation acceptance or paid/provider authority. The previous two displays of Q31/Q32 are the same decisions, not additional unanswered questions.
