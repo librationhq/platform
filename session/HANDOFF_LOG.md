@@ -1216,3 +1216,17 @@ QG-1's planner hit a compaction capacity error, preserved in `investigations/COD
 Source-output deviations are retained without repeating literals: REC1's fresh door initially read stale working START_HERE, unused as authority; the QG/LED/ACT investigators reported historical fictional phone-shaped test literals in bounded source output and narrowed subsequent reads. No held content, credential or real activation value is copied into this record. No tool guard refusal occurred.
 
 Precision on the preceding disclosure: QG-1 and LED-1 described their printed fixtures as fictional; ACT-0 described a historical phone-shaped test fixture. Root has not independently established ACT-0 fixture fictionality and does not reproduce it. No activation value is inferred from any fixture.
+
+
+## CODEX PROGRESS — 2026-10-01T13:55:10.367370+00:00 — QG-1 and ACT-0 saved; independent plan doors running
+
+T0 off-cliff records checkpoint. Full QG-1 plan saved (47,160 bytes, SHA256 63a230bf88ea7b076952fbae31072fda65073ea29c21c91a02b7b9a2b4f20e7f) and full ACT-0 proposal saved (45,025 bytes, SHA256 42822f993c883989caa05170df1df5fade633c7f5a7577d58c766a1bed1cf586). Both are investigator evidence, not plan approval. PR-218 conditionally records QG-1's four bootstrap/control exceptions, observed-session browser boundary and RED ledger row; it corrects the act1 dependency to include QG-1's two bound journeys. Founder ruling218 remains reserved for Q21 and is distinct from this presumed number.
+
+Two attempted checker dispatches returned the native agent thread-limit errors, preserved verbatim in CODEX-QG1-CAPACITY-2026-10-01.md. Reusing the currently listed completed ACT-0 agent for QG-1's independent door then succeeded; the QG-1 investigator separately accepted ACT-0's independent door. Each made none of the candidate it reviews. No limit change/model substitution/alternate harness/self-review. LED-1 remains in progress.
+
+Root independently checked QG-1's load-bearing session/census/browser/bound-journey declarations and ACT-0's schema, scoped activated_at search, two fictional predicates, lapsed-ask query and unconfigured worker wires. The scoped absence finding does not prove all activation gates absent. ACT-0's door must settle the finite enforcement/integration cut and its dependency on ACT-1 and WS-1. No runtime or source approval follows those reads.
+
+Q21 and BATCH27 Q23–25 remain unanswered; Q22 remains unasked with cost unmeasured. No product/witness implementation, runtime/floor run, provider/paid call, sealed edit, manifest rebind, main landing, status promotion or real-use grant occurred. All holds survive. Next firing: collect both independent plan doors and LED-1, cure any refusals through their authors, then dispatch only accepted unit work with distinct witness/product makers. HON-1/CP-2b and the sealed-sitting patch brief are ready parallel work when a worker is available.
+
+
+Checkpoint formatting disclosure — 2026-10-01T13:56:42.803934+00:00: staged diff --check reports twelve trailing-whitespace lines in the exact native ACT-0 report, one intentional Markdown two-space hard break on each of its twelve numbered witnesses (lines252,255,258,261,264,267,270,273,276,279,282,285). Root verified there are precisely these twelve endings; no other trailing whitespace in that report, and the remainder of the staged diff passes --check. The exact report bytes and digest are preserved. This is a formatting diagnostic, not a harness guard refusal or product gate; no check configuration or gate was changed.
