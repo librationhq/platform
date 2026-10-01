@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 497 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -709,7 +709,9 @@ Generate the authoritative transition enumeration from the model (H-5:
 
 The RFC-3161 anchor (arc step 3) — a REAL trusted timestamp over a
 
+- `def chain_digest` — The 32 bytes a stamp over a campus chain's head signs (TH-1):
 - `def checkpoint_card` — Checkpoint AND anchor a card in one immutable record: compute the
+- `def checkpoint_chain` — Stamp a campus chain's head in one immutable row (TH-1): read the
 - `def checkpoint_digest` — The 32 bytes the TSA actually signs — the Merkle `root_hash` bound
 - `def local_tsa_signer` — A signer backed by a LOCAL test-TSA — `openssl ts -reply` with the
 - `def make_query` — Form the RFC-3161 timestamp REQUEST over `digest` — the 32 bytes to
@@ -1156,7 +1158,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1288,7 +1290,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| **Total** | **65** | **92** | **233** | **64** | **52** |
+| `0129_the_chain_has_a_head.sql` | 1 | 1 | 2 | 1 | 0 |
+| **Total** | **66** | **93** | **235** | **65** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1531,11 +1534,11 @@ already refused to default, and the refusals are not mine:
 | Module | hashlib | openssl | Tables its SQL names |
 |---|---|---|---|
 | `proof/__init__.py` | — | — | — |
-| `proof/export.py` | — | — | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |
+| `proof/export.py` | — | — | `spine.card_merkle`, `spine.chain_checkpoints`, `spine.checkpoints`, `spine.events` |
 | `proof/tsa.py` | `sha256` | `openssl cms -verify`, `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | — |
 | `proof/verify.py` | `sha256` | `openssl ts -reply`, `openssl ts -verify` | — |
 | `store/__init__.py` | — | — | — |
-| `store/anchor.py` | `sha256` | `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |
+| `store/anchor.py` | `sha256` | `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | `spine.card_merkle`, `spine.chain_checkpoints`, `spine.checkpoints`, `spine.events` |
 | `store/envelope.py` | `sha256` | — | `spine.ai_prose`, `spine.dek_registry`, `spine.reports` |
 | `store/fold.py` | `sha256` | — | `spine.chain_state`, `spine.event_staging`, `spine.events`, `spine.staging_quarantine` |
 | `store/merkle.py` | `sha256` | — | — |
