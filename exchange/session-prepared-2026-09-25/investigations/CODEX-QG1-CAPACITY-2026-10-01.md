@@ -32,3 +32,8 @@ Neither attempt dispatched a checker. Root told the founder after each result. N
 ## Existing live-agent reuse succeeded — 2026-10-01T13:55:10.367370+00:00
 
 After ACT-0's investigator completed, a follow-up QG-1 review assignment to that currently listed agent succeeded. It did not author QG-1. The completed QG-1 investigator separately accepted the ACT-0 review; it did not author ACT-0. Both have complete saved briefs and report-only walls. No new agent thread, alternate model, harness or limit modification was used. This supersedes the queued state above: the two independent plan reviews are now running. LED-1 planning continues. Neither reviewer has yet returned a verdict.
+
+
+## Fresh recheck dispatch succeeded — 2026-10-01T14:19:07.553129+00:00
+
+After QG-1's author returned erratum1, a new /root/qg1_plan_recheck Sol High agent was successfully created for its independent recheck. No model/harness/limit change was made. The earlier errors are preserved; no permanent inability to create new workers is inferred from them. No product/witness maker dispatch is yet approved.

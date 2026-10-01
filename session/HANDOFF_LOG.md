@@ -1249,3 +1249,14 @@ Both cures are engineering work; no new founder question emerged. The complete d
 
 
 Checkpoint formatting disclosure: the exact native ACT-0 door has Markdown two-space hard breaks at [3]; the exact native QG-1 door at []; the exact native LED-1 plan at [671, 674, 677, 680, 683]. These alone are preserved as part of the reports. Other staged paths must pass diff --check. No gate or check configuration changes.
+
+
+## CODEX PROGRESS — 2026-10-01T14:19:07.553129+00:00 — QG-1 erratum saved; fresh independent recheck running
+
+Whole QG-1 erratum1 saved at session-prepared-2026-09-25/investigations/CODEX-QG1-PLAN-ERRATUM-1-2026-10-01.md (23147bytes, SHA256915f0c7f8c14489832165c16cae8fcd443f33b760cc2da83985ebf55a34467d0). Original and refusal are preserved. New dedicated Sol High agent /root/qg1_plan_recheck accepted the complete saved recheck brief. This dispatch succeeded; earlier thread-limit errors remain historical. No claim is made about why capacity changed.
+
+Root independently recomputed the main ID file's first212 lines joinedLF without terminalLF: d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4. J-QG-1 is absent on main. The erratum's proposed10000-occurrence/256-depth limits remain unaccepted instrument values pending the door; no settings are written or measured. The complete plan still has no maker-dispatch approval.
+
+ACT-0's original author continues its erratum; root required explicit helper reuse/ownership rather than suppressing inherited test methods. HON-1/CP-2b continues its whole report and cost annex. Its D11 record lookup matched the permitted ratification digest according to the investigator; root has not yet verified that claim. Corpus totals remain investigator evidence, not root-certified counts or measured cost. Root corrected a commentary comparison immediately: the workload is not established as larger than824plus86; exact membership/coverage must decide it.
+
+Q21/218 and Q23–25 remain unanswered; Q22 unasked. No source build, witness run, floor, provider/paid run, sealed/manifest edit, landing or readiness claim. All existing holds stand. Next: preserve remaining reports, adjudicate independent recheck, dispatch only approved work with distinct makers/checkers. LED-1 door remains prepared, not dispatched.
