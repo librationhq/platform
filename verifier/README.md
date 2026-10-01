@@ -96,6 +96,22 @@ null, is `RED [canonical]`; `seq`'s type is not checked, and
 whose `event_id` is missing or not a string is refused for its card's
 leaf, and the line names the field (door 4624's A6).
 
+Three more kinds (added 2026-10-01, TH-1), about a stamp over the campus
+chain's head — the `chain_checkpoints` array some exports carry, which
+covers the campus's records that belong to no card (see layer 5 and
+[EXPORT_FORMAT.md](EXPORT_FORMAT.md)'s section dated 2026-10-01):
+- `anchored: chain seq 1..<n> of campus <id> at <time> (chain checkpoint
+  <id>)` — the highest stamp that verified: every event from seq 1 to `n`
+  is under it. The campus is the export's own claim unless you pinned the
+  head with `--head`, and the time proves the record existed then, not who
+  made it.
+- `unverified: chain checkpoint <id> [chain]` or `[timestamp]` — a stamp
+  above that one that did not match the chain the export carries, or
+  whose token did not verify against YOUR CA bundle.
+- `malformed: chain checkpoint row #<n> …` — a stamp the tool cannot read;
+  it covers nothing. A `chain_checkpoints` that is not an array makes the
+  export unusable.
+
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own
    fields (deterministic JSON).
@@ -129,6 +145,12 @@ leaf, and the line names the field (door 4624's A6).
    directory, which `cms -verify` adds beside `-CAfile`, is switched off.)
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored.
+   (Amended 2026-10-01, TH-1: an event that belongs to no card — a named
+   human's act on the campus's emergency handoff, a page — sits under the
+   chain stamp that verified when it is at or below that stamp's head;
+   one above it is refused. At least one card or one stamp must verify.
+   A card's events still rest on that card alone, and a card that fails
+   is refused before any stamp is read.)
 6. **head** (only with `--head`) — genesis-rooting proves the chain's
    START, not its END: deleting a whole TRAILING card leaves a validly
    rooted prefix that reads as the complete record. This is the one

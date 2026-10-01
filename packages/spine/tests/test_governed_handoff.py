@@ -2750,6 +2750,10 @@ class GovernedHandoffCutBExportTransport(unittest.TestCase):
     Future execution needs the ordinary owned DB and the existing local test-TSA
     recipe. No external endpoint; no fixture/checkpoint has been created here.
     The receipt remains a declared structural model, never real fake acceptance.
+    2026-10-01 (TH-1): card-free COVERAGE now exists — a stamp over the
+    chain's head covers these facts — and is witnessed end to end in
+    `test_whole_chain_proof` (W-1, W-2); this class still checks only the
+    file transport.
     """
     @classmethod
     def setUpClass(cls):
@@ -2862,6 +2866,9 @@ class GovernedHandoffCutBExportTransport(unittest.TestCase):
                 assert_canonical(event)
             # File mutation is refused by this independent semantic assertion;
             # no claim that the held verifier accepts card-free COVERAGE.
+            # 2026-10-01 (TH-1): both verifiers now cover a card-free fact
+            # under a verified chain stamp; `test_whole_chain_proof`'s W-1
+            # and W-2 witness it. This class still claims nothing of it.
             changed=json.loads(clean.read_text())
             target=next(e for e in changed['events'] if e['seq']==contacts[1][0])
             target['payload']['receipt_sha256']='0'*64
@@ -2871,6 +2878,9 @@ class GovernedHandoffCutBExportTransport(unittest.TestCase):
             self.assertEqual(read_export(clean),decoded)
         # This class neither invokes verify_export nor asserts a whole-proof
         # verdict: local card checkpoint != anchor for card-free authority facts.
+        # 2026-10-01 (TH-1): their anchor is the campus's chain stamp
+        # (`spine.chain_checkpoints`), made by the worker's beat, which this
+        # class does not run; `test_whole_chain_proof` verifies it.
 
 
 class GovernedHandoffCutBFinalCases(unittest.TestCase):

@@ -23,7 +23,11 @@ paragraph. — ADDED 2026-09-26 (door 4624's A5): one more, a type the
 `events[]` table states and the verifier does not check, `seq`'s; the
 dated paragraph on that table's types, after P-2d, says so and why. (Nor
 is `checkpoint_id`'s "string" checked: P-2c's paragraph already reads a
-JSON number there, and door 4624's A2 paragraph says how any is printed.) A
+JSON number there, and door 4624's A2 paragraph says how any is printed.)
+— ADDED 2026-10-01 (TH-1, door 4760's A10): one more, the order in which
+the producer writes `chain_checkpoints[]`, and when it writes the key at
+all; no verdict depends on either, and the section dated 2026-10-01 says
+so in its own paragraph. A
 bundle that follows
 this spec and whose record is intact verifies GREEN ~~on anyone's machine~~
 — NARROWED 2026-09-26, old words kept: on the machines where that has been
@@ -55,6 +59,14 @@ Unknown extra keys are ignored by the verifier — a bundle may carry, say, a
 claimed CA certificate for a human to read, but nothing the verifier trusts
 travels in the file (the CA bundle and the chain head are pinned out of
 band, by the person running the check).
+
+**AMENDED 2026-10-01 (TH-1, door 4760's A10) — a fourth key is reserved.**
+`chain_checkpoints`, an array of stamps over the campus chain's head,
+travels beside the three above in some bundles (the section *Added
+2026-10-01* at the end specifies it and says when). It is not an unknown
+key: a `chain_checkpoints` that is not an array — an object, a number,
+`null` — makes the bundle UNUSABLE (exit 2), and a bundle without it reads
+exactly as before.
 
 Libration's producer writes the file with sorted keys, two-space indent,
 ASCII escapes, and a trailing newline so humans and diffs can read it. None
@@ -204,6 +216,16 @@ layers above, and at least one card must verify. An event carrying
 format and therefore **fails COVERAGE**: Libration's exporter names this as
 a residual on its side, and the verifier's law is that such an export fails
 honestly rather than passing a partial proof as a whole one.
+
+**AMENDED 2026-10-01 (TH-1).** The anchor that paragraph says is missing
+exists: a stamp over the campus chain's head (`chain_checkpoints[]`, the
+section *Added 2026-10-01* at the end). An event carrying `card_id = null`
+now passes COVERAGE when it lies at or below the head of a stamp that
+verifies; above every verified head it still fails, in the same words. An
+event carrying a `card_id` is covered by its card alone, as before, and a
+card that fails is RED before any stamp is read. The floor now reads: at
+least one card or one stamp must verify; with neither, the verdict is
+`RED [coverage]: no checkpoint verified — this proves nothing`, as before.
 
 ## The head — deliberately not in the file
 
@@ -603,3 +625,116 @@ The generic verifier checks its existing integrity contract. It does not certify
 operator authority, v1 semantic correctness, fake receipt authenticity, human
 acknowledgment or physical delivery. Those require the separately enumerated
 semantic and process witnesses. No new real-provider or institutional promise.
+
+## Added 2026-10-01 — a stamp over the chain's head: `chain_checkpoints[]`
+
+Appended, not rewritten (TH-1, under the founder's ruling of 2026-09-30
+that lifted the hold on the whole-campus proof). A record with no card — a
+named human's ratification or revocation of a campus's emergency handoff
+(the section just above), a page — lay under no checkpoint, so every bundle
+of such a campus failed COVERAGE. A stamp over the campus chain's head now
+covers it.
+
+**The table.** An optional fourth top-level array:
+
+| field           | type    | meaning                                          |
+|-----------------|---------|--------------------------------------------------|
+| `checkpoint_id` | string  | the stamp's name — a transport identifier, like `event_id`; no digest covers it |
+| `version`       | integer | `1`, the version of the digest below             |
+| `tenant_id`     | string  | the campus, as a UUID's text (8-4-4-4-12 hexadecimal digits) |
+| `seq_to`        | integer | the head the stamp signed: it covers seq 1 through `seq_to` |
+| `head_hash`     | base64  | the `row_hash` of the event at `seq_to` (32 bytes) |
+| `tsa1_ref`      | base64  | a DER RFC-3161 **response** (`TimeStampResp`) from a timestamp authority |
+
+**What the authority signed:**
+
+```
+digest = sha256("Libration:chain-head:v1" ‖ 0x00    (the tag: 24 bytes)
+                ‖ tenant_id as 16 bytes              (its 32 hex digits, hyphens removed)
+                ‖ seq_to as 8 bytes big-endian
+                ‖ head_hash)                         (32 bytes)
+```
+
+The preimage is 80 bytes and begins with the tag; a checkpoint's in
+`checkpoints[]` is 48 bytes and begins with a Merkle root, so a token over
+one cannot verify as the other without a SHA-256 collision. `head_hash`
+chains every earlier event's canonical bytes, and each of those carries its
+`tenant_id` and `seq`, so the digest binds the whole chain from genesis,
+the campus, and the head.
+
+**Reading a row.** Each row is read on its own. A row that cannot be read
+covers nothing and gets one line after the verdict's first, after the
+`checkpoints[]` rows' `malformed:` lines: `malformed: chain checkpoint row
+#<position> (checkpoint <checkpoint_id>) [<field>] <defect>`, naming the
+first defect in this order: the row is not a JSON object; `version` is
+missing, null or not the integer 1; `tenant_id` is missing, null or not a
+UUID's text; `seq_to` is missing, null, not a JSON integer (`true`, `3.0`
+and `"3"` are not) or outside `[1, 2^63)`; `head_hash` is missing, null,
+not base64 or not 32 bytes; `tsa1_ref` is missing, null or not base64;
+`checkpoint_id` is not printable (asked last; that row is named by its
+position alone, and so is one without an id). The words are `not a JSON
+object`, `missing`, `null`, `not 1`, `not a UUID`, `not an integer`, `out
+of range`, `not base64`, `not 32 bytes` and `not printable`. These rows
+have no legacy, so nothing in them is coerced. A `chain_checkpoints` that
+is not an array makes the bundle UNUSABLE, exit 2, on one line: `UNUSABLE:
+the bundle cannot be read (chain_checkpoints is not an array)`. A bundle
+whose every chain row is malformed is not unusable: those rows cover
+nothing.
+
+**The covering rule.** After every card has verified — a card that fails
+is RED first, and no chain row answers for a card — the readable rows are
+taken from the highest `seq_to` down (by name within one `seq_to`). A row
+MATCHES the chain only if the
+bundle's events, in `seq` order, begin with exactly `seq_to` events whose
+seqs are 1, 2, …, `seq_to`, every one carrying the row's `tenant_id`, the
+last one's `row_hash` equal to the row's `head_hash`. A row that does not
+is `unverified: chain checkpoint <checkpoint_id> [chain]`. A matching row's
+token must verify over the digest above against your CA bundle, by the
+TIMESTAMP section's two paths; one that does not is `unverified: chain
+checkpoint <checkpoint_id> [timestamp]`. The first row that verifies
+covers events 1 through its `seq_to`, the walk stops there, and it is
+printed (after the cards' lines, before the `unverified: chain` lines)
+
+```
+anchored: chain seq 1..<seq_to> of campus <tenant_id> at <genTime> (chain checkpoint <checkpoint_id>)
+```
+
+with `<genTime>` read as a card's is. Readable rows below it are not
+examined and get no line. COVERAGE then reads: an event with a `card_id`
+lies under its own verified card, as before; an event with `card_id =
+null` lies at or below the verified stamp's `seq_to`. One above it fails:
+`RED [coverage]: event seq <seq> rides under no verified checkpoint`. A
+bundle whose every event has no card, and is covered, is GREEN with `0
+anchored card(s)`.
+
+**What a stamp does not prove.**
+- Completeness. A stamp binds the chain up to the head it signed, never
+  that nothing follows it: pin the head (*The head*, above). Without
+  `--head` the verdict still says `HEAD NOT PINNED`, however far the stamps
+  reach. An event past the stamp's head is uncovered until a later stamp
+  covers it; a bundle that stops short of the true head, or runs past it,
+  is RED [truncation] only when that head is pinned.
+- Who made it. The campus in the `anchored: chain` line is the bundle's own
+  claim, bound into the signed digest; it is the campus you mean only when
+  the head you pinned is that campus's, obtained out of band. A timestamp
+  proves the bytes existed at its genTime, never who made them.
+- That a card belongs to the campus. The bundle carries no register of the
+  campus's cards: a `card_id` is the record's word for a card, and no layer
+  checks that it names a real one.
+
+**The order, and when the key appears — the producer's promise, not a rule
+the verifier checks.** Libration's exporter writes `chain_checkpoints[]`
+in the order its store recorded each stamp, then by `checkpoint_id`, and
+writes the key only when the campus has a stamp whose `seq_to` is at or
+below the last event the bundle carries; a campus with none exports exactly
+the three keys, and the bytes it did before. Its worker stamps a campus
+only when a folded event with no card lies above every stamp whose head is
+the chain's own, so a campus with no such record gets no stamp. The
+exporter still refuses a campus with no checkpoint in `checkpoints[]` and a
+card with no events (*What the producer refuses to mint*), so it never
+produces a bundle whose every event has no card; the rule for such a
+bundle is for bundles cut by other hands.
+
+**A verifier older than this section** ignores the key and refuses any
+bundle holding an event with no card at COVERAGE, as it always has: it
+never passes one.
