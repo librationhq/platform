@@ -627,10 +627,9 @@ class ConsoleLedgerTest(unittest.TestCase):
         the re-grade the pin promised: the cookieless ledger now REFUSES with
         the acting-plane guard's own flat sentence, naming nobody.
 
-        THE QUEUE STAYS OPEN and is the control: `console.queue` is the
-        shield's own projection (0015/0017) and serves no `actor.ref`, so hop
-        1 still holds and carries no identity. Only the ledger — the leak —
-        moved behind the seat.
+        QG-1 / ruling 213: queue and ledger both refuse anonymous callers.
+        The authenticated queue remains the shield control: its projection
+        (0015/0017) serves the real-intake card without the reporter identity.
         """
         from packages.spine.intake.intake import intake_report
         conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -658,7 +657,16 @@ class ConsoleLedgerTest(unittest.TestCase):
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", TENANT)
         self.addCleanup(self.client.cookies.clear)
 
+        from packages.spine.tests.test_session import qg_seed_operator,qg_login
+        qg_seed_operator(conn,OPEN_TENANT)
+        qg_login(self,self.client)  # calibrate the active custom-tenant directory
         self.client.cookies.clear()
+        blind=self.client.get("/api/console/queue")
+        self.assertEqual(blind.status_code,401,
+                         "QG-1 anonymous queue did not refuse")
+        self.assertNotIn(REPORTER,blind.text)
+        self.assertNotIn(card,blind.text)
+        qg_login(self,self.client)
         queue = self.client.get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text[:400])
         self.assertIn(
@@ -673,6 +681,7 @@ class ConsoleLedgerTest(unittest.TestCase):
             "the queue is serving the reporter's contact — `console.queue` is "
             "the shield's own projection and 0015/0017 exist so it cannot")
 
+        self.client.cookies.clear()
         ledger = self.client.get(f"/api/console/cards/{card}/ledger")
         self.assertEqual(ledger.status_code, 401, ledger.text[:400])
         self.assertIn("no witnessed session", ledger.json()["detail"],

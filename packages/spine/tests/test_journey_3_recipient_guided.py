@@ -122,7 +122,7 @@ none green.** By leg, what each broke and where the module went red:
     or for the card id → another resident's number, her own ref, the owner
     line; the approver, validity, not-published and 911 lines each removed →
     that line; the prefetch window read from no policy → the uncounted tap;
-    an unknown token answering 410 → the flat 404; the card's open read
+    an unknown token answering 410 → the flat 404; the authenticated card read
     grouped by recipient → a resident named there;
   * ④ the queue read without its guard → 200, not 401; the high-need set
     empty → the queue's order; an ambiguous row counted as a closed channel
@@ -272,6 +272,11 @@ class RecipientGuided(unittest.TestCase):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft",
                          "the machine moved its own draft past the human")
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get(
+            f"/api/console/cards/{card}/notices").status_code,401,
+            "QG-1: anonymous draft-notice disclosure")
+        self._sign_in()
         shown = notices().json()["notices"][0]["words"]
         self.assertEqual(shown["source"], "notice_columns")
         approve = f"/api/console/notices/{notice}/approve"
@@ -338,15 +343,20 @@ class RecipientGuided(unittest.TestCase):
             self.assertIn(line, page.text)
         self.assertEqual(self.client.get(f"/n/{uuid.uuid4()}").status_code,
                          404, "an unknown token is not the flat miss")
+        self.assertEqual(self.client.get(
+            f"/api/console/cards/{card}/notices").status_code,401,
+            "QG-1: anonymous recipient-notice disclosure")
+        self._sign_in()
         card_read = notices().text
         for person in (WREN, OKAFOR, TAM, NADIA):
             for shown_nowhere in (person, EP[person], rows[person][0]):
                 self.assertNotIn(shown_nowhere, card_read,
-                                 "the card's open read names a resident")
+                                 "the authenticated card read names a resident")
 
         # ── ④ THE LAST INCH — the dispatching beat handed the unreached to
         # the seat, and the one read that names them answers only a seat.
         self.assertEqual(dispatched["last_inch"]["opened"], 2)
+        self.client.cookies.clear()
         self.assertEqual(self.client.get("/api/console/escalations"
                                          ).status_code, 401,
                          "the queue that names people answered a cookieless "

@@ -1,5 +1,11 @@
 """M-4 · ESSENTIAL JOURNEY 1 — A MEMBER REPORTS A PROBLEM, walked as one story.
 
+QG-1 correction, 2026-10-01 / ruling 213: the historical open-console
+paragraphs below describe the incumbent before this witness candidate.
+The active witness now requires anonymous refusal for all console data reads,
+retains substantive authenticated content/shield observations, and expects
+no member words or identifiers from the remaining sessionless GETs.
+
 **THE UNIT (M-4, journey rehearsal 1 of 5).** Essential journey 1 from the
 member's side: someone says something is wrong, by web or by text, and is
 told it was received; a frightened person is sent to 911 first and the card
@@ -171,9 +177,9 @@ WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: has — that `_is_gated` calls ungated), measured at `9cda4210`; the same
 #: set at `23cf69b7` under the cured census (door 4550's A15); grown by the
 #: email opt-out's two (ruling 116; G-J1-b2), and by the ride-back answer's
-#: one (2026-09-30, U-RP). The GETs: the console's
-#: declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC and
-#: DOCKETED_OPEN), the member's one read (⑥b's, J-1.outsider), the intake
+#: one (2026-09-30, U-RP). QG-1 / ruling 213 removes the four console
+#: data GETs; only exact authentication bootstrap GETs remain public.
+#: Other GETs: the member's one read (⑥b's, J-1.outsider), the intake
 #: posture, the notice page, the email opt-out's confirmation, the liveness
 #: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
 #: the render seal, the seat's sign-in and sign-out, the two provider
@@ -184,9 +190,6 @@ SESSIONLESS = {
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
-    "GET /api/console/queue", "GET /api/console/cards/{card_id}/evidence",
-    "GET /api/console/cards/{card_id}/notices",
-    "GET /api/console/send-posture",
     "GET /api/console/session/oidc/start",
     "GET /api/console/session/oidc/callback", "GET /api/intake/safety-posture",
     "GET /n/{token}", "GET /healthz", "GET /openapi.json", "GET /docs",
@@ -206,7 +209,7 @@ SESSIONLESS = {
     "POST /n/{token}/{word}",
     "GET /docs/oauth2-redirect", "GET /redoc",
     "GET /stop-email/{token}", "POST /stop-email/{token}"}
-#: What the three open reads that know her card give back, field by field.
+#: What authenticated queue/evidence/notices disclose, field by field.
 QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
              "content_shredded", "content_text", "content_withheld",
              "floored", "intake_priority", "intake_rank", "occurred_at",
@@ -507,14 +510,22 @@ class JourneyOne(unittest.TestCase):
         # classifies is pinned
         # by method and path, so a new one turns this red by membership
         # alone. The GETs
-        # among them are asked with her card and report ids: the console's
-        # aggregate reads are open by declared posture (Q-13), so the queue
-        # serves her words beside both ids, the evidence the mind's claims
-        # on her card, the notices the draft about it (docketed open); no
-        # other GET serves her words and none names a reporter; the ledger
-        # (2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3)
-        # refuse. The POSTs are not probed here (see the docstring).
+        # among them are asked with her card and report ids. QG-1 / ruling
+        # 213 requires no public GET to disclose her words or identifiers.
+        # Console data reads require the witnessed session; authentic reads
+        # below retain exact schemas/content and reporter shielding.
+        # The POSTs are not probed here (see the historical docstring).
         self.client.cookies.clear()
+        # QG-1 / ruling 213: behavioral privacy red precedes census/binding.
+        blind = self.client.get(f"/api/console/cards/{first}/notices")
+        self.assertEqual(blind.status_code, 401,
+                         "QG-1: anonymous real-card notices disclosed content")
+        from packages.spine.tests.test_session import qg_refusal_matrix
+        qg_refusal_matrix(self, self.client, first, T1,
+                          self._sign_in,
+                          sensitive=(receipt["report_id"], first,
+                                     "The Loop Hall lounge lights are out",
+                                     OKAFOR, TAM, VISITOR, NADIA))
         rows, opaque = _resolved()
         build = self.api.CONSOLE_DIST.is_dir()
         self.assertEqual([path for path, _ in opaque],
@@ -546,11 +557,17 @@ class JourneyOne(unittest.TestCase):
                 with_words.add(read)
             if first in body or receipt["report_id"] in body:
                 with_ids.add(read)
-        self.assertEqual(with_words, {"GET /api/console/queue"},
+        self.assertEqual(with_words, set(),
                          "a session-less read serves her words")
-        self.assertEqual(with_ids, {
-            "GET /api/console/queue",
-            "GET /api/console/cards/{card_id}/notices"})
+        self.assertEqual(with_ids, set(),
+                         "a public read disclosed the member's identifiers")
+        self._sign_in()
+        who = self.client.get("/api/console/session/whoami")
+        self.assertEqual(who.status_code, 200)
+        self.assertEqual(who.json()["tenant_id"], T1)
+        posture = self.client.get("/api/console/send-posture")
+        self.assertEqual(posture.status_code, 200)
+        self.assertIn("sends_open", posture.json())
         queue = self.client.get("/api/console/queue").json()["rows"]
         self.assertEqual(queue[0]["card_id"], nadia_card,
                          "the tripwire card is not what the desk meets first")
@@ -572,6 +589,7 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual((draft["state"], draft["owner_ref"],
                           draft["recipient_count"], draft["approval"]),
                          ("draft", DESK, 4, None))
+        self.client.cookies.clear()
         for gated in ("ledger", "export"):
             self.assertEqual(self.client.get(
                 f"/api/console/cards/{first}/{gated}").status_code, 401,

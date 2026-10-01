@@ -26,6 +26,122 @@ PW = "meridian-sandbox"
 OTHER_SECRET = "a-different-secret-entirely"
 
 
+
+# QG-1: independent endpoint inventory, real clock, real directory and handler spies.
+def qg_refusal_matrix(case, client, card, tenant, sign_in, *, sensitive=(),
+                      present_card=True):
+    import time
+    from contextlib import ExitStack
+    from unittest import mock
+    import psycopg
+    from packages.spine.api import app as api, console_api, session
+
+    prefix = f"/api/console/cards/{card}"
+    newly_guarded = (prefix + "/notices", "/api/console/queue",
+                     prefix + "/evidence", "/api/console/send-posture")
+    all_reads = (*newly_guarded, "/api/console/health",
+                 "/api/console/escalations", "/api/console/quarantine",
+                 prefix + "/ledger", prefix + "/ledger/as-recorded"
+                 "?recorded_before=2026-09-01T00:00:00Z",
+                 "/api/console/stale", prefix + "/late-disposition",
+                 prefix + "/holds", prefix + "/export",
+                 "/api/console/dispatch",
+                 f"/api/console/emergency-handoff/artifacts/{card}",
+                 "/api/console/emergency-handoffs?limit=1",
+                 prefix + "/emergency-handoff", "/api/console/session/whoami")
+    case.assertEqual(len(all_reads), 18)
+    client.cookies.clear()
+    flat = client.get("/api/console/session/whoami").json()
+    sign_in()
+    identity = client.get("/api/console/session/whoami")
+    case.assertEqual(identity.status_code, 200)
+    case.assertEqual(identity.json()["tenant_id"], tenant)
+    seated = identity.json()["operator_id"]
+    disabled = str(uuid.uuid4())
+    with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+            cur.execute("INSERT INTO spine.operators (operator_id,tenant_id,"
+                        "handle,display_name,password_hash,active) VALUES "
+                        "(%s,%s,%s,'QG fictional inactive seat',"
+                        "crypt('qg-fixture',gen_salt('bf')),false)",
+                        (disabled,tenant,'qg-inactive-'+disabled))
+    now = int(time.time())
+    credentials = (("absent", None, 0), ("malformed", "not-a-token", 0),
+        ("invalid-signature", mint_token(seated,tenant) + "x", 0),
+        ("expired", mint_token(seated,tenant,
+             now=now-session.SESSION_TTL_SECONDS-60), 0),
+        ("foreign-tenant", mint_token(seated,
+             "00000000-0000-4000-8000-0000000000ff"), 0),
+        ("missing-seat", mint_token(str(uuid.uuid4()),tenant), 1),
+        ("disabled-seat", mint_token(disabled,tenant), 1))
+    for cause, token, directory_reads in credentials:
+        routes = all_reads if cause == "absent" else newly_guarded
+        for path in routes:
+            with case.subTest(qg_credential=cause, qg_path=path):
+                client.cookies.clear()
+                if token is not None:
+                    client.cookies.set(SESSION_COOKIE,token)
+                with ExitStack() as stack:
+                    directory = stack.enter_context(mock.patch.object(
+                        session,"_conn",wraps=session._conn))
+                    protected = [stack.enter_context(mock.patch.object(
+                        module,"_conn",wraps=module._conn))
+                        for module in (api,console_api)]
+                    readers = [stack.enter_context(mock.patch.object(
+                        module,name,wraps=getattr(module,name)))
+                        for module,name in ((api,"read_queue"),
+                            (api,"read_evidence"),(console_api,"read_notices"),
+                            (console_api,"read_send_posture"))]
+                    response = client.get(path)
+                    case.assertEqual(response.status_code,401,
+                                     "QG-1 protected read admitted "+cause)
+                    case.assertEqual(response.json(),flat)
+                    for value in (*sensitive, seated, disabled):
+                        case.assertNotIn(value,response.text)
+                    case.assertEqual(directory.call_count,directory_reads)
+                    case.assertEqual([p.call_count for p in protected],[0,0])
+                    case.assertEqual([p.call_count for p in readers],[0]*4)
+    client.cookies.clear()
+    for path in newly_guarded:
+        with case.subTest(qg_supplied_identity=path):
+            response=client.request("GET",path,
+                params={"operator_id":seated,"handle":"ops-lead"},
+                json={"operator_id":seated,"tenant_id":tenant})
+            case.assertEqual(response.status_code,401,
+                             "body/query identity created authority")
+    sign_in()
+    case.assertEqual(client.get("/api/console/session/whoami").status_code,200)
+    for path in newly_guarded:
+        response=client.get(path)
+        expected=200 if present_card or not path.endswith('/notices') else 404
+        case.assertEqual(response.status_code,expected,
+                         "authentic operator control failed")
+    client.cookies.clear()
+    for path in newly_guarded:
+        with case.subTest(qg_session_removed=path):
+            case.assertEqual(client.get(path).status_code,401,
+                             "removed browser session retained read authority")
+
+
+def qg_seed_operator(conn, tenant):
+    """A complete active fictional seat for a custom-tenant HTTP control."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+        cur.execute("INSERT INTO spine.operators (tenant_id,handle,display_name,"
+                    "password_hash,active) VALUES (%s,'qg-witness',"
+                    "'QG fictional operator',crypt(%s,gen_salt('bf')),true) "
+                    "ON CONFLICT (tenant_id,handle) DO NOTHING", (tenant,PW))
+
+
+def qg_login(case, client):
+    client.cookies.clear()
+    os.environ["SPINE_SESSION_SECRET"]="test-session-secret"
+    response=client.post("/api/console/session/login",
+                        json={"handle":"qg-witness","password":PW})
+    case.assertEqual(response.status_code,200)
+    case.assertEqual(client.get("/api/console/session/whoami").status_code,200)
+
 class SessionSeamTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -388,30 +504,11 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(good.status_code, 200, good.text)
         self.assertEqual(bad.status_code, 401)
 
-    # ── THE AGGREGATE READS STAY OPEN — the guard gates the acting plane,
-    #    plus the reads that name a person (R3 escalations, the ledger) ───────
-    def test_reads_stay_open_no_session_required(self):
-        # The T0 house posture (declared, §6): the console's AGGREGATE reads
-        # answer without a session. The guard must not have regressed one of
-        # them. No cookie on any of these.
-        posture = self.client.get("/api/console/send-posture")
-        self.assertEqual(posture.status_code, 200, posture.text)
-        queue = self.client.get("/api/console/queue")
-        self.assertEqual(queue.status_code, 200, queue.text)
-        # **THE PERSON-NAMING READS ARE GATED, ASSERTED HERE SO THE SENTENCE
-        # ABOVE STAYS TRUE.** `/escalations` NAMES an unreached person
-        # (`member_ref`, R3, 2026-08-12) and the card LEDGER carries the
-        # reporter's own `actor_ref` (the reckoning's reporter-shield ruling,
-        # 2026-08-27) — both refuse with the guard's flat 401, never a read's
-        # own 404, so a blanket "the console reads answer without a session"
-        # would now be a lie. The behavioural witnesses (the 401 names nobody;
-        # a signed-in seat sees the record) live with the surfaces, in
-        # `test_console_escalations.py` and `test_console_ledger.py`.
-        esc = self.client.get("/api/console/escalations")
-        self.assertEqual(esc.status_code, 401, esc.text)
-        ledger = self.client.get(
-            f"/api/console/cards/{uuid.uuid4()}/ledger")
-        self.assertEqual(ledger.status_code, 401, ledger.text)
+    # QG-1 / ruling 213: every console data read requires the local session;
+    # existing reader shields and member routes retain their own boundaries.
+    def test_every_data_read_requires_a_live_local_witnessed_session(self):
+        qg_refusal_matrix(self,self.client,str(uuid.uuid4()),db_util.TENANT,
+                          self._sign_in,present_card=False)
 
     def test_logout_clears_the_cookie(self):
         self._sign_in()

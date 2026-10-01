@@ -396,6 +396,20 @@ class ConsoleNoticesTest(unittest.TestCase):
                         "(%s,'triaged') RETURNING card_id", (TENANT,))
             no_notice = str(cur.fetchone()[0])
         absent = "00000000-0000-4000-8000-00000000dead"
+        from packages.spine.tests.test_session import qg_seed_operator,qg_login
+        qg_seed_operator(self.conn,TENANT)
+        qg_login(self,self.client)  # calibration: the custom active seat is usable
+        self.client.cookies.clear()
+        self.addCleanup(self.client.cookies.clear)
+        blind=[]
+        for card in (no_notice,absent):
+            r=self.client.get(f"/api/console/cards/{card}/notices")
+            self.assertEqual(r.status_code,401,
+                             "QG-1 anonymous notice read did not refuse")
+            self.assertNotIn(card,r.text)
+            blind.append(r.json())
+        self.assertEqual(blind[0],blind[1])
+        qg_login(self,self.client)
         answers = []
         for card in (no_notice, absent):
             r = self.client.get(f"/api/console/cards/{card}/notices")
