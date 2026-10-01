@@ -43,3 +43,17 @@ Prepared 2026-10-01T15:02:54.722887+00:00
 The first product path above omitted `/api/`. Its exact allowed path is **`packages/spine/api/app.py`**, as the accepted plan §4 already specifies and main's git object confirms. `packages/spine/app.py` is not an allowed substitute. No product maker has been dispatched and no implementation used the typo. The other three ownership entries stand.
 
 The DRAFT mark is implemented in the allotted `web/src/console/ConsoleShell.tsx` path. `design/console/DESIGN.md` is a read-only design source for this unit unless a later reviewed scope change names it. Root's partial red review is `../investigations/CODEX-QG1-RED-EVIDENCE-ROOT-CHECK-2026-10-01.md`; its private-rail evidence ceiling must survive into the hand-back and independent reviews. That record does not yet activate this brief.
+
+
+## Activation candidate — 2026-10-01 15:37:37 UTC
+
+Root has independently verified and remotely preserved witness commit **438d4acfd2364fcbd132190d2e2e5a16bafa74b3**. Read `../investigations/CODEX-QG1-WITNESS-DISPATCH-VERIFICATION-2026-10-01.md` and the whole `../investigations/CODEX-QG1-WITNESS-MAKER-2026-10-01.md`, then the exact source/run manifests and results in W/exchange/qg1-witness-2026-10-01. The report's limits and private-rail qualification are binding. This is the candidate for the assigned distinct maker, activated when root names that agent.
+
+Correct product path remains `packages/spine/api/app.py`. No witness edit. Save product-run evidence separately under `exchange/qg1-product-2026-10-01/`; never overwrite witness evidence. Do not run the historical witness `run_targeted.py`: it hard-codes worker219. Use only allotted worker220 if available, with your own finite launch/cleanup evidence. Root's denied worker219 Docker inspection is stopped and may not be retried, escalated or routed through another view. It supplies no authority to inspect/clean worker219 or any other's resource. Normal permission for genuinely separate prospective worker220 operations is not a retry of that inspection; any new refusal stops its exact operation as usual.
+
+Source hashes9, product/session hashes4, full diff, all14 authoritative bindings and exact final per-file evidence coverage have been checked. Two bound journeys remain stale. No whole-candidate GREEN, clone, floor or landing acceptance is inferred. Product maker writes ordinary candidate records, not checker signatures, acceptance bodies, word seating or promotions.
+
+
+## Dispatch outcome — 2026-10-01 15:41:09 UTC
+
+The candidate is ready, but **no product maker started**. Native creation of `qg1_product_maker` returned verbatim: `collab spawn failed: agent thread limit reached`. Reassignment of the existing idle `hon1_cp2b_plan_door` worker (which had produced only its prior capacity error) returned verbatim: `collab tool failed: agent thread limit reached`. Neither supplies a product result or active assignment. Do not claim that implementation has begun. No other model/harness/thread was tried. Wait for an actual capacity change, then assign a worker who authored no QG witness/review. Root will not make the product.

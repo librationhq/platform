@@ -15,3 +15,8 @@ The root found a separate E* evidence limit in main's TESTING_DOCTRINE (claims20
 No writes, imports, tests/runtime, containers, network/provider/paid calls, worktrees/commits/pushes, agents, vault/held lanes/secrets. Standard-library bounded text/AST/math/hash verification is allowed. Omit contact-bearing source lines and raw person/provider values. No sealed edit, activation, word seating, reserved amendment or answer assumed. Guard refusal stops that exact step, quote it and tell root, never route around. Return full report in final for exact preservation and a new independent review; you cannot check your own erratum.
 
 Prepared at the root's recorded clock 2026-10-01 15:21:41 UTC.
+
+
+## Dispatch recorded — 2026-10-01 15:31:05 UTC
+
+Assigned `led1_plan_investigator` under the same requested Sol High setting. Full brief activated by native follow-up; no alternate model. A capacity error returns an unfinished job, never authority for root to make product. Docker inspection remains stopped after the recorded denial.
