@@ -368,3 +368,39 @@ This retains the present constitutional location; generated proposals cannot ame
 
 
 **BATCH 28 dispatch receipt — 2026-10-01T21:51:20.980787+00:00:** question tool returned accepted:true for Q26–29. Root compared the actual recorded request_user_input_async arguments with the saved final JSON; all four prompts and eight options match exactly. No answer has arrived, and no preselection is consent. Q21/ruling218 andQ23–25 remain unanswered;Q22 remains unasked.
+
+
+### Q28 answer received and recorded as founder ruling221 — 2026-10-01T22:45:03.482375+00:00
+
+Exact tool reply item: `["request_user_input_async","call_eplrxXMLOJgn0sCpKMAnYWIG",2]`. The selected answer, whole:
+
+First recommendation (Recommended) — automatic assistance on the true unconfirmed basis (ambitious). Allow a separately validated and sealed unconfirmed-reply predecessor after the registered wait, with the human first rung, earlier deadlines, standing authority, selected destination/template and no-duplicate recovery. Person benefit: unreliable transport evidence does not leave the person dependent solely on staff availability. Person cost: a reply may have arrived despite the missing receipt, causing extra intervention, responder burden and disclosure to additional authorized responders. Exact episode identity, scope and applicable damping must bound that effect.
+
+The complete original question and complete answer are preserved together in RULINGS_2026-09-30.md, ruling221. This closes only Q28’s prospective policy choice. No other pending question is answered, no implementation is accepted and no real act is authorized by this receipt.
+
+
+## All outstanding questions consolidated at the founder’s request — 2026-10-02
+
+Written before the question-tool dispatch. Exact prompts and choices: `exchange/session-prepared-2026-09-25/briefs/CODEX-ALL-OUTSTANDING-QUESTIONS-2026-10-02.json`; readable whole: `exchange/FOUNDER-QUESTIONS-ALL-2026-10-02.md`. Q21/Q23–27/Q29 are resurfaced unchanged in substance; duplicated options were removed from Q23–25 prompt bodies while retained in their choice strings. Q30 is the independently reviewed topic policy question, with a spacing correction and Recommended label only. Q28 remains closed by221. Q22, loadability and Judge preparation are shown as not yet independently ready; no vote is requested on incomplete evidence. The newer request for all questions in one place controls presentation. No default is consent.
+
+Pre-dispatch correction: the first consolidated draft removed duplicated Q23–25 descriptions from the prompt without expanding their originally short option labels. It was not dispatched. The v2 JSON and v2 readable document preserve every complete option description from the original reviewed prompts as the actual choices. v2 alone is the dispatch target; original draft remains historical. No decision or substantive wording changed.
+
+**Consolidated dispatch receipt — 2026-10-01T22:58:16.127448+00:00:** question tool accepted all eight ready questions in one call, `call_WXomU5GYRI6mtq9OnLHxUOwp`. Root compared actual recorded arguments to saved v2 JSON: all prompts and choices match exactly. Q28 is excluded because founder221 answered it. No pending answer is inferred.
+
+
+## All eight consolidated questions answered — 2026-10-01T23:00:11.644669+00:00
+
+The founder selected the first recommendation on every item in call_WXomU5GYRI6mtq9OnLHxUOwp. Root compared each exact question and answer to the saved v2 payload; all eight matched. Full answers are preserved in RULINGS_2026-09-30.md.
+
+| Question | Founder ruling | Selected road |
+|---|---:|---|
+| Q21 | 218 | Relevant crisis/confidential resource on the person’s screen |
+| Q23 | 222 | Bound receipt store and refuse distinguishable substitution |
+| Q24 | 223 | Specific invalid-entry-evidence diagnosis |
+| Q25 | 224 | Explicit refused-authority manual task |
+| Q26 | 225 | Bounded case approval continuity |
+| Q27 | 226 | Bounded addition-policy continuity |
+| Q29 | 227 | Ordinary dependency files incorporated by §18 pointer |
+| Q30 | 228 | Complete prospective versioned topic policy |
+
+Q28 was already answered as221. No presented question remains unanswered. Q22 remains evidence-gated; constitutional loadability and Judge-charter preparation are under independent review. These preparation duties belong to the hand. Actual sealed sittings, word seating and real acts remain distinct.
