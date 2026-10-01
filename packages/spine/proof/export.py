@@ -16,10 +16,17 @@ D-141's checkpoint-digest (`seq_to` is signed) plus an out-of-band pinned
 head the verifier checks — a skeptic pins the head exactly as they pin the
 CA. Deleting a whole TRAILING card leaves a validly genesis-rooted prefix
 that the chain alone cannot tell from the complete record (the reckoning's
-BLOCKER); it is caught only when the true head is pinned. **NOT DONE (named
+BLOCKER); it is caught only when the true head is pinned. ~~**NOT DONE (named
 residual):** a tenant carrying `card_id=NULL` system events would need a
 per-tenant checkpoint over the chain head to cover them — until that exists,
-such an export fails COVERAGE rather than passing a partial proof as whole.
+such an export fails COVERAGE rather than passing a partial proof as whole.~~
+— DONE 2026-10-01 (TH-1): the per-tenant checkpoint over the chain head
+exists, `spine.chain_checkpoints` (`store/anchor.py::checkpoint_chain`, made
+by the worker's chain step), and travels as `chain_checkpoints[]` — present
+only when the tenant has such a row at or below the head this export read,
+so an export of a tenant without one is the bytes it was. A `card_id=NULL`
+event at or below a verified stamp's head is covered; one above every
+verified head still fails COVERAGE, honestly.
 
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
@@ -29,7 +36,8 @@ MERKLE layer (its recomputed leaves match no stored `card_merkle` root), and a
 green either way.
 
 **SERIALIZATION.** The bytea columns (`canonical_bytes`, `prev_hash`,
-`row_hash`, `leaf_hash`, `root_hash`) travel as base64 strings; `payload` is
+`row_hash`, `leaf_hash`, `root_hash`, and since TH-1 `head_hash`) travel as
+base64 strings; `payload` is
 already JSON; the RFC-3161 `tsa1_ref` token is already base64 text.
 `read_export` reconstitutes the bytes so `verify_export` consumes the file with
 no code change, and decodes with `validate=True` so a corrupted bundle is
@@ -37,7 +45,8 @@ REPORTED (raised), never silently munged into a wrong-but-decodable value.
 
 **ORDER (P-1, door 4470 §7, 2026-09-24).** Every list is read in ONE stable
 order — events by `seq`, `card_merkle` by `(card_id, event_id)`,
-checkpoints by `(issued_at, checkpoint_id)` — so the same store yields the
+checkpoints by `(issued_at, checkpoint_id)` (and, since TH-1, chain
+checkpoints the same way) — so the same store yields the
 same bytes, and `write_export`'s sha256 is a fact about the record, not
 about the heap. Before this the two later reads had no ORDER BY: a
 `CLUSTER` moved the file's bytes with no row changed, and the verifiers'
@@ -69,7 +78,8 @@ def _dec(s: str | None) -> bytes | None:
 def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
     """Read the sealed proof for `card_id`'s tenant and return a
     JSON-serializable export (the FULL genesis-rooted chain + every card's
-    Merkle leaves + every checkpoint). Raises ValueError if the card has no
+    Merkle leaves + every checkpoint + — TH-1 — every stamp over the chain's
+    head at or below the head read). Raises ValueError if the card has no
     events, or the tenant has no checkpoint at all — we refuse to mint a proof
     that must fail rather than hand a skeptic a doomed bundle."""
     with conn.cursor() as cur:
@@ -128,12 +138,27 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         checkpoints = [{"checkpoint_id": str(k), "root_hash": _enc(bytes(r)),
                         "tsa1_ref": t, "seq_from": sf, "seq_to": st}
                        for k, r, t, sf, st in cur.fetchall()]
+        # TH-1: the stamps over the chain's head, at or below the head just
+        # read — a row committed after that read covers events this bundle
+        # does not carry, and beside it would only be named unverified.
+        # `version` is the digest's (v1, the tag's); `checkpoint_id` a name.
+        cur.execute("SELECT checkpoint_id, tenant_id, seq_to, head_hash, "
+                    "tsa1_ref FROM spine.chain_checkpoints "
+                    "WHERE tenant_id = %s AND seq_to <= %s "
+                    "ORDER BY issued_at, checkpoint_id",
+                    (tenant_id, events[-1]["seq"]))
+        chain = [{"checkpoint_id": str(k), "version": 1, "tenant_id": str(t),
+                  "seq_to": st, "head_hash": _enc(bytes(h)), "tsa1_ref": ref}
+                 for k, t, st, h, ref in cur.fetchall()]
     if not checkpoints:
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
-    return {"events": events, "card_merkle": card_merkle,
-            "checkpoints": checkpoints}
+    export = {"events": events, "card_merkle": card_merkle,
+              "checkpoints": checkpoints}
+    if chain:  # absent with no row: a tenant without one exports its old bytes
+        export["chain_checkpoints"] = chain
+    return export
 
 
 def write_export(path, export: dict) -> None:
@@ -154,7 +179,11 @@ def read_export(path) -> dict:
     this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
     (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
     — or that is no object at all — is left as it came, for `verify_export`
-    to NAME while it reads the rest; this used to refuse the whole file.
+    to NAME while it reads the rest; this used to refuse the whole file. So
+    is a CHAIN checkpoint row (TH-1): its `head_hash` is decoded with the
+    same tolerance, and `chain_checkpoints` is read only when it is an
+    array — anything else is left as it came, for `verify_export` to call
+    `unusable`, never a raise here (door 4760's A6).
     And a file nested past what `json` itself can parse (Python 3.12: about
     10,000 deep) is handed on as a value nested past `verify.MAX_DEPTH`,
     which `verify_export` refuses `unusable`, the CLI's exit 2, in the CLI's
@@ -179,4 +208,11 @@ def read_export(path) -> dict:
                 c[k] = _dec(c[k])
             except (KeyError, TypeError, ValueError):
                 pass  # a malformed row: verify_export names it (P-1b)
+    chain = export.get("chain_checkpoints")
+    if isinstance(chain, list):
+        for c in chain:
+            try:
+                c["head_hash"] = _dec(c["head_hash"])
+            except (KeyError, TypeError, ValueError):
+                pass  # a malformed row: verify_export names it
     return export

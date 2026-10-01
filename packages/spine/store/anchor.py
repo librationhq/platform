@@ -1,5 +1,8 @@
 """The RFC-3161 anchor (arc step 3) — a REAL trusted timestamp over a
 card's Merkle root, written WITH the checkpoint in one immutable record.
+(Since 2026-10-01, TH-1: also over a campus chain's HEAD, in
+`spine.chain_checkpoints` — `checkpoint_chain`, so that a record with no
+card rides under a verified checkpoint too.)
 This is the crown jewel's teeth: a skeptic verifies the token against the
 TSA's CA with NO access to our systems (`openssl ts -verify`), and a
 tampered root fails.
@@ -31,6 +34,7 @@ import hashlib
 import os
 import subprocess
 import tempfile
+import uuid
 
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
@@ -57,6 +61,26 @@ def checkpoint_digest(root_hash: bytes, seq_from: int, seq_to: int) -> bytes:
     return hashlib.sha256(
         root_hash + seq_from.to_bytes(8, "big") + seq_to.to_bytes(8, "big")
     ).digest()
+
+
+#: The tag of a stamp over a campus chain's head, v1 (TH-1): 24 bytes, the
+#: NUL included. A chain preimage is 80 bytes and begins with it; a card
+#: checkpoint's is 48 and begins with a Merkle root, so a token over one
+#: never verifies as the other without a SHA-256 collision.
+CHAIN_TAG = b"Libration:chain-head:v1\x00"
+
+
+def chain_digest(tenant_id: str, seq_to: int, head_hash: bytes) -> bytes:
+    """The 32 bytes a stamp over a campus chain's head signs (TH-1):
+    sha256(CHAIN_TAG ‖ the campus id as 16 bytes ‖ `seq_to` as 8 bytes
+    big-endian ‖ `head_hash`, the row_hash of the event at `seq_to`). That
+    row_hash chains every earlier canonical envelope, and each envelope
+    carries its campus and its seq, so the digest binds the whole chain
+    from genesis, the campus and the head. MUST match both verifiers byte
+    for byte: they take the campus's 16 bytes as `bytes.fromhex` of its
+    UUID text, which equals `uuid.UUID(t).bytes`."""
+    return hashlib.sha256(CHAIN_TAG + uuid.UUID(tenant_id).bytes
+                          + seq_to.to_bytes(8, "big") + head_hash).digest()
 
 
 def make_query(digest: bytes) -> bytes:
@@ -212,3 +236,42 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
             "RETURNING checkpoint_id",
             (tenant_id, seq_from, seq_to, root, token_b64))
         return str(cur.fetchone()[0])
+
+
+def checkpoint_chain(conn, *, tenant_id: str, sign) -> tuple[str, int]:
+    """Stamp a campus chain's head in one immutable row (TH-1): read the
+    head, have `sign` produce a REAL RFC-3161 token over `chain_digest`,
+    INSERT one `spine.chain_checkpoints` row. Returns (checkpoint_id,
+    seq_to).
+
+    **IT SEALS NO EVENT.** A stamp that sealed one would put that event
+    above the head it signed, uncovered by construction. **THE HEAD IS
+    READ ONCE, BEFORE THE SIGN, AND NEVER AGAIN:** a record sealed while
+    the head is being signed lies above this row and waits for the next
+    stamp, which `worker.py::_seal` makes. The read is one statement and
+    the sign runs outside any transaction, holding no lock, as
+    `checkpoint_card`'s does; `sign` must not use `conn`. The INSERT is one
+    statement in one transaction, and its two foreign keys take FOR KEY
+    SHARE on the campus's tenant row and on the head event's row for that
+    statement only — events are never updated, and `_mark_beat`'s FOR NO
+    KEY UPDATE on the tenant row does not conflict with it."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT seq, row_hash FROM spine.events "
+                    "WHERE tenant_id = %s ORDER BY seq DESC LIMIT 1",
+                    (tenant_id,))
+        head = cur.fetchone()
+    if head is None:
+        raise ValueError(
+            f"tenant {tenant_id!r} has no folded events — a chain head "
+            "over nothing proves nothing")
+    seq_to, head_hash = head[0], bytes(head[1])
+    token_b64 = base64.b64encode(sign(make_query(
+        chain_digest(tenant_id, seq_to, head_hash)))).decode("ascii")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.chain_checkpoints (tenant_id, seq_to, "
+            "head_hash, tsa1_ref) VALUES (%s,%s,%s,%s) "
+            "RETURNING checkpoint_id",
+            (tenant_id, seq_to, head_hash, token_b64))
+        return str(cur.fetchone()[0]), seq_to

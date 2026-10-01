@@ -279,7 +279,8 @@ from packages.spine.route.apply import (ActionRefused, _actor,
                                         _card_is_elevated, _literal,
                                         commit_action, route_card)
 from packages.spine.route.resolve import Assignment
-from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
+from packages.spine.store.anchor import (checkpoint_card, checkpoint_chain,
+                                         checkpoint_digest,
                                          local_tsa_signer, make_query,
                                          verify_reply, verify_token)
 from packages.spine.store.fold import fold_staging
@@ -1229,6 +1230,37 @@ def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
         return [str(c) for (c,) in cur.fetchall()]
 
 
+def _uncovered_card_free(conn, *, tenant_id: str) -> bool:
+    """Whether a folded record with NO card lies above every chain stamp
+    whose head is the chain's own (TH-1) — the one condition the chain step
+    stamps on, derived from the record as `_unanchored_cards`' is: a campus
+    with no card-free record, or one already covered, signs nothing.
+
+    A stored row counts only when its `head_hash` IS the row_hash of the
+    event at its `seq_to` (one join, door 4760's A7), so a row stored with
+    a head the chain does not carry silences no stamp. ponytail: a row whose
+    head is the chain's but whose token does not verify against the pin
+    still silences it, until a later card-free record rises above it (the
+    terminal meanwhile holds at coverage, visibly, and its holds carry the
+    chain lines); verifying the stored maximum against the pin is the
+    upgrade, and it needs the pin in `_seal`. ponytail: every beat this
+    scans the campus's events above that head for one with no card — on a
+    campus with no chain stamp, every event it has until one is found (a
+    campus with no card-free record scans its whole chain each beat); a
+    partial index on spine.events (tenant_id, seq) WHERE card_id IS NULL is
+    the upgrade, when a campus's history makes the measured plan slow."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.events e "
+            "WHERE e.tenant_id = %s AND e.card_id IS NULL AND e.seq > "
+            "COALESCE((SELECT max(c.seq_to) FROM spine.chain_checkpoints c "
+            "JOIN spine.events h ON h.tenant_id = c.tenant_id "
+            "AND h.seq = c.seq_to AND h.row_hash = c.head_hash "
+            "WHERE c.tenant_id = %s), 0))", (tenant_id, tenant_id))
+        return cur.fetchone()[0]
+
+
 class _Partial(Exception):
     """An organ moved SOME rows and was then refused: `report` is what
     moved, and the sentence is why the rest did not. `organ` records both
@@ -1240,9 +1272,11 @@ class _Partial(Exception):
 
 
 def _seal(conn, *, tenant_id: str, sign) -> dict:
-    """Fold, then anchor. Folding always runs; anchoring runs only when a
-    TSA signer is configured (`anchor.py`: which authority is trusted is a
-    founder/config choice).
+    """Fold, then anchor ~~.~~ each card, then stamp the chain's head when a
+    folded record with no card lies above every stamp (TH-1, 2026-10-01;
+    door 4760's A12). Folding always runs; anchoring and the stamp run only
+    when a TSA signer is configured (`anchor.py`: which authority is
+    trusted is a founder/config choice).
 
     **A REFUSAL KEEPS WHAT MOVED** (door 4465 A1). The fold commits before
     the first sign, and each card's checkpoint commits on its own, so a
@@ -1253,6 +1287,45 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     is `sign`'s own when the refusal is a plain `ValueError` (worded here,
     fixed); otherwise it is the class alone, as at the boot: never
     openssl's argv (the authority's directory), never a driver's DETAIL.
+
+    **THE STAMP (TH-1).** After the card loop, in its own `try`:
+    `_uncovered_card_free` asks the record, and `anchor.py::
+    checkpoint_chain` stamps the head as read — 1..head, so a card-free
+    record the terminal's own fold seals is covered in the same beat
+    (`_terminal` calls this after a seal). The report gains `chain_head`,
+    the head stamped, only when a row was written, so a beat that stamped
+    nothing reads as before. A refusal is `chain_head ` and the card
+    loop's sentence. Nothing is retried inside one call and no
+    exactly-once is claimed: the next beat re-reads the condition.
+    What can happen, named:
+      - no folded events: the condition is false;
+      - the card loop refused: it raises first, so no chain step this beat;
+        the next beat retries both;
+      - the authority refuses: no row; named; retried next beat;
+      - the INSERT refused, or the connection lost, after signing: the
+        one-statement transaction rolls back, `chain_head <Class>`, the
+        stamp is spent and made again next beat (a lost connection leaves
+        the beat by the world path, as before);
+      - the COMMIT's acknowledgement lost: a row may exist, and the next
+        beat re-reads the record before it signs (named, not witnessed);
+      - a record sealed while the head is signed: it lies above the row,
+        refused at COVERAGE until the next stamp covers it;
+      - two workers: two rows at one head, both valid, one `anchored:`
+        line in a verdict.
+    Locks: none held across the sign; the INSERT's two foreign keys take
+    FOR KEY SHARE on the tenant row and the head event's row for that
+    statement (door 4760's A13) — events are never updated, and
+    `_mark_beat`'s FOR NO KEY UPDATE does not conflict with it.
+
+    **THE STAMP BUDGET, PER WORKER PROCESS AT THE DEFAULT `--interval`**
+    (door 4760's A9): at most one stamp per call, and this runs at most
+    twice a beat (the chain organ; the terminal, after a seal) — so at
+    most 2 × 86,400 / BEAT_SECONDS = 5,760 stamps per campus per day per
+    worker, never more than the card-free records folded plus retries,
+    and none on a campus without one. No ceiling on stamps is enforced in
+    code: the founder's provisional daily ceiling is a setting for his
+    ratification (his rulings of 2026-09-30 and 2026-10-01, recorded on
+    the records branch).
     """
     report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
@@ -1270,6 +1343,14 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
                        else type(exc).__name__) from exc
+    try:
+        if _uncovered_card_free(conn, tenant_id=tenant_id):
+            _, report["chain_head"] = checkpoint_chain(
+                conn, tenant_id=tenant_id, sign=sign)
+    except Exception as exc:  # noqa: BLE001 — what moved is still reported
+        raise _Partial(report, "chain_head " + (
+            f"ValueError: {exc}" if type(exc) is ValueError
+            else type(exc).__name__)) from exc
     return report
 
 
@@ -1487,14 +1568,22 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     card), a verdict short of GREEN re-anchors nothing, and the seal names
     a checkpoint whose root IS the card's current root and whose token
     verifies against the pin (`_checkpoint_over`). The only anchor this
-    organ causes is `_seal`'s, after a seal — `_unanchored_cards`' rule,
-    which anchors what is not yet anchored and nothing else.
+    organ causes is `_seal`'s, after a seal — ~~`_unanchored_cards`' rule,
+    which anchors what is not yet anchored and nothing else~~ — CORRECTED
+    2026-10-01 (TH-1, door 4760's A12): `_unanchored_cards`' rule, which
+    anchors what is not yet anchored, and `_uncovered_card_free`'s, which
+    stamps the chain's head only over a card-free record no stamp covers;
+    nothing else.
 
     **EACH HOLD CARRIES ITS OWN LINES; A STRAY ROW IS NEVER SILENT** (door
     4481 A2). After its first line a verdict may name cards line by line
     (the any-verifies verifier's `anchored:` and `unverified:`). A hold
     carries the first line and only its own card's lines, never every
-    card's in every hold. On GREEN, an `unverified:` line naming a card
+    card's in every hold — AND, since 2026-10-01 (TH-1, door 4760's A7),
+    the campus's chain lines (`anchored: chain`, `unverified: chain`,
+    `malformed: chain`), which answer for every card alike: a stamp that
+    does not verify is named in every hold it causes. On GREEN, an
+    `unverified:` line naming a card
     this beat seals — a garbage or tampered row over its root — is
     reported under `unverified`, a key present only when there is one.
     """
@@ -1502,7 +1591,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # openssl per card) and the gate has no per-beat bound (a bound would
     # let ten guard-blocked cards starve every younger one — organ 9's
     # lesson); a per-tenant head checkpoint (export.py's named residual) and
-    # a skip while the chain head has not moved are the upgrades.
+    # a skip while the chain head has not moved are the upgrades. (2026-10-01,
+    # TH-1: the head checkpoint now exists, for card-free records only —
+    # `_seal`'s chain step; the skip is still the upgrade.)
     # RULING 118 (door 4613 A3): the rail lets go of every recall first,
     # here and not in the dispatch organ, which is gated on the SMS seam — a
     # campus without one would otherwise hold its zero-audience cards on a
@@ -1595,12 +1686,20 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         if not verdict.ok:
             held.append({"card_id": card_id, "layer": verdict.failed_layer,
                          "detail": "\n".join(
-                             [first, *(ln for ln in lines if card_id in ln)])})
+                             [first, *(ln for ln in lines if card_id in ln
+                                       # the campus's stamps, every card's
+                                       or ln.startswith((
+                                           "anchored: chain ",
+                                           "unverified: chain ",
+                                           "malformed: chain ")))])})
             continue
         try:
             # the checkpoint is named only for a card the guard admits
             # (a payload function runs after it): a held card holds at
-            # `guard`, never at `seal`.
+            # `guard`, never at `seal`. It names a `spine.checkpoints` row,
+            # the card's own — never a `spine.chain_checkpoints` row (TH-1);
+            # a seal that may name a chain stamp (the batched anchor, AN-1)
+            # must say in its payload which table it names (door 4760's A9).
             commit_action(conn, tenant_id, card_id, action,
                           lambda card: {
                               **words(card),
