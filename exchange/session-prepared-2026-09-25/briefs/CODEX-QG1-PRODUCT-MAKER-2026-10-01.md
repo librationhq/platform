@@ -57,3 +57,8 @@ Source hashes9, product/session hashes4, full diff, all14 authoritative bindings
 ## Dispatch outcome — 2026-10-01 15:41:09 UTC
 
 The candidate is ready, but **no product maker started**. Native creation of `qg1_product_maker` returned verbatim: `collab spawn failed: agent thread limit reached`. Reassignment of the existing idle `hon1_cp2b_plan_door` worker (which had produced only its prior capacity error) returned verbatim: `collab tool failed: agent thread limit reached`. Neither supplies a product result or active assignment. Do not claim that implementation has begun. No other model/harness/thread was tried. Wait for an actual capacity change, then assign a worker who authored no QG witness/review. Root will not make the product.
+
+
+## Successful dispatch update — 2026-10-01T15:54:38.288711+00:00
+
+Following the ACT checker completion, reassignment of existing worker /root/hon1_cp2b_plan_door succeeded. It is the separate QG product maker, with no QG witness/review authorship. The earlier capacity failures remain preserved. HON/CP received partial source reads before reassignment but no verdict. The maker verified clean witness438d4acf; candidate record-path clarification is pending while authorized product work proceeds. No product result or landing is claimed.
