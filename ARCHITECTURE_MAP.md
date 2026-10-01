@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**99 modules · 497 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -434,6 +434,13 @@ D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
 - `def rest_holds` — What holds a card AT THE REST GATE — `(active, verified_resolved,
 - `def withdraw_from_approved_notice` — approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
 - `def withdraw_notice` — draft/pending_approval → withdrawn: the drafter abandons
+
+### `packages/spine/notify/living_audience.py`
+
+THE LIVING AUDIENCE, COMPARED (RA-1; ledger row G-A14-a). A standing
+
+- `def exceeds_guard` — Row 6 in integers, strict: equality never parks. With nobody
+- `def observe_standing_notices` — One pass over every standing notice, each isolated from the others.
 
 ### `packages/spine/notify/living_candidate.py`
 
@@ -1156,7 +1163,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1288,6 +1295,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
+| `0129_the_living_audience_is_compared.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **65** | **92** | **233** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
