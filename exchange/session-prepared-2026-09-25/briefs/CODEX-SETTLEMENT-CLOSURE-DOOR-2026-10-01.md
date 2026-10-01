@@ -119,3 +119,12 @@ Check exact originals and full authority under settlement VIII. Preserve the exp
 Challenge all141 dispositions, especially composite governance B12, exact staging versus current runtime role scope, TL actual-origin/eligibility, tighter-emergency alarm E2/D12, corpus D17/U8 subforks and human/provider/phase triggers. Do not treat every missing unit plan as a new founder fork or accept a generic owner as complete scope. Root drafts/new numbered choices only carry their recorded qualified status. No repeat of the sweep, no new product or proof acceptance.
 
 Return whole '# Settlement closure — independent bounded stage7 door' with membership, corrections, precise semantic qualifications and concrete remaining act/owner/trigger. No questions sent. All original no-write/runtime/tests/imports/network/provider/paid/held-source/newagent rules apply. Root preserves full report before next dispatch.
+
+
+### Stage7 preparation addendum — 2026-10-01T18:57:29.048745+00:00 — still not dispatched
+
+In addition to the exact141 A09 membership and corrigendum3, challenge the four separate root proposals C30–C33 at investigations/CODEX-AUDIT-ROOT-RESIDUAL-RESOLUTIONS-5-DRAFT-2026-10-01.md:12910bytes SHA256d5adbd8f0725da592e988d78344526bcf9703746f2f0aaf7bd38b6eab1cd6184. These are explicitly proposed, not adopted. Their review adds no B06 or other membership occurrence. Source B06 is69247bytes SHA256c729807e739bb5acf6cb0f4a5dd84dba1c293aa5f75d7b438c14efeed67b48ba; root found its actual state summary72D34P8F6U (row33 omitted from its P list), author correction pending B07. Do not silently treat33 as a changed policy count.
+
+C30 assigns exact two-channel status surface predicates; C31 maps first revocation producer to all consumers without assuming current absence; C32 prepares dependency-register home/pointer alternatives; C33 prepares the four floor interpretations. Judge whether each selects a complete ordinary obligation, only finite preparation, or leaves a genuinely reserved delta. No automatic no-writer conclusion, normative home, new floor minimum, fake-equals-real claim or paid-fire authority. Main floor law7 permits exceeding floors, but extra diagnostic coverage does not amend the floor-of-record or erase an interpretation conflict. Require clear person costs and exact predicates for any new claim.
+
+The current C16–C29 proposal task is not enlarged by this addendum. Root must preserve that whole report before dispatching stage7. All independent-role, stopped-source and no-runtime/no-external-action constraints apply.
