@@ -326,3 +326,16 @@ Read-only source inspection for briefing found RATIFIED_PUBLIC in `test_console_
 No worker was dispatched (the collaboration inventory listed only `/root`). No tests, provider calls, paid runs, product landings, publication or deployment were started. No Opus or Sol capacity result exists. No independent door has checked these drafts. No Phase 1 or floor claim advanced.
 
 The record is the memory. Preserve all specific holds from the live command and FOURTH STOP. The checkpoint is to be committed and pushed to the records branch only; use commands to verify the resulting tip and cleanliness rather than this pre-commit text. Main is untouched by these records. The first two actions above are pending answers, never inferred approvals.
+
+## FIFTH STOP addendum — 2026-10-01T12:07:49Z — Claude CLI checked; no usable login reported
+
+The first continuation checked only native worker options. This automatic goal continuation checked the installed CLI as another way to perform the explicitly requested Opus capacity probe; no refused action was retried or routed around. `command -v claude` returned `/Users/deepankerseth/.local/bin/claude`. `claude --help` exposes `--model`, `--effort`, `--print` and the `auth` command; `claude auth status --help` exposes JSON status. No customization, permission, account or credential was changed.
+
+A read-only `claude auth status --json` was run in `/private/tmp`. Its stdout was parsed inside the process and only these nonsecret status fields were printed; account-identifying fields were not printed or saved:
+```
+exit_code=1
+{"apiProvider": "firstParty", "authMethod": "none", "loggedIn": false}
+```
+This is the CLI's result for this process. It is not proof of another session's login state, the old account's weekly capacity, or an Opus model response. No investigator or model request was launched. No API-billed fallback, login, key inspection or account alteration was attempted. The Opus-capacity prerequisite remains unverified; the pending question about replacing that requirement with Sol remains necessary unless a usable Opus path is provided.
+
+At this continuation's first check, the record was clean at `cc1010406`; neither ruling 218/219 nor a BATCH 26 answered heading was found in the rulings file. Neither question has a human reply in this chat. Do not infer an answer from an automatic goal-continuation message. All work and holds in the FIFTH STOP remain as recorded. There are no live worker handles to wait on. The prior turn made records progress; this turn adds capability evidence that narrows the next action, without advancing a product claim.
