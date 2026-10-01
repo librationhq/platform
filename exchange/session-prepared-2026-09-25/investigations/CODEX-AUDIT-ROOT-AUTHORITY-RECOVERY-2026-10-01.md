@@ -33,3 +33,25 @@ The exact contract for authenticated attribution, stronger human-controlled appr
 ## Remaining status
 
 PR221's seven bounded preparation/operating decisions stand subject to their stated independent qualifications and the founder's strike. This file adds no new PR. Stage2 independent review is active; primary traces continue. Existing Q21/Q23–25 are unanswered, Q22 lacks measured expected full-workload cost. All holds and source exclusions remain; the stopped dump and Docker inspection were not revisited.
+
+
+## Learning and shadow forks were answered in September — 2026-10-01T17:17:37.791676+00:00
+
+Root directly checked main exchange/STANDING_AUTHORITY.md:253–255, which resolves the public record to exchange/decision-enactment-2026-09-14/public-selections-preview.md. That permitted record's answers 21/22/28, at 124–130/152–154, settles the bounded keeper delegation and review deadlines, consent-based reviewed cross-campus lessons, founder-ratified sealed-prompt growth, and joint evidence-based shadow acceptance. It reserves keeper staffing, present real-data transfer and counterpart-specific shadow duration, sample requirements, operating coverage and failure charter. Root did not open any held source.
+
+Thus 4825/T-4775#26's older C1/shadow wording must be cross-linked to these exact answers and 4835/B1–B5; it does not prove four still-unasked policy forks. LL-1/later-phase software must carry the actual runnable proposal queue, authoritative-versus-editorial boundary, deadlines/escalation and no-self-ratification. Campus/founder real acts remain distinct. The shadow protocol/admission guard is still owed as software; elapsed days alone cannot certify readiness. This source recovery adds no new consent, person appointment, deployment, prompt edit or model fire.
+
+
+## Contract4650 time bound — root corrects proposal C13 — 2026-10-01T17:28:15.548858+00:00
+
+Root read origin/main:exchange/GOVERNED_HANDOFF_CONTRACT_4650.md:83–111, its timing/race witness matrix140–155, and every occurrence of2000. Section5:102 specifies transaction-local lock_timeout250ms and statement_timeout2000ms, a callback observation budget with no preemption claim, and an explicitly excluded stuck-filesystem case. Appendix211 repeats the typed setting. These bytes do not themselves promise whole-transaction or COMMIT completion in2000ms. Original E23's wording is a saved investigator claim, not the contract's authority.
+
+C13 in the second root draft overstates this as an existing2000ms contract promise to preserve at COMMIT. That characterization is withdrawn here before adoption. Preserve the actual timeout settings and uncertainty/reconciliation law; measure the deferred-trigger/COMMIT contention and its impact; then prepare a justified finite bound/mechanism and exact acceptance scope. Do not invent a guarantee or ask the founder to weaken one the controlling text did not make. A stronger proposed overall bound must state its start/end, exclusions, interruption/cleanup and recovery behavior explicitly and be independently challenged. No runtime ran and no contract was edited. Root disclosed the correction live and supplied it to stage3's independent checker.
+
+## Four display-filter omissions resolved by direct source reading
+
+The four stage2 original-row omissions were false positives of a conservative output filter: original4825:69 T-4775#72 and:119 T-4776#66 contain generic email-service/activation language; original4826:95 T-4777#49 likewise names a verified destination/test-domain requirement without an actual address or account value; original4828:119 EM-1S-1 contains the overlay guard/ALWAYS-trigger proposal. Root read all four exact permitted rows; none contains a real contact, credential or account-identifier value. The independent reviewer also reported reading them safely. Preserve the historical filter limitation, but do not retain it as an unresolvable source wall. Actual sensitive whole lines, held sources and the stopped dump remain excluded.
+
+## A-PART06 exact membership
+
+Root compared its54 unique literal keys to every NO-DECIDER-COLUMN register key: no missing, extra or class mismatch. Its last reports4830–4835 table has8 entries, not9;7 are substantive and1 the superseded ledger pointer. Overall54 and42 substantive/12 historical-or-pointer accounting is consistent with those table classifications. The author is returning an append-only typo correction. No semantic whole-audit or product acceptance follows from membership.
