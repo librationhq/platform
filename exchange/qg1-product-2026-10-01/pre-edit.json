@@ -1,0 +1,15 @@
+{
+  "witness_commit": "438d4acfd2364fcbd132190d2e2e5a16bafa74b3",
+  "witness_sha256": {
+    "packages/spine/tests/test_console_route_guard.py": "f44ab2677b87cc6d7af63bfc8c774d163aaff69154e871c7423f32a722d634d2",
+    "packages/spine/tests/test_session.py": "3b8084a8e812946b5bf924634ece51d873e7f9e4a9f32415237f80a1ae4ebdfb",
+    "packages/spine/tests/test_api.py": "547ef69be2334efce810ef72c08438788d4431478b8695cf80d975e351458ee3",
+    "packages/spine/tests/test_console_notices.py": "7ce16e56530e492d1793568ac4745389bf27d72dfeafb4501fa2a6e5dc8f69b5",
+    "packages/spine/tests/test_console_ledger.py": "f77609c56bd3becf2a68b61bbefb64032ec908949fd6e1dc6d5ba96d041e9f03",
+    "packages/spine/tests/test_full_loop_rehearsal.py": "acd4978b8d2c4ac00754452a4ee6911037472ff0884638b74a9b7e624b6cc2a4",
+    "packages/spine/tests/test_journey_1_member_reports.py": "56ab5b5eb6553316c959a7f32b77c1c8c95e1f5677fefb21c8121fa112866c10",
+    "packages/spine/tests/test_journey_3_recipient_guided.py": "82588d5132deb48fc23e0b39004250e25bf9a4e45c2052651bce0d2d9fa7edd9",
+    "web/src/console/ConsoleShell.test.tsx": "5308d62b05b4619d0f04514c669b53f8a79c4c1a0c8c6bbe8e428a04d987b011"
+  },
+  "guard_outside_resolved_sha256": "11343e1f9156366b69415e5d99134ebb07f5fd193f902342711316ca5fdf7f9b"
+}

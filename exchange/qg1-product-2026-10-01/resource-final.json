@@ -1,0 +1,15 @@
+{
+  "clock": "2026-10-01T15:58:26.683386+00:00",
+  "command": [
+    "docker",
+    "container",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "spine-intake-test-pg-220"
+  ],
+  "exit": 1,
+  "stdout": "\n",
+  "stderr": "Error response from daemon: No such container: spine-intake-test-pg-220\n",
+  "scope": "own allotted worker220 only; worker219 inspection remains stopped"
+}
