@@ -26,3 +26,10 @@ Return separate readiness decisions, exact repairs and unknowns. A draft syntax/
 ## Method limitations
 
 An initial draft-generation command had a PythonSyntaxError from a non-ASCII bytes literal; Python parsed it before executing anything. The corrected generator wrote only theseexchangeartifacts. Reading the exact source-minimization fragment at origin/main failed because it was absent there; its alreadyadmitted publicrecord path supplied the hash-bound fragment. These were ordinary text/path errors, not guardrefusals or held-source bypasses. No current gate or mirror instrument was executed. Current proposalhashes are draftderivations, not new authoritativepins.
+
+
+## Additional loadability prerequisite — 2026-10-01T21:38:33.887451+00:00
+
+Root independently read exact main constitution E4.4:175–177 and counted2300lines (261483bytes SHA256e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e). The whole-document budget is≤1500lines, checked at every change. No exception has been established. The R165 precedent draft therefore is not ready for actual seating merely because its single added row matches the selected wording. The later dependency-register pointer has the same prerequisite; separate base/proposed hashes are not one composed final seal.
+
+Prepare and independently review a public-law-preserving loadability proposal before actual constitutional edits, or establish a genuinely admitted exception from permitted public sources. Do not minify or silently summarize binding law, invent authority, read the private vault/master, or ask an unprepared founder question. This is an exact seating prerequisite; ordinary preparation and unrelated work continue. The four saved patches remain unapplied candidates. The different draft checker must carry this qualification in its verdict.

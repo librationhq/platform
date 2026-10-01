@@ -2156,3 +2156,12 @@ Root directly verified the load-bearing lost-contract and cleanup/novelty statem
 First road: carry every exact predicate into its complete existing unit plan and independently witness it before the corresponding acceptance. This costs preparation and adversarial integration now so people do not inherit unseen race, disclosure, cleanup or delivery gaps. Second road: leave the relevant claim visibly unproved while completing the same obligation; that delays confidence and readiness and is no completed substitute. The hand chooses the first assignment road. No fresh founder policy is needed merely because a witness was never run or a comment overstated it.
 
 This is assignment closure, not completed artifacts, audit completion, product acceptance or status promotion. Full unit plans challenge PR229, then perform their applicable independent maker/witness/checker, instrument/binding/design/word and landing ceremony. All source holds, paid/real-provider restrictions and sealed acts remain. Founder may strike PR229 or a clause; silence is not ratification. Corrections append.
+
+
+### PR-229 supplementary assignment — reading52, after the independent readiness door
+
+The different checker in CODEX-RESERVED-POLICY-QUESTION-TEXT-DOOR-2026-10-01.md §8 accepts the following action-assignment route under SettlementVIII. Root adopts its exact bounded disposition:
+
+Root withdraws reliance on the unexamined historical claim at CNV-reading52. Its semantic predicate remains unknown. INS-1/EVA-1 must obtain a fresh independent review of the exact current L8 re-pin instrument against its complete already-public contract before any acceptance based on that instrument. This closes action assignment only; it proves neither the historical claim nor equivalent coverage of its unknown predicate.
+
+Exact current byte/contract binding, a nonauthor checker, clause-complete current review and appropriate current evidence are owed. This adds no sweep and opens no held source or landing. No statement that the fresh review covers the unknown historical predicate may be made. Such historical adjudication would require a permitted public statement of the assertion/property, scope/version and evidence limitation, with no protected identifier. That statement is unnecessary merely to withdraw reliance and assign the current proof duty; no founder question is added. Reading52's213–214 exclusion remains. All earlier PR229 limits apply.

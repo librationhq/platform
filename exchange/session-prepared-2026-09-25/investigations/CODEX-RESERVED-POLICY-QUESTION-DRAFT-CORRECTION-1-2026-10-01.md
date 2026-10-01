@@ -57,3 +57,12 @@ Authenticated explicit failure is separate from missing evidence. PR228 records 
 R129 requires a page per responsibility transfer: resolve the earlier page when automation resumes and page again if responsibility returns to a human. Preserve fresh transfer/page clocks alongside the original occurrence clock. A page is neither an actual attempt nor confirmation. Root assigns this existing duty without a new question.
 
 Before asking, the final batch must preserve each complete offered option and person cost underSR13, attach the common prospective/legacy constraints visibly, and give the user independent choices for the two departure families. A separate readiness checker must verify this corrected text, its limits and the eventual question payload; the earlier door did not inspect these new bytes. Do not pad to four questions. Do not ask Q22 or redisplay already-pending questions as new. No policy, product, real act, paid/provider call, status promotion or sealed change is granted by this draft.
+
+
+## Append-only wording clarification after the independent question door
+
+The independent question-text door is preserved as doors/CODEX-RESERVED-POLICY-QUESTION-TEXT-DOOR-2026-10-01.md,15653bytes SHA256f86fa6d9737b2c2ada7575c70647d0c9a0f10ed416ae205acafb026366fa28d4. It finds all three prospective choices ready, with this exact clarification to the first sentence of the common contract at line15:
+
+> Before signing, a new approval eligible for inherited use must present and commit the exact notice/audience/content scope, approving grant and explicit absolute validity end.
+
+This replaces only that sentence's ambiguous placement of “before signing.” It changes no policy option or cost. The rest of the common prospective/legacy contract remains. The actual question payload must carry this corrected meaning and undergo exact comparison before asking. No founder answer or policy enactment exists yet.
