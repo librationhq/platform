@@ -148,3 +148,38 @@
 3. **"Leave open until a real campus"** — "Cost: safe only while the port is local; one misconfigured deployment exposes every reporter's words."
 
 *Evidence:* `evals/records/door-h3-reporter-shield-2026-08-27.md:8-9`; `api/app.py:567-616` ("UNAUTHENTICATED (Q-13)"); `console/queue.py:121-147` (`content_text`), `:401-420`; `test_console_route_guard.py:159-165` (DOCKETED_OPEN) — from `SETTLE-4835` E1.
+
+---
+
+## BATCH 25 — the register's remainder: two of his rulings the sweeps marked as the smaller road, and two promises on the notice page (written before the asking)
+
+### Q17 — the language of the safety sentences (ruling 113 reopened, and said so)
+**Asked:** "Ruling 113 put multilingual intake in Phase 5, 'not built before the completion claim'. Since then you ordered the language attribute now (187) and signed translations of instructions (205). A Spanish-speaking texter still gets 'call 911', her receipt and her STOP confirmation in English. Reopening it: what moves into Phase 1?"
+1. **"Safety and status sentences, Phase 1 (Recommended)"** — "The emergency line, the receipt, her status door and the STOP confirmations are rendered in the member's language wherever a reviewed variant exists, by the same mechanism as notices; the rest of multilingual intake stays a Phase 5 row. The ambitious road for the sentences a person in danger reads. Cost: one more Phase 1 unit, and more sentences for the native reviewers you contract."
+2. **"All of intake, Phase 1"** — "Second choice. The report form, every reply and every member page in each supported language before the claim. Cost: the claim waits on the full translation and its review."
+3. **"As ruled: Phase 5"** — "Cost: 'call 911' reaches her in a language she may not read."
+
+*Evidence:* ruling 113 (`RULINGS_2026-09-25.md:48-49`); `SETTLE-4825` T-4776#94 and `SETTLE-4834` SC-P5.multilingual ("a person writing in another language is understood only at Phase 5"); `api/app.py:234-263` (the SMS replies, English only).
+
+### Q18 — the approver's name on the page a recipient opens (MB-1 F-4; never reserved)
+**Asked:** "The notice page a recipient opens prints 'Approved by {approver} on {date}'. The plan defaulted to the staff member's name and never put it to you. Staff privacy against accountability: what does a recipient see?"
+1. **"The name the campus publishes for that seat (Recommended)"** — "At seating each approving seat gets a public name chosen by the campus with the person: a full name, or a role with a name ('Facilities duty manager, A. Rivera'). The page shows that; the sealed record always holds the person. The ambitious road: a named human, by consent. Cost: a seating step; a campus could choose a role alone, which the activation check refuses."
+2. **"Always the person's name"** — "Second choice. The covenant's letter. Cost: a staff member's name is on every notice they sign, to every recipient, with no say."
+3. **"The role only"** — "Cost: 'a named human' becomes an office; a recipient cannot tell who decided."
+
+*Evidence:* `api/app.py:1275` (W-40: "Approved by {approver_ref} on {approved_at}."); `SETTLE-4828` MB-1 F-4 (decider F5; NOT RESERVED).
+
+### Q19 — a corrected notice's old link (MB-1 F-3; never reserved)
+**Asked:** "A notice was wrong and was corrected. A recipient still holds the old link. The plan defaulted to keeping the old words off that page and never put it to you. What does the old link show?"
+1. **"The correction first, the old words beneath, marked (Recommended)"** — "The page leads with what is true now and says this notice was corrected; once the people it harmed have been told first (your covenant's order), the original words are shown beneath, marked as withdrawn, so the record of what she was told does not vanish. The ambitious road. Cost: wrong guidance stays readable, under its mark."
+2. **"The correction only"** — "Second choice. The old words are never shown again. Cost: a person cannot check what she was told; she must trust our summary of our own mistake."
+3. **"As built: status only"** — "The page says the notice was corrected and shows neither text. Cost: she learns something was wrong and not what to do."
+
+*Evidence:* `SETTLE-4828` MB-1 F-3 (decider F3/F5; NOT RESERVED); `api/app.py:1267-1268` (W-38: "It is shown so the record of what you were told does not vanish."); `1_Vision.md` §V ("we tell that person first").
+
+### Q20 — who may assert the work done (ruling 115; two sweeps marked it the smaller road)
+**Asked:** "Ruling 115 (25 September): a system job may assert 'work done', recorded as no human; I had recommended only a named human. Two sweeps mark it as the smaller road. Since then your rulings put a named operator's approval before every ask to a reporter (136) and the reporter's own answer after it (134, 207). Do you keep it?"
+1. **"Keep it (Recommended)"** — "A tracker's close may assert done; the record says no human asserted it; a named operator still approves the ask, and the reporter's own answer is what verifies. I no longer stand by my recommendation of 25 September: the person's answer measures 'handled' better than a staff click. Cost: a card can sit as 'done' on a machine's word until the reporter answers."
+2. **"Only a named human"** — "Second choice; the letter of 'a named human always in the loop'. A tracker's close is recorded as the tracker's fact and waits for a human to assert done. Cost: one more human act per work order; with a live tracker in Phase 2, many a day."
+
+*Evidence:* ruling 115 (`RULINGS_2026-09-25.md:54-55`); `SETTLE-4825` T-4776#96; `SETTLE-4834` L-S4.machine-done; rulings 134, 136, 207.
