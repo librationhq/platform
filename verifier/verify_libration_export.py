@@ -43,7 +43,11 @@ the order a forger would have to beat them:
                   certificate directory, which `cms -verify` adds beside
                   `-CAfile`, is switched off (P-2c).
   5. COVERAGE   — every event lies under a verified card; at least one
-                  card verified. Nothing rides unanchored.
+                  card verified. Nothing rides unanchored. (AMENDED
+                  2026-10-01, TH-1: an event with no card lies under a
+                  verified CHAIN checkpoint when it is at or below its
+                  head; the floor is one card OR one chain checkpoint
+                  verified. A card's events still rest on the card alone.)
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
                   its END: a whole TRAILING card can be deleted and the
                   remainder still reads as the complete record. Pass
@@ -75,7 +79,35 @@ over a card's root that did not. A card is anchored if ANY checkpoint over
 its root verifies: layers 3+4 used to read only the LAST one per root, so a
 reversed list, or one garbage row, turned an intact card RED, and a tampered
 checkpoint that was not last was never read. UNUSABLE stays one line.
-Exit 0 = GREEN, 1 = RED, 2 = unusable input.
+Exit 0 = GREEN, 1 = RED, 2 = unusable input. — WIDENED 2026-10-01 (TH-1,
+door 4760's A12): and the chain checkpoints' lines, below — `malformed:
+chain checkpoint …` after the card rows' `malformed:` lines, then the one
+`anchored: chain …` and an `unverified: chain checkpoint …` per chain row
+above it that did not verify, after the cards' lines.
+
+THE CHAIN CHECKPOINTS (TH-1, 2026-10-01). A bundle may carry
+`chain_checkpoints[]`: stamps over the campus chain's head, each `{version:
+1, tenant_id, seq_to, head_hash, tsa1_ref, checkpoint_id}`, its token over
+chain_digest() — sha256 of a 24-byte tag, the campus's 16 bytes, seq_to's
+8 and head_hash's 32: an 80-byte preimage, where a card checkpoint's is 48
+and begins with a root, so neither token passes for the other. A row
+MATCHES the chain only if the bundle carries exactly seqs 1..seq_to (the
+length asked first, so a huge seq_to builds nothing), each the row's
+campus, and the event at seq_to carries the row's head; else `[chain]`. A
+matching row's token must verify over that digest against YOUR CA bundle,
+by verify_token's two paths; else `[timestamp]`. From the highest head
+down, the first row that verifies covers events 1..seq_to and the walk
+stops; each row above it is `unverified: chain checkpoint K [layer]`, and
+rows below it are not examined. It is printed `anchored: chain seq 1..H of
+campus T at GENTIME (chain checkpoint K)`: the campus is the bundle's own
+claim unless --head is pinned, and a genTime proves the bytes existed then,
+not who made them. A row that cannot be read is `malformed: chain
+checkpoint row #I (checkpoint K) [field] defect` and covers nothing; only a
+`chain_checkpoints` that is not an array makes the bundle UNUSABLE. A card
+still fails first, and no chain row answers for a card. Relative to its
+base (`main` carrying the held per-card verifier fix, whose own landing
+re-binds the two bound digests it moves), this change moves one of the
+fourteen digests `tools/stranger_sources.json` binds: this file's.
 
 A MALFORMED CHECKPOINT ROW IS NAMED, AND THE REST IS READ (P-1b, door 4483
 A1, 2026-09-24): one `malformed: checkpoint row #I (checkpoint K) [field]
@@ -218,6 +250,41 @@ def row_defect(c):
     return None
 
 
+def chain_row_defect(c):
+    """Why a CHAIN checkpoint row cannot be read — "[field] defect" — or
+    None (TH-1). The in-tree verifier's `_chain_defect` asks the same
+    questions, in the same order, in the same words. Strict, as a format
+    with no legacy can be: `version` is the integer 1, `tenant_id` a UUID's
+    text, `seq_to` an integer (never a bool) in [1, 2^63), `head_hash` 32
+    bytes of base64. The id is asked LAST, and is never printed unless
+    printable."""
+    if not isinstance(c, dict):
+        return "[row] not a JSON object"
+    for k in ("version", "tenant_id", "seq_to", "head_hash", "tsa1_ref"):
+        v = c.get(k)
+        if v is None:
+            return f"[{k}] {'null' if k in c else 'missing'}"
+        if k == "version" and (type(v) is not int or v != 1):
+            return "[version] not 1"
+        if k == "tenant_id" and not (isinstance(v, str) and UUID.fullmatch(v)):
+            return "[tenant_id] not a UUID"
+        if k == "seq_to" and type(v) is not int:
+            return "[seq_to] not an integer"
+        if k == "seq_to" and not 1 <= v < 2**63:
+            return "[seq_to] out of range"
+        if k in ("head_hash", "tsa1_ref"):
+            try:
+                raw = b64(v)
+            except (TypeError, ValueError):  # binascii.Error is a ValueError
+                return f"[{k}] not base64"
+            if k == "head_hash" and len(raw) != 32:
+                return "[head_hash] not 32 bytes"
+    if c.get("checkpoint_id") is not None and printable(
+            c["checkpoint_id"]) is None:
+        return "[checkpoint_id] not printable"
+    return None
+
+
 def canonical(envelope):
     return json.dumps(envelope, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=True).encode()
@@ -251,6 +318,21 @@ def checkpoint_digest(root, seq_from, seq_to):
     return hashlib.sha256(
         root + int(seq_from).to_bytes(8, "big")
         + int(seq_to).to_bytes(8, "big")).digest()
+
+
+#: the tag of a stamp over a campus chain's head, v1 (TH-1) — 24 bytes, the
+#: NUL included
+CHAIN_TAG = b"Libration:chain-head:v1\x00"
+
+
+def chain_digest(tenant_id, seq_to, head_hash):
+    """The 32 bytes the TSA signed for a chain checkpoint (TH-1): the tag,
+    the campus as 16 bytes (its UUID text's hex digits), seq_to as 8 bytes
+    big-endian, and head_hash. MUST match store/anchor.py.chain_digest
+    byte-for-byte."""
+    return hashlib.sha256(
+        CHAIN_TAG + bytes.fromhex(tenant_id.replace("-", ""))
+        + seq_to.to_bytes(8, "big") + head_hash).digest()
 
 
 def signed_imprint(openssl, tp):
@@ -416,6 +498,27 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                              + "; ".join(malformed[:3])
                              + (f"; and {len(malformed) - 3} more"
                                 if len(malformed) > 3 else ""))
+        # each CHAIN checkpoint row read on its own as well (TH-1): a
+        # malformed one is named and covers nothing; only a
+        # `chain_checkpoints` that is not an array — null or a number
+        # included — makes the bundle UNUSABLE (door 4760's A6)
+        rows = export.get("chain_checkpoints", [])
+        if not isinstance(rows, list):
+            return None, ("UNUSABLE: the bundle cannot be read "
+                          "(chain_checkpoints is not an array)")
+        chains, chain_malformed = [], []
+        for i, c in enumerate(rows):
+            defect = chain_row_defect(c)
+            k = (printable(c.get("checkpoint_id")) if isinstance(c, dict)
+                 else None)
+            if defect:
+                chain_malformed.append(
+                    f"row #{i}" + (f" (checkpoint {shown(k)})" if k else "")
+                    + f" {defect}")
+                continue
+            c["head_hash"] = b64(c["head_hash"])
+            c["_token"] = b64(c["tsa1_ref"])
+            chains.append((shown(k) if k else f"#{i}", c))
     except RecursionError:  # the belt (A1): past the parser's own limit,
         return None, TOO_DEEP  # which lies far past MAX_DEPTH
     except (KeyError, ValueError, TypeError, OverflowError,
@@ -523,8 +626,11 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                                "[card_id] not a string")
             cards.setdefault(e["card_id"], []).append(e)
 
-    # lines: the verdict's lines after its first — the malformed rows first
-    verified, lines = set(), [f"malformed: checkpoint {m}" for m in malformed]
+    # lines: the verdict's lines after its first — the malformed rows first,
+    # the card rows' and then the chain rows' (TH-1)
+    verified = set()
+    lines = ([f"malformed: checkpoint {m}" for m in malformed]
+             + [f"malformed: chain checkpoint {m}" for m in chain_malformed])
 
     def said(first):
         return "\n".join([first, *lines])
@@ -590,11 +696,49 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         verified.add(card_id)
     log(f"  merkle+timestamp: {len(verified)} card(s) anchored")
 
-    # 5 · COVERAGE
-    if not verified:
+    # THE CHAIN CHECKPOINTS (TH-1) — after every card, so a card's RED
+    # returns first and no chain row answers for a card. From the highest
+    # head down (by name within a head, as the card rows are read), the
+    # first row that matches the chain and verifies covers events
+    # 1..seq_to and the walk stops; each row above it is named. A match is
+    # exactly seqs 1..H — the length asked first, so a huge H builds
+    # nothing — every one the row's campus, the head's row_hash the row's.
+    covered_to, chain_failed = 0, []
+    for name, c in sorted(chains, key=lambda r: (-r[1]["seq_to"], r[0])):
+        h = c["seq_to"]
+        prefix = events[:h]
+        if not (len(prefix) == h
+                and [e["seq"] for e in prefix] == list(range(1, h + 1))
+                and all(e["tenant_id"] == c["tenant_id"] for e in prefix)
+                and prefix[-1]["row_hash"] == c["head_hash"]):
+            chain_failed.append((name, "chain"))
+            continue
+        if not verify_token(openssl, c["_token"],
+                            chain_digest(c["tenant_id"], h, c["head_hash"]),
+                            ca_paths, log):
+            chain_failed.append((name, "timestamp"))
+            continue
+        at = gen_time(openssl, c["_token"])
+        when = (at.isoformat().replace("+00:00", "Z") if at
+                else "an unreadable genTime")
+        lines.append(f"anchored: chain seq 1..{h} of campus "
+                     f"{c['tenant_id']} at {when} (chain checkpoint {name})")
+        covered_to = h
+        break
+    lines.extend(f"unverified: chain checkpoint {name} [{layer}]"
+                 for name, layer in chain_failed)
+    if chains:
+        log(f"  chain checkpoints: seq 1..{covered_to} covered" if covered_to
+            else "  chain checkpoints: none verified")
+
+    # 5 · COVERAGE — a card's events rest on the card; an event with no card
+    # on the chain, at or below the verified head (TH-1) — by index, since a
+    # verified head proves events[:covered_to] are exactly seqs 1..covered_to
+    if not verified and not covered_to:
         return False, "RED [coverage]: no checkpoint verified — this proves nothing"
-    for e in events:
-        if e["card_id"] not in verified:
+    for i, e in enumerate(events):
+        if e["card_id"] not in verified and not (
+                e["card_id"] is None and i < covered_to):
             return False, said(f"RED [coverage]: event seq {e['seq']!r} rides "
                                "under no verified checkpoint")
     head_note = (" (head pinned and reached)" if expected_head is not None
