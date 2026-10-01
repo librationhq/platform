@@ -36,3 +36,10 @@ After targetedbehavioralgreen and all unresolvedresults candidly recorded, commi
 Any harnessguardrefusal stops exactstep; quoteverbatimtellrootneverreroute. No vault/secrets/heldlanes/privateboundaries, contacts/provideridentifiers in output. Omit contact-bearing source lines entirely; report constants/signatures/assertionresults instead. No agents. User's specificholds remain overgeneralcontinuation. Startnothingoutsideallotment; retainfullyreviewablecandidate and expose any exactnewdependency.
 
 Prepared 2026-10-01T15:02:54.722887+00:00
+
+
+## Prepared-brief correction — 2026-10-01 15:16:19 UTC
+
+The first product path above omitted `/api/`. Its exact allowed path is **`packages/spine/api/app.py`**, as the accepted plan §4 already specifies and main's git object confirms. `packages/spine/app.py` is not an allowed substitute. No product maker has been dispatched and no implementation used the typo. The other three ownership entries stand.
+
+The DRAFT mark is implemented in the allotted `web/src/console/ConsoleShell.tsx` path. `design/console/DESIGN.md` is a read-only design source for this unit unless a later reviewed scope change names it. Root's partial red review is `../investigations/CODEX-QG1-RED-EVIDENCE-ROOT-CHECK-2026-10-01.md`; its private-rail evidence ceiling must survive into the hand-back and independent reviews. That record does not yet activate this brief.
