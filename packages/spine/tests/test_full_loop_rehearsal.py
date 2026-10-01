@@ -786,6 +786,10 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice — the one "
                          "invariant the acting plane exists for")
+        self.assertEqual(self.client.get(
+            f"/api/console/cards/{card}/notices").status_code,401,
+            "QG-1 anonymous rehearsal notice read did not refuse")
+        self._sign_in()
         shown = self.client.get(f"/api/console/cards/{card}/notices")
         self.assertEqual(shown.status_code, 200, shown.text)
         shown_count = shown.json()["notices"][0]["recipient_count"]

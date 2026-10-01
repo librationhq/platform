@@ -1,0 +1,31 @@
+{
+  "module_count": 154,
+  "heavy": [
+    "test_pipeline",
+    "test_workorder",
+    "test_console",
+    "test_damper",
+    "test_confession"
+  ],
+  "partition_algorithm": "HEAVY largest-first(name tiebreak); remaining names alphabetical; dealt round-robin to six shards",
+  "owned_placement": {
+    "test_api": 2,
+    "test_console_ledger": 2,
+    "test_console_notices": 4,
+    "test_console_route_guard": 3,
+    "test_full_loop_rehearsal": 4,
+    "test_journey_1_member_reports": 1,
+    "test_journey_3_recipient_guided": 3,
+    "test_session": 1
+  },
+  "no_added_modules": true,
+  "resolved_span_sha256": "f0e7ffb37940597c7522d95602f861003d82c80bb070332f6189d3558dc7c0d4",
+  "resolved_original_lines": [
+    180,
+    277
+  ],
+  "resolved_candidate_lines": [
+    152,
+    249
+  ]
+}
