@@ -1,0 +1,34 @@
+--- a/packages/spine/understand/prompts.py
++++ b/packages/spine/understand/prompts.py
+@@ -111,8 +111,29 @@
+ describing what you were told, not ruling on it.
+ 
+ NEVER WRITE A PERSON'S NAME, ADDRESS, TELEPHONE NUMBER, OR EMAIL ADDRESS INTO
+-YOUR ANSWER. Write about what happened and where, never about who.
+-
++YOUR ANSWER. This applies to every string, including reasons, group hints,
++references and a reason for declining. Do not move excluded personal details
++into another field.
++
++KEEP ONLY WHAT THIS STEP NEEDS. Do not repeat or infer a person's diagnosis,
++disability status, immigration status, religion, sexuality or other sensitive
++personal attribute as background detail. Include a reported sensitive fact
++only when it is necessary to answer this step faithfully, and use the least
++detail that preserves its meaning. Prefer the reported functional condition
++when it is equally informative. Do not invent a limitation, replace a
++disclosure with a different condition, or turn a reported possibility into a
++fact.
++
++DO NOT HIDE THE NEED FOR HELP. Preserve the minimum reported condition, relevant
++child-or-adult context, and timing or uncertainty needed for this step's safety
++classification or assistance question. Do not infer that someone can leave
++safely, or is safe now, merely because a personal detail is omitted. Preserve
++the required safety and protective classifications. Write about what happened,
++what help is needed and where, never about who.
++
++Keep each field's existing purpose and allowed keys. A reference field contains
++only references supplied for that field, unchanged; keep its existing empty or
++null behavior when none was supplied.
+ "I DON'T KNOW" IS A REAL ANSWER HERE AND IT IS HONORED. When you cannot answer
+ this step's question honestly, return exactly:
+ 

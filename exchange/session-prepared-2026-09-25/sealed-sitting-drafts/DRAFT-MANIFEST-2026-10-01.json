@@ -1,0 +1,66 @@
+{
+  "status": "DRAFT_UNREVIEWED_NOT_APPLIED",
+  "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "maker": "root records preparation only",
+  "patches": [
+    {
+      "patch": "01-r165-own-door-precedent.patch",
+      "patch_sha256": "e783b8f0fd729c854d64640acd0d63e70deaf92cb1f28e5a804dad7a7f131f25",
+      "changes": [
+        {
+          "path": "3_Engineering.md",
+          "original_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+          "proposed_sha256": "d0e121d80985a88125b2880ee73b4a663fdbe0025b302c0c5cad574c3a72519c",
+          "original_bytes": 261483,
+          "proposed_bytes": 261884
+        }
+      ]
+    },
+    {
+      "patch": "02-ci-python-314.patch",
+      "patch_sha256": "f560e528105e5c2f21175e2f64377c9c6e99b2ae8e343ca96ce40880bc9af2c8",
+      "changes": [
+        {
+          "path": ".github/workflows/ai-code-gates.yml",
+          "original_sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+          "proposed_sha256": "53a6eed43617376f7352b08fdf1a3d31476aa48e0c59bf2793c8ebff854429f4",
+          "original_bytes": 8848,
+          "proposed_bytes": 8848
+        }
+      ]
+    },
+    {
+      "patch": "07-source-minimization-answer33.patch",
+      "patch_sha256": "628b510b864fc42f9351825810f66ef8afdff55a094519e7990c2fb73199ab93",
+      "changes": [
+        {
+          "path": "packages/spine/understand/prompts.py",
+          "original_sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+          "proposed_sha256": "fdca61e277014afd22916cd293cf2b49c2ce0a668a744fdb801013d4575267ee",
+          "original_bytes": 41007,
+          "proposed_bytes": 42287
+        }
+      ]
+    },
+    {
+      "patch": "06-r106-mirrored-live-pointer.patch",
+      "patch_sha256": "270dfcec316223b19468ca6e04d105a2ed7b08f93495fd31e4ddd8aad4e23f58",
+      "changes": [
+        {
+          "path": "CLAUDE.md",
+          "original_sha256": "63106eb4245bfbdd7e5296f373bd46243636dc4ceef7968ff9159d16dbbd37f0",
+          "proposed_sha256": "4965aadffcd0d77948292226fb1eff2791df6dfd90761e369dc6404e4052adfb",
+          "original_bytes": 16557,
+          "proposed_bytes": 16930
+        },
+        {
+          "path": "AGENTS.md",
+          "original_sha256": "a817935ff38b11bd49df8f6f841550e71d06cd5d249dde8d5187c4d05d19b9ed",
+          "proposed_sha256": "f7b49b1d583884aedfabb2ae72875861a0c73ba56d0583ec6aa97e42e5fb1b3f",
+          "original_bytes": 16648,
+          "proposed_bytes": 17021
+        }
+      ]
+    }
+  ]
+}

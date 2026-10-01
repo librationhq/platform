@@ -1,0 +1,18 @@
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -268,3 +268,6 @@
+ hand nearly did exactly that. The task tracker named in fix_plan's header
+ is harness-side and does not survive a cold restore — the ledger alone is
+ the restore point.)
++
++
++**Live restore pointer — founder ruling 106 (2026-09-25), superseding the restore directions above:** read the tail of `session/HANDOFF_LOG.md` first, then `exchange/CAPABILITY_LEDGER.md` for current goals and the docket named by that handoff for the raw stream; `fix_plan.md` and the retired external resume notes retain history and are no longer live restore points.
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -270,3 +270,6 @@
+ hand nearly did exactly that. The task tracker named in fix_plan's header
+ is harness-side and does not survive a cold restore — the ledger alone is
+ the restore point.)
++
++
++**Live restore pointer — founder ruling 106 (2026-09-25), superseding the restore directions above:** read the tail of `session/HANDOFF_LOG.md` first, then `exchange/CAPABILITY_LEDGER.md` for current goals and the docket named by that handoff for the raw stream; `fix_plan.md` and the retired external resume notes retain history and are no longer live restore points.

@@ -1,0 +1,10 @@
+--- a/3_Engineering.md
++++ b/3_Engineering.md
+@@ -2167,6 +2167,7 @@
+ |---|---|
+ | Throttling a burst of near-duplicate reports (content-keyed, expires with the burst) | Discernment — ungated |
+ | Per-source rate limit that expires ≤24h, content-triggered | Discernment — ungated |
++| A throttle on attempts at a person's own record doors (the report receipt, the one-time code, the appeal), keyed on the identity presented and expiring within 24h — it never blocks or delays a report or an emergency redirect, never removes the person's right to be answered by a named human, and every throttling is logged | Discernment — ungated (founder precedent, ruling 165 of 2026-09-30) |
+ | Persistent per-person reliability score that lowers report priority | **Judgment** — Gates 1+3 (published authority + bounds, record, notice, appeal to a named human, decay) |
+ | Marking a person's reports "ignore by default" | **Judgment** — Gates 1+3 |
+ | Account suspension or report-submission ban, any duration | **Judgment** — Gates 1+3 |

@@ -1,0 +1,11 @@
+--- a/.github/workflows/ai-code-gates.yml
++++ b/.github/workflows/ai-code-gates.yml
+@@ -50,7 +50,7 @@
+       # Interpreter for the oracle executable itself.
+       - uses: actions/setup-python@v5
+         with:
+-          python-version: "3.12"
++          python-version: "3.14"
+ 
+       - name: Install toolchain
+         run: |
