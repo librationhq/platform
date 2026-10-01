@@ -58,3 +58,8 @@ Plan the end-to-end refusal and authorized success journey before isolated tests
 The plan must name all product, witness, instrument, canon, ledger, words and map paths; declare cliffs and tiers; specify red-first witnesses and per-hunk sabotages, including their end-to-end reach; define separate witness maker and product maker; and require two independent checker signatures before landing. Any screen change needs a design door and DRAFT mark. Draft all owed words into the words-file update specification, with source and seating status; do not seat them. The plan door must challenge each presumed ruling supporting the plan, not just the implementation.
 
 No implementation is authorized by this brief. Do not create a branch, run a provider, run tests, or edit anything. Return a complete, buildable plan and explicit unmeasured facts.
+
+
+## Live dispatch authority update — 2026-10-01T12:43:15.240430+00:00
+
+Ruling 219 records the founder's live clarification: Claude-specific Fable/Opus instructions do not apply in Codex; every investigator, maker, door and witness uses requested GPT-6.1 Sol High. The model clarification prerequisite above is satisfied. All other limits and the unit ceremony remain. Agent A completed and its report is saved; root checked the cited declarations. Sections B (4836), REC-1 and the procurement records door were dispatched as independent native workers. Section C (QG-1 plan) retains its recorded sequencing after 4836 disposition. No product implementation is granted by this addendum.

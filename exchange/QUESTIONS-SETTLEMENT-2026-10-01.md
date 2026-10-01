@@ -224,3 +224,8 @@ Question: “Your instructions assign the workers to GPT-6.1 Sol at High, but al
 2. “Keep the Opus requirement — Continue records, briefs and questions only until an Opus-capable harness is available. Cost: the product build waits.”
 
 No answer to either question is assumed by this entry.
+
+
+### Q21 outstanding question surfaced again — 2026-10-01T12:43:15.240430+00:00
+
+The founder is present and asked for relevant choices. Q21 was re-presented through the question tool with its three saved choices unchanged and reserved ruling 218 explicitly named. The added prompt explains why the first recommendation offers the relevant resource and the second protects against a screen observer. No new question or answer is created. His model clarification is separately ruling 219. Q22 is still unasked.

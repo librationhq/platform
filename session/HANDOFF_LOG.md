@@ -1174,3 +1174,19 @@ Next: record the two answers; if Sol is confirmed, run one small investigator, t
 Read the FIFTH STOP and its new addendum in `exchange/HANDOFF-2026-10-01-usage-limit-stop.md`. Native tools expose no Opus worker; the installed Claude CLI's read-only status returned exit 1, `loggedIn: false`, `authMethod: none`, `apiProvider: firstParty` for this process. No inference about the old account's weekly limit; no investigator/model request, authentication change or paid fallback. Q21 and the Sol/Opus clarification remain unanswered. No running workers, no product change, all specific holds unchanged.
 
 Next: record the human replies already requested; if the worker substitution is granted, use the prepared single-investigator brief, then 4836 and QG-1. Otherwise an authenticated Opus-capable path is required to perform the requested probe. No re-asking or dispatch based on an automatic continuation. Only append-only checkpoint records changed in this turn; they are not independent review evidence.
+
+
+## CODEX LIVE RESUME — ruling 219 — 2026-10-01T12:43:15.240430+00:00
+
+The founder clarified that the Fable/Opus instructions were specific to Claude Code and do not apply here. His full words and the hand's reading are appended as ruling 219 in `exchange/RULINGS_2026-09-30.md`. The FIFTH STOP and its CLI-capacity addenda retain their history; their model-capacity blocker is superseded by 219. Q21 remains unanswered and ruling 218 reserved. The goal tool's last status was blocked; that metadata grants no reason to stop work now that his live command resolved the blocker.
+
+T0, off-cliff: records and read-only investigation only. Small native agent `/root/sol_investigator_probe` completed; full final report copied from the native collaboration message into `exchange/session-prepared-2026-09-25/investigations/CODEX-SOL-INVESTIGATOR-PROBE-2026-10-01.md`. This is preservation of the complete received text, not a claimed independent extraction from a harness transcript. The hand read main's declaration spans in `test_console_route_guard.py` and `api/session.py`, ruling 213 and the QG-1 settlement row: four auth exemptions, three other RATIFIED_PUBLIC data reads, one DOCKETED_OPEN notices read; OIDC start/callback require pre-session handling. No runtime claim. QG-1's plan and independent plan door must explicitly challenge the data-read/bootstrap interpretation; no fresh founder question is presumed necessary.
+
+Dispatched native GPT-6.1 Sol, High workers, with `fork_turns=none` and complete briefs:
+- `/root/investigator_4836`: only missing 4836 scope, six groups plus PR-12, Part VIII row dispositions. No repeated sweep.
+- `/root/procurement_door`: independent door of the two ruling 141 scope drafts; made neither.
+- `/root/rec1_investigator`: old question-list reconciliation, including Q2's actual meaning against the implemented/ruled route.
+
+Each is report-only, no writes/tests/network/containers/agents. Requested settings are explicit; served settings are not independently exposed. Root preserves full returns and verifies load-bearing claims. Product/canon remain read through `origin/main` at `f05c1bc6be77437b03643cf3e9b7aac83a8eb36b`. All specific holds and sealed/private/provider/payment walls survive. No product edit, landing, floor run or proof/status promotion occurred.
+
+The outstanding Q21 was surfaced again through the asynchronous question tool while the founder is present, using the saved BATCH 26 choices unchanged. The prompt named reserved ruling 218, supplied its evidence and explained the first recommendation's relevant-resource benefit and the second recommendation's shoulder-screen privacy benefit. No answer assumed. Q22 remains unasked pending measured cost. Next: preserve and verify 4836, settle every row, batch only genuinely founder-owned decisions; then QG-1 plan in Part V.2's order. Independent records work proceeds meanwhile.
