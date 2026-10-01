@@ -165,9 +165,13 @@ _MIN_TRIGGERS = 45
 #: meant to be: it is the line where a reviewer sees the immutable-at-rest
 #: class grow. REMOVING one is a law change and must be argued in the
 #: commit that does it.
+#: 2026-10-01 (maker 4823, TH-1, 0129 on its branch): + spine.chain_checkpoints,
+#: the stamps over a campus chain's head — born complete and never changed,
+#: as spine.checkpoints; 23 → 24 names.
 INSERT_ONLY_TABLES = frozenset({
     "spine.ai_model_prices", "spine.ai_model_routing", "spine.ai_runs",
     "spine.anchor_supersessions", "spine.approvals", "spine.card_merkle",
+    "spine.chain_checkpoints",
     "spine.checkpoints", "spine.derivation_rules", "spine.event_literals",
     "spine.events", "spine.graph_edges", "spine.graph_nodes",
     "spine.graph_releases", "spine.impact_snapshots",
