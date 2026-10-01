@@ -22,3 +22,14 @@ No edits, tests/imported product/runtime/Docker/containers, network/gh/provider/
 The originally assigned 989 keys may now be completed by two independent investigators with a third agent remaining the checker. B's preserved 185 keys cover all H/CN/A/W in 4825–4827. B keeps report 4828 (187) and 4829 (238), 425 further keys; its final original-partition total is 610. After A finishes its 54 NO-DECIDER keys and preserves its complete original 389-entry trace, A receives H/CN/A/W in 4830 (31), 4831 (56), 4832 (27), 4833 (24), 4834 (201), 4835 (40), 379 keys; A's final total becomes 768. 610 + 768 = 1378. No duplicated attribution or claim that A's original 389 included the 379. Root counted these exact report/class partitions from the unchanged register. Each worker returns bounded full final parts with exact key continuation. Independent reviewer covers all parts once.
 
 Every worker reads full adopted decision scope including SETTLEMENT-2026-10-01-DECISIONS-DRAFT S03/S04/S05/S19 alongside the final settlement/rulings and dated corrigenda. Later final authority controls actual changes; shortened card text does not silently delete explicit selected scope. Current corrigendum 2 maps EX-2/KY-1/AO-2 and SEC-7 distinctions. These are corrections of false assignment gaps, not acceptance of missing mechanisms. Root's residual proposal 2 is still proposed. Use natural spacing and readable prose in all reports.
+
+
+## Prepared final trace partitions — 2026-10-01T18:12:27.053751+00:00
+
+Dispatch only after each current whole FINAL_ANSWER is preserved. Current A08=151 keys (4832 all27,4833 all24,4834 first100); current B05=last87 keys of4828. Both remain in flight at this writing.
+
+A09:141 keys,4834 remaining101 plus4835 all40; first ('4834', 'J-1.outsider', 'WORDS'); last ('4835', 'E4', 'ACTIVATION'). No other class/report enters this final trace part. Total A after A09=768.
+
+B06: first120 H/CN/A/W keys in4829, first ('4829', 'SMS-1 D-2', 'HAND-OWNED'), last ('4829', 'LA-1 D-8', 'HAND-OWNED'). B07: remaining118, first ('4829', 'LA-1 D-9', 'HAND-OWNED'), last ('4829', 'FA-14', 'HAND-OWNED'). Total B after B07=610. Return each bounded part whole; no hand-transcribed surrogate. Independent door remains a different agent.
+
+Later authority correction: PR222/223 now adopt qualified preparation only; root residual draft2 is no longer wholly unadopted. Stage4 report is preserved at doors/CODEX-SETTLEMENT-CLOSURE-STAGE4-DOOR-2026-10-01.md. Preserve its exact current authority/implementation distinction and Q21/TL caveats; no additional current keys are implied by crosslinks.
