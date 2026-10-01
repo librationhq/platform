@@ -235,10 +235,12 @@ class CascadeWire(unittest.TestCase):
         # accept means LESS than the primary's went unwatched at exactly
         # the moment it was recorded. §5.6a: an ESP accept is
         # `dispatched`; the recipient's MX has not spoken yet. The SMS leg
-        # in the same notice is the control at `gateway_accepted`.
+        # in the same notice is the control, at its own provider-accept
+        # rung `dispatched` until its carrier reports (the founder's
+        # ruling of 2026-09-30).
         self.assertEqual(
             {(r[1], r[2]) for r in self._rows(notice)},
-            {("sms", "gateway_accepted"), ("email", "dispatched")},
+            {("sms", "dispatched"), ("email", "dispatched")},
             "the released fallback did not land on §5.6a's email rung — "
             "an ESP's 'accepted' recorded as the recipient's mail server "
             "answering is the notice claiming a fact nobody has")
@@ -335,7 +337,7 @@ class CascadeWire(unittest.TestCase):
         # confession's two channels are not two copies of one fact.
         self.assertEqual(
             {(r[1], r[2]) for r in self._rows(cnotice)},
-            {("sms", "gateway_accepted"), ("email", "dispatched")},
+            {("sms", "dispatched"), ("email", "dispatched")},
             "the confession's email leg claims the recipient's mail "
             "server answered on the strength of an ESP's receipt")
 
@@ -562,8 +564,9 @@ class CascadeWire(unittest.TestCase):
         """**0089's ANCHOR, AT THE WIRE.** Q-28's prefetch window has to
         measure from the moment the bytes left, and every clock on the row
         before this column MOVED. So `_move` stamps `accepted_at` at the
-        FIRST accept-class rung — sms `gateway_accepted`, email
-        `dispatched` (`_ACCEPT_STATE`, §5.6a's own table).
+        FIRST accept-class rung — `dispatched` on both channels, the
+        provider's accept (`_ACCEPT_STATE`, §5.6a's own table; SMS since the
+        founder's ruling of 2026-09-30).
 
         Email reaches an accept-class rung TWICE: the MX's later
         `gateway_accepted` is the second, and re-stamping there would
@@ -583,7 +586,7 @@ class CascadeWire(unittest.TestCase):
                         "WHERE notice_id = %s ORDER BY channel", (notice,))
             before = {c: (s, a, u, r) for c, s, a, u, r in cur.fetchall()}
         self.assertEqual([s for s, _, _, _ in before.values()],
-                         ["dispatched", "gateway_accepted"],
+                         ["dispatched", "dispatched"],
                          "each channel must land on its OWN accept rung "
                          "before the anchor means anything")
         for channel, (_s, accepted, _u, _r) in before.items():

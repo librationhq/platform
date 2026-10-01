@@ -12,6 +12,20 @@ A sibling already AT THE WIRE (sending/gateway_accepted) is deliberately
 NOT cancelled: its bytes may be out, and canon's duplicates-over-drops
 tolerates that. The cancel prevents a send that has not happened.
 
+**THE SMS RUNG THAT CANCELS IS THE CARRIER'S (the founder's ruling of
+2026-09-30).** §5.6a's SMS row grounds `dispatched` in the provider's API
+accept and `gateway_accepted` in the carrier's DLR `delivered`, so an SMS
+primary rests at `dispatched` until its carrier reports, and only that
+report — `dispatched → gateway_accepted` — cancels the held sibling.
+
+**AND THE ESP'S DOOR ANSWERS ONLY FOR EMAIL.** `POST /webhooks/email/events`
+finds a row by its provider ref alone, so without a door check a
+`Delivery` posted there with an SMS row's ref would earn that row the
+carrier's rung, and a `Bounce` would kill it. Both are refused, the row
+kept, and the log line names the row's channel and the door, never the
+ref or the number. The carrier's half is `record_dlr(…, door="sms")`,
+played here through the library until a carrier-report route exists.
+
 **HALF TWO: `record_dlr` LEARNS EMAIL, AND THE WEBHOOK THAT FEEDS IT.**
 Until now this function was SMS-shaped in every joint — hard-filtered to
 `state='gateway_accepted'`, with no channel predicate at all — so an
@@ -75,6 +89,8 @@ import psycopg  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.restore_reach import (  # noqa: E402
+    open_restore_reach_tasks)
 from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -118,7 +134,7 @@ class CascadeCancel(unittest.TestCase):
                         "cmp", "cmpidem", "smscmp", "dupbnc", "cmpbnc", "idem",
                         "cd", "sib",
                         "hook", "hookid",
-                        "hookcmp", "hookrace", "hookbnc"):
+                        "hookcmp", "hookrace", "hookbnc", "door", "doorbnc"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -161,8 +177,9 @@ class CascadeCancel(unittest.TestCase):
         return notice, ref
 
     def _two_channel_notice(self, sfx, sib_state):
-        """A notice with an SMS leg gateway_accepted (awaiting DLR) and an
-        email sibling in `sib_state`."""
+        """A notice with an SMS leg at `dispatched` — the provider took it,
+        and it awaits the carrier's DLR — and an email sibling in
+        `sib_state`."""
         notice, ref = self._active_notice(sfx)
         receipt = f"SM-{sfx}"
         with self.conn.cursor() as cur:
@@ -170,7 +187,7 @@ class CascadeCancel(unittest.TestCase):
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
                 "receipt_ref) VALUES (%s,%s,%s,'sms','+15550153',"
-                "'gateway_accepted',%s)", (T1, notice, ref, receipt))
+                "'dispatched',%s)", (T1, notice, ref, receipt))
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
@@ -793,6 +810,91 @@ class CascadeCancel(unittest.TestCase):
             self._hook("SES-nothing-here", "Rendering Failure").status_code,
             422, "an unknown event word answered differently for an "
                  "unknown ref — the refusal became an oracle")
+
+    def test_an_SMS_row_is_REFUSED_at_the_ESPs_door_and_earns_its_rung_only_at_the_carriers(  # noqa: E501
+            self):
+        """**THE DOOR (the founder's ruling of 2026-09-30).** The failure
+        mode: an SMS row earns `gateway_accepted` — the carrier's rung —
+        through the ESP's unauthenticated webhook, or dies there. The route
+        finds a row by its provider ref alone, so a `Delivery` posted with
+        an SMS row's ref would claim the person's phone had it, and a
+        `Bounce` would demote the row to `failed`, which opens a last-inch
+        task and pages a high-need person on a word no carrier said.
+
+        Two SMS rows rest at `dispatched` (the provider took them). Each
+        ESP event is answered the anti-oracle 200 and moves nothing: no
+        state, no seal, no task. The CARRIER's half — `record_dlr` through
+        the SMS door, the library seam until a carrier-report route exists
+        — then earns the row its rung, and the move is sealed with the wire
+        that answered and its channel. The refusal's log line carries the
+        row's channel and the door, and never the ref, the person or the
+        number.
+
+        The ESP legs are green at birth by construction (there is no SMS
+        move from `dispatched` before the build); their proof is the
+        sabotage of the door check, under which both rows move."""
+        def seat(sfx):
+            notice, ref = self._active_notice(sfx)
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state, "
+                    "receipt_ref, accepted_at) VALUES (%s,%s,%s,'sms',"
+                    "'+15550153','dispatched',%s,now()) RETURNING endpoint",
+                    (T1, notice, ref, f"SM-{sfx}"))
+                endpoint = cur.fetchone()[0]
+            return notice, ref, f"SM-{sfx}", endpoint, self.card
+
+        said = []
+        for sfx, event in (("door", "Delivery"), ("doorbnc", "Bounce")):
+            notice, ref, receipt, endpoint, card = seat(sfx)
+            seals = self._state_seals()
+            with self.assertLogs("packages.spine.api.app",
+                                 level="WARNING") as logs:
+                self.assertEqual(self._hook(receipt, event).status_code, 200)
+                self.assertEqual(
+                    self._state(notice, ref, "sms"), "dispatched",
+                    f"an SMS row answered a {event} through the ESP's door — "
+                    "a word no carrier said is now on a person's record")
+                self.assertEqual(self._state_seals(), seals,
+                                 f"the ESP's {event} sealed a move on an SMS "
+                                 "row")
+                self.assertEqual(
+                    open_restore_reach_tasks(self.conn, tenant_id=T1,
+                                             notice_id=notice), [],
+                    f"the ESP's {event} opened a last-inch task for a text "
+                    "the provider took")
+            said += [(line, (receipt, ref, endpoint)) for line in logs.output]
+            if event == "Delivery":
+                carried = notice, ref, receipt, card
+
+        notice, ref, receipt, card = carried
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="delivered", door="sms", wire="fake")
+        self.assertEqual(self._state(notice, ref, "sms"), "gateway_accepted",
+                         "the carrier's delivery report did not earn the "
+                         "row its rung")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "card_id = %s AND literal = "
+                        "'delivery.state_changed'", (card,))
+            [payload] = [p for (p,) in cur.fetchall()]
+        self.assertEqual(
+            {k: payload.get(k)
+             for k in ("from", "to", "detail", "wire", "channel")},
+            {"from": "dispatched", "to": "gateway_accepted",
+             "detail": "dlr:delivered", "wire": "fake", "channel": "sms"},
+            "the carrier's report is not sealed as the fake's, on its "
+            "channel — a reader of the export would take it for a real "
+            "carrier's word")
+        self.assertEqual(len(said), 2, said)
+        for line, private in said:
+            self.assertIn("'sms' delivery answered through the 'email' door",
+                          line)
+            for value in private:
+                self.assertNotIn(value, line,
+                                 "the refusal's log line carries a ref, a "
+                                 "person or a number")
 
     # ── U2f: THE DOOR's VALIDATION REFUSALS (doors 4455 A5, 4449 A4) ──
 

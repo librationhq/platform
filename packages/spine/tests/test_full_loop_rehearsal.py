@@ -183,7 +183,8 @@ from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks)
-from packages.spine.notify.send import run_send  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
+from packages.spine.notify.send import record_dlr, run_send  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.notify.templates import render_body  # noqa: E402
 from packages.spine.notify.token import snapshot_commitment  # noqa: E402
@@ -217,9 +218,9 @@ DESK = "seat-rehearsal-desk"
 #: `WREN` also DECLARES a dependency on the hall, which is §5.5 step 4's
 #: most-at-risk mark — the person R5's high-need clock is about.
 WREN = "rehearsal-wren"        # high-need; the carrier REFUSES the number
-OKAFOR = "rehearsal-okafor"    # reached
+OKAFOR = "rehearsal-okafor"    # accepted; reached when the carrier reports
 NADIA = "rehearsal-nadia"      # said STOP months ago; suppressed
-TAM = "rehearsal-tam"          # reached
+TAM = "rehearsal-tam"          # accepted; reached when the carrier reports
 #: Moves into the hall between the first notice and the follow-up (⑨), so
 #: the second assessment's number is genuinely a different one.
 IMANI = "rehearsal-imani"
@@ -298,10 +299,14 @@ def _generate_local_tsa(d):
 #: its own for the reopen — the statespec's `audience_added` rides ⑥'s mint
 #: `impact.assessed`, already one of the three — so ⑥ loses
 #: `"impact.expanded": 1`, and the total is 47 again.
+#: **MOVED 2026-10-01 (SMS-1, the founder's ruling of 2026-09-30): the
+#: CARRIER's half** — Okafor's apology rests at `dispatched` until her
+#: carrier's report moves it to `gateway_accepted` (⑥), one more
+#: `delivery.state_changed`: 16 → 17, and the total is 48.
 SEALED_CHAIN = {
     "correction.issued": 1,
     "delivery.endpoint_suppressed": 3,
-    "delivery.state_changed": 16,
+    "delivery.state_changed": 17,
     "impact.assessed": 3,
     "notice.approved": 3,
     "notice.dispatched": 3,
@@ -860,13 +865,13 @@ class FullLoopRehearsal(unittest.TestCase):
                        claimant="rehearsal-worker", adapter=wire)
         self.assertEqual(
             (out["accepted"], out["failed"], out["suppressed"]), (2, 1, 1),
-            f"the wire's own tally is not two reached, one failed, one "
+            f"the wire's own tally is not two accepted, one failed, one "
             f"withheld: {out}")
         self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
                          "the bytes went somewhere the tally does not admit")
         rows = self._rows(notice)
-        self.assertEqual(rows[OKAFOR][0], "gateway_accepted")
-        self.assertEqual(rows[TAM][0], "gateway_accepted")
+        self.assertEqual(rows[OKAFOR][0], send_mod._ACCEPT_STATE["sms"])
+        self.assertEqual(rows[TAM][0], send_mod._ACCEPT_STATE["sms"])
         self.assertEqual(rows[WREN][0], "failed",
                          "a carrier refusal must land as failed, never "
                          "dressed as delivered")
@@ -875,12 +880,14 @@ class FullLoopRehearsal(unittest.TestCase):
             "the member who said STOP has no honest row — a person not "
             "messaged must be recorded as withheld, with the reason")
         # PRESUMED ≠ CONFIRMED, AT THE READ THE OPERATOR ACTUALLY SEES.
-        # `gateway_accepted` is the ceiling sms can prove; nothing on this
-        # surface may claim the message was read.
+        # The provider's accept is presumed, never confirmed, and
+        # `gateway_accepted` (the carrier's report) is the ceiling sms can
+        # prove; nothing on this surface may claim the message was read.
         ladder = self.client.get(
             f"/api/console/cards/{card}/notices").json()["notices"][0]
         rungs = {d["state"]: d for d in ladder["deliveries"]}
-        self.assertEqual(rungs["gateway_accepted"]["honesty"], "presumed",
+        self.assertEqual(rungs[send_mod._ACCEPT_STATE["sms"]]["honesty"],
+                         "presumed",
                          "an sms accept was classed CONFIRMED — the console "
                          "would be claiming a delivery nobody can prove")
         self.assertFalse(any(d["claims_read"] for d in ladder["deliveries"]),
@@ -950,6 +957,19 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertEqual(tally["harmed"][NADIA]["outcome"], "suppressed",
                          "the sealed reach tally called a suppressed "
                          "confession REACHED")
+        # The provider took Okafor's apology; she is REACHED when her
+        # carrier reports it delivered — the fake carrier's report, played
+        # through the SMS door (the founder's ruling of 2026-09-30).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND recipient_ref = %s AND channel = 'sms'",
+                        (T1, confession, OKAFOR))
+            [(receipt,)] = cur.fetchall()
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="delivered", door="sms", wire="fake")
+        tally = confession_reach(self.conn, tenant_id=T1,
+                                 notice_id=confession)
         self.assertEqual(tally["harmed"][OKAFOR]["outcome"], "reached")
 
         # ── ⑦ ESCALATE — the sweep opens the last-inch tasks (called directly

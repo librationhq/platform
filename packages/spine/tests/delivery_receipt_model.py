@@ -62,7 +62,7 @@ RUNG = {"dispatched": 0, "gateway_accepted": 1, "carrier_delivered": 2, READ: 3}
 #: canon's evidence table nor ruling 71, which chose the channel pair. When
 #: the send path's SMS rung changes, this constant and the SMS branch of
 #: `expected()` change with it.
-ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
+ACCEPT = {"sms": "dispatched", "email": "dispatched"}
 
 #: AC-3's twelve named per-channel conditions, to be asserted as members of
 #: the generated coverage. EMPTY: the founder publishes the list (ruling 149
@@ -109,10 +109,11 @@ def expected(channel, state, event):
         return Answer(False, state)
     suppress = channel == "email" and event == "complaint"
     if channel == "sms":
-        if event == "delivered" and state in (
-                "gateway_accepted", "carrier_delivered"):
-            return Answer(True, "carrier_delivered")
-        if event == "failed" and state in ("gateway_accepted", "failed"):
+        if event == "delivered" and state in ("dispatched", "gateway_accepted"):
+            return Answer(True, "gateway_accepted")
+        # A failure after the carrier's `delivered` refuses: the interim
+        # posture, unruled (demoting would put "gateway_accepted" here).
+        if event == "failed" and state in ("dispatched", "failed"):
             return Answer(True, "failed")
     else:
         if event == "delivered" and state in ("dispatched", "gateway_accepted"):

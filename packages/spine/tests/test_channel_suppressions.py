@@ -26,6 +26,7 @@ import psycopg  # noqa: E402
 from packages.spine.api import app  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -176,7 +177,7 @@ class SuppressionMint(unittest.TestCase):
         self.assertEqual(adapter.sent, [URGENT_EP],
                          "an urgent notice was suppressed by an endpoint "
                          "opt-out — the emergency carve-out must override it")
-        self.assertEqual(self._state(notice)[0], "gateway_accepted")
+        self.assertEqual(self._state(notice)[0], send_mod._ACCEPT_STATE["sms"])
 
     def test_the_CONTROL_with_no_suppression_SENDS(self):
         """Proof the suppression is what stopped the routine notice: same
@@ -189,7 +190,7 @@ class SuppressionMint(unittest.TestCase):
         self.assertEqual(adapter.sent, [CLEAN_EP],
                          "a routine notice to a clean endpoint was wrongly "
                          "suppressed — the guard is over-refusing")
-        self.assertEqual(self._state(notice)[0], "gateway_accepted")
+        self.assertEqual(self._state(notice)[0], send_mod._ACCEPT_STATE["sms"])
 
 
 class SuppressionConsent(unittest.TestCase):

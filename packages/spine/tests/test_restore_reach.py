@@ -39,13 +39,18 @@ rather than quietly re-seated:**
     29 minutes old used to be "inside the window, not yet unreached" and
     is now unreached on sight. The migration-free consequence is measured
     and stated there — the ratified SMS window has nothing left to time,
-    because an SMS's accept rung IS the bar.
+    because an SMS's accept rung IS the bar. **That held until the
+    founder's ruling of 2026-09-30: an SMS provider's accept is
+    `dispatched` since, below the bar, and the window times it —
+    `test_the_SMS_WINDOW_times_a_text_the_PROVIDER_TOOK`, red first
+    against the old rung.**
   * **R6 · FLAG 3** — the task-opening seals `restore_reach.opened`
     (minted in 0094), witnessed here through the fold into
     `spine.events`, because "staged" and "sealed" are different claims.
   * **R6 · FLAG 6** — `high_need == declared` is PINNED, in both
     directions, naming criteria-engine v2 as the only lawful door.
 """
+import json
 import pathlib
 import sys
 import unittest
@@ -59,6 +64,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     derive_unreached, open_restore_reach_tasks)
+from packages.spine.notify.send import run_send  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -73,6 +79,16 @@ T_P22 = "00000000-0000-4000-8000-0000000000e2"
 RELEASE = "restore-reach-graph/v1"
 NOW = datetime(2026, 8, 11, 14, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
+
+
+class _ProviderTakesIt:
+    """The SMS seam's fake: the provider takes every text. No provider,
+    credential or network behind it (`test_living_loop.py`'s `FakeWire`)."""
+
+    wire = "fake"
+
+    def send(self, *, endpoint, body, client_ref):
+        return f"SM-{client_ref[:8]}"
 
 
 class _Rollback(Exception):
@@ -104,7 +120,7 @@ class RestoreReach(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"rr"}'))
             for sfx in ("main", "hn", "supp", "grain", "clock", "edge",
-                        "ghost", "wire", "seal", "pin"):
+                        "ghost", "wire", "seal", "pin", "wcsent", "wc"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -212,6 +228,13 @@ class RestoreReach(unittest.TestCase):
         left to time. EMAIL's 60 is the live clock, and it is witnessed on
         both sides here.
 
+        **CORRECTED 2026-10-01 (the founder's ruling of 2026-09-30):** the
+        paragraph above held while an SMS accept sat AT the bar. An SMS
+        provider's accept is `dispatched` now, below it, so the SMS window
+        is a live clock too, and
+        `test_the_SMS_WINDOW_times_a_text_the_PROVIDER_TOOK` times it. This
+        test's `failed` legs are unchanged.
+
         SABOTAGE (`<=` flipped to `>=` in `_CLOSED`): the email legs cross
         — 59 appears and 61 vanishes. SABOTAGE (one timeout read for both
         channels): with the SMS legs no longer clock-driven this test
@@ -219,11 +242,10 @@ class RestoreReach(unittest.TestCase):
         harness's own value pins are what hold the two numbers apart."""
         n = self._notice("main", members=[
             "rr-sms-early", "rr-sms-late", "rr-mail-early", "rr-mail-late"])
-        # SMS reaches its accept rung AT `gateway_accepted` (§5.6a: a
-        # provider accept IS that channel's gateway fact) and is demoted
-        # by the carrier's own DLR — so an unreached SMS is a row that
-        # WAS accepted and then failed. R6 flag 5: that row is DEAD, at
-        # 29 minutes exactly as much as at 31.
+        # An SMS the provider took rests at `dispatched` (§5.6a: provider
+        # API accept) until the carrier's DLR moves it — `delivered` to
+        # `gateway_accepted`, or `failed`. R6 flag 5: a `failed` row is
+        # DEAD, at 29 minutes exactly as much as at 31.
         self._row(n, "rr-sms-early", "sms", "failed", ago_minutes=29)
         self._row(n, "rr-sms-late", "sms", "failed", ago_minutes=31)
         # EMAIL's accept rung is `dispatched` — our ESP took it. The
@@ -256,6 +278,100 @@ class RestoreReach(unittest.TestCase):
                          "a dead channel must not be recorded as a clock "
                          "that ran out — no clock ran out")
 
+    def test_the_SMS_WINDOW_times_a_text_the_PROVIDER_TOOK(self):
+        """**THE RATIFIED 30 MINUTES, TIMING WHAT THEY WERE RATIFIED TO TIME
+        (the founder's ruling of 2026-09-30).** The failure mode: a text
+        the provider took counts as reaching the person, so the SMS window
+        times nothing and a person whose carrier never reports is never
+        handed to a human. §5.6a's SMS row grounds `dispatched` in the
+        provider's API accept and `gateway_accepted` in the carrier's DLR
+        `delivered`, and canon's bar is gateway-accepted-or-better.
+
+        THE RUNG IS NOT SEATED BY HAND: one text goes through `run_send`
+        over a fake wire, and the state the send path itself records for
+        the provider's accept is the state the clock rows are seated at.
+        Their ACCEPT MOMENTS are seated (0089 fills `accepted_at` once, so a
+        31-minute-old send cannot be arranged after a real one): 31 and 29
+        minutes old, and a high-need person at 31. At 31 the window has run
+        out — unreached, `unreached_timeout`, the high-need person marked;
+        at 29 the machine is still working; the text just sent is inside
+        its window. The sweep, scoped to this notice, opens exactly the two.
+
+        RED-FIRST: while the send path recorded an SMS accept at
+        `gateway_accepted`, every row here was reached and nobody derived.
+        SABOTAGE (the `sms` arm dropped from `_CLOSED`): the CASE yields
+        NULL for an SMS row, and `rr-wc-31` never derives."""
+        space = "space-rr-wcsent"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,'rr-wc-sent',%s,'residence',%s,"
+                "'sis.housing',%s,%s)",
+                (T1, space, NOW - timedelta(days=30),
+                 NOW - timedelta(hours=1), NOW))
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,'rr-wc-sent','sms','+15550142','sis.contacts',%s,%s)",
+                (T1, NOW - timedelta(hours=1), NOW))
+        sent = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                entities=[space], owner_ref="ops-lead",
+                                now=NOW)["notice_id"]
+        with self.conn.cursor() as cur:
+            # urgent: the text goes now, never held for a quiet window
+            cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, sent))
+        record_approval(self.conn, tenant_id=T1, notice_id=sent,
+                        approver_ref=APPROVER,
+                        reason="the outage affects Reach Hall")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id", (T1, json.dumps({"notice_id": sent})))
+            outbox = str(cur.fetchone()[0])
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="rr-wc", adapter=_ProviderTakesIt())
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, sent))
+            [(taken,)] = cur.fetchall()
+
+        n = self._notice("wc", members=["rr-wc-31", "rr-wc-29"],
+                         declared=["rr-wc-hn"])
+        for ref, ago in (("rr-wc-31", 31), ("rr-wc-29", 29),
+                         ("rr-wc-hn", 31)):
+            self._row(n, ref, "sms", taken, ago_minutes=ago)
+        found = {r["member_ref"]: (r["reason"], r["high_need"])
+                 for r in derive_unreached(self.conn, tenant_id=T1,
+                                           notice_id=n)}
+        self.assertIn("rr-wc-31", found,
+                      "31 minutes past a text the provider took is "
+                      "UNREACHED — the ratified SMS window ran out, no "
+                      "carrier reported, and nobody was sent")
+        self.assertEqual(
+            found, {"rr-wc-31": ("unreached_timeout", False),
+                    "rr-wc-hn": ("unreached_timeout", True)},
+            "29 minutes is INSIDE the window, and a window that ran out is "
+            "a clock the human is owed the word for — high-need marked")
+        self.assertEqual(
+            self._people(derive_unreached(self.conn, tenant_id=T1,
+                                          notice_id=sent)), set(),
+            "the text the send path just recorded is inside its window")
+        opened = open_restore_reach_tasks(self.conn, tenant_id=T1,
+                                          notice_id=n)
+        self.assertEqual(
+            sorted((o["member_ref"], o["high_need"], o["opened"])
+                   for o in opened),
+            [("rr-wc-31", False, True), ("rr-wc-hn", True, True)],
+            "the sweep did not open exactly the two owed tasks")
+
     def test_the_CLOCK_SPLITS_BY_NEED_earliest_for_HIGH_NEED(self):
         """**FOUNDER RULING R5 (frontier council, 2026-08-12), both legs:**
         *"HIGH-NEED opens at the EARLIEST channel lapse; ordinary opens at
@@ -271,10 +387,12 @@ class RestoreReach(unittest.TestCase):
         SMS died at 31 minutes still has ~44 minutes of live email window.
         The ordinary one is left alone; the most-at-risk one is not.
 
-        (The SMS leg closes by DEATH rather than by clock because a live
-        accepted SMS window cannot exist — an SMS accept IS the bar. That
-        is R6 flag 5's consequence, one test up, and it does not change
-        what this measures: one channel closed, one still running.)
+        (The SMS leg closes by DEATH rather than by clock here. A live
+        SMS window did not exist while an SMS accept WAS the bar; since
+        the founder's ruling of 2026-09-30 it does, and
+        `test_the_SMS_WINDOW_times_a_text_the_PROVIDER_TOOK` times it. It
+        does not change what this measures: one channel closed, one still
+        running.)
 
         RED-FIRST, BOTH LEGS, against the pre-R5 module: `rr-ord-live`
         derived (the any-channel reading) and this test failed on the
@@ -403,7 +521,9 @@ class RestoreReach(unittest.TestCase):
         none` and `rr-supp-stop` survive their suppression, `rr-
         withdrawn` and `rr-ended` are ended by theirs: those four
         exercise the discriminator. `rr-sibling` never reaches it — they
-        carry a `carrier_delivered` row of their own, so
+        carry the carrier's delivered row of their own (`carrier_delivered`
+        until the founder's ruling of 2026-09-30, `gateway_accepted`
+        since), so
         `derive_unreached`'s `if reached: continue` drops them one gate
         earlier, and `_ENDING_MARKS`' `" delivered first"` arm is
         DEFENSIVE (measured: delete that fragment and all twelve
@@ -429,7 +549,7 @@ class RestoreReach(unittest.TestCase):
         self._row(n, "rr-ended", "sms", "endpoint_suppressed",
                   detail="notice resolved: never sent — the water is back on")
         # NOT owed: the sibling cancel — they already got it by SMS.
-        self._row(n, "rr-sibling", "sms", "carrier_delivered",
+        self._row(n, "rr-sibling", "sms", "gateway_accepted",
                   ago_minutes=180)
         self._row(n, "rr-sibling", "email", "endpoint_suppressed",
                   detail="cancelled: sms delivered first")

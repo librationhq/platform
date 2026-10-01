@@ -27,6 +27,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -153,7 +154,7 @@ class ConsentCarveout(unittest.TestCase):
                          "opt-out — a member missed an evacuation alert "
                          "they were on the list for")
         state, _ = self._state(notice)
-        self.assertEqual(state, "gateway_accepted")
+        self.assertEqual(state, send_mod._ACCEPT_STATE["sms"])
 
     def test_a_ROUTINE_notice_HONORS_the_opt_out(self):
         notice, outbox = self._opted_out_notice("routine", "routine")

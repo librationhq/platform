@@ -62,6 +62,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks)
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     release_deferred, resume_send, run_send)
 from packages.spine.tests import db_util  # noqa: E402
@@ -394,7 +395,7 @@ class RevokedDuringHold(unittest.TestCase):
         rows = self._rows(notice)
         self.assertEqual(rows[dec], ("endpoint_suppressed",
                                      "declaration_revoked"))
-        self.assertEqual(rows[stay][0], "gateway_accepted")
+        self.assertEqual(rows[stay][0], send_mod._ACCEPT_STATE["sms"])
         seals = self._withheld_seals(notice)
         self.assertEqual([s["member_ref"] for s in seals], [dec])
         mine = [r for r in out if r["notice_id"] == notice]

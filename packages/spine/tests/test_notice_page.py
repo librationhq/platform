@@ -59,6 +59,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     release_deferred, run_send)
 from packages.spine.tests import db_util  # noqa: E402
@@ -305,7 +306,7 @@ class NoticePage(unittest.TestCase):
                          "a page fetch re-dated the mover's clock")
         # ...and it is NOT a read: the state never moved, and the DATABASE
         # still refuses confirmed_read on an sms row.
-        self.assertEqual(state, "gateway_accepted",
+        self.assertEqual(state, send_mod._ACCEPT_STATE["sms"],
                          "a fetch moved the delivery state")
         with self.assertRaises(psycopg.errors.CheckViolation):
             with self.conn.cursor() as cur:
@@ -669,8 +670,10 @@ class NoticePage(unittest.TestCase):
         """**Q-28's DOCKETED DEFECT: THE ANCHOR MOVED.** The filter read
         `state = 'gateway_accepted' AND updated_at > now() - N` — a
         predicate on a state the record LEAVES. A carrier DLR two seconds
-        after the accept moves the row to `carrier_delivered`, the
-        predicate goes false, and the founder's ruled ten seconds end
+        after the accept moves the row on (to `carrier_delivered` then; to
+        `gateway_accepted`, from the provider's `dispatched`, since the
+        founder's ruling of 2026-09-30), the predicate goes false, and the
+        founder's ruled ten seconds end
         whenever the PROVIDER happens to answer: the handset preview fetch
         this window exists to drop is counted, on a clock nobody here
         controls. The ruling is untouched — N is still 10s, still the
@@ -682,7 +685,7 @@ class NoticePage(unittest.TestCase):
         self.addCleanup(self._window, 0)
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.delivery_projections SET state = "
-                        "'carrier_delivered', updated_at = now() "
+                        "'gateway_accepted', updated_at = now() "
                         "WHERE delivery_id = %s", (delivery_id,))
         r = self.client.get(f"/n/{token}")
         self.assertEqual(r.status_code, 200, "the record cost the page")

@@ -7,9 +7,10 @@ under CAS + seals the ratified `notice.dispatched` IN ONE TRANSACTION
 (§5.7's atomicity), resolves the SIGNED audience (the approval's sealed
 snapshot — never the newest), and drives per-recipient `spine.delivery_projections`
 rows (the RATIFIED incumbent, 0006 — §5.6a's ceiling holds by schema)
-through HONEST per-channel states: `queued → sending → gateway_accepted →
-carrier_delivered / failed`, with `outcome_ambiguous` for the §5.7
-provider-boundary crash (a transport death after the bytes left cannot be
+through HONEST per-channel states: `queued → sending → dispatched` (the
+provider took it) `→ gateway_accepted / failed` (on SMS, the carrier's DLR,
+since the founder's ruling of 2026-09-30), with `outcome_ambiguous` for the
+§5.7 provider-boundary crash (a transport death after the bytes left cannot be
 distinguished from never-arrived — ambiguity is the ONLY honest state)
 and `endpoint_suppressed` (sealed) for a member with no consented
 endpoint.
@@ -224,7 +225,7 @@ class SendWorker(unittest.TestCase):
                        claimant="w-d1", adapter=adapter)
         self.assertEqual(out["accepted"], 3, out)
         rows = self._deliveries(notice)
-        self.assertEqual([s for _, s, _ in rows], ["gateway_accepted"] * 3)
+        self.assertEqual([s for _, s, _ in rows], ["dispatched"] * 3)
         self.assertTrue(all(pr for _, _, pr in rows),
                         "an accepted send carries no provider_ref")
         with self.conn.cursor() as cur:
@@ -248,7 +249,7 @@ class SendWorker(unittest.TestCase):
         record_dlr(self.conn, tenant_id=T1, provider_ref=rows[2][2],
                    status="failed")
         self.assertEqual([s for _, s, _ in self._deliveries(notice)],
-                         ["carrier_delivered", "carrier_delivered", "failed"])
+                         ["gateway_accepted", "gateway_accepted", "failed"])
 
     def test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED(self):
         """**§5.6a's EMAIL ROW, FINALLY WALKED (ARCHITECTURE.md:799).**
@@ -263,11 +264,12 @@ class SendWorker(unittest.TestCase):
         when only the ESP had. One rung, and it is the rung the whole
         unreached-SLA clock is measured against.
 
-        **SMS IS THE CONTROL, IN THE SAME SEND.** A Twilio accept IS that
-        channel's gateway rung per the same table, so the sms leg must
-        not move a millimetre because email learned to be honest — and a
-        witness that ran email alone could not tell a per-channel law
-        from a global demotion.
+        **SMS IS THE CONTROL, IN THE SAME SEND.** The same table puts
+        SMS's `dispatched` at the provider's API accept and its
+        `gateway_accepted` at the carrier's DLR `delivered` (the founder's
+        ruling of 2026-09-30), so the sms leg lands at `dispatched` too,
+        read off the SAME send — and a witness that ran email alone could
+        not tell a per-channel law from a global demotion.
 
         Urgent, so the cascade fires both legs in parallel: the two rungs
         are then read off ONE send, side by side."""
@@ -293,7 +295,7 @@ class SendWorker(unittest.TestCase):
             rows = cur.fetchall()
         self.assertEqual(
             [(c, s) for c, s, _ in rows],
-            [("email", "dispatched"), ("sms", "gateway_accepted")],
+            [("email", "dispatched"), ("sms", "dispatched")],
             "an ESP accept was recorded at the recipient-MX rung (or the "
             "sms leg was demoted with it) — §5.6a gives each channel its "
             "own evidence, and neither may borrow the other's")
@@ -465,7 +467,7 @@ class SendWorker(unittest.TestCase):
         states = {m: s for m, s, _ in self._deliveries(drafted["notice_id"])}
         self.assertIn("d1-dep-solo", states,
                       "the declared-only person was dropped again")
-        self.assertEqual(states["d1-dep-solo"], "gateway_accepted")
+        self.assertEqual(states["d1-dep-solo"], send_mod._ACCEPT_STATE["sms"])
 
     def test_a_MID_LOOP_freeze_STOPS_the_next_send_typed(self):
         """F2: the kill switch bites between two wire calls — the
@@ -619,7 +621,8 @@ class SendWorker(unittest.TestCase):
             cur.execute("SELECT state, channel FROM "
                         "spine.delivery_projections WHERE notice_id = %s",
                         (notice,))
-            self.assertEqual(cur.fetchone(), ("gateway_accepted", "sms"),
+            self.assertEqual(cur.fetchone(),
+                             (send_mod._ACCEPT_STATE["sms"], "sms"),
                              "the row moved despite the guard")
 
     def test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields(self):
@@ -993,7 +996,7 @@ class SendWorker(unittest.TestCase):
             run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                      claimant="w-wrs", adapter=FreezesOnFirst())
         self.assertEqual(sorted(s for _, s, _ in self._deliveries(notice)),
-                         ["gateway_accepted", "queued"],
+                         sorted([send_mod._ACCEPT_STATE["sms"], "queued"]),
                          "the world under witness is not one row stranded")
 
         class Undeclared:   # FakeAdapter's shape, minus `wire`

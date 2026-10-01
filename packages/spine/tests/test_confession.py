@@ -51,7 +51,8 @@ from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.notify.reassess import reassess_notice  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks)
-from packages.spine.notify.send import run_send  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
+from packages.spine.notify.send import record_dlr, run_send  # noqa: E402
 from packages.spine.notify.token import issue_token  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -1664,6 +1665,16 @@ class Confession(unittest.TestCase):
                          "snapshot, a notice or an arming — and the "
                          "snapshot is the one write that can never be "
                          "taken back")
+        # The provider took the text; the harmed person is REACHED when the
+        # carrier reports it delivered — the fake carrier's report, played
+        # through the SMS door (the founder's ruling of 2026-09-30).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND channel = 'sms'", (T, first))
+            [(receipt,)] = cur.fetchall()
+        record_dlr(self.conn, tenant_id=T, provider_ref=receipt,
+                   status="delivered", door="sms", wire="fake")
         self.assertEqual(
             confession_reach(self.conn, tenant_id=T,
                              notice_id=first)["harmed"][harmed]["outcome"],
@@ -2258,7 +2269,7 @@ class Confession(unittest.TestCase):
         self.assertEqual(out["accepted"], 1)
         self.assertEqual(
             [(r[0], r[1], r[2]) for r in self._delivery_rows(cnotice)],
-            [(harmed, "sms", "gateway_accepted")],
+            [(harmed, "sms", send_mod._ACCEPT_STATE["sms"])],
             "the per-person delivery record is not tied to the CONFESSION's "
             "own notice, one row, the harmed person alone")
         with self.conn.cursor() as cur:
@@ -2389,8 +2400,11 @@ class Confession(unittest.TestCase):
                          "correction named — a harmed person missing from "
                          "the tally is the silent drop it exists to prevent")
         self.assertEqual(tally["harmed"][clean],
-                         {"outcome": "reached",
-                          "channels": {"sms": "gateway_accepted"}})
+                         {"outcome": "pending",
+                          "channels": {"sms": "dispatched"}},
+                         "a text the provider took was tallied as telling "
+                         "the person — only the carrier's report reaches "
+                         "them")
         self.assertEqual(tally["harmed"][stopped],
                          {"outcome": "suppressed",
                           "channels": {"sms": "endpoint_suppressed"}},
@@ -2527,7 +2541,7 @@ class Confession(unittest.TestCase):
             "the refused confession left no honest row — a person not "
             "messaged must be recorded as withheld, with the reason")
         self.assertEqual(
-            rows[(clean, "sms")][0], "gateway_accepted",
+            rows[(clean, "sms")][0], send_mod._ACCEPT_STATE["sms"],
             "the clean harmed person was not reached either — the send is "
             "broken and the refusal above proves nothing")
         # ③ THE COVENANT SURFACE agrees: still NAMED, still owed, and never

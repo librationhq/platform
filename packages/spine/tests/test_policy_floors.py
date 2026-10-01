@@ -101,6 +101,7 @@ from packages.spine.console.queue import READER_ROLE  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.restore_reach import derive_unreached  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -380,7 +381,7 @@ class PolicyFloors(unittest.TestCase):
                          "a CRITICAL notice was disabled by the campus's "
                          "own opt-out row — E5.3 floor 1: guidance to "
                          "affected people cannot be disabled")
-        self.assertEqual(row[0], "gateway_accepted")
+        self.assertEqual(row[0], send_mod._ACCEPT_STATE["sms"])
         return ("member_contacts.opted_out=TRUE stopped the routine notice "
                 "and could NOT stop the critical one")
 
@@ -551,11 +552,14 @@ class PolicyFloors(unittest.TestCase):
         non-blocking on its first pass and HELD that grading rather than
         ratcheting after the fact; the correction is seated anyway, because
         the claim is what a later hand reads. And they are
-        the load-bearing pair: `restore_reach.py`'s own header measures that
-        *"the ratified SMS 30-minute window now governs no reachable row …
-        Email's 60 is the live clock"*, and `high_need_pages_at_timeout` is
-        the row that carries §5.5's most-at-risk person. So this probe
-        attacks THE LIVE CLOCK and THE HIGH-NEED ROW.
+        the load-bearing pair: email's 60 minutes is a live clock, and
+        `high_need_pages_at_timeout` is the row that carries §5.5's
+        most-at-risk person. So this probe attacks A LIVE CLOCK and THE
+        HIGH-NEED ROW. (`restore_reach.py`'s header once measured that the
+        ratified SMS 30 minutes governed no reachable row, because an SMS
+        provider's accept sat AT the bar; with that accept at `dispatched`
+        since the founder's ruling of 2026-09-30, SMS's window is a live
+        clock too, and `test_restore_reach` times it.)
 
         Both attacks are rolled back, and the same world derives after —
         without that, "it raised" is equally true of a fixture that could

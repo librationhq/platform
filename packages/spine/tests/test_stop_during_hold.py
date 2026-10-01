@@ -44,6 +44,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks)
+from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     release_deferred, resume_send)
 from packages.spine.tests import db_util  # noqa: E402
@@ -297,14 +298,14 @@ class StopDuringHold(unittest.TestCase):
                          "an URGENT notice was withheld at the drive by a "
                          "consent opt-out — a member missed an evacuation "
                          "alert they were on the list for")
-        self.assertEqual(self._row(notice)[0], "gateway_accepted")
+        self.assertEqual(self._row(notice)[0], send_mod._ACCEPT_STATE["sms"])
         self.assertEqual(self._withheld_seals(notice), [])
         # the guard: beyond `queued`, a row is out of the drive's reach —
         # the sweep neither re-sends nor re-decides it.
         again = Adapter()
         release_deferred(self.conn, tenant_id=T1, adapter=again)
         self.assertEqual(again.sent, [])
-        self.assertEqual(self._row(notice)[0], "gateway_accepted")
+        self.assertEqual(self._row(notice)[0], send_mod._ACCEPT_STATE["sms"])
 
     def test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens(self):
         """FAILED on HEAD (the confession was sent through the STOP).
@@ -352,7 +353,7 @@ class StopDuringHold(unittest.TestCase):
         self.assertEqual(adapter.sent, [PHONE["start"]],
                          "a START that superseded the STOP was ignored — "
                          "the member's newest act did not hold")
-        self.assertEqual(self._row(notice)[0], "gateway_accepted")
+        self.assertEqual(self._row(notice)[0], send_mod._ACCEPT_STATE["sms"])
         self.assertEqual(self._withheld_seals(notice), [])
 
 

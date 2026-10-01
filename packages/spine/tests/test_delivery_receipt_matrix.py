@@ -288,7 +288,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         card, _, rows, _ = self._organic()
         delivery = rows["sms"]
         initial = self._row(delivery)
-        self.assertEqual(initial["state"], "gateway_accepted")
+        self.assertEqual(initial["state"], ACCEPT["sms"])
         receipt = initial["receipt_ref"]
         before = self._events(card)
         send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status=word)
@@ -311,7 +311,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         self.assertEqual(self._suppressions("sms", initial["endpoint"]), suppression)
 
     def test_completed_sms_delivered_replay_is_identity(self):
-        self._completed_replay("delivered", "carrier_delivered")
+        self._completed_replay("delivered", "gateway_accepted")
 
     def test_completed_sms_failed_replay_is_identity(self):
         self._completed_replay("failed", "failed")
@@ -360,7 +360,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                 _, _, rows, _ = self._organic(outcome)
                 for channel, delivery in rows.items():
                     row = self._row(delivery)
-                    want = ({"sms": "gateway_accepted", "email": "dispatched"}[channel]
+                    want = (ACCEPT[channel]
                             if outcome == "accept" else
                             {"refused": "failed", "ambiguous": "outcome_ambiguous"}[outcome])
                     self._observe("fake-send", outcome=outcome, channel=channel, row=row)
@@ -402,10 +402,10 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             self.assertEqual([self._row(delivery), self._events(card)], before)
 
     def test_same_word_concurrent_sms_calls_all_return_once(self):
-        for word, final in (("delivered", "carrier_delivered"), ("failed", "failed")):
+        for word, final in (("delivered", "gateway_accepted"), ("failed", "failed")):
             with self.subTest(word=word):
                 card, notice, _, _ = self._notice()
-                delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted")
+                delivery, receipt, _ = self._insert(notice, "sms", "dispatched")
                 before = self._events(card)
                 barrier = threading.Barrier(4, timeout=10)
                 answers = []
@@ -435,7 +435,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         for sibling_state in ("queued", "sending", "gateway_accepted"):
             with self.subTest(sibling=sibling_state):
                 card, notice, ref, _ = self._notice()
-                delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
+                delivery, receipt, _ = self._insert(notice, "sms", "dispatched", ref=ref)
                 sibling, _, _ = self._insert(notice, "email", sibling_state, ref=ref)
                 send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
                 self.assertEqual(self._row(sibling)["state"],
@@ -491,7 +491,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                 send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
         with psycopg.connect(db_util.DSN, autocommit=True) as reader:
             reader.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-            self.assertEqual(self._row(delivery, reader)["state"], "carrier_delivered")
+            self.assertEqual(self._row(delivery, reader)["state"], "gateway_accepted")
             if sibling is not None:
                 self.assertEqual(self._row(sibling, reader)["state"], "queued")
             self.assertEqual(len(self._events(card, reader))-len(before), 1)
@@ -535,7 +535,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
 
     def test_retry_recovers_only_same_notice_recipient_queued_sibling(self):
         card, notice, ref, _ = self._notice()
-        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
+        delivery, receipt, _ = self._insert(notice, "sms", "dispatched", ref=ref)
         sibling, _, _ = self._insert(notice, "email", "queued", ref=ref)
         other_person, _, _ = self._insert(notice, "email", "queued")
         other_card, other_notice, _, _ = self._notice()
@@ -564,7 +564,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
 
     def test_concurrent_recovery_cancels_once_without_second_primary_seal(self):
         card, notice, ref, _ = self._notice()
-        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
+        delivery, receipt, _ = self._insert(notice, "sms", "dispatched", ref=ref)
         sibling, _, _ = self._insert(notice, "email", "queued", ref=ref)
         self._interrupt_after_carrier_commit(card, delivery, receipt, sibling)
         primary = self._row(delivery)
@@ -598,7 +598,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
 
     def test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff(self):
         card, notice, ref, _ = self._notice()
-        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
+        delivery, receipt, _ = self._insert(notice, "sms", "dispatched", ref=ref)
         send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
         primary = self._row(delivery)
         committed = self._events(card)
