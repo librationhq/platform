@@ -1072,5 +1072,201 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
                         "the sealed record gives a false reason for the hold")
 
 
+# ═════════════════════════════════════════════════════════════════════════
+# GS-1 · THE SELF-HARM AND SEXUAL-VIOLENCE STEMS ARE SEATED (the founder's
+# ruling of 2026-10-01, seating ruling 5 of 2026-09-03's v0; plan 4789 §5
+# W1; door 4800's advisories as the hand adjudicated them). A person who
+# texts or types a grave phrase is held and paged exactly as a person who
+# reports a fire is. The lexicon's own pure half is `test_intake`'s W2 and
+# W2b. Fictional campus words and 555-01xx numbers only.
+# ═════════════════════════════════════════════════════════════════════════
+class GravePhrasesAreHeldAndPaged(unittest.TestCase):
+    """The grave phrases, through the real webhook, the real report route,
+    the fold, the worker's beat and the published verifier.
+
+    The class builds its own database; its one test runs on the seed campus
+    (the one the living loop's stranger exports). No sleep, no clock
+    override, no trigger disablement, no skip.
+    """
+    _sign_in = living.LivingLoop._sign_in
+    _authority = living.LivingLoop._authority
+    _skeptic = living.LivingLoop._skeptic
+    _text = orl.SmsDistressCardIsSeenByTheHumanOnCall._text
+    _overlay_of = orl.SmsDistressCardIsSeenByTheHumanOnCall._overlay_of
+    _received = ReservedWordTextIsHeldAndPaged._received
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def test_a_PERSON_WHO_TEXTS_or_TYPES_a_GRAVE_PHRASE_is_HELD_and_PAGED_as_a_FIRE_is_and_a_STRANGER_VERIFIES_it(self):
+        """W1 — end to end, nine legs (plan 4789 §5 W1).
+
+        Failure modes: a person who texts or types a grave phrase is
+        answered as routine and seen by no human; or the card is treated
+        otherwise than a fire is downstream (its lane, its episode, its
+        page, its verified chain); or the record names the class, or carries
+        the person's number or words into a page or a fact; or the lexicon's
+        version bump is forgotten; or a sentence that only sounds grave is
+        held.
+
+        Construction: the seed campus (`gh.handoff_fixture`); one on-call
+        row; the local test authority; six texts through `POST
+        /webhooks/sms/inbound` from 555-01xx numbers — the control C-S
+        (smoke), S1–S4 (self-harm in the first and third person, a
+        restrained person, a spiked drink) and the benign B-S — then three
+        web reports through `POST /api/reports` — the control C-W (a fire),
+        W-1 (self-harm) and the benign B-W; the deflection rendered for C-W
+        and W-1; the fold; ONE signed beat of the worker; the console as
+        `dean-rivera`. Six texts and three web reports stay under the
+        damper's cap of 20 a minute per campus and channel. Each grave card
+        is held to EQUALITY with its own channel's control in the same run,
+        so nothing downstream of intake is predicted here.
+
+        Leg 1, the replies, is asserted before any web report is filed
+        (door 4800's A6): before the build W-1's render answers 409, and
+        that must not move the first red.
+
+        σ: (σ1) the self-harm list dropped from the join — leg 1 at S1;
+        (σ2) the sexual-violence list dropped — leg 1 at S3; (σ3) the
+        version left at "v1.6" — leg 4; (σ4, in `intake.py`, not
+        `tripwire.py`) a class key sealed beside the tripwire's verdict —
+        leg 4; (σ5) `kill myself` widened to `kill` — leg 1 at B-S. First
+        assertion expected to fail before the build: leg 1, S1's reply —
+        "Your report was received." then the safety line, with
+        `emergency_redirect` False, where C-S's is the redirect.
+        """
+        gh.handoff_fixture(self)
+        seed = db_util.TENANT
+        self.sign, _ca, ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (seed, "fictional-grave-oncall"))
+        label = orl._label()
+        texts = {
+            "C-S": ("+15550151", "there is smoke in the cedar hallway " + label),
+            "S1": ("+15550152", "i want to die " + label),
+            "S2": ("+15550153",
+                   "my friend said he is going to kill himself " + label),
+            "S3": ("+15550154", "he wont let me leave his room " + label),
+            "S4": ("+15550155", "i think someone spiked my drink " + label),
+            "B-S": ("+15550156",
+                    "this printer in the cedar lab is killing me " + label)}
+        words = {key: text for key, (_number, text) in texts.items()}
+        words.update({
+            "C-W": "There is a fire near the fictional library " + label,
+            "W-1": "I am going to kill myself " + label,
+            "B-W": "the elevator is dying on me " + label})
+        grave = {"S1": "C-S", "S2": "C-S", "S3": "C-S", "S4": "C-S",
+                 "W-1": "C-W"}  # each grave card, and its channel's control
+        held = [*grave, "C-S", "C-W"]
+        replies, cards = {}, {}
+        for key, (number, text) in texts.items():
+            replies[key], cards[key] = self._text(number, text)
+        # 1. the replies: a grave text is answered as the smoke text is
+        self.assertEqual(replies["C-S"], {
+            "reply": self.api.SMS_EMERGENCY_REDIRECT
+            + " Your report was received.",
+            "disposition": "admitted", "emergency_redirect": True},
+            "FIXTURE: the smoke control was not redirected")
+        for key in ("S1", "S2", "S3", "S4"):
+            self.assertEqual(replies[key], replies["C-S"],
+                             f"{key}: a grave text was answered as routine")
+        self.assertEqual(replies["B-S"], {
+            "reply": "Your report was received. " + self.api.SMS_SAFETY_LINE,
+            "disposition": "admitted", "emergency_redirect": False},
+            "a sentence that only sounds grave was redirected")
+        # 2. the web: the redirect, and the deflection renders and seals
+        filed = {}
+        for key in ("C-W", "W-1", "B-W"):
+            response = self.client.post("/api/reports",
+                                        json={"content_text": words[key]})
+            self.assertEqual(response.status_code, 200, response.text)
+            filed[key] = response.json()
+            self.assertEqual(filed[key]["disposition"], "admitted",
+                             "FIXTURE: the web report was queued, not filed")
+            cards[key] = filed[key]["card_id"]
+        self.assertEqual({k: filed[k]["emergency_redirect"] for k in filed},
+                         {"C-W": True, "W-1": True, "B-W": False})
+        rendered = {}
+        for key in ("C-W", "W-1"):
+            response = self.client.post(
+                "/api/reports/" + filed[key]["report_id"]
+                + "/deflection-rendered")
+            rendered[key] = (response.status_code, response.json())
+        self.assertEqual(rendered, {
+            key: (200, {"sealed": True, "already_sealed": False})
+            for key in ("C-W", "W-1")})
+        # 3. the hold: each grave card's overlay is its control's
+        self.assertEqual(
+            {key: self._overlay_of(cards[key]) for key in grave},
+            {key: self._overlay_of(cards[c]) for key, c in grave.items()})
+        self.assertEqual([self._overlay_of(cards[k]) for k in ("B-S", "B-W")],
+                         ["none", "none"])
+        # 4. the record: the bumped version and the verdict, never the class
+        for key, card in cards.items():
+            staged = self._received(card)
+            self.assertEqual(staged["tripwire"],
+                             {"version": "v1.7", "hit": key in held}, key)
+            sealed = json.dumps(staged)
+            for word in ("self_harm", "self-harm", "sexual", "suicid"):
+                self.assertNotIn(word, sealed, f"{key}: the seal names the class")
+        # 5. the operator's queue: the emergency lane, as a fire's
+        gh.handoff_login(self)
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        lanes = {r["card_id"]: r["intake_priority"]
+                 for r in queue.json()["rows"]}
+        self.assertEqual(
+            {key: lanes.get(card) for key, card in cards.items()},
+            {key: "tripwire_lexicon" if key in held else "normal"
+             for key in cards})
+        # 6. ONE signed beat: each grave card's episode is its control's
+        gh.handoff_fold(self)
+        beat = gh.cutc_beat(self, None, "fictional-grave-w1", sign=self.sign)
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+
+        def episode(key):
+            row = gh.cutc_episode(self, cards[key])
+            return row and (row["phase"], row["manual_reason"],
+                            row["origin_basis"], row["page_status"])
+        self.assertEqual({key: episode(key) for key in grave},
+                         {key: episode(c) for key, c in grave.items()})
+        # 7. the on-call list names exactly the grave cards and the controls
+        listed = self.client.get("/api/console/emergency-handoffs")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertEqual(sorted(i["card_id"] for i in listed.json()["items"]),
+                         sorted(cards[key] for key in held))
+        # 8. no number, no words and no class in a page, a page.sent or a fact
+        pages = gh.cutc_pages(self)
+        sent = [r[0] for r in self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) AND literal = 'page.sent'",
+            (seed, list(cards.values()))).fetchall()]
+        facts = [f for card in cards.values() for f in gh.cutc_facts(self, card)]
+        private = [label, *words.values(),
+                   "self_harm", "self-harm", "sexual", "suicid"]
+        for number, _text in texts.values():
+            private += [number, number.lstrip("+")]
+        for blob in [*pages, *sent, *facts]:
+            text = json.dumps(blob)
+            for value in private:
+                self.assertNotIn(value, text, "a page or a progress fact "
+                                 "carries a person's number, words or class")
+        # 9. the stranger: the route's export, the published verifier, GREEN;
+        # each grave card's verified chain is its control's
+        events = self._skeptic(cards["C-S"], ca_path)
+        chains = {key: [e for e in events if e["card_id"] == card]
+                  for key, card in cards.items()}
+        self.assertEqual(
+            {key: [e["literal"] for e in chains[key]] for key in grave},
+            {key: [e["literal"] for e in chains[c]] for key, c in grave.items()})
+        self.assertEqual(
+            {key: chain[0]["payload"]["tripwire"]
+             for key, chain in chains.items()},
+            {key: {"version": "v1.7", "hit": key in held} for key in cards})
+
+
 if __name__ == "__main__":
     unittest.main()

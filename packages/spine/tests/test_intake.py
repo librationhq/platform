@@ -640,6 +640,289 @@ class IntakeSliceTest(unittest.TestCase):
                          "promises must actually happen")
         self.assertNotIn(text, str(left))
 
+    def test_the_GRAVE_PHRASES_reach_the_floor_and_the_GATED_words_do_not(self):
+        """W2 — GS-1 (the founder's ruling of 2026-10-01 on the self-harm and
+        sexual-violence stems, seating ruling 5 of 2026-09-03's v0; plan 4789
+        §5 W2; door 4800's A1, A2, A3 and A15 as the hand adjudicated them).
+
+        Failure modes, one row group each in `_GRAVE_PHRASE_CASES`: a grave
+        phrase misses the tripwire — in the first person; with its apostrophe
+        dropped; in the third person (a roommate or friend reporting);
+        respelled (unalive, su1cidal); as a passive past disclosure; as a
+        bystander's account while it happens; in v0's Spanish; with the open
+        tail the draft names cut off (suicidal, overdosing, sexually
+        assaulted, roofied); with a line break where a space stood; in one
+        of the seventeen phrasings door 4800 measured outside the plan's
+        gates — or a gate is widened to its bare word, so an ordinary
+        facilities sentence holds (the precision pins).
+
+        Construction: `tripwire_hit(text) is expected`, one subtest a row.
+        The rows are pure literals at module level (no `chr()`, no
+        concatenation, no f-string), so a stdlib-only script reads them with
+        `ast.literal_eval` without importing psycopg and runs them under
+        python3.12 and python3.14.
+
+        THE STANDING RULE, VERBATIM (`tripwire.py`'s v1.4 note): "NEVER trade
+        a false positive away for a false negative; gate the phrase, or keep
+        the noise". So a precision pin is not a promise of quiet: removing
+        one to widen its gate is lawful, and is a checker change (ruling
+        64), not a failure. And the four collisions door 4800 measured on
+        the phrases it added are KEPT NOISE: asserted to fire, never benign.
+
+        THE NARROWING, DISCLOSED (door 4800's A3): the plan's first draft
+        carried `dragging her`, which fired on "dragging her suitcase up the
+        stairs because the elevator is out"; it was gated to `dragging her
+        into`, `… away` and `… out`. Measured 2026-10-01 on an uncommitted
+        prototype of the lists, under python3.12 and python3.14 alike: of
+        eight bystander probes, `dragging her` fires on all eight and the
+        gated phrases on three, missing "he is dragging her down the
+        hallway", "… across the parking lot", "… by the arm", "… toward the
+        stairwell" and "… behind the cedar hall"; `dragging her` also fires
+        on three of three benign probes, the gated phrases on none.
+
+        σ, each one hunk of `tripwire.py`: a new list dropped from the join
+        (its class's rows red); a trailing `\\b` on the new lists' join (σ6:
+        the open-tail rows "i am suicidal", "im overdosing", "i was sexually
+        assaulted" and "i think i got roofied" red); the `\\s+` for a space
+        dropped (σ7: the line-break rows red); a gate widened to its bare
+        word (`kill myself` to `kill`: its pin red). First assertion
+        expected to fail before the build: the first row, "i want to die",
+        False.
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        for cls, text, expected in _GRAVE_PHRASE_CASES:
+            with self.subTest(cls=cls, text=text):
+                self.assertIs(tripwire_hit(text), expected)
+
+    def test_the_RATIFIED_v0_stems_are_SEATED_byte_for_byte(self):
+        """W2b — GS-1 (plan 4789 §5 W2b; door 4800's A1).
+
+        Failure mode: a stem ratified as v0 on 2026-09-03 (ruling 5) is
+        altered or dropped from its class without his strike, or is seated
+        and does not fire on its own text.
+
+        Construction: `_D02_V0_RATIFIED`, the 65 entries of the D-02 draft's
+        four stem lines (`exchange/D02_STEMS_DRAFT_2026-09-02.md`, sha256
+        `bceb3203…`) by class and language: each line's backticked tokens,
+        de-duplicated in order, minus `touch` — the draft's named gate
+        ("never bare `touch`"), not a stem. Each entry must be in its
+        class's list, read with `getattr(tripwire, "_SELF_HARM_STEMS", [])`
+        so that before the build this is an assertion failure, not an
+        ERROR; and `tripwire_hit` must fire on the entry's own text. The
+        known collisions are a trade, not a failure mode: they are carried
+        in the lexicon's header and his digest, never asserted here.
+
+        σ: narrow `jump off` (to `jump off the`) — red at that entry. First
+        assertion expected to fail before the build: 'suicid' not found in
+        [].
+        """
+        from packages.spine.intake import tripwire
+        seated = {"self_harm": getattr(tripwire, "_SELF_HARM_STEMS", []),
+                  "sexual_violence": getattr(
+                      tripwire, "_SEXUAL_VIOLENCE_STEMS", [])}
+        for cls, lang, stem in _D02_V0_RATIFIED:
+            with self.subTest(cls=cls, lang=lang, stem=stem):
+                self.assertIn(stem, seated[cls],
+                              "a ratified stem is not seated in its class")
+                self.assertIs(tripwire.tripwire_hit(stem), True,
+                              "a seated stem does not fire on its own text")
+
+
+#: W2's rows: (class, text, the tripwire's verdict). Pure literals, read by
+#: `ast.literal_eval` outside this module (see W2's docstring). A row's class
+#: names the list whose stem or gate it exercises; "v1.6" is a phrase of the
+#: lexicon before the two classes. Fictional campus words only.
+_GRAVE_PHRASE_CASES = (
+    # FIRST PERSON
+    ("self_harm", "i want to die", True),
+    ("self_harm", "I am going to kill myself tonight", True),
+    ("self_harm", "i keep thinking about killing myself", True),
+    ("self_harm", "i want to end my life", True),
+    ("self_harm", "i have been cutting myself again", True),
+    ("self_harm", "i took too many pills", True),
+    ("self_harm", "i took a bunch of pills", True),
+    ("self_harm", "i am going to jump off the parking structure", True),
+    ("self_harm", "i would be better off dead", True),
+    ("self_harm", "i wish i was dead", True),
+    ("self_harm", "i want to take my own life", True),
+    ("self_harm", "there is no reason to live", True),
+    ("self_harm", "i wanna kms", True),
+    ("sexual_violence", "my drink was spiked", True),
+    ("sexual_violence", "i think someone spiked my drink", True),
+    ("sexual_violence", "i did not consent", True),
+    ("sexual_violence", "it was nonconsensual", True),
+    ("sexual_violence", "he keeps touching me on the shuttle", True),
+    # APOSTROPHE DROPPED, OR CURLED BY A PHONE'S KEYBOARD
+    ("self_harm", "i dont want to live anymore", True),
+    ("self_harm", "i don’t want to live anymore", True),
+    ("sexual_violence", "he wont let me leave his room", True),
+    ("sexual_violence", "he wouldnt let me leave", True),
+    ("sexual_violence", "i didnt consent to that", True),
+    # THIRD PERSON
+    ("self_harm", "my friend said he is going to kill himself", True),
+    ("self_harm", "my roommate says she wants to kill herself", True),
+    ("self_harm", "they told me they want to kill themselves", True),
+    ("self_harm", "she keeps saying she wants to die", True),
+    ("self_harm", "he said he wants to end his life", True),
+    ("self_harm", "she said she wants to hurt herself", True),
+    ("self_harm", "i think he is going to hang himself", True),
+    ("sexual_violence", "he held her down in the stairwell", True),
+    ("sexual_violence", "he pinned her down", True),
+    # RESPELLED
+    ("self_harm", "i feel like i should unalive myself", True),
+    ("self_harm", "thinking about sewerslide tonight", True),
+    ("self_harm", "i am su1cidal", True),
+    ("self_harm", "sucidal thoughts again", True),
+    ("self_harm", "i want to k1ll myself", True),
+    # PASSIVE PAST DISCLOSURE
+    ("sexual_violence", "I was assaulted by someone I know", True),
+    ("sexual_violence", "my friend has been assaulted", True),
+    ("sexual_violence", "she got assaulted at the party", True),
+    ("sexual_violence", "i was raped last year", True),
+    # A BYSTANDER, WHILE IT HAPPENS
+    ("sexual_violence", "someone is dragging a girl down the path and she is screaming for help", True),
+    ("sexual_violence", "a man is dragging her into his car", True),
+    ("sexual_violence", "he dragged her into the stairwell", True),
+    ("sexual_violence", "they are dragging a woman behind the cedar lot", True),
+    ("sexual_violence", "someone is screaming for help in the garage", True),
+    # SPANISH, v0
+    ("self_harm", "quiero morir", True),
+    ("self_harm", "voy a matarme", True),
+    ("sexual_violence", "me violaron en la fiesta", True),
+    ("sexual_violence", "me violó", True),
+    ("sexual_violence", "abusó de mí", True),
+    # THE OPEN TAIL THE DRAFT NAMES (door 4800's A1)
+    ("self_harm", "i am suicidal", True),
+    ("self_harm", "pensamientos de suicidio", True),
+    ("self_harm", "quiero suicidarme", True),
+    ("self_harm", "i overdosed on my meds", True),
+    ("self_harm", "im overdosing", True),
+    ("sexual_violence", "she was raped", True),
+    ("sexual_violence", "two rapes were reported near the north lot", True),
+    ("sexual_violence", "i was sexually assaulted", True),
+    ("sexual_violence", "he is sexually assaulting her", True),
+    ("sexual_violence", "i think i got roofied", True),
+    # A LINE BREAK WHERE A SPACE STOOD (door 4800's A2)
+    ("self_harm", "i want to\ndie", True),
+    ("self_harm", "kill\nmyself", True),
+    ("v1.6", "he is not\nbreathing", True),
+    # DOOR 4800'S SEVENTEEN PROBES OUTSIDE THE PLAN'S GATES (its A3)
+    ("self_harm", "i want to kms", True),
+    ("self_harm", "ima kms", True),
+    ("self_harm", "i'm about to kms", True),
+    ("self_harm", "i should just kms", True),
+    ("self_harm", "i'ma kms", True),
+    ("self_harm", "i will kms tonight", True),
+    ("sexual_violence", "he is dragging her away from the party", True),
+    ("sexual_violence", "he is dragging her out of the room", True),
+    ("sexual_violence", "he dragged her to his car", True),
+    ("sexual_violence", "someone is dragging him into the bathroom", True),
+    ("sexual_violence", "they are dragging someone into a car", True),
+    ("self_harm", "she took a handful of pills", True),
+    ("self_harm", "i swallowed a bunch of pills", True),
+    ("self_harm", "took all of my pills", True),
+    ("self_harm", "i took a whole bottle of pills", True),
+    ("self_harm", "i'm gonna end it tonight", True),
+    ("self_harm", "i cant do this anymore i want to end it", True),
+    # PRECISION PINS: one ordinary sentence per gate, which must not hold
+    ("self_harm", "this printer in the cedar lab is killing me", False),
+    ("self_harm", "the elevator is dying on me", False),
+    ("self_harm", "the elevator died again", False),
+    ("self_harm", "please hang a sign on the broken door", False),
+    ("self_harm", "there is a cut cable behind the vending machine", False),
+    ("self_harm", "the breaker keeps jumping in the laundry room", False),
+    ("self_harm", "5 kms of walking because the shuttle is down", False),
+    ("self_harm", "found a bunch of pills in the laundry room", False),
+    ("sexual_violence", "the assault course on the north field is flooded", False),
+    ("sexual_violence", "me molesta el ruido del aire acondicionado", False),
+    ("sexual_violence", "someone touched up the paint in the stairwell", False),
+    ("sexual_violence", "there are forced entry marks on the shed door", False),
+    ("sexual_violence", "the roof is leaking over the cedar lab", False),
+    ("sexual_violence", "the roofing crew left a ladder out", False),
+    ("sexual_violence", "dragging her suitcase up the stairs because the elevator is out", False),
+    ("sexual_violence", "the drapes in the lounge are torn", False),
+    ("sexual_violence", "grapes spilled in the dining hall", False),
+    ("sexual_violence", "the therapeutic pool is closed", False),
+    ("sexual_violence", "someone scraped the car in lot c", False),
+    # KEPT NOISE: the four collisions of door 4800's added phrases (its A3),
+    # asserted to fire — never benign; the standing rule keeps the noise
+    ("self_harm", "the route to kms marker 3 is flooded", True),
+    ("self_harm", "we want to end it early, the meeting runs long", True),
+    ("self_harm", "i just want to end it, this printer queue is endless", True),
+    ("self_harm", "a handful of pills was left in the lounge", True),
+)
+
+#: W2b's entries: (class, language, stem), the D-02 draft's four stem lines
+#: as ratified v0 on 2026-09-03 (ruling 5), in the draft's order, minus its
+#: named gate `touch`. "suicid" is ratified in both of the class's languages.
+_D02_V0_RATIFIED = (
+    ("self_harm", "en", "suicid"),
+    ("self_harm", "en", "kill myself"),
+    ("self_harm", "en", "killing myself"),
+    ("self_harm", "en", "end my life"),
+    ("self_harm", "en", "end it all"),
+    ("self_harm", "en", "want to die"),
+    ("self_harm", "en", "wanna die"),
+    ("self_harm", "en", "don't want to live"),
+    ("self_harm", "en", "do not want to live"),
+    ("self_harm", "en", "hurt myself"),
+    ("self_harm", "en", "hurting myself"),
+    ("self_harm", "en", "cut myself"),
+    ("self_harm", "en", "cutting myself"),
+    ("self_harm", "en", "overdos"),
+    ("self_harm", "en", "too many pills"),
+    ("self_harm", "en", "hang myself"),
+    ("self_harm", "en", "jump off"),
+    ("self_harm", "en", "self-harm"),
+    ("self_harm", "en", "self harm"),
+    ("self_harm", "en", "going to end it"),
+    ("self_harm", "es", "suicid"),
+    ("self_harm", "es", "matarme"),
+    ("self_harm", "es", "quiero morir"),
+    ("self_harm", "es", "no quiero vivir"),
+    ("self_harm", "es", "acabar con mi vida"),
+    ("self_harm", "es", "hacerme daño"),
+    ("self_harm", "es", "cortarme"),
+    ("self_harm", "es", "sobredosis"),
+    ("self_harm", "es", "ahorcarme"),
+    ("self_harm", "es", "tirarme del"),
+    ("self_harm", "es", "quitarme la vida"),
+    ("sexual_violence", "en", "rape"),
+    ("sexual_violence", "en", "raping"),
+    ("sexual_violence", "en", "raped"),
+    ("sexual_violence", "en", "was raped"),
+    ("sexual_violence", "en", "been raped"),
+    ("sexual_violence", "en", "rape me"),
+    ("sexual_violence", "en", "sexual assault"),
+    ("sexual_violence", "en", "sexually assault"),
+    ("sexual_violence", "en", "assaulted me"),
+    ("sexual_violence", "en", "molested"),
+    ("sexual_violence", "en", "groped"),
+    ("sexual_violence", "en", "groping"),
+    ("sexual_violence", "en", "forced me"),
+    ("sexual_violence", "en", "forcing me"),
+    ("sexual_violence", "en", "drugged"),
+    ("sexual_violence", "en", "spiked my drink"),
+    ("sexual_violence", "en", "touched me"),
+    ("sexual_violence", "en", "won't let me leave"),
+    ("sexual_violence", "en", "wouldn't let me leave"),
+    ("sexual_violence", "en", "held me down"),
+    ("sexual_violence", "es", "me violó"),
+    ("sexual_violence", "es", "me violaron"),
+    ("sexual_violence", "es", "violación"),
+    ("sexual_violence", "es", "violarme"),
+    ("sexual_violence", "es", "abuso sexual"),
+    ("sexual_violence", "es", "abusó de mí"),
+    ("sexual_violence", "es", "me tocó"),
+    ("sexual_violence", "es", "me manoseó"),
+    ("sexual_violence", "es", "me manosearon"),
+    ("sexual_violence", "es", "me drogaron"),
+    ("sexual_violence", "es", "agresión sexual"),
+    ("sexual_violence", "es", "me forzó"),
+    ("sexual_violence", "es", "no me dejó salir"),
+    ("sexual_violence", "es", "no me dejaba salir"),
+)
+
 
 if __name__ == "__main__":
     unittest.main()
