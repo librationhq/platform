@@ -211,3 +211,16 @@
 
 ### How the hand knows what else remains
 The register's 152 rows that the sweeps marked as his were each read at the decider column. Each falls under rulings 198–217, a presumed ruling PR-192…215, an act in the settlement's Part VII, or a deferral in its Part VI. That mapping was made by the hand reading the list; it is not written row by row. Sweep 4836's scope is not covered at all.
+
+## BATCH 26 — resumed asking through Codex, 2026-10-01 17:21:04 IST
+
+Q21 above was presented through `request_user_input_async`, with its saved question, three options, descriptions and evidence references. The UI uses one string for each label and description; the wording is preserved, with typographic quotation marks in the prompt. No answer is presumed. Ruling 218 is reserved for the answer, recorded whole after receipt. Q22 was not asked: its prerequisite cost measurement remains owed. The pre-asking source is commit `04d89b127`, where BATCH 26 already exists; it was not re-created.
+
+A separate harness clarification was asked because the live continuation command both assigns all workers to GPT-6.1 Sol High and retains an Opus-capacity/no-build condition. The available native worker models contain no Opus option; that is a capability limitation, not proof about the other account's capacity.
+
+Question: “Your instructions assign the workers to GPT-6.1 Sol at High, but also say to test Opus and do no build if Opus capacity is unavailable. This harness exposes GPT workers and has no Opus worker option, so I cannot test that capacity here. Does your Sol assignment replace the Opus requirement for this continuation? I can continue records and briefs while this is unresolved.”
+
+1. “Use GPT-6.1 Sol High for all four worker roles (Recommended) — Test one small investigator, then continue the full ceremony with separate makers and checkers. Cost: checks use the newly assigned model rather than Opus.”
+2. “Keep the Opus requirement — Continue records, briefs and questions only until an Opus-capable harness is available. Cost: the product build waits.”
+
+No answer to either question is assumed by this entry.

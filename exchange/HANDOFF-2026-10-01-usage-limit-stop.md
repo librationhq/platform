@@ -286,3 +286,43 @@ Twelve investigators and three doors were dispatched; eleven and one reported. T
 ## 10. The prompt the founder was given for the next agent
 
 It is reproduced in the hand's closing message of this session, and its substance is this section's reading order, §2's table and §7's constraints. If the prompt and this record ever disagree, the record is right.
+
+# FIFTH STOP — Codex continuation checkpoint, 2026-10-01T12:02:37Z: two questions pending; records prepared; no worker or product build started
+
+This supplements the FOURTH STOP; it does not replace the settlement or reopen any settled question. The founder's new command is preserved in `exchange/FOUNDER-INSTRUCTION-2026-10-01-codex-continuation.md`. The task remains incomplete. Stop reason: the native worker harness has no Opus option while the live command both assigns Sol High workers and retains a no-build-without-Opus condition; the clarification was asked and has not been answered. Independent records and briefing work below is saved so it is not repeated.
+
+## Exact next actions — read these before dispatching
+
+1. Read replies to the two pending question-tool items in the Codex chat. **Q21 was already asked**, with the BATCH 26 options. Record its answer whole as ruling 218, then record the owning unit/words-file implications without treating a draft as seated. Do not re-ask Q21 merely because there is no answer in the file yet. Q22 remains unasked until CP-2b/HON-1 measure its cost.
+2. The separate harness question is whether the explicit **GPT-6.1 Sol High** assignment replaces the retained **Opus-capacity/no-build** requirement. No Opus worker is exposed by this harness; its capacity was not tested and no claim about the previous account's limit was made. If he confirms Sol, run the **one small investigator** in brief A below, read its result, then dispatch **4836 alone** from brief B. If he retains Opus, stay within orchestrator records/briefs/questions until an Opus-capable path is provided. No product work is authorized by silence.
+3. Settle every 4836 row under settlement Part VIII; bring only genuinely new founder decisions in one batch. Do not re-run 4835 or another sweep. Then QG-1's plan investigation is first under Part V.2 (brief C). Its plan door must challenge the presumed rulings and the auth-bootstrap interpretation described in that brief.
+4. Parallel read-only plan/record briefs are saved for LED-1, ACT-0, REC-1, the procurement scopes' independent door, and the sealed-sitting patch plan. They do not bypass the capacity clarification. Both procurement scopes exist as drafts now; have their door check them before calling them complete. The sealed patches themselves do not yet exist; their plan brief does.
+
+## Where the new work is — work manifest
+
+All paths are relative to the record worktree `/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923`:
+
+- Added `exchange/FOUNDER-INSTRUCTION-2026-10-01-codex-continuation.md`: the live command preserved verbatim.
+- Appended `exchange/QUESTIONS-SETTLEMENT-2026-10-01.md`: asking record, complete harness clarification, no presumed answer. The original Q21 batch was already present in checkpoint 04d89b127 before it was asked.
+- Added `exchange/session-prepared-2026-09-25/briefs/CODEX-2026-10-01-CONTINUATION.md`: shared updated basis/walls; A small capacity investigator, B 4836 continuation, C QG-1 plan. **Prepared, not dispatched.** Model/effort and old-brief authority overrides are explicit.
+- Added `exchange/session-prepared-2026-09-25/briefs/CODEX-2026-10-01-PARALLEL-RECORDS.md`: separate read-only LED-1, ACT-0, REC-1, procurement-door and sealed-patch-plan jobs. **Prepared, not dispatched.**
+- Added `exchange/PROCUREMENT-ACCESSIBILITY-2026-10-01.md` and `exchange/PROCUREMENT-NATIVE-REVIEW-2026-10-01.md`: scopes, material supplied, proposed task scripts and deliverables. **Draft; no independent check; not contacted, contracted or externally shared.** Missing authoritative lists explicitly remain missing. Printed one-page fit is unmeasured.
+- Appended the docket, this handoff and `session/HANDOFF_LOG.md`. No other intended edits. No canon, product, sealed path, checker, proof register or activation setting was edited.
+
+## Measurements and limitations
+
+At arrival `date` printed `Thu Oct  1 17:18:28 IST 2026`. The record was clean at `04d89b1271b4b80185d3f4c44d84c4d7dc355bce`; the remote later returned the same tip. Remote main and local origin/main were `f05c1bc6be77437b03643cf3e9b7aac83a8eb36b`. The first remote attempts failed at DNS; the same read-only commands succeeded with normal sandbox network permission. No harness guard rejected a command in this continuation.
+
+Pins re-measured from origin/main:
+```
+CARD_SHA256 = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
+512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21  -
+```
+
+Act 1: the landing worktree's `tools/stranger_sources.json` is still `c11193524e013f9d8552cded3bcd8f1329a6a5029dbc5fb989255245eb3f2968`; no rejected edit was attempted; whether the founder changed a permission rule is unverified. Act 2: `DOOR_HARD_TIMEOUT` returned `2800`. Act 3: `exchange/FLOOR-ENUMERATIONS.md` absent. Acts 4–14: their pending record status and blockers were shown to him; their external completion was not newly verified.
+
+Read-only source inspection for briefing found RATIFIED_PUBLIC in `test_console_route_guard.py` includes the OIDC start/callback GETs as authentication bootstrap. `console_card_notices` is declared without an operator dependency. These are source observations, not fresh runtime measurements or a new sweep. QG-1's plan must preserve a usable sign-in and close data reads; its door must check the reading of ruling 213.
+
+No worker was dispatched (the collaboration inventory listed only `/root`). No tests, provider calls, paid runs, product landings, publication or deployment were started. No Opus or Sol capacity result exists. No independent door has checked these drafts. No Phase 1 or floor claim advanced.
+
+The record is the memory. Preserve all specific holds from the live command and FOURTH STOP. The checkpoint is to be committed and pushed to the records branch only; use commands to verify the resulting tip and cleanliness rather than this pre-commit text. Main is untouched by these records. The first two actions above are pending answers, never inferred approvals.

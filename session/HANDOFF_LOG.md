@@ -1158,3 +1158,13 @@ Done: eleven sweep reports saved; founder rulings 198–217 recorded whole; pres
 Next: read the FOURTH STOP section of `exchange/HANDOFF-2026-10-01-usage-limit-stop.md`, then the settlement whole. First acts: ask Q21 (BATCH 26); test Opus capacity with one small investigator; re-run sweep 4836; then the settlement's Part V.2 order, QG-1 first.
 
 Unfinished: sweep 4836 (died on the weekly limit); no Opus challenge of the decisions; the ledger re-cut; the buildout. His acts 1–4 of the settlement's Part VII are not done.
+
+## 2026-10-01T12:03:05Z — Continuation checkpoint: Q21 asked; worker-model clarification pending; briefs and procurement drafts saved
+
+Accountable hand: Codex, under the founder's live 2026-10-01 command. Record: `claude/checkpoint-continuation-20260923`, starting at `04d89b1271b4b80185d3f4c44d84c4d7dc355bce`; product/canon read from origin/main `f05c1bc6be77437b03643cf3e9b7aac83a8eb36b`, also verified by ls-remote. No worker dispatched; nothing built or landed.
+
+Restore from the FIFTH STOP in `exchange/HANDOFF-2026-10-01-usage-limit-stop.md`, then use the FOURTH STOP and settlement only as needed; do not repeat their completed work. Q21 is pending in the question tool and must not be re-asked. Its answer belongs whole as ruling 218. A separate question asks whether the live Sol High worker assignment replaces the retained Opus requirement. Native tools expose no Opus option; no capacity has been tested. No build on an inferred answer.
+
+Prepared: small-investigator, 4836 and QG-1 briefs; LED-1/ACT-0/REC-1 and sealed-patch-plan briefs; ruling 141's accessibility and native-review scopes, marked unchecked drafts, with a fresh records-door brief. No external contact or spending. The source-binding digest remains at the stopped value; timeout remains 2800; floor-enumerations file absent. The initial DNS failures were followed by successful same-command read-only probes with network permission; no guard refusal. All holds survive.
+
+Next: record the two answers; if Sol is confirmed, run one small investigator, then 4836, adjudicate it, then QG-1 and the parallel records work. Q22 only after measured cost. The Phase 1 claim is unproven. This entry and the manifest are committed as a records checkpoint, not an independently checked landing. Verify commit/remote equality and clean trees by command after saving.
