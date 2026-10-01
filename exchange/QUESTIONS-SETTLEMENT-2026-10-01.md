@@ -112,3 +112,39 @@
 3. **"Read them all now"** — "I put the forty to you here, in batches."
 
 *Evidence:* `PROVISIONAL_SETTINGS.md` (PS-1, PS-2, PS-4, PS-9, PS-11 unratified); `SETTLE-4831` UV-1…UV-12 and `SETTLE-4828`/`4829` (numbers not in PS); the 2026-09-14 answer 4: "Real response deadlines require staffed, ratified activation settings."
+
+---
+
+## BATCH 24 — four that the challenger door (4839) and the sweep say are his, not the hand's (written before the asking)
+
+### Q13 — a declared high-need person who joins a standing notice's audience at night (AR-1 F-3)
+**Asked:** "A routine-class notice is standing: an elevator is out. At night a person who declared she depends on that elevator joins its audience. The notice's class holds routine sends until 07:00. Is she told at once?"
+1. **"At once; she can change it (Recommended)"** — "A person who declared a dependence is told about that thing at any hour, the moment she joins the audience; at her own door she can choose quiet hours for it. The ambitious road: she asked to be told. Cost: a person may be woken by a routine-class notice until she sets otherwise."
+2. **"She follows the notice's class"** — "Second choice. Held until 07:00 like everyone the notice reaches. Cost: she can reach the broken elevator at 06:30 not knowing."
+3. **"At once, always"** — "No setting of hers changes it. Cost: no way for her to stop night notices about it short of withdrawing the declaration."
+
+*Evidence:* `SETTLE-4829` AR-1 F-3 (complete version stated as "A declared high-need person is never held"; decider F1); challenger door 4839 on S-06 (the hand's draft had taken option 2 and called it restraint).
+
+### Q14 — what STOP stops (ruling 116, kept; the confirmation's truth and a way to stop everything)
+**Asked:** "Ruling 116: STOP is per channel. A member who texts STOP is told routine texts stopped; nothing tells her email continues, and no single act stops every channel. I keep your ruling. What does she get?"
+1. **"A true confirmation, and STOP ALL (Recommended)"** — "The confirmation names what stopped and what did not. Replying STOP ALL, or one tap at her own door, stops routine notices on every channel; emergency alerts may still be sent. The ambitious road within your ruling. Cost: a new keyword is a new promise; a person who sends it misses routine notices everywhere."
+2. **"A true confirmation only"** — "Second choice. It says email continues and how to stop it (the link in any email, or her door). Cost: she must act once per channel."
+3. **"As today"** — "Cost: a person who said stop is still emailed and was never told she would be."
+
+*Evidence:* ruling 116 ("STOP withholds only the channel it arrived on"); `api/app.py:254-257` (the STOP reply, W-27); challenger door 4839: "a stop-everything keyword is a new promise".
+
+### Q15 — the front door's claim order under a flood (B-2; ruling 3 of 2026-09-02 named no rule)
+**Asked:** "Under a flood of ordinary reports the queue's order starves an ordinary report (claimed in 0 of 12 windows, measured). Your ruling of 2 September ordered age to bound priority and named no rule. Which rule?"
+1. **"A guaranteed share (Recommended)"** — "Every other claim goes to the longest-waiting overdue report: the ordinary report is claimed in window 3 and the emergency-worded one in window 5, as today. Built now as an alternation held in each process's memory, with a witness run on several processes; the stored turn follows as a migration and is required before the Phase 1 claim. The ambitious road. Cost: the in-memory form was measured on one process only and sits against the damper's own 'no new state' note."
+2. **"Oldest first past the bound"** — "Second choice. Overdue reports are claimed oldest first. Cost: under a long ordinary flood an emergency-worded report is claimed in window 9 against 5; its sender was already told to call 911."
+3. **"Wait for the stored turn"** — "Nothing changes until the migration lands. Cost: ordinary reports starve meanwhile."
+
+*Evidence:* door 4803's ERRATA-1 re-check (windows 3, 5, 9; "Whether a per-process toggle counts is the hand's to put to him"; one process measured); `intake/damper.py:27` ("NO NEW STATE").
+
+### Q16 — console reads without a session (Q-13; your H3 ruling of 2026-08-27)
+**Asked:** "Your H3 ruling kept the console queue open without sign-in because it 'serves only card_id'. The bytes today: with no session, the queue route returns every report's words, and sibling routes return a notice's signed body, the approver's name and the model's confidence numbers. What now?"
+1. **"Gate every console read (Recommended)"** — "Every console route requires a witnessed operator session; the guard test's open list is emptied. One small unit. Cost to a person: none; a local demo needs a sign-in."
+2. **"Queue stays open, without words"** — "Second choice. The queue answers anyone but carries no report text; the other reads are gated. Cost: card ids, states and times stay readable by anyone who reaches the port."
+3. **"Leave open until a real campus"** — "Cost: safe only while the port is local; one misconfigured deployment exposes every reporter's words."
+
+*Evidence:* `evals/records/door-h3-reporter-shield-2026-08-27.md:8-9`; `api/app.py:567-616` ("UNAUTHENTICATED (Q-13)"); `console/queue.py:121-147` (`content_text`), `:401-420`; `test_console_route_guard.py:159-165` (DOCKETED_OPEN) — from `SETTLE-4835` E1.
