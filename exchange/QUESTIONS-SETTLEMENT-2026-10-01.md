@@ -404,3 +404,178 @@ The founder selected the first recommendation on every item in call_WXomU5GYRI6m
 | Q30 | 228 | Complete prospective versioned topic policy |
 
 Q28 was already answered as221. No presented question remains unanswered. Q22 remains evidence-gated; constitutional loadability and Judge-charter preparation are under independent review. These preparation duties belong to the hand. Actual sealed sittings, word seating and real acts remain distinct.
+
+
+## BATCH29 — two remaining ready prospective policy questions — 2026-10-01T23:15:27.803626+00:00
+
+Written before asking. Q21/Q23–30 have been answered as founder218 and221–228; no answered choice is reopened. Q31 below selects the constitutional structure prospectively. Q32 selects the complete first Judge-charter policy prospectively. Root directly verified their constitutional and appeal authority; different authors/checkers produced the preparations and independent doors. Diagnostic draft hashes and unreadied implementations are not enacted. Q22 still needs actual monetary measurement; its public factual investigator is working.
+
+Exact payload: `exchange/session-prepared-2026-09-25/briefs/CODEX-BATCH29-Q31-Q32-PAYLOAD-2026-10-02.json`, 14580bytes,SHA25682bba238635f40cf60bf4791c0ff92d6417b395fcbed22c9fd00c8059d0ecb93.
+
+### Q31 — Which prospective constitutional source and loading structure should we adopt?
+
+The current public constitution has **2,300 physical lines / 261,483 bytes**. E4.4 currently requires the whole document to stay within **1,500 lines at every change**. No exception has been established. The R165 precedent and your selected ordinary dependency-register pointer therefore still need a complete loadability amendment before their constitutional seating.
+
+This question selects the policy road and its numerical boundaries. It does not accept the current draft hashes, measured readability, implemented checks or a completed sealed sitting.
+
+**Common protections for both choices**
+
+Both choices preserve the Card verbatim, every existing substantive duty, Check and Why, the covenant’s supremacy, and founder-only constitution/contract/sealed-source amendments with their required reviews and same-act pins. No judgment authority, person-facing promise, acceptance floor, waiver, paid/provider authority or specific hold is changed by this choice.
+
+Keep an exact public snapshot of all admitted prior constitution bytes and a dated crosswalk showing current versus historical authority. Private archive pointers remain pointers; public-clone reconstruction must not require their contents.
+
+Verify the complete active source identity before relying on it. Read the Card, header and complete law/practice body at orientation; retrieve every whole task-relevant clause with its Check, Why and Registry authority before acting. Read the complete per-loop instruction before a loop, the complete executable source before executable work, and all §17 controlling clauses plus relevant history before amendment.
+
+Reads may use contiguous **≤32 KiB** chunks bound to the verified source hash and exact spans. Chunking cannot omit a clause or turn truncation into completed reading. A section index must be reproducible and bound to the exact source; it grants no separate authority.
+
+All source, component and applicable layer limits bind together on every affected change. Missing/stale source or index, malformed or duplicate structure, unsealed changes and overflow refuse the affected seating. Ordinary unrelated preparation continues. Later growth cannot silently increase these limits.
+
+Prepare and independently qualify the exact source transition, instruments, public-clone reproduction and reading/restoration evidence before actual seating. Compose the selected dependency pointer, exact R165 row, matching embedded/materialized Python3.14 change, actual authority records and every applicable ready sealed change into one final state. Unprepared unwaive, shard, browser and floor acts retain their actual prerequisites and triggers.
+
+#### Choice 1
+
+First recommendation — Bounded root plus one sealed executable companion (Recommended; most ambitious road)
+
+Keep `3_Engineering.md` as the complete live root for the Card, law, working method, per-loop instruction, Registry and goal digest. Move the sole active §22 executable source to public `constitution/EXECUTABLES.md`. Keep `1_Vision.md` separately present and pinned.
+
+**Expressly amend the current single-document source home and E4.4 counting boundary:**
+
+- Root constitution: **≤1,500 physical lines and ≤256 KiB**.
+- Executable companion: **≤1,500 physical lines and ≤96 KiB**.
+- Root plus companion: **≤3,000 physical lines and ≤320 KiB combined**.
+
+Thus the root retains 1,500 lines, while the complete current engineering source package has a newly expanded combined boundary. The counts include headings, fences, blank lines, Registry, history and digest. The separately pinned Vision, exact historical snapshot and generated materialized targets are not substitutes for current engineering source and do not add current authority.
+
+Use a total sorted root/companion manifest, the separate Vision pin, unchanged Card-content pin and exact five-body executable manifest. Keep Card and per-loop reads on fixed root paths; executable extraction uses the fixed companion. Independent extraction, root Registry agreement, full-set refusal and the out-of-band enforcement-root/contract record must be preserved.
+
+**Why first:** this keeps live law within a bounded root while giving machine-source growth one exact independently sealed home. It supports faithful public restoration without making code fences compete indefinitely with human law in one file.
+
+**Person costs:** maintainers and independent reviewers must perform a coherent migration and maintain two-source loading, extraction, pins and history. An incomplete loader could miss binding material and lead to a wrong action affecting a person; the stated omission and fresh-clone controls must therefore pass before seating. You retain the reserved amendment and sealed acts. This road does not delegate future sealed executable edits to ordinary maintainers.
+
+#### Choice 2
+
+Second recommendation — One complete file with enforced layers
+
+Keep the current root source and executable homes. **Expressly replace E4.4’s 1,500-line whole-document limit** with:
+
+- Whole constitution: **≤3,000 physical lines and ≤320 KiB**.
+- Law/header/Card, including E17.1–E17.3: **≤900 lines / 128 KiB**.
+- §21: **≤256 lines / 32 KiB**.
+- §22: **≤1,536 lines / 96 KiB**.
+- Amendment-table/history layer: **≤64 lines / 48 KiB**.
+- §18 and references: **≤448 lines / 80 KiB**.
+- Goal digest: **≤32 lines / 8 KiB**.
+
+The Card remains verbatim and within its one-page constraint. Every byte and physical line belongs to exactly one layer; code-fence-aware parsing prevents embedded headings from inventing layers. Every layer limit and the whole limit binds independently. Spare capacity elsewhere cannot excuse an overflow.
+
+Keep current executable extraction, Card source and five-target contract. Add independent whole-source pinning, complete layer/budget checks and a source-bound index through the same oracle and lawful amendment process.
+
+**Why second:** a stranger retains one complete current source and fewer relocation seams. The separate limits make growth visible rather than permitting an unqualified larger document.
+
+**Person costs:** maintainers and reviewers carry a larger law-and-code reading surface, index/layer maintenance and continued coupling between executable growth and constitutional maintenance. Incomplete retrieval can omit a protection or mistake historical authority for current authority. You retain the exact larger-budget amendment and reserved acts. No model’s ability to fit the file is evidence that it understands it.
+
+### Q32 — For the first Judge charter supporting R204’s one-notice margin decline, which prospective scope should we prepare?
+
+Evidence: the independent Judge door verified the before-capability trigger in constitution §18 and E6.8’s independent investigation, evidence weighing, reasoned verdict, safe notice, named-human appeal and reversal. R204 already requires two humans for a one-notice decline. The proposed first option adds an explicit narrow merits and authority-lifecycle boundary; those additions were not previously decided by R204.
+
+Both selections preserve the already chosen certain-audience/high-need protections, clocked margin work, lawful human inclusion and standing redress. Either selection is prospective policy only. Neither seats the Judge, appoints real humans, supplies an operative grant, changes a sealed file or accepts product implementation.
+
+Complete independently reviewed evidence: [Judge charter door](/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/doors/CODEX-JUDGE-CHARTER-INDEPENDENT-DOOR-2026-10-02.md).
+
+#### Choice 1
+
+First recommendation (Recommended) — adopt the complete narrow evidence-based charter policy prospectively. This is the ambitious prepared road: complete the selected decline capability with independent judicial responsibility and full human redress.
+
+This is the finite first road I recommend. Clauses marked **proposed** are future first-grant bounds, not recovered historical selections.
+
+### P1. Purpose and scope
+
+Support R204’s one-notice margin-decline capability while preserving certain-audience dispatch, high-need protection, clocked margin work, lawful human inclusion and standing redress.
+
+The charter confers no reliability score, submission restriction, dangerous-person designation, punishment, cross-notice reputation or cross-campus authority.
+
+### P2. Independent judicial responsibility
+
+The Judge independently investigates and weighs the supplied, purpose-bound evidence and the two humans’ proposed decision. It produces a reasoned verdict with authority citation and bounds checks.
+
+It cannot create an adverse proposal, choose a new audience or enlarge the grant. Two valid signatures are not sufficient evidence of a supported adverse verdict.
+
+### P3. First-grant merits boundary — proposed
+
+The initial judicial scope permits certification of exclusion only where a reasoned, evidence-supported determination places the named margin outside the guidance obligation for that notice under the applicable ratified criteria.
+
+A bare confidence score, missing corroboration, operator convenience or send-cap pressure alone cannot supply that determination. A capacity problem retains its existing reapproval/escalation path; it does not manufacture evidence of non-coverage.
+
+**This is a proposed restriction of the first grant.** R204 selected the decision ceremony and notice scope; it did not independently publish this entire merits test.
+
+The benefit is a narrower first exercise of judicial power. The cost is that some declines otherwise proposed by two humans cannot be machine-applied under this initial grant.
+
+### P4. Uncertainty and conflict
+
+Missing, incompatible or materially unresolved evidence yields **no enforcement-eligible adverse verdict**.
+
+The record states what could not be judged and why. The matter remains visible human work under the existing margin clock and escalation. Certain/high-need protection and lawful inclusion continue.
+
+This outcome is not approval, not an automatic inclusion grant and not permission to park indefinitely.
+
+### P5. Human decision and appeal
+
+The two-human R204 decision remains required for every proposed decline. The appeal human can overrule the machine within the lawful scope; the answer is recorded and its correction is implemented.
+
+An appeal assignment does not confer authority to amend the published grant. The charter must distinguish case correction from founder-owned authority changes.
+
+### P6. Effect and authority lifecycle — proposed
+
+Each operative verdict binds the exact notice, snapshot, subjects, evidence basis, two-human decision and current charter version.
+
+The exclusion ends when that notice’s applicable obligation ends or upon lawful reversal. It cannot be reused for another notice. Changed material scope or basis requires fresh applicable decisions and checks.
+
+For the prospective first charter, authority is bound to its exact version and scope until founder revocation or replacement. It is reviewed before material scope changes. No automatic renewal or enlargement occurs.
+
+Revocation/expiry blocks new adverse verdicts and pending application. Existing active exclusions create visible human review and correction/restore-reach work. No historical row is rewritten and no physical recall is claimed.
+
+### P7. Notice and appeal availability
+
+Before any adverse product effect:
+
+- the published authority and bounds exist;
+- the reasoned record exists;
+- a truthful shielded explanation is available where safety permits;
+- the standing appeal route is live;
+- accountable appeal coverage and backup exist;
+- clocks and overdue escalation are bound.
+
+Safety-based withholding requires a specific lawful reason, accountable owner, review condition and preserved standing route. It cannot become indefinite secret punishment.
+
+### P8. Reversal and repair
+
+Every queued, retrying and in-flight consumer checks the current lawful outcome at its required final-entry point.
+
+A reversal prevents further adverse application and produces owned correction/restore-reach work. Partial, late or irreversible consequences remain visible. Completion requires evidence of the actual repair, not a changed row alone.
+
+### P9. Privacy and retention
+
+Publish authority and bounds while protecting case evidence. Collect only necessary purpose-bound evidence; apply existing registered privacy, access and retention rules.
+
+No new retention duration, global identifier or unrelated join is selected here. Missing exact references must be filled by the ordinary packet owner before collection or capability acceptance.
+
+### P10. Enactment and acceptance boundary
+
+The prospective policy answer is not an operative grant.
+
+Before the first capable product feature, root must supply the complete literal charter, exact version/digest, source/effect bindings, authority record, applicable separation mechanism and independent door evidence. Actual founder grant, pin/amendment/publication ceremonies and role appointments remain their separate acts.
+
+Real scope additionally requires actual accepted, reachable humans and real-campus values. Fictional source or controls cannot prove those facts.
+
+**Person cost:** more evidence review and appeal/repair coverage; some proposed declines remain unresolved human work. Margin people may wait longer while the question is resolved, so their existing clock and pages must remain effective. Certain and high-need people continue immediately. Any later lawful inclusion still requires the applicable human act and send/privacy checks.
+
+#### Choice 2
+
+Second recommendation — keep adverse application unavailable while completing the same charter and redress duties.
+
+Keep the decline effect disabled while preparing the same complete charter and redress duties. Continue certain/high-need protection, clocked margin work, lawful human inclusion and standing appeals.
+
+**Person cost:** more manual coordination and unresolved margins; slower completion of the selected decline capability. This road provides no charter exemption and does not cancel R204’s eventual complete engineering obligation.
+
+
+**Q31/Q32 dispatch receipt — 2026-10-01T23:17:57.561847+00:00:** question tool accepted `call_93Bv9B4PJCLBtPuKm1Qg3Mnk`. Root verified all recorded prompts and options equal the saved14580-byte payload exactly. Both prospective decisions are pending; no preselection is consent. Earlier Q21/Q23–30 remain answered. Q22 remains cost-gated, with B actively retrieving existing safe public dispatch facts under the saved brief.
