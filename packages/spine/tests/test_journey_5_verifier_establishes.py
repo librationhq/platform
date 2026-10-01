@@ -29,7 +29,10 @@ correct, reopen, confess, end the confession, fetch the export. Every
 machine act is `worker.beat`. The seams are D-7's, inherited and named in
 its own docstring: the CMMS's `closed` through `record_poll`, and the
 protect axis written once after D-6's law is read true. The model is
-stubbed, both wires are fakes (ruling 71), the authority is the local test
+stubbed, both wires are fakes (ruling 71) — the harmed resident's carrier
+report is the fake's too, played through `record_dlr`'s SMS door
+(`loop.FakeWire.report`, the library seam until a carrier-report route
+exists; the founder's ruling of 2026-09-30) — the authority is the local test
 TSA (`worker.assemble_signer`'s `SPINE_LOCAL_TSA_DIR`), and ④c's `openssl`
 is the verifier arc's shim that refuses `ts -verify` as Sectigo's tokens do.
 
@@ -192,6 +195,8 @@ class VerifierEstablishes(unittest.TestCase):
         reaching = loop.FakeWire()
         self.assertEqual(beat(reaching), waiting)
         self.assertEqual(reaching.sent, [loop.EP[loop.OKAFOR]])
+        # the provider took it; her carrier reports it delivered
+        reaching.report(self.conn, loop.T1, loop.EP[loop.OKAFOR])
         ended = self.client.post(
             f"/api/console/notices/{confession}/resolve",
             json={"reason": "the resident was told by the apology"})

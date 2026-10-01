@@ -144,6 +144,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.notify import send  # noqa: E402
 from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale, claim_for_send, proceed_to_wire)
 # Modules, not classes: a TestCase imported here would be run here too.
@@ -437,8 +438,8 @@ class MaintainerRecovers(unittest.TestCase):
             [loop.EP[loop.OKAFOR], loop.EP[loop.TAM]]))
         self.assertEqual(self._outbox(notice), [(item, "executed")])
         self.assertEqual({m: s for m, (s, _) in self._rows(notice).items()},
-                         {loop.OKAFOR: "gateway_accepted",
-                          loop.TAM: "gateway_accepted",
+                         {loop.OKAFOR: send._ACCEPT_STATE["sms"],
+                          loop.TAM: send._ACCEPT_STATE["sms"],
                           loop.WREN: "failed",
                           loop.NADIA: "endpoint_suppressed"})
         self._sign_in()
@@ -527,9 +528,9 @@ class MaintainerRecovers(unittest.TestCase):
                           literals.count("notice.dispatched")), (1, 1))
         moves = sorted(e["payload"]["to"] for e in on_card
                        if e["literal"] == "delivery.state_changed")
-        self.assertEqual(moves, ["failed", "gateway_accepted",
-                                 "gateway_accepted", "sending", "sending",
-                                 "sending"])
+        self.assertEqual(moves, sorted(
+            ["failed", "sending", "sending", "sending"]
+            + [send._ACCEPT_STATE["sms"]] * 2))
         self.assertIn(("restore_reach.resolved", "human", loop.SEAT),
                       {(e["literal"], e["actor_type"], e["actor_ref"])
                        for e in on_card})

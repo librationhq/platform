@@ -34,14 +34,14 @@ write the schema refuses.
 | leg | property | refusal |
 |---|---|---|
 | ① authorized (J-3) | the beat stops at a draft; the words the seat is shown before signing are the words the signature binds | a cookieless approve is 401; a body naming an approver is 422 |
-| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
+| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `dispatched` (the provider took it), then `gateway_accepted` · `dlr:delivered` once her carrier reports (the founder's ruling of 2026-09-30), Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
 | ③ the page (J-3, J-all.privacy) | the link off her phone opens §5.6's triad (owner, approver, validity), the 911 line, and the page's own statement that the notice's content is not published there; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
 | ⑤ the unknown (J-3.delivery) | Tam's row is `outcome_ambiguous` | the move a reconcile would make (`→ queued`) is refused by the schema (0089's edge list) |
 | ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email — carrying ruling 116's opt-out link, which opens — and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
 | ⑦ the clock (J-3.stale-approval) | an apology with a three-second expiry, held on a campus with no wire (T0), is not sent once its clock has passed, and stays `approved` | the beat's refusal names the EXPIRY |
 | ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
-| ⑨ the stranger (J-3, J-all.privacy) | GREEN in its own process; from the bundle alone — this card's story in order; every human act on the card is the reporter's or the seat's, counted by name; each wire answer with its channel and `wire: fake`; each withheld leg by person, channel and why (Okafor's apology withheld on SMS only); the page fetch sealed with its band and nothing about who fetched | a cookieless export is 401 (C2-3); Wren's `failed` rewritten as `gateway_accepted` is RED [canonical] |
+| ⑨ the stranger (J-3, J-all.privacy) | GREEN in its own process; from the bundle alone — this card's story in order; every human act on the card is the reporter's or the seat's, counted by name; each wire answer with its channel and `wire: fake`, and Okafor's carrier report (`dispatched → gateway_accepted`, `dlr:delivered`) sealed as the fake's; each withheld leg by person, channel and why (Okafor's apology withheld on SMS only); the page fetch sealed with its band and nothing about who fetched | a cookieless export is 401 (C2-3); Wren's `failed` rewritten as `gateway_accepted` is RED [canonical] |
 
 **THE DISCLOSURE PIN.** ④ asserts the seat's queue for this notice exactly,
 and Tam is not on it: `restore_reach.py` opens no task for a person whose
@@ -100,8 +100,11 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     and the send freeze (the fence's other leg; the living loop walks it).
 
 **WHAT THIS CANNOT DO.** The model is a stub, and both wires are fakes
-(ruling 71): every `gateway_accepted` and `dispatched` here is a fake's
-accept. The anchoring authority is the local test-TSA; doors 4506 and 4510
+(ruling 71): every `dispatched` here is a fake's accept, and Okafor's SMS
+`gateway_accepted` is a fake carrier's delivery report the test plays
+(`Phones.report`, the living loop's `FakeWire.report` through
+`record_dlr`'s SMS door — the library seam until a carrier-report route
+exists). The anchoring authority is the local test-TSA; doors 4506 and 4510
 could not verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this
 file drives that same path. The export is the WHOLE tenant chain
 (`proof/export.py`): the stranger holding it reads every resident named in a
@@ -298,12 +301,18 @@ class RecipientGuided(unittest.TestCase):
                          "a number reached the wire that the record does not "
                          "admit — Nadia's STOP did not stop it")
         self.assertEqual(self._rows(notice), {
-            OKAFOR: ("gateway_accepted", None),
+            OKAFOR: ("dispatched", None),
             WREN: ("failed", "the carrier refused this number"),
             TAM: ("outcome_ambiguous",
                   "the transport died after the bytes left"),
             NADIA: ("endpoint_suppressed", "opted_out")},
-            "a fate was dressed as another")
+            "a fate was dressed as another — the provider's accept is "
+            "not the carrier's word")
+        phones.report(self.conn, T1, EP[OKAFOR])
+        self.assertEqual(self._rows(notice)[OKAFOR],
+                         ("gateway_accepted", "dlr:delivered"),
+                         "her carrier's delivery report did not earn her "
+                         "row the carrier's rung")
         with self.conn.cursor() as cur:
             cur.execute("SELECT recipient_ref, page_token::text, "
                         "delivery_id::text FROM spine.delivery_projections "
@@ -470,7 +479,7 @@ class RecipientGuided(unittest.TestCase):
                       "notice's delivery record. A fetch is not a claim that "
                       "anyone read it.", tap.text)
         self.assertEqual(self._rows(notice)[OKAFOR],
-                         ("gateway_accepted", None),
+                         ("gateway_accepted", "dlr:delivered"),
                          "a page fetch moved her delivery")
 
         # ── ⑨ THE STRANGER. One beat folds and anchors the evening; the
@@ -507,9 +516,15 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(
             {(p["channel"], p["to"], p["wire"]) for p in moved
              if p["from"] == "sending"},
-            {("sms", "gateway_accepted", "fake"), ("sms", "failed", "fake"),
+            {("sms", "dispatched", "fake"), ("sms", "failed", "fake"),
              ("sms", "outcome_ambiguous", "fake"),
              ("email", "dispatched", "fake")})
+        self.assertEqual(
+            [(p["channel"], p["to"], p["detail"], p.get("wire"))
+             for p in moved if p["from"] == "dispatched"],
+            [("sms", "gateway_accepted", "dlr:delivered", "fake")],
+            "the carrier's report is not in the bundle as the fake's — a "
+            "stranger would read a real carrier's word")
         self.assertEqual(
             {(p["member_ref"], p["channel"], p["why"], p["notice_id"])
              for p in (e["payload"] for e in mine

@@ -63,9 +63,12 @@ fake signer: what is witnessed here is the worker's CADENCE (anchor what is
 not yet anchored, and nothing on the next beat), never the token — a REAL
 RFC-3161 token is `test_proof_verify.py`'s subject and the rehearsal's ⑩.
 And BOTH WIRES ARE FAKES (founder ruling 71 of 2026-09-24): every
-`gateway_accepted` and `dispatched` below is a fake's accept, disclosed here
-as one — nothing left this machine, and real reach waits on his Twilio
-account and SES domain (ruling 85).
+`dispatched` below is a fake's accept, and every SMS `gateway_accepted` a
+fake carrier's delivery report the test plays (`FakeWire.report`, through
+`record_dlr`'s SMS door — the library seam until a carrier-report route
+exists; the founder's ruling of 2026-09-30), disclosed here as such —
+nothing left this machine, and real reach waits on his Twilio account and
+SES domain (ruling 85).
 """
 import contextlib
 import io
@@ -88,6 +91,8 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.posture import read_send_posture  # noqa: E402
+from packages.spine.notify import send as send_mod  # noqa: E402
+from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
@@ -121,9 +126,9 @@ ANNEX = "space-loop-annex"
 DESK = "seat-loop-desk"
 
 WREN = "loop-wren"          # high-need; the carrier REFUSES the number
-OKAFOR = "loop-okafor"      # reached
+OKAFOR = "loop-okafor"      # accepted; reached when the carrier reports
 NADIA = "loop-nadia"        # said STOP, opted out of email; suppressed
-TAM = "loop-tam"            # reached
+TAM = "loop-tam"            # accepted; reached when the carrier reports
 EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
       TAM: "+15550154"}
 #: The second wire's addresses (ruling 71).
@@ -138,19 +143,30 @@ class _Rolled(Exception):
 
 class FakeWire:
     """The SMS seam's fake — `sms.py`'s Protocol, nothing more. There is no
-    provider, no credential and no network anywhere behind it."""
+    provider, no credential and no network anywhere behind it.
+
+    `report` is the fake CARRIER's half: a delivery report for a number
+    this wire took, through `record_dlr`'s SMS door — played by a test
+    only where it claims the person was reached, because no fake reports
+    unless it is told to."""
 
     wire = "fake"
 
     def __init__(self, refuse=()):
         self.refuse = set(refuse)
         self.sent = []
+        self.refs = {}
 
     def send(self, *, endpoint, body, client_ref):
         if endpoint in self.refuse:
             raise SendRefused("the carrier refused this number")
         self.sent.append(endpoint)
-        return f"SM-{client_ref[:8]}"
+        self.refs[endpoint] = f"SM-{client_ref[:8]}"
+        return self.refs[endpoint]
+
+    def report(self, conn, tenant_id, endpoint, status="delivered"):
+        record_dlr(conn, tenant_id=tenant_id, provider_ref=self.refs[endpoint],
+                   status=status, door="sms", wire=self.wire)
 
 
 class FakeMail:
@@ -837,12 +853,13 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(
             [(d["accepted"], d["failed"], d["suppressed"])
              for d in b2["dispatch"]["dispatched"]], [(2, 1, 1)],
-            f"the beat's own tally is not two reached, one failed, one "
+            f"the beat's own tally is not two accepted by the wire, one "
+            f"failed, one "
             f"withheld: {b2['dispatch']}")
         self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
                          "the bytes went somewhere the tally does not admit")
         rows = self._rows(notice)
-        self.assertEqual(rows[OKAFOR][0], "gateway_accepted")
+        self.assertEqual(rows[OKAFOR][0], send_mod._ACCEPT_STATE["sms"])
         self.assertEqual(rows[WREN][0], "failed",
                          "a carrier refusal must land as failed, never "
                          "dressed as delivered")
@@ -998,7 +1015,7 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._beat(wire=FakeWire(), mail=mail)["errors"], {})
         self.assertEqual(sorted(mail.sent),
                          sorted(MAIL[m] for m in (OKAFOR, WREN, TAM)))
-        for channel, rung in (("sms", "gateway_accepted"),
+        for channel, rung in (("sms", send_mod._ACCEPT_STATE["sms"]),
                               ("email", "dispatched")):
             rows = self._rows(followup, channel)
             # each fake's accept earns its OWN channel's rung and never a
@@ -1231,7 +1248,7 @@ class LivingLoop(unittest.TestCase):
              for p in wired},
             {("sms", "queued", "sending", "fake"),
              ("email", "queued", "sending", "fake"),
-             ("sms", "sending", "gateway_accepted", "fake"),
+             ("sms", "sending", send_mod._ACCEPT_STATE["sms"], "fake"),
              ("sms", "sending", "failed", "fake"),
              ("email", "sending", "dispatched", "fake")},
             "a move into or out of `sending` in the export does not say "
@@ -1248,8 +1265,9 @@ class LivingLoop(unittest.TestCase):
             elif (e["literal"] == "delivery.endpoint_suppressed"
                     and p["notice_id"] == followup):
                 withheld.add((p["member_ref"], p["channel"]))
-        self.assertEqual(moved, {"sms": {"sending", "gateway_accepted"},
-                                 "email": {"sending", "dispatched"}})
+        self.assertEqual(moved, {
+            "sms": {"sending", send_mod._ACCEPT_STATE["sms"]},
+            "email": {"sending", "dispatched"}})
         self.assertEqual(withheld, {(NADIA, "sms"), (NADIA, "email")})
 
         # ── THE FAILURE LEGS ───────────────────────────────────────────
@@ -2748,8 +2766,11 @@ class LivingLoop(unittest.TestCase):
         card's own read says why. A second harm correction is sealed while
         it is reopened, and a named human walks the first resident's last
         inch: the card HOLDS again, on the second correction (B2). That one
-        is confessed, flies, reaches, and ends; the next beat returns the
-        card to the base it left, naming BOTH corrections, over a
+        is confessed, flies and ends, and the card HOLDS once more — the
+        provider took the text, and no carrier has said it reached her
+        (the founder's ruling of 2026-09-30). Her carrier reports it
+        delivered, and the next beat returns the card to the base it
+        left, naming BOTH corrections, over a
         checkpoint that verifies. The standalone verifier reads the route's
         export GREEN, in order.
         """
@@ -2876,12 +2897,21 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(c1_again, c1)
         self.assertEqual(holds(), [(c2, None, "awaiting_confession", 1)])
 
-        # ── THE SECOND CONFESSION flies, reaches, and ends: the return.
+        # ── THE SECOND CONFESSION flies and ends — and the card HOLDS on a
+        # text nobody's carrier has confirmed: the provider took it, which
+        # is not telling her (the founder's ruling of 2026-09-30). Her
+        # carrier reports it delivered; the next beat returns the card.
         two = confess(c2)
         reaching = FakeWire()
         self.assertEqual(beat(reaching), waiting)
         self.assertEqual(reaching.sent, [EP[TAM]])
         end(two, "the second resident was told")
+        self.assertEqual(beat(), waiting,
+                         "the card returned on the provider's word — a "
+                         "confession the carrier never confirmed counted as "
+                         "telling the person it harmed")
+        self.assertEqual(holds(), [(c2, two, "unreached", 1)])
+        reaching.report(self.conn, T1, EP[TAM])
         self.assertEqual(beat(), {"resolved": 0, "returned": 1, "held": []})
         with self.conn.cursor() as cur:
             # the base it left, every track as the reopen kept it, and no
