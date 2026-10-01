@@ -24,3 +24,8 @@ No root-approved policy change or sealed act follows from this report. An exact 
 ## Limits
 
 No file writes, product/import/test/runtime/containers, network/provider/model/paid calls, installations, credentials/accounts/environment/config lookup, private vault/master/held lane, stopped SQL/router/reading52 recovery, broad inventory, agents/worktrees/commits/pushes. Inspect text only through exact public Git reads and stdlib measurement. Do not route around a guard refusal: stop the exact step, preserve it verbatim and report. Return one full report for preservation before reassignment; no whole-audit or product acceptance.
+
+
+## Exact source-pointer completion — 2026-10-01T22:29:10.832472+00:00
+
+The earlier brief named the C32 preparation by size/hash without its literal path. The full exact path is P/investigations/CODEX-DEPENDENCY-REGISTER-READINESS-PREPARATION-2026-10-01.md,40558bytes SHA25628fa01cbd453e77de340628c984c2c4fcf3bd9d160d33c6948b09096d409b6a0. Its independent door is P/doors/CODEX-DEPENDENCY-REGISTER-READINESS-DOOR-2026-10-01.md,19097bytes SHA25604a3e17fed73bf04a8c211dd2bb4f783f9c45ff483d3371b84626862b546e0dd. These are public admitted record artifacts; this pointer grants no broader source discovery. Q29 remains prospective and unanswered. PR230:2177 supplies ordinary version-binding and active-versus-historical record duties on either home choice. The full original6292-byte brief remains an unchanged prefix; this addition supplies the missing locator only.

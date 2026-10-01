@@ -236,3 +236,8 @@ A unit whose plan door refuses re-plans and loses its slot to the next ready uni
 ## Dated arithmetic correction — 2026-10-01T16:51:03.078943+00:00
 
 PartVIII names337 rows classified HAND-UNOWNED or NO-DECIDER-COLUMN. The unchanged register actually contains183+54=237 such rows; root and two independent readers counted the1378 unique(report,id)entries. This corrects the subtotal only. No row decision, authority, witness or completion changes. Original text remains above. See CODEX-SETTLEMENT-CLOSURE-CORRIGENDUM-1-2026-10-01.md under prepared investigations for the independent challenge and other trace corrections.
+
+
+## Dated trigger correction — 2026-10-01T22:32:41.050802+00:00
+
+PartVII Act12 says “before any real judging feature.” The controlling constitution requires the Judge-Agent charter before the first product feature that can judge a person (main3_Engineering.md:2217). The earlier summary cannot defer that requirement until real use. Current R204 expressly retains the selected one-notice margin decline as Judgment; R165’s specific bounded own-record-door throttles remain discernment. PR233 carries this exact correction to ACT/LED/AU2d/TP1; the prepared feature inventory and narrow charter still need independent review and actual authority. No charter, appointment, sealed edit or product acceptance is enacted by this appended correction.
