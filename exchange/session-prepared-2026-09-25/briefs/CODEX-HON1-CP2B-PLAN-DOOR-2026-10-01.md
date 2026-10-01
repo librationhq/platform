@@ -29,3 +29,8 @@ Challenge every supporting presumed ruling, especially193/207/208/212/217, and i
 No writes, product/test/runnerimports, runtime/tests/containers, network/gh/provider/paidcalls, worktrees/commits/pushes, spawnedagents, vault/secrets/heldlanes. Standardlibrary bounded read/hash/JSON/math/redactionallowed. Do not display rawcorpus/reporttext or phone/providerliterals; keys/IDs/counts/sourcecitations suffice. No traversalofprohibitedparents thenfiltering. Read clocks/refs/requested vsservabletelemetry. Guardrefusal stopstepverbatim/noalternativeroute. Preserve whole report in final for root.
 
 Prepared 2026-10-01T14:37:59.444819+00:00
+
+
+## Complete candidate ready for dispatch — 2026-10-01T14:54:47.787468+00:00
+
+Append-only correction now saved: ../investigations/CODEX-HON1-CP2B-CORRECTION-1-2026-10-01.md,30189bytes SHA2562595dbae97165cca954f29d5e27012e4c34900fba2d72b5ec64c0c333d03e98c. Read whole original plus correction. All source membership uncertainties are claimed cured; no semantic/authority/enactment/qualification credit. Root's bounded independent verification is ../investigations/CODEX-ROOT-CORPUS-VERIFICATION-2026-10-01.md (3529bytes SHA2566cc75954f6ca15cf0aaba0de7071f7bdc9d56e3782341752102356c881f49605); use it as evidence, not replacement for your independent judgments. Answer32 exact citation main:exchange/decision-enactment-2026-09-14/public-selections-preview.md:185–196 verified by root; D11adoption and reservedenactment remain distinct. No furthersource huntneededfor this pointer. All complete-brief requirements above stand. Dispatch requires root's assigned agent; this note merely finishes candidate identifiers.
