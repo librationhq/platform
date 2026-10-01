@@ -1,0 +1,19 @@
+# DOOR <ID> — independent review of maker 4667's unit: the governed console routes read the request as `req` (PR-120)
+
+You are DOOR <ID> for the Libration AI Platform (Claude Opus 5.5; your definition pins xhigh effort — the founder asked for high; run as defined and note it). You built none of this. You verify and you attack. You spawn no agents. Read this whole brief before any command.
+
+## What you review, and where
+- Branch `claude/gh-reader-scan-4667` in the worktree `/Users/deepankerseth/Work/.libration-platform-worktrees/gh-reader-scan-4667`, one commit `<COMMIT>` off `f5c4a84db8a5d7e285c543225e583c67eb68f730`. First command: `git -C "<that worktree>" rev-parse HEAD` must print it and `git -C … status --porcelain` must be empty — otherwise STOP and write the refusal.
+- The maker's report `…/scratchpad/4667/REPORT.md` (a claim) and brief `…/scratchpad/briefs/governed-reader-scan-MAKER-4667.md`; C's PR-120.
+- You write nothing in any worktree; your only write is your report. Scratch only under `…/scratchpad/<ID>/`.
+
+## Mandate — evidence for each
+1. **Shape.** `git -C <WT> diff --numstat f5c4a84d HEAD` names only `packages/spine/api/console_api.py`; the diff renames the `Request`-annotated parameter to `req` in exactly `console_handoff_ratify`, `console_handoff_revoke`, `console_handoff_claim` and follows every use inside those three functions (`grep -n 'request' ` over each function body at HEAD → nothing left that meant the parameter; paste); nothing else changes (paste the hunks). `grep -n 't\.body\|SELECT body' packages/spine/api/console_api.py` at HEAD → nothing. `packages/spine/tests/test_notice_templates.py` byte-identical (`git diff --quiet f5c4a84d HEAD -- packages/spine/tests/` → 0); the sealed set untouched.
+2. **Red-then-green, re-run by you.** `SPINE_TEST_WORKER=<ID> python3 -B -m unittest -v packages.spine.tests.test_notice_templates.OnlyReader` at HEAD → OK; the same read-only in W2 `/Users/deepankerseth/.codex/worktrees/platform-landing/Libration AI Platform` at its current tip (which lacks this unit — `rev-parse` first; touch nothing) → FAIL `['console_api.py', 'templates.py'] != ['templates.py']` (paste).
+3. **Behaviour unchanged.** `SPINE_TEST_WORKER=<ID> python3 -B -m unittest -v packages.spine.tests.test_governed_handoff.GovernedHandoffCutBProducer` → OK (these drive the three routes through the web fixture — confirm by reading `handoff_web` and one test that POSTs to `/emergency-handoff/artifacts`); `packages.spine.tests.test_console`, `packages.spine.tests.test_api` → OK; `python3 -B -m py_compile packages/spine/api/console_api.py` → 0; `test_suite_integrity` → OK; `tools/archmap.py --check` → 0.
+4. **The checker's residual, named not fixed.** Read `OnlyReader.test_ONE_production_module_reads_a_template_BODY`'s predicate (`"t.body" in …`): state in one paragraph what it catches and what it cannot (a reader through an alias other than `t`; any receiver ending in `t`), so the record carries the sharpening candidate for `exchange/CHECKER_CHANGES.md`'s ceremony. Advisory only.
+5. **The commit.** `git interpret-trailers --parse` (paste); `Work manifest:` vs numstat; body says no behaviour changed and names the predicate.
+6. **Closure.** `spine-intake-test-pg-<ID>` absent after your last run; closure by volume id.
+
+## Report
+`…/scratchpad/<ID>/REPORT.md`, fixed shape: `## BLOCKING` / `## Advisory` / `## Could not verify` / last line `SAFE` or `REFUSED`. Only behaviour or security findings block. Walls as every door's: the sealed set; never open `sheets/`, `exchange/founder-lane/`, `exchange/sealed-lane/`, `*DOSSIER*`, `crucible/ANSWERS*`, `.env`, the vault; no `&` chains; no `cd` in chains; never `pkill`; never `git stash`. If the harness refuses the report file, return the whole report as your final message text — never route around the refusal. Otherwise return ONLY the report path.
