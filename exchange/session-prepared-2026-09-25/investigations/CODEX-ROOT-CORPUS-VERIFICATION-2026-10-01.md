@@ -1,0 +1,17 @@
+# Root's bounded corpus and authority verification
+
+T0 off-cliff read-only verification, not product authorship, plan approval or qualification. Product basis origin/main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b. No product imports/runtime/tests/network/provider/paid run.
+
+Read all12 named worst-case-v0 JSON blobs under origin/main:exchange/worst-case-cases-2026-09-03 and parse standard-library JSON in memory. Source97cases/97uniqueIDs. Read the original HON plan's exact11heldIDs and86tableIDs from its bytes (85786bytes SHA25648dbf5e1e13b0165d03f70cb49c5bf5a39f53ed9c525883b23bf933896f30123). After the only proposed ID correction row52 wc.leaf.events.01 -> wc.leaf.event.01, corrected86IDs equal source97 minus the report's11held; no duplicate/missing/extra. Every primary-class cell matches source classes[0]. Two source ac14_reference flags,84other admitted source objects. Ordered86-ID LF-join without finalLF SHA2563982409bc2ff06bf27a66b1989aea7730f5546bf8d73013783f9097c32fdee3d. This establishes metadata correspondence, not the authority to admit or semantic correctness.
+
+Read main's corpus_harness as AST, without executing it. RATIFIED_STRATA has49keys/sum824; DERIVED_STRATA2keys/sum24. Read only JSON children of packages/spine/tests/corpus from the main tree:179physical/179unique, zero wc-prefixed IDs,157primary within ratified keys,19within derived keys,3AC14references,0needs_his_ruling, no urgency-enum case missing its band_ratified cite. Source countable:2323–2325 confirms the relevant exclusion/cite logic. No case validation or qualification run occurred.
+
+Independently check all49report allocation rows: each prospective=current+add and remaining=max(0,floor-prospective). Column totals824/157/84/241/590. Overages are6subtle-emergency+1u2boundary. Arithmetic831+24+5=860 is therefore the plan's prospective minimum under its source/admission conditions; not measured fullcoverage or paidrequests. The independent door still verifies floor authority, held/admitted classifications, source/current-row crosswalk, semantic labels, enactment and execution.
+
+D11 current explicitly permitted record exchange/grading-accounting-2026-09-14/D11-DECISION.md:17183bytes SHA256840421c81bee3f6a56650c6be95a0f807ee916e7e06d32641f04f8f779f2ab50. Later adoption is at origin/main:exchange/decision-enactment-2026-09-14/public-selections-preview.md:185–196,27740bytes SHA256231679451a77e1b3d68fe06e41e053edc4e1a2b1326fae569aff992efb18cfb1. Answer32 selects paired conformance/required-answer accounting with fixed cohorts and missing= incomplete; it explicitly does not ratify individual labels or finalconfidence thresholds and reserves grading/pin amendment/safeguard merge. The exact D11path/hash is stated at196. Reading adoption does not enact the reserved change.
+
+Read/analysis misses retained: guessed main exchange/RULINGS_2026-09-14.md absent; no authority inferred. Initial report-table regex excluded digits and missed u4.never_lowers_u1; fixed before49rowassertion. An initial held-ID list reconstructed from summary omitted six .01suffixes; mismatch printed and discarded. Final set check used exact heldIDs from the report's bytes, not the summary. These are root read/extraction mistakes, not corpus/source defects or guard refusals.
+
+Q22 cost remains unmeasured; source census and arithmetic cannot substitute for model/rate/input/output/request/retry/monthly/twin evidence. No new founder question or activation follows this verification.
+
+Measured through 2026-10-01T14:50:32.359946+00:00

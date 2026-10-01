@@ -26,3 +26,8 @@ Return SAFE or REFUSED for dispatching this complete plan, not runtime. Include 
 ## Root membership check — 2026-10-01T14:03:33.358157+00:00
 
 Root independently extracted proposed IDs from candidate sections1.4–1.7. The A/B table contains51 bold proposed IDs, three shared with the prior nine (G-J3-unknown-reach, G-LS-ask-standing, G-LS-ask-web-door). Disjoint groups are9+48+13+36=106, all distinct and absent from main's212; proposed total318 is arithmetically correct. J-QG-1 is absent from that union. This verifies membership/counting only, not authority/completeness or the legality of a state move. QG-1's eventual accepted row and actual landing-base changes must be reconciled as §2 above requires.
+
+
+## Parallel plan coordination — 2026-10-01T14:49:23.973478+00:00
+
+QG-1 proposes J-QG-1 with paired ordinary ID append, preserving the current212-line LF-joined prefix. ACT-0 erratum1 additionally proposes J-ACT0-INFRA and J-ACT0-TERMINAL. Neither unit is implemented/landed/approved as of this note. LED-1 must derive actual current IDs at its own integration, reconcile overlapping capability scopes against its106 proposed IDs, and preserve every accepted prior append. Do not mechanically add three more to318 or silently omit an earlier unit. ACT-0 current candidate is ../investigations/CODEX-ACT0-PLAN-ERRATUM-1-2026-10-01.md; only the ledger-scope clauses are needed for this coordination, not a second ACT review. The source-map completeness and row-state semantics require the full LED door above.
