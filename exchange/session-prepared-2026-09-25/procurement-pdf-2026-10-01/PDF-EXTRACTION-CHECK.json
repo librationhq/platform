@@ -1,0 +1,58 @@
+[
+  {
+    "pdf": "/private/tmp/libration-procurement-20261001/exchange/PROCUREMENT-ACCESSIBILITY-2026-10-01-r3.pdf",
+    "pages": 1,
+    "A4_points": [
+      0,
+      0,
+      595.2756,
+      841.8898
+    ],
+    "source_text_equal_ignoring_whitespace_and_markdown": true,
+    "fonts": [
+      "AAAAAA+Arial-BoldMT",
+      "AAAAAA+ArialMT"
+    ],
+    "sizes_pt": [
+      8.5,
+      10.5,
+      11.3,
+      20.0
+    ],
+    "all_text_bounds": [
+      34.0,
+      34.20898399999999,
+      561.2756051,
+      821.6786182000001
+    ],
+    "source_words": 498
+  },
+  {
+    "pdf": "/private/tmp/libration-procurement-20261001/exchange/PROCUREMENT-NATIVE-REVIEW-2026-10-01-r3.pdf",
+    "pages": 1,
+    "A4_points": [
+      0,
+      0,
+      595.2756,
+      841.8898
+    ],
+    "source_text_equal_ignoring_whitespace_and_markdown": true,
+    "fonts": [
+      "AAAAAA+Arial-BoldMT",
+      "AAAAAA+ArialMT"
+    ],
+    "sizes_pt": [
+      8.5,
+      10.5,
+      11.3,
+      20.0
+    ],
+    "all_text_bounds": [
+      34.0,
+      34.20898399999999,
+      561.2756051,
+      821.6786182000001
+    ],
+    "source_words": 530
+  }
+]

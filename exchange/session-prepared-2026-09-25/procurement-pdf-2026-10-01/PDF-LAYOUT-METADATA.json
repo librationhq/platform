@@ -1,0 +1,34 @@
+[
+  {
+    "source": "PROCUREMENT-ACCESSIBILITY-2026-10-01-r3.md",
+    "output": "PROCUREMENT-ACCESSIBILITY-2026-10-01-r3.pdf",
+    "page_size": "A4",
+    "pages": 1,
+    "body_font": "ArialProcurement",
+    "body_pt": 10.5,
+    "body_leading_pt": 12.4,
+    "margins_pt": 34,
+    "gutter_pt": 22,
+    "left_height_pt": 609.8000000000001,
+    "right_height_pt": 539.0,
+    "available_height_pt": 638.2897637795277,
+    "source_edition": "r3",
+    "condensation": "See PDF-CONDENSATION-MANIFEST.md; ASCII dash typography"
+  },
+  {
+    "source": "PROCUREMENT-NATIVE-REVIEW-2026-10-01-r3.md",
+    "output": "PROCUREMENT-NATIVE-REVIEW-2026-10-01-r3.pdf",
+    "page_size": "A4",
+    "pages": 1,
+    "body_font": "ArialProcurement",
+    "body_pt": 10.5,
+    "body_leading_pt": 12.4,
+    "margins_pt": 34,
+    "gutter_pt": 22,
+    "left_height_pt": 601.4,
+    "right_height_pt": 568.2,
+    "available_height_pt": 638.2897637795277,
+    "source_edition": "r3",
+    "condensation": "See PDF-CONDENSATION-MANIFEST.md; ASCII dash typography"
+  }
+]
