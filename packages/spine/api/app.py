@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -565,7 +565,9 @@ def report_read(report_id: uuid.UUID) -> ReportReadOut:
 
 
 @app.get("/api/console/queue", response_model=QueuePage)
-def console_queue() -> QueuePage:
+def console_queue(
+        _operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> QueuePage:
     """The operator's queue — this system's FIRST read path.
 
     Every endpoint before this one was a write. Reading is where the
@@ -593,7 +595,10 @@ def console_queue() -> QueuePage:
 
 @app.get("/api/console/cards/{card_id}/evidence",
          response_model=list[EvidenceRow])
-def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
+def console_card_evidence(
+        card_id: uuid.UUID,
+        _operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> list[EvidenceRow]:
     """WHY the system concluded what it did, for one card.
 
     **The evidence existed for a whole piece with nothing able to read
@@ -613,6 +618,10 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     tenant context and the reduced role. **Like its sibling, it is
     UNAUTHENTICATED (Q-13):** §6 declares Phase-1-local auth a non-goal,
     and that is a declared posture, not an oversight.
+
+    2026-10-01 · QG-1 / ruling 213: the preceding unauthenticated posture
+    is historical. This data read now requires the active local witnessed
+    operator before opening its protected connection; the view shield holds.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:

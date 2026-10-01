@@ -2,6 +2,11 @@
 
 PILOT ARC A · phase 1.
 
+2026-10-01 · QG-1 / ruling 213: all console data reads below require the
+active local witnessed operator. Earlier open-aggregate descriptions are
+historical. PR-218 preserves exactly login/logout and OIDC start/callback
+authentication-bootstrap/control exceptions, with whoami guarded.
+
 **WHY A SEPARATE MODULE AND NOT MORE OF `app.py`.** Two pilot arcs are
 building at once and `app.py` is the file they would both edit. Every console
 route from here on lands in this file, so the shared surface is exactly ONE
@@ -396,7 +401,9 @@ def _conn():
 
 
 @router.get("/send-posture", response_model=SendPosture)
-def console_send_posture() -> SendPosture:
+def console_send_posture(
+        _operator: WitnessedOperator = Depends(require_operator),
+) -> SendPosture:
     """The rail's `Sends` row — may this campus send right now, and if not,
     who stopped it and why.
 
@@ -407,7 +414,8 @@ def console_send_posture() -> SendPosture:
     they landed on exactly that shape, and the 3-second hold is §5.8's own
     drawn `3000ms` press (`--dur-freeze-throw`), not the 900ms sign-hold.
     THIS endpoint still cannot change the switch: it has no body, no
-    dependency, and no writer.
+    writer. Its witnessed-session dependency guards this read (QG-1,
+    ruling 213); the preceding no-dependency description is retired.
 
     **AND IT IS THE ACTS' OWN ANSWER.** Both freeze routes return this exact
     model from this exact function, so the rail's standing row and the act's
@@ -970,7 +978,10 @@ def console_card_ledger_as_recorded(
 
 
 @router.get("/cards/{card_id}/notices", response_model=CardNotices)
-def console_card_notices(card_id: uuid.UUID) -> CardNotices:
+def console_card_notices(
+        card_id: uuid.UUID,
+        _operator: WitnessedOperator = Depends(require_operator),
+) -> CardNotices:
     """One card's notices — §5.6's case-room read: each notice's triad
     (owner · the named approver + reason + time · expiry), its per-channel
     delivery ladder classed presumed-vs-confirmed, and its confession
