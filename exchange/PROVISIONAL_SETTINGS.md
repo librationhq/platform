@@ -37,3 +37,54 @@
 | PS-25 | presence placeholders: ack 10 min, page 15 min | his answer 4 of 2026-09-14 | him · 2026-09-14 | fictional rehearsal placeholders only |
 | PS-26 | the adapters' caps and timeouts; RA-1's 250 ms and `IMPACT_WINDOW`; AU-2's one doubt hop; the $200-a-month breaker seed; the any-person answer clock; the margin's park clock; RET-1's retention clocks | their plans | planners · values entered when each plan is next opened | named here so that none is unregistered; the value is written into this row's successor at the unit's plan door |
 | PS-27 | six topic send classes ("SEED AWAITING RATIFICATION") | `db/migrations/0085…:36-51`; no product reader | the build · 2026-08-09 | ratified or retired at REC-1 |
+
+
+## Offline audit instrument exercise settings — 2026-10-01T22:19:34.918353+00:00
+
+T0, off cliff, records only. Root records PS-28 through PS-68 under ruling209 and PR230 for the fixed fictional offline instrument. These are UNMEASURED provisional exercise settings, not production thresholds, ratified floor changes, provider prices, monetary exposure or measured expected cost. Every value is challengeable at the independent plan door and revisable by an appended reason. This registration alone authorizes no implementation or execution. Exact candidate: session-prepared-2026-09-25/investigations/CODEX-HON-OFFLINE-C1-C5-CORRECTION-2026-10-01.md,61972bytes SHA2567e36d71b56406a3be2b92be217ece75de15be47b4004b9705277ebc327938e33, section5.
+
+Setter: accountable root on the date above. Scope: fixed-data offline metadata, synthetic mathematics and synthetic allocation controls only. Each row preserves its reason, revision trigger, required observation and consumers. The actual resource manifest must bind exact entry IDs, values and record-version digest; absent/mismatched registration refuses dispatch. Any observation must be produced and independently checked before it can support a runtime guarantee. The withdrawn64MiB native arena remains withdrawn. Existing ratified floors and every expected denominator remain unchanged on resource refusal.
+
+| Registered ID / candidate ID | Exact value/unit/scope | Reason; history | Revision trigger and required observation | Source/control consumers |
+|---|---|---|---|---|
+| PS-28 / HOC01 |1live fixed child/parent |Retained ownership boundary |Actual fork/descriptor/reap evidence; revise only with complete process delta |Launcher;22,25,27 |
+| PS-29 / HOC02 |45s absolute supervised budget/invocation, before first child setup; no phase reset |Previously stated45s, scope clarified |Observed baseline, setup/detection/termination delays; no hard total-command claim |Launcher;25 |
+| PS-30 / HOC03 |30s soft CPU/child |Previously stated |Actual support,set/readback,signal/counters |Launcher;25,27 |
+| PS-31 / HOC04 |35s hard CPU/child |Previously stated |Actual support,set/readback,exit evidence |Launcher;25,27 |
+| PS-32 / HOC05 |8MiB requested stack/child |Previously stated |Supported setting/readback and baseline fit |Launcher;27 |
+| PS-33 / HOC06 |256MiB observed live-child RSS trigger |Previously stated; not a hard ceiling |Verified API/units/identity, actual samples and overshoot |RSSbinding/launcher;27 |
+| PS-34 / HOC07 |25ms target RSS monitoring interval |Previously stated; not guaranteed scheduling |Actual interval distribution and missed/delayed samples |Launcher;27 |
+| PS-35 / HOC08 |16MiB maximum individual input |Retained byte bound |Positive fit and oversize admission control |Inputs;05,26,27 |
+| PS-36 / HOC09 |64MiB aggregate input/invocation |Retained byte bound; not arena |Measured bytes and aggregate refusal |Inputs;26,27 |
+| PS-37 / HOC10 |8MiB canonical result |Retained |Actual result size, boundary/excess refusal |Analysis/schema;26 |
+| PS-38 / HOC11 |256KiB captured diagnostics |Retained |Capture cap and no raw-fragment emission |Protocol;24,26 |
+| PS-39 / HOC12 |20,000rows/input analysis |Retained |Exact row count, excess/refusal, preserved denominator |Inputs/analysis;26,30 |
+| PS-40 / HOC13 |16nesting levels |Retained |Malformed/deep decode supervision and depth refusal |Inputs/schema;19,25,26 |
+| PS-41 / HOC14 |4096UTF-8bytes/general string |Retained |Boundary/excess and Unicode controls |Inputs/schema;26,28 |
+| PS-42 / HOC15 |128bytes/fixed ID |Retained |Canonical encoding/padding/boundary controls |Protocol/schema;24,28 |
+| PS-43 / HOC16 |64keys/object |Retained |Duplicate/excess/nested controls |Inputs/schema;26,28 |
+| PS-44 / HOC17 |18digits/ordinary nonnegative integer input |New literal arithmetic bound |Usage/quantity extremes and exact refusal |Schema/analysis/allocation;17,28,31 |
+| PS-45 / HOC18 |64digits/typed-control and aggregate integer |New; bounded parent arithmetic |Aggregate/overrun/framing controls |Protocol/allocation;16,17,24 |
+| PS-46 / HOC19 |9fractional digits/probability; integer digit0or1 |Retained |Canonical probability and bin controls |Schema/analysis;28,29 |
+| PS-47 / HOC20 |18integer+18fractional digits/synthetic rate; exponent forbidden |New literal rate bound |Exact pricing/range controls |Schema/analysis;28,31 |
+| PS-48 / HOC21 |4096decimal digits/numerator and denominator/intermediate |New replacement for native128-bit claim |Pre-operation size guard and boundary/refusal |Analysis;28 |
+| PS-49 / HOC22 |1,000,000counted exact operations/invocation |New finite arithmetic budget |Actual count/baseline fit and visible refusal |Analysis;28,30 |
+| PS-50 / HOC23 |80Decimal digits/irrational approximation |New literal precision |Method/rounding/error disclosure and controls |Analysis;29 |
+| PS-51 / HOC24 |12fractional display digits/irrational approximation |New literal output rule |Declared rounding and exact-rational separation |Analysis;29 |
+| PS-52 / HOC25 |64bytes/fixed protocol header |New literal framing |Header/enum/reserved-field controls |Protocol;24 |
+| PS-53 / HOC26 |4096bytes/maximum frame payload |New literal framing |Length-before-read and excess controls |Protocol;24,26 |
+| PS-54 / HOC27 |4096frames/child operation |New finite framing |Sequence/count/excess controls |Protocol;24,26 |
+| PS-55 / HOC28 |512bytes/typed record |New fixed parent record |Padding/field/digit controls |Protocol;24 |
+| PS-56 / HOC29 |1024typed records/child operation |New parent allocation bound |Admission/count/excess controls |Protocol;24,26 |
+| PS-57 / HOC30 |9MiB total framed output/operation |New total transport bound |Canonical+typed+header accounting and excess |Protocol;26 |
+| PS-58 / HOC31 |256directory entries/inspected directory |New bounded recovery inspection |Unknown/excess entry refusal without open/echo |Generations;02,19 |
+| PS-59 / HOC32 |5known case/run directories/recovery invocation |New finite scanner scope |No wider traversal; exact case plus fourruns |Generations;02,19 |
+| PS-60 / HOC33 |256runtime-asset receipt slots/production;256/witness |New bounded external allotment |Actual exact paths/hashes/closure; excess blocks dispatch |Runtime manifest;01,23 |
+| PS-61 / HOC34 |32control cases;4run slots/case;8generation slots/run;32allocation slots/case |Retained finite exercise scope |Literal7744file-slot manifest; exhaustion controls |Generations/output manifest;30 |
+| PS-62 / HOC35 |3repeat observations for synthetic safety-repeat controls |Retained illustrative repeat contract |Pass/fail/missing controls; no independent-n inflation |Cohorts/analysis;30 |
+| PS-63 / HOC36 |10equal-width probability bins, final bin includes1 |Retained synthetic methodology |Boundary/constant/empty controls |Cohorts/analysis;28,29 |
+| PS-64 / HOC37 |Synthetic selection score≥0.8; gap≥0.1; equality passes; ties nonselected |Retained illustrative operating point |Independent fixture freeze; no production threshold promotion |Operating-points/analysis;28–30 |
+| PS-65 / HOC38 |95%two-sided Wilson;95%one-sided zero-failure method |Retained named illustrative inference |Sampling-family justification/assumptions and approximate output |Analysis;29,30 |
+| PS-66 / HOC39 |Synthetic accounting cap10; competing ceilings7; final-charge example5; over-ceiling example9; refresh example cap4 |Retained/new fixed counterexample amounts |Independent fixture freeze and exact section2outcomes |Allocation fixture;09–17 |
+| PS-67 / HOC40 |Synthetic inclusive quantities1000input/400cached/200output including50reasoning; rates2/1/4per million |Retained pricing example |Independent inclusive-category controls; no actual-rate claim |Pricing fixture;31 |
+| PS-68 / HOC41 |Synthetic rounding: two.004request charges→.02; invoice.008→.01under declared upward scope |Retained arithmetic example |Independent scope/rounding controls |Pricing fixture;31 |
