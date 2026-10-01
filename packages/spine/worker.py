@@ -1248,7 +1248,12 @@ def _uncovered_card_free(conn, *, tenant_id: str) -> bool:
     campus with no chain stamp, every event it has until one is found (a
     campus with no card-free record scans its whole chain each beat); a
     partial index on spine.events (tenant_id, seq) WHERE card_id IS NULL is
-    the upgrade, when a campus's history makes the measured plan slow."""
+    the upgrade, when a campus's history makes the measured plan slow.
+    ponytail: spine.chain_checkpoints carries no index on (tenant_id,
+    seq_to), so the stored maximum is read by a sequential scan of every
+    campus's stamps (measured 2026-10-01 with three and four stamps in the
+    table: a Seq Scan); an
+    index on (tenant_id, seq_to) is the upgrade when the table grows."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
