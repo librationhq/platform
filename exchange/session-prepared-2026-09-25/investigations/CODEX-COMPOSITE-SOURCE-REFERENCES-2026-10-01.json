@@ -1,0 +1,1429 @@
+{
+  "schema": "libration.audit.saved-composite-references.v1",
+  "created_at": "2026-10-01T18:27:05.296874+00:00",
+  "status": "reference recovery only; semantic reconciliation pending",
+  "basis": "unchanged original4830 saved intermediate, not a repeated sweep",
+  "original_register_keys": [
+    "4830/CNV-reading",
+    "4830/CNV-walled"
+  ],
+  "intermediate": {
+    "name": "S/4830/cnv_classes.json",
+    "bytes": 300528,
+    "sha256": "bd5c0c344a6b9fffa4f4d01cfbb946f10ce498e322ea68418240040967af6334"
+  },
+  "selection": {
+    "CNV-reading": "case-insensitive by reading|reading only|not driven within saved reading class",
+    "CNV-walled": "all saved walled class records"
+  },
+  "source_exclusions": "only explicit prepared doors/makers report paths; no held source access; no source text reproduced",
+  "groups": {
+    "CNV-reading": {
+      "occurrences": 110,
+      "distinct_reports": 76,
+      "entries": [
+        {
+          "index": 1,
+          "source": "exchange/session-prepared-2026-09-25/doors/adapters-to-seams-PLAN-DOOR-4743/REPORT.md",
+          "line": 374,
+          "saved_bullet_sha256": "c4573ea9f57b3ace0b5428841c32daac72c721dfc8cb96c4c28b873630c41ab5",
+          "source_bytes": 36333,
+          "source_sha256": "c4fb2d3bfb2e5126ebbd81e0d1ffbbdae67da10a03396884f06a936e1a2c8316",
+          "source_line_count": 387
+        },
+        {
+          "index": 2,
+          "source": "exchange/session-prepared-2026-09-25/doors/ar1-addition-ride-PLAN-DOOR-4822/REPORT.md",
+          "line": 241,
+          "saved_bullet_sha256": "999c0b2901c782978c76ff8082bcc962aecce305edc1cd8c22481ba374f476ed",
+          "source_bytes": 27174,
+          "source_sha256": "8bd9713f81fe072e1c2a9ff553a52b4548f6e31fc09484ed115dfa91d7ebb5ea",
+          "source_line_count": 258
+        },
+        {
+          "index": 3,
+          "source": "exchange/session-prepared-2026-09-25/doors/au2-audience-step2-PLAN-DOOR-4791/REPORT.md",
+          "line": 273,
+          "saved_bullet_sha256": "b3034773e505f1ad6e4fd5dd5bb319b475f2db74a12273b69ad945e5711017eb",
+          "source_bytes": 27460,
+          "source_sha256": "109d01b93f903c1a679eb5c1878ecd4e909415e5a7e4d172d6872f52c323add4",
+          "source_line_count": 290
+        },
+        {
+          "index": 4,
+          "source": "exchange/session-prepared-2026-09-25/doors/au2-audience-step2-PLAN-DOOR-4791/REPORT.md",
+          "line": 279,
+          "saved_bullet_sha256": "4cfab657422e2fee709a11888f04bc4bd348b36e567dc603c751fe8e3ada8ef3",
+          "source_bytes": 27460,
+          "source_sha256": "109d01b93f903c1a679eb5c1878ecd4e909415e5a7e4d172d6872f52c323add4",
+          "source_line_count": 290
+        },
+        {
+          "index": 5,
+          "source": "exchange/session-prepared-2026-09-25/doors/dl1-delivery-matrix-DOOR-4746/REPORT-DELTA-C3E62E5C.md",
+          "line": 147,
+          "saved_bullet_sha256": "f1605a41273cfe14b83b7383421506df63526ca73af5d2d6438d8bfa715bd35c",
+          "source_bytes": 17769,
+          "source_sha256": "372fffd39239939ee950b3ae6cf4bfa55fdda24259084ec6a6b8a68981f9c2c4",
+          "source_line_count": 162
+        },
+        {
+          "index": 6,
+          "source": "exchange/session-prepared-2026-09-25/doors/dl1-delivery-matrix-DOOR-4746/REPORT-RECHECK-093314C0.md",
+          "line": 125,
+          "saved_bullet_sha256": "6ef20a3d2cd3542c728b2d5423b7b09926a73c36170b25e0a0ca6843be1c4900",
+          "source_bytes": 15236,
+          "source_sha256": "c54ac2f8fc0c015930e2b33f443552b1980ab3f8313665fde212fb961cd67bea",
+          "source_line_count": 138
+        },
+        {
+          "index": 7,
+          "source": "exchange/session-prepared-2026-09-25/doors/dl1-delivery-matrix-DOOR-4746/REPORT.md",
+          "line": 295,
+          "saved_bullet_sha256": "a0f6043dbeeba0e6781ce15dbdd43dbcb8ef85c16fa24edf04d8e12af64fc246",
+          "source_bytes": 29964,
+          "source_sha256": "4fc1216eeb6f5fc8a9003475c4956264a92775c2245d400cd95851ac1b97526b",
+          "source_line_count": 316
+        },
+        {
+          "index": 8,
+          "source": "exchange/session-prepared-2026-09-25/doors/dm1-storm-damper-PLAN-DOOR-4792/REPORT.md",
+          "line": 217,
+          "saved_bullet_sha256": "58f4117af9d77cdbe3d5a24f461a8d44441865abf704e8c21aea93e3a9651d7c",
+          "source_bytes": 23375,
+          "source_sha256": "c2eb4852591fd30d91f286d8e3d37388d570d622debb564bbfe9bc67390fcde7",
+          "source_line_count": 233
+        },
+        {
+          "index": 9,
+          "source": "exchange/session-prepared-2026-09-25/doors/em1-texted-end-BYPASS-DOOR-4802/REPORT.md",
+          "line": 181,
+          "saved_bullet_sha256": "51ba0881bfcde235ab4c41d14b9ed2945028d28cfeb2c26c06ec7e7d1aec110d",
+          "source_bytes": 21276,
+          "source_sha256": "15bb3d01c5f81a34472c2286f30a105214166c9487d7406f5e9b88ad745bb65e",
+          "source_line_count": 199
+        },
+        {
+          "index": 10,
+          "source": "exchange/session-prepared-2026-09-25/doors/em1-texted-end-BYPASS-DOOR-4802/REPORT.md",
+          "line": 182,
+          "saved_bullet_sha256": "27d07aa9efb0a2a4dcb2da4cb802026b5fa54f82c7591a34e875c30bae3c178a",
+          "source_bytes": 21276,
+          "source_sha256": "15bb3d01c5f81a34472c2286f30a105214166c9487d7406f5e9b88ad745bb65e",
+          "source_line_count": 199
+        },
+        {
+          "index": 11,
+          "source": "exchange/session-prepared-2026-09-25/doors/em2-reserved-word-hold-PLAN-DOOR-4738/REPORT.md",
+          "line": 313,
+          "saved_bullet_sha256": "0b9e61c1bc9e9aa5be525ae7178853bbbe4137b52022c31565a22304073e52d1",
+          "source_bytes": 33361,
+          "source_sha256": "3c0107db5b62abbd31a5064dcb5f7a03035abcf2e75972dd382f2c8dbe2afc92",
+          "source_line_count": 332
+        },
+        {
+          "index": 12,
+          "source": "exchange/session-prepared-2026-09-25/doors/em2-reserved-word-hold-PLAN-DOOR-4738/REPORT.md",
+          "line": 314,
+          "saved_bullet_sha256": "5d92936c0b40472169c5d10a27d038471106efa5719aad369b8473c5cd326a6c",
+          "source_bytes": 33361,
+          "source_sha256": "3c0107db5b62abbd31a5064dcb5f7a03035abcf2e75972dd382f2c8dbe2afc92",
+          "source_line_count": 332
+        },
+        {
+          "index": 13,
+          "source": "exchange/session-prepared-2026-09-25/doors/em2-reserved-word-ORDINARY-DOOR-4784/REPORT.md",
+          "line": 302,
+          "saved_bullet_sha256": "127d1e067cb51d9fbd484bac27e49aebc6db6b6605d89127c643a95fe9cc142d",
+          "source_bytes": 28122,
+          "source_sha256": "029acccc33bacd399ca0670287a8adeed96b4ab6d23c8c06388f893ddf1c7293",
+          "source_line_count": 321
+        },
+        {
+          "index": 14,
+          "source": "exchange/session-prepared-2026-09-25/doors/em2-reserved-word-SECOND-DOOR-4785/REPORT.md",
+          "line": 242,
+          "saved_bullet_sha256": "cea31f5eabfc7e56d4ecd95ebcd1f756303c3dbdd3621a603b2c79cea64a1d4c",
+          "source_bytes": 22925,
+          "source_sha256": "ec6066fad0209ca57365c4466aad339a039cbb4132bc59de599da95cfcabbc01",
+          "source_line_count": 261
+        },
+        {
+          "index": 15,
+          "source": "exchange/session-prepared-2026-09-25/doors/fd1-front-door-PLAN-DOOR-4803/ERRATA-1-RECHECK-REPORT.md",
+          "line": 165,
+          "saved_bullet_sha256": "5dbc9ffa8014fa53c883931352b377d4b005efcecc5e58a49c2be2be84f65c00",
+          "source_bytes": 14794,
+          "source_sha256": "e130b4febcbbcf55b20fd3fbd865cca695351a038fc1fbaf037f25602a12f3c3",
+          "source_line_count": 177
+        },
+        {
+          "index": 16,
+          "source": "exchange/session-prepared-2026-09-25/doors/fd1-front-door-PLAN-DOOR-4803/REPORT.md",
+          "line": 251,
+          "saved_bullet_sha256": "92c98042a32b10c13a49b679bce160d5a05df652855700c6b3e89541e3478084",
+          "source_bytes": 26262,
+          "source_sha256": "47859212a87733855c505269ca11496a9ab33d32ab41c9976d11e0632ee846aa",
+          "source_line_count": 262
+        },
+        {
+          "index": 17,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-0127-amendment-2-DOOR-4711/REPORT.md",
+          "line": 193,
+          "saved_bullet_sha256": "5dd8c9cd57428247c8fe0c31fe0f366badd28bf0ac2e0414429961a60466ae31",
+          "source_bytes": 24116,
+          "source_sha256": "c181d5aa62a395d66c10f849f745b6f95db3caf95a9824293681e62a679d2db8",
+          "source_line_count": 215
+        },
+        {
+          "index": 18,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-0127-amendment-2-DOOR-4711/REPORT.md",
+          "line": 199,
+          "saved_bullet_sha256": "b994899372973ff576819ecd0c219cc5a7953169bbc8ee19135d7ddf11323c7c",
+          "source_bytes": 24116,
+          "source_sha256": "c181d5aa62a395d66c10f849f745b6f95db3caf95a9824293681e62a679d2db8",
+          "source_line_count": 215
+        },
+        {
+          "index": 19,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-0127-amendment-2-PLAN-DOOR-4699/RECHECK-REPORT.md",
+          "line": 234,
+          "saved_bullet_sha256": "c4d7c47103abf95c363a15086e3c7e594db0d18d2d565f0493f1a4cd9409b81a",
+          "source_bytes": 19901,
+          "source_sha256": "8d0d4ae3669aa3e54b638241cd8635697d88824ec5c763e8bf53802091aa9f3f",
+          "source_line_count": 241
+        },
+        {
+          "index": 20,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-0127-amendment-2-PLAN-DOOR-4699/REPORT.md",
+          "line": 403,
+          "saved_bullet_sha256": "89f0fb0fef492342a7180147baf3c935a065229a30930a53e748c10209a83b01",
+          "source_bytes": 29524,
+          "source_sha256": "de0f0eb5f10c56d3836babb815847db7ed75c2bef13cee9b41d0cd02bebfa568",
+          "source_line_count": 408
+        },
+        {
+          "index": 21,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-0127-amendments-DOOR-4670/REPORT.md",
+          "line": 300,
+          "saved_bullet_sha256": "8eca845d00140bda4d4b6463cef8fea7319077a0a227b3c5b249df77db3a8bb5",
+          "source_bytes": 29238,
+          "source_sha256": "8fb0934b393bebba503cb5c932fec573a4b70f3c1051df539bdd8e362facd415",
+          "source_line_count": 307
+        },
+        {
+          "index": 22,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-0127-amendments-DOOR-4670/REPORT.md",
+          "line": 302,
+          "saved_bullet_sha256": "a81f3e67c8489ef40a23b6541bb16451283ebdafb56492ce21f01ca6754dd42d",
+          "source_bytes": 29238,
+          "source_sha256": "8fb0934b393bebba503cb5c932fec573a4b70f3c1051df539bdd8e362facd415",
+          "source_line_count": 307
+        },
+        {
+          "index": 23,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cancel-mirror-DOOR-4655/REPORT.md",
+          "line": 151,
+          "saved_bullet_sha256": "081b09d44b55f2779ac24bc5faea51102503dce35e5d46168b005a966fb0cee7",
+          "source_bytes": 37617,
+          "source_sha256": "7c24ee25d5d0cec83990ae5d1959b49f8cfe332ac73d7ea7166f105523f279c3",
+          "source_line_count": 157
+        },
+        {
+          "index": 24,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-canon-lag-DOOR-4675/REPORT.md",
+          "line": 196,
+          "saved_bullet_sha256": "9caf8bcdb301d047a8f3c3f687e4c3526ba67b1edf9d312e79a083e740c9876a",
+          "source_bytes": 22326,
+          "source_sha256": "300f25b681079575958b5dc2b6878fa4985bd3b17ba5386d7fbc4f9312177199",
+          "source_line_count": 204
+        },
+        {
+          "index": 25,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-canon-lag-DOOR-4675/REPORT.md",
+          "line": 198,
+          "saved_bullet_sha256": "382acbbc9afaa460cf4824c36cba89426490fbee37b50163ac4bf65fe0e44558",
+          "source_bytes": 22326,
+          "source_sha256": "300f25b681079575958b5dc2b6878fa4985bd3b17ba5386d7fbc4f9312177199",
+          "source_line_count": 204
+        },
+        {
+          "index": 26,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-canon-lag-DOOR-4675/REPORT.md",
+          "line": 199,
+          "saved_bullet_sha256": "7a33ebcef9b7183d94329258594e6ec2b33976b74dff9498b3d4e4dd9d59be26",
+          "source_bytes": 22326,
+          "source_sha256": "300f25b681079575958b5dc2b6878fa4985bd3b17ba5386d7fbc4f9312177199",
+          "source_line_count": 204
+        },
+        {
+          "index": 27,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-console-lexicon-DOOR-4669/REPORT.md",
+          "line": 205,
+          "saved_bullet_sha256": "fbae177b93bbb951a6b432b620c7b02f5a7d49828dccf8a4fe2293eea4984f12",
+          "source_bytes": 21753,
+          "source_sha256": "c5569d38a7cd07018fab097c87f809beb010b9b6f11ac4409d1b76ef7b0661b7",
+          "source_line_count": 210
+        },
+        {
+          "index": 28,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-paths-WITNESS-DOOR-4690/REPORT.md",
+          "line": 201,
+          "saved_bullet_sha256": "0664b2c10b51b00490fa73816c796d0a8da49f1a5a1c2e040a3108433ac03096",
+          "source_bytes": 23171,
+          "source_sha256": "49b4316f6792ef8695665766dfd1620815b65bb1d6ee51ae6983661d3f9b3062",
+          "source_line_count": 214
+        },
+        {
+          "index": 29,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-paths-WITNESS-DOOR-4690/REPORT.md",
+          "line": 202,
+          "saved_bullet_sha256": "4679270089022e4e508fcaa17a2f477202145a160f34d6903443767ee8232b57",
+          "source_bytes": 23171,
+          "source_sha256": "49b4316f6792ef8695665766dfd1620815b65bb1d6ee51ae6983661d3f9b3062",
+          "source_line_count": 214
+        },
+        {
+          "index": 30,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-BYPASS-DOOR-4679/recheck/REPORT.md",
+          "line": 197,
+          "saved_bullet_sha256": "ce8130aeec66e6d048b49163750d9c735b44b827a134ed13e6db1440e871f346",
+          "source_bytes": 20470,
+          "source_sha256": "b256972296be742fc8a368912c04b03dd95fbcf910c7b322cfff73464c5ed01e",
+          "source_line_count": 202
+        },
+        {
+          "index": 31,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/recheck/REPORT.md",
+          "line": 280,
+          "saved_bullet_sha256": "2a550a4bcecb4d91088263be55ecd3b07c2513b4a21beccff03911f2e8c8bff5",
+          "source_bytes": 28249,
+          "source_sha256": "00f21fc50b52ca86f012699d488d8b2aa68b52e3f4672c08fd2d9818b2c0990c",
+          "source_line_count": 287
+        },
+        {
+          "index": 32,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/recheck/REPORT.md",
+          "line": 281,
+          "saved_bullet_sha256": "8bd1de24dcbf91f90a967edec944d52048bf6582806bcdf5e7521e8cc6b1f03c",
+          "source_bytes": 28249,
+          "source_sha256": "00f21fc50b52ca86f012699d488d8b2aa68b52e3f4672c08fd2d9818b2c0990c",
+          "source_line_count": 287
+        },
+        {
+          "index": 33,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/REPORT.md",
+          "line": 351,
+          "saved_bullet_sha256": "35fe5c2955cf6b79e51d55d051fd03ef690d3df9ff85a0c1d15ca269dca61c7d",
+          "source_bytes": 36516,
+          "source_sha256": "14de1a9e3aa7524918a335eace2551f439135c8cc792d01bda14e06a95563062",
+          "source_line_count": 363
+        },
+        {
+          "index": 34,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/REPORT.md",
+          "line": 352,
+          "saved_bullet_sha256": "dac545b5c697385e04a5df93970ff650d1fee3266d9813fa60dd87e93e6cc301",
+          "source_bytes": 36516,
+          "source_sha256": "14de1a9e3aa7524918a335eace2551f439135c8cc792d01bda14e06a95563062",
+          "source_line_count": 363
+        },
+        {
+          "index": 35,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/REPORT.md",
+          "line": 353,
+          "saved_bullet_sha256": "1dd9d5af1d0f568bed641077ecf070b72d37e1100897c7cea91696c39c0c7ba4",
+          "source_bytes": 36516,
+          "source_sha256": "14de1a9e3aa7524918a335eace2551f439135c8cc792d01bda14e06a95563062",
+          "source_line_count": 363
+        },
+        {
+          "index": 36,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/REPORT.md",
+          "line": 357,
+          "saved_bullet_sha256": "fd2b095d3308d072242d915baf42801e56c17d0489a1a45bc070ac670983cc54",
+          "source_bytes": 36516,
+          "source_sha256": "14de1a9e3aa7524918a335eace2551f439135c8cc792d01bda14e06a95563062",
+          "source_line_count": 363
+        },
+        {
+          "index": 37,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-performer-DOOR-4678/REPORT.md",
+          "line": 361,
+          "saved_bullet_sha256": "921ecb2ea34fc91ad87a1e4942cc4c5b731358d6f5cc6d2fe13d61f9b59115cc",
+          "source_bytes": 36516,
+          "source_sha256": "14de1a9e3aa7524918a335eace2551f439135c8cc792d01bda14e06a95563062",
+          "source_line_count": 363
+        },
+        {
+          "index": 38,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-witness-words-DOOR-4700/REPORT.md",
+          "line": 204,
+          "saved_bullet_sha256": "c325c3cd9053e66aee0781fa3cee21a97e00a8e701583234cf2ff27f459a1325",
+          "source_bytes": 22336,
+          "source_sha256": "05523e7b3fc0850e33f231fbd7c27c6d1182db46195ae9d813923e93af12fabc",
+          "source_line_count": 224
+        },
+        {
+          "index": 39,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-witness-words-DOOR-4700/REPORT.md",
+          "line": 205,
+          "saved_bullet_sha256": "906a160bc75b7d1ef5e5d8c78fd288d943477a4de657246a6986c39941672350",
+          "source_bytes": 22336,
+          "source_sha256": "05523e7b3fc0850e33f231fbd7c27c6d1182db46195ae9d813923e93af12fabc",
+          "source_line_count": 224
+        },
+        {
+          "index": 40,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-witnesses-DOOR-4672/REPORT.md",
+          "line": 349,
+          "saved_bullet_sha256": "1f7a7871193b21598e56cd5faa1d6fe13e53c6c688c578d405b3d51ea9515005",
+          "source_bytes": 39959,
+          "source_sha256": "39cbe4ec572553b5bf8249f77e68d578dfb2d28dec5f0968ff54bbf5b5f0548f",
+          "source_line_count": 497
+        },
+        {
+          "index": 41,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-witnesses-DOOR-4672/REPORT.md",
+          "line": 493,
+          "saved_bullet_sha256": "a0fac42d61701bf00ccde012856adc09fd14ca18eb9c40f967e1f6ff35916ebb",
+          "source_bytes": 39959,
+          "source_sha256": "39cbe4ec572553b5bf8249f77e68d578dfb2d28dec5f0968ff54bbf5b5f0548f",
+          "source_line_count": 497
+        },
+        {
+          "index": 42,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-E27-cure-DOOR-4719/REPORT.md",
+          "line": 336,
+          "saved_bullet_sha256": "a9425ec985b576775e054553e185311e485691810bef441a705335e64f8db7a0",
+          "source_bytes": 30705,
+          "source_sha256": "0fc193c84929ee255ca18edb530bdf3bef1b31bbfb3f2bb6dbafcc16a55cfdc7",
+          "source_line_count": 360
+        },
+        {
+          "index": 43,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-E27-cure-PLAN-DOOR-4699/REPORT.md",
+          "line": 181,
+          "saved_bullet_sha256": "18eb10e270af3183ac81135adc892aefd396d146f500e46b9115d58b5cf6ed9d",
+          "source_bytes": 18708,
+          "source_sha256": "dbd374f995985a3e91922287f216612a060660d8998f533763c80c62e3f59a16",
+          "source_line_count": 197
+        },
+        {
+          "index": 44,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-E27-cure-PLAN-DOOR-4699/REPORT.md",
+          "line": 182,
+          "saved_bullet_sha256": "920ab12473f021a8fbf0b6cf24dce9a15bcd8ee9bc7981c8b5d02e9fd5e7ffaf",
+          "source_bytes": 18708,
+          "source_sha256": "dbd374f995985a3e91922287f216612a060660d8998f533763c80c62e3f59a16",
+          "source_line_count": 197
+        },
+        {
+          "index": 45,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-E27-cure-PLAN-DOOR-4699/V2-REPORT.md",
+          "line": 130,
+          "saved_bullet_sha256": "220d383814703cbb73512cf9ac4b2f40326e445874e400328e01411dede4ead8",
+          "source_bytes": 13089,
+          "source_sha256": "4d5ce04516eb5b799bc69fbe0b4c4543963c5ddf181867e03b1e8e32d1a29873",
+          "source_line_count": 146
+        },
+        {
+          "index": 46,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-human-act-census-DOOR-4674/REPORT.md",
+          "line": 262,
+          "saved_bullet_sha256": "1ffe93b66dd4294f05e5d6163e958236f321790eaf26956da169c5b1f4589608",
+          "source_bytes": 24897,
+          "source_sha256": "db9abb98d18f12192a83644a1d01b6a724a3322e373fde5d79332db2795755f6",
+          "source_line_count": 265
+        },
+        {
+          "index": 47,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-instruments-DOOR-4665/REPORT.md",
+          "line": 208,
+          "saved_bullet_sha256": "cf460f3a4df198e053407516c573c53d71b4dc31369a0f61cd42cfbcc65cae1e",
+          "source_bytes": 22843,
+          "source_sha256": "05c70e2670e6ac471fc078c441f98f839c50ee783dd4b143ba1fb237c49bda57",
+          "source_line_count": 214
+        },
+        {
+          "index": 48,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-instruments-DOOR-4665/REPORT.md",
+          "line": 210,
+          "saved_bullet_sha256": "273e815908d1de229bdaf01ad1750dbc49583040a727c9ec04f787aec1b54652",
+          "source_bytes": 22843,
+          "source_sha256": "05c70e2670e6ac471fc078c441f98f839c50ee783dd4b143ba1fb237c49bda57",
+          "source_line_count": 214
+        },
+        {
+          "index": 49,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-reader-scan-DOOR-4671/REPORT.md",
+          "line": 191,
+          "saved_bullet_sha256": "e7fefd0d64ac70d5a4d24d53aa0b97e785f85047bd611f7023b25275ae1d7392",
+          "source_bytes": 17865,
+          "source_sha256": "ba3bb76eb8e0111ecadea490105936e4258ba1cc93f7fbc87286e206703e3915",
+          "source_line_count": 195
+        },
+        {
+          "index": 50,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-refusal-names-DOOR-4654/REPORT.md",
+          "line": 211,
+          "saved_bullet_sha256": "1e41709927b992234a54f988d26b4bfd217481f9809ef71717b9869cc4e65486",
+          "source_bytes": 26895,
+          "source_sha256": "c6aa8d3e62e876a772de71897f6fede671ae38cde7258b99ebd87216b936eeff",
+          "source_line_count": 218
+        },
+        {
+          "index": 51,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-replay-format-DOOR-4661/REPORT.md",
+          "line": 217,
+          "saved_bullet_sha256": "68a9e62fd9bf07a4cfed140fc6a96383c2c70b782ed67418406a408254824010",
+          "source_bytes": 24779,
+          "source_sha256": "fe0406b523fd1f348737e973536d95d126184063c155d3da35c2aeae7fba25fa",
+          "source_line_count": 227
+        },
+        {
+          "index": 52,
+          "source": "exchange/session-prepared-2026-09-25/doors/l8-GUARD-REPINS-BYPASS-DOOR-4725/REPORT.md",
+          "line": 213,
+          "saved_bullet_sha256": "b18ea85503f0866159ad1c3145f6272d36f6848280fa8a03156bfa42bc171ad8",
+          "source_bytes": 30302,
+          "source_sha256": "82f76dbf57c7f20d3ef8a876c0d30767749981df13048f0c1e6dc297b9f4a736",
+          "source_line_count": 233
+        },
+        {
+          "index": 53,
+          "source": "exchange/session-prepared-2026-09-25/doors/mb1-receipt-door-BYPASS-DOOR-4819/REPORT.md",
+          "line": 260,
+          "saved_bullet_sha256": "70334366397111009d7c2fee157fe2856159fe64a74c232adc6c8ec54a4f6237",
+          "source_bytes": 25281,
+          "source_sha256": "e17c01213bbfe16df7bf02abcdc326f7c4c4c12c8045d3ddf0d52fa2a9642e65",
+          "source_line_count": 274
+        },
+        {
+          "index": 54,
+          "source": "exchange/session-prepared-2026-09-25/doors/mb1-receipt-door-BYPASS-DOOR-4819/REPORT.md",
+          "line": 263,
+          "saved_bullet_sha256": "98882bb0dbb4eaf5bb3cdb2a404f5db542a72710984db3a38d87fc425e45f6cd",
+          "source_bytes": 25281,
+          "source_sha256": "e17c01213bbfe16df7bf02abcdc326f7c4c4c12c8045d3ddf0d52fa2a9642e65",
+          "source_line_count": 274
+        },
+        {
+          "index": 55,
+          "source": "exchange/session-prepared-2026-09-25/doors/mb1-receipt-door-DESIGN-DOOR-4820/REPORT.md",
+          "line": 254,
+          "saved_bullet_sha256": "41e95dd99759c03c4a0c884d068196c463613b18c4cf45b54a6a1b85a18eb36a",
+          "source_bytes": 26226,
+          "source_sha256": "2b4ed1def5c1770ef16dfabffed623261d7da8090acc3955c3fdb99b09999849",
+          "source_line_count": 273
+        },
+        {
+          "index": 56,
+          "source": "exchange/session-prepared-2026-09-25/doors/mb1-receipt-door-DESIGN-DOOR-4820/REPORT.md",
+          "line": 255,
+          "saved_bullet_sha256": "f15b45824786fe16fd57146cbe86d33a65ae37d07e915d1f3c452381185ee24d",
+          "source_bytes": 26226,
+          "source_sha256": "2b4ed1def5c1770ef16dfabffed623261d7da8090acc3955c3fdb99b09999849",
+          "source_line_count": 273
+        },
+        {
+          "index": 57,
+          "source": "exchange/session-prepared-2026-09-25/doors/member-receipt-door-PLAN-DOOR-4740/V2-RECHECK-REPORT.md",
+          "line": 268,
+          "saved_bullet_sha256": "63833532e9578197d69b47dc4dca61aa39e66e0d152c086eda340734d08707a2",
+          "source_bytes": 21513,
+          "source_sha256": "5427d1adbb8bd416503fb76b2c7720b43ed0c3d3dff8d079f3c6cda7e782bb22",
+          "source_line_count": 285
+        },
+        {
+          "index": 58,
+          "source": "exchange/session-prepared-2026-09-25/doors/member-receipt-door-PLAN-DOOR-4740/V2-RECHECK-REPORT.md",
+          "line": 269,
+          "saved_bullet_sha256": "0fc9a82f20111ebc2363c2a11bdff33b1352c1f8a16cb58c06b3019487cfd642",
+          "source_bytes": 21513,
+          "source_sha256": "5427d1adbb8bd416503fb76b2c7720b43ed0c3d3dff8d079f3c6cda7e782bb22",
+          "source_line_count": 285
+        },
+        {
+          "index": 59,
+          "source": "exchange/session-prepared-2026-09-25/doors/operator-screens-PLAN-DOOR-4739/ERRATA-1-RECHECK-REPORT.md",
+          "line": 223,
+          "saved_bullet_sha256": "39b6affa150c75c64b7ac8f5bbfb77e33a132d2f5295b2af7e823605ffe213b9",
+          "source_bytes": 21041,
+          "source_sha256": "4180fc7f58c8ecfc72ded1abbe9afa40120a0f455ccc9b7befdbd68b675c2061",
+          "source_line_count": 236
+        },
+        {
+          "index": 60,
+          "source": "exchange/session-prepared-2026-09-25/doors/operator-screens-PLAN-DOOR-4739/REPORT.md",
+          "line": 271,
+          "saved_bullet_sha256": "803d3ea43166144e6dc5a91cf28d7bc8c253079d806915602535bc4ba91ea18a",
+          "source_bytes": 29135,
+          "source_sha256": "7bca5d2937b61b7e9d50c1773b4343cbd00f3e8980ae73514fb91f4661913247",
+          "source_line_count": 288
+        },
+        {
+          "index": 61,
+          "source": "exchange/session-prepared-2026-09-25/doors/or1-cp1-instrument-units-PLAN-DOOR-4742/REPORT.md",
+          "line": 314,
+          "saved_bullet_sha256": "c9c7496ae3033fdc41782e71e0c69552c029acdb04a28ede59d49b8ade878a5d",
+          "source_bytes": 31260,
+          "source_sha256": "dd6932003591c08b6a971716784300553d056f00244caad65e23b940e0ce3ca2",
+          "source_line_count": 327
+        },
+        {
+          "index": 62,
+          "source": "exchange/session-prepared-2026-09-25/doors/ov1-never-deleted-BYPASS-DOOR-4807/REPORT.md",
+          "line": 183,
+          "saved_bullet_sha256": "b3252a1222bb9088aad3a8f8445dd1ab9153fe3d12d3f17f1790e1b9f541195c",
+          "source_bytes": 18676,
+          "source_sha256": "cf118f310167ced673cc3de8971dc833ff315da4060fc4116643bcac5b17cb5b",
+          "source_line_count": 205
+        },
+        {
+          "index": 63,
+          "source": "exchange/session-prepared-2026-09-25/doors/ov1-never-deleted-ORDINARY-DOOR-4806/REPORT.md",
+          "line": 273,
+          "saved_bullet_sha256": "f795e5e002a91a8344bf430607f0df559b2825523de40d33b0d5296f38eadaa0",
+          "source_bytes": 28055,
+          "source_sha256": "9416d48121225f73b5ed7294018646694d40b2121b5b3e9a5c190e3dbbf02990",
+          "source_line_count": 288
+        },
+        {
+          "index": 64,
+          "source": "exchange/session-prepared-2026-09-25/doors/ov1-ov2-flood-queue-PLAN-DOOR-4761/REPORT.md",
+          "line": 199,
+          "saved_bullet_sha256": "6da84a40c77fc26a86e50c2ce9747fb96907f80d846a700e6f9fbfd1e5aa8ed0",
+          "source_bytes": 21424,
+          "source_sha256": "a7c65c2b801946ac4351dec08c1908e237ee2770a42edfa0cd5ab68c1a2e020e",
+          "source_line_count": 215
+        },
+        {
+          "index": 65,
+          "source": "exchange/session-prepared-2026-09-25/doors/ov1-ov2-flood-queue-PLAN-DOOR-4761/REPORT.md",
+          "line": 201,
+          "saved_bullet_sha256": "a262b55d3b5094d51b6a699f630e394d99dbcc3a8e47b9d4208e29ac41a1f5f9",
+          "source_bytes": 21424,
+          "source_sha256": "a7c65c2b801946ac4351dec08c1908e237ee2770a42edfa0cd5ab68c1a2e020e",
+          "source_line_count": 215
+        },
+        {
+          "index": 66,
+          "source": "exchange/session-prepared-2026-09-25/doors/percard-sort-r2-ORDINARY-DOOR-4755/REPORT.md",
+          "line": 264,
+          "saved_bullet_sha256": "67d033f27bf8dba9493f8e6afa34670b0700a92efa9160e285d5a731fe1a5d0e",
+          "source_bytes": 34545,
+          "source_sha256": "cff2a62da5d9e69d8c3fd78fd06df92373450b341371ec2a006256be5776a163",
+          "source_line_count": 286
+        },
+        {
+          "index": 67,
+          "source": "exchange/session-prepared-2026-09-25/doors/percard-sort-r2-ORDINARY-DOOR-4755/REPORT.md",
+          "line": 266,
+          "saved_bullet_sha256": "18405cd654a022c50745798e01ac5dbde5d738b7e37353642d67af6ea2f2307c",
+          "source_bytes": 34545,
+          "source_sha256": "cff2a62da5d9e69d8c3fd78fd06df92373450b341371ec2a006256be5776a163",
+          "source_line_count": 286
+        },
+        {
+          "index": 68,
+          "source": "exchange/session-prepared-2026-09-25/doors/ra1-living-audience-PLAN-DOOR-4774/ERRATA-1-RECHECK-REPORT.md",
+          "line": 123,
+          "saved_bullet_sha256": "66d3ff7e1359c810bf59e968c642cdd9550a66cd1dd766f76fab41d27cb4b869",
+          "source_bytes": 12214,
+          "source_sha256": "f3fc5dabfd00e0eee3799f166f12c7ee89bcd1b128464de23b0eb50adbf56a60",
+          "source_line_count": 137
+        },
+        {
+          "index": 69,
+          "source": "exchange/session-prepared-2026-09-25/doors/ra1-living-audience-PLAN-DOOR-4774/ERRATA-1-RECHECK-REPORT.md",
+          "line": 124,
+          "saved_bullet_sha256": "89492cc60f708d6a6e827c25cb5b234563bc00cd1112fabe0ce1cbe8a21a205a",
+          "source_bytes": 12214,
+          "source_sha256": "f3fc5dabfd00e0eee3799f166f12c7ee89bcd1b128464de23b0eb50adbf56a60",
+          "source_line_count": 137
+        },
+        {
+          "index": 70,
+          "source": "exchange/session-prepared-2026-09-25/doors/ra1-living-audience-PLAN-DOOR-4774/REPORT.md",
+          "line": 348,
+          "saved_bullet_sha256": "443ee08796a62ba8c3d99f4979263a1473fbee8f358718d1797c4f47e2c87abd",
+          "source_bytes": 34617,
+          "source_sha256": "bb2455b713d39b8e86d56da39bd875f9b67f8b6ab94ea18148b370e5e3332aef",
+          "source_line_count": 368
+        },
+        {
+          "index": 71,
+          "source": "exchange/session-prepared-2026-09-25/doors/ra1-living-audience-PLAN-DOOR-4774/REPORT.md",
+          "line": 350,
+          "saved_bullet_sha256": "2b71747d9bd342fdd38eef30fb339e87d4a186081c605a4a3fc9603b7b09ed5d",
+          "source_bytes": 34617,
+          "source_sha256": "bb2455b713d39b8e86d56da39bd875f9b67f8b6ab94ea18148b370e5e3332aef",
+          "source_line_count": 368
+        },
+        {
+          "index": 72,
+          "source": "exchange/session-prepared-2026-09-25/doors/ra1-living-audience-PLAN-DOOR-4774/REPORT.md",
+          "line": 351,
+          "saved_bullet_sha256": "a9653bef1bf88ef75c5004d9f3e47eb7e436765da8f99fac65655ab6e924e8de",
+          "source_bytes": 34617,
+          "source_sha256": "bb2455b713d39b8e86d56da39bd875f9b67f8b6ab94ea18148b370e5e3332aef",
+          "source_line_count": 368
+        },
+        {
+          "index": 73,
+          "source": "exchange/session-prepared-2026-09-25/doors/ride-back-PAIR-BYPASS-DOOR-4722/REPORT.md",
+          "line": 206,
+          "saved_bullet_sha256": "f337080da2f584b7d8cab49787620f69459d6b11995e5516101488f1d3a9b58a",
+          "source_bytes": 22287,
+          "source_sha256": "8e32437154439af1e6b4c06e0f0b024f558f55c159422f4f2cd697c1664d987c",
+          "source_line_count": 229
+        },
+        {
+          "index": 74,
+          "source": "exchange/session-prepared-2026-09-25/doors/ride-back-WITNESS-DOOR-4714/REPORT.md",
+          "line": 207,
+          "saved_bullet_sha256": "0ab6c32d5356b7a4ae6d55f892f9353fb8be720a2b22d0458cbb698cb5c64c94",
+          "source_bytes": 20845,
+          "source_sha256": "40874938348d0c7d7215a4c617e1f3050693393dce7ee9ad8af59e59b0554572",
+          "source_line_count": 221
+        },
+        {
+          "index": 75,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/RECHECK-2-REPORT.md",
+          "line": 205,
+          "saved_bullet_sha256": "f4e3d3ebfa6692f12c814b128a699e24cc85fefb175d097d802ff93017d1e874",
+          "source_bytes": 21459,
+          "source_sha256": "ae1e3f6789037814c86d08aa59c63c7e133f0667e9c991900951e9fb228dbd82",
+          "source_line_count": 217
+        },
+        {
+          "index": 76,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/RECHECK-2-REPORT.md",
+          "line": 207,
+          "saved_bullet_sha256": "dddd82612e14c88c0dd343734900872bc98a00f66577dac423de2c1f7823d623",
+          "source_bytes": 21459,
+          "source_sha256": "ae1e3f6789037814c86d08aa59c63c7e133f0667e9c991900951e9fb228dbd82",
+          "source_line_count": 217
+        },
+        {
+          "index": 77,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/RECHECK-REPORT.md",
+          "line": 226,
+          "saved_bullet_sha256": "6ce330a179400149e48a8e2f48fe45bd8c219eefc0ba7335134b2666560375a8",
+          "source_bytes": 23358,
+          "source_sha256": "83a6d5e15973e3a61e2011013385120a637c95d90f8c21248e9eecb71d89ec10",
+          "source_line_count": 241
+        },
+        {
+          "index": 78,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/RECHECK-V4-ERRATA-1-REPORT.md",
+          "line": 272,
+          "saved_bullet_sha256": "cd321ba2996739f2167ac7269b6f89fb4e0a737971d57faa4cb07bcb0b556ad8",
+          "source_bytes": 29632,
+          "source_sha256": "8c1c76562501b88946a2696d54ac4d11e9262cbb1814fcd89f81a7f457673e58",
+          "source_line_count": 294
+        },
+        {
+          "index": 79,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/RECHECK-V5-REPORT.md",
+          "line": 215,
+          "saved_bullet_sha256": "9deeedc57ddc5da7781db8f909efdb722ada1a6ae48401dbdda0b83aa8472988",
+          "source_bytes": 20172,
+          "source_sha256": "f0bc227c50f8838ae4aabce22c379e605f5bbc89022675f4fe5e3bf16b813993",
+          "source_line_count": 240
+        },
+        {
+          "index": 80,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/REPORT.md",
+          "line": 393,
+          "saved_bullet_sha256": "2ea3de974a63ba717bc0589d6c2daa03eefb8343abacf23361948c1fca716b0c",
+          "source_bytes": 39802,
+          "source_sha256": "7105b39d7a81b4838a2841a892034040cfeab18bddfda4c0326e0e6ea884abb8",
+          "source_line_count": 405
+        },
+        {
+          "index": 81,
+          "source": "exchange/session-prepared-2026-09-25/doors/send-crash-recovery-PLAN-DOOR-4688/REPORT.md",
+          "line": 402,
+          "saved_bullet_sha256": "4bae6f3fe08253bb84eed1cea2471195b0caf44aebc5809fbeeb7b2de2d53a1f",
+          "source_bytes": 39802,
+          "source_sha256": "7105b39d7a81b4838a2841a892034040cfeab18bddfda4c0326e0e6ea884abb8",
+          "source_line_count": 405
+        },
+        {
+          "index": 82,
+          "source": "exchange/session-prepared-2026-09-25/doors/sms-distress-DOOR-4695/REPORT.md",
+          "line": 309,
+          "saved_bullet_sha256": "4abd69bf049c96043ab8c5d3a93f4df68fbce18160b0ff3e023cac636cdbc482",
+          "source_bytes": 33349,
+          "source_sha256": "8a2a83274d07e9329ffbfaaff13f74e92e6262431063cfa9667881d88b0834e3",
+          "source_line_count": 331
+        },
+        {
+          "index": 83,
+          "source": "exchange/session-prepared-2026-09-25/doors/sms-distress-PLAN-DOOR-4687/RECHECK-REPORT.md",
+          "line": 98,
+          "saved_bullet_sha256": "37f735a7ec6c22c4d3992357b7bc8d1fd683f85d37b8c192481cf773433f16aa",
+          "source_bytes": 11413,
+          "source_sha256": "25f3d0af76f7a40d418cd4c24b8ebbc71f8fc6ac97f6c64bbd3d897089976ca2",
+          "source_line_count": 104
+        },
+        {
+          "index": 84,
+          "source": "exchange/session-prepared-2026-09-25/doors/sms-distress-PLAN-DOOR-4687/REPORT.md",
+          "line": 188,
+          "saved_bullet_sha256": "ebc901c76b152463b6208593d7215cc66a2af02239d9cedc576530a105810063",
+          "source_bytes": 23780,
+          "source_sha256": "5707b3bbf5dfe49b98234f3c68e4bb358849754de91f147aed6f24bc50cce60e",
+          "source_line_count": 196
+        },
+        {
+          "index": 85,
+          "source": "exchange/session-prepared-2026-09-25/doors/sms-distress-PLAN-DOOR-4687/REPORT.md",
+          "line": 190,
+          "saved_bullet_sha256": "ead5c2b0173732b82bd43389cb123e27151e1f4b7148673616c3238dcc4a0211",
+          "source_bytes": 23780,
+          "source_sha256": "5707b3bbf5dfe49b98234f3c68e4bb358849754de91f147aed6f24bc50cce60e",
+          "source_line_count": 196
+        },
+        {
+          "index": 86,
+          "source": "exchange/session-prepared-2026-09-25/doors/stranger-explain-verdict-BYPASS-DOOR-4704/REPORT.md",
+          "line": 160,
+          "saved_bullet_sha256": "d46dfe8ee50081b3e6f39f629650a4ece8236380eae59ba69c2e37f8dca13516",
+          "source_bytes": 15544,
+          "source_sha256": "ef1c1f713099980e1c34f2072143c43be2b985672e417f1d2528da5207832fb6",
+          "source_line_count": 173
+        },
+        {
+          "index": 87,
+          "source": "exchange/session-prepared-2026-09-25/doors/test-db-template-BYPASS-DOOR-4817/REPORT.md",
+          "line": 243,
+          "saved_bullet_sha256": "256bc335adbe3f4bbde0307bcc697a872d39e506d7f7d6f6a0b72d32e230c118",
+          "source_bytes": 24913,
+          "source_sha256": "790a3f1f3383b0f0b22b2f025dfb76a8963316f8cbf59c7c6cd9b1c2d235d70c",
+          "source_line_count": 267
+        },
+        {
+          "index": 88,
+          "source": "exchange/session-prepared-2026-09-25/doors/test-db-template-BYPASS-DOOR-4817/REPORT.md",
+          "line": 246,
+          "saved_bullet_sha256": "61fea94c6645abda4c6471d88c548dcdfb52d40526214e957f53f19bac6dd1f9",
+          "source_bytes": 24913,
+          "source_sha256": "790a3f1f3383b0f0b22b2f025dfb76a8963316f8cbf59c7c6cd9b1c2d235d70c",
+          "source_line_count": 267
+        },
+        {
+          "index": 89,
+          "source": "exchange/session-prepared-2026-09-25/doors/test-db-template-PLAN-DOOR-4750/REPORT.md",
+          "line": 240,
+          "saved_bullet_sha256": "5ebbd6f7f4db5102d6c6e8941c04865cb5afed735a07f7c29c83187861bdd9e7",
+          "source_bytes": 22692,
+          "source_sha256": "e96cf7dab52a14237ca5a6777c3ebeac687611362181f66815c1d56f9d48b26c",
+          "source_line_count": 250
+        },
+        {
+          "index": 90,
+          "source": "exchange/session-prepared-2026-09-25/doors/th1-whole-campus-proof-PLAN-DOOR-4760/REPORT.md",
+          "line": 229,
+          "saved_bullet_sha256": "08939060bcdac7b82b5f3918b3e4a4fd14bc4e8f95023c8c1737eb7ac2e9f865",
+          "source_bytes": 22939,
+          "source_sha256": "83661bfa2fb494ad13ef479b8f9cdaad35293e632db0c47a28d1933c08b9add7",
+          "source_line_count": 252
+        },
+        {
+          "index": 91,
+          "source": "exchange/session-prepared-2026-09-25/doors/th1-whole-campus-proof-PLAN-DOOR-4760/REPORT.md",
+          "line": 236,
+          "saved_bullet_sha256": "69b3184579ef0b56675e7796287a70cccfbfd4e80222eb83042d11a12f00919b",
+          "source_bytes": 22939,
+          "source_sha256": "83661bfa2fb494ad13ef479b8f9cdaad35293e632db0c47a28d1933c08b9add7",
+          "source_line_count": 252
+        },
+        {
+          "index": 92,
+          "source": "exchange/session-prepared-2026-09-25/doors/th1-whole-campus-proof-PLAN-DOOR-4760/REPORT.md",
+          "line": 237,
+          "saved_bullet_sha256": "0cd43d0de593622457b5b54a36812027ec23261a8482b76fec0d24bf6a5822e1",
+          "source_bytes": 22939,
+          "source_sha256": "83661bfa2fb494ad13ef479b8f9cdaad35293e632db0c47a28d1933c08b9add7",
+          "source_line_count": 252
+        },
+        {
+          "index": 93,
+          "source": "exchange/session-prepared-2026-09-25/makers/dl1-delivery-matrix-CURE-MAKER-4794/REPORT.md",
+          "line": 152,
+          "saved_bullet_sha256": "defa4a0650feb22c6cfe299947e6e7caa8b3c8c41eec8222f42a211a1ae9f19c",
+          "source_bytes": 18084,
+          "source_sha256": "7a1da9d43ebe5e28054b06358f0a1c5d294445ed43bd0a923bea014ee25bed04",
+          "source_line_count": 163
+        },
+        {
+          "index": 94,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-canon-lag-4673/REPORT.md",
+          "line": 215,
+          "saved_bullet_sha256": "0e4154ff2b09efd09eea68640856969565f7d5d074e59343fb1b37372aa8c5ee",
+          "source_bytes": 18098,
+          "source_sha256": "6dd2f3fbd92d48ce783b5cb79c8e4c4a7d9d3cd479d8837f160ce19e176cc799",
+          "source_line_count": 236
+        },
+        {
+          "index": 95,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-canon-lag-4673/REPORT.md",
+          "line": 217,
+          "saved_bullet_sha256": "7e28f0f28b2a6475cd5ef2e469c8c0b6781f6b1c69f40886794c3bfe66da351c",
+          "source_bytes": 18098,
+          "source_sha256": "6dd2f3fbd92d48ce783b5cb79c8e4c4a7d9d3cd479d8837f160ce19e176cc799",
+          "source_line_count": 236
+        },
+        {
+          "index": 96,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-cut-c-performer-4677/REPORT.md",
+          "line": 247,
+          "saved_bullet_sha256": "bc89836a7acc68e6b9deedf37391fc21fa87084173526eb4598c90868e996fd1",
+          "source_bytes": 25265,
+          "source_sha256": "e94c042c4b4c3b18153251fcb3cfd2a891ccea0f68586903902dc17b94505881",
+          "source_line_count": 265
+        },
+        {
+          "index": 97,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-cut-c-witness-words-MAKER-4694/REPORT.md",
+          "line": 116,
+          "saved_bullet_sha256": "c1e2c74092584848ea907ba517a6336b2287297b09e9a6af241396966b77bd11",
+          "source_bytes": 11795,
+          "source_sha256": "c11a97a5077a586ce11fd054db6c5ca03fc5fbd060149d1ac77352e25b15a603",
+          "source_line_count": 131
+        },
+        {
+          "index": 98,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-cut-c-witnesses-cure-4676/REPORT.md",
+          "line": 160,
+          "saved_bullet_sha256": "7a52fd34a4fb8bd9083936264fc16a2608c71d5142bba05eed43bb6911d9bde1",
+          "source_bytes": 12801,
+          "source_sha256": "3efc83dd09823807411a311b31f0904f77d7eb97d378d4112bd37e93093fcdea",
+          "source_line_count": 189
+        },
+        {
+          "index": 99,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-E27-cure-MAKER-4717/REPORT.md",
+          "line": 185,
+          "saved_bullet_sha256": "1c3bb3801f6db9bec93d909f5ea351af59954f88554b0655c3e3c8a7d04057e5",
+          "source_bytes": 20240,
+          "source_sha256": "92d7073999d6c4581a2ac4f17d36c0dd2aab3266c88a79986e42afcf6bcbd8d4",
+          "source_line_count": 210
+        },
+        {
+          "index": 100,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-refusal-names-4652/REPORT.md",
+          "line": 110,
+          "saved_bullet_sha256": "9cea7e106d76f31d016ad929f2b80b19b51b1d3a8e6c05c24abeb7e63477dfbe",
+          "source_bytes": 12291,
+          "source_sha256": "fae3e6cc0a8a09512bca25e7e77ca83faef71b95edf7b09d0ba47c5d2249f5b5",
+          "source_line_count": 118
+        },
+        {
+          "index": 101,
+          "source": "exchange/session-prepared-2026-09-25/makers/ov1-never-deleted-BUILDER-4787/REPORT.md",
+          "line": 269,
+          "saved_bullet_sha256": "6ad31413860b41aa292a888b7e7ff4f8019fd2325f40abdb13bdab5855ded9f8",
+          "source_bytes": 29030,
+          "source_sha256": "91e6451b6c24768514ce5d11d1aa6c7633cd606cd257359d2a95249fd3b720a0",
+          "source_line_count": 290
+        },
+        {
+          "index": 102,
+          "source": "exchange/session-prepared-2026-09-25/makers/ov1-never-deleted-BUILDER-4787/REPORT.md",
+          "line": 278,
+          "saved_bullet_sha256": "6be49049c049c3a0b2a5b2611b9abb851e566b0b672cc17ce20a713744e2953d",
+          "source_bytes": 29030,
+          "source_sha256": "91e6451b6c24768514ce5d11d1aa6c7633cd606cd257359d2a95249fd3b720a0",
+          "source_line_count": 290
+        },
+        {
+          "index": 103,
+          "source": "exchange/session-prepared-2026-09-25/makers/ra1-living-audience-BUILDER-4804/REPORT.md",
+          "line": 309,
+          "saved_bullet_sha256": "49cf38e7b4142cf45a0fcdac56a0eb2b33444ea987d05b9dd3ceedfb89f55272",
+          "source_bytes": 28585,
+          "source_sha256": "6ace55808ff79abdfc3dd469dd1fd71b59930a8a25dfe8069c7c722ffe08513a",
+          "source_line_count": 329
+        },
+        {
+          "index": 104,
+          "source": "exchange/session-prepared-2026-09-25/makers/ride-back-WITNESS-MAKER-4696/REPORT-r3.md",
+          "line": 276,
+          "saved_bullet_sha256": "7aa1a8ea93fb36ea2610ba4c021863af42ff341f6a3213abbcce7b6dc8f4cb99",
+          "source_bytes": 24117,
+          "source_sha256": "eea8d1b5a379e053150ea761064c1c80b3ba0caa4181db405cc121a27d235123",
+          "source_line_count": 294
+        },
+        {
+          "index": 105,
+          "source": "exchange/session-prepared-2026-09-25/makers/rideback-pair-LANDING-MAKER-4786/REPORT.md",
+          "line": 161,
+          "saved_bullet_sha256": "abad53443408be94b1ea7dfdb414e5facc434337090eac1d65e0d29613c3ed94",
+          "source_bytes": 16745,
+          "source_sha256": "08fcc3d513e9a06cd5ad51b392f5586658bece0fe8759f9a971614bd23bce2a7",
+          "source_line_count": 183
+        },
+        {
+          "index": 106,
+          "source": "exchange/session-prepared-2026-09-25/makers/sms-distress-MAKER-4691/REPORT.md",
+          "line": 207,
+          "saved_bullet_sha256": "793cd25284f0e6345a404476d2db6fc5a839275df9dcccc9a252d21f50b83944",
+          "source_bytes": 20017,
+          "source_sha256": "c2dc82186867dadf934b55d3aaead225ae505315355a51410e63b1cc569299e0",
+          "source_line_count": 223
+        },
+        {
+          "index": 107,
+          "source": "exchange/session-prepared-2026-09-25/makers/test-db-template-BUILDER-4797/REPORT.md",
+          "line": 283,
+          "saved_bullet_sha256": "c6e29c60be7ef63eedf0bf2b24e630b83c7b117a432cda369b33d5128015ebe3",
+          "source_bytes": 28876,
+          "source_sha256": "02ca5543f503b55bf7c85738f03dea910f682768c279cb3ec1e9cd146e645c7d",
+          "source_line_count": 302
+        },
+        {
+          "index": 108,
+          "source": "exchange/session-prepared-2026-09-25/makers/test-db-template-WITNESS-MAKER-4752/REPORT.md",
+          "line": 212,
+          "saved_bullet_sha256": "5b2f5f0191a4778443bacb19528d1a6564d230c1a167d26079a1751a0b1c52ef",
+          "source_bytes": 25466,
+          "source_sha256": "872ee59bda282d08f837607784ee609cabb9f2a6c00f8bf23d647b5a93f5f443",
+          "source_line_count": 230
+        },
+        {
+          "index": 109,
+          "source": "exchange/session-prepared-2026-09-25/makers/th1-whole-chain-BUILDER-4823/REPORT.md",
+          "line": 251,
+          "saved_bullet_sha256": "f5a9c08e52c509d63fdffa5570fc00d25c5484ed0f6e43cf40cac6fe63855114",
+          "source_bytes": 26577,
+          "source_sha256": "ae25a1229f45e046a775770ef6508392fa7f541b42d18fe2279fccc59cf64800",
+          "source_line_count": 266
+        },
+        {
+          "index": 110,
+          "source": "exchange/session-prepared-2026-09-25/makers/th1-whole-chain-BUILDER-4823/REPORT.md",
+          "line": 253,
+          "saved_bullet_sha256": "0decb58edca09af6883c99614d7363377f67121c440380d2722727cd9f1e08f4",
+          "source_bytes": 26577,
+          "source_sha256": "ae25a1229f45e046a775770ef6508392fa7f541b42d18fe2279fccc59cf64800",
+          "source_line_count": 266
+        }
+      ]
+    },
+    "CNV-walled": {
+      "occurrences": 45,
+      "distinct_reports": 44,
+      "entries": [
+        {
+          "index": 1,
+          "source": "exchange/session-prepared-2026-09-25/doors/au2-audience-step2-PLAN-DOOR-4791/ERRATA-1-RECHECK-REPORT.md",
+          "line": 200,
+          "saved_bullet_sha256": "5871fa06c65400f385d1ecd64ec018190ba145b37c8395fcdceb4c91def2eff2",
+          "source_bytes": 19439,
+          "source_sha256": "41943babe229977dc62cca883067551023cd948e78636e8e1c6990d0f3543d62",
+          "source_line_count": 210
+        },
+        {
+          "index": 2,
+          "source": "exchange/session-prepared-2026-09-25/doors/au2-audience-step2-PLAN-DOOR-4791/REPORT.md",
+          "line": 272,
+          "saved_bullet_sha256": "34f8711181f089521b87f16b0e6992de329df0dcd12dd4c1c1db1abb822ff538",
+          "source_bytes": 27460,
+          "source_sha256": "109d01b93f903c1a679eb5c1878ecd4e909415e5a7e4d172d6872f52c323add4",
+          "source_line_count": 290
+        },
+        {
+          "index": 3,
+          "source": "exchange/session-prepared-2026-09-25/doors/em1-texted-emergency-end-PLAN-DOOR-4741/REPORT.md",
+          "line": 207,
+          "saved_bullet_sha256": "d1b31138bcbb628a3d3b032359f894f1b46eb838c01ad6ad45de812f8435c8f7",
+          "source_bytes": 21405,
+          "source_sha256": "6084beb43449d2e489cc89c0e9b283973e5c181e6a35500b8f462266bc253636",
+          "source_line_count": 220
+        },
+        {
+          "index": 4,
+          "source": "exchange/session-prepared-2026-09-25/doors/em1-texted-end-ORDINARY-DOOR-4801/REPORT.md",
+          "line": 305,
+          "saved_bullet_sha256": "3924ce637ef2f13097a92658f8f09e84a0f7f63424fbcc16d2da2b35e25ae225",
+          "source_bytes": 32546,
+          "source_sha256": "c7bfa0465486c4fab4771b69c233fa14ce62f3a1d7c51122e7da3b343347abfe",
+          "source_line_count": 332
+        },
+        {
+          "index": 5,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-console-lexicon-DOOR-4669/REPORT.md",
+          "line": 208,
+          "saved_bullet_sha256": "d934a7264dbbc6e61defb07ec7b46eebe7e061e292afadc41e8b3f447d31e552",
+          "source_bytes": 21753,
+          "source_sha256": "c5569d38a7cd07018fab097c87f809beb010b9b6f11ac4409d1b76ef7b0661b7",
+          "source_line_count": 210
+        },
+        {
+          "index": 6,
+          "source": "exchange/session-prepared-2026-09-25/doors/governed-cut-c-witness-words-DOOR-4700/REPORT.md",
+          "line": 208,
+          "saved_bullet_sha256": "4990e6c465ad093fcceb61ea3cd2bf81a53786461e4d27b6db8f96e7c0070186",
+          "source_bytes": 22336,
+          "source_sha256": "05523e7b3fc0850e33f231fbd7c27c6d1182db46195ae9d813923e93af12fabc",
+          "source_line_count": 224
+        },
+        {
+          "index": 7,
+          "source": "exchange/session-prepared-2026-09-25/doors/gs1-grave-stems-PLAN-DOOR-4800/REPORT.md",
+          "line": 299,
+          "saved_bullet_sha256": "953137d8666428e6dfe6167460bb6d493e4db3aafff2c793dc46d2ab5bf8407a",
+          "source_bytes": 30153,
+          "source_sha256": "432466e3b50a6693f88a93e572d709364d1f129f44cb0ceacf0718727cf70c41",
+          "source_line_count": 313
+        },
+        {
+          "index": 8,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L2-RECHECK-REPORT.md",
+          "line": 183,
+          "saved_bullet_sha256": "ebff1fefb59745f6bf4054b195ecbe2ae33a0947ebfc395f021fb2e1722601a0",
+          "source_bytes": 13146,
+          "source_sha256": "b2416e865dbe22d3dbea0d15f2a2ed25c09c6925b1765af13e30acb07df97b00",
+          "source_line_count": 194
+        },
+        {
+          "index": 9,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L2-REPORT.md",
+          "line": 220,
+          "saved_bullet_sha256": "66500e837b567d8f3c2f6fac61198d665fdbaf6dded0649a14df5aeb6771ebe9",
+          "source_bytes": 16194,
+          "source_sha256": "87c2b7ef7015f6141264f0125c7596ab18a28a17918c1431bdc7cf168767781a",
+          "source_line_count": 230
+        },
+        {
+          "index": 10,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L3-REPORT.md",
+          "line": 216,
+          "saved_bullet_sha256": "66500e837b567d8f3c2f6fac61198d665fdbaf6dded0649a14df5aeb6771ebe9",
+          "source_bytes": 15139,
+          "source_sha256": "c6ed0e90e0bd57cd9f19c4e1b9cc9209545e426a53226c136581c3b20fbbe7c3",
+          "source_line_count": 226
+        },
+        {
+          "index": 11,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L4-REPORT.md",
+          "line": 212,
+          "saved_bullet_sha256": "ebff1fefb59745f6bf4054b195ecbe2ae33a0947ebfc395f021fb2e1722601a0",
+          "source_bytes": 13822,
+          "source_sha256": "2734195d282ffc10d1eff4552ecb396258b095183a48c841c7a00a42d958d8f3",
+          "source_line_count": 221
+        },
+        {
+          "index": 12,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L5-REPORT.md",
+          "line": 183,
+          "saved_bullet_sha256": "ebff1fefb59745f6bf4054b195ecbe2ae33a0947ebfc395f021fb2e1722601a0",
+          "source_bytes": 12534,
+          "source_sha256": "103331305cb0ee0c2d945155f0bdae346dc5ca773961ba99133568387a781a9c",
+          "source_line_count": 196
+        },
+        {
+          "index": 13,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/L6-REPORT.md",
+          "line": 194,
+          "saved_bullet_sha256": "ebff1fefb59745f6bf4054b195ecbe2ae33a0947ebfc395f021fb2e1722601a0",
+          "source_bytes": 13240,
+          "source_sha256": "617c1f43cdf897416fa13870f16cb3d74a8972eaed5608f6278f829507444658",
+          "source_line_count": 204
+        },
+        {
+          "index": 14,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/RECHECK-REPORT.md",
+          "line": 219,
+          "saved_bullet_sha256": "5f370fe35f803ba0f45e6fd34bbdc5ee3567241a2ba993ac24b6a951261e6731",
+          "source_bytes": 17005,
+          "source_sha256": "23d2bd1926272c5e3349cfcec2b6f1563e3d8fbafa6c398c6940dd8aaf782cb5",
+          "source_line_count": 236
+        },
+        {
+          "index": 15,
+          "source": "exchange/session-prepared-2026-09-25/doors/l1-LANDING-DOOR-4716/REPORT.md",
+          "line": 359,
+          "saved_bullet_sha256": "38c25565e4cad66c8a361f63fec16f7ceb00b7651b6606f1bbf3282f73166129",
+          "source_bytes": 29358,
+          "source_sha256": "bbf97907cb5493ec454fda11fa43145aa7b7cd9288a058f51358d0f3c7b33556",
+          "source_line_count": 384
+        },
+        {
+          "index": 16,
+          "source": "exchange/session-prepared-2026-09-25/doors/la1-member-language-PLAN-DOOR-4821/REPORT.md",
+          "line": 201,
+          "saved_bullet_sha256": "d5c1f9881e5e1c27551e03501688241e0e949a4e5e475adafe3e26aef0b6ab8b",
+          "source_bytes": 21075,
+          "source_sha256": "f44506427f8e7a090a0aa8874db740ba26e0bcdb4f04ff9014dca401c61c56f4",
+          "source_line_count": 215
+        },
+        {
+          "index": 17,
+          "source": "exchange/session-prepared-2026-09-25/doors/landing-plan-DOOR-4708/REPORT.md",
+          "line": 375,
+          "saved_bullet_sha256": "16425b70e0dd0012a337e24dabfe6310869f92f7cd2a9bb4c3a10936ed5cc346",
+          "source_bytes": 32727,
+          "source_sha256": "18f8043e9354da3b61d4f946551ceaf982c61d488dd458797359694cf64304af",
+          "source_line_count": 394
+        },
+        {
+          "index": 18,
+          "source": "exchange/session-prepared-2026-09-25/doors/or1-cp1-instrument-units-PLAN-DOOR-4742/REPORT.md",
+          "line": 317,
+          "saved_bullet_sha256": "cb5660f6df714d858f77e3ac874450e77b336ee379ff90fda8f0360ef1fa61cd",
+          "source_bytes": 31260,
+          "source_sha256": "dd6932003591c08b6a971716784300553d056f00244caad65e23b940e0ce3ca2",
+          "source_line_count": 327
+        },
+        {
+          "index": 19,
+          "source": "exchange/session-prepared-2026-09-25/doors/or1-cp1-instrument-units-PLAN-DOOR-4742/V2-RECHECK-REPORT.md",
+          "line": 229,
+          "saved_bullet_sha256": "a151cbd78f360747190795daf51e5b9aba157f036cd98767a78cd26a11c5276a",
+          "source_bytes": 21568,
+          "source_sha256": "05fdadc2ded72816d545894b2ac8cd1b5d0520a93b5bbad894338bca2861d30c",
+          "source_line_count": 240
+        },
+        {
+          "index": 20,
+          "source": "exchange/session-prepared-2026-09-25/doors/pii1-e164-LANDING-DOOR-4815/REPORT.md",
+          "line": 303,
+          "saved_bullet_sha256": "5df6141e8fcc28a0805c1b330c5dc3cd09ed523a3b47b9f4d068c6676fd9dbca",
+          "source_bytes": 30999,
+          "source_sha256": "3eeb412ecf65a54cc8d09b0c031935aa68ff0f8d1a3592b7fc228e8c7d6545a5",
+          "source_line_count": 328
+        },
+        {
+          "index": 21,
+          "source": "exchange/session-prepared-2026-09-25/doors/pii1-phone-guard-ORDINARY-DOOR-4782/REPORT.md",
+          "line": 252,
+          "saved_bullet_sha256": "ac5d2d183bb9c5f61f6a20789217361ecf885741c2ca72112277ad7eac40edff",
+          "source_bytes": 29096,
+          "source_sha256": "1b4c7ddf41b541266abc88fb0827c8ead7bb07fd4ad818aeb3ce96beff29044c",
+          "source_line_count": 271
+        },
+        {
+          "index": 22,
+          "source": "exchange/session-prepared-2026-09-25/doors/pii1-phone-guard-PLAN-DOOR-4751/REPORT.md",
+          "line": 260,
+          "saved_bullet_sha256": "1265dcdb23fbbfda0ceb097f986f58dbc8f51309c8b8a8dda2319f6b8db788c0",
+          "source_bytes": 24796,
+          "source_sha256": "45cb48fcdef48c0c6ca4c0a1f14a9ecd972c52c1db065ffc092bc60759453c29",
+          "source_line_count": 281
+        },
+        {
+          "index": 23,
+          "source": "exchange/session-prepared-2026-09-25/doors/pii1-phone-guard-PLAN-DOOR-4751/REPORT.md",
+          "line": 262,
+          "saved_bullet_sha256": "05037e924c71349bc1b8862a0c06be5e95b93e9aced67c3d02fe273c0c34619b",
+          "source_bytes": 24796,
+          "source_sha256": "45cb48fcdef48c0c6ca4c0a1f14a9ecd972c52c1db065ffc092bc60759453c29",
+          "source_line_count": 281
+        },
+        {
+          "index": 24,
+          "source": "exchange/session-prepared-2026-09-25/doors/records-part-14-DOOR-4710/REPORT.md",
+          "line": 140,
+          "saved_bullet_sha256": "f42098c80c564113a61ef073f2157a8de9aac5790d0fde1bceb190858ee8ee3a",
+          "source_bytes": 18172,
+          "source_sha256": "4cd6a6253291eebbc12703f782a8c4db428213de00189eeb3f9e6dda17ffa82c",
+          "source_line_count": 154
+        },
+        {
+          "index": 25,
+          "source": "exchange/session-prepared-2026-09-25/doors/records-part-15-DOOR-4710/REPORT-FULL-READING.md",
+          "line": 168,
+          "saved_bullet_sha256": "7917555bbda6abc8ea61cd5aae6f8a38d8bac1709733ca6bc6a1c0144ed4a8e2",
+          "source_bytes": 16586,
+          "source_sha256": "90c8a14ae10a5b5f9d3852603057ac88a11fa5664cb22aa6cdd90fe7d28b8a0c",
+          "source_line_count": 184
+        },
+        {
+          "index": 26,
+          "source": "exchange/session-prepared-2026-09-25/doors/records-part-15-DOOR-4710/REPORT-PR317.md",
+          "line": 219,
+          "saved_bullet_sha256": "034ad38df35a09dbf94f3f6bb5975ebcd90d6fa2853a050024c9b0ac2cdd8126",
+          "source_bytes": 19109,
+          "source_sha256": "805894bc0f4afcbea551c8f65bf44d148ee208fdb77de2745d036c759785afd0",
+          "source_line_count": 235
+        },
+        {
+          "index": 27,
+          "source": "exchange/session-prepared-2026-09-25/doors/records-part-15-DOOR-4710/REPORT.md",
+          "line": 181,
+          "saved_bullet_sha256": "e0305786549257bcd0863ab72d71922673af73464c01d48f960dc8565e2d200d",
+          "source_bytes": 20383,
+          "source_sha256": "e79df0175feaf7a89c302b27a5374d91fe2daf75eab36f81d2059f8b06a43714",
+          "source_line_count": 201
+        },
+        {
+          "index": 28,
+          "source": "exchange/session-prepared-2026-09-25/doors/records-part-15-SECOND-DOOR-4745/REPORT.md",
+          "line": 217,
+          "saved_bullet_sha256": "a1abc87e7184f727060aa37c83e2e80c7b748a10fab3bb7ca2ebb3235ad2a732",
+          "source_bytes": 25120,
+          "source_sha256": "7ca12cf8d51eec1fdec8a9e2207f162ba24e7ed33069c29b6bc178bb0217aba5",
+          "source_line_count": 236
+        },
+        {
+          "index": 29,
+          "source": "exchange/session-prepared-2026-09-25/doors/ride-back-BUILD-DOOR-4720/REPORT.md",
+          "line": 416,
+          "saved_bullet_sha256": "4b8631a1e1e926997cefc0c246e156e43c0af300d5acc5f474c6ee2907fac477",
+          "source_bytes": 32745,
+          "source_sha256": "f18f9816041a72478327157ee170b210c77981dbb5ed447a7f754f893ec0c554",
+          "source_line_count": 430
+        },
+        {
+          "index": 30,
+          "source": "exchange/session-prepared-2026-09-25/doors/ride-back-PLAN-DOOR-4689/REPORT.md",
+          "line": 393,
+          "saved_bullet_sha256": "cbb9d9965c076f51af4ec6b3812e6bdd2439c15fcff81530ffde6d3afcaba346",
+          "source_bytes": 36424,
+          "source_sha256": "9e79dd80b36ff8f307a2165a47504432d163e4714c1d40fc4e172c2759f97aa3",
+          "source_line_count": 397
+        },
+        {
+          "index": 31,
+          "source": "exchange/session-prepared-2026-09-25/doors/ride-back-PLAN-DOOR-4689/V3-REPORT.md",
+          "line": 347,
+          "saved_bullet_sha256": "641d845a4f92bfcfca34cdb24e7580b666e286b020e07c139adb675da5daf873",
+          "source_bytes": 25271,
+          "source_sha256": "dc0e2787fd568717e735c3b7845b181b057d540d316b7cbdaa6b47f73afc27b0",
+          "source_line_count": 355
+        },
+        {
+          "index": 32,
+          "source": "exchange/session-prepared-2026-09-25/doors/rideback-pair-LANDING-DOOR-4793/REPORT.md",
+          "line": 299,
+          "saved_bullet_sha256": "e662dfc4285cc2d8329f8f7773a0e47ffb17db7bd073ed5e9361bac86677d53c",
+          "source_bytes": 29147,
+          "source_sha256": "da838f3ab412fc6356ec480b1603583db8d02baa56cbc69d90efe9a2d05ee1d9",
+          "source_line_count": 313
+        },
+        {
+          "index": 33,
+          "source": "exchange/session-prepared-2026-09-25/doors/sms-distress-PLAN-DOOR-4687/REPORT.md",
+          "line": 193,
+          "saved_bullet_sha256": "2af53c02d07c21d5bf96f231e4e7f901943d191d82bec0e6696b8cc28a20c340",
+          "source_bytes": 23780,
+          "source_sha256": "5707b3bbf5dfe49b98234f3c68e4bb358849754de91f147aed6f24bc50cce60e",
+          "source_line_count": 196
+        },
+        {
+          "index": 34,
+          "source": "exchange/session-prepared-2026-09-25/doors/test-db-template-ORDINARY-DOOR-4816/REPORT.md",
+          "line": 303,
+          "saved_bullet_sha256": "6c166b74c2379dc46215edcbdd79591d52eb7e7a59587e30c838a4d76cf4382f",
+          "source_bytes": 30683,
+          "source_sha256": "7d4a844ef8df11ab60352b3c17424781a630b809a707f8db8343f08aabe18242",
+          "source_line_count": 318
+        },
+        {
+          "index": 35,
+          "source": "exchange/session-prepared-2026-09-25/makers/governed-0127-amendments-4664/REPORT.md",
+          "line": 220,
+          "saved_bullet_sha256": "25ffd989b05fa9840982a60523727da8fffe707e53a96695d7c40d5667be3d3b",
+          "source_bytes": 25530,
+          "source_sha256": "028078bdbdc825453cab21d7e2f4fde24ccd00e23ec62da656944977bd2198a1",
+          "source_line_count": 254
+        },
+        {
+          "index": 36,
+          "source": "exchange/session-prepared-2026-09-25/makers/l1-LANDING-MAKER-4715/REPORT-L2-r2.md",
+          "line": 229,
+          "saved_bullet_sha256": "38c25565e4cad66c8a361f63fec16f7ceb00b7651b6606f1bbf3282f73166129",
+          "source_bytes": 28070,
+          "source_sha256": "4df1ab1aff86dc812c382939bc3a0fa083c3afcec4fcf51fda4f1cabe079f0ad",
+          "source_line_count": 239
+        },
+        {
+          "index": 37,
+          "source": "exchange/session-prepared-2026-09-25/makers/l1-LANDING-MAKER-4715/REPORT-L2.md",
+          "line": 273,
+          "saved_bullet_sha256": "38c25565e4cad66c8a361f63fec16f7ceb00b7651b6606f1bbf3282f73166129",
+          "source_bytes": 35455,
+          "source_sha256": "4f9962fcb692c26041b0bb121e89707eb580ee133b95951cebf7a4f36fc0ec4e",
+          "source_line_count": 282
+        },
+        {
+          "index": 38,
+          "source": "exchange/session-prepared-2026-09-25/makers/l1-LANDING-MAKER-4715/REPORT-r2.md",
+          "line": 417,
+          "saved_bullet_sha256": "38c25565e4cad66c8a361f63fec16f7ceb00b7651b6606f1bbf3282f73166129",
+          "source_bytes": 66284,
+          "source_sha256": "6d798f2e669ef0ed3129d4675d9e55d20c463aea8c75f0fe12f8acad9de24421",
+          "source_line_count": 430
+        },
+        {
+          "index": 39,
+          "source": "exchange/session-prepared-2026-09-25/makers/l1-LANDING-MAKER-4715/REPORT.md",
+          "line": 595,
+          "saved_bullet_sha256": "4fda4f261f9a87ca88f670668849c193496ba67f32849fe28d8c5b2dc856e8c0",
+          "source_bytes": 83692,
+          "source_sha256": "955bb316cd1e3e6050e2e6cceca10d44d6f4c755744b6f258f3116d4f5f257c9",
+          "source_line_count": 608
+        },
+        {
+          "index": 40,
+          "source": "exchange/session-prepared-2026-09-25/makers/pii1-phone-guard-BUILDER-4768/REPORT.md",
+          "line": 226,
+          "saved_bullet_sha256": "4638504e5af0a6391f45fc43f4736be6d70c47f3abde4ac17d7caed949d4a79e",
+          "source_bytes": 18883,
+          "source_sha256": "5f0b535a08e4d647d9fa0f060555de5114dcc21b4c28ed187b3c166d162b9295",
+          "source_line_count": 251
+        },
+        {
+          "index": 41,
+          "source": "exchange/session-prepared-2026-09-25/makers/pii1-phone-guard-WITNESS-MAKER-4758/REPORT.md",
+          "line": 172,
+          "saved_bullet_sha256": "c6cd42498ef7e40e1d214da995bd57ee85a33df569cd4b8154d62b00035b4822",
+          "source_bytes": 19394,
+          "source_sha256": "9504ccf1c541236e91366dc2ae298c1fa2ccf3486e27c4f7944f2603e8630bed",
+          "source_line_count": 183
+        },
+        {
+          "index": 42,
+          "source": "exchange/session-prepared-2026-09-25/makers/records-part-14-LANDING-MAKER-4709/REPORT.md",
+          "line": 215,
+          "saved_bullet_sha256": "81852a42ed727fd1e647e400030480c330a7fbe2b4622be74707ea6300132e63",
+          "source_bytes": 28185,
+          "source_sha256": "ca056fdd3da79d646a665ccf3f83ba6b66e762b4b4fd3598462f712bccbd7ff3",
+          "source_line_count": 239
+        },
+        {
+          "index": 43,
+          "source": "exchange/session-prepared-2026-09-25/makers/records-part-15-LANDING-MAKER-4709/REPORT-COPY-REPORT-CURE.md",
+          "line": 176,
+          "saved_bullet_sha256": "14f61f22018de90fb6411358e663c0f2be7cf513cab808bb2b42cc967fa2da70",
+          "source_bytes": 16508,
+          "source_sha256": "6e6e51b6fe2165a03278188e53409ee798174023450c4bfa46a26b7f5155a3f2",
+          "source_line_count": 177
+        },
+        {
+          "index": 44,
+          "source": "exchange/session-prepared-2026-09-25/makers/records-part-15-LANDING-MAKER-4709/REPORT.md",
+          "line": 211,
+          "saved_bullet_sha256": "7239cad2f1371148d956c9099f1dc011a6cf53df3ed6f9874dd82146864944eb",
+          "source_bytes": 28830,
+          "source_sha256": "e733e3ced72c81a5484e2723d045cea28991cbdb11ea5b1ed0a280f6a2d1a167",
+          "source_line_count": 228
+        },
+        {
+          "index": 45,
+          "source": "exchange/session-prepared-2026-09-25/makers/records-recut-LANDING-MAKER-4709/REPORT-A.md",
+          "line": 182,
+          "saved_bullet_sha256": "bd94e089c3629fe33dc445e4a4ae5a29ceae879c50e4fd82d690d28c5ebd8ebd",
+          "source_bytes": 18809,
+          "source_sha256": "9f924d1ff08e22197f6ae0b5d36e7747aadb4766e15c23954d931c11f662efb3",
+          "source_line_count": 197
+        }
+      ]
+    }
+  }
+}
