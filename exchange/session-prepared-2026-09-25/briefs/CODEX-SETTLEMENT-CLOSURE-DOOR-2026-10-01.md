@@ -48,3 +48,16 @@ Use exact original keys/full saved rows and original scope; no truncated decider
 Reviewer made none of these trace/correction artifacts. Earlier QG source authorship bars QG product approval only; no such approval is requested. Cost report was made by this reviewer, so refer to its recorded status without claiming a new independent acceptance of it.
 
 Return full FINAL_ANSWER with exact coverage, finite findings/cures, corrected-original-key index, genuinely ready founder-only candidates if any, and remaining unknowns. Separate correction recheck from175-entry review verdict. Whole closure remains impossible while other1051 entries and substantive residuals are unreviewed/unsettled. All no-write/no-runtime/source exclusions of the original brief stand.
+
+
+## Bounded stage3 dispatch — 2026-10-01T17:13:17.582455+00:00
+
+Preserved stage2 full report: P/doors/CODEX-SETTLEMENT-CLOSURE-STAGE2-DOOR-2026-10-01.md,25104bytes,SHA2566eaadf4c79cc1d2689342ba577c8702d1c42ecbc2bbd57a9a26abed358463f64. Root adopts its refusal/limits and supplies corrigendum2 for independent review. Do not repeat the checked327 membership entries without a concrete finding.
+
+Review new193 original entries: A-PART05,54277bytes,SHA256c9e33543e3dd1afb357a95b2c69b091b68427bd165a510402a7307b0de3fdd43 (all113remaining HAND-UNOWNED); B-PART03,52557bytes,SHA25607d3bb83538b11da1d985b1eec99bf30d25e58e990c48857464537c25f37355e (all80 H/CN/A/W in4827). Confirm original membership/full-row meaning and challenge each adopted/retained decision against complete authority. Root found one escape mismatch inA05, mapped explicitly in corrigendum2. Check scope corrections against full S03/S04/S05, especially EX-2/KY-1/AO-2/SEC-7. Do not conflate missing implementation with missing selection.
+
+Review root-authored corrigendum2 and P/investigations/CODEX-AUDIT-ROOT-RESIDUAL-RESOLUTIONS-2-DRAFT-2026-10-01.md (17813bytes,SHA2562c6fb9c98a4ce40d0c7d94d49c408f56a845aa3d42286ecbfdcf3ea2bebd2baa). C8–C14 are concrete planning choices, not adopted PRs. P1/P2 need a readiness/authority judgment: does the existing law already choose a complete road, or is a genuine reserved fork proved for second-No sequencing and departed approver authority? Challenge both first/second and person costs; exact founder question/amendment remains a separate prepared artifact. P3 requires a consumer/effect matrix before class-policy ratification. Do not make a fresh founder question from missing implementation alone.
+
+Retain stage2's four omitted-body limits; use independently permitted primary evidence if a corresponding semantic claim is necessary. Never print a whole contact-bearing/sensitive-identifier line, open excluded sources, import product, run tests/runtime/network, or revisit stopped dump/Docker steps. All original role, source and hold rules remain. Reviewer is independent of these traces/corrections/proposals and must not approve its own QG product.
+
+Return a full bounded FINAL_ANSWER for preservation: separate193-entry membership/decision verdict, correction verdict, each C8–C14 disposition, P1/P2/P3 readiness and remaining exact gaps. Whole closure is still unavailable while858 remaining entries are outside the520-entry reviewed scope and unresolved consequences remain. No platform acceptance.
