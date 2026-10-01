@@ -1,0 +1,31 @@
+# Topic policy and copy-guard — independent readiness door
+
+Queued. Dispatch must name the exact preserved report scope, bytes and SHA256. Review only the dispatched portion, and only if you did not author it. T0/off-cliff/report-only under founder219/220; requested GPT-6.1 Sol High. This is a finite remaining audit review, not a sweep, product implementation or founder question dispatch.
+
+C=/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923;P=C/exchange/session-prepared-2026-09-25. Main=f05c1bc6be77437b03643cf3e9b7aac83a8eb36b; canon/product only exact origin/main Git blobs, admitted public exchange records direct. Read the entire preparation brief P/briefs/CODEX-SYMBOLIC-AND-COPY-GUARD-PREPARATION-2026-10-01.md,6495bytes SHA256df03a9fd44e621fd9501ce3907b655d049d1fb6b4fd9e4ecddbc0631a5495b91, the complete dispatched candidate and exact controlling current authority. Q26–29 have been sent, no selection is presumed; earlier pending questions and cost-gatedQ22 remain separate.
+
+## Topic portion
+
+Candidate: P/investigations/CODEX-SYMBOLIC-TOPIC-POLICY-PREPARATION-2026-10-01.md,34473bytes SHA256e0f584a70ed84d66718620ed2ee90bb1e6977ec2f4fd32fc3dd1f7ed8e659f15.
+
+Independently verify the six exact seed summaries, awaiting-ratification marker and the preserved orthogonal topic/lifecycle authority. Main0085 is3046bytes SHA2569ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d. Its public reference to a held lane does not authorize opening it. Challenge both failure directions: a seeded emergency label grants no unsupported power, but declaring every topic merely descriptive must not erase a genuinely selected substantive protection. R209 covers numbers; R201 truthful fictional DRAFT words does not ratify symbols or override policy. The removed 'at the pilot' phrase stays removed.
+
+Check all36 grouped interactions, actual urgency/consent/STOP/quiet-hours/high-need/freeze/shadow/cap/approval/privacy/life-safety effects and current rules. Differentiate supported facts, labels, classifications and authority. Mixed topics and unknown/default behavior must neither invent a seventh topic nor delay an existing immediate safety route. Unsupported 'must' or health inference is a person consequence, not decorative copy.
+
+Judge the proposed purpose-review consumer, ordinary versus reserved policy text, one-or-many assignment, exact release/artifact/history binding, current/elevated reads and lost/stale version behavior. A consumer specification lacking exact code/API seams is preparation only; determine whether any prospective symbolic-policy act is ready despite that remaining implementation, or whether exact missing evidence is needed before a genuine choice. Do not assume whole-tree absence. Root's bounded exact-symbol searches found no six-symbol/send_classes spelling in these four current-main blobs, which may be inspected as already admitted public seams: packages/spine/notify/compose.py53354bytes SHAddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452; notify/token.py25480bytes SHAcdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac; notify/send.py100466bytes SHA02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec; packages/spine/api/console_api.py200845bytes SHAd0831a09e0beb214a33ff0b1c03ce8afac5fa7b36761e8469ed11ce614a74e23. The shorthand notify paths have the same packages/spine/ prefix. These no-match observations do not prove unused data globally.
+
+A whole-policy question must show precise adopted effects/limits, meaningful first/second roads and person costs. Ratifying six unexplained labels or asking for a blanket override is not READY. Existing selected duties belong to ordinary implementation. No topic policy, new veto, ratification or outward words are accepted by preparation alone.
+
+## Copy-guard portion, only when candidate supplied
+
+Read the complete preserved candidate, exact original4828/SCF8 and4829/LKF1 provenance and the D10 authority addendum/current selected answer31 it identifies. Verify the actual bound instrument, catalog, literal fragments, design set, parser, signatures and API refusal semantics. _FOUNDER_D10 must retain its actual historical scope; never present a proposed LK v3 class as current-main API. An absent current catalog/tool is not a behavioral red.
+
+Differentiate (a) an existing allowed template slot, (b) new outward words, (c) design-set change, (d) accepted fragment class/evidence, (e) file exemption and (f) API acceptance change. R201 does not answer all six. Every affected literal/fragment must have an actual owner/authority, fictional truth predicate, artifact/version binding and a positive/negative witness. A DRAFT mark cannot make false state, wrong audience or unapproved meaning true. No whole-file loophole, regex substring bypass, catalog omission, stale signature or real-enclosure rendering may be accepted.
+
+Compare the narrow complete fragment-catalog/DRAFT road with an honestly raw intermediate surface, retaining the trigger to finish the promised consumer. Independently judge proposed exchange-only patches without applying them. Explicitly retain both independent reviews, normal/bypass instrument doors and source/witness/checker separation. Ask whether a reserved amendment is genuinely ready, not merely whether missing code needs to be written.
+
+## Return and limits
+
+Return separate verdicts, source identities, exact smallest complete cures, ordinary allocations and only ready founder choices with full first/second text, ambitious road and person costs. Distinguish static preparation, exact amendment, seated artifact and behavioral acceptance. No original ledger-status or whole-audit promotion.
+
+No writes/product imports/tests/runtime/containers/network/provider/model/paid calls/install/account/config/environment/private/vault/held-lane access, stopped SQL/router/reading52 recovery, broad parent inventory, agents/worktrees/commits/pushes. Current product only exact allowed main paths; whole sensitive/contact/session-reference lines withheld before display. Actual guard refusal stops the step verbatim with no alternate. Full final report preserved by root before reassignment.

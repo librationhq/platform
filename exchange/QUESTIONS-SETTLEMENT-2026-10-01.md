@@ -268,3 +268,103 @@ Recorded 2026-10-01T13:28:48.346698+00:00. Independent question door SAFE on rev
 
 
 **BATCH 27 dispatch receipt — 2026-10-01T13:30:59.035907+00:00:** the question tool accepted all three Q23–Q25 questions. The actual tool-call JSON was compared to the preserved pre-ask payload and matched exactly. No answer has arrived at this checkpoint; no default or recommendation is treated as consent. Q21 still owns reserved ruling218; Q22 remains unasked.
+
+
+---
+
+## BATCH 28 — four independently prepared reserved choices; written before asking
+
+Recorded 2026-10-01T21:48:50.008061+00:00. Ruling220 audit closure continues. Q21/ruling218 andQ23–25 remain unanswered;Q22 remains unmeasured/unready. This batch contains only new prospective choicesQ26–29, no assumed consent or sealed enactment.
+
+The independent policy question door and C32 door accept the first three payloads and the fourth complete question respectively. C32 door19097bytes SHA25604a3e17fed73bf04a8c211dd2bb4f783f9c45ff483d3371b84626862b546e0dd. Root mechanically verified the first three final objects equal the separately reviewed V2;Q29 is the exact door text with blockquote/header formatting normalized. Final JSON12066bytes SHA256e1f9ec1eef9186efdf815c53d40a48422e10c105ff62a609d60b8c58962a70cb at exchange/session-prepared-2026-09-25/briefs/CODEX-BATCH28-QUESTION-PAYLOAD-2026-10-01.json. The exact offered prompts, option order, full contracts and person costs follow.
+
+### Q26 — A campus has authoritatively ended the specific role that lawfully approved a notice. Should the approval continue for still-unentered recipients within its unchanged original scope and explicit validity, or require current approval first?
+
+Conditions for both Q26 and Q27, regardless of your selections:
+
+The choice concerns an authenticated institutional end of a specific approving-role grant, with verified recorder authority, affected family scope, effective/recorded times and append-only conflict/correction handling. Absence, off-shift status and a stale directory are not termination. Arrival order cannot settle conflicting institutional records; retraction cannot automatically revive authority or replay sends.
+
+Before signing, a new approval eligible for inherited use must present and commit the exact notice/audience/content scope, approving grant and explicit absolute validity end. This is the notice's lawful validity, not an invented second lifetime. Fictional values remain properly registered; real campus seating retains its existing authority. No seven-day universal real limit is selected.
+
+Legacy approvals are never rebound retroactively. Tokenless approvals retain R163's fresh-review requirement. A historical approval lacking the verifiable validity bound requires current bounded review of the genuinely unentered remainder before inherited use. Already-entered and uncertain operations retain their original identities, outcomes and reconciliation. The new remaining-scope review cannot resend completed recipients.
+
+Every actual entry checks the selected rule together with current validity, revocation, scope/content, consent, freeze and all applicable gates. The complete LK/IF/AR plan must inventory mutations and concrete call sites and supply its compatible lock/order contract. A preliminary claim is not that final gate; no physical remote-recall promise follows. A current operational owner accepts responsibility but gains no approval authority merely by owning a task.
+
+Expiry leaves unresolved duties visible. Renewal or extension requires applicable current approval; it cannot enlarge old authority silently. A replacement addition policy carries its own current reviewer, grant, artifact, commitment and supersession link. It preserves the original case approval's identity. Existing governed-handoff active-actor requirements remain unchanged.
+
+Both roads include the common prospective and legacy contract above. Neither can fabricate a historical expiry or replay completed/uncertain delivery.
+
+Evidence: the current reviewed case artifact and token have no committed validity end; a seven-day seed is introduced only at dispatch, and in-flight re-signing is refused. The policy has a separate commitment and approving grant. These options require the new bounded producers and independent witnesses described in the reviewed plan; neither is current behavior.
+
+#### Option 1
+
+First recommendation (Recommended) — bounded institutional continuity (ambitious). Continue under an accepted current operational owner until the original bound, revocation or an invalidating change. Show the authority change. This preserves timely delivery to people already lawfully approved and treats an institutional decision as a bounded act, rather than tying its life to staff tenure. Person cost: recipients may receive effects based on a former seat's judgment; present accountability, withdrawal and immutable limits must work. The substantial producer, review, race and recovery work is part of this road.
+
+#### Option 2
+
+Second recommendation — current authorized review of the remainder. Hold genuinely unentered recipients until a current authorized reviewer signs the exact remaining scope. Person benefit: current judgment precedes those effects. Person cost: a correct notice can be delayed by turnover, especially when no replacement reviewer is available. Named backup and visible overdue duties remain necessary; a task alone does not deliver the notice.
+
+### Q27 — Should a lawfully signed addition policy continue for unchanged within-envelope additions after its approving role ends, or require current policy approval first?
+
+All common prospective and legacy conditions shown in Q26 apply regardless of your selections. The two choices are independent.
+
+These are separate axes. Case continuity with current policy review is a substantive mixed road: original approved recipients continue while further additions wait. It is available explicitly, not treated as an implementation inconvenience. Fresh review of both remains available by selecting the second option twice. Notice extension never renews either authority automatically.
+
+Evidence: the current reviewed case artifact and token have no committed validity end; a seven-day seed is introduced only at dispatch, and in-flight re-signing is refused. The policy has a separate commitment and approving grant. These options require the new bounded producers and independent witnesses described in the reviewed plan; neither is current behavior.
+
+#### Option 1
+
+First recommendation (Recommended) — bounded institutional continuity (ambitious; broader road). Continue under an accepted current operational owner within the intersection of signed policy validity and notice lifetime, until revocation or invalidating change. This protects timely lawful additions, including people with declared dependence. Person cost: new recipients can be reached under a former seat's judgment, so envelope enforcement, withdrawal, current accountability and exact admission are essential.
+
+#### Option 2
+
+Second recommendation — current policy review. Hold further unentered additions until a current authorized reviewer signs the same or a narrower envelope under a distinct new approval identity. Person benefit: current judgment precedes additional reach. Person cost: additions may wait during a staffing transition, including people needing timely protection. The old signer cannot be copied into the new approval, and task ownership cannot substitute for signing authority.
+
+### Q28 — Outside a proved applicable receipt incident, an actual emergency reply still has no qualifying carrier observation at its registered wait boundary. Should this truthful unconfirmed-reply state qualify the automatic safety-desk ladder, or stay on complete human/backup handling for this state?
+
+Returned text alone is insufficient. The predicate requires a retained actual attempt or recorded possible-entry boundary, exact scope/correlation and an authoritative retained wait origin. The plan must specify and witness any permitted acceptance-observation fallback without claiming it was the original entry time. A late worker cannot start another wait, reset an earlier occurrence deadline or turn missing evidence into delivery, failure, rendered deflection or human action. Attempts lacking that origin retain human/overdue duties while transport recovery resolves the fact. The registered120seconds is not itself authorization and R189's contact cadence is separate.
+
+Evidence: R182 selects the automatic ladder after a carrier observation; applicable incidents and authenticated explicit failure have separate dispositions. The remaining choice concerns only missing evidence outside an applicable incident. The independent policy and question-text doors found this prospective choice ready.
+
+#### Option 1
+
+First recommendation (Recommended) — automatic assistance on the true unconfirmed basis (ambitious). Allow a separately validated and sealed unconfirmed-reply predecessor after the registered wait, with the human first rung, earlier deadlines, standing authority, selected destination/template and no-duplicate recovery. Person benefit: unreliable transport evidence does not leave the person dependent solely on staff availability. Person cost: a reply may have arrived despite the missing receipt, causing extra intervention, responder burden and disclosure to additional authorized responders. Exact episode identity, scope and applicable damping must bound that effect.
+
+#### Option 2
+
+Second recommendation — complete human and backup handling for this state. Keep actual named-human attempt, authorized backup, original overdue duty and honest unmet status. Person benefit: avoids timer-triggered additional intervention for uncertain delivery. Person cost: the person with the weakest transport evidence remains more dependent on human availability. This does not withdraw the selected delivered, applicable-incident, or independently adjudicated authenticated-failure automatic routes.
+
+### Q29 — Dependency-register home
+
+Should §18 incorporate a maintained ordinary dependency register, or keep the maintained entries and authored review states inside the constitution?
+
+The register is already required to be live from Phase1. The reviewed candidate contains199 present-source entries and explicitly remains incomplete: owners, justifications, scans and verified provenance are still owed. This choice approves no dependency and does not make that candidate current.
+
+Both roads preserve E5.7’s pinned, scanned and justified T2+ standard, each new dependency’s flagged plan reason and Registry entry, independent review, dated correction history and fail-closed currentness.
+
+This is a prospective home amendment only. Neither constitutional edit is ready to seat: the current document has2300 lines against E4.4’s1500-line limit; the pointer keeps2300 and the in-document alternative produces2508. A separately reviewed law-preserving loadability proposal and one exact composed constitution, including the separate R165 proposal, must precede your sealed act. Ordinary inventory and justification work continue meanwhile.
+
+#### Option 1
+
+First recommendation — maintained ordinary files with a §18 pointer (Recommended)
+
+Maintain the facts at `evidence/dependencies/facts.v1.json`, the authored justifications and review states at `evidence/dependencies/justifications.v1.json`, and their schema, reproduction, verification and update rules at `evidence/dependencies/README.md`, incorporated as §18’s dependency register by your exact reviewed pointer.
+
+Ordinary maintainers update those records with compatible source/version evidence, accountable reasons and the applicable T2+ plan/Registry/review links. Missing, stale, unmatched, unreviewed or security-unknown input cannot produce a current complete claim. Constitutional standards and other sealed changes remain yours.
+
+Person cost: maintainers and independent reviewers must prevent drift and reconcile every dependency change; generated facts cannot do that judgment for them. Your burden is the complete home/pointer sitting and later reserved standard changes, rather than repeated sealed edits for ordinary entry maintenance.
+
+**Most ambitious road:** a continuously reproducible and meaningfully reviewed register, with founder attention retained for the actual standards and reserved acts.
+
+#### Option 2
+
+Second recommendation — maintained entries inside the sealed Registry
+
+Maintain the dependency entries and authored justification/review states in §18’s Dependency entries table. Generate source-bound candidate changes, complete the same reasons, scan/provenance and T2+ review work, and have you execute every qualifying constitutional update through its exact reviewed sealed ceremony.
+
+Person cost: you and the reviewers carry recurring constitution diffs, pin/seal checks and amendment work for dependency/version/reason corrections. Corrections may wait for your sitting, increasing stale-entry risk and constitutional load. The same dependency-review depth remains necessary.
+
+This retains the present constitutional location; generated proposals cannot amend it or approve dependencies.
+
+
+**BATCH 28 dispatch receipt — 2026-10-01T21:51:20.980787+00:00:** question tool returned accepted:true for Q26–29. Root compared the actual recorded request_user_input_async arguments with the saved final JSON; all four prompts and eight options match exactly. No answer has arrived, and no preselection is consent. Q21/ruling218 andQ23–25 remain unanswered;Q22 remains unasked.
