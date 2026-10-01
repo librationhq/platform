@@ -41,3 +41,74 @@
 3. **"Here, four at a time"** — "I put them to you in this tool, surface by surface. Cost: about twenty-five more batches in this sitting."
 
 *Evidence:* `SETTLE-4831-the-trees-own-confessions.md`, the W-list: W-1…W-56 on main (member web, SMS replies, server pages, email), W-57…W-74 on MB-1's branch — 74 entries; W-75…W-123 are operator-facing (49 entries; rulings 100 and 147 govern those). The false clause is W-18 (`web/src/ReportPage.tsx:163-166`).
+
+---
+
+## BATCH 22 — four decisions that change what a person is promised (written before the asking)
+
+### Q5 — the storm hold (DM-1 C-1a; ruling 4 against canon B-13)
+**Asked:** "During an SMS receipts outage the carrier's delivery reports stop, so at 30 minutes every text looks undelivered. Your ruling 4 opens a task per person and pages per high-need person at timeout; canon's storm damper (B-13) holds them so true failures are not buried. Who is held, and how is the on-call told?"
+1. **"Hold ordinary; never high-need (Recommended)"** — "Ordinary recipients are held at most 30 minutes. High-need and harmed people are never held: each gets a human at their own timeout. One outage page at any hour, a count page each beat that new high-need people lapse, and a named human can end the hold at once. The ambitious road. Cost: it waits on the coalesced-page unit your ruling 128 ordered. I earlier recommended this without the count page; I changed because a later high-need lapse would have woken no one."
+2. **"Hold ordinary; page each high-need"** — "Second choice. The same hold, but every high-need person is paged one by one. Cost: an outage at night wakes the on-call once per person, and page fatigue is how a real page gets missed."
+3. **"Hold everyone, as canon writes"** — "A high-need person whose text truly failed gets no human of their own until receipts return or the bound passes."
+4. **"Hold no one"** — "Only the explainer: every person is tasked and every high-need person paged one by one. The true failures are buried in the storm."
+
+*Evidence:* `QUESTIONS-RESERVED-2026-10-01.md` Batch C RE-SHAPED (C-1a); door 4792's drive (10 SMS-only people, 3 high-need → 10 tasks, 3 pages). The hand's earlier first recommendation was B; it is now B+ and the change is said in the option.
+
+### Q6 — reaching a person who texted an emergency (EM-1 F-2 / Q10b, promised 2026-09-30 and never put)
+**Asked:** "A person texts an emergency. Today her number shows to every signed-in operator in the Ledger and rides in the export, against canon's 'never who reported'; yet the hold panel gives the human no way to call her back. I am hiding the number everywhere by default (my decision, yours to strike). What may a human do to reach her?"
+1. **"Relay by text; sealed reveal to call (Recommended)"** — "The human writes; the machine texts it without showing the number. If she must be called, one named human reveals that one number with a typed reason, sealed in their name as an access fact she can later see. The ambitious road: reach and privacy together. Cost: a permanent new access word in the record, and one human sees one number."
+2. **"Relay only; never reveal"** — "Second choice. No human ever sees her number. Cost: a person who cannot read or answer a text cannot be called by anyone through the platform."
+3. **"The campus's own means (as built)"** — "The panel shows no number and records what was tried. Cost: with no number there is usually no means, so the recorded attempt is a formality."
+
+*Evidence:* `console/ledger.py:176-182` serves `actor_ref`; ledger row G-A16-c RED (door 4550); EM-1's own draft W-76 "nothing on this console can call or text them"; door 4741 A5.
+
+### Q7 — the margin at signing (ruling 179 reopened, and said so; AU-2 E-9)
+**Asked:** "Ruling 179: at signing the approver includes the doubt margin or declines it with a reason, and nothing sends until then. I framed that as 'buildable now' and did not say two things: the certain audience waits on that click, and your constitution's §18 calls 'excluding a person from receiving guidance' a Judgment. Reopening it: what happens at the margin?"
+1. **"Certain now; a decline needs two (Recommended)"** — "The certain audience is sent at signing. The margin parks on a clock that pages; one named human includes it. Leaving margin people out takes a second named human (the two-person ceremony of ruling 184), for that notice only, with a sealed reason. Nobody certain waits; nobody at the margin is dropped by one rushed click. The ambitious road. Cost: a larger unit, and a decline is slower."
+2. **"As ruled, plus Judgment's legs"** — "Second choice. Signing still waits on include-or-decline by one human; a declined person can later see it and appeal at her member's door. Cost: everyone waits on one click, and a rushed approver declines."
+3. **"Decline is discernment"** — "You add a §18 precedent row (your keystrokes). Declined people get no notice of it and no appeal."
+
+*Evidence:* ruling 179's own option text ("Cost: an approver under time pressure is pushed toward a recorded decline"); `3_Engineering.md` §18 "Excluding a person from receiving guidance | Judgment — Gates 1+3"; canon §5.5 "inclusion is the default at the margin".
+
+### Q8 — the instruction, for a reader of another language (LA-1 F-5)
+**Asked:** "The language unit sends each notice in the member's language where a reviewed variant exists. The approver's own instruction ('Use the north entrance') is typed in English, so a Spanish reader gets Spanish around the one sentence she must act on, in English. What reaches her?"
+1. **"Approver signs each translation (Recommended)"** — "The machine drafts the instruction in each language the audience needs; the approver sees every variant beside the English and signs them together; her message marks it machine-translated and carries the English beneath. The ambitious road. Cost: an approver may sign words they cannot read; the English beneath is the check."
+2. **"Reviewed phrases only"** — "Second choice. For variant readers the instruction is chosen from phrases native reviewers translated; no free text. Cost: an unusual instruction cannot be said, and an approver picks the nearest wrong phrase."
+3. **"English, marked"** — "The instruction stays English under a seated line in her language saying so. Cost: the one sentence she must act on is the one she cannot read."
+
+*Evidence:* door 4821's A9 on LA-1 F-5 (1): "the most action-critical sentence reaches a variant reader in English inside a message in their own language".
+
+## BATCH 23 — the covenant's reach, a reopened ruling, the hidden set, the numbers (written before the asking)
+
+### Q9 — "any person about whom our systems hold a record"
+**Asked:** "Your covenant: 'Any person about whom our systems hold a record may see what is held about them, contest it, and be answered by a named human.' The member's door (ruling 144) will cover members. A person named in someone else's report, a worker whose response times are recorded, a departed member: no door, no ledger row. When, and how?"
+1. **"A human-answered door in Phase 1 (Recommended)"** — "Every member page carries a route to ask. The request goes to the campus's named shield officer (a fictional seat now), who proves who is asking by canon's proofing law, answers within a ratified clock, and seals the answer. No self-service for non-members. Every person has a named human from the first claim: the ambitious road. Cost: one more Phase 1 unit, and officer workload on a real campus."
+2. **"A row now; built in Phase 2"** — "Second choice. The promise gets its ledger row today and is built when real identity exists. Cost: the Phase 1 claim passes with the vow unbuilt for everyone who is not a member."
+3. **"Members only until a campus asks"** — "Cost: the covenant's 'any person' is untrue of the platform, silently."
+
+*Evidence:* `1_Vision.md` (the vow, quoted); `SETTLE-4833` people P-1, P-4, P-6, P-7; `SETTLE-4834` (b) A36, B4; no ledger row (grep in 4834).
+
+### Q10 — who asks the web reporter whether the fix held (ruling 137 reopened, and said so)
+**Asked:** "Ruling 137: a texter is asked by text whether the fix held; a web reporter finds the question only if she returns to her status page. Most will not return, and then her fix is verified by the operator's own attestation, which your record calls a weakening. I offered email as a third option without saying that. Reopening it: how is a web reporter asked?"
+1. **"Email her, where a contact is on file (Recommended)"** — "Once the member's door gives a web report its real author, the ask goes by email with the same one-tap answer, and waits at her door too. Canon already names 'reporter ride-back' as a send class. 'Handled' is then measured on the person served. Cost: one more email to a reporter; nothing changes before the member's door exists."
+2. **"Door first; email if unanswered"** — "Second choice. The ask waits at her door; an email goes only if it is unanswered after a ratified number of days. Fewer emails; slower verification."
+3. **"As ruled: at her door only"** — "Cost: most web fixes are verified by staff, not by the person."
+
+*Evidence:* ruling 137's options ("Texters only" second; "Also email web reporters" third); `db/migrations/0085…:5-8` (the six send classes include "reporter ride-back"); `verification.py:52-60` ("the recorded weakening").
+
+### Q11 — where the hidden evaluation set lives (ruling 24; deferred by ruling 84)
+**Asked:** "Ruling 24: the corpus's held-out twin is yours to hold; ruling 84 deferred where. Every case today sits in a repository with a cloud remote, so a model's pass may be memory, not judgment, and no canary marks a leak. The Phase 1 claim's graded runs need the twin. Where does it live?"
+1. **"Outside the repo; you run the grader (Recommended)"** — "The twin is authored by the checking lineage in a session with no write to this repository (I prepare the brief; you start it), kept in a private folder of yours, and graded by a script you run that prints only totals per stratum. I never see a case; a canary string marks leaks. The ambitious road. Cost: about ten minutes of yours per graded fire."
+2. **"Encrypted in the repo; your key"** — "Second choice. Cost: ciphertext on a cloud remote, key handling is yours, a decrypt step at every fire."
+3. **"No twin in Phase 1"** — "Cost: 'flying colors' may be memorization; point 6 of your ten-point definition stays unmet, said so in the claim."
+
+*Evidence:* `RULINGS_2026-09-03.md` ruling 24 ("The held-out twin is a founder-held set (where he holds it is his to choose)"); ruling 84; `SETTLE-4835` E3 and F1 point 6 (`canary`: 0 hits).
+
+### Q12 — the provisional numbers (ruling 72)
+**Asked:** "About forty numbers are provisional (the beat's 30 s, the ride-back's 900/300/2, the claim bound's 600 s, the page-ack's 30 min, a notice's 7-day expiry, the mind's 0.4 confidence floor, and more). Ruling 72: I set, you ratify weekly. Five have waited on you; about twenty-five were never registered. How do they stand?"
+1. **"Stand on the fictional campus; real values at seating (Recommended)"** — "Every number is registered with its reason in one file and binds the fictional campus only. No real campus can be activated until its own values are set with its staff and ratified by you then, and the build enforces that. You strike any number at any time. Cost: you do not read forty numbers now; you read each campus's at its seating."
+2. **"Weekly, as ruled"** — "Second choice. Cost: the backlog grows and values run unratified meanwhile, as today."
+3. **"Read them all now"** — "I put the forty to you here, in batches."
+
+*Evidence:* `PROVISIONAL_SETTINGS.md` (PS-1, PS-2, PS-4, PS-9, PS-11 unratified); `SETTLE-4831` UV-1…UV-12 and `SETTLE-4828`/`4829` (numbers not in PS); the 2026-09-14 answer 4: "Real response deadlines require staffed, ratified activation settings."
