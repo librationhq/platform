@@ -202,3 +202,87 @@ Sixteen agents: 4820 223,792 · 4804 487,833 · 4803 492,977 · 4815 306,317 · 
 ## G. Laws that bit this session (keep; each is in the errors ledger's spirit)
 
 - The harness refuses a sub-agent's report file → `extract-handback.py` (`mkdir -p` first; one save per shell call). · Times only from `date`, read before the line or injected by the shell. · Brief facts verified against the bytes, every symbol grepped. · Never `npm ci`; copy `node_modules`. · The guard refuses by trajectory: one record-saving outcome per shell call. · A sub-agent's refusal is never laundered: the hand records it verbatim and tells the founder (ruling 142). · Nothing is promoted from "a sub-agent said" to "true" without the hand's own check of the load-bearing claim (this act verified #319's merge tree, every branch push, every saved report's first and last line, the re-binding's sha256, the settings grep and the repository variable itself).
+
+# FOURTH STOP — the settlement packed up, at the founder's instruction "Pack it up so nothing is done twice, then pause clean" (this section written Thu Oct  1 17:10:29 IST 2026 by `date`). THIS SECTION IS THE RESTORE POINT. It supersedes the THIRD STOP's §B and §D; the THIRD STOP's §C (the state of the sixteen units in flight) and §G (laws that bit) still stand.
+
+**Read in this order, then act:** (1) this section; (2) `exchange/SETTLEMENT-2026-10-01.md`, whole — it is the plan; (3) `exchange/RULINGS_2026-09-30.md` BATCH 21–25 (rulings 198–217); (4) the THIRD STOP's §C and §G above; (5) `exchange/QUESTIONS-SETTLEMENT-2026-10-01.md` BATCH 26.
+
+## 1. Finished — trust it, do not redo it
+
+| what | where |
+|---|---|
+| The founder's instruction, verbatim | `exchange/FOUNDER-INSTRUCTION-2026-10-01-settle-the-road-not-taken.md` |
+| Eleven sweep reports (4825–4835), saved byte for byte | `exchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/` |
+| The hand's decisions as drafted for challenge (S-01…S-29) | `exchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md` |
+| The challenge (one door, Sonnet 5.5): 1 STAND, 8 CHANGE, 1 NOT THE HAND'S, 1 NOT ENOUGH; every change taken or put to him | `exchange/session-prepared-2026-09-25/doors/settle-challenge-DOOR-4839/REPORT.md` |
+| Twenty founder rulings, 198–217, every option as offered | `exchange/RULINGS_2026-09-30.md` BATCH 21–25; `exchange/QUESTIONS-SETTLEMENT-2026-10-01.md` BATCH 21–25 |
+| Twenty-four presumed rulings, PR-192…PR-215 | `exchange/SETTLEMENT-2026-10-01.md` Part III; pointer block in `exchange/PRESUMED_RULINGS.md` |
+| The settlement: findings, reversals, roadmap, deferrals, his acts | `exchange/SETTLEMENT-2026-10-01.md` |
+| The register: 1,378 sweep row ids by class | `exchange/SETTLEMENT-REGISTER-2026-10-01.md` (generator: `exchange/session-prepared-2026-09-25/scripts/settlement-register.py`) |
+| The words file (ruling 201), first cut | `exchange/WORDS-TO-SEAT-2026-10-01.md` |
+| Numbers PS-16…PS-27 registered (ruling 209) | `exchange/PROVISIONAL_SETTINGS.md` |
+
+Nothing was built in this task. `origin/main` is `f05c1bc6` (#319, PII-1), unchanged since 12:02 IST.
+
+## 2. Unfinished — each with its next act
+
+| # | item | next act | inputs | done means |
+|---|---|---|---|---|
+| U-1 | Sweep 4836 never reported (deferral D-1) | When Opus capacity is back, dispatch one investigator on `…/briefs/settle-2026-10-01/SCOPE-4835-4836-forks-docketed-and-never-asked.md` (4836's half) with `COMMON.md` | the brief; the settlement's Part VIII rules | report saved; each row settled by rule; anything his goes to him in one batch |
+| U-2 | No Opus door challenged the decisions (D-2) | Each unit's plan door is told to challenge the PR its plan rests on | settlement Part III | the plan door's report carries the challenge |
+| U-3 | The words file lacks the plans' drafts in full and the owed sentences of rulings 202–216 | Each owning unit drafts its sentences into the file at its plan | the file's §2 | every person-facing sentence is in the file with a draft |
+| U-4 | PS-26 names numbers without values | Enter each value when its plan is next opened | the plans | no row says "values entered when" |
+| U-5 | The ledger is stale (212 rows on main; about sixty owed) | LED-1, wave 2 | settlement Part III PR-209; `SETTLE-4834` parts (a), (b) | re-cut landed under ruling 199 |
+| U-6 | The old question lists are unreconciled (D-3) | REC-1 | `SETTLE-4835` E6, E7, E8 | each marked asked, answered or overtaken |
+| U-7 | The activation sheet is stale and lacks the new gates | ACT-0, wave 2 | settlement Part VII act 13 | sheet regenerated |
+| U-8 | Ruling 141's two procurement scopes were never written | write them (records only) | ruling 141 | two one-page files under `exchange/` |
+| U-9 | The buildout itself | settlement Part V.2, in its order | THIRD STOP §C for each unit's state | the Phase 1 claim (ruling 157) |
+
+## 3. What died, and why
+
+At about 16:40 IST the harness ended three Opus 5.5 sub-agents with: "You've hit your weekly limit · resets Oct 6 at 1:30am (Asia/Calcutta)". None returned a report; their transcripts sat in the session's temporary task directory and are not in the record.
+- **4836** (investigator; the plan-era forks and the reopened rulings as offered) — brief: `…/briefs/settle-2026-10-01/SCOPE-4835-4836-forks-docketed-and-never-asked.md`. Re-run fresh (U-1).
+- **4837, 4838** (challenger doors) — brief: `…/briefs/settle-2026-10-01/CHALLENGE-DOORS-4837-4838.md`. Replaced in part by door 4839 on Sonnet 5.5, a named deviation from his standing principle (hands are Opus 5.5), for want of capacity. Not re-run as such; see U-2.
+The session ran under more than one of his accounts during the day; which account the limit binds was not established. Test with one small investigator before planning a wave.
+
+## 4. Questions that are his
+
+Two are written in full in `exchange/QUESTIONS-SETTLEMENT-2026-10-01.md` BATCH 26: **Q21** (what her screen shows after a crisis disclosure) is ready to ask now; **Q22** (the paid fires' cap) is asked only after its cost is measured. Two more are named there with their triggers. Ask through the question tool, record the batch before asking and the answers after, as ruling 218 onward. No other question is known; how that is known, and its limit, is the last paragraph of BATCH 26.
+
+## 5. The acts only his hands can perform
+
+The settlement's Part VII, fourteen acts in unblocking order. Verified at this stop by command: act 1 is not done (`tools/stranger_sources.json` in the landing worktree still hashes `c1119352…`); act 2 is not done (`DOOR_HARD_TIMEOUT` reads 2800); act 3's file `exchange/FLOOR-ENUMERATIONS.md` does not exist. Act 4 (rotate the provider key named in a tracked comment) is new today.
+
+## 6. What is not proven
+
+1. Sweep 4836's scope: unknown. "Nothing remains for him" is not established there.
+2. The challenge covered eleven decisions, by one door, on a weaker model than his principle names.
+3. The register maps rows by class rule. Only the 152 rows marked as his were read one by one, and that reading is not written per row.
+4. The words file's true drafts were written by the hand and checked by no door.
+5. The counts in the settlement's Part I table are each sweep's own; the hand re-derived only the 49 and the 1,378.
+6. Every tip and state above was true at the clock time written; re-verify before trusting.
+
+## 7. What will bite on the first day
+
+- **Capacity.** Opus sub-agents: see §3. If none is available, the orchestrator does only what it may do itself (records, briefs, questions) and says so; it does not build.
+- **The guard.** A harness classifier refuses some commands (edits to `tools/stranger_sources.json`; some merges; some chained reads). Ruling 142: stop that step, record the refusal verbatim, tell him; never re-issue it in another form; never launder a sub-agent's refusal.
+- **Sub-agent report files are refused.** Brief every agent to return its whole report as its final message; save it with `scripts/extract-handback.py` (one save per shell call).
+- **C's working tree is at an old product base.** Read product and canon only through `git -C <C> show origin/main:<path>`. The records branch is not `main`: rulings 161–217 exist only here.
+- **Landed text cites only rulings on `main`** (through 160); later ones are cited by date.
+- **The holds** of his prompt of 2026-09-29 stand except where a numbered ruling lifted one (158, 162, 163, 164).
+- **The laws:** the sealed fifteen are never edited by the hand; never push to `main`, force-push, or merge with `--admin` or `--auto`; hold-close content never enters the repository; fictional data only; history is append-only; maker is never checker; no run of the hand's opens a socket to a real provider; no paid run is started by the hand.
+- **Times** are read from `date`, never from feel.
+
+## 8. Cost of this wave
+
+Twelve investigators and three doors were dispatched; eleven and one reported. Three usage figures reached this context: 4831 554,809 tokens, 4835 426,397, 4839 137,961. The others are in each report's own hand-back notification and were not totalled; the orchestrator's own spend is not measured. Not delegated, and why: the questions to him, the rulings' recording, the settlement and this handoff need the whole context and are the orchestrator's alone.
+
+## 9. Three things a fresh mind would get wrong (found by reading this section as a stranger)
+
+1. **It would look for the record in the worktree it starts in.** The record is not there and is not on `main`. It is this worktree (`~/Work/.libration-platform-worktrees/claude-continuation-20260923`, branch `claude/checkpoint-continuation-20260923`). A `session/HANDOFF_LOG.md` in any other worktree is weeks old.
+2. **It would wait on him.** Act 1 blocks only the landings that re-bind `tools/stranger_sources.json` (the THIRD STOP's §C names them). Every other unit in Part V.2 proceeds: QG-1, FD-1, SH-3a, PII-2, EL-1, EH-1, WS-1, the whole of wave 2, and every plan. Never idle on an act of his; take the next ready unit.
+3. **It would re-ask or re-derive.** Rulings 198–217 are final as recorded. The reserved file's batches A–H are closed by the settlement (Part III and Part IV say which ruling or presumed ruling closed each); do not ask them again. The sweeps are not re-run, except 4836.
+
+## 10. The prompt the founder was given for the next agent
+
+It is reproduced in the hand's closing message of this session, and its substance is this section's reading order, §2's table and §7's constraints. If the prompt and this record ever disagree, the record is right.

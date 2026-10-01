@@ -1148,3 +1148,13 @@ Latest three-case run onccd25:2PASS(quarantine retention and disabled-ratifier/a
 Existing4650 drafts bounded proven SQL alias collision cure;4645 reviews exact row-branch correction;4651 derives census/anchor proposal. Root only integrates; no agent may spawn or run resources. Next: read complete handbacks, resolve alias, run remaining case then broader B positive/regression cases; measure genuine zero-receipt old-worker RED before C performer. Local TSA export, separate real30-minute acceptance, full new oracle, distinct admission instruments and C worker/recovery/ACK/concurrency remain. R16 clean76ba at W4 is still latest full oracle GREEN,7 executedPASS/two standingwaivers. Do not rerun unchanged completed fake/R16 merely on resume.
 
 This is an active continuation checkpoint, not a stop. General user resume does not clear any specific original verifier/external sequencing/PR63/PR76/token/EXCLUSIVE/metadata-register/sealed/vault/founder/provider/person-data/activation/real-use hold. No timer, merge, deployment or external send is armed. All prior original conditional/refused evidence retained; C is local evidence, not product-ready canon.
+
+## 2026-10-01T11:40:29+00:00 — Pause: the settlement of the road not taken is written; the restore point is the FOURTH STOP
+
+Records branch `claude/checkpoint-continuation-20260923` in the continuation worktree; `origin/main` f05c1bc6be77437b03643cf3e9b7aac83a8eb36b, unchanged by this task. No sub-agent running. Nothing built.
+
+Done: eleven sweep reports saved; founder rulings 198–217 recorded whole; presumed rulings PR-192…215; `exchange/SETTLEMENT-2026-10-01.md` (the plan); the register; the words file; PS-16…27.
+
+Next: read the FOURTH STOP section of `exchange/HANDOFF-2026-10-01-usage-limit-stop.md`, then the settlement whole. First acts: ask Q21 (BATCH 26); test Opus capacity with one small investigator; re-run sweep 4836; then the settlement's Part V.2 order, QG-1 first.
+
+Unfinished: sweep 4836 (died on the weekly limit); no Opus challenge of the decisions; the ledger re-cut; the buildout. His acts 1–4 of the settlement's Part VII are not done.

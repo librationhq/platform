@@ -183,3 +183,31 @@
 2. **"Only a named human"** — "Second choice; the letter of 'a named human always in the loop'. A tracker's close is recorded as the tracker's fact and waits for a human to assert done. Cost: one more human act per work order; with a live tracker in Phase 2, many a day."
 
 *Evidence:* ruling 115 (`RULINGS_2026-09-25.md:54-55`); `SETTLE-4825` T-4776#96; `SETTLE-4834` L-S4.machine-done; rulings 134, 136, 207.
+
+---
+
+## BATCH 26 — PREPARED, NOT YET ASKED (written 2026-10-01 at the pause; the next hand asks these through the question tool and records the answers as ruling 218 onward)
+
+### Q21 — ready to ask now: what her screen shows after a crisis disclosure (reserved A-3)
+**Ask:** "A person writes that she is thinking of hurting herself, or that she was assaulted last night. Your answers of 14 September give her protected handling and, for a past assault, a distinct confidential route. Her own screen today shows only 'call 911 or campus safety'. What does her screen show?"
+1. **"The resource for what she said (Recommended)"** — "Beside 911, the page names the resource that fits: a crisis line for self-harm, a confidential resource for a past assault. Built now on draft sentences with empty slots; each campus fills the slots at seating. The ambitious road. Cost: the page then shows what kind of thing she wrote, to anyone looking at her screen; the sealed record still carries no class word."
+2. **"Both resources, to everyone"** — "Second choice. Every person on the emergency page sees 911, a crisis line and a confidential resource. Nothing on her screen reveals what she wrote. Cost: a longer page at the worst moment; a person in a fire reads past two lines that are not for her."
+3. **"As today"** — "Cost: a survivor who is safe now is told to call 911 and is given no one to talk to."
+
+*Evidence:* `QUESTIONS-RESERVED-2026-10-01.md` A-3 (the two DRAFT sentences, slots only); `SETTLE-4835` D1, D2 (his answers 5 and 7 of 2026-09-14; "a survivor who is safe now meets a 911 deflection"). The hand's first recommendation in the reserved file was "canon's words unchanged"; it is reversed here for the reason in option 1.
+
+### Q22 — ask only after its number is measured: the paid fires' monthly cap
+**Before asking:** CP-2b and HON-1 measure the expected cost of the claim's graded fires (the 824 allocation, the 86 admitted cases, pass^3 repeats, the twin). Fill {total} and {months} from that measurement; do not ask with a guess.
+**Ask:** "Your cap on paid model runs is $100 a month (ruling 19 of 3 September; ruling 143). The Phase 1 claim's graded fires are measured at about {total}. At the cap they take {months} months. How do they run?"
+1. **"Lift the cap for the claim's fires, tranche by tranche (Recommended)"** — "You still fire each tranche yourself with its cost in front of you; the monthly cap is replaced by a total of {total} plus a tenth for the claim. Cost: money sooner; nothing else."
+2. **"Keep $100 a month"** — "Second choice. Cost: the claim, and every person a first campus would serve, waits {months} months on the grading alone."
+3. **"Grade a smaller corpus"** — "Cost: a floor is claimed on fewer cases than you ratified."
+
+*Evidence:* ruling 143; `PROGRAM-PHASE-1.md` Part G risk 10 ("The $100-a-month cap may stretch the paid fires over months"); `SETTLE-4835` D16 (one tranche about $6).
+
+### Not yet shaped, each with its trigger
+- **Whatever sweep 4836's re-run finds that is his** (contract 4650's E-8 and E-12 above all): shaped by the next hand from that report, one batch.
+- **"May a human declare a card resolved?"** (Q2 of 2026-08-30; never framed with options): shaped only if REC-1 finds the build has not overtaken it.
+
+### How the hand knows what else remains
+The register's 152 rows that the sweeps marked as his were each read at the decider column. Each falls under rulings 198–217, a presumed ruling PR-192…215, an act in the settlement's Part VII, or a deferral in its Part VI. That mapping was made by the hand reading the list; it is not written row by row. Sweep 4836's scope is not covered at all.
