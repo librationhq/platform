@@ -29,3 +29,22 @@ The complete1378-entry candidate is not ready. Dispatch only an early independen
 Confirm exact152 register-key coverage and preserved original-row meaning. Challenge accepted decisions and the22 explicitly unresolved occurrence placements, including narrower inherited options. Distinguish insufficiently traced consequences from genuinely new founder decisions. In particular inspect whether a portable own-record export, DM-2 model brownout, multilingual reserved vocabulary, publication authority, approver departure, unused class-policy reader and prompt-hash choice are genuinely placed or still missing. Do not consume held sources or private/prohibited material to resolve provenance. No QG product/witness approval: this reviewer authored that product. Refer only to its parked status.
 
 Return a bounded full FINAL_ANSWER for preservation. Full audit closure and remaining1226 rows are outside this stage; no full SAFE is possible. Root separately resolves ordinary owner/engineering choices under existing authority. This review is report-only and makes no new policy or runtime changes.
+
+
+## Bounded stage2 dispatch — 2026-10-01T16:51:47.318232+00:00
+
+Stage1 full report is preserved at P/doors/CODEX-SETTLEMENT-CLOSURE-STAGE1-DOOR-2026-10-01.md,27715bytes,SHA256ce5f0ba84d00ab8df4088b1f77141fbd8c981b98dc9fac1c280e85a18e29a079. Root adopted its refusal and recorded seven bounded planning choices as PR221, named live to the founder. This next stage is independent review of new evidence and root-authored correction, not a whole1378 claim.
+
+First recheck P/investigations/CODEX-SETTLEMENT-CLOSURE-CORRIGENDUM-1-2026-10-01.md (4903bytes,SHA256a830467994617d69d0008c0e023ea23baee62cb029c5c1e8df0a6a6d18ace291), current PR221 and the appended settlement subtotal correction. Verify exact scope of source-key mapping, Spanish partial closure, R209 attribution, S03 anchor, current HON status and C1–C7 qualification; do not re-read152 rows already checked without a concrete reason.
+
+Then challenge exactly175 additional original entries, nonoverlapping with152HIS:
+
+- CODEX-SETTLEMENT-CLOSURE-A-PART04-2026-10-01.md:31729bytes,SHA256f6ad585f7c60eeb358010005d5670039c09581e57eff9892935d5a182ddeaeba. All70 HAND-UNOWNED entries in reports4825–4829.
+- CODEX-SETTLEMENT-CLOSURE-B-PART01-2026-10-01.md:23542bytes,SHA256a8ddde737241ae47793591bfe8db957be153cbbf2ab0d4d112008a3075ae1d1a. All42 assigned H/CN/A/W entries in report4825.
+- CODEX-SETTLEMENT-CLOSURE-B-PART02-2026-10-01.md:30850bytes,SHA256c721fb2de44d74cdaab536838e40dd6d71c51a930da554f68434d07b69cbab74. All63 assigned H/CN/A/W entries in report4826.
+
+Use exact original keys/full saved rows and original scope; no truncated decider cells. Challenge both R mappings and U proposals, especially broad WIT/INS defaults, inadequate backfill-trigger/harness/graph ownership, PR16's unenforced one-worker premise, console/API ride-back completeness, claimed acknowledgments, staging isolation, queued texter handling, adapter feedback and specific challenge of PR3/5/9 exceptions. Source placement is not acceptance. Preserve policy/canon/activation boundaries and person costs. Distinct capability repeats remain separate keys; no declaration-only closure.
+
+Reviewer made none of these trace/correction artifacts. Earlier QG source authorship bars QG product approval only; no such approval is requested. Cost report was made by this reviewer, so refer to its recorded status without claiming a new independent acceptance of it.
+
+Return full FINAL_ANSWER with exact coverage, finite findings/cures, corrected-original-key index, genuinely ready founder-only candidates if any, and remaining unknowns. Separate correction recheck from175-entry review verdict. Whole closure remains impossible while other1051 entries and substantive residuals are unreviewed/unsettled. All no-write/no-runtime/source exclusions of the original brief stand.

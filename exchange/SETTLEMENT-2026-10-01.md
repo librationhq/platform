@@ -231,3 +231,8 @@ A unit whose plan door refuses re-plans and loses its slot to the next ready uni
 3. **The register's mapping is by rule, not row by row.** The 152 rows the sweeps marked as his were each read; the 337 HAND-UNOWNED and NO-DECIDER rows were assigned by class. A row that fits no unit surfaces at that unit's plan door, and is the hand's to place, not a question for him.
 
 **What he should know that he did not ask.** Four investigators disclosed slips at the walls, and none reproduced what it touched: one search traversed the two walled lanes' paths before a filter removed them (4834); one printed the last four characters of a provider key's identifier from a tracked code comment into its own transcript (4831, and 4835 the comment); one listing printed a file name under a walled directory without opening it (4831); one printed the fragments of a real-shaped test number (4832). The key in question is act 4.
+
+
+## Dated arithmetic correction — 2026-10-01T16:51:03.078943+00:00
+
+PartVIII names337 rows classified HAND-UNOWNED or NO-DECIDER-COLUMN. The unchanged register actually contains183+54=237 such rows; root and two independent readers counted the1378 unique(report,id)entries. This corrects the subtotal only. No row decision, authority, witness or completion changes. Original text remains above. See CODEX-SETTLEMENT-CLOSURE-CORRIGENDUM-1-2026-10-01.md under prepared investigations for the independent challenge and other trace corrections.
