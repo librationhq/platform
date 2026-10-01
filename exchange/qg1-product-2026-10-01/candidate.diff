@@ -1,0 +1,179 @@
+diff --git a/packages/spine/api/app.py b/packages/spine/api/app.py
+index 9315abc14..2805a1bf8 100644
+--- a/packages/spine/api/app.py
++++ b/packages/spine/api/app.py
+@@ -26 +26 @@ import psycopg
+-from fastapi import FastAPI, HTTPException, Request
++from fastapi import Depends, FastAPI, HTTPException, Request
+@@ -568 +568,3 @@ def report_read(report_id: uuid.UUID) -> ReportReadOut:
+-def console_queue() -> QueuePage:
++def console_queue(
++        _operator: session.WitnessedOperator = Depends(session.require_operator),
++) -> QueuePage:
+@@ -596 +598,4 @@ def console_queue() -> QueuePage:
+-def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
++def console_card_evidence(
++        card_id: uuid.UUID,
++        _operator: session.WitnessedOperator = Depends(session.require_operator),
++) -> list[EvidenceRow]:
+@@ -615,0 +621,4 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
++
++    2026-10-01 · QG-1 / ruling 213: the preceding unauthenticated posture
++    is historical. This data read now requires the active local witnessed
++    operator before opening its protected connection; the view shield holds.
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+index 568facd15..3d0ea6118 100644
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -4,0 +5,5 @@ PILOT ARC A · phase 1.
++2026-10-01 · QG-1 / ruling 213: all console data reads below require the
++active local witnessed operator. Earlier open-aggregate descriptions are
++historical. PR-218 preserves exactly login/logout and OIDC start/callback
++authentication-bootstrap/control exceptions, with whoami guarded.
++
+@@ -399 +404,3 @@ def _conn():
+-def console_send_posture() -> SendPosture:
++def console_send_posture(
++        _operator: WitnessedOperator = Depends(require_operator),
++) -> SendPosture:
+@@ -410 +417,2 @@ def console_send_posture() -> SendPosture:
+-    dependency, and no writer.
++    writer. Its witnessed-session dependency guards this read (QG-1,
++    ruling 213); the preceding no-dependency description is retired.
+@@ -973 +981,4 @@ def console_card_ledger_as_recorded(
+-def console_card_notices(card_id: uuid.UUID) -> CardNotices:
++def console_card_notices(
++        card_id: uuid.UUID,
++        _operator: WitnessedOperator = Depends(require_operator),
++) -> CardNotices:
+diff --git a/packages/spine/tests/test_console_route_guard.py b/packages/spine/tests/test_console_route_guard.py
+index 3a2e255ec..7aa1ec7e4 100644
+--- a/packages/spine/tests/test_console_route_guard.py
++++ b/packages/spine/tests/test_console_route_guard.py
+@@ -195,0 +196,4 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
++    # QG-1 / PR-218: census occurrences, not globally unique route objects.
++    # These provisional metadata limits refuse unknown remaining reach; they
++    # cannot interrupt arbitrary nonreturning resolver code.
++    occurrence_limit, depth_limit = 10_000, 256
+@@ -198 +202,2 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-    seen: set[int] = set()
++    visits = 0
++    exhausted = False
+@@ -201,2 +206 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-        # No `methods` at all is a websocket: FastAPI's `APIWebSocketRoute`
+-        # and Starlette's `WebSocketRoute` both carry a path and no verb.
++        # Preserve HEAD/OPTIONS-only routes and the incumbent mixed-verb rule.
+@@ -204,10 +207,0 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-        # HEAD and OPTIONS are dropped beside another verb (a Starlette
+-        # `Route` adds HEAD beside GET — FastAPI's four schema pages, today;
+-        # an `APIRoute` adds none) and KEPT where they are all a route has:
+-        # dropped there, a HEAD- or OPTIONS-only route had no row at all
+-        # (door 4550's A15).
+-        # ponytail: beside another verb they fold into that verb's row,
+-        # which carries the same dependant, so the gated verdict is whole;
+-        # a method-and-path pin (journey 1's) does not see an OPTIONS added
+-        # to a route that already has a verb. Drop only the HEAD beside GET
+-        # and keep OPTIONS always if such a pin must see that.
+@@ -216,2 +210,30 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-    def take(route, mount: str) -> None:
+-        if id(route) in seen:
++    def children(routes, mount: str, ancestry: frozenset[int]) -> bool:
++        """Enumerate within the shared budget, without eager materialization.
++
++        Return whether this iterable yielded anything, for opaque mounts.
++        """
++        nonlocal exhausted
++        found = False
++        iterator = iter(routes)
++        while not exhausted:
++            if visits >= occurrence_limit:
++                unknown.append((None, "route occurrence budget exhausted; "
++                                      "remaining reach is unknown"))
++                exhausted = True
++                break
++            try:
++                route = next(iterator)
++            except StopIteration:
++                break
++            found = True
++            take(route, mount, ancestry)
++        return found
++
++    def take(route, mount: str, ancestry: frozenset[int]) -> None:
++        nonlocal visits
++        visits += 1
++        path = mount + (getattr(route, "path", "") or "")
++        shape = type(route).__name__
++        if id(route) in ancestry:
++            unknown.append((path or None, f"{path} — route ancestry cycle "
++                                         f"({shape}); branch cannot be classified"))
+@@ -219 +241,5 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-        seen.add(id(route))
++        if len(ancestry) >= depth_limit:
++            unknown.append((None, "route ancestry depth exhausted; "
++                                  "remaining reach is unknown"))
++            return
++        branch = ancestry | {id(route)}
+@@ -221,3 +247,3 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-            for kid in (list(route.effective_candidates())
+-                        + list(route.effective_low_priority_routes())):
+-                take(kid, mount)
++            children(route.effective_candidates(), mount, branch)
++            if not exhausted:
++                children(route.effective_low_priority_routes(), mount, branch)
+@@ -225,2 +250,0 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-        path = mount + (getattr(route, "path", "") or "")
+-        shape = type(route).__name__
+@@ -234 +258,2 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-            if not sub and getattr(route, "app", None) is not None:
++            found = children(sub, path, branch)
++            if not found and not exhausted and getattr(route, "app", None) is not None:
+@@ -239,2 +263,0 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-            for kid in sub:
+-                take(kid, path)
+@@ -246,2 +268,0 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-        # No path at all: it could be mounted anywhere, so it is ALWAYS a
+-        # refusal — never filtered by reach.
+@@ -252,2 +273 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
+-    for route in app.routes:
+-        take(route, "")
++    children(app.routes, "", frozenset())
+diff --git a/web/src/console/ConsoleShell.tsx b/web/src/console/ConsoleShell.tsx
+index f251a70e4..a00a6379f 100644
+--- a/web/src/console/ConsoleShell.tsx
++++ b/web/src/console/ConsoleShell.tsx
+@@ -72,0 +73,4 @@ type SeatState =
++// 2026-10-01 · QG-1 / ruling 213 supersedes the open-read/signed-out
++// premise above. Every data child now follows this observed-session owner;
++// loading, error and signed out retire it. Equal identity preserves drafts.
++// Continuous expiry observation and refresh/revocation remain separate work.
+@@ -76,4 +80,2 @@ export function SessionRead({ session, cardId, children }: {
+-  if (session.at === 'loading' || session.at === 'error') return null
+-  const identity = session.at === 'in'
+-    ? [session.who.tenant_id, session.who.operator_id, session.who.handle]
+-    : null
++  if (session.at !== 'in') return null
++  const identity = [session.who.tenant_id, session.who.operator_id, session.who.handle]
+@@ -741,0 +744,2 @@ export function ConsoleShell() {
++      <div className="quiet" role="note">DRAFT, not locked</div>
++
+@@ -778,0 +783,3 @@ export function ConsoleShell() {
++        {/* 2026-10-01 · QG-1: preceding and following open-read
++            descriptions record earlier posture. All console data panels
++            now require the observed witnessed seat; sign-in stays outside. */}
+@@ -874 +881,3 @@ export function ConsoleShell() {
+-          <Storm />
++          <SessionRead session={seat}>
++            <Storm />
++          </SessionRead>
+@@ -900 +909 @@ export function ConsoleShell() {
+-          {card && (
++          {card && <SessionRead session={seat} cardId={card}>
+@@ -905 +914 @@ export function ConsoleShell() {
+-          )}
++          </SessionRead>}
+@@ -952 +961,3 @@ export function ConsoleShell() {
+-          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
++          <SessionRead session={seat}>
++            <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
++          </SessionRead>

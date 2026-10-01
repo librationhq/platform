@@ -1,0 +1,31 @@
+{
+  "command": [
+    "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/tsc",
+    "-b",
+    "--noEmit"
+  ],
+  "cwd": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web",
+  "worker": 220,
+  "bound_seconds": 240,
+  "source_sha256": {
+    "packages/spine/tests/test_console_route_guard.py": "9781be2ebeae43425328776846d52a80f2c616dcc284cb1d7096613d71d44459",
+    "packages/spine/tests/test_session.py": "3b8084a8e812946b5bf924634ece51d873e7f9e4a9f32415237f80a1ae4ebdfb",
+    "packages/spine/tests/test_api.py": "547ef69be2334efce810ef72c08438788d4431478b8695cf80d975e351458ee3",
+    "packages/spine/tests/test_console_notices.py": "7ce16e56530e492d1793568ac4745389bf27d72dfeafb4501fa2a6e5dc8f69b5",
+    "packages/spine/tests/test_console_ledger.py": "f77609c56bd3becf2a68b61bbefb64032ec908949fd6e1dc6d5ba96d041e9f03",
+    "packages/spine/tests/test_full_loop_rehearsal.py": "acd4978b8d2c4ac00754452a4ee6911037472ff0884638b74a9b7e624b6cc2a4",
+    "packages/spine/tests/test_journey_1_member_reports.py": "56ab5b5eb6553316c959a7f32b77c1c8c95e1f5677fefb21c8121fa112866c10",
+    "packages/spine/tests/test_journey_3_recipient_guided.py": "82588d5132deb48fc23e0b39004250e25bf9a4e45c2052651bce0d2d9fa7edd9",
+    "web/src/console/ConsoleShell.test.tsx": "5308d62b05b4619d0f04514c669b53f8a79c4c1a0c8c6bbe8e428a04d987b011",
+    "packages/spine/api/app.py": "bec586bfcfdfee4e46da3f53943efbf68b67b840a687845ff7c23bca3236134b",
+    "packages/spine/api/console_api.py": "477a5509009f757c7c8a95ff0343760bc9c09f38f7509bba715843eb6ced23c7",
+    "web/src/console/ConsoleShell.tsx": "ff17543c0881c62492c2948a4f03cb79a63f4c82ef16d9e4284b84341c5d1f43",
+    "packages/spine/api/session.py": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192"
+  },
+  "start": "2026-10-01T15:53:06.785260+00:00",
+  "end": "2026-10-01T15:53:08.730981+00:00",
+  "duration_seconds": 1.946,
+  "exit": 0,
+  "cleanup_exit": null,
+  "output": ""
+}

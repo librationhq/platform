@@ -1,0 +1,111 @@
+[
+  {
+    "file": "W6.json",
+    "sha256": "87abc8acbbc2f0672e58e28d36ccb5aa8e475065fe3ba904d53a4122c4cdeb8d",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_console_route_guard"
+    ],
+    "start": "2026-10-01T15:52:38.399769+00:00",
+    "end": "2026-10-01T15:52:39.156775+00:00",
+    "duration_seconds": 0.757,
+    "exit": 0,
+    "cleanup_exit": null
+  },
+  {
+    "file": "W1-W4.json",
+    "sha256": "eb4bc3c952f13355270a24083c16e625c52a6d33d554f6635eb1d35bd516a02a",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "packages.spine.tests.test_api.ApiEvidenceTest.test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write",
+      "packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_ROUTE_refuses_FLAT_with_no_enumeration_oracle",
+      "packages.spine.tests.test_console_ledger.ConsoleLedgerTest.test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY",
+      "packages.spine.tests.test_full_loop_rehearsal.FullLoopRehearsal.test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE"
+    ],
+    "start": "2026-10-01T15:53:06.928676+00:00",
+    "end": "2026-10-01T15:54:58.414891+00:00",
+    "duration_seconds": 111.486,
+    "exit": 0,
+    "cleanup_exit": 0
+  },
+  {
+    "file": "W5.json",
+    "sha256": "4995bb717ad0e29c0e7cbc44395a9d8accd80ea030e41ae0e6083aabf75c4697",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/vitest",
+      "run",
+      "src/console/ConsoleShell.test.tsx",
+      "--reporter=verbose"
+    ],
+    "start": "2026-10-01T15:53:07.158936+00:00",
+    "end": "2026-10-01T15:53:37.182276+00:00",
+    "duration_seconds": 30.023,
+    "exit": 1,
+    "cleanup_exit": null
+  },
+  {
+    "file": "W5-corrected.json",
+    "sha256": "e814e268015d94cfd9c72ef521bbf59e4fee949a802aa2a62f1e25c62acdc2f9",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/vitest",
+      "run",
+      "src/console/ConsoleShell.test.tsx",
+      "--reporter=verbose"
+    ],
+    "start": "2026-10-01T15:54:23.282444+00:00",
+    "end": "2026-10-01T15:54:53.120129+00:00",
+    "duration_seconds": 29.837,
+    "exit": 0,
+    "cleanup_exit": null
+  },
+  {
+    "file": "session-oidc.json",
+    "sha256": "47d856f524bc63f498a11b3827a86811e3a277c8a089ba4602c3ea468b465cf6",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_session",
+      "packages.spine.tests.test_session_oidc"
+    ],
+    "start": "2026-10-01T15:55:49.234783+00:00",
+    "end": "2026-10-01T15:56:39.239481+00:00",
+    "duration_seconds": 50.004,
+    "exit": 0,
+    "cleanup_exit": 0
+  },
+  {
+    "file": "typecheck.json",
+    "sha256": "5f82b89a619c5f02ee84a2fc3f31019d47df935b12a0dd2d5d258de7d949db5b",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/tsc",
+      "-b",
+      "--noEmit"
+    ],
+    "start": "2026-10-01T15:53:06.785260+00:00",
+    "end": "2026-10-01T15:53:08.730981+00:00",
+    "duration_seconds": 1.946,
+    "exit": 0,
+    "cleanup_exit": null
+  },
+  {
+    "file": "typecheck-final.json",
+    "sha256": "5410a357cd6d627a534a2e68d38317b1b77f9f77525cf6feadde1ae75643e338",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/tsc",
+      "-b",
+      "--noEmit"
+    ],
+    "start": "2026-10-01T15:55:55.679791+00:00",
+    "end": "2026-10-01T15:55:57.460149+00:00",
+    "duration_seconds": 1.78,
+    "exit": 0,
+    "cleanup_exit": null
+  }
+]

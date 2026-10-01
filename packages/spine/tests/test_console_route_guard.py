@@ -193,37 +193,61 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
     path and no routes at all lands in the refusal list rather than being
     dropped.
     """
+    # QG-1 / PR-218: census occurrences, not globally unique route objects.
+    # These provisional metadata limits refuse unknown remaining reach; they
+    # cannot interrupt arbitrary nonreturning resolver code.
+    occurrence_limit, depth_limit = 10_000, 256
     rows: list[tuple[str, object, str]] = []
     unknown: list[tuple[str | None, str]] = []
-    seen: set[int] = set()
+    visits = 0
+    exhausted = False
 
     def verbs(route) -> list[str]:
-        # No `methods` at all is a websocket: FastAPI's `APIWebSocketRoute`
-        # and Starlette's `WebSocketRoute` both carry a path and no verb.
+        # Preserve HEAD/OPTIONS-only routes and the incumbent mixed-verb rule.
         methods = set(getattr(route, "methods", None) or ()) or {"WS"}
-        # HEAD and OPTIONS are dropped beside another verb (a Starlette
-        # `Route` adds HEAD beside GET — FastAPI's four schema pages, today;
-        # an `APIRoute` adds none) and KEPT where they are all a route has:
-        # dropped there, a HEAD- or OPTIONS-only route had no row at all
-        # (door 4550's A15).
-        # ponytail: beside another verb they fold into that verb's row,
-        # which carries the same dependant, so the gated verdict is whole;
-        # a method-and-path pin (journey 1's) does not see an OPTIONS added
-        # to a route that already has a verb. Drop only the HEAD beside GET
-        # and keep OPTIONS always if such a pin must see that.
         return sorted(methods - {"HEAD", "OPTIONS"} or methods)
 
-    def take(route, mount: str) -> None:
-        if id(route) in seen:
-            return
-        seen.add(id(route))
-        if hasattr(route, "effective_candidates"):
-            for kid in (list(route.effective_candidates())
-                        + list(route.effective_low_priority_routes())):
-                take(kid, mount)
-            return
+    def children(routes, mount: str, ancestry: frozenset[int]) -> bool:
+        """Enumerate within the shared budget, without eager materialization.
+
+        Return whether this iterable yielded anything, for opaque mounts.
+        """
+        nonlocal exhausted
+        found = False
+        iterator = iter(routes)
+        while not exhausted:
+            if visits >= occurrence_limit:
+                unknown.append((None, "route occurrence budget exhausted; "
+                                      "remaining reach is unknown"))
+                exhausted = True
+                break
+            try:
+                route = next(iterator)
+            except StopIteration:
+                break
+            found = True
+            take(route, mount, ancestry)
+        return found
+
+    def take(route, mount: str, ancestry: frozenset[int]) -> None:
+        nonlocal visits
+        visits += 1
         path = mount + (getattr(route, "path", "") or "")
         shape = type(route).__name__
+        if id(route) in ancestry:
+            unknown.append((path or None, f"{path} — route ancestry cycle "
+                                         f"({shape}); branch cannot be classified"))
+            return
+        if len(ancestry) >= depth_limit:
+            unknown.append((None, "route ancestry depth exhausted; "
+                                  "remaining reach is unknown"))
+            return
+        branch = ancestry | {id(route)}
+        if hasattr(route, "effective_candidates"):
+            children(route.effective_candidates(), mount, branch)
+            if not exhausted:
+                children(route.effective_low_priority_routes(), mount, branch)
+            return
         dep = getattr(route, "dependant", None)
         if dep is not None:
             for verb in verbs(route):
@@ -231,26 +255,22 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
             return
         sub = getattr(route, "routes", None)
         if sub is not None:
-            if not sub and getattr(route, "app", None) is not None:
+            found = children(sub, path, branch)
+            if not found and not exhausted and getattr(route, "app", None) is not None:
                 unknown.append(
                     (path, f"{path} — an OPAQUE MOUNT ({shape} over "
                            f"{type(route.app).__name__}): it serves paths "
                            f"this census cannot enumerate"))
-            for kid in sub:
-                take(kid, path)
             return
         if getattr(route, "path", None) is not None:
             for verb in verbs(route):
                 rows.append((f"{verb} {path}", None, shape))
             return
-        # No path at all: it could be mounted anywhere, so it is ALWAYS a
-        # refusal — never filtered by reach.
         unknown.append(
             (None, f"{shape} — no path, no routes and no resolver; this "
                    f"census cannot say what it serves"))
 
-    for route in app.routes:
-        take(route, "")
+    children(app.routes, "", frozenset())
     return rows, unknown
 
 

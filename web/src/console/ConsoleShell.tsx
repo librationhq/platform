@@ -70,13 +70,15 @@ type SeatState =
 // loading/error unmount old facts, so a later return starts a fresh read.
 // Signed out still gets each route's existing refusal. This key conveys no
 // authority: the server resolves the cookie on every request.
+// 2026-10-01 · QG-1 / ruling 213 supersedes the open-read/signed-out
+// premise above. Every data child now follows this observed-session owner;
+// loading, error and signed out retire it. Equal identity preserves drafts.
+// Continuous expiry observation and refresh/revocation remain separate work.
 export function SessionRead({ session, cardId, children }: {
   session: SeatState; cardId?: string; children: ReactNode
 }) {
-  if (session.at === 'loading' || session.at === 'error') return null
-  const identity = session.at === 'in'
-    ? [session.who.tenant_id, session.who.operator_id, session.who.handle]
-    : null
+  if (session.at !== 'in') return null
+  const identity = [session.who.tenant_id, session.who.operator_id, session.who.handle]
   return <Fragment key={JSON.stringify([identity, cardId])}>{children}</Fragment>
 }
 
@@ -739,6 +741,8 @@ export function ConsoleShell() {
         fictional · nothing here can reach a phone
       </div>
 
+      <div className="quiet" role="note">DRAFT, not locked</div>
+
       {/* STRIP 2 · THE SAFETY LINE — NOT BUILT HERE, AND THAT IS THE
           MEASUREMENT, NOT AN OMISSION. DESIGN.md §6 names the existing
           component by file and line: "`router.tsx:51, 66` renders
@@ -776,6 +780,9 @@ export function ConsoleShell() {
             column (L85) above a storm fixture — is the visible seam that
             resolves the day the screens arrive. Raised for his eye rather
             than settled by widening his masthead. */}
+        {/* 2026-10-01 · QG-1: preceding and following open-read
+            descriptions record earlier posture. All console data panels
+            now require the observed witnessed seat; sign-in stays outside. */}
         <div className="room">
           {/* THE CONTENT COLUMN, WHICH PHASE 1B LEFT EMPTY ON PURPOSE. Its
               comment then read "this phase has no content column… a phantom
@@ -871,7 +878,9 @@ export function ConsoleShell() {
               a READ and stands whether or not anyone is signed in; its
               rows offer no acts (the act ceremonies are their own arc,
               in the escalations grammar, with the seat's name). */}
-          <Storm />
+          <SessionRead session={seat}>
+            <Storm />
+          </SessionRead>
           {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
               "one lane, both organs"): the pages the lane sent and the
               assignments §5.4 named, each awaiting a named answer. It sits
@@ -897,12 +906,12 @@ export function ConsoleShell() {
               affordance at all when nobody is signed in (DON'T 11). It is
               only a LABEL — the approver the server records comes from the
               signed cookie, never from this prop. */}
-          {card && (
+          {card && <SessionRead session={seat} cardId={card}>
             <CaseRoom
               cardId={card}
               seat={seat.at === 'in' ? seat.who : null}
             />
-          )}
+          </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
               one over from the case-room's: the export takes NO name (asking
               is free), but since 2026-08-13 the route behind it carries
@@ -949,7 +958,9 @@ export function ConsoleShell() {
               the human the server records comes from the signed cookie, never
               from this prop. The READ above it stands regardless: the
               acting-plane guard gates acts, never reads. */}
-          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
+          <SessionRead session={seat}>
+            <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>
         </div>
       </div>
     </main>
