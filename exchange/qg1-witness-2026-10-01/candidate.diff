@@ -1,0 +1,910 @@
+diff --git a/packages/spine/tests/test_api.py b/packages/spine/tests/test_api.py
+index 5275af01a..7ee17ef9c 100644
+--- a/packages/spine/tests/test_api.py
++++ b/packages/spine/tests/test_api.py
+@@ -620,0 +621,7 @@ class ApiEvidenceTest(unittest.TestCase):
++            from packages.spine.tests.test_session import PW
++            os.environ["SPINE_SESSION_SECRET"]="test-session-secret"
++            self.client.cookies.clear()
++            login=self.client.post("/api/console/session/login",
++                json={"handle":"ops-lead","password":PW})
++            self.assertEqual(login.status_code,200)
++            self.addCleanup(self.client.cookies.clear)
+diff --git a/packages/spine/tests/test_console_ledger.py b/packages/spine/tests/test_console_ledger.py
+index 21d476e36..732aeeef8 100644
+--- a/packages/spine/tests/test_console_ledger.py
++++ b/packages/spine/tests/test_console_ledger.py
+@@ -630,4 +630,3 @@ class ConsoleLedgerTest(unittest.TestCase):
+-        THE QUEUE STAYS OPEN and is the control: `console.queue` is the
+-        shield's own projection (0015/0017) and serves no `actor.ref`, so hop
+-        1 still holds and carries no identity. Only the ledger — the leak —
+-        moved behind the seat.
++        QG-1 / ruling 213: queue and ledger both refuse anonymous callers.
++        The authenticated queue remains the shield control: its projection
++        (0015/0017) serves the real-intake card without the reporter identity.
+@@ -660,0 +660,3 @@ class ConsoleLedgerTest(unittest.TestCase):
++        from packages.spine.tests.test_session import qg_seed_operator,qg_login
++        qg_seed_operator(conn,OPEN_TENANT)
++        qg_login(self,self.client)  # calibrate the active custom-tenant directory
+@@ -661,0 +664,6 @@ class ConsoleLedgerTest(unittest.TestCase):
++        blind=self.client.get("/api/console/queue")
++        self.assertEqual(blind.status_code,401,
++                         "QG-1 anonymous queue did not refuse")
++        self.assertNotIn(REPORTER,blind.text)
++        self.assertNotIn(card,blind.text)
++        qg_login(self,self.client)
+@@ -675,0 +684 @@ class ConsoleLedgerTest(unittest.TestCase):
++        self.client.cookies.clear()
+diff --git a/packages/spine/tests/test_console_notices.py b/packages/spine/tests/test_console_notices.py
+index fadece995..98fc3c75a 100644
+--- a/packages/spine/tests/test_console_notices.py
++++ b/packages/spine/tests/test_console_notices.py
+@@ -398,0 +399,14 @@ class ConsoleNoticesTest(unittest.TestCase):
++        from packages.spine.tests.test_session import qg_seed_operator,qg_login
++        qg_seed_operator(self.conn,TENANT)
++        qg_login(self,self.client)  # calibration: the custom active seat is usable
++        self.client.cookies.clear()
++        self.addCleanup(self.client.cookies.clear)
++        blind=[]
++        for card in (no_notice,absent):
++            r=self.client.get(f"/api/console/cards/{card}/notices")
++            self.assertEqual(r.status_code,401,
++                             "QG-1 anonymous notice read did not refuse")
++            self.assertNotIn(card,r.text)
++            blind.append(r.json())
++        self.assertEqual(blind[0],blind[1])
++        qg_login(self,self.client)
+diff --git a/packages/spine/tests/test_console_route_guard.py b/packages/spine/tests/test_console_route_guard.py
+index d1d747f0b..3a2e255ec 100644
+--- a/packages/spine/tests/test_console_route_guard.py
++++ b/packages/spine/tests/test_console_route_guard.py
+@@ -10,0 +11,6 @@
++# QG-1 correction, 2026-10-01 / ruling 213: the account below is historical.
++# The current session witness is
++# `SessionSeamTest.test_every_data_read_requires_a_live_local_witnessed_session`;
++# console data exemptions are removed, exactly four bootstrap pairs remain,
++# and DOCKETED_OPEN is independently pinned empty. _resolved awaits its maker.
++#
+@@ -103,24 +109 @@ RATIFIED_PUBLIC: dict[str, str] = {
+-    # ── THE TWO READS `app.py` DECLARES, both open by recorded posture and
+-    #    both re-verified by door H3 (2026-08-27) rather than assumed.
+-    "GET /api/console/queue":
+-        "the reporter shield's OWN projection (`console.queue`) — it serves "
+-        "`card_id` and no `actor_ref` at all, which is the reason door H3 "
+-        "gave for leaving it open when it gated the ledger beside it",
+-    "GET /api/console/cards/{card_id}/evidence":
+-        "declared open (Q-13) and the withholding is INSIDE the read: the "
+-        "shield resolves in `console.card_evidence` at read time (X-2), "
+-        "including for content the member has since erased, so the view "
+-        "withholds rather than the route",
+-
+-    # ── THE RAIL'S STANDING ROW.
+-    "GET /api/console/send-posture":
+-        "declared open and re-verified by door H3, 2026-08-27, under "
+-        "independent adversarial review: *\"the only other open reads — "
+-        "notices, send-posture — carry no reporter contact\"*. **THE "
+-        "RESIDUAL, NAMED RATHER THAN IMPLIED AWAY:** `thrown_by` and "
+-        "`reason` DO name a human — an operator, and the line they typed "
+-        "onto a campus-wide switch. That is staff identity in an official "
+-        "act, and no ratified floor here protects it (E5.3 floor 2's "
+-        "subject is the REPORTER, and the gated siblings are the reads that "
+-        "name a MEMBER or a reporter). Recorded so this entry is never read "
+-        "as \"carries nothing about a person\"",
++
+@@ -159,8 +142,3 @@ RATIFIED_PUBLIC: dict[str, str] = {
+-DOCKETED_OPEN: dict[str, str] = {
+-    "GET /api/console/cards/{card_id}/notices":
+-        "serves NOTICE CONTENT — the signed body, the operator's "
+-        "instruction, the named approver and their reason, and the "
+-        "recipient count — to a caller with no session. Reviewed 2026-08-27 "
+-        "against reporter contact only. OWED: the founder's ruling, the "
+-        "same one that gated the ledger beside it",
+-}
++# QG-1 / ruling 213: the historical docket above is cured by the candidate;
++# no console data exception survives. Product is still red until guarded.
++DOCKETED_OPEN: dict[str, str] = {}
+@@ -564 +542 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
+-            ["GET /api/console/cards/{card_id}/notices"],
++            [],
+@@ -569,0 +548,201 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
++
++    def test_only_the_EXACT_FOUR_bootstrap_pairs_are_public(self):
++        self.assertEqual(set(RATIFIED_PUBLIC), {
++            "POST /api/console/session/login", "POST /api/console/session/logout",
++            "GET /api/console/session/oidc/start",
++            "GET /api/console/session/oidc/callback"})
++
++    def test_public_and_docket_pins_REFUSE_quiet_data_exemptions(self):
++        probe="GET /api/console/qg-exemption-probe"
++        try:
++            RATIFIED_PUBLIC[probe]="a planted unapproved data exemption"
++            with self.assertRaises(AssertionError):
++                self.test_only_the_EXACT_FOUR_bootstrap_pairs_are_public()
++        finally:
++            RATIFIED_PUBLIC.pop(probe,None)
++        try:
++            DOCKETED_OPEN[probe]="a planted opening"
++            with self.assertRaises(AssertionError):
++                self.test_the_DOCKET_is_not_a_ratification()
++        finally:
++            DOCKETED_OPEN.pop(probe,None)
++        for bootstrap in tuple(RATIFIED_PUBLIC):
++            reason=RATIFIED_PUBLIC.pop(bootstrap)
++            try:
++                with self.assertRaises(AssertionError):
++                    self.test_only_the_EXACT_FOUR_bootstrap_pairs_are_public()
++            finally:
++                RATIFIED_PUBLIC[bootstrap]=reason
++
++    def _qg_routes(self, routes, check):
++        original=app.router.routes[:]
++        try:
++            app.router.routes[:]=routes
++            check()
++        finally:
++            app.router.routes[:]=original
++
++    def _qg_shared_mounts(self, order, *, guarded=False, nested=False):
++        from fastapi import FastAPI,Depends
++        from fastapi.testclient import TestClient
++        from starlette.routing import Mount
++        child=FastAPI()
++        dependencies=[Depends(require_operator)] if guarded else []
++        @child.get('/probe',dependencies=dependencies)
++        def probe():
++            return {"qg_marker":"fictional probe"}
++        paths=['/public/probe','/api/console/probe']
++        if nested:
++            branches=[Mount('/public',routes=[Mount('/nested',app=child)]),
++                      Mount('/api',routes=[Mount('/console',app=child)])]
++            paths=['/public/nested/probe','/api/console/probe']
++        else:
++            branches=[Mount(prefix,app=child) for prefix in order]
++        client=TestClient(app)
++        def check():
++            for path in paths:
++                answer=client.get(path)
++                self.assertEqual(answer.status_code,401 if guarded else 200,
++                                 "shared mount serving prerequisite failed")
++                if not guarded:
++                    self.assertEqual(answer.json(),{"qg_marker":"fictional probe"})
++            rows,unknown=_resolved()
++            keys=[key for key,_,_ in rows]
++            self.assertIn('GET /api/console/probe',keys,
++                          'QG-1 shared console occurrence was silently omitted')
++            for path in paths:
++                self.assertEqual(keys.count('GET '+path),1)
++            self.assertEqual(dict(console_routes())['GET /api/console/probe'],guarded)
++            self.assertEqual(unknown,[])
++        self._qg_routes(branches,check)
++
++    def test_QG_M1_shared_subapp_PUBLIC_first_is_censused_in_both_contexts(self):
++        self._qg_shared_mounts(['/public','/api/console'])
++
++    def test_QG_M2_shared_subapp_CONSOLE_first_keeps_public_occurrence(self):
++        self._qg_shared_mounts(['/api/console','/public'])
++
++    def test_QG_M3_nested_mounts_keep_the_effective_console_context(self):
++        self._qg_shared_mounts([],nested=True)
++
++    def test_QG_M4_guarded_shared_child_keeps_its_resolved_dependency(self):
++        self._qg_shared_mounts(['/public','/api/console'],guarded=True)
++
++    def test_QG_M5_repeated_same_route_occurrence_reaches_shadow_refusal(self):
++        from starlette.routing import Route
++        from starlette.responses import JSONResponse
++        leaf=Route('/api/console/qg-duplicate',
++                   endpoint=lambda request:JSONResponse({"probe":True}))
++        def check():
++            self.assertEqual(len(console_routes()),2,
++                             'QG-1 duplicate occurrence was deduplicated')
++            self.assertTrue(shadowed_console_routes())
++        self._qg_routes([leaf,leaf],check)
++
++    def test_QG_C1_route_list_cycle_refuses_and_keeps_noncyclic_sibling(self):
++        from types import SimpleNamespace
++        leaf=SimpleNamespace(path='/leaf',methods={'GET'})
++        branch=SimpleNamespace(path='/api/console',routes=[])
++        branch.routes[:]=[branch,leaf]
++        def check():
++            rows,unknown=_resolved()
++            self.assertIn('GET /api/console/leaf',[r[0] for r in rows])
++            self.assertTrue(any('cycle' in why.lower() for _,why in unknown),
++                            'QG-1 route-list cycle was silently suppressed')
++            self.assertTrue(unclassifiable_console_shapes())
++        self._qg_routes([branch],check)
++
++    def test_QG_C2_resolver_cycle_has_an_explicit_refusal(self):
++        class Resolver:
++            def effective_candidates(self):
++                return iter([self])
++            def effective_low_priority_routes(self):
++                return iter(())
++        def check():
++            _,unknown=_resolved()
++            self.assertTrue(any('cycle' in why.lower() for _,why in unknown),
++                            'QG-1 resolver cycle was silently suppressed')
++            self.assertTrue(unclassifiable_console_shapes())
++        self._qg_routes([Resolver()],check)
++
++    def test_QG_F1_visit_exhaustion_stops_enumeration_and_REFUSES_partial_rows(self):
++        from types import SimpleNamespace
++        yielded=[]
++        class Resolver:
++            def effective_candidates(self):
++                for i in range(10050):
++                    yielded.append(i)
++                    yield SimpleNamespace(path=f'/api/console/probe-{i}',
++                                          methods={'GET'})
++            def effective_low_priority_routes(self):
++                return iter(())
++        def check():
++            _,unknown=_resolved()
++            self.assertLess(len(yielded),10050,
++                            'QG-1 exhausted resolver was eagerly enumerated')
++            self.assertTrue(any('budget' in why.lower() for _,why in unknown))
++            self.assertTrue(unclassifiable_console_shapes())
++        self._qg_routes([Resolver()],check)
++
++    def test_QG_F2_depth_exhaustion_REFUSES_without_silent_truncation(self):
++        from types import SimpleNamespace
++        root=SimpleNamespace(path='/api/console',routes=[])
++        tip=root
++        for _ in range(300):
++            child=SimpleNamespace(path='/level',routes=[])
++            tip.routes.append(child)
++            tip=child
++        tip.routes.append(SimpleNamespace(path='/leaf',methods={'GET'}))
++        def check():
++            _,unknown=_resolved()
++            self.assertTrue(any('depth' in why.lower() for _,why in unknown),
++                            'QG-1 ancestry exhaustion has no depth refusal')
++            self.assertTrue(unclassifiable_console_shapes())
++        self._qg_routes([root],check)
++
++
++    def test_totality_REFUSES_new_openings_stale_exemptions_and_missing_bootstrap(self):
++        from starlette.routing import Route
++        from starlette.responses import JSONResponse
++        from fastapi import APIRouter,Depends
++        baseline=[]
++        for pair in RATIFIED_PUBLIC:
++            verb,path=pair.split(' ',1)
++            baseline.append(Route(path,endpoint=lambda request:JSONResponse({}),
++                                  methods=[verb]))
++        probe='GET /api/console/qg-new-opening'
++        leaf=Route(probe.split(' ',1)[1],
++                   endpoint=lambda request:JSONResponse({"probe":True}))
++        def check():
++            self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
++            app.router.routes.append(leaf)
++            with self.assertRaises(AssertionError):
++                self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
++            try:
++                RATIFIED_PUBLIC[probe]='planted unapproved exception'
++                self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
++                with self.assertRaises(AssertionError):
++                    self.test_only_the_EXACT_FOUR_bootstrap_pairs_are_public()
++            finally:
++                RATIFIED_PUBLIC.pop(probe,None)
++            app.router.routes.pop()
++            missing=next(iter(RATIFIED_PUBLIC))
++            reason=RATIFIED_PUBLIC.pop(missing)
++            try:
++                with self.assertRaises(AssertionError):
++                    self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
++            finally:
++                RATIFIED_PUBLIC[missing]=reason
++            guarded=APIRouter()
++            @guarded.get('/qg-new-opening',dependencies=[Depends(require_operator)])
++            def guarded_probe():
++                return {}
++            app.include_router(guarded,prefix='/api/console')
++            try:
++                RATIFIED_PUBLIC[probe]='stale exemption after gating'
++                with self.assertRaises(AssertionError):
++                    self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
++            finally:
++                RATIFIED_PUBLIC.pop(probe,None)
++        self._qg_routes(baseline,check)
++
+diff --git a/packages/spine/tests/test_full_loop_rehearsal.py b/packages/spine/tests/test_full_loop_rehearsal.py
+index 67377ac33..272799669 100644
+--- a/packages/spine/tests/test_full_loop_rehearsal.py
++++ b/packages/spine/tests/test_full_loop_rehearsal.py
+@@ -788,0 +789,4 @@ class FullLoopRehearsal(unittest.TestCase):
++        self.assertEqual(self.client.get(
++            f"/api/console/cards/{card}/notices").status_code,401,
++            "QG-1 anonymous rehearsal notice read did not refuse")
++        self._sign_in()
+diff --git a/packages/spine/tests/test_journey_1_member_reports.py b/packages/spine/tests/test_journey_1_member_reports.py
+index 5c3353caf..f5e2d21ce 100644
+--- a/packages/spine/tests/test_journey_1_member_reports.py
++++ b/packages/spine/tests/test_journey_1_member_reports.py
+@@ -2,0 +3,6 @@
++QG-1 correction, 2026-10-01 / ruling 213: the historical open-console
++paragraphs below describe the incumbent before this witness candidate.
++The active witness now requires anonymous refusal for all console data reads,
++retains substantive authenticated content/shield observations, and expects
++no member words or identifiers from the remaining sessionless GETs.
++
+@@ -174,3 +180,3 @@ WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
+-#: one (2026-09-30, U-RP). The GETs: the console's
+-#: declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC and
+-#: DOCKETED_OPEN), the member's one read (⑥b's, J-1.outsider), the intake
++#: one (2026-09-30, U-RP). QG-1 / ruling 213 removes the four console
++#: data GETs; only exact authentication bootstrap GETs remain public.
++#: Other GETs: the member's one read (⑥b's, J-1.outsider), the intake
+@@ -187,3 +192,0 @@ SESSIONLESS = {
+-    "GET /api/console/queue", "GET /api/console/cards/{card_id}/evidence",
+-    "GET /api/console/cards/{card_id}/notices",
+-    "GET /api/console/send-posture",
+@@ -209 +212 @@ SESSIONLESS = {
+-#: What the three open reads that know her card give back, field by field.
++#: What authenticated queue/evidence/notices disclose, field by field.
+@@ -510,7 +513,5 @@ class JourneyOne(unittest.TestCase):
+-        # among them are asked with her card and report ids: the console's
+-        # aggregate reads are open by declared posture (Q-13), so the queue
+-        # serves her words beside both ids, the evidence the mind's claims
+-        # on her card, the notices the draft about it (docketed open); no
+-        # other GET serves her words and none names a reporter; the ledger
+-        # (2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3)
+-        # refuse. The POSTs are not probed here (see the docstring).
++        # among them are asked with her card and report ids. QG-1 / ruling
++        # 213 requires no public GET to disclose her words or identifiers.
++        # Console data reads require the witnessed session; authentic reads
++        # below retain exact schemas/content and reporter shielding.
++        # The POSTs are not probed here (see the historical docstring).
+@@ -517,0 +519,10 @@ class JourneyOne(unittest.TestCase):
++        # QG-1 / ruling 213: behavioral privacy red precedes census/binding.
++        blind = self.client.get(f"/api/console/cards/{first}/notices")
++        self.assertEqual(blind.status_code, 401,
++                         "QG-1: anonymous real-card notices disclosed content")
++        from packages.spine.tests.test_session import qg_refusal_matrix
++        qg_refusal_matrix(self, self.client, first, T1,
++                          self._sign_in,
++                          sensitive=(receipt["report_id"], first,
++                                     "The Loop Hall lounge lights are out",
++                                     OKAFOR, TAM, VISITOR, NADIA))
+@@ -549 +560 @@ class JourneyOne(unittest.TestCase):
+-        self.assertEqual(with_words, {"GET /api/console/queue"},
++        self.assertEqual(with_words, set(),
+@@ -551,3 +562,9 @@ class JourneyOne(unittest.TestCase):
+-        self.assertEqual(with_ids, {
+-            "GET /api/console/queue",
+-            "GET /api/console/cards/{card_id}/notices"})
++        self.assertEqual(with_ids, set(),
++                         "a public read disclosed the member's identifiers")
++        self._sign_in()
++        who = self.client.get("/api/console/session/whoami")
++        self.assertEqual(who.status_code, 200)
++        self.assertEqual(who.json()["tenant_id"], T1)
++        posture = self.client.get("/api/console/send-posture")
++        self.assertEqual(posture.status_code, 200)
++        self.assertIn("sends_open", posture.json())
+@@ -574,0 +592 @@ class JourneyOne(unittest.TestCase):
++        self.client.cookies.clear()
+diff --git a/packages/spine/tests/test_journey_3_recipient_guided.py b/packages/spine/tests/test_journey_3_recipient_guided.py
+index ccaaa5c98..ef46bd916 100644
+--- a/packages/spine/tests/test_journey_3_recipient_guided.py
++++ b/packages/spine/tests/test_journey_3_recipient_guided.py
+@@ -125 +125 @@ none green.** By leg, what each broke and where the module went red:
+-    an unknown token answering 410 → the flat 404; the card's open read
++    an unknown token answering 410 → the flat 404; the authenticated card read
+@@ -274,0 +275,5 @@ class RecipientGuided(unittest.TestCase):
++        self.client.cookies.clear()
++        self.assertEqual(self.client.get(
++            f"/api/console/cards/{card}/notices").status_code,401,
++            "QG-1: anonymous draft-notice disclosure")
++        self._sign_in()
+@@ -340,0 +346,4 @@ class RecipientGuided(unittest.TestCase):
++        self.assertEqual(self.client.get(
++            f"/api/console/cards/{card}/notices").status_code,401,
++            "QG-1: anonymous recipient-notice disclosure")
++        self._sign_in()
+@@ -345 +354 @@ class RecipientGuided(unittest.TestCase):
+-                                 "the card's open read names a resident")
++                                 "the authenticated card read names a resident")
+@@ -349,0 +359 @@ class RecipientGuided(unittest.TestCase):
++        self.client.cookies.clear()
+diff --git a/packages/spine/tests/test_session.py b/packages/spine/tests/test_session.py
+index 7e526777c..9f08680c9 100644
+--- a/packages/spine/tests/test_session.py
++++ b/packages/spine/tests/test_session.py
+@@ -28,0 +29,116 @@ OTHER_SECRET = "a-different-secret-entirely"
++
++# QG-1: independent endpoint inventory, real clock, real directory and handler spies.
++def qg_refusal_matrix(case, client, card, tenant, sign_in, *, sensitive=(),
++                      present_card=True):
++    import time
++    from contextlib import ExitStack
++    from unittest import mock
++    import psycopg
++    from packages.spine.api import app as api, console_api, session
++
++    prefix = f"/api/console/cards/{card}"
++    newly_guarded = (prefix + "/notices", "/api/console/queue",
++                     prefix + "/evidence", "/api/console/send-posture")
++    all_reads = (*newly_guarded, "/api/console/health",
++                 "/api/console/escalations", "/api/console/quarantine",
++                 prefix + "/ledger", prefix + "/ledger/as-recorded"
++                 "?recorded_before=2026-09-01T00:00:00Z",
++                 "/api/console/stale", prefix + "/late-disposition",
++                 prefix + "/holds", prefix + "/export",
++                 "/api/console/dispatch",
++                 f"/api/console/emergency-handoff/artifacts/{card}",
++                 "/api/console/emergency-handoffs?limit=1",
++                 prefix + "/emergency-handoff", "/api/console/session/whoami")
++    case.assertEqual(len(all_reads), 18)
++    client.cookies.clear()
++    flat = client.get("/api/console/session/whoami").json()
++    sign_in()
++    identity = client.get("/api/console/session/whoami")
++    case.assertEqual(identity.status_code, 200)
++    case.assertEqual(identity.json()["tenant_id"], tenant)
++    seated = identity.json()["operator_id"]
++    disabled = str(uuid.uuid4())
++    with psycopg.connect(db_util.DSN, autocommit=True) as conn:
++        with conn.cursor() as cur:
++            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
++            cur.execute("INSERT INTO spine.operators (operator_id,tenant_id,"
++                        "handle,display_name,password_hash,active) VALUES "
++                        "(%s,%s,%s,'QG fictional inactive seat',"
++                        "crypt('qg-fixture',gen_salt('bf')),false)",
++                        (disabled,tenant,'qg-inactive-'+disabled))
++    now = int(time.time())
++    credentials = (("absent", None, 0), ("malformed", "not-a-token", 0),
++        ("invalid-signature", mint_token(seated,tenant) + "x", 0),
++        ("expired", mint_token(seated,tenant,
++             now=now-session.SESSION_TTL_SECONDS-60), 0),
++        ("foreign-tenant", mint_token(seated,
++             "00000000-0000-4000-8000-0000000000ff"), 0),
++        ("missing-seat", mint_token(str(uuid.uuid4()),tenant), 1),
++        ("disabled-seat", mint_token(disabled,tenant), 1))
++    for cause, token, directory_reads in credentials:
++        routes = all_reads if cause == "absent" else newly_guarded
++        for path in routes:
++            with case.subTest(qg_credential=cause, qg_path=path):
++                client.cookies.clear()
++                if token is not None:
++                    client.cookies.set(SESSION_COOKIE,token)
++                with ExitStack() as stack:
++                    directory = stack.enter_context(mock.patch.object(
++                        session,"_conn",wraps=session._conn))
++                    protected = [stack.enter_context(mock.patch.object(
++                        module,"_conn",wraps=module._conn))
++                        for module in (api,console_api)]
++                    readers = [stack.enter_context(mock.patch.object(
++                        module,name,wraps=getattr(module,name)))
++                        for module,name in ((api,"read_queue"),
++                            (api,"read_evidence"),(console_api,"read_notices"),
++                            (console_api,"read_send_posture"))]
++                    response = client.get(path)
++                    case.assertEqual(response.status_code,401,
++                                     "QG-1 protected read admitted "+cause)
++                    case.assertEqual(response.json(),flat)
++                    for value in (*sensitive, seated, disabled):
++                        case.assertNotIn(value,response.text)
++                    case.assertEqual(directory.call_count,directory_reads)
++                    case.assertEqual([p.call_count for p in protected],[0,0])
++                    case.assertEqual([p.call_count for p in readers],[0]*4)
++    client.cookies.clear()
++    for path in newly_guarded:
++        with case.subTest(qg_supplied_identity=path):
++            response=client.request("GET",path,
++                params={"operator_id":seated,"handle":"ops-lead"},
++                json={"operator_id":seated,"tenant_id":tenant})
++            case.assertEqual(response.status_code,401,
++                             "body/query identity created authority")
++    sign_in()
++    case.assertEqual(client.get("/api/console/session/whoami").status_code,200)
++    for path in newly_guarded:
++        response=client.get(path)
++        expected=200 if present_card or not path.endswith('/notices') else 404
++        case.assertEqual(response.status_code,expected,
++                         "authentic operator control failed")
++    client.cookies.clear()
++    for path in newly_guarded:
++        with case.subTest(qg_session_removed=path):
++            case.assertEqual(client.get(path).status_code,401,
++                             "removed browser session retained read authority")
++
++
++def qg_seed_operator(conn, tenant):
++    """A complete active fictional seat for a custom-tenant HTTP control."""
++    with conn.cursor() as cur:
++        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
++        cur.execute("INSERT INTO spine.operators (tenant_id,handle,display_name,"
++                    "password_hash,active) VALUES (%s,'qg-witness',"
++                    "'QG fictional operator',crypt(%s,gen_salt('bf')),true) "
++                    "ON CONFLICT (tenant_id,handle) DO NOTHING", (tenant,PW))
++
++
++def qg_login(case, client):
++    client.cookies.clear()
++    os.environ["SPINE_SESSION_SECRET"]="test-session-secret"
++    response=client.post("/api/console/session/login",
++                        json={"handle":"qg-witness","password":PW})
++    case.assertEqual(response.status_code,200)
++    case.assertEqual(client.get("/api/console/session/whoami").status_code,200)
++
+@@ -391,24 +507,5 @@ class SessionSeamTest(unittest.TestCase):
+-    # ── THE AGGREGATE READS STAY OPEN — the guard gates the acting plane,
+-    #    plus the reads that name a person (R3 escalations, the ledger) ───────
+-    def test_reads_stay_open_no_session_required(self):
+-        # The T0 house posture (declared, §6): the console's AGGREGATE reads
+-        # answer without a session. The guard must not have regressed one of
+-        # them. No cookie on any of these.
+-        posture = self.client.get("/api/console/send-posture")
+-        self.assertEqual(posture.status_code, 200, posture.text)
+-        queue = self.client.get("/api/console/queue")
+-        self.assertEqual(queue.status_code, 200, queue.text)
+-        # **THE PERSON-NAMING READS ARE GATED, ASSERTED HERE SO THE SENTENCE
+-        # ABOVE STAYS TRUE.** `/escalations` NAMES an unreached person
+-        # (`member_ref`, R3, 2026-08-12) and the card LEDGER carries the
+-        # reporter's own `actor_ref` (the reckoning's reporter-shield ruling,
+-        # 2026-08-27) — both refuse with the guard's flat 401, never a read's
+-        # own 404, so a blanket "the console reads answer without a session"
+-        # would now be a lie. The behavioural witnesses (the 401 names nobody;
+-        # a signed-in seat sees the record) live with the surfaces, in
+-        # `test_console_escalations.py` and `test_console_ledger.py`.
+-        esc = self.client.get("/api/console/escalations")
+-        self.assertEqual(esc.status_code, 401, esc.text)
+-        ledger = self.client.get(
+-            f"/api/console/cards/{uuid.uuid4()}/ledger")
+-        self.assertEqual(ledger.status_code, 401, ledger.text)
++    # QG-1 / ruling 213: every console data read requires the local session;
++    # existing reader shields and member routes retain their own boundaries.
++    def test_every_data_read_requires_a_live_local_witnessed_session(self):
++        qg_refusal_matrix(self,self.client,str(uuid.uuid4()),db_util.TENANT,
++                          self._sign_in,present_card=False)
+diff --git a/web/src/console/ConsoleShell.test.tsx b/web/src/console/ConsoleShell.test.tsx
+index 451adabbb..4b86eb762 100644
+--- a/web/src/console/ConsoleShell.test.tsx
++++ b/web/src/console/ConsoleShell.test.tsx
+@@ -29 +29,3 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
+-import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
++import { ConsoleShell, FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
++import { Storm } from './Storm'
++import { CaseRoom } from './CaseRoom'
+@@ -96 +98 @@ function mockConsole({
+-    // makes unconditionally, so this suite must route it too. These tests are
++    // makes after witnessed identity, so this suite must route it too. These tests are
+@@ -104 +106 @@ function mockConsole({
+-    // makes unconditionally, routed for the same reason as the last inch:
++    // makes after witnessed identity, routed for the same reason as the last inch:
+@@ -112 +114 @@ function mockConsole({
+-      // Screen 2 · STORM (R-4): the third unconditional read, routed per
++      // Screen 2 · STORM (R-4): the queue read under witnessed identity, routed per
+@@ -122 +124 @@ function mockConsole({
+-    return Promise.resolve(jsonResponse(posture))
++    return Promise.resolve(jsonResponse(consoleReadBody(url, posture)))
+@@ -263 +265 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
+-        // Screen 2 · STORM (R-4): the third unconditional read, routed per
++        // Screen 2 · STORM (R-4): the queue read under witnessed identity, routed per
+@@ -310,0 +313,6 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
++    for (const selector of ['.storm', '.caseroom', '.rail']) {
++      expect(container.querySelector(selector)).toBeNull()
++    }
++    const calls = vi.mocked(fetch).mock.calls.map(([input, init]) => ({ url: String(input), init }))
++    expect(protectedCalls(calls)).toEqual([])
++    expect(automaticActs(calls)).toEqual([])
+@@ -315,11 +323,48 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
+-  it('paints the card and materializes NOTHING while the read is in '
+-     + 'flight', async () => {
+-    // §7.2 / §11-A5b: "render the shell immediately and materialize content
+-    // when it lands — never a full-page spinner, never a skeleton that
+-    // mimics content that may not exist." DON'T 10: no spinner exists.
+-    vi.spyOn(globalThis, 'fetch')
+-      .mockReturnValue(new Promise<Response>(() => {}))
+-    await at('/console')
+-    expect(screen.getByText('This seat')).toBeTruthy()
+-    expect(screen.queryByText('Sends')).toBeNull()
+-    expect(document.querySelector('[role="progressbar"]')).toBeNull()
++  it('has no rail or protected request while identity is unresolved', async () => {
++    const identity = deferredRead()
++    const calls: Call[] = []
++    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
++      const url = String(input)
++      calls.push({ url, init })
++      return url.endsWith('/session/whoami') ? identity.promise
++        : Promise.resolve(jsonResponse(consoleReadBody(url)))
++    })
++    const view = await at('/console')
++    try {
++      expect(view.container.querySelector('.mast')).toBeTruthy()
++      expect(view.container.querySelector('.rail')).toBeNull()
++      expect(screen.queryByText('This seat')).toBeNull()
++      expect(protectedCalls(calls)).toEqual([])
++      expect(document.querySelector('[role="progressbar"]')).toBeNull()
++      expect(automaticActs(calls)).toEqual([])
++    } finally {
++      view.unmount()
++      await act(async () => identity.resolve(jsonResponse({}, 401)))
++    }
++  })
++
++  it('materializes posture only after a witnessed identity and completed read', async () => {
++    const posture = deferredRead()
++    const calls: Call[] = []
++    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
++      const url = String(input)
++      calls.push({ url, init })
++      if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
++      if (url.endsWith('/send-posture')) return posture.promise
++      return Promise.resolve(jsonResponse(consoleReadBody(url)))
++    })
++    const view = await at('/console')
++    try {
++      await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
++      expect(screen.getByText('This seat')).toBeTruthy()
++      expect(screen.queryByText('Sends')).toBeNull()
++      expect(screen.queryByText('open')).toBeNull()
++      expect(screen.queryByText('frozen')).toBeNull()
++      expect(document.querySelector('[role="progressbar"]')).toBeNull()
++      expect(automaticActs(calls)).toEqual([])
++      await act(async () => posture.resolve(jsonResponse(OPEN_POSTURE)))
++      await waitFor(() => expect(sendsValue()!.textContent).toBe('open'))
++    } finally {
++      view.unmount()
++      await act(async () => posture.resolve(jsonResponse(OPEN_POSTURE)))
++    }
+@@ -390 +435,6 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
+-      .mockResolvedValue(new Response('nope', { status: 500 }))
++      .mockImplementation(input => {
++        const url = String(input)
++        if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
++        if (url.endsWith('/send-posture')) return Promise.resolve(new Response('nope', { status: 500 }))
++        return Promise.resolve(jsonResponse(consoleReadBody(url)))
++      })
+@@ -391,0 +442 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
++    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
+@@ -399,0 +451,2 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
++    const calls = vi.mocked(fetch).mock.calls.map(([input, init]) => ({ url: String(input), init }))
++    expect(automaticActs(calls)).toEqual([])
+@@ -585,0 +639,7 @@ type Call = { url: string; init?: RequestInit }
++const protectedCalls = (calls: Call[]) => calls.filter(({ url }) =>
++  /\/api\/console\//.test(url) && !/\/session\//.test(url))
++const automaticActs = (calls: Call[]) => calls.filter(({ url, init }) =>
++  init?.method && init.method !== 'GET' && !url.endsWith('/session/login'))
++
++
++
+@@ -616 +676 @@ async function withFreeze({
+-      // Screen 2 · STORM (R-4): the third unconditional read, routed per
++      // Screen 2 · STORM (R-4): the queue read under witnessed identity, routed per
+@@ -631,2 +691,7 @@ async function withFreeze({
+-  await waitFor(() =>
+-    expect(view.container.querySelector('.freezebox')).toBeTruthy())
++  if (session) {
++    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
++    await waitFor(() => expect(view.container.querySelector('.freezebox')).toBeTruthy())
++  } else {
++    await waitFor(() => expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy())
++    expect(view.container.querySelector('.mast .meta')!.textContent).toBe('no operator signed in')
++  }
+@@ -760,2 +825,8 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
+-    const { container } = await withFreeze({ session: null })
+-    expect(container.querySelector('.freezebox .unsigned')).toBeTruthy()
++    const { container, calls } = await withFreeze({ session: null })
++    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
++    expect(container.querySelector('.rail')).toBeNull()
++    expect(container.querySelector('.freezebox')).toBeNull()
++    expect(container.querySelector('.freezebox .unsigned')).toBeNull()
++    expect(protectedCalls(calls)).toEqual([])
++    expect(throws(calls)).toEqual([])
++    expect(automaticActs(calls)).toEqual([])
+@@ -958 +1029 @@ function siblingBody(name: string) {
+-function openReadBody(url: string) {
++function consoleReadBody(url: string, posture: unknown = OPEN_POSTURE) {
+@@ -962 +1033,4 @@ function openReadBody(url: string) {
+-  return OPEN_POSTURE
++  if (url.endsWith('/send-posture')) return posture
++  const sibling = siblingReads.find(([leaf]) => url.endsWith('/' + leaf))
++  if (sibling) return siblingBody(sibling[0])
++  return {}
+@@ -983 +1057 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
+-      return Promise.resolve(jsonResponse(openReadBody(url)))
++      return Promise.resolve(jsonResponse(consoleReadBody(url)))
+@@ -987 +1061,2 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
+-    await waitFor(() => expect(screen.getByText(refused)).toBeTruthy())
++    await waitFor(() => expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy())
++    expect(screen.queryByText(refused)).toBeNull()
+@@ -989,3 +1064,5 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
+-    const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
+-    const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
+-    expect(openNodes.every(Boolean)).toBe(true)
++    expect(before).toBe(0)
++    expect(protectedCalls(calls.map(url => ({ url })))).toEqual([])
++    for (const selector of ['.storm', '.caseroom', '.rail']) {
++      expect(view.container.querySelector(selector)).toBeNull()
++    }
+@@ -999,2 +1076,4 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
+-    expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
+-    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
++    for (const leaf of ['queue', 'notices', 'send-posture']) {
++      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
++    }
++    expect(['.storm', '.caseroom', '.rail'].every(selector => view.container.querySelector(selector))).toBe(true)
+@@ -1040,4 +1119 @@ describe('PR-34 gated read context lifetime', () => {
+-      if (state === 'out') {
+-        expectedReads++
+-        await waitFor(() => expect(view.container.textContent).toContain(name === 'ledger' ? '✕ no ledger' : 'no operator is signed in'))
+-      }
++      expect(view.container.textContent).toBe('')
+@@ -1101 +1177 @@ describe('PR-34 gated read context lifetime', () => {
+-    expect(fetcher).toHaveBeenCalledTimes(state === 'out' ? 3 : 2)
++    expect(fetcher).toHaveBeenCalledTimes(2)
+@@ -1120 +1196,2 @@ describe('PR-34 gated read context lifetime', () => {
+-    fetcher.mockReturnValueOnce(new Promise(() => {}))
++    const pending = deferredRead()
++    fetcher.mockReturnValueOnce(pending.promise)
+@@ -1122,0 +1200,2 @@ describe('PR-34 gated read context lifetime', () => {
++    view.unmount()
++    await act(async () => pending.resolve(jsonResponse(siblingBody(name))))
+@@ -1136,4 +1215,4 @@ describe('PR-34 gated read context lifetime', () => {
+-  it('keeps open reads available while the shell seat is unresolved', async () => {
+-    const seat = deferredRead()
+-    const calls: string[] = []
+-    vi.spyOn(globalThis, 'fetch').mockImplementation(input => {
++  it('makes no panel request while the shell seat is unresolved', async () => {
++    const identity = deferredRead()
++    const calls: Call[] = []
++    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+@@ -1141,3 +1220,3 @@ describe('PR-34 gated read context lifetime', () => {
+-      calls.push(url)
+-      if (url.endsWith('/session/whoami')) return seat.promise
+-      return Promise.resolve(jsonResponse(openReadBody(url)))
++      calls.push({ url, init })
++      if (url.endsWith('/session/whoami')) return identity.promise
++      return Promise.resolve(jsonResponse(consoleReadBody(url)))
+@@ -1147,3 +1226,139 @@ describe('PR-34 gated read context lifetime', () => {
+-    await waitFor(() => expect(view.container.querySelector('.caseroom')).toBeTruthy())
+-    for (const leaf of ['queue', 'notices', 'send-posture']) {
+-      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
++    try {
++      for (const selector of ['.storm', '.caseroom', '.rail']) {
++        expect(view.container.querySelector(selector)).toBeNull()
++      }
++      expect(protectedCalls(calls)).toEqual([])
++      expect(automaticActs(calls)).toEqual([])
++    } finally {
++      view.unmount()
++      await act(async () => identity.resolve(jsonResponse({}, 401)))
++      window.history.replaceState({}, '', '/')
++    }
++  })})
++
++// QG-1: exported panels use their actual SessionRead owner. ThisSeat is private;
++// its lifecycle control uses the production ConsoleShell under an outer owner.
++// Actual-router loading/out/error/sign-in tests above bite the real rail boundary.
++const qgPanels = [
++  ['queue', 'QG fixture queue banner'],
++  ['notices', 'QG fixture notice body'],
++  ['send-posture', 'open'],
++] as const
++
++function qgPanelBody(leaf: string, cardId = READ_CARD) {
++  if (leaf === 'queue') return { ...consoleReadBody('/api/console/queue') as object,
++    assist_banner: 'QG fixture queue banner' }
++  if (leaf === 'notices') return { card_id: cardId, notices: [{
++    notice_id: READ_CARD, state: 'draft', owner_ref: 'fictional-facilities',
++    urgency: 'normal', harm_correction: false, expiry: null, approval: null,
++    recipient_count: 2, deliveries: [], confession: null,
++    words: { source: 'notice_columns', body: 'QG fixture notice body',
++             refusal: null, instruction: 'QG fictional instruction' },
++  }] }
++  return OPEN_POSTURE
++}
++function qgPanelView(leaf: string, session: ReadSeat, cardId = READ_CARD) {
++  const seat = session.at === 'in' ? session.who : null
++  return <SessionRead session={session} cardId={leaf === 'notices' ? cardId : undefined}>
++    {leaf === 'queue' ? <Storm /> : leaf === 'notices'
++      ? <CaseRoom cardId={cardId} seat={seat} /> : <ConsoleShell />}
++  </SessionRead>
++}
++function qgPanelMock(leaf: string, target: () => Promise<Response>) {
++  const calls: Call[] = []
++  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
++    const url = String(input)
++    calls.push({ url, init })
++    if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
++    if (url.endsWith('/' + leaf)) return target()
++    return Promise.resolve(jsonResponse(consoleReadBody(url)))
++  })
++  return calls
++}
++
++ describe('QG-1 formerly open panel context witnesses', () => {
++  it.each(qgPanels)('%s retires facts in loading/out/error and rereads witnessed return', async (leaf, current) => {
++    const calls = qgPanelMock(leaf, () => Promise.resolve(jsonResponse(qgPanelBody(leaf))))
++    const view = render(qgPanelView(leaf, { at: 'loading' }))
++    expect(calls).toEqual([])
++    let reads = 0
++    for (const state of ['loading', 'out', 'error'] as const) {
++      view.rerender(qgPanelView(leaf, READ_SEAT))
++      await waitFor(() => expect(view.container.textContent).toContain(current))
++      expect(calls.filter(c => c.url.endsWith('/' + leaf))).toHaveLength(++reads)
++      view.rerender(qgPanelView(leaf, { at: state }))
++      expect(view.container.textContent).toBe('')
++      expect(calls.filter(c => c.url.endsWith('/' + leaf))).toHaveLength(reads)
++      expect(automaticActs(calls)).toEqual([])
++    }
++    view.rerender(qgPanelView(leaf, READ_SEAT))
++    await waitFor(() => expect(view.container.textContent).toContain(current))
++    expect(calls.filter(c => c.url.endsWith('/' + leaf))).toHaveLength(++reads)
++    expect(automaticActs(calls)).toEqual([])
++  })
++
++  it.each(qgPanels)('%s discards a delayed old identity reply after a new identity refusal', async (leaf, current) => {
++    const old = deferredRead()
++    let reads = 0
++    const calls = qgPanelMock(leaf, () => ++reads === 1 ? old.promise
++      : Promise.resolve(jsonResponse({ detail: 'QG current refusal' }, 403)))
++    const view = render(qgPanelView(leaf, READ_SEAT))
++    try {
++      await waitFor(() => expect(reads).toBe(1))
++      view.rerender(qgPanelView(leaf, { at: 'in', who: { ...OPERATOR, handle: 'qg-next-handle' } }))
++      const refusal = leaf === 'send-posture' ? 'could not read' : 'QG current refusal'
++      await waitFor(() => expect(view.container.textContent).toContain(refusal))
++      await act(async () => old.resolve(jsonResponse(qgPanelBody(leaf))))
++      expect(view.container.textContent).toContain(refusal)
++      expect(view.container.textContent).not.toContain(current)
++      expect(reads).toBe(2)
++      expect(automaticActs(calls)).toEqual([])
++    } finally {
++      view.unmount()
++      await act(async () => old.resolve(jsonResponse(qgPanelBody(leaf))))
++    }
++  })
++
++  it.each(qgPanels)('%s ignores a retired rejection after the new identity succeeds', async (leaf, current) => {
++    const old = deferredRead()
++    let reads = 0
++    const calls = qgPanelMock(leaf, () => ++reads === 1 ? old.promise
++      : Promise.resolve(jsonResponse(qgPanelBody(leaf))))
++    const view = render(qgPanelView(leaf, READ_SEAT))
++    try {
++      await waitFor(() => expect(reads).toBe(1))
++      view.rerender(qgPanelView(leaf, { at: 'in', who: { ...OPERATOR, operator_id: 'qg-next-seat' } }))
++      await waitFor(() => expect(view.container.textContent).toContain(current))
++      await act(async () => old.reject(new Error('QG retired read failure')))
++      expect(view.container.textContent).toContain(current)
++      expect(view.container.textContent).not.toContain('QG retired read failure')
++      expect(reads).toBe(2)
++      expect(automaticActs(calls)).toEqual([])
++    } finally {
++      view.unmount()
++      await act(async () => old.resolve(jsonResponse(qgPanelBody(leaf))))
++    }
++  })
++
++  it('retires the selected notice card and rejects its late body', async () => {
++    const old = deferredRead()
++    const next = deferredRead()
++    let reads = 0
++    const calls = qgPanelMock('notices', () => ++reads === 1 ? old.promise : next.promise)
++    const view = render(qgPanelView('notices', READ_SEAT))
++    const nextCard = '00000000-0000-4000-8000-0000000000bb'
++    try {
++      view.rerender(qgPanelView('notices', READ_SEAT, nextCard))
++      expect(view.container.textContent).not.toContain('QG fixture notice body')
++      await act(async () => next.resolve(jsonResponse({ card_id: nextCard, notices: [] })))
++      await waitFor(() => expect(view.container.textContent).toContain('No notice has been drafted on this card yet.'))
++      await act(async () => old.resolve(jsonResponse(qgPanelBody('notices'))))
++      expect(view.container.textContent).not.toContain('QG fixture notice body')
++      expect(calls.some(c => c.url.includes(nextCard))).toBe(true)
++      expect(automaticActs(calls)).toEqual([])
++    } finally {
++      view.unmount()
++      await act(async () => {
++        old.resolve(jsonResponse(qgPanelBody('notices')))
++        next.resolve(jsonResponse({ card_id: nextCard, notices: [] }))
++      })
+@@ -1151,6 +1365,0 @@ describe('PR-34 gated read context lifetime', () => {
+-    expect(calls.some(url => siblingReads.some(([leaf]) => url.endsWith('/' + leaf)))).toBe(false)
+-    expect(view.container.querySelector('.storm')).toBeTruthy()
+-    expect(view.container.querySelector('.rail')).toBeTruthy()
+-    view.unmount()
+-    await act(async () => seat.resolve(jsonResponse({}, 401)))
+-    window.history.replaceState({}, '', '/')

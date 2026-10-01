@@ -1,0 +1,14 @@
+{
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+  ],
+  "start": "2026-10-01T14:57:44.889463+00:00",
+  "end": "2026-10-01T14:58:02.974932+00:00",
+  "duration_seconds": 18.085,
+  "exit": 1,
+  "cleanup_exit": 0,
+  "output": "\n/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa\nF\n======================================================================\nFAIL: test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG (packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/packages/spine/tests/test_journey_1_member_reports.py\", line 517, in test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG\n    self.assertEqual(blind.status_code, 401,\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n                     \"QG-1: anonymous real-card notices disclosed content\")\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 401 : QG-1: anonymous real-card notices disclosed content\n\n----------------------------------------------------------------------\nRan 1 test in 17.125s\n\nFAILED (failures=1)"
+}

@@ -8,6 +8,12 @@
 # type. **That is the one finding no superset check can reach, because there
 # is no list to check a superset against.**
 #
+# QG-1 correction, 2026-10-01 / ruling 213: the account below is historical.
+# The current session witness is
+# `SessionSeamTest.test_every_data_read_requires_a_live_local_witnessed_session`;
+# console data exemptions are removed, exactly four bootstrap pairs remain,
+# and DOCKETED_OPEN is independently pinned empty. _resolved awaits its maker.
+#
 # The nearest thing this repo had is
 # `test_session.py::test_reads_stay_open_no_session_required`, and it is a
 # FOUR-ROUTE hand-typed spot-check — two open (`/send-posture`, `/queue`), two
@@ -100,30 +106,7 @@ RATIFIED_PUBLIC: dict[str, str] = {
         "the identity provider's return leg carries the assertion that "
         "BECOMES the session; there is none yet to require",
 
-    # ── THE TWO READS `app.py` DECLARES, both open by recorded posture and
-    #    both re-verified by door H3 (2026-08-27) rather than assumed.
-    "GET /api/console/queue":
-        "the reporter shield's OWN projection (`console.queue`) — it serves "
-        "`card_id` and no `actor_ref` at all, which is the reason door H3 "
-        "gave for leaving it open when it gated the ledger beside it",
-    "GET /api/console/cards/{card_id}/evidence":
-        "declared open (Q-13) and the withholding is INSIDE the read: the "
-        "shield resolves in `console.card_evidence` at read time (X-2), "
-        "including for content the member has since erased, so the view "
-        "withholds rather than the route",
 
-    # ── THE RAIL'S STANDING ROW.
-    "GET /api/console/send-posture":
-        "declared open and re-verified by door H3, 2026-08-27, under "
-        "independent adversarial review: *\"the only other open reads — "
-        "notices, send-posture — carry no reporter contact\"*. **THE "
-        "RESIDUAL, NAMED RATHER THAN IMPLIED AWAY:** `thrown_by` and "
-        "`reason` DO name a human — an operator, and the line they typed "
-        "onto a campus-wide switch. That is staff identity in an official "
-        "act, and no ratified floor here protects it (E5.3 floor 2's "
-        "subject is the REPORTER, and the gated siblings are the reads that "
-        "name a MEMBER or a reporter). Recorded so this entry is never read "
-        "as \"carries nothing about a person\"",
 }
 
 #: **NOT A RATIFICATION. A DOCKET.**
@@ -156,14 +139,9 @@ RATIFIED_PUBLIC: dict[str, str] = {
 #: The test below fires in BOTH directions: a route JOINING this docket is a
 #: new opening nobody ruled, and a route LEAVING it is the cure landing and
 #: this entry going stale. Either is an event a human should be made to see.
-DOCKETED_OPEN: dict[str, str] = {
-    "GET /api/console/cards/{card_id}/notices":
-        "serves NOTICE CONTENT — the signed body, the operator's "
-        "instruction, the named approver and their reason, and the "
-        "recipient count — to a caller with no session. Reviewed 2026-08-27 "
-        "against reporter contact only. OWED: the founder's ruling, the "
-        "same one that gated the ledger beside it",
-}
+# QG-1 / ruling 213: the historical docket above is cured by the candidate;
+# no console data exception survives. Product is still red until guarded.
+DOCKETED_OPEN: dict[str, str] = {}
 
 
 def _under_console(path: str) -> bool:
@@ -561,11 +539,212 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         by itself.
         """
         self.assertEqual(
-            ["GET /api/console/cards/{card_id}/notices"],
+            [],
             sorted(DOCKETED_OPEN),
             "the docket of ungated console reads has MOVED. This is not a "
             "list to edit quietly: read DOCKETED_OPEN's reason, then either "
             "record the new opening with its own or delete the cured entry")
+
+
+    def test_only_the_EXACT_FOUR_bootstrap_pairs_are_public(self):
+        self.assertEqual(set(RATIFIED_PUBLIC), {
+            "POST /api/console/session/login", "POST /api/console/session/logout",
+            "GET /api/console/session/oidc/start",
+            "GET /api/console/session/oidc/callback"})
+
+    def test_public_and_docket_pins_REFUSE_quiet_data_exemptions(self):
+        probe="GET /api/console/qg-exemption-probe"
+        try:
+            RATIFIED_PUBLIC[probe]="a planted unapproved data exemption"
+            with self.assertRaises(AssertionError):
+                self.test_only_the_EXACT_FOUR_bootstrap_pairs_are_public()
+        finally:
+            RATIFIED_PUBLIC.pop(probe,None)
+        try:
+            DOCKETED_OPEN[probe]="a planted opening"
+            with self.assertRaises(AssertionError):
+                self.test_the_DOCKET_is_not_a_ratification()
+        finally:
+            DOCKETED_OPEN.pop(probe,None)
+        for bootstrap in tuple(RATIFIED_PUBLIC):
+            reason=RATIFIED_PUBLIC.pop(bootstrap)
+            try:
+                with self.assertRaises(AssertionError):
+                    self.test_only_the_EXACT_FOUR_bootstrap_pairs_are_public()
+            finally:
+                RATIFIED_PUBLIC[bootstrap]=reason
+
+    def _qg_routes(self, routes, check):
+        original=app.router.routes[:]
+        try:
+            app.router.routes[:]=routes
+            check()
+        finally:
+            app.router.routes[:]=original
+
+    def _qg_shared_mounts(self, order, *, guarded=False, nested=False):
+        from fastapi import FastAPI,Depends
+        from fastapi.testclient import TestClient
+        from starlette.routing import Mount
+        child=FastAPI()
+        dependencies=[Depends(require_operator)] if guarded else []
+        @child.get('/probe',dependencies=dependencies)
+        def probe():
+            return {"qg_marker":"fictional probe"}
+        paths=['/public/probe','/api/console/probe']
+        if nested:
+            branches=[Mount('/public',routes=[Mount('/nested',app=child)]),
+                      Mount('/api',routes=[Mount('/console',app=child)])]
+            paths=['/public/nested/probe','/api/console/probe']
+        else:
+            branches=[Mount(prefix,app=child) for prefix in order]
+        client=TestClient(app)
+        def check():
+            for path in paths:
+                answer=client.get(path)
+                self.assertEqual(answer.status_code,401 if guarded else 200,
+                                 "shared mount serving prerequisite failed")
+                if not guarded:
+                    self.assertEqual(answer.json(),{"qg_marker":"fictional probe"})
+            rows,unknown=_resolved()
+            keys=[key for key,_,_ in rows]
+            self.assertIn('GET /api/console/probe',keys,
+                          'QG-1 shared console occurrence was silently omitted')
+            for path in paths:
+                self.assertEqual(keys.count('GET '+path),1)
+            self.assertEqual(dict(console_routes())['GET /api/console/probe'],guarded)
+            self.assertEqual(unknown,[])
+        self._qg_routes(branches,check)
+
+    def test_QG_M1_shared_subapp_PUBLIC_first_is_censused_in_both_contexts(self):
+        self._qg_shared_mounts(['/public','/api/console'])
+
+    def test_QG_M2_shared_subapp_CONSOLE_first_keeps_public_occurrence(self):
+        self._qg_shared_mounts(['/api/console','/public'])
+
+    def test_QG_M3_nested_mounts_keep_the_effective_console_context(self):
+        self._qg_shared_mounts([],nested=True)
+
+    def test_QG_M4_guarded_shared_child_keeps_its_resolved_dependency(self):
+        self._qg_shared_mounts(['/public','/api/console'],guarded=True)
+
+    def test_QG_M5_repeated_same_route_occurrence_reaches_shadow_refusal(self):
+        from starlette.routing import Route
+        from starlette.responses import JSONResponse
+        leaf=Route('/api/console/qg-duplicate',
+                   endpoint=lambda request:JSONResponse({"probe":True}))
+        def check():
+            self.assertEqual(len(console_routes()),2,
+                             'QG-1 duplicate occurrence was deduplicated')
+            self.assertTrue(shadowed_console_routes())
+        self._qg_routes([leaf,leaf],check)
+
+    def test_QG_C1_route_list_cycle_refuses_and_keeps_noncyclic_sibling(self):
+        from types import SimpleNamespace
+        leaf=SimpleNamespace(path='/leaf',methods={'GET'})
+        branch=SimpleNamespace(path='/api/console',routes=[])
+        branch.routes[:]=[branch,leaf]
+        def check():
+            rows,unknown=_resolved()
+            self.assertIn('GET /api/console/leaf',[r[0] for r in rows])
+            self.assertTrue(any('cycle' in why.lower() for _,why in unknown),
+                            'QG-1 route-list cycle was silently suppressed')
+            self.assertTrue(unclassifiable_console_shapes())
+        self._qg_routes([branch],check)
+
+    def test_QG_C2_resolver_cycle_has_an_explicit_refusal(self):
+        class Resolver:
+            def effective_candidates(self):
+                return iter([self])
+            def effective_low_priority_routes(self):
+                return iter(())
+        def check():
+            _,unknown=_resolved()
+            self.assertTrue(any('cycle' in why.lower() for _,why in unknown),
+                            'QG-1 resolver cycle was silently suppressed')
+            self.assertTrue(unclassifiable_console_shapes())
+        self._qg_routes([Resolver()],check)
+
+    def test_QG_F1_visit_exhaustion_stops_enumeration_and_REFUSES_partial_rows(self):
+        from types import SimpleNamespace
+        yielded=[]
+        class Resolver:
+            def effective_candidates(self):
+                for i in range(10050):
+                    yielded.append(i)
+                    yield SimpleNamespace(path=f'/api/console/probe-{i}',
+                                          methods={'GET'})
+            def effective_low_priority_routes(self):
+                return iter(())
+        def check():
+            _,unknown=_resolved()
+            self.assertLess(len(yielded),10050,
+                            'QG-1 exhausted resolver was eagerly enumerated')
+            self.assertTrue(any('budget' in why.lower() for _,why in unknown))
+            self.assertTrue(unclassifiable_console_shapes())
+        self._qg_routes([Resolver()],check)
+
+    def test_QG_F2_depth_exhaustion_REFUSES_without_silent_truncation(self):
+        from types import SimpleNamespace
+        root=SimpleNamespace(path='/api/console',routes=[])
+        tip=root
+        for _ in range(300):
+            child=SimpleNamespace(path='/level',routes=[])
+            tip.routes.append(child)
+            tip=child
+        tip.routes.append(SimpleNamespace(path='/leaf',methods={'GET'}))
+        def check():
+            _,unknown=_resolved()
+            self.assertTrue(any('depth' in why.lower() for _,why in unknown),
+                            'QG-1 ancestry exhaustion has no depth refusal')
+            self.assertTrue(unclassifiable_console_shapes())
+        self._qg_routes([root],check)
+
+
+    def test_totality_REFUSES_new_openings_stale_exemptions_and_missing_bootstrap(self):
+        from starlette.routing import Route
+        from starlette.responses import JSONResponse
+        from fastapi import APIRouter,Depends
+        baseline=[]
+        for pair in RATIFIED_PUBLIC:
+            verb,path=pair.split(' ',1)
+            baseline.append(Route(path,endpoint=lambda request:JSONResponse({}),
+                                  methods=[verb]))
+        probe='GET /api/console/qg-new-opening'
+        leaf=Route(probe.split(' ',1)[1],
+                   endpoint=lambda request:JSONResponse({"probe":True}))
+        def check():
+            self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
+            app.router.routes.append(leaf)
+            with self.assertRaises(AssertionError):
+                self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
+            try:
+                RATIFIED_PUBLIC[probe]='planted unapproved exception'
+                self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
+                with self.assertRaises(AssertionError):
+                    self.test_only_the_EXACT_FOUR_bootstrap_pairs_are_public()
+            finally:
+                RATIFIED_PUBLIC.pop(probe,None)
+            app.router.routes.pop()
+            missing=next(iter(RATIFIED_PUBLIC))
+            reason=RATIFIED_PUBLIC.pop(missing)
+            try:
+                with self.assertRaises(AssertionError):
+                    self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
+            finally:
+                RATIFIED_PUBLIC[missing]=reason
+            guarded=APIRouter()
+            @guarded.get('/qg-new-opening',dependencies=[Depends(require_operator)])
+            def guarded_probe():
+                return {}
+            app.include_router(guarded,prefix='/api/console')
+            try:
+                RATIFIED_PUBLIC[probe]='stale exemption after gating'
+                with self.assertRaises(AssertionError):
+                    self.test_EVERY_console_route_is_gated_except_the_named_exemptions()
+            finally:
+                RATIFIED_PUBLIC.pop(probe,None)
+        self._qg_routes(baseline,check)
 
     def test_the_WALK_IS_NOT_VACUOUS(self):
         """**THE EMPTY WITNESS, REFUSED FROM BOTH SIDES.**

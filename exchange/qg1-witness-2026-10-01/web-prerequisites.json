@@ -1,0 +1,9 @@
+{
+  "source": "/Users/deepankerseth/Work/Libration AI Platform/web/node_modules",
+  "destination": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules",
+  "installed_metadata_sha256": "c8e4ead2bf74c249c3e37dc0525b89a1232bc8ef6f54a92d393f81dbe5d00898",
+  "copy": "shutil.copytree(symlinks=True)",
+  "symlink_count": 17,
+  "symlink_escapes": [],
+  "limits": "Metadata compatibility is not byte attestation of every package. No install/scripts/network. Node26 local evidence is not CI/stranger acceptance."
+}

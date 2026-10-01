@@ -1,0 +1,174 @@
+[
+  {
+    "evidence": "W1-first.json",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+    ],
+    "start": "2026-10-01T14:57:44.889463+00:00",
+    "end": "2026-10-01T14:58:02.974932+00:00",
+    "duration_seconds": 18.085,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      "Ran 1 test in 17.125s",
+      "FAILED (failures=1)"
+    ]
+  },
+  {
+    "evidence": "W2-W4.json",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "packages.spine.tests.test_api.ApiEvidenceTest.test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write",
+      "packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_ROUTE_refuses_FLAT_with_no_enumeration_oracle",
+      "packages.spine.tests.test_console_ledger.ConsoleLedgerTest.test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY",
+      "packages.spine.tests.test_full_loop_rehearsal.FullLoopRehearsal.test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE"
+    ],
+    "start": "2026-10-01T15:12:11.636429+00:00",
+    "end": "2026-10-01T15:13:31.813165+00:00",
+    "duration_seconds": 80.177,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      "Ran 5 tests in 79.477s",
+      "FAILED (failures=4)"
+    ]
+  },
+  {
+    "evidence": "W3-matrix.json",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_session.SessionSeamTest.test_every_data_read_requires_a_live_local_witnessed_session"
+    ],
+    "start": "2026-10-01T15:01:49.605722+00:00",
+    "end": "2026-10-01T15:02:06.479212+00:00",
+    "duration_seconds": 16.873,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      "Ran 1 test in 16.346s",
+      "FAILED (failures=36)"
+    ]
+  },
+  {
+    "evidence": "W5-final.json",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/vitest",
+      "run",
+      "src/console/ConsoleShell.test.tsx",
+      "--reporter=verbose"
+    ],
+    "start": "2026-10-01T15:18:10.018357+00:00",
+    "end": "2026-10-01T15:18:39.748676+00:00",
+    "duration_seconds": 29.73,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      " Test Files  1 failed (1)",
+      "      Tests  18 failed | 58 passed (76)",
+      "   Duration  29.25s (transform 164ms, setup 0ms, import 389ms, tests 28.24s, environment 488ms)"
+    ]
+  },
+  {
+    "evidence": "W5-ui.json",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/vitest",
+      "run",
+      "src/console/ConsoleShell.test.tsx",
+      "--reporter=verbose"
+    ],
+    "start": "2026-10-01T15:10:49.057949+00:00",
+    "end": "2026-10-01T15:11:21.434885+00:00",
+    "duration_seconds": 32.377,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      " Test Files  1 failed (1)",
+      "      Tests  18 failed | 58 passed (76)",
+      "   Duration  29.22s (transform 160ms, setup 0ms, import 384ms, tests 28.22s, environment 475ms)"
+    ]
+  },
+  {
+    "evidence": "W6-census.json",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_console_route_guard"
+    ],
+    "start": "2026-10-01T15:04:19.668338+00:00",
+    "end": "2026-10-01T15:04:20.497600+00:00",
+    "duration_seconds": 0.829,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      "Ran 20 tests in 0.085s",
+      "FAILED (failures=10)"
+    ]
+  },
+  {
+    "evidence": "final-calibrated.json",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_ROUTE_refuses_FLAT_with_no_enumeration_oracle",
+      "packages.spine.tests.test_console_ledger.ConsoleLedgerTest.test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY",
+      "packages.spine.tests.test_console_route_guard",
+      "packages.spine.tests.test_stranger.StrangerInstrument.test_source_contract_matches_actual_capture_bindings"
+    ],
+    "start": "2026-10-01T15:22:03.491435+00:00",
+    "end": "2026-10-01T15:23:09.225693+00:00",
+    "duration_seconds": 65.734,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      "Ran 26 tests in 64.966s",
+      "FAILED (failures=14, errors=1)"
+    ]
+  },
+  {
+    "evidence": "final-python.json",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "packages.spine.tests.test_session",
+      "packages.spine.tests.test_console_route_guard",
+      "packages.spine.tests.test_stranger.StrangerInstrument.test_source_contract_matches_actual_capture_bindings"
+    ],
+    "start": "2026-10-01T15:15:28.035001+00:00",
+    "end": "2026-10-01T15:16:02.454468+00:00",
+    "duration_seconds": 34.419,
+    "exit": 1,
+    "cleanup_exit": 0,
+    "summary": [
+      "Ran 41 tests in 33.605s",
+      "FAILED (failures=47, errors=1)"
+    ]
+  },
+  {
+    "evidence": "typecheck.json",
+    "command": [
+      "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.bin/tsc",
+      "-b",
+      "--noEmit"
+    ],
+    "start": "2026-10-01T15:16:23.706154+00:00",
+    "end": null,
+    "duration_seconds": 2.119906042004004,
+    "exit": 0,
+    "cleanup_exit": null,
+    "summary": []
+  }
+]

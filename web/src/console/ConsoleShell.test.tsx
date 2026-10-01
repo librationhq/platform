@@ -26,7 +26,9 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
+import { ConsoleShell, FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
+import { Storm } from './Storm'
+import { CaseRoom } from './CaseRoom'
 import type { ComponentProps } from 'react'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
@@ -93,7 +95,7 @@ function mockConsole({
       )
     }
     // the last-inch read (safety fork #2) — a SEAT-scoped read the shell now
-    // makes unconditionally, so this suite must route it too. These tests are
+    // makes after witnessed identity, so this suite must route it too. These tests are
     // about the shell's strips/masthead/rail, not the escalations surface
     // (`Escalations.test.tsx` owns that), so it answers the calm best-state
     // (§7.1, no one unreached) — a clean empty rather than a wrong-shape body.
@@ -101,7 +103,7 @@ function mockConsole({
       return Promise.resolve(jsonResponse({ escalations: [] }))
     }
     // the quarantine read (C5-8) — the second SEAT-scoped read the shell
-    // makes unconditionally, routed for the same reason as the last inch:
+    // makes after witnessed identity, routed for the same reason as the last inch:
     // these tests are about the shell's strips/masthead/rail, not that
     // surface (`Quarantine.test.tsx` owns it), so it answers the calm
     // best-state — a clean empty, never a wrong-shape body.
@@ -109,7 +111,7 @@ function mockConsole({
       return Promise.resolve(jsonResponse({ quarantined: [] }))
     }
     if (url.includes('/console/queue')) {
-      // Screen 2 · STORM (R-4): the third unconditional read, routed per
+      // Screen 2 · STORM (R-4): the queue read under witnessed identity, routed per
       // this suite's own rule — the calm best-state in the FULL contract
       // shape (rows AND total AND backlog), never a wrong-shape body.
       return Promise.resolve(jsonResponse({
@@ -119,7 +121,7 @@ function mockConsole({
       }))
     }
     // the send-posture read (the rail); login is driven directly in its own test
-    return Promise.resolve(jsonResponse(posture))
+    return Promise.resolve(jsonResponse(consoleReadBody(url, posture)))
   })
 }
 
@@ -260,7 +262,7 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
         return Promise.resolve(jsonResponse({ quarantined: [] }))
       }
       if (url.includes('/console/queue')) {
-        // Screen 2 · STORM (R-4): the third unconditional read, routed per
+        // Screen 2 · STORM (R-4): the queue read under witnessed identity, routed per
         // this suite's own rule — the calm best-state in the FULL contract
         // shape (rows AND total AND backlog), never a wrong-shape body.
         return Promise.resolve(jsonResponse({
@@ -308,21 +310,64 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
       ).toBe('the seat could not be read'),
     )
     expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+    for (const selector of ['.storm', '.caseroom', '.rail']) {
+      expect(container.querySelector(selector)).toBeNull()
+    }
+    const calls = vi.mocked(fetch).mock.calls.map(([input, init]) => ({ url: String(input), init }))
+    expect(protectedCalls(calls)).toEqual([])
+    expect(automaticActs(calls)).toEqual([])
   })
 })
 
 describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
-  it('paints the card and materializes NOTHING while the read is in '
-     + 'flight', async () => {
-    // §7.2 / §11-A5b: "render the shell immediately and materialize content
-    // when it lands — never a full-page spinner, never a skeleton that
-    // mimics content that may not exist." DON'T 10: no spinner exists.
-    vi.spyOn(globalThis, 'fetch')
-      .mockReturnValue(new Promise<Response>(() => {}))
-    await at('/console')
-    expect(screen.getByText('This seat')).toBeTruthy()
-    expect(screen.queryByText('Sends')).toBeNull()
-    expect(document.querySelector('[role="progressbar"]')).toBeNull()
+  it('has no rail or protected request while identity is unresolved', async () => {
+    const identity = deferredRead()
+    const calls: Call[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      calls.push({ url, init })
+      return url.endsWith('/session/whoami') ? identity.promise
+        : Promise.resolve(jsonResponse(consoleReadBody(url)))
+    })
+    const view = await at('/console')
+    try {
+      expect(view.container.querySelector('.mast')).toBeTruthy()
+      expect(view.container.querySelector('.rail')).toBeNull()
+      expect(screen.queryByText('This seat')).toBeNull()
+      expect(protectedCalls(calls)).toEqual([])
+      expect(document.querySelector('[role="progressbar"]')).toBeNull()
+      expect(automaticActs(calls)).toEqual([])
+    } finally {
+      view.unmount()
+      await act(async () => identity.resolve(jsonResponse({}, 401)))
+    }
+  })
+
+  it('materializes posture only after a witnessed identity and completed read', async () => {
+    const posture = deferredRead()
+    const calls: Call[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      calls.push({ url, init })
+      if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
+      if (url.endsWith('/send-posture')) return posture.promise
+      return Promise.resolve(jsonResponse(consoleReadBody(url)))
+    })
+    const view = await at('/console')
+    try {
+      await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
+      expect(screen.getByText('This seat')).toBeTruthy()
+      expect(screen.queryByText('Sends')).toBeNull()
+      expect(screen.queryByText('open')).toBeNull()
+      expect(screen.queryByText('frozen')).toBeNull()
+      expect(document.querySelector('[role="progressbar"]')).toBeNull()
+      expect(automaticActs(calls)).toEqual([])
+      await act(async () => posture.resolve(jsonResponse(OPEN_POSTURE)))
+      await waitFor(() => expect(sendsValue()!.textContent).toBe('open'))
+    } finally {
+      view.unmount()
+      await act(async () => posture.resolve(jsonResponse(OPEN_POSTURE)))
+    }
   })
 
   it('renders the OPEN state in the seal register', async () => {
@@ -387,8 +432,14 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     // because its own read failed is the exact disagreement
     // `posture.py` was written to refuse.
     vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('nope', { status: 500 }))
+      .mockImplementation(input => {
+        const url = String(input)
+        if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
+        if (url.endsWith('/send-posture')) return Promise.resolve(new Response('nope', { status: 500 }))
+        return Promise.resolve(jsonResponse(consoleReadBody(url)))
+      })
     await at('/console')
+    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
     const v = await waitFor(() => {
       const el = sendsValue()
       expect(el).toBeTruthy()
@@ -397,6 +448,8 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     expect(v.textContent).toBe('could not read')
     expect(v.className).toContain('warn')
     expect(document.body.textContent).not.toContain('open')
+    const calls = vi.mocked(fetch).mock.calls.map(([input, init]) => ({ url: String(input), init }))
+    expect(automaticActs(calls)).toEqual([])
   })
 
   it('admits it could not read when a 200 PARSES TO A FALSY BODY',
@@ -583,6 +636,13 @@ const PLATFORM_FROZEN_POSTURE = {
 
 type Call = { url: string; init?: RequestInit }
 
+const protectedCalls = (calls: Call[]) => calls.filter(({ url }) =>
+  /\/api\/console\//.test(url) && !/\/session\//.test(url))
+const automaticActs = (calls: Call[]) => calls.filter(({ url, init }) =>
+  init?.method && init.method !== 'GET' && !url.endsWith('/session/login'))
+
+
+
 /** Mount `/console` with a posture, RECORDING every call, and answer the
  *  freeze POST with `answer`. The default answer is the frozen posture — the
  *  route really does return `read_send_posture`, so the mock returning a
@@ -613,7 +673,7 @@ async function withFreeze({
       return Promise.resolve(jsonResponse({ quarantined: [] }))
     }
     if (url.includes('/console/queue')) {
-      // Screen 2 · STORM (R-4): the third unconditional read, routed per
+      // Screen 2 · STORM (R-4): the queue read under witnessed identity, routed per
       // this suite's own rule — the calm best-state in the FULL contract
       // shape (rows AND total AND backlog), never a wrong-shape body.
       return Promise.resolve(jsonResponse({
@@ -628,8 +688,13 @@ async function withFreeze({
     return Promise.resolve(jsonResponse(posture))
   })
   const view = await at('/console')
-  await waitFor(() =>
-    expect(view.container.querySelector('.freezebox')).toBeTruthy())
+  if (session) {
+    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
+    await waitFor(() => expect(view.container.querySelector('.freezebox')).toBeTruthy())
+  } else {
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy())
+    expect(view.container.querySelector('.mast .meta')!.textContent).toBe('no operator signed in')
+  }
   return { ...view, calls }
 }
 
@@ -757,8 +822,14 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   it('offers NO ACT AT ALL when nobody is at the seat', async () => {
     // DON'T 11 / §5.9 — "asking is free; acting signs your name". A calm
     // sentence, never a disabled button teasing the gravest control.
-    const { container } = await withFreeze({ session: null })
-    expect(container.querySelector('.freezebox .unsigned')).toBeTruthy()
+    const { container, calls } = await withFreeze({ session: null })
+    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
+    expect(container.querySelector('.rail')).toBeNull()
+    expect(container.querySelector('.freezebox')).toBeNull()
+    expect(container.querySelector('.freezebox .unsigned')).toBeNull()
+    expect(protectedCalls(calls)).toEqual([])
+    expect(throws(calls)).toEqual([])
+    expect(automaticActs(calls)).toEqual([])
     expect(container.querySelector('.freezecover')).toBeNull()
     expect(container.querySelector('.signhold')).toBeNull()
   })
@@ -955,11 +1026,14 @@ function siblingBody(name: string) {
     unchecked: ['merkle', 'timestamp', 'coverage'] } }
 }
 
-function openReadBody(url: string) {
+function consoleReadBody(url: string, posture: unknown = OPEN_POSTURE) {
   if (url.endsWith('/queue')) return { rows: [], total: 0, assist_banner: null,
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }
   if (url.endsWith('/notices')) return { card_id: READ_CARD, notices: [] }
-  return OPEN_POSTURE
+  if (url.endsWith('/send-posture')) return posture
+  const sibling = siblingReads.find(([leaf]) => url.endsWith('/' + leaf))
+  if (sibling) return siblingBody(sibling[0])
+  return {}
 }
 
 describe('PR-34 existing gated reads follow ordinary sign-in', () => {
@@ -980,15 +1054,18 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
       if (sibling) return Promise.resolve(signedIn
         ? jsonResponse(siblingBody(sibling[0])) : jsonResponse({}, 401))
       if (url.endsWith('/late-disposition')) return Promise.resolve(jsonResponse({}, 404))
-      return Promise.resolve(jsonResponse(openReadBody(url)))
+      return Promise.resolve(jsonResponse(consoleReadBody(url)))
     })
     window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
     const view = await at('/console')
-    await waitFor(() => expect(screen.getByText(refused)).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy())
+    expect(screen.queryByText(refused)).toBeNull()
     const before = calls.filter(url => url.endsWith('/' + name)).length
-    const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
-    const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
-    expect(openNodes.every(Boolean)).toBe(true)
+    expect(before).toBe(0)
+    expect(protectedCalls(calls.map(url => ({ url })))).toEqual([])
+    for (const selector of ['.storm', '.caseroom', '.rail']) {
+      expect(view.container.querySelector(selector)).toBeNull()
+    }
     fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -996,8 +1073,10 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
     await waitFor(() => expect(calls.filter(url => url.endsWith('/' + name)).length).toBeGreaterThan(before))
     await waitFor(() => expect(view.container.textContent).toContain(current))
     expect(screen.queryByText(refused)).toBeNull()
-    expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
-    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
+    for (const leaf of ['queue', 'notices', 'send-posture']) {
+      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
+    }
+    expect(['.storm', '.caseroom', '.rail'].every(selector => view.container.querySelector(selector))).toBe(true)
     expect(calls.filter(url => url.includes('/freeze') || url.includes('/stamp'))).toEqual([])
   })
 })
@@ -1037,10 +1116,7 @@ describe('PR-34 gated read context lifetime', () => {
       fetcher.mockResolvedValue(jsonResponse({}, 401))
       view.rerender(siblingView(name, { at: state }))
       expect(view.container.textContent).not.toContain(current)
-      if (state === 'out') {
-        expectedReads++
-        await waitFor(() => expect(view.container.textContent).toContain(name === 'ledger' ? '✕ no ledger' : 'no operator is signed in'))
-      }
+      expect(view.container.textContent).toBe('')
       expect(fetcher).toHaveBeenCalledTimes(expectedReads)
     }
     fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
@@ -1098,7 +1174,7 @@ describe('PR-34 gated read context lifetime', () => {
     fetcher.mockResolvedValue(jsonResponse(siblingBody('dispatch')))
     view.rerender(siblingView('dispatch', READ_SEAT))
     await waitFor(() => expect(view.container.textContent).toContain('Nothing waits on this lane'))
-    expect(fetcher).toHaveBeenCalledTimes(state === 'out' ? 3 : 2)
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
   it.each(['holds', 'ledger'])('%s clears the previous card and discards its delayed reply', async (name) => {
@@ -1117,9 +1193,12 @@ describe('PR-34 gated read context lifetime', () => {
     fetcher.mockResolvedValueOnce(jsonResponse(siblingBody(name)))
     view.rerender(siblingView(name, READ_SEAT))
     await waitFor(() => expect(view.container.textContent).toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.'))
-    fetcher.mockReturnValueOnce(new Promise(() => {}))
+    const pending = deferredRead()
+    fetcher.mockReturnValueOnce(pending.promise)
     view.rerender(siblingView(name, READ_SEAT, nextCard))
     expect(view.container.textContent).toBe('')
+    view.unmount()
+    await act(async () => pending.resolve(jsonResponse(siblingBody(name))))
   })
 
   it('preserves a dispatch draft and its DOM node across equivalent identity objects', async () => {
@@ -1133,26 +1212,156 @@ describe('PR-34 gated read context lifetime', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps open reads available while the shell seat is unresolved', async () => {
-    const seat = deferredRead()
-    const calls: string[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(input => {
+  it('makes no panel request while the shell seat is unresolved', async () => {
+    const identity = deferredRead()
+    const calls: Call[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
       const url = String(input)
-      calls.push(url)
-      if (url.endsWith('/session/whoami')) return seat.promise
-      return Promise.resolve(jsonResponse(openReadBody(url)))
+      calls.push({ url, init })
+      if (url.endsWith('/session/whoami')) return identity.promise
+      return Promise.resolve(jsonResponse(consoleReadBody(url)))
     })
     window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
     const view = await at('/console')
-    await waitFor(() => expect(view.container.querySelector('.caseroom')).toBeTruthy())
-    for (const leaf of ['queue', 'notices', 'send-posture']) {
-      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
+    try {
+      for (const selector of ['.storm', '.caseroom', '.rail']) {
+        expect(view.container.querySelector(selector)).toBeNull()
+      }
+      expect(protectedCalls(calls)).toEqual([])
+      expect(automaticActs(calls)).toEqual([])
+    } finally {
+      view.unmount()
+      await act(async () => identity.resolve(jsonResponse({}, 401)))
+      window.history.replaceState({}, '', '/')
     }
-    expect(calls.some(url => siblingReads.some(([leaf]) => url.endsWith('/' + leaf)))).toBe(false)
-    expect(view.container.querySelector('.storm')).toBeTruthy()
-    expect(view.container.querySelector('.rail')).toBeTruthy()
-    view.unmount()
-    await act(async () => seat.resolve(jsonResponse({}, 401)))
-    window.history.replaceState({}, '', '/')
+  })})
+
+// QG-1: exported panels use their actual SessionRead owner. ThisSeat is private;
+// its lifecycle control uses the production ConsoleShell under an outer owner.
+// Actual-router loading/out/error/sign-in tests above bite the real rail boundary.
+const qgPanels = [
+  ['queue', 'QG fixture queue banner'],
+  ['notices', 'QG fixture notice body'],
+  ['send-posture', 'open'],
+] as const
+
+function qgPanelBody(leaf: string, cardId = READ_CARD) {
+  if (leaf === 'queue') return { ...consoleReadBody('/api/console/queue') as object,
+    assist_banner: 'QG fixture queue banner' }
+  if (leaf === 'notices') return { card_id: cardId, notices: [{
+    notice_id: READ_CARD, state: 'draft', owner_ref: 'fictional-facilities',
+    urgency: 'normal', harm_correction: false, expiry: null, approval: null,
+    recipient_count: 2, deliveries: [], confession: null,
+    words: { source: 'notice_columns', body: 'QG fixture notice body',
+             refusal: null, instruction: 'QG fictional instruction' },
+  }] }
+  return OPEN_POSTURE
+}
+function qgPanelView(leaf: string, session: ReadSeat, cardId = READ_CARD) {
+  const seat = session.at === 'in' ? session.who : null
+  return <SessionRead session={session} cardId={leaf === 'notices' ? cardId : undefined}>
+    {leaf === 'queue' ? <Storm /> : leaf === 'notices'
+      ? <CaseRoom cardId={cardId} seat={seat} /> : <ConsoleShell />}
+  </SessionRead>
+}
+function qgPanelMock(leaf: string, target: () => Promise<Response>) {
+  const calls: Call[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const url = String(input)
+    calls.push({ url, init })
+    if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
+    if (url.endsWith('/' + leaf)) return target()
+    return Promise.resolve(jsonResponse(consoleReadBody(url)))
+  })
+  return calls
+}
+
+ describe('QG-1 formerly open panel context witnesses', () => {
+  it.each(qgPanels)('%s retires facts in loading/out/error and rereads witnessed return', async (leaf, current) => {
+    const calls = qgPanelMock(leaf, () => Promise.resolve(jsonResponse(qgPanelBody(leaf))))
+    const view = render(qgPanelView(leaf, { at: 'loading' }))
+    expect(calls).toEqual([])
+    let reads = 0
+    for (const state of ['loading', 'out', 'error'] as const) {
+      view.rerender(qgPanelView(leaf, READ_SEAT))
+      await waitFor(() => expect(view.container.textContent).toContain(current))
+      expect(calls.filter(c => c.url.endsWith('/' + leaf))).toHaveLength(++reads)
+      view.rerender(qgPanelView(leaf, { at: state }))
+      expect(view.container.textContent).toBe('')
+      expect(calls.filter(c => c.url.endsWith('/' + leaf))).toHaveLength(reads)
+      expect(automaticActs(calls)).toEqual([])
+    }
+    view.rerender(qgPanelView(leaf, READ_SEAT))
+    await waitFor(() => expect(view.container.textContent).toContain(current))
+    expect(calls.filter(c => c.url.endsWith('/' + leaf))).toHaveLength(++reads)
+    expect(automaticActs(calls)).toEqual([])
+  })
+
+  it.each(qgPanels)('%s discards a delayed old identity reply after a new identity refusal', async (leaf, current) => {
+    const old = deferredRead()
+    let reads = 0
+    const calls = qgPanelMock(leaf, () => ++reads === 1 ? old.promise
+      : Promise.resolve(jsonResponse({ detail: 'QG current refusal' }, 403)))
+    const view = render(qgPanelView(leaf, READ_SEAT))
+    try {
+      await waitFor(() => expect(reads).toBe(1))
+      view.rerender(qgPanelView(leaf, { at: 'in', who: { ...OPERATOR, handle: 'qg-next-handle' } }))
+      const refusal = leaf === 'send-posture' ? 'could not read' : 'QG current refusal'
+      await waitFor(() => expect(view.container.textContent).toContain(refusal))
+      await act(async () => old.resolve(jsonResponse(qgPanelBody(leaf))))
+      expect(view.container.textContent).toContain(refusal)
+      expect(view.container.textContent).not.toContain(current)
+      expect(reads).toBe(2)
+      expect(automaticActs(calls)).toEqual([])
+    } finally {
+      view.unmount()
+      await act(async () => old.resolve(jsonResponse(qgPanelBody(leaf))))
+    }
+  })
+
+  it.each(qgPanels)('%s ignores a retired rejection after the new identity succeeds', async (leaf, current) => {
+    const old = deferredRead()
+    let reads = 0
+    const calls = qgPanelMock(leaf, () => ++reads === 1 ? old.promise
+      : Promise.resolve(jsonResponse(qgPanelBody(leaf))))
+    const view = render(qgPanelView(leaf, READ_SEAT))
+    try {
+      await waitFor(() => expect(reads).toBe(1))
+      view.rerender(qgPanelView(leaf, { at: 'in', who: { ...OPERATOR, operator_id: 'qg-next-seat' } }))
+      await waitFor(() => expect(view.container.textContent).toContain(current))
+      await act(async () => old.reject(new Error('QG retired read failure')))
+      expect(view.container.textContent).toContain(current)
+      expect(view.container.textContent).not.toContain('QG retired read failure')
+      expect(reads).toBe(2)
+      expect(automaticActs(calls)).toEqual([])
+    } finally {
+      view.unmount()
+      await act(async () => old.resolve(jsonResponse(qgPanelBody(leaf))))
+    }
+  })
+
+  it('retires the selected notice card and rejects its late body', async () => {
+    const old = deferredRead()
+    const next = deferredRead()
+    let reads = 0
+    const calls = qgPanelMock('notices', () => ++reads === 1 ? old.promise : next.promise)
+    const view = render(qgPanelView('notices', READ_SEAT))
+    const nextCard = '00000000-0000-4000-8000-0000000000bb'
+    try {
+      view.rerender(qgPanelView('notices', READ_SEAT, nextCard))
+      expect(view.container.textContent).not.toContain('QG fixture notice body')
+      await act(async () => next.resolve(jsonResponse({ card_id: nextCard, notices: [] })))
+      await waitFor(() => expect(view.container.textContent).toContain('No notice has been drafted on this card yet.'))
+      await act(async () => old.resolve(jsonResponse(qgPanelBody('notices'))))
+      expect(view.container.textContent).not.toContain('QG fixture notice body')
+      expect(calls.some(c => c.url.includes(nextCard))).toBe(true)
+      expect(automaticActs(calls)).toEqual([])
+    } finally {
+      view.unmount()
+      await act(async () => {
+        old.resolve(jsonResponse(qgPanelBody('notices')))
+        next.resolve(jsonResponse({ card_id: nextCard, notices: [] }))
+      })
+    }
   })
 })

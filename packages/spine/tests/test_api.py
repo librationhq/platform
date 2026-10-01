@@ -618,6 +618,13 @@ class ApiEvidenceTest(unittest.TestCase):
                      json.dumps({"rationale": "the fixture's reason"}),
                      json.dumps([report_ref(report)])))
 
+            from packages.spine.tests.test_session import PW
+            os.environ["SPINE_SESSION_SECRET"]="test-session-secret"
+            self.client.cookies.clear()
+            login=self.client.post("/api/console/session/login",
+                json={"handle":"ops-lead","password":PW})
+            self.assertEqual(login.status_code,200)
+            self.addCleanup(self.client.cookies.clear)
             got = self.client.get(f"/api/console/cards/{card}/evidence")
             self.assertEqual(got.status_code, 200)
             body = got.json()
