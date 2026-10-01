@@ -1957,3 +1957,11 @@ PR-192 the roadmap rebuilt whole · PR-193 the four tiers (P1, ACT, EXAM, LATER)
 - **Evidence:** Four preserved SETTLE-4836 report parts; contract section 7 and additive precision; current fake/store declarations; PR-121/123; Vision lines 110/140, rulings 87/98. Root checked the load-bearing new-question and keeper claims. Other historical rows remain investigator evidence, with plan-door challenges owed.
 - **Person costs:** Unowned recovery, onset and adoption work would leave important failures unproved; assigning it closes no floor by assertion. Contract mismatch and uncertainty must remain visible until the reserved decisions and witnesses exist.
 - **Reversal and undo:** Plan and assignment corrections by a later entry; no product change exists. The founder may strike this presumed ruling by number.
+
+
+## PR-217 — 2026-10-01T13:27:53.366308+00:00 — REC-1 correction adopted; apply existing law before creating a question
+
+- **Decision:** Accept `exchange/REC1-STATUS-2026-10-01.md` and the independently checked corrected passages. First road: HON-1/CP-2b adjudicates the four lighting reports case by case under existing U4, then a fresh semantic door, preserving historical cases and unresolved mandatory coverage. A proposed broad ambiguity question is withdrawn. FM-1/PF-4 retains the existing per-report AC5 promise and breaker-closed onset, with diagnostic clocks separate. Q6 and Q14 retain their explicit prerequisites; lost framing and hidden-existence uncertainty remain unknown.
+- **Basis:** Original REC1 report, narrow refusing door, append-only corrigendum, fresh narrowly SAFE door; current U4, answer32, merged AC5 and architecture. Root checked the four case bytes, ambiguity rule, opt-out consequence and prior authority findings; checker limitations remain attached.
+- **Person costs:** Overclassification can override routine opt-outs; underclassification can leave someone unwarned. Neither error is bought away by dropping a difficult case. A diagnostic clock cannot hide a person's wait.
+- **Reversal:** This assigns lawful planning and semantic review, changes no product and seats no label. A later record can correct it; any actual promise/threshold/policy conflict returns with evidence. The founder may strike PR-217 by number.

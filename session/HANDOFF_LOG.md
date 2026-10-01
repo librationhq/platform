@@ -1203,3 +1203,16 @@ Ruling 141's two scopes now have r2 source corrections and independently SAFE r3
 Q21 remains unanswered, ruling 218 reserved; ruling 219 records the model/role clarification only. Q22 remains unasked and its cost unmeasured. LED-1, ACT-0, HON-1/CP-2b cost planning and sealed-patch planning have complete briefs but are not yet dispatched. No product or sealed edit, test, runtime, floor measurement, provider call, paid fire, real activation, landing or readiness claim occurred. All specific holds survive. No guard refusal occurred in this continuation. One 4836 listing exposed held directory names without traversal/content and was stopped/disclosed in its report.
 
 Next firing already armed: QG-1 plan, REC-1 corrigendum, contract-question door. Independent doors follow plans/corrections; the next available slot takes parallel ready work. This is a progress checkpoint, not a stopped run or a completion claim.
+
+
+## CODEX PROGRESS — 2026-10-01T13:35:24.251830+00:00 — BATCH 27 asked; REC-1 corrected; three plans active
+
+The independent contract-question door refused the original wording on two grounds: A needed a finite pre-open substitution model and C had to preserve confirmed/absorbing episode states. Root saved a separate r2; the same independent door checked its exact delta SAFE. Q23/Q24/Q25 were written whole before being presented in the question tool, including first/second recommendations, broader ambitious road where relevant, person costs and exact amendment text. Actual tool JSON matches the saved pre-ask payload. All three answers remain pending; no default is consent. Q21 remains pending under reserved218; Q22 remains unasked until measured cost exists.
+
+REC-1's append-only corrigendum passed a fresh narrowly scoped door; root adopted the next acts as PR-217 and saved `exchange/REC1-STATUS-2026-10-01.md`. The lighting question is withdrawn; semantic adjudication and its independent door are engineering work under existing U4. AC5 keeps the per-report promise and breaker-closed onset. Original reports and door limits remain.
+
+QG-1's planner hit a compaction capacity error, preserved in `investigations/CODEX-QG1-CAPACITY-2026-10-01.md`. A bounded same-model recovery succeeded; no alternate model was used. QG-1 plan composition, LED-1 planning and ACT-0 activation-sheet/plan drafting are now running, all requested Sol High. No product, witness, runtime, provider, paid run, main landing or readiness claim has occurred. HON-1/CP-2b cost planning and sealed-sitting patch planning remain prepared next work. All specific holds survive.
+
+Source-output deviations are retained without repeating literals: REC1's fresh door initially read stale working START_HERE, unused as authority; the QG/LED/ACT investigators reported historical fictional phone-shaped test literals in bounded source output and narrowed subsequent reads. No held content, credential or real activation value is copied into this record. No tool guard refusal occurred.
+
+Precision on the preceding disclosure: QG-1 and LED-1 described their printed fixtures as fictional; ACT-0 described a historical phone-shaped test fixture. Root has not independently established ACT-0 fixture fictionality and does not reproduce it. No activation value is inferred from any fixture.

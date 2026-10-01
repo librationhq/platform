@@ -229,3 +229,42 @@ No answer to either question is assumed by this entry.
 ### Q21 outstanding question surfaced again — 2026-10-01T12:43:15.240430+00:00
 
 The founder is present and asked for relevant choices. Q21 was re-presented through the question tool with its three saved choices unchanged and reserved ruling 218 explicitly named. The added prompt explains why the first recommendation offers the relevant resource and the second protects against a screen observer. No new question or answer is created. His model clarification is separately ruling 219. Q22 is still unasked.
+
+
+---
+
+## BATCH 27 — three contract choices from sweep 4836; written before asking
+
+Recorded 2026-10-01T13:28:48.346698+00:00. Independent question door SAFE on revision2, digest `a648af0c47fff05408f31ef3b96edd1a3fcc6bdc6c14fa0a16d1d1776bd8d1cc`. Q21/ruling218 is still pending; Q22 awaits measured cost. The exact proposed addenda A/B/B2/C remain in `exchange/CONTRACT-4650-CHOICES-2026-10-01-r2-DRAFT.md`. The original draft and refusal remain preserved. No contract is amended until the founder selects its wording.
+
+### Q23 — one simulated contact must not become two when its receipt store is substituted
+
+**Question:** Our emergency-handoff rehearsal remembers a contact in a local receipt file. Today a second fresh file can be initialized with the same store identity, so that file can record a second simulated contact for the same attempt. The current contract deliberately promises durability inside one file and freezes that fake. Should Phase 1 also prove that substituting the file cannot restart the same attempt?
+
+1. **Bind the store and prove refusal (Recommended).** First recommendation and ambitious road: within each declared fixture, enroll one durable store identity before work starts and detect distinct-file substitution before a worker opens it. The proposed guarantee covers a second file, copied replacement or fresh replacement whose file identity can be distinguished, with enrollment retained independently. It excludes in-place content rollback, indistinguishable file-identity reuse, enrollment rollback and substitution racing an open transaction. Preserve uncertain attempts and their original identities across restart. Exact proposed amendment A below. Person cost: a mismatch stops automatic progress and leaves a visible task for reconciliation, so human help must continue while the store is repaired. Phase 1 waits for the new witnesses. This strengthens the rehearsal's evidence; it does not prove a real provider's behavior or security against a hostile host.
+2. **Keep the one-file promise (Second recommendation).** Keep the current fake and state its boundary everywhere the evidence is used. Never claim substitution resistance. Person cost: we enter later real-provider work with this particular duplicate-contact failure untested; the fake cannot support a broader once-only claim. This is truthful but leaves the gap.
+3. **Add full storage-disaster recovery now.** Require recovery through loss, restore and rollback of the receipt storage, with an independently justified protocol, before Phase 1. Person cost: a longer wait for a platform whose emergency path is still unqualified; the work cannot be sized honestly until investigated. This is the broader ambitious road, beyond the bounded local substitution guarantee I recommend. Selecting it commissions an independently checked protocol and exact contract proposal; it enacts neither amendment A nor an unspecified recovery mechanism. It still authorizes no provider or paid run.
+
+**Evidence:** contract §7 lines 118–126 and its model limit at line 185; `handoff_fake.py::initialize_fake_store` lines 162–208 accepts a supplied UUID and makes per-file keys; `HANDOFF-2026-09-29-cut-c-performer.md` FF5; sweep block 06. Root checked current declarations. No new duplicate-contact experiment ran in this continuation.
+
+### Q24 — tell the operator what is wrong with a receipt without pretending a contact succeeded
+
+**Question:** The contract says a receipt missing its original entry evidence becomes manual `backend_conflict`. The frozen fake currently reports only generic `conflict`, so the store truthfully records `outcome_unknown`. Both stop new contacts and keep recovery owed. Should we amend the fake's closed observation protocol so the operator can distinguish damaged receipt evidence from an otherwise unknown outcome?
+
+1. **Distinguish the evidence failure (Recommended).** First recommendation and ambitious road: introduce a narrowly defined observation for invalid or missing receipt-entry evidence, with the matching manual reason `backend_conflict`. Ambiguous observations remain `outcome_unknown`; neither becomes successful delivery or deadline compliance. Exact proposed amendment B below. Person cost: an operator receives a more specific diagnosis but still has to reconcile it; Phase 1 gains new fake/store/recovery witnesses and migration work. No extra automatic retry is permitted.
+2. **Keep unknown and qualify the contract (Second recommendation).** Preserve the current absorbing `outcome_unknown` behavior and amend the contract's description to say that the frozen fake cannot distinguish this case; `backend_conflict` remains unreachable here. Person cost: the operator must investigate a broad unknown result instead of receiving a precise failure reason. Safety still refuses new contact; diagnosis is slower and the evidence gap remains explicit.
+
+**Evidence:** contract additive precision line 195 requires `backend_conflict/manual`; lines 122/126 define and freeze the protocol. `handoff_fake.py::_existing` returns bare conflict for several defects; migration `0127_governed_emergency_handoff.sql` lines 1131–1141 maps conflict to `outcome_unknown`. PR-121 records both roads. Root checked these exact paths and clauses. This is a diagnosis/contract question, not permission to resend.
+
+### Q25 — a refused authority proof should have an explicit manual task reason
+
+**Question:** A handoff episode can wait on the proof authorizing it. If that proof is refused, the current path makes no contact and exposes `proof_status=refused`, but the contract has no matching closed manual reason. The episode can remain waiting and be paged when its applicable deadline is overdue. Should it instead become an explicit manual task saying the authority proof was refused?
+
+1. **Name the refusal in the task (Recommended).** First recommendation and ambitious road: add `artifact_proof_refused` to the contract's finite reasons for eligible unconfirmed episodes; preserve human-confirmed episodes and existing absorbing manual reasons, and derive the diagnosis consistently in the store, progress proof and operator read. Show the person responsible what requires attention without suggesting a contact occurred. Exact proposed amendment C below. Person cost: a named operator must resolve a visibly blocked handoff; even a later replacement authority cannot automatically revive an episode already manualized for this refusal. Help therefore depends on human action until the incumbent confirmation route completes it. The amendment and red-first journey add work before the claim. Existing human confirmation remains available; pinned authority cannot be silently replaced.
+2. **Keep the visible waiting state (Second recommendation).** Keep `proof_status=refused`, non-dispatchability and the applicable overdue page, with the limitation stated plainly. Person cost: an operator must combine the waiting state and proof detail to understand why help is blocked; the episode has no dedicated manual reason. No automatic contact is allowed in this road either.
+
+**Evidence:** contract §4 line 67 and additive precision line 203 define closed state/reason vocabulary. Current migration CHECK lacks `artifact_proof_refused`; `handoff.py` recognizes refused proof but its manualization follows the store's finite invalid reason. PR-121 E12 and PR-123 A4 preserve the limitation. Root checked the declarations. A replacement head can bind only an episode originally discovered awaiting the fold with null artifact; it is not a general exit for a pinned refused head.
+
+
+
+**BATCH 27 dispatch receipt — 2026-10-01T13:30:59.035907+00:00:** the question tool accepted all three Q23–Q25 questions. The actual tool-call JSON was compared to the preserved pre-ask payload and matched exactly. No answer has arrived at this checkpoint; no default or recommendation is treated as consent. Q21 still owns reserved ruling218; Q22 remains unasked.
