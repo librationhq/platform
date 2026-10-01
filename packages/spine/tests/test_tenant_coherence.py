@@ -282,8 +282,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 53,
-            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            governed, 54,
+            f"the governed foreign-key count moved to {governed} (53 → 54 "
+            "on 2026-10-01, measured by maker 4823: TH-1's chain head "
+            "(0129 on its branch) added ONE tenancy-carrying edge, "
+            "composite per the law — spine.chain_checkpoints→events "
+            "(tenant_id, seq_to)→(tenant_id, seq), the stamp's head held to "
+            "an event of its own campus. Its other FK, tenant_id→tenants, is "
+            "the registry's own edge and is not counted here. Before: 50 → 53 "
             "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
             "added THREE tenancy-carrying edges, each composite (tenant_id, "
             "…) per the law — spine.ride_back_asks→cards (tenant_id, "
@@ -384,9 +390,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 464,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 464 on 2026-10-01, measured by maker 4823: TH-1's "
+            "spine.chain_checkpoints (0129 on its branch) added TWO FKs, "
+            "each into a tenant-scoped table — tenant_id→tenants and the "
+            "composite (tenant_id, seq_to)→events edge that moves the "
+            "governed-edge pin 53 → 54 — ×4 each = +8, each RI ENABLE ALWAYS "
+            "like all. Before: "
+            "440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "
