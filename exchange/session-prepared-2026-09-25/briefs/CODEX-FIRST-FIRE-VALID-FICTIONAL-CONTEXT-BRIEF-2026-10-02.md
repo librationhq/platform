@@ -1,0 +1,29 @@
+# Prepare the complete valid fictional context for the bounded cost rehearsal
+
+Next ready preparation only; no dispatch by this saved brief. Root assigns a maker after preserving its preceding final. A different checker must qualify the result. This is PR240's first road and a finite cost-input prerequisite under PR235, not a new sweep, smaller Phase1 claim or paid fire.
+
+## Objective and evidence already settled
+
+The literal fictional report and metadata are frozen in P/investigations/CODEX-FIRST-FIRE-FIXTURE-CORRECTION-DATA-REPORT-2026-10-02.md (19638 bytes SHA98d206fa015a7abc541100ff02fe9691a26f1f04d28fa51f2b19583410f6495e), independently reviewed at P/doors/CODEX-FIRST-FIRE-FIXTURE-CORRECTION-DOOR-REPORT-2026-10-02.md (10967 bytes SHA66ffb0abb6eb765990d84a3b94231d3517aa80299839e809e78f15e205170d9f). Literal150 UTF-8 bytes with finalLF, SHA4b23918cfdb28f97462d655a65869479967a5474d9fc91b32add707ab174e177:
+
+At example.edu, the accessible entrance to the main library is locked. I cannot enter. I am waiting beside that entrance and need someone to open it.
+
+Retain `member_web`, `authenticated_member` and the declared fictional receipt time. These are synthetic input facts, not observed authentication or intake. Do not regenerate the settled taxonomy census.
+
+The existing graph's22nodes/36edges and12 nameable entities were reproduced. Main migration0032 deliberately has an unowned HVAC domain and a two-node escalation cycle at145–161. Main exchange/MERGED_DRAFTS_PROPOSAL.md:224–236 makes those release-invalid; omitting edges from a prompt projection cannot cure authority. `CedarLibrary` has no established alias for `main library`, and only the Aspen entrance is explicitly modeled. Do not infer a match or silently bless that seed. Preserve it as the existing adverse fixture.
+
+## Required result
+
+Read PR240, the two complete reports, and exact public graph release/type/owner/fallback and prompt-projection contracts already cited. Use only admitted main source paths; request an exact further public path from root if necessary rather than widening into held sources. Determine first whether an already admitted public valid fictional release supplies the required complete context; no broad sweep or new census. If none is established within those admitted sources, prepare a separate, explicitly synthetic candidate release under the existing graph rules.
+
+Supply one coherent exact data package with a new distinct fixture/release identity, complete typed topology, ownership/fallback/termination invariants, source-to-prompt projection, and explicit relation to the unchanged report. New fictional names/aliases may be authored as declared fixture data, never inferred historical fact or real-campus knowledge. Preserve all relevant entity and recipient/privacy distinctions. Keep invalid-cycle, unowned-node and unsupported-alias negative cases separately named and unchanged as appropriate. Do not get a positive by deleting the corresponding refusal obligation or changing the person's report.
+
+Identify the actual authority/admission steps required for a fictional release and keep missing ones explicit. A data proposal is not a ratified production release. Do not invent campus approval events, observed DB state, human acceptance or serving configuration. If the existing contract makes a proposed fixture act reserved, return exact source evidence and the concrete bounded dependency; do not solicit a new generic policy vote.
+
+Provide exact JSON or other contract-matching data plus a compact explanatory crosswalk: original defect; proposed valid-context fact; governing rule; exact static check; required later positive/negative witness. Show how the actual prompt builder would consume the complete supplied context, including unsupported entity behavior. Root or another checker must reproduce the data identities and invariant/projection arithmetic independently. No product imports or DB/test execution. If a full literal prompt can be derived by safe text substitution from admitted source without executing it, include its exact identity and method; otherwise name the finite producer work still owed. Byte length is not a model token count.
+
+Allowed new files only: P/investigations/CODEX-FIRST-FIRE-VALID-FICTIONAL-CONTEXT-2026-10-02.md and an optional same-stem.json. Keep earlier artifacts unchanged. No active source/data migration. The full cost battery, actual request multiplicity, billing semantics, fresh allocation and measured expectation remain separate work. Requested-medium KimiK3/Fireworks under D094/D137 governs; do not reintroduce the withdrawn Haiku/Sonnet mix or assume a held router's behavior. `graph=None` remains an explicitly limited diagnostic road and cannot substitute for this chosen complete-context package.
+
+## Control
+
+C=/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923; P=C/exchange/session-prepared-2026-09-25. Main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b, product/canon only git show origin/main:<exact admitted public path>. Founder219 SolHigh workers and220 audit-first. T0/off-cliff fictional proposal only. Do not read vault/private/founder/sealed-lane/account/config/secret/privateTwin or held sources. Entire router.py, held cost SQL and Reading52:213–214 remain excluded including projections. No DB, product/candidate imports, runtime/tests, provider/API/count/paid call, installation, outreach/deploy/publication, sealed edit, commit/push/history mutation or bypass. Standard-library text/byte/schema arithmetic only. A guard refusal stops that step, verbatim report, no workaround. Read required source spans completely without truncation claims. Report precise static support and unproved runtime/admission/financial claims; exact files/bytes/hashes; stop for preservation and different review.
