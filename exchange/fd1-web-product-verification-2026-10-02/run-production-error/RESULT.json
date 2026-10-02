@@ -1,0 +1,52 @@
+{
+  "returncode": 1,
+  "timeout": false,
+  "end_utc": "2026-10-02T15:58:49.404976+00:00",
+  "end_monotonic_ns": 564750104825166,
+  "elapsed_ns": 1275099125,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-PE: actual root render failure retains permanent static protection"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-PE: actual root render failure retains permanent static protection"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx",
+      "title": "FD-PE: actual root render failure retains permanent static protection",
+      "fullName": "FD-PE: actual root render failure retains permanent static protection",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [ 'tel:911', 'tel:5550199', \u2026(1) ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:19:5\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-error/stdout.log",
+      "bytes": 797,
+      "sha256": "3d43753cb82cfb674db1fdd94e376e50cbc9fe08a8fba65d06fe7693c2a91369"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-error/stderr.log",
+      "bytes": 1126,
+      "sha256": "d759864172b96f4d2656b2f12e352fb7c5abbd180dd83582dc41a9650920e4e5"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-error/vitest.json",
+      "bytes": 1582,
+      "sha256": "a8aea54a68ddb5ae472debe118f6cc6d8832a22f0c2d51286920a5785ddbfff0"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-error/invocation.json",
+      "bytes": 1234,
+      "sha256": "15fd4c3738b0edb029b823d17ad61fb3e99f5652c05c0ea994306121552852df"
+    }
+  ]
+}

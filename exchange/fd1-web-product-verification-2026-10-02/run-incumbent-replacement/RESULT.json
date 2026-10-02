@@ -1,0 +1,249 @@
+{
+  "returncode": 1,
+  "timeout": false,
+  "end_utc": "2026-10-02T15:59:35.315906+00:00",
+  "end_monotonic_ns": 564796014692333,
+  "elapsed_ns": 1225024625,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-I: not-found and standalone root-error each retain one standing banner"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-I: not-found and standalone root-error each retain one standing banner"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "renders inside the BANNER landmark on a matched route",
+      "fullName": "\u00a75.1a leg (i) \u2014 the standing safety line renders inside the BANNER landmark on a matched route",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "reaches a MATCHED route, not only the failure paths",
+      "fullName": "\u00a75.1a leg (i) \u2014 the standing safety line reaches a MATCHED route, not only the failure paths",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "moves FOCUS to the status region when the async result lands",
+      "fullName": "AC-7's two NAMED failures moves FOCUS to the status region when the async result lands",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "ANNOUNCES the async result in a live region whose text CHANGES",
+      "fullName": "AC-7's two NAMED failures ANNOUNCES the async result in a live region whose text CHANGES",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "scans EVERY route the router declares \u2014 the census, not a list",
+      "fullName": "axe \u2014 the necessary layer, never the sufficient one scans EVERY route the router declares \u2014 the census, not a list",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "reaches a GRANDCHILD route, which the retired census could not",
+      "fullName": "axe \u2014 the necessary layer, never the sufficient one reaches a GRANDCHILD route, which the retired census could not",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "finds no violation on /, and REPORTS what it could not judge",
+      "fullName": "axe \u2014 the necessary layer, never the sufficient one finds no violation on /, and REPORTS what it could not judge",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "finds no violation on /console, and REPORTS what it could not judge",
+      "fullName": "axe \u2014 the necessary layer, never the sufficient one finds no violation on /console, and REPORTS what it could not judge",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "finds no violation on /emergency-help, and REPORTS what it could not judge",
+      "fullName": "axe \u2014 the necessary layer, never the sufficient one finds no violation on /emergency-help, and REPORTS what it could not judge",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "scans the console DEGRADED state too, which is what it used to scan",
+      "fullName": "axe \u2014 the necessary layer, never the sufficient one scans the console DEGRADED state too, which is what it used to scan",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "FD-I: not-found and standalone root-error each retain one standing banner",
+      "fullName": "the FAILURE paths \u2014 never rendered by any test until now FD-I: not-found and standalone root-error each retain one standing banner",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [ 'tel:911', 'tel:5550199', \u2026(1) ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx:362:7\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected [ 'tel:911', 'tel:5550199', \u2026(1) ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx:368:7\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "is a real LINK, reachable by keyboard",
+      "fullName": "\u00a75.1a leg (ii) \u2014 the affirmative emergency control is a real LINK, reachable by keyboard",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "proves jsdom cannot measure layout, so REFLOW is owed",
+      "fullName": "what this harness CANNOT do proves jsdom cannot measure layout, so REFLOW is owed",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "records the SCREEN-READER half as a HUMAN duty",
+      "fullName": "what this harness CANNOT do records the SCREEN-READER half as a HUMAN duty",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "reads posture before typing and keeps true guidance above a usable form",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load reads posture before typing and keeps true guidance above a usable form",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "reduces only an explicit false to the original permanent strip",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load reduces only an explicit false to the original permanent strip",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after network rejection",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after network rejection",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after non-OK with false",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after non-OK with false",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after invalid JSON",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after invalid JSON",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after null",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after null",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after missing field",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after missing field",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after string false",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after string false",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after number zero",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after number zero",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps immediate guidance after array",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps immediate guidance after array",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "allows a report to finish while posture remains pending",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load allows a report to finish while posture remains pending",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps keyboard focus in the form when posture resolves true",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps keyboard focus in the form when posture resolves true",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps keyboard focus in the form when posture resolves false",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps keyboard focus in the form when posture resolves false",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "keeps a focused emergency control until focus leaves after explicit false",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load keeps a focused emergency control until focus leaves after explicit false",
+      "status": "skipped",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "title": "opens emergency help during the pending read and ignores its late reply",
+      "fullName": "\u00a75.1a leg (iv) \u2014 intake guidance on load opens emergency help during the pending read and ignores its late reply",
+      "status": "skipped",
+      "failureMessages": []
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-incumbent-replacement/stdout.log",
+      "bytes": 4573,
+      "sha256": "e38c9f26e8ace6c7bbbf043bda8ecbc1007f9f3de1f0aacfdbb1e3de1df43cf9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-incumbent-replacement/stderr.log",
+      "bytes": 1909,
+      "sha256": "74bf3f538b02039ae6a3ec77b7a4ec3225b00e2d7e94fad01782a5420cfbbd18"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-incumbent-replacement/vitest.json",
+      "bytes": 10679,
+      "sha256": "a24bed45bc06e6f5bd8de9b127700ee12ab4fb056599715964c9b55273610f14"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-incumbent-replacement/invocation.json",
+      "bytes": 1333,
+      "sha256": "b008f2274ed1758fb948648f80608a27505d803b12b33d04cf51297ce5eab9fe"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "selection": "production-mount",
+  "argv": [
+    "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+    "run",
+    "src/FrontDoor.production-mount.test.tsx",
+    "--config",
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/vitest.config.ts",
+    "--configLoader",
+    "native",
+    "--reporter=verbose",
+    "--reporter=json",
+    "--outputFile=/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-mount/vitest.json",
+    "--pool=forks",
+    "--maxWorkers=1"
+  ],
+  "cwd": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web",
+  "env": {
+    "CI": "1",
+    "NODE_ENV": "test",
+    "NO_COLOR": "1",
+    "TMPDIR": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-mount/tmp"
+  },
+  "stdin": "DEVNULL",
+  "pty": false,
+  "start_utc": "2026-10-02T16:15:34.006385+00:00",
+  "start_monotonic_ns": 565754715031208,
+  "timeout_seconds": 90,
+  "source_manifest_sha256": "faa1bd799c06f399f4545afa4acb851ff2288ed0832cf09d12ebcfbbff36d8ff"
+}

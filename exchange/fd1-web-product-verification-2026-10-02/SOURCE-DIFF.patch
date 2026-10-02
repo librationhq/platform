@@ -1,0 +1,561 @@
+diff --git a/web/index.html b/web/index.html
+index fcbec6297..3a43f7892 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -6,6 +6,15 @@
+     <title>Report a campus issue · Libration (dev)</title>
+   </head>
+   <body>
++    <header id="standing-safety">
++      <div class="safety-line" role="note" aria-label="Emergency guidance">
++        <strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus
++        Safety at <strong><a href="tel:5550199">555-0199 (demo)</a></strong>. This page never waits on
++        AI for an emergency. <a href="/emergency-help">Is this an emergency?</a>
++      </div>
++      <small>DRAFT, not locked</small>
++      <span data-standing-help-status role="status" aria-live="polite"></span>
++    </header>
+     <div id="root"></div>
+     <script type="module" src="/src/main.tsx"></script>
+   </body>
+diff --git a/web/src/EmergencyHelp.tsx b/web/src/EmergencyHelp.tsx
+index 22cf621b2..4924a6e4c 100644
+--- a/web/src/EmergencyHelp.tsx
++++ b/web/src/EmergencyHelp.tsx
+@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
+ // model-free by design). Static, immediate, no AI in the path.
+ export function EmergencyHelp() {
+   return (
+-    <main>
++    <main data-emergency-help>
+       <h1>If someone may be in danger</h1>
+       <p>
+         <strong>Call 911 now.</strong> Then, if you can, tell Campus
+diff --git a/web/src/ReportPage.tsx b/web/src/ReportPage.tsx
+index cdd351cb4..e11521e4d 100644
+--- a/web/src/ReportPage.tsx
++++ b/web/src/ReportPage.tsx
+@@ -20,6 +20,7 @@ type Result = {
+   card_id: string | null
+   report_id: string | null
+   emergency_redirect: boolean
++  safety_line_elevated?: unknown
+ }
+ 
+ export function ReportPage() {
+@@ -29,6 +30,21 @@ export function ReportPage() {
+   )
+   const [result, setResult] = useState<Result | null>(null)
+   const statusRef = useRef<HTMLDivElement>(null)
++  const [completion, setCompletion] = useState(0)
++  const responseLatch = useRef(false)
++  const [responseElevated, setResponseElevated] = useState(false)
++  const live = useRef(false)
++  const submissionGeneration = useRef(0)
++  const submissionController = useRef<AbortController | null>(null)
++  useEffect(() => {
++    live.current = true
++    return () => {
++      live.current = false
++      ++submissionGeneration.current
++      submissionController.current?.abort()
++      submissionController.current = null
++    }
++  }, [])
+   // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
+   // explicit false can reduce it to the permanent root safety strip.
+   const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
+@@ -45,7 +61,7 @@ export function ReportPage() {
+         const posture: unknown = await response.json()
+         if (active && typeof posture === 'object' && posture !== null
+             && !Array.isArray(posture) && 'elevate_safety_line' in posture
+-            && posture.elevate_safety_line === false) {
++            && posture.elevate_safety_line === false && !responseLatch.current) {
+           setElevateSafetyLine(false)
+         }
+       } catch {
+@@ -61,29 +77,54 @@ export function ReportPage() {
+ 
+   async function submit(e: React.FormEvent) {
+     e.preventDefault()
++    if (!live.current || submissionController.current) return
++    const controller = new AbortController()
++    submissionController.current = controller
++    const generation = ++submissionGeneration.current
++    const current = () => live.current
++      && submissionGeneration.current === generation && !controller.signal.aborted
+     setState('sending')
+     try {
+       const r = await fetch('/api/reports', {
+         method: 'POST',
++        signal: controller.signal,
+         headers: { 'Content-Type': 'application/json' },
+-        // The channel, the tier, AND the provenance are the SERVER's
+-        // facts — the edge refuses a body that claims any of them.
++        // The channel, tier and provenance remain the SERVER's facts.
+         body: JSON.stringify({
+           reporter_ref: DEV_MEMBER,
+           content_text: text,
+         }),
+       })
+       if (!r.ok) throw new Error(r.statusText)
+-      setResult(await r.json())
++      const body: unknown = await r.json()
++      if (!current()) return
++      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++        throw new Error('Invalid report response')
++      }
++      const received = body as Result
++      if (received.safety_line_elevated === true) {
++        responseLatch.current = true
++        setResponseElevated(true)
++      }
++      setResult(received)
+       setState('done')
++      setCompletion((value) => value + 1)
+     } catch {
+-      setState('failed')
++      // Client abort/departure is not evidence of server cancellation/nonreceipt.
++      if (current()) {
++        setState('failed')
++        setCompletion((value) => value + 1)
++      }
++    } finally {
++      if (submissionController.current === controller) submissionController.current = null
+     }
+   }
+ 
+   useEffect(() => {
+-    if (state === 'done' || state === 'failed') statusRef.current?.focus()
+-  }, [state])
++    if (completion > 0 && (state === 'done' || state === 'failed')) {
++      statusRef.current?.focus()
++    }
++  }, [completion, state])
+ 
+   if (state === 'done' && result?.emergency_redirect) {
+     // A queued submission has no report_id yet — the deflection still
+@@ -99,28 +140,32 @@ export function ReportPage() {
+     )
+   }
+ 
++  const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
++  const completedGuidance = state === 'done' && result !== null
++  const guidance = (
++    <section
++      className="intake-emergency-guidance"
++      aria-labelledby="intake-emergency-heading"
++      onFocus={() => setGuidanceFocused(true)}
++      onBlur={(event) => {
++        // A safe reply must not remove the link someone is using.
++        if (!event.currentTarget.contains(event.relatedTarget)) {
++          setGuidanceFocused(false)
++        }
++      }}
++    >
++      <h2 id="intake-emergency-heading">If someone may be in danger</h2>
++      <SafetyLine />
++    </section>
++  )
++
+   return (
+     <main>
+       <h1>Report a campus issue</h1>
+       <p className="dim">
+         Reporting as {DEV_MEMBER} (local dev session — fictional).
+       </p>
+-      {(elevateSafetyLine || guidanceFocused) && (
+-        <section
+-          className="intake-emergency-guidance"
+-          aria-labelledby="intake-emergency-heading"
+-          onFocus={() => setGuidanceFocused(true)}
+-          onBlur={(event) => {
+-            // A safe reply must not remove the link someone is using.
+-            if (!event.currentTarget.contains(event.relatedTarget)) {
+-              setGuidanceFocused(false)
+-            }
+-          }}
+-        >
+-          <h2 id="intake-emergency-heading">If someone may be in danger</h2>
+-          <SafetyLine />
+-        </section>
+-      )}
++      {showGuidance && !completedGuidance && guidance}
+       <form onSubmit={submit} aria-describedby="report-status">
+         <label htmlFor="content">What is happening, and where?</label>
+         <textarea
+@@ -143,42 +188,46 @@ export function ReportPage() {
+         role="status"
+         aria-live="polite"
+       >
+-        {state === 'sending' && (
+-          <div className="banner banner--pending">
+-            <strong>Not yet received.</strong> If this page closes before
+-            confirmation, your report is NOT saved. Call Campus Facilities{' '}
+-            <strong>555-0100 (demo)</strong>, or use the manual path.
+-          </div>
+-        )}
+-        {state === 'failed' && (
+-          <div className="banner banner--pending">
+-            <strong>Not received.</strong> The send failed and this page
+-            cannot retry for you durably. Please try again, or call Campus
+-            Facilities <strong>555-0100 (demo)</strong>.
+-          </div>
+-        )}
+-        {state === 'done' && result && !result.emergency_redirect &&
+-          result.disposition === 'admitted' && result.card_id && (
+-          <div className="banner banner--ok">
+-            <strong>Received.</strong> Your report is on the record —
+-            reference <code>{result.card_id.slice(0, 8)}</code>. A named
+-            person owns what happens next; you can ask about this report
+-            with that reference.
+-          </div>
+-        )}
+-        {state === 'done' && result && !result.emergency_redirect &&
+-          result.disposition === 'queued' && (
+-          <div className="banner">
+-            <strong>Received, and waiting in line.</strong> Campus is
+-            getting an unusual number of reports right now, so yours is
+-            queued rather than opened yet — it is saved, it is not lost,
+-            and it will be picked up. It does not have a reference
+-            number until then.{' '}
+-            <strong>If this is urgent, do not wait for us.</strong> Call
+-            Campus Facilities <strong>555-0100 (demo)</strong>, or 911 if
+-            anyone is in danger.
+-          </div>
+-        )}
++        {/* Identity changes on every completion; the live status node stays. */}
++        <div key={completion}>
++          {showGuidance && completedGuidance && guidance}
++          {state === 'sending' && (
++            <div className="banner banner--pending">
++              <strong>Not yet received.</strong> If this page closes before
++              confirmation, your report is NOT saved. Call Campus Facilities{' '}
++              <strong>555-0100 (demo)</strong>, or use the manual path.
++            </div>
++          )}
++          {state === 'failed' && (
++            <div className="banner banner--pending">
++              <strong>Not received.</strong> The send failed and this page
++              cannot retry for you durably. Please try again, or call Campus
++              Facilities <strong>555-0100 (demo)</strong>.
++            </div>
++          )}
++          {state === 'done' && result && !result.emergency_redirect &&
++            result.disposition === 'admitted' && result.card_id && (
++            <div className="banner banner--ok">
++              <strong>Received.</strong> Your report is on the record —
++              reference <code>{result.card_id.slice(0, 8)}</code>. A named
++              person owns what happens next; you can ask about this report
++              with that reference.
++            </div>
++          )}
++          {state === 'done' && result && !result.emergency_redirect &&
++            result.disposition === 'queued' && (
++            <div className="banner">
++              <strong>Received, and waiting in line.</strong> Campus is
++              getting an unusual number of reports right now, so yours is
++              queued rather than opened yet — it is saved, it is not lost,
++              and it will be picked up. It does not have a reference
++              number until then.{' '}
++              <strong>If this is urgent, do not wait for us.</strong> Call
++              Campus Facilities <strong>555-0100 (demo)</strong>, or 911 if
++              anyone is in danger.
++            </div>
++          )}
++        </div>
+       </div>
+     </main>
+   )
+@@ -195,6 +244,14 @@ function Deflection({
+   // fires from the render effect, never from the submit path: a seal for
+   // an unshown surface would be a false event.
+   const sealed = useRef(false)
++  const headingRef = useRef<HTMLHeadingElement>(null)
++  const focused = useRef(false)
++  useEffect(() => {
++    if (!focused.current && headingRef.current) {
++      focused.current = true
++      headingRef.current.focus()
++    }
++  }, [])
+   useEffect(() => {
+     // No reportId means the submission is QUEUED: the guidance below is
+     // shown regardless (it is for the person, not the record), but there
+@@ -209,7 +266,7 @@ function Deflection({
+ 
+   return (
+     <main className="deflection">
+-      <h1>If someone may be in danger, call 911 now</h1>
++      <h1 ref={headingRef} tabIndex={-1}>If someone may be in danger, call 911 now</h1>
+       <p>
+         Your words suggest this could be an emergency. <strong>Call 911</strong>,
+         or Campus Safety at <strong>555-0199 (demo)</strong> — a person
+diff --git a/web/src/SafetyLine.tsx b/web/src/SafetyLine.tsx
+index 0678abb4c..68e7f0f85 100644
+--- a/web/src/SafetyLine.tsx
++++ b/web/src/SafetyLine.tsx
+@@ -1,17 +1,137 @@
++import { createContext, useContext, useEffect, type ReactNode } from 'react'
+ import { Link } from '@tanstack/react-router'
++import type { router as appRouter } from './router'
+ 
+-// §5.1a leg (i): every intake surface renders a STANDING 911/campus-safety
+-// line, always, before any classification — and leg (ii)'s companion: an
+-// always-present affirmative control that routes to the safety-desk
+-// handoff regardless of keywords or model state. All contact values are
+-// the fictional demo register (555-01xx).
+-export function SafetyLine() {
++// Presence is inherited from the permanent document banner or the nearest frame.
++// A standalone failure page supplies native help without requiring a router.
++export const StandingSafetyPresence = createContext(false)
++
++export function SafetyFrame({ children }: { children: ReactNode }) {
++  const present = useContext(StandingSafetyPresence)
++  return (
++    <StandingSafetyPresence.Provider value={true}>
++      {!present && (
++        <header>
++          <SafetyLine nativeHelp />
++          <small>DRAFT, not locked</small>
++        </header>
++      )}
++      {children}
++    </StandingSafetyPresence.Provider>
++  )
++}
++
++// The fictional demo words remain immediate; native links work without scripts.
++export function SafetyLine({ nativeHelp = false }: { nativeHelp?: boolean }) {
+   return (
+     <div className="safety-line" role="note" aria-label="Emergency guidance">
+-      <strong>Emergency?</strong> Call <strong>911</strong> now, or Campus
+-      Safety at <strong>555-0199 (demo)</strong>. This page never waits on
++      <strong>Emergency?</strong> Call <strong><a href="tel:911">911</a></strong> now, or Campus
++      Safety at <strong><a href="tel:5550199">555-0199 (demo)</a></strong>. This page never waits on
+       AI for an emergency.{' '}
+-      <Link to="/emergency-help">Is this an emergency?</Link>
++      {nativeHelp
++        ? <a href="/emergency-help">Is this an emergency?</a>
++        : <Link to="/emergency-help">Is this an emergency?</Link>}
+     </div>
+   )
+ }
++
++// DRAFT under the reviewed-language/seating mechanism; no receipt claim here.
++const OPENING_HELP = 'Opening emergency guidance. If it does not open, use this link again to open it as a page. Unsaved report text may be lost.'
++const UNCONFIRMED_HELP = 'Emergency guidance has not opened here. Use this link to open it as a page. Unsaved report text may be lost.'
++
++export function StandingHelpEnhancement({ router }: { router: typeof appRouter }) {
++  useEffect(() => {
++    const header = document.getElementById('standing-safety')
++    const anchor = header?.querySelector<HTMLAnchorElement>('a[href="/emergency-help"]')
++    const status = header?.querySelector<HTMLElement>('[data-standing-help-status]')
++    const root = document.getElementById('root')
++    if (!header || !anchor || !status || !root) return
++
++    let active = true
++    let sequence = 0
++    let attempt: { id: number } | null = null
++    const writeStatus = (words: string) => { if (active) status.textContent = words }
++    const ready = () => {
++      const state = router.state
++      // A React catch boundary can show Stranded with successful loader matches.
++      return header.isConnected && anchor.isConnected
++        && state.status === 'idle' && !state.isLoading
++        && state.matches.length > 0
++        && state.matches.every((match) => match.status === 'success')
++        && root.querySelector('main') !== null
++        && root.querySelector('main[data-standing-safety-fallback]') === null
++    }
++    const helpCommitted = () => {
++      const state = router.state
++      return ready()
++        && state.location.pathname === '/emergency-help'
++        && state.resolvedLocation?.pathname === '/emergency-help'
++        && state.matches.some((match) => match.routeId === '/emergency-help'
++          && match.status === 'success')
++        && root.querySelector('main[data-emergency-help]') !== null
++    }
++    const inspect = (destinationSettled: boolean) => {
++      if (!active || !attempt) return
++      if (helpCommitted()) {
++        attempt = null
++        writeStatus('')
++      } else if (destinationSettled && router.state.status === 'idle'
++        && !router.state.isLoading) {
++        writeStatus(UNCONFIRMED_HELP)
++      }
++    }
++    const scheduleInspection = (destinationSettled: boolean) => {
++      const id = attempt?.id
++      if (id === undefined) return
++      // onResolved precedes TanStack's idle/resolvedLocation store updates.
++      queueMicrotask(() => {
++        if (active && attempt?.id === id) inspect(destinationSettled)
++      })
++    }
++    const rejectAttempt = (id: number) => {
++      if (!active || attempt?.id !== id) return
++      if (helpCommitted()) {
++        attempt = null
++        writeStatus('')
++      } else {
++        writeStatus(UNCONFIRMED_HELP)
++      }
++    }
++    const activate = (event: MouseEvent) => {
++      const target = anchor.getAttribute('target')
++      if (event.defaultPrevented || !event.cancelable || event.button !== 0
++        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
++        || anchor.hasAttribute('download') || (target && target !== '_self')
++        || anchor.getAttribute('href') !== '/emergency-help'
++        || attempt !== null || !ready()) return
++      event.preventDefault()
++      const id = ++sequence
++      attempt = { id }
++      writeStatus(OPENING_HELP)
++      try {
++        // Fulfillment alone is neither a rendered page nor a blocker receipt.
++        void router.navigate({ to: '/emergency-help' }).then(
++          () => { if (active && attempt?.id === id) scheduleInspection(false) },
++          () => rejectAttempt(id),
++        )
++      } catch {
++        rejectAttempt(id)
++      }
++    }
++    const offResolved = router.subscribe('onResolved', () => scheduleInspection(true))
++    const offRendered = router.subscribe('onRendered', () => scheduleInspection(true))
++    const observer = new MutationObserver(() => scheduleInspection(false))
++    observer.observe(root, { childList: true, subtree: true, attributes: true })
++    anchor.addEventListener('click', activate)
++    return () => {
++      active = false
++      attempt = null
++      anchor.removeEventListener('click', activate)
++      offResolved()
++      offRendered()
++      observer.disconnect()
++      status.textContent = ''
++    }
++  }, [router])
++  return null
++}
+diff --git a/web/src/main.tsx b/web/src/main.tsx
+index f63e5ba3f..77970fb92 100644
+--- a/web/src/main.tsx
++++ b/web/src/main.tsx
+@@ -3,9 +3,15 @@ import ReactDOM from 'react-dom/client'
+ import { RouterProvider } from '@tanstack/react-router'
+ import './tokens.css'
+ import { router } from './router'
++import { StandingHelpEnhancement, StandingSafetyPresence } from './SafetyLine'
++
++const standingSafetyPresent = document.getElementById('standing-safety') !== null
+ 
+ ReactDOM.createRoot(document.getElementById('root')!).render(
+   <React.StrictMode>
+-    <RouterProvider router={router} />
++    <StandingSafetyPresence.Provider value={standingSafetyPresent}>
++      <StandingHelpEnhancement router={router} />
++      <RouterProvider router={router} />
++    </StandingSafetyPresence.Provider>
+   </React.StrictMode>,
+ )
+diff --git a/web/src/router.tsx b/web/src/router.tsx
+index 387e4ea66..255fa4f78 100644
+--- a/web/src/router.tsx
++++ b/web/src/router.tsx
+@@ -12,62 +12,29 @@ import {
+ import './tokens.css'
+ import { ReportPage } from './ReportPage'
+ import { EmergencyHelp } from './EmergencyHelp'
+-import { SafetyLine } from './SafetyLine'
++import { SafetyFrame } from './SafetyLine'
+ import { ConsoleShell } from './console/ConsoleShell'
+ 
+-// §5.1a leg (i): "every intake surface renders a STANDING
+-// 911/campus-safety line, ALWAYS, before any classification."
+-//
+-// **THE PREVIOUS FIX HERE CLAIMED TO BE STRUCTURAL AND WAS NOT.** It
+-// said "both fixed at the ROOT so a future route inherits it" — but the
+-// root's component was `() => <Outlet />`, which renders no line at all,
+-// so only the two failure paths were covered and every route that
+-// MATCHES inherited nothing. A door proved it: a new `/new-intake` route
+-// with a form and no line survived every gate, 0/2.
+-//
+-// Now the root itself renders it, so every matched route — including
+-// ones that do not exist yet — carries the line BY CONSTRUCTION. That is
+-// what "always" has to mean; a guarantee that must be remembered is the
+-// thing that already failed once.
+-//
+-// **IT IS A `<header>`, WHICH IS THE `banner` LANDMARK.** In the leaves
+-// this line sat inside `<main>`; hoisting it out of every `<main>` would
+-// have dropped it out of landmark navigation, which is the opposite of
+-// what AC-7 wants for the one region a frightened person needs. As a
+-// page-level banner it is MORE reachable, not less — but that is an
+-// assertion about assistive technology, and `web/` has no render harness
+-// to check it (Q-15). Piece 4's AC-7 work owes the check.
++// The permanent document banner survives startup and route failures. A frame
++// supplies one native banner when this actual router is rendered standalone.
+ function Stranded({ what }: { what: string }) {
+   return (
+-    <main>
+-      {/* KEPT, deliberately, even though the root now renders one too.
+-          The root's `errorComponent` REPLACES the root component, so a
+-          root-level crash would otherwise strand a person with no
+-          number; the not-found path renders inside the root's Outlet and
+-          may therefore show the line twice. **Without a render harness I
+-          cannot verify which, so this fails toward the number appearing
+-          TWICE rather than toward it going missing.** For a life-safety
+-          floor that is the only defensible direction to be wrong in. */}
+-      <SafetyLine />
+-      <h1>{what}</h1>
+-      <p>
+-        The page you asked for is not here — but the numbers above are,
+-        and a person answers them.
+-      </p>
+-      <a href="/">Go to the report form</a>
+-    </main>
++    <SafetyFrame>
++      {/* PR284: render failure need not change a loader match's status. */}
++      <main data-standing-safety-fallback>
++        <h1>{what}</h1>
++        <p>
++          The page you asked for is not here — but the numbers above are,
++          and a person answers them.
++        </p>
++        <a href="/">Go to the report form</a>
++      </main>
++    </SafetyFrame>
+   )
+ }
+ 
+ const rootRoute = createRootRoute({
+-  component: () => (
+-    <>
+-      <header>
+-        <SafetyLine />
+-      </header>
+-      <Outlet />
+-    </>
+-  ),
++  component: () => <SafetyFrame><Outlet /></SafetyFrame>,
+   notFoundComponent: () => <Stranded what="That page does not exist" />,
+   errorComponent: () => <Stranded what="Something went wrong here" />,
+ })
+@@ -98,12 +65,7 @@ const consoleRoute = createRoute({
+ 
+ const router = createRouter({
+   routeTree: rootRoute.addChildren([indexRoute, emergencyRoute, consoleRoute]),
+-  // REDUNDANCY, not the primary cure — the root's own component is what
+-  // makes the line structural. These cover a CHILD match that errors or
+-  // 404s: without them the router falls to its own built-ins
+-  // (`ErrorComponent`, `<p>Not Found</p>`), which are pages nobody here
+-  // designed. Cheap, and one fewer branch that depends on my reading of
+-  // a vendored router I cannot exercise.
++  // Child failures retain the same native fallback and inherited ownership.
+   defaultNotFoundComponent: () => <Stranded what="That page does not exist" />,
+   defaultErrorComponent: () => <Stranded what="Something went wrong here" />,
+ })

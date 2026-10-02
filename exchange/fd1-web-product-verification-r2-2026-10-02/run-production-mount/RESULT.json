@@ -1,0 +1,50 @@
+{
+  "returncode": 0,
+  "timeout": false,
+  "end_utc": "2026-10-02T16:15:35.637723+00:00",
+  "end_monotonic_ns": 565756345712333,
+  "elapsed_ns": 1630681125,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-PM: actual main retains static nodes and confirms only committed help navigation"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-mount.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-PM: actual main retains static nodes and confirms only committed help navigation"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-mount.test.tsx",
+      "title": "FD-PM: actual main retains static nodes and confirms only committed help navigation",
+      "fullName": "FD-PM: actual main retains static nodes and confirms only committed help navigation",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-mount/stdout.log",
+      "bytes": 4318,
+      "sha256": "3737d69d618272e2271ed7766b0710aab4c7d9e34847297c75f09e7e3a164edf"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-mount/stderr.log",
+      "bytes": 440,
+      "sha256": "0b5706c41bc2fd53fdfed2281dbe8d4082a6ad65b2c263cb195e3a199afc88f8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-mount/vitest.json",
+      "bytes": 1010,
+      "sha256": "9cb9b06e517975bb0c8b721bd0c2e51d455833aa876de133910f0363693a40e3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-mount/invocation.json",
+      "bytes": 1240,
+      "sha256": "d0e82653aaed77486502c513933a057e42e7880045c6ed38f5499e2d7faea324"
+    }
+  ]
+}

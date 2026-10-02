@@ -1,0 +1,52 @@
+{
+  "returncode": 1,
+  "timeout": false,
+  "end_utc": "2026-10-02T15:58:16.145605+00:00",
+  "end_monotonic_ns": 564716850939833,
+  "elapsed_ns": 1623819375,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-PM: actual main retains static nodes and confirms only committed help navigation"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-mount.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-PM: actual main retains static nodes and confirms only committed help navigation"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-mount.test.tsx",
+      "title": "FD-PM: actual main retains static nodes and confirms only committed help navigation",
+      "fullName": "FD-PM: actual main retains static nodes and confirms only committed help navigation",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [ 'tel:911', 'tel:5550199', \u2026(1) ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-mount.test.tsx:29:5\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-mount/stdout.log",
+      "bytes": 4421,
+      "sha256": "9daa492a4b3c231064bf75b0b10f978b10dd32598fbee31649a49509a2f96fe4"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-mount/stderr.log",
+      "bytes": 1417,
+      "sha256": "d71784a3b8bdf5fba1715a530e9b76cf6a89e605d7278bca22c70f04ffed0a8f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-mount/vitest.json",
+      "bytes": 2435,
+      "sha256": "37f7b4a735ce583651af9a7d678492b2abe20cc68e1f18c8090d9667a98d1d4e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/run-production-mount/invocation.json",
+      "bytes": 1234,
+      "sha256": "794c621da7c63d28cd66d753e522c24c5fa21be2a90b209a966bf4b857f0e903"
+    }
+  ]
+}

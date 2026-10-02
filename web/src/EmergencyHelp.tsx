@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 // model-free by design). Static, immediate, no AI in the path.
 export function EmergencyHelp() {
   return (
-    <main>
+    <main data-emergency-help>
       <h1>If someone may be in danger</h1>
       <p>
         <strong>Call 911 now.</strong> Then, if you can, tell Campus

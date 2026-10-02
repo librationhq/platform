@@ -1,0 +1,406 @@
+{
+  "phase": "R2_PRODUCT_INPUTS_FROZEN_PENDING_DIFFERENT_REVIEW_AND_RUNTIME_DISPATCH",
+  "base": "0fcd9c76b3089f2af98f404f7aeb41b1280fc66f",
+  "branch": "codex/fd1-front-door-20261002",
+  "scope": "34 selected tests: production1 + error1 + components31 + incumbent1; four separate one-file processes, no full suite",
+  "cache_link": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/node_modules",
+  "cache_target": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules",
+  "cache_link_status": "UNTRACKED; EXCLUDE FROM EVERY COMMIT; NO TARGET MUTATION",
+  "environment_template": {
+    "CI": "1",
+    "NODE_ENV": "test",
+    "NO_COLOR": "1",
+    "TMPDIR": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-{selection}/tmp"
+  },
+  "cwd": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web",
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 10181,
+      "sha256": "69971f95a8e42090436d97de49ac2d0e67cdfef2b23d176b62e999155f577b49"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-mount.test.tsx",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 12560,
+      "sha256": "2eac57f613f5195f8e708bb944033b2690fd1a97a6986d94c6ab0586500e8c52"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 3059,
+      "sha256": "f46b99a4aadcfbf96382cfaa5d9b44613d0ee52cc6ff980b64d2043714da9a00"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 11876,
+      "sha256": "e0c5be8a4403842be3b2250640998e4f01d7d1bb4501a12fe6080d8c7fbb6164"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/a11y.test.tsx",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 29462,
+      "sha256": "045b864261d0af606e6a155b960fdfdb21255159d470d23ea427a9fa892fba58"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/vitest.config.ts",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 1841,
+      "sha256": "1db2d49dbbc50cbd82cb60f078db0d6c30c70f05055610a98b09539a5e2b14ee"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/.gitignore",
+      "role": "WITNESS_OR_PORTABLE_CONFIG",
+      "bytes": 56,
+      "sha256": "91e8ab0617747a2d4aa193e4abe72c62ebd0c01e59995771c1b927fbe82bd2ab"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/main.tsx",
+      "role": "CHANGED_FROZEN_UNACCEPTED_PRODUCT_INPUT",
+      "bytes": 647,
+      "sha256": "8f20baeda094060fb4b62a0b1274cf4b8f2485f993f8066ccf659486ac314c14"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/router.tsx",
+      "role": "CHANGED_FROZEN_UNACCEPTED_PRODUCT_INPUT",
+      "bytes": 2696,
+      "sha256": "4cc86c86a575f34448858d6d321fbd34d7ae48e0516bae7f3a99641116a97441"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/SafetyLine.tsx",
+      "role": "CHANGED_FROZEN_UNACCEPTED_PRODUCT_INPUT",
+      "bytes": 5697,
+      "sha256": "fa4a06348e36c03268b0faa41f9b407727ab2b137ab953c43afeff6b43ce8318"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/ReportPage.tsx",
+      "role": "CHANGED_FROZEN_UNACCEPTED_PRODUCT_INPUT",
+      "bytes": 11110,
+      "sha256": "423ef09ac8d99e0d42172aee2fce7ffd38ccd58a80d74ff37ece641ee8b6cf13"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/EmergencyHelp.tsx",
+      "role": "CHANGED_FROZEN_UNACCEPTED_PRODUCT_INPUT",
+      "bytes": 765,
+      "sha256": "c24a35f61ae209271f8553e662746f3056b00526a89e5d3161613a82b3d6cdc1"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/index.html",
+      "role": "CHANGED_FROZEN_UNACCEPTED_PRODUCT_INPUT",
+      "bytes": 866,
+      "sha256": "6c87f476222bfc365af4ff32d886e12705241675b12af3e924c0935572780a05"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/console/ConsoleShell.tsx",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 47919,
+      "sha256": "b75f2ca3972c514a9265f082011d8e38c6b19571526fc44b3c008df2484aa03a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/console/Storm.tsx",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 11280,
+      "sha256": "9725f333c8b0accff71accbcaeae3675a446cd80a34ce3554f8cecdc641b0cf9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/console/Escalations.tsx",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 24739,
+      "sha256": "46c55d85ae9fb0428b7ec4046a4357631ecede1b0cc1d0df2606cd39980548b8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/console/Quarantine.tsx",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 24625,
+      "sha256": "25f0d355fc31cd47f57f92ced385439c24c3e3a399e22f61aeb97faa0ae50df8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/console/Dispatch.tsx",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 33197,
+      "sha256": "52d40f242383fcd645a706d27f5eed5bb0c2b3f42e0d0f78310962143b3089b9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/package.json",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 699,
+      "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/package-lock.json",
+      "role": "UNCHANGED_NAMED_PRODUCT_OR_PACKAGE_INPUT",
+      "bytes": 97995,
+      "sha256": "b30a76703eeea7bfed2cfbe86d07b469f69c5982fbf2c4df32f0d558372310ad"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/capture.py",
+      "role": "UNEXECUTED_CAPTURE_SOURCE",
+      "bytes": 5077,
+      "sha256": "a53227821a91893c7ef681de6ff3f311bf55da95a29a7b323dc0f1f374328305"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+      "role": "INTERPRETER_BYTE_IDENTITY_ONLY",
+      "bytes": 68384,
+      "sha256": "08dad0581f00a0cabf4d49ec92ca1f25fdfd01c2c18fa8e92b35f04d4c24c164"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/package.json",
+      "role": "ADMITTED_SHARED_CACHE_METADATA_OR_ENTRY",
+      "bytes": 699,
+      "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/package-lock.json",
+      "role": "ADMITTED_SHARED_CACHE_METADATA_OR_ENTRY",
+      "bytes": 97995,
+      "sha256": "b30a76703eeea7bfed2cfbe86d07b469f69c5982fbf2c4df32f0d558372310ad"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/.package-lock.json",
+      "role": "ADMITTED_SHARED_CACHE_METADATA_OR_ENTRY",
+      "bytes": 83653,
+      "sha256": "c8e4ead2bf74c249c3e37dc0525b89a1232bc8ef6f54a92d393f81dbe5d00898"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "role": "ADMITTED_SHARED_CACHE_METADATA_OR_ENTRY",
+      "bytes": 43,
+      "sha256": "39db22f579acf5639bbb17a261408debbde03f4692c0c439e77e7f13aeba74d6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform/web/node_modules/@tanstack/react-router/dist/esm/RouterProvider.d.ts",
+      "role": "ADMITTED_SHARED_CACHE_METADATA_OR_ENTRY",
+      "bytes": 1736,
+      "sha256": "9e2013a8934317fb8ca09d82e114b3475fd7268e52c13897b645633cab34329e"
+    }
+  ],
+  "runs": {
+    "production-mount": {
+      "file": "src/FrontDoor.production-mount.test.tsx",
+      "titles": [
+        "FD-PM: actual main retains static nodes and confirms only committed help navigation"
+      ],
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+        "run",
+        "src/FrontDoor.production-mount.test.tsx",
+        "--config",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/vitest.config.ts",
+        "--configLoader",
+        "native",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile={REPORT}",
+        "--pool=forks",
+        "--maxWorkers=1"
+      ],
+      "timeout_seconds": 90,
+      "status": "NOT_RUN",
+      "expected_results": null
+    },
+    "production-error": {
+      "file": "src/FrontDoor.production-error.test.tsx",
+      "titles": [
+        "FD-PE: actual root render failure retains permanent static protection"
+      ],
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+        "run",
+        "src/FrontDoor.production-error.test.tsx",
+        "--config",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/vitest.config.ts",
+        "--configLoader",
+        "native",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile={REPORT}",
+        "--pool=forks",
+        "--maxWorkers=1"
+      ],
+      "timeout_seconds": 90,
+      "status": "NOT_RUN",
+      "expected_results": null
+    },
+    "components": {
+      "file": "src/FrontDoor.test.tsx",
+      "titles": [
+        "FD-C ownership: actual standalone router /",
+        "FD-C ownership: actual standalone router /emergency-help",
+        "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+        "FD-C standalone default error supplies native protection without router context",
+        "FD-C returned true raises live result guidance and repeats completion focus once",
+        "FD-C late initial false cannot undo a returned true latch",
+        "FD-C initial true stays raised after returned false",
+        "FD-C initial true stays raised after returned absent",
+        "FD-C initial true stays raised after returned \"true\"",
+        "FD-C initial true stays raised after returned 1",
+        "FD-C initial true stays raised after returned null",
+        "FD-C initial true stays raised after returned [true]",
+        "FD-C initial false is not raised by returned absent",
+        "FD-C initial false is not raised by returned false",
+        "FD-C initial false is not raised by returned \"true\"",
+        "FD-C initial false is not raised by returned 1",
+        "FD-C initial false is not raised by returned null",
+        "FD-C initial false is not raised by returned [true]",
+        "FD-C a focused guidance link survives initial false until focus leaves",
+        "FD-C departed posture replies are ignored with recorded client abort",
+        "FD-C departed submission aborts locally and late response cannot replace help",
+        "FD-C StrictMode deflection focuses guidance and seals once for a report",
+        "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+        "FD-C initial uncertainty keeps usable guidance: null",
+        "FD-C initial uncertainty keeps usable guidance: missing",
+        "FD-C initial uncertainty keeps usable guidance: string false",
+        "FD-C initial uncertainty keeps usable guidance: zero",
+        "FD-C initial uncertainty keeps usable guidance: array",
+        "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+        "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+        "FD-C StrictMode retired false cannot lower an active true posture"
+      ],
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+        "run",
+        "src/FrontDoor.test.tsx",
+        "--config",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/vitest.config.ts",
+        "--configLoader",
+        "native",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile={REPORT}",
+        "--pool=forks",
+        "--maxWorkers=1"
+      ],
+      "timeout_seconds": 180,
+      "status": "NOT_RUN",
+      "expected_results": null
+    },
+    "incumbent-replacement": {
+      "file": "src/a11y.test.tsx",
+      "titles": [
+        "FD-I: not-found and standalone root-error each retain one standing banner"
+      ],
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+        "run",
+        "src/a11y.test.tsx",
+        "--config",
+        "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/vitest.config.ts",
+        "--configLoader",
+        "native",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile={REPORT}",
+        "--pool=forks",
+        "--maxWorkers=1",
+        "--testNamePattern",
+        "FD-I: not-found and standalone root-error each retain one standing banner"
+      ],
+      "timeout_seconds": 90,
+      "status": "NOT_RUN",
+      "expected_results": null
+    }
+  },
+  "scope_limits": [
+    "No source-complete cache attestation",
+    "No process-wide socket containment claim",
+    "No actual browser/layout/AT/served-document evidence",
+    "No whole imported tree acceptance",
+    "No product/runtime/commit/landing or paid authority",
+    "One help-focused actual startup is allocated; each telephone link is focused before/after startup and retains object identity. Separate telephone-focused startups and real keyboard/AT observations are not claimed.",
+    "Render-error native help is judged from actual controlled error/Stranded rendering, not invented router match status; root owns any required product-readiness representation correction."
+  ],
+  "supersedes": {
+    "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/SOURCE-MANIFEST.json",
+    "bytes": 18325,
+    "sha256": "61b94cc230a53994d74d3fdbbea761ceb227d4b462980c31ed0e59e9412dd190",
+    "reason": "Fresh r2 verification home for only two corrected href literals; r1 capture/source/results remain immutable historical evidence."
+  },
+  "source_reviewer": "D/first_fire_cost_door plus accountable root; witness maker does not accept it",
+  "active_brief": {
+    "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/briefs/CODEX-FD1-TWO-HREF-R2-CAPTURE-AND-VERIFICATION-2026-10-02.md",
+    "bytes": 2344,
+    "sha256": "3e5fa99be23aa8e61a51d2c97fd381b9995c2a9b1178b76bb8e6e2a59b089ae6"
+  },
+  "registered_settings": {
+    "ids": [
+      "PS-98",
+      "PS-99",
+      "PS-100",
+      "PS-101"
+    ],
+    "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PROVISIONAL_SETTINGS.md",
+    "bytes": 40403,
+    "sha256": "e99b6316f3fa7e25271ff7712699045e82dc6acae7ee508cc0e9e852b09c4e90",
+    "lines": [
+      178,
+      181
+    ],
+    "measured": false,
+    "runtime_authority": false
+  },
+  "registered_fixture_values": {
+    "waitFor_ms": 2000,
+    "production_mount_case_ms": 15000,
+    "production_error_case_ms": 10000,
+    "default_component_case_ms": "incumbent Vitest default; no global timeout change",
+    "process_deadlines_seconds": [
+      90,
+      90,
+      180,
+      90
+    ]
+  },
+  "witness_checkpoint": {
+    "commit": "0fcd9c76b3089f2af98f404f7aeb41b1280fc66f",
+    "parent": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "baseline_source_manifest_sha256": "0f7d5dee3c7771953c7f1e6ced2d377b9b91157e14be9a6f5c10d3294744a858"
+  },
+  "product_state": {
+    "status": "UNCOMMITTED_FROZEN_R2_CANDIDATE_NOT_ACCEPTED",
+    "head": "0fcd9c76b3089f2af98f404f7aeb41b1280fc66f",
+    "product_commit": null,
+    "maker": "B",
+    "freeze_utc": "2026-10-02T16:07:29.746488+00:00",
+    "handback": {
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/makers/CODEX-FD1-TWO-HREF-CORRECTION-HANDBACK-2026-10-02.md",
+      "bytes": 2146,
+      "sha256": "4174a32ee1050926a698f3ba8a9d6ff509185acf8a4082fda02be91880517b73"
+    },
+    "product_accepted": false,
+    "runtime_armed": false
+  },
+  "source_diff": {
+    "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/SOURCE-DIFF.patch",
+    "base": "0fcd9c76b3089f2af98f404f7aeb41b1280fc66f",
+    "paths": [
+      "web/index.html",
+      "web/src/main.tsx",
+      "web/src/router.tsx",
+      "web/src/SafetyLine.tsx",
+      "web/src/ReportPage.tsx",
+      "web/src/EmergencyHelp.tsx"
+    ],
+    "bytes": 23997,
+    "sha256": "e68ca2f369a02d6d11d8b05769cadd4371ba9193af98a5d092788441c9bc991d"
+  },
+  "successor_comparison": {
+    "against": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-2026-10-02/SOURCE-MANIFEST.json",
+    "input_count": 27,
+    "unchanged_file_content_identities": 25,
+    "changed_product_content_identities": 2,
+    "identical_complete_input_records": 24,
+    "byte_identical_relocated_capture_records": 1,
+    "capture_code_changes": 0,
+    "runs_titles_selectors_argv_deadlines_identical": true,
+    "registered_settings_identical": true,
+    "cache_target_identical": true,
+    "results_scope": "NOT_RUN/null fields refer only to fresh r2 selections. R1 reported34selected/27passed/7failed is historical evidence, not an r2 result."
+  }
+}

@@ -1,0 +1,3 @@
+stderr | src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+Warning: Error in route match: __root__/
+

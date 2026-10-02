@@ -1,0 +1,320 @@
+{
+  "returncode": 0,
+  "timeout": false,
+  "end_utc": "2026-10-02T16:16:16.754043+00:00",
+  "end_monotonic_ns": 565797461992750,
+  "elapsed_ns": 1677093334,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-C StrictMode deflection focuses guidance and seals once for a report",
+    "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+    "FD-C StrictMode retired false cannot lower an active true posture",
+    "FD-C a focused guidance link survives initial false until focus leaves",
+    "FD-C departed posture replies are ignored with recorded client abort",
+    "FD-C departed submission aborts locally and late response cannot replace help",
+    "FD-C initial false is not raised by returned \"true\"",
+    "FD-C initial false is not raised by returned 1",
+    "FD-C initial false is not raised by returned [true]",
+    "FD-C initial false is not raised by returned absent",
+    "FD-C initial false is not raised by returned false",
+    "FD-C initial false is not raised by returned null",
+    "FD-C initial true stays raised after returned \"true\"",
+    "FD-C initial true stays raised after returned 1",
+    "FD-C initial true stays raised after returned [true]",
+    "FD-C initial true stays raised after returned absent",
+    "FD-C initial true stays raised after returned false",
+    "FD-C initial true stays raised after returned null",
+    "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+    "FD-C initial uncertainty keeps usable guidance: array",
+    "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+    "FD-C initial uncertainty keeps usable guidance: missing",
+    "FD-C initial uncertainty keeps usable guidance: null",
+    "FD-C initial uncertainty keeps usable guidance: string false",
+    "FD-C initial uncertainty keeps usable guidance: zero",
+    "FD-C late initial false cannot undo a returned true latch",
+    "FD-C ownership: actual standalone router /",
+    "FD-C ownership: actual standalone router /emergency-help",
+    "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+    "FD-C returned true raises live result guidance and repeats completion focus once",
+    "FD-C standalone default error supplies native protection without router context"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-C StrictMode deflection focuses guidance and seals once for a report",
+    "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+    "FD-C StrictMode retired false cannot lower an active true posture",
+    "FD-C a focused guidance link survives initial false until focus leaves",
+    "FD-C departed posture replies are ignored with recorded client abort",
+    "FD-C departed submission aborts locally and late response cannot replace help",
+    "FD-C initial false is not raised by returned \"true\"",
+    "FD-C initial false is not raised by returned 1",
+    "FD-C initial false is not raised by returned [true]",
+    "FD-C initial false is not raised by returned absent",
+    "FD-C initial false is not raised by returned false",
+    "FD-C initial false is not raised by returned null",
+    "FD-C initial true stays raised after returned \"true\"",
+    "FD-C initial true stays raised after returned 1",
+    "FD-C initial true stays raised after returned [true]",
+    "FD-C initial true stays raised after returned absent",
+    "FD-C initial true stays raised after returned false",
+    "FD-C initial true stays raised after returned null",
+    "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+    "FD-C initial uncertainty keeps usable guidance: array",
+    "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+    "FD-C initial uncertainty keeps usable guidance: missing",
+    "FD-C initial uncertainty keeps usable guidance: null",
+    "FD-C initial uncertainty keeps usable guidance: string false",
+    "FD-C initial uncertainty keeps usable guidance: zero",
+    "FD-C late initial false cannot undo a returned true latch",
+    "FD-C ownership: actual standalone router /",
+    "FD-C ownership: actual standalone router /emergency-help",
+    "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+    "FD-C returned true raises live result guidance and repeats completion focus once",
+    "FD-C standalone default error supplies native protection without router context"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C ownership: actual standalone router /",
+      "fullName": "FD-C ownership: actual standalone router /",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C ownership: actual standalone router /emergency-help",
+      "fullName": "FD-C ownership: actual standalone router /emergency-help",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+      "fullName": "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C standalone default error supplies native protection without router context",
+      "fullName": "FD-C standalone default error supplies native protection without router context",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C returned true raises live result guidance and repeats completion focus once",
+      "fullName": "FD-C returned true raises live result guidance and repeats completion focus once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C late initial false cannot undo a returned true latch",
+      "fullName": "FD-C late initial false cannot undo a returned true latch",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned false",
+      "fullName": "FD-C initial true stays raised after returned false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned absent",
+      "fullName": "FD-C initial true stays raised after returned absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned \"true\"",
+      "fullName": "FD-C initial true stays raised after returned \"true\"",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned 1",
+      "fullName": "FD-C initial true stays raised after returned 1",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned null",
+      "fullName": "FD-C initial true stays raised after returned null",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned [true]",
+      "fullName": "FD-C initial true stays raised after returned [true]",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned absent",
+      "fullName": "FD-C initial false is not raised by returned absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned false",
+      "fullName": "FD-C initial false is not raised by returned false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned \"true\"",
+      "fullName": "FD-C initial false is not raised by returned \"true\"",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned 1",
+      "fullName": "FD-C initial false is not raised by returned 1",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned null",
+      "fullName": "FD-C initial false is not raised by returned null",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned [true]",
+      "fullName": "FD-C initial false is not raised by returned [true]",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C StrictMode retired false cannot lower an active true posture",
+      "fullName": "FD-C StrictMode retired false cannot lower an active true posture",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C a focused guidance link survives initial false until focus leaves",
+      "fullName": "FD-C a focused guidance link survives initial false until focus leaves",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C departed posture replies are ignored with recorded client abort",
+      "fullName": "FD-C departed posture replies are ignored with recorded client abort",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C departed submission aborts locally and late response cannot replace help",
+      "fullName": "FD-C departed submission aborts locally and late response cannot replace help",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C StrictMode deflection focuses guidance and seals once for a report",
+      "fullName": "FD-C StrictMode deflection focuses guidance and seals once for a report",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+      "fullName": "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: null",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: null",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: missing",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: missing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: string false",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: string false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: zero",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: zero",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: array",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: array",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-components/stdout.log",
+      "bytes": 17897,
+      "sha256": "c4414892a15fcbb1341f1efb1d7267e4b03a52e67bc76bbccc12e1e585aa64e2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-components/stderr.log",
+      "bytes": 1408,
+      "sha256": "4d2626aa45cdd76b3ca029c7937f099067d3ba514fc541c26db25c9f9f941906"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-components/vitest.json",
+      "bytes": 8493,
+      "sha256": "0d1e1c1e6dc69d012f25f0169f399f84405e602b5bf7fa70afb3d8ae17f88104"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-components/invocation.json",
+      "bytes": 1206,
+      "sha256": "4717a0bee62f85880ec6d191b422f7352b845768c4d65d3e6acdaeb757cba2e7"
+    }
+  ]
+}

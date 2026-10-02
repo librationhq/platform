@@ -1,0 +1,134 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web
+
+stdout | src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /emergency-help
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /no-such-fd1-component-page
+FD1 request ledger: []
+
+stdout | src/FrontDoor.test.tsx > FD-C standalone default error supplies native protection without router context
+FD1 request ledger: []
+
+ ✓ src/FrontDoor.test.tsx > FD-C ownership: actual standalone router / 35ms
+ ✓ src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /emergency-help 49ms
+ ✓ src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /no-such-fd1-component-page 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C standalone default error supplies native protection without router context 5ms
+stdout | src/FrontDoor.test.tsx > FD-C returned true raises live result guidance and repeats completion focus once
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"rejected","events":["initiated","abort","rejected"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":3,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false},{"sequence":4,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C late initial false cannot undo a returned true latch
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","abort","resolved"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":3,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial true stays raised after returned false
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial true stays raised after returned absent
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial true stays raised after returned "true"
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial true stays raised after returned 1
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial true stays raised after returned null
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial true stays raised after returned [true]
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+ ✓ src/FrontDoor.test.tsx > FD-C returned true raises live result guidance and repeats completion focus once 40ms
+ ✓ src/FrontDoor.test.tsx > FD-C late initial false cannot undo a returned true latch 15ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial true stays raised after returned false 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial true stays raised after returned absent 11ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial true stays raised after returned "true" 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial true stays raised after returned 1 11ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial true stays raised after returned null 10ms
+stdout | src/FrontDoor.test.tsx > FD-C initial false is not raised by returned absent
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial false is not raised by returned false
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial false is not raised by returned "true"
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial false is not raised by returned 1
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial false is not raised by returned null
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial false is not raised by returned [true]
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C StrictMode retired false cannot lower an active true posture
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","abort","resolved"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C a focused guidance link survives initial false until focus leaves
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C departed posture replies are ignored with recorded client abort
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","abort","resolved"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","abort","resolved"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C departed submission aborts locally and late response cannot replace help
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","abort","resolved"],"signalPresent":true,"aborted":true}]
+
+ ✓ src/FrontDoor.test.tsx > FD-C initial true stays raised after returned [true] 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial false is not raised by returned absent 9ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial false is not raised by returned false 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial false is not raised by returned "true" 9ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial false is not raised by returned 1 8ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial false is not raised by returned null 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial false is not raised by returned [true] 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C StrictMode retired false cannot lower an active true posture 7ms
+ ✓ src/FrontDoor.test.tsx > FD-C a focused guidance link survives initial false until focus leaves 15ms
+ ✓ src/FrontDoor.test.tsx > FD-C departed posture replies are ignored with recorded client abort 8ms
+ ✓ src/FrontDoor.test.tsx > FD-C departed submission aborts locally and late response cannot replace help 9ms
+stdout | src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals once for a report
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"rejected","events":["initiated","abort","rejected"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":3,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false},{"sequence":4,"method":"POST","path":"/api/reports/10000000-0000-4000-8000-000000000031/deflection-rendered","body":null,"state":"resolved","events":["initiated","resolved"],"signalPresent":false,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals zero for queued null ID
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"rejected","events":["initiated","abort","rejected"],"signalPresent":true,"aborted":true},{"sequence":2,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true},{"sequence":3,"method":"POST","path":"/api/reports","body":"{\"reporter_ref\":\"member-demo@example.edu\",\"content_text\":\"The fictional north ramp is blocked.\"}","state":"resolved","events":["initiated","resolved"],"signalPresent":true,"aborted":false}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: null
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: missing
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: string false
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: zero
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: array
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: HTTP 503
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+stdout | src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: invalid JSON
+FD1 request ledger: [{"sequence":1,"method":"GET","path":"/api/intake/safety-posture","body":null,"state":"resolved","events":["initiated","resolved","abort"],"signalPresent":true,"aborted":true}]
+
+ ✓ src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals once for a report 12ms
+ ✓ src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals zero for queued null ID 10ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: null 6ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: missing 6ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: string false 7ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: zero 6ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: array 6ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: HTTP 503 6ms
+ ✓ src/FrontDoor.test.tsx > FD-C initial uncertainty keeps usable guidance: invalid JSON 7ms
+
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+   Start at  21:46:15
+   Duration  1.33s (transform 147ms, setup 0ms, import 320ms, tests 378ms, environment 486ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-components/vitest.json

@@ -1,0 +1,84 @@
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /
+ FAIL  src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /emergency-help
+ FAIL  src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /no-such-fd1-component-page
+AssertionError: expected [ 'tel:911', 'tel:5550199', …(1) ] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+
+- Expected
++ Received
+
+  [
+    "tel:911",
+-   "tel:555-0199",
++   "tel:5550199",
+    "/emergency-help",
+  ]
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:105:89
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+       |                                                                                         ^
+    106| }
+    107| export function staticDocument() {
+ ❯ src/FrontDoor.test.tsx:13:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C standalone default error supplies native protection without router context
+AssertionError: expected [ 'tel:911', 'tel:5550199', …(1) ] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+
+- Expected
++ Received
+
+  [
+    "tel:911",
+-   "tel:555-0199",
++   "tel:5550199",
+    "/emergency-help",
+  ]
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:105:89
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+       |                                                                                         ^
+    106| }
+    107| export function staticDocument() {
+ ❯ src/FrontDoor.test.tsx:28:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+

@@ -1,0 +1,50 @@
+{
+  "returncode": 0,
+  "timeout": false,
+  "end_utc": "2026-10-02T16:15:54.415544+00:00",
+  "end_monotonic_ns": 565775123612000,
+  "elapsed_ns": 1311449792,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-PE: actual root render failure retains permanent static protection"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-PE: actual root render failure retains permanent static protection"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx",
+      "title": "FD-PE: actual root render failure retains permanent static protection",
+      "fullName": "FD-PE: actual root render failure retains permanent static protection",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-error/stdout.log",
+      "bytes": 694,
+      "sha256": "ad53294a160117e6fc700fc541d43c6aed4f3038efcee24c79eafe8eed0efb1f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-error/stderr.log",
+      "bytes": 163,
+      "sha256": "dbc0338df4f61aa46c4cbba7fa5554ee33e7fda62fc9490fcbfd409e1015b43e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-error/vitest.json",
+      "bytes": 981,
+      "sha256": "72cf5ec933e203c2f99354b1021103f9195cb30de4aaaea3d594ce211f5fd613"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-product-verification-r2-2026-10-02/run-production-error/invocation.json",
+      "bytes": 1240,
+      "sha256": "bd0b666c1e5a1a19bab7fa8b46813a6323720971a567b61baeda8feee6e7c6b3"
+    }
+  ]
+}
