@@ -1,0 +1,7 @@
+test(qg1): capture independent malformed-message refusal red
+
+Append the pure D1 regression and preserve its first unchanged-product run.
+Five methods ran; ten encoding-error subtests expose the actual defect while
+three controls pass. No product repair, full-suite green or landing claim.
+
+Landing-Basis: founder-directed QG build / PR273; CODEX-QG1-D1-INDEPENDENT-REGRESSION-WITNESS-2026-10-02.md SHA256 916599b519d070bf64dffcd239f0a33fa5eb9182472398c4cc6298267a6214af. Local witness checkpoint only; independent review and different repair maker remain pending.
