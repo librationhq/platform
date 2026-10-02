@@ -328,6 +328,9 @@ def _verify_token(token: str) -> dict | None:
     if len(parts) != 2:
         return None
     msg, sig = parts
+    # Token messages are ASCII base64; refuse malformed input before signing.
+    if not msg.isascii():
+        return None
     # Constant-time — a timing side channel on the signature is a slow forge —
     # AND via `oidc.ct_eq`, which compares BYTES so a non-ASCII `sig` (an
     # attacker controls the cookie) cannot raise TypeError → 500 out of the

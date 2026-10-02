@@ -1,0 +1,55 @@
+{
+  "basis_commit": "e41e0ff92d728762cc3a7ee3aa0b6d32680e0710",
+  "brief_sha256": "75e23364b960d0a29104945459250830b6d635cf5e4c68b992372c740c2df333",
+  "tier": "T3 authentication/person-data repair, cliffs 3/6",
+  "original_test_bytes": 28319,
+  "original_test_sha256": "3b8084a8e812946b5bf924634ece51d873e7f9e4a9f32415237f80a1ae4ebdfb",
+  "sources": {
+    "packages/spine/api/session.py": "4dab38d8852a4148949f148c799038ac4771336c1e4603cf9543429da6e80213",
+    "packages/spine/api/oidc.py": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+    "packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/api/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/tests/test_session.py": "76ca45929ddc3700caf642d88feac4415bba5c5ade7d2d12aadf2593fb226fae"
+  },
+  "capture_sha256": "c8933f67df2de57a143f6b9ff17f5e0a61f3e21971b531cc4303482e65d41f1f",
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_session.MalformedSessionMessageTest"
+  ],
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_SESSION_SECRET": "test-session-secret",
+    "http_proxy": "http://127.0.0.1:9",
+    "https_proxy": "http://127.0.0.1:9",
+    "no_proxy": ""
+  },
+  "timeout_seconds": 240,
+  "interpreter_metadata": {
+    "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "resolved_path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+    "version_provenance": "Pinned Python 3.14.3_1 locator; child version command not run separately."
+  },
+  "cache_metadata": {
+    "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "is_directory": true,
+    "qualification": "Same cached-dependency path as accepted B intended-red execution; no install or whole-cache attestation."
+  },
+  "independent_red": {
+    "commit": "e41e0ff92d728762cc3a7ee3aa0b6d32680e0710",
+    "first_run_sha256": "e46996875951df35250c4bf5ddf9761cfc97b991644d8d3572f1950dd3ccdb13",
+    "f_verdict_sha256": "823cd80fdd29f49b70c188e9f9ccad6d2ae04cf7008b74cda17e75fc94d0fc32",
+    "acceptance": "PR274 intended-red scope only"
+  }
+}
