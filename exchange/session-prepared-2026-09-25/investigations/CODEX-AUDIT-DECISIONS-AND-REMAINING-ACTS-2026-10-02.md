@@ -184,3 +184,8 @@ The rehearsal packet has returned and passed independent/root static checks. Fiv
 ### Producer-plan update — PR262, 2026-10-02
 
 The producer/accounting plan returned and received a different plan door plus root review. Its bounded design is useful, but implementation readiness is refused pending two finite corrections: F1 makes budget-block publication win the required ordering against subsequent POST admission; F2 binds complete fixture/session and schema/store-generation/privilege/recovery contracts. These are ordinary engineering corrections, not new founder policy questions. B owns one append-only correction under the saved CODEX-REHEARSAL-ACCOUNTING-F1-F2-CORRECTION-BRIEF-2026-10-02.md; a different recheck follows. All runtime, actual accounting, expected/full-workload cost and fresh-fire gates remain. Q22/Q33 and every hold are unchanged.
+
+
+### PR263 status update — 2026-10-02T07:47:29.847491+00:00
+
+The two rehearsal plan blockers recorded atPR262 are closed at plan scope by the exact42477-byte candidate SHA2565d45fcd164ac364821b0e1aee02d158eca1b59e6a91bd117499c4156efbc6de0, F's6834-byte recheck and root's5612-byte adjudication. Their historical findings remain intact. PS-69/70 (N7/M2048) now have actual R209 entries and a different check. D's separate concrete witness preparation is dispatched; no witness/source/runtime or measurement acceptance. Full-cost Q22, held-save Q33, all reserved acts and every implementation/floor/clone/real-use gate retain their prior status.

@@ -161,3 +161,98 @@ Plan assignment can be complete while implementation, numeric real exposure and 
 | Frozen context | P/investigations/CODEX-FIRST-FIRE-VALID-FICTIONAL-CONTEXT-2026-10-02.json,165675 bytes SHA256 e307bcbab8d4bb010e6ca9d3a91db8135df9f61f87470b3a89b3f6bec22436ef. Qualified prior evidence reused; writer locator extracted only. |
 
 Closure: original source identities bind raw bytes; sanitized displayed spans are not complete raw reading receipts. No source-output exposure or guard refusal occurred in this plan task. Earlier recorded deviations stay historical and confer no authority. No other report, product, schema, witness, runtime, provider or Git mutation was made. The single report is handed to root for preservation and a different plan checker; stop here.
+
+# Append-only F1/F2 correction — controlling preparation, 2026-10-02
+
+Prepared at 2026-10-02 07:11:17 UTC; T0/off cliff, requested GPT-6.1 Sol High, observed serving telemetry unavailable. The original 24,163-byte prefix remains historical and unchanged. This appendix controls the exact superseded claims listed below. PR262 and the different F/root refusals govern current status; this maker does not declare acceptance.
+
+## A. F1 — publication, durable permission and request linearization
+
+Replace original §4's common-gate publication rule with two locks: G serializes actual request starts; S protects only the monotonic BLOCKED latch and final-admission state. S never encloses network, database, callback, logging or other blocking work. publish_block(reason) takes S, sets BLOCKED permanently, records the reason and returns; it neither acquires G nor waits for persistence. Every observer that determines unknown liability, overrun or accounting failure invokes it before attempting any ledger write. Repeated/late publication cannot clear it.
+
+The only nested process-lock order is G then S. Publishers take S alone. Ledger transactions hold neither S nor a callback lock; their row order remains pool, execution, attempts in fixed step order. No path holding S may acquire G or database locks. G may enclose a short ledger transaction followed by the request call, with the transaction fully finished before network work. No fairness/FIFO assumption is needed.
+
+| Exact sequence | Controlling predicate |
+|---|---|
+| Startup | Starts UNARMED with BLOCKED=false and no POST permission. One-time arming under S requires a newly validated unused grant, known liabilities, durable whole-tranche reservation and no previous active owner. Any publication before arming prevents it. Arming never clears BLOCKED; no resumed execution arms. |
+| Starter obtains G | Check latch under S; if blocked, refuse without consuming a permit. Validate immutable source/body/route/settings. |
+| Short transaction | Consume the unique step permit and record POSSIBLE_ENTRY. Commit acknowledgement is required. Transaction/acknowledgement failure publishes block; no request. Retain ambiguous durable outcome. |
+| Final admission L | With G still held, acquire S. If BLOCKED, refuse the request; retain consumed possible-entry liability until proved no-entry. Otherwise mark this one permit ADMITTED in memory. This S-protected transition is the exact admission linearization point L. Release S. |
+| Actual POST | The same fixed client path, still holding G, makes its single request call using that admitted permit and exact serialized body. No additional eligibility/callback work can create another permit. Release G only on return/raise; response streams may overlap. |
+| Stop publication B | Under S, BLOCKED linearizes at B. All final admissions ordered after B refuse. An admission L ordered before B remains already admitted/possible-entry even if its first physical byte follows B; no remote recall or atomic external transaction is promised. |
+| Persistence | After publication, append the reason and conservatively project pool/execution BLOCKED under normal ledger locks. Failure cannot reopen the latch or release liability. Accounting/cleanup/landing may continue. |
+
+Thus A may stall while holding G; observer B publishes through S while A still stalls. Even if C wins G before B's persistence worker, C observes BLOCKED and refuses. If C had durably consumed its permit before B, its final S check still refuses when B precedes L. Publication and L are totally ordered by S; a process counter, dispatch marker or later ledger update is not that order.
+
+When usage interpretation cannot be completed safely, publish UNKNOWN first. Validated reconciliation is bookkeeping; it does not clear this execution's latch. Publication failure/uncaught accounting failure terminates further admission; the supervisor must close the execution, retain durable exposure and never respawn request work. Process death destroys permission, not liability. Every subsequent process starts UNARMED and recovery-only until the custody recovery contract below is satisfied; it cannot reuse the predecessor execution or clear its block.
+
+### Required independent F1 controls — all NOTRUN
+
+| Adverse ordering | Required observation |
+|---|---|
+| A stalls inside actual request; B detects overrun; C waits | Witness observes B publication while A still holds G; after A releases, C emits no POST, irrespective of waiter order or delayed persistence. |
+| C consumed permit; B wins S before C's L | No request; consumed attempt and full possible liability remain until independent no-entry proof. |
+| C wins L before B, then stalls before first write | C is explicitly already admitted; retain possible entry. B blocks every later admission. Do not claim recall. |
+| Late observer; simultaneous reasons | Monotonic latch and original attempt attribution survive; no late zero/terminal receipt clears it. |
+| Block-persistence/permit-commit failure; death on either side of L | Later POST count stays zero; durable/ambiguous liability survives; restarted process cannot open admission or reuse authority. |
+
+Source maker owns the G/S and actual client-boundary implementation. Distinct witness maker owns forced interleavings through the reviewed factory and local transport, including each side of L. Different checker challenges these controls and the whole corrected plan.
+
+## B. F2 — complete proposed fixture/session contract
+
+Add the following explicitly proposed functions to the existing new-file allotment in rehearsal.py. They are not existing code or executed interfaces.
+
+prepare_fixture(setup_connection, fixture_bytes, admission_evidence, custody_grant) returns FixtureReceipt; open_fixture_session(receipt, authenticated_connection) returns a dedicated checked session; run_rehearsal accepts only that receipt/session plus the validated execution grant. A caller-supplied successful flag cannot replace validation.
+
+Preserve the exact existing synthetic tenant at /frozen_report_and_metadata/tenant_binding/source_seed_tenant_id. It equals the seed in main0001; tenant creation or replacement is excluded. A fresh isolated database/card/report is permitted. The seeded tenant remains synthetic with activated_at NULL; GUC presence does not authenticate a role or activate a campus.
+
+| Input/output and invariant | Exact proposed responsibility |
+|---|---|
+| Frozen data input | Exact165675-byte context hash e307bcbab8d4bb010e6ca9d3a91db8135df9f61f87470b3a89b3f6bec22436ef. Preserve report bytes/metadata, /taxonomy_context_unchanged, /proposed_graph_release_row and complete /graph_nodes_proposed_rows and /graph_edges_proposed_rows. No replacement scope, shortened graph or answer fixture. |
+| Card/report allocation | Setup function allocates fresh UUID card/report IDs once, resolving the fixture's prospective aliases and unallocated fields. Card belongs to the seeded tenant and starts in the incumbent received state. Report count is exactly one; preserve supplied received_at/channel/text and fixed authenticated_member, empty provenance, normal priority. Return allocated IDs and observed row digests. No invented existing card-writer claim. |
+| Actual report writer | main corpus_harness.seat_the_case2486–2522 proves the report INSERT contract only. Implement that narrow contract in the proposed seater; do not import the whole harness. Explicit timestamp avoids now() substitution. Writer success alone proves neither other rows nor authority. |
+| Release admission input | Separate source-bound authority/event references for taxonomy and graph, including exact IDs, legitimate admission actor and selected-in-force result. Presence/kind/nonempty checks remain insufficient. LOCAL_FAKE can label graph rows PROPOSED/UNRATIFIED; REAL refuses without actual admission, never inventing ratified_by/ratified_at. |
+| FixtureReceipt | Fixture/source/schema/grant digests; tenant/card/report IDs; observed complete row/release/list/report digests; role/session verification; immutable interval start and state. No claim REAL-ready unless all required predicates are proved. |
+| Session checks | Authenticated connection identity and expected role capabilities are custodian evidence; setup/runner verifies actual role/session scope and spine.current_tenant equals the fixture tenant. Dedicated AUTOCOMMIT/IDLE pipeline connection; separate ledger connections. Reject owner/superuser/BYPASSRLS execution, shared active connection, wrong/null tenant or unresolved capability. |
+| Immutable interval | Dedicated isolated rehearsal DB has one exclusive setup custodian. Seal after complete committed seating: revoke setup write capability for the run; prohibit concurrent owner/admin/other writer during the interval. Runtime role cannot mutate reports, releases, taxonomy or graph. It may perform only incumbent card/run/staging operations required by the pass. Reopening requires closed execution and fresh setup receipt; never resume its POST permissions. |
+| Natural closure | Existing prompts_for/_reports/graph/taxonomy readers consume those observed rows and actual prior-round claims. Validate captured identities before each request; refuse if sealed interval/captured snapshot fails. No long provider transaction or check-then-mutable-read claim. |
+
+prepare_fixture defaults to refusal on unknown schema/admission/role predicates; run_rehearsal checks receipt completeness before reserve_execution and actual factory construction. Physical row adapters for the established card/report/release contracts belong to source maker, not a newly invented initializer API. Local witnesses prove insertion, complete equality, immutability, role/GUC/cross-tenant refusals and natural rendering. They cannot manufacture legitimate custody, activation or ratification acts.
+
+## C. F2 — installation, tenant scope and custody/recovery contract
+
+Withdraw db/rehearsal_accounting.sql. Place the single schema migration in db/migrations/<root-assigned-number>_rehearsal_accounting.sql; root assigns the actual number at integration with one migration-bearing unit in flight. main db/apply_harness.py65 selects sorted *.sql;345–352 applies through psql178–199 and reconciles each migration SHA. The migration registers its assigned version in the existing schema_migrations contract. Normal gates/install consumer must witness registration, correct application and refusal; no installer/container is run now.
+
+All four new tables live in spine, carry tenant_id and ENABLE+FORCE RLS with the existing tenant predicate. No new GLOBAL control exception is proposed. Pool's opaque fund scope denotes an externally exclusive allocation to this synthetic tenant, not cross-tenant account visibility. Actual account-wide prior/competing liability remains the custodian's attestation responsibility.
+
+| Proposed relation | Required names/types/constraints |
+|---|---|
+| rehearsal_pools | tenant_id,pool_id,generation_id UUID; immutable grant/source digest, opaque fund_scope_ref, currency TEXT, period_start/end TIMESTAMPTZ, exact rational allocation numerator/denominator, phase and blocked reason. Composite tenant+pool identity; positive denominator, integral numeric components, ordered period; origin/limit/scope cannot be changed by runtime. |
+| rehearsal_executions | Tenant/pool/generation FK; execution_id,card_id,owner_nonce UUID; authority/fixture/spec/runtime digests; exact reserved rational amount; phase. Unique tenant+authority and tenant+card, with at most one active execution per pool. No delete, expiry, renewed budget or ordinary resume. |
+| rehearsal_attempts | Composite execution FK; fixed allowed-step TEXT check U1,U2,U3,U4,U6,U7,U8; unique execution+step; actual body digest, permit/entry state, known incurred and retained-liability rational values. One-use permit; charge overruns retained, never clipped. |
+| rehearsal_observations | Composite attempt FK; original event sequence/kind and whitelisted numeric projection/provenance, immutable event digest. Unique attempt+event sequence; append-only, no UPDATE/DELETE. No keys, headers, account identifiers or reasoning prose. |
+
+Migration creates a NOLOGIN, NOSUPERUSER, NOBYPASSRLS schema owner. Runtime authenticates separately as a non-owner/non-bypass role; it receives only EXECUTE on fixed ledger operations, not direct table mutation or origin creation. Ledger functions use fixed search_path, validate supplied tenant against current_tenant and immutable pool scope, and obey FORCE RLS even under their dedicated owner. Setup/custodian role alone imports validated origin grants; observation projections and immutable fields remain protected. These are proposed privileges requiring actual positive/negative witnesses, not an existing role claim.
+
+ValidatedCustodyGrant is a closed, independently verified nonsecret artifact: opaque issuer/operative-authority reference; grant and fund-scope identity; period/currency/allocation; known incurred and bounded unresolved amounts with provenance; source/store generation; exclusive-use restriction; recovery status; fresh-fire scope when applicable. Digest equality or a populated row is not issuer authentication. Custodian delivers it through the authorized custody channel; different reviewer verifies issuance and scope, and installs a read-only approved binding not writable by the runtime caller. rehearsal.py owns validate_custody_binding, which loads this protected binding and verifies the independent approval/operative references; a caller-created ValidatedCustodyGrant or fake approval flag is refused. LOCAL_FAKE grants are explicitly fake and cannot satisfy REAL. No credential/account identifier enters this artifact.
+
+rehearsal_accounting.py additionally owns import_validated_custody_grant, bootstrap_store and validate_store. bootstrap_store accepts only a validated unused origin grant, under custodian privilege, creating the generation and pool once. validate_store binds the approved store/generation, schema SHA, role capability and full liability state before reservation; unknown/missing/replaced origin refuses REAL at prepare_rehearsal and post_start. No caller-supplied identifier creates authority.
+
+Recoveries are explicit custodian operations: isolate/close the old producer; preserve or conservatively reconstruct all reserved/incurred/possible liabilities; reconcile original attempts and external custody records; obtain different review; issue a new generation linked to the complete predecessor liability snapshot and fresh grant. Missing predecessor data means UNKNOWN and no REAL admission. Restoring/replacing a DB never zeroes exposure or reuses old authority. Arbitrary hostile copies, forged custody or rollback outside that trusted process are not contained by this plan.
+
+## D. Cure mapping, assignments and closure
+
+| Replaced original claim | Controlling cure and independent predicate |
+|---|---|
+| §4 lines68–70 and §6 request-fault row | A's nonblocking monotonic publication, explicit L/B order and adverse A/B/C controls. No common-gate publication promise survives. |
+| §2 loose SQL row; §3 store-origin assurance | C's normal migration consumer, tenant FORCE RLS, closed custody inputs and conservative recovery; generation strings/hashes alone are insufficient. |
+| §5 line102 and §8 step1 missing-design delegation | B/C define the proposed seating/session/store interfaces now. Only actual grants, authorized installation, settings and runtime proofs remain later prerequisites. |
+| REAL readiness/activation/measurement | No grant here. Default refusal has concrete prepare_rehearsal/run_rehearsal/post_start consumers. PR247 A+B, N7/M2048/R209, R138/R143, Q22/Q33 and all holds unchanged. |
+
+Root next assigns the distinct witness maker and source maker only after different plan recheck; F challenges corrected plan and PR261/262. Source maker implements these interfaces and the unchanged narrow factory/observer manifest; witness maker owns interleavings, schema/privilege/restore/fixture controls and their registered exercise values. All controls remain NOTRUN. No new founder policy question is prepared.
+
+Evidence: correction brief8722 bytes SHA256 b32b93ab31a0d0dc85adb0bc6490ee27fa595cb518f476d52bfbea157ce557df; whole F verdict6201 bytes SHA256 b85ea8688ef83cc4bf4017877505ad764e649da909b6efb5dd8e10faf8951bc5; whole root review6643 bytes SHA256 75bff8c70abdbaa20f58d03954fcbe9f70f95ad431bcb75dae2cdb7930055aa7. New fixed-main scopes: corpus_harness.py2486–2522,161356 bytes SHA25636657fe8af7b67c40d4cd826a7a1792b48cadd0bfc4bae62d7a6c65bde3e8f67; apply_harness.py65,178–199,345–352 plus AST function locators only,165603 bytes SHA25653676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2; whole0001 migration3540 bytes SHA256f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df. Current PR2612496–2502/PR2622505–2511 record snapshot696701 bytes SHA256314d837f450986d3fcbe04cb93f4b975e2e6eaa9888f1c9224ccd0262bdb7b1c. Frozen context identities/keys were reused to bind pointers; no new graph/corpus analysis.
+
+Procedural deviation: one display of already admitted PR261/262 excerpts omitted the explicit redaction filter. No contact literal/private/held source was exposed; this was not a guard refusal or product finding. Other source displays used explicit redaction; the synthetic UUID was omitted from delivery without changing its binding. Raw hashes are not complete sanitized reading receipts. No implementation, runtime, DB, provider, Git or other output was made. Only this controlling appendix is authorized; stop for preservation and different recheck.
+
+Literal implementation predicates: final admission L requires phase ARMED, BLOCKED=false, and the exact one-use permit bound to the acknowledged durable execution/attempt/body. A consumed permit alone is insufficient. Identity/scope/FK fields are required NOT NULL; every unknown numeric amount has an explicit knowledge/presence state and cannot become zero through a default. Ledger entry operations are fixed SECURITY DEFINER functions under the specified non-bypass FORCE-RLS owner, with runtime EXECUTE only. These are proposed implementation requirements, not existing functions or observed privileges.
