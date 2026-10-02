@@ -27,11 +27,12 @@ a role-typed node's label, each through the person-data register and escaped.
 (`exchange/SEATED_SENTENCES_2026-09-24.md`), byte for byte, shown only where
 its slots fill. `DRAFTS`, D11 and D12 are the hand's drafts, each shown with
 `NOT_SEATED` (ruling 69) and only on a fictional campus. `TITLE`, `REFUSED`,
-`UNAVAILABLE` and `REENTERED_TRIAGE` are the hand's words under ruling 100,
-shown on any campus, his to strike or amend. Every page carries "DRAFT, not
-locked" once, through `ride_back._html`, until his member design round
-(ruling 147). The page is English (`lang=en`): a member's language on the
-record (ruling 187) is another unit's.
+`UNAVAILABLE` are the hand's words under ruling 100, shown on any campus.
+`REENTERED_TRIAGE` is shown only on a fictional campus's status page. These
+words are his to strike or amend. Every page carries "DRAFT, not locked"
+once, through `ride_back._html`, until his member design round (ruling 147).
+The page is English (`lang=en`): a member's language on the record
+(his decision of 2026-10-01) is another unit's.
 
 **BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
 campus: this receipt is keyed by the operator-session secret
@@ -61,7 +62,8 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.prompts import graph_release_in_force
 
-# ── THE HAND'S WORDS, UNDER RULING 100 (any campus; his to strike or amend) ──
+# ── THE HAND'S WORDS, UNDER RULING 100 (his to strike or amend) ──
+# TITLE/REFUSED/UNAVAILABLE: any campus; REENTERED_TRIAGE: fictional status only.
 TITLE = "Report status"
 REFUSED = ("This link does not open a report here. Check that the whole link "
            "was copied. To tell the campus about a problem, make a new "

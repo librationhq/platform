@@ -125,6 +125,7 @@ class MemberDoor(unittest.TestCase):
     def setUp(self):
         self._close_the_circuit()
         self.roles = []
+        self._page_absent = {}
 
     # ── her acts, and the reads a witness may make ──────────────────────
     def _file(self, words):
@@ -137,6 +138,11 @@ class MemberDoor(unittest.TestCase):
         self.assertIsNotNone(body.get("receipt"),
                              "the web receipt carries no key to her report's "
                              "status (the receipt's door, ruling 144)")
+        # Bind mandatory raw exclusions to this exact TestClient POST.
+        reporter = json.loads(r.request.content)["reporter_ref"]
+        self._page_absent[body["receipt"]] = (
+            body["receipt"], body["card_id"], body["report_id"],
+            reporter, words, T1, living.SEAT, living.DESK, living.HALL)
         return body["receipt"], body["card_id"], body["report_id"]
 
     def _staged(self):
@@ -177,8 +183,10 @@ class MemberDoor(unittest.TestCase):
         r = self._get(f"/r/{receipt}", **kw)
         self.assertEqual((r.status_code, _page_texts(r.text)), (200, texts),
                          f"her status page {when} does not say where her "
-                         "report is, in its words and no others")
-        for word in absent:
+                         "report is in its paragraph/heading words")
+        self.assertIn(receipt, self._page_absent,
+                      "the page has no raw non-disclosure fixture")
+        for word in (*self._page_absent[receipt], *absent):
             self.assertNotIn(word, r.text, f"her status page {when} shows "
                                            f"{word!r}")
         return r
@@ -216,9 +224,9 @@ class MemberDoor(unittest.TestCase):
         deploy on the restricted role that cannot read it. One report walks
         the living loop from her POST to `resolved` (the living loop's
         `_to_the_gate`, inlined, then the terminal beat under the pinned
-        authority); at each step her page, read as `spine_app`, says where
-        it is — whole — writes nothing, and names no id, no person, no words
-        of hers and no node; the last page reads byte for byte the same
+        authority); at each step her page, read as `spine_app`, has the
+        expected paragraph/heading text, writes nothing, and excludes the
+        known raw fixture data; the last page reads byte for byte the same
         again and on another client. **First red at the base:** `_file`'s
         `assertIsNotNone` — the POST carries no receipt."""
         from packages.spine.workorder.contract import PollResult
@@ -440,7 +448,8 @@ class MemberDoor(unittest.TestCase):
         owner's raw reference printed, a label unescaped, or another
         campus's report opened by this campus's key. Each case files a
         report and writes its starting tuple directly (a fresh card: no
-        audience, notice or overlay), then reads the whole page. The
+        audience, notice or overlay), then checks paragraph/heading text
+        and mandatory raw fixture exclusions on the page. The
         second campus is written with the tenant setting at that campus
         and restored after (door 4740's A3), and read on the bypassing
         default role, where only the statement's own scoping keeps it out
@@ -520,7 +529,8 @@ class MemberDoor(unittest.TestCase):
         r = self._says(receipt, _page(
             door.SEATED["routed"].replace("{place}", "Loop <Wing> & Annex")
             .replace("{owner role}", "Loop Facilities"), still, private),
-            "about a place whose label carries markup")
+            "about a place whose label carries markup",
+            absent=("space-loop-wing",))
         self.assertNotIn("<Wing>", r.text, "a label reached the page as markup")
         self.assertIn("&lt;Wing&gt; &amp; Annex", r.text)
 
@@ -546,11 +556,15 @@ class MemberDoor(unittest.TestCase):
             finally:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (T1,))
+        second_receipt = door.token(t2, t2_report)
+        self._page_absent[second_receipt] = (
+            second_receipt, str(t2_card), t2_report, t2,
+            "A fictional second campus report.")
         with mock.patch.dict(os.environ, SPINE_TENANT_ID=t2):
-            self._says(door.token(t2, t2_report),
+            self._says(second_receipt,
                        _page(_drafted(door.DRAFTS["received"]), still,
                              private),
-                       "on its own campus (the second campus is real)")
+                       "on its own campus (the second campus fixture exists)")
         crossed = self._get(f"/r/{door.token(T1, t2_report)}")
         nowhere = self._get(NOWHERE)
         self.assertEqual((crossed.status_code, crossed.content),
