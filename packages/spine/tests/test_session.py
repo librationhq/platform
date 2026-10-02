@@ -525,3 +525,94 @@ class SessionSeamTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MalformedSessionMessageTest(unittest.TestCase):
+    """D1: real parser/dependency refusal, without DB or HTTP setup.
+
+    Surrogates below are pure Python-string controls, not HTTP reach evidence.
+    Authentication functions stay real; only forbidden downstream work is spied.
+    """
+
+    MESSAGE_CASES = (
+        ("latin1", "caf\u00e9"),
+        ("greek", "\u03bb"),
+        ("replacement", "\ufffd"),
+        ("high_surrogate_pure_string", "\ud800"),
+        ("low_surrogate_pure_string", "\udfff"),
+    )
+
+    def _assert_flat_refusal(self, value):
+        from unittest.mock import patch
+        from fastapi import HTTPException
+        from packages.spine.api import session
+
+        with patch.object(session, "_resolve_operator",
+                          side_effect=AssertionError("directory work forbidden")) as directory, \
+                patch.object(session, "_conn",
+                             side_effect=AssertionError("connection work forbidden")) as connection:
+            try:
+                with self.assertRaises(HTTPException) as missing:
+                    session.require_operator(session=None)
+                with self.assertRaises(HTTPException) as refused:
+                    session.require_operator(session=value)
+                self.assertEqual(missing.exception.status_code, 401)
+                self.assertEqual(
+                    (refused.exception.status_code, refused.exception.detail,
+                     refused.exception.headers),
+                    (missing.exception.status_code, missing.exception.detail,
+                     missing.exception.headers),
+                )
+            finally:
+                directory.assert_not_called()
+                connection.assert_not_called()
+
+    def test_non_ascii_message_returns_none(self):
+        from packages.spine.api import session
+        for label, message in self.MESSAGE_CASES:
+            with self.subTest(case=label):
+                self.assertIsNone(session._verify_token(message + ".x"))
+
+    def test_non_ascii_message_dependency_refuses_before_directory(self):
+        for label, message in self.MESSAGE_CASES:
+            with self.subTest(case=label):
+                self._assert_flat_refusal(message + ".x")
+
+    def test_valid_minted_token_preserves_claims(self):
+        from packages.spine.api import session
+        operator = "00000000-0000-4000-8000-000000000002"
+        token = session.mint_token(operator, db_util.TENANT)
+        payload = session._verify_token(token)
+        self.assertIsInstance(payload, dict)
+        self.assertEqual(set(payload), {"op", "tid", "iat", "exp"})
+        self.assertEqual(payload["op"], operator)
+        self.assertEqual(payload["tid"], db_util.TENANT)
+        self.assertIsInstance(payload["iat"], int)
+        self.assertIsInstance(payload["exp"], int)
+        self.assertEqual(payload["exp"] - payload["iat"], session.SESSION_TTL_SECONDS)
+
+    def test_ascii_malformed_and_invalid_signature_refuse(self):
+        from packages.spine.api import session
+        token = session.mint_token("00000000-0000-4000-8000-000000000002",
+                                   db_util.TENANT)
+        message, signature = token.split(".")
+        changed = ("A" if signature[0] != "A" else "B") + signature[1:]
+        cases = (("empty", ""), ("one_part", "not-a-token"),
+                 ("three_parts", "a.b.c"),
+                 ("invalid_signature", message + "." + changed))
+        for label, value in cases:
+            with self.subTest(case=label):
+                self.assertIsNone(session._verify_token(value))
+                self._assert_flat_refusal(value)
+
+    def test_non_ascii_signature_refuses(self):
+        from packages.spine.api import session
+        token = session.mint_token("00000000-0000-4000-8000-000000000002",
+                                   db_util.TENANT)
+        message = token.split(".")[0]
+        for label, signature in (("latin1", "caf\u00e9"),
+                                 ("high_surrogate_pure_string", "\ud800")):
+            with self.subTest(case=label):
+                value = message + "." + signature
+                self.assertIsNone(session._verify_token(value))
+                self._assert_flat_refusal(value)
