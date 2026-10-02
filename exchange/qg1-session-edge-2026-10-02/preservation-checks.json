@@ -1,0 +1,31 @@
+{
+  "original_prefix_bytes": 28319,
+  "original_prefix_sha256": "3b8084a8e812946b5bf924634ece51d873e7f9e4a9f32415237f80a1ae4ebdfb",
+  "incumbent_ast_nodes_unchanged": true,
+  "tracked_diff_paths": [
+    "packages/spine/tests/test_session.py"
+  ],
+  "source_hashes_after_run": {
+    "packages/spine/api/session.py": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+    "packages/spine/api/oidc.py": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+    "packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/api/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/tests/test_session.py": "76ca45929ddc3700caf642d88feac4415bba5c5ade7d2d12aadf2593fb226fae"
+  },
+  "test_methods": 5,
+  "defect_methods": 2,
+  "passing_control_methods": 3,
+  "error_subtests": 10,
+  "actual_error_type": "UnicodeEncodeError",
+  "assertion_failures": 0,
+  "timeouts": 0,
+  "first_run_count": 1,
+  "stdout_empty": true,
+  "directory_connection_spy_assertion_errors": 0,
+  "qualification": "Source-hash and AST checks are mechanical; no full-suite, HTTP, directory-success or independent acceptance claim."
+}

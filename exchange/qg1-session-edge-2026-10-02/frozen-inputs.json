@@ -1,0 +1,50 @@
+{
+  "basis_commit": "438f7f13c766b9c214bfa8f14881817ae1b16a06",
+  "brief_sha256": "916599b519d070bf64dffcd239f0a33fa5eb9182472398c4cc6298267a6214af",
+  "tier": "T2 witness for T3 authentication unit, cliffs 3/6",
+  "original_test_bytes": 28319,
+  "original_test_sha256": "3b8084a8e812946b5bf924634ece51d873e7f9e4a9f32415237f80a1ae4ebdfb",
+  "sources": {
+    "packages/spine/api/session.py": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+    "packages/spine/api/oidc.py": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+    "packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/api/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/tests/test_session.py": "76ca45929ddc3700caf642d88feac4415bba5c5ade7d2d12aadf2593fb226fae"
+  },
+  "capture_sha256": "8299983012aaedf3ed035c46fbf3e7091592dc03354d3699c5214844cdb96437",
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_session.MalformedSessionMessageTest"
+  ],
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_SESSION_SECRET": "test-session-secret",
+    "http_proxy": "http://127.0.0.1:9",
+    "https_proxy": "http://127.0.0.1:9",
+    "no_proxy": ""
+  },
+  "timeout_seconds": 240,
+  "interpreter_metadata": {
+    "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "resolved_path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+    "version_provenance": "Pinned Python 3.14.3_1 locator; child version command not run separately."
+  },
+  "cache_metadata": {
+    "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "is_directory": true,
+    "qualification": "Presence only; actual selected imports and native compatibility remain unproved until the first run."
+  },
+  "pre_run_static_correction": "Restored use of incumbent db_util.TENANT module binding; no run preceded this correction."
+}
