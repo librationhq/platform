@@ -1,0 +1,9 @@
+fix(qg1): refuse non-ASCII session messages before signing
+
+Return the incumbent invalid-token signal before the ASCII message encoder.
+Preserve constant-time signature verification and the independent witness.
+Its exact five-method selector passed once; no full-unit acceptance is claimed.
+Append the D2 clarification of R234's earlier ordinary-record authority.
+
+Landing-Basis: founder-directed QG build; PR273 and PR274; CODEX-QG1-D1-SEPARATE-PRODUCT-REPAIR-2026-10-02.md SHA256 75e23364b960d0a29104945459250830b6d635cf5e4c68b992372c740c2df333; independently checked B intended-red at e41e0ff92d728762cc3a7ee3aa0b6d32680e0710. Local checkpoint only; different F/root repair review remains due.
+Maker-Attribution: Codex delegated session /root/first_fire_cost_door, QG-1 D1 repair, 2026-10-02.

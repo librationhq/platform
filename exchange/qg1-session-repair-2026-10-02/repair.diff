@@ -1,0 +1,26 @@
+diff --git a/exchange/CHECKER_CHANGES.md b/exchange/CHECKER_CHANGES.md
+index 4d7b7c547..1d87bc2cb 100644
+--- a/exchange/CHECKER_CHANGES.md
++++ b/exchange/CHECKER_CHANGES.md
+@@ -712,3 +712,7 @@
+ - Binding/permission: session and tools/stranger_sources.json unchanged. Exactly JourneyOne/JourneyThree remain stale among14 bound sources. Physical act1, ruling123 exact source/manifest ordinary+bypass ceremony, two computed digests and founder digest remain due; no permission/binding edit, third rebind or held verifier run.
+ - Selective joint revert: revert this records commit only absent later dependent work; otherwise remove only QG row/ID and dated QG appends under review, preserving later unrelated entries and imported prefixes. Product rollback pairs9af's four implementation paths and438's nine witness paths with their reviewed base; any future two-source manifest rebind must be jointly reverted with its changed sources. Never restore an old whole ledger/register over later appends. No manifest rollback is authorized now.
+ - Root owns the later founder digest; only different checkers supply verdicts. This is source accounting with retained debts, not GREEN, floor readiness, word seating, real-use or landing permission.
++
++### Entry32 authority clarification — D2, 2026-10-02
++
++Founder Q34's selected first option, saved whole as R234, is the exact delegated ordinary-record write and local-commit authority for B's nine-file commit438f7f13c766b9c214bfa8f14881817ae1b16a06 after the preserved automatic-review rejection. This supplements entry32's basis; the original entry, rejection and historical evidence remain intact. R234 grants no new test, product, runtime or landing authority. The separate malformed-message repair follows the founder-directed QG build, PR273/274 and CODEX-QG1-D1-SEPARATE-PRODUCT-REPAIR-2026-10-02.md; different F/root review remains due.
+diff --git a/packages/spine/api/session.py b/packages/spine/api/session.py
+index c23a3744b..f2227b89c 100644
+--- a/packages/spine/api/session.py
++++ b/packages/spine/api/session.py
+@@ -328,6 +328,9 @@ def _verify_token(token: str) -> dict | None:
+     if len(parts) != 2:
+         return None
+     msg, sig = parts
++    # Token messages are ASCII base64; refuse malformed input before signing.
++    if not msg.isascii():
++        return None
+     # Constant-time — a timing side channel on the signature is a slow forge —
+     # AND via `oidc.ct_eq`, which compares BYTES so a non-ASCII `sig` (an
+     # attacker controls the cookie) cannot raise TypeError → 500 out of the

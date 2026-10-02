@@ -1,0 +1,27 @@
+{
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "",
+  "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.003s\n\nOK\n",
+  "utc_start": "2026-10-02T11:28:07.289197+00:00",
+  "utc_end": "2026-10-02T11:28:07.738968+00:00",
+  "monotonic_seconds": 0.4494262079242617,
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_session.MalformedSessionMessageTest"
+  ],
+  "cwd": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform",
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration AI Platform:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_SESSION_SECRET": "test-session-secret",
+    "http_proxy": "http://127.0.0.1:9",
+    "https_proxy": "http://127.0.0.1:9",
+    "no_proxy": ""
+  },
+  "frozen_manifest_sha256": "11a3cb07a04c9009a6c08e9bf6950bb62eabcd31727419cbdebdd4107a8de4e7"
+}
