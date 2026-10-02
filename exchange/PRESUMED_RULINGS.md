@@ -2683,3 +2683,18 @@ Root independently read the complete appended class/literals and capture/omissio
 Accept only the independent intended-red witness. First road: F, who made no GS witness, implements the complete one-file158-entry source cut under the now exact builder activation appendix, with unchanged independent witness and five captured runs: initial green,ALL14 omission red,only ending his life red,only me agredieron sexualmente red,exact restored green. Each omission preserves original144 and unrelated entries. The original manifest/result remain immutable; new capture identities and exclusive output paths are required for each changed source. Second road leaves the already-selected misses unbuilt as debt; it is not selected. No founder policy, paid or real-use decision is needed for this ordinary source step.
 
 No broader unit/floor/landing claim follows. W1/full integration/source holds, accepted-main re-carry, map/bindings/E*, oracle/CI/timing/clone and final product doors remain. GS1b,EM2x,SV1,TW3 and R218 resource consumers are mandatory unfulfilled work. Costs paused, Q22 retired, Q33 held, all other specific holds survive. Founder may strike this bounded adjudication.
+
+
+## PR278 — Preserve the GS first-write refusal; ask only its exact retry and take FD-1 next
+
+T0/off-cliff disposition, 2026-10-02T12:39:42.218950+00:00. F authenticated PR277 and the full activated assignment, completed inert list/source preparation, then its first write failed at evidence-directory creation. Whole final is P/investigations/CODEX-GS1-SOURCE-BUILDER-REFUSAL-2026-10-02.md,2086 bytes SHA2561a1cce8db6bf2b3411455f0cf23e507a1d2741de544fcb1e4acb95d7050326dc. Exact refusal:
+
+```
+PermissionError: [Errno 1] Operation not permitted: '/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/exchange/gs1-source-build-2026-10-02'
+```
+
+No separate automatic-review reason was returned. The builder stopped without retry, escalation, proxy save or alternate source. No product/evidence write, selector run, omission mutation or commit occurred. Its proposed candidate is unsaved; root does not reconstruct it elsewhere. Root separately verified clean ddda4d60dc4fb4dffd6862f490a1be1fd2a8c6a4 and empty tripwire diff. PR277's intended-red acceptance survives; its source dispatch is stopped by this exact refusal, not completed or canceled.
+
+Q35 was written before asking in exchange/QUESTIONS-GS1-EXACT-BUILD-RETRY-2026-10-02.md (3189 bytes SHA256c1c4a76bee5569042e39372fca17e493427396b98e90a360e1acb4282a94ed10), then sent through the question tool. Ruling235 is reserved, unanswered. First recommendation: authorize F's exact stopped assignment via approved harness permissions and normal local commit; no general retry/paid/sealed/landing/activation authority. Second: retain this exact hold and advance other units. The founder's express no-retry rule makes this his; R234 does not lift a new refusal. Do not repeat Q33 or reopen old policy choices.
+
+Meanwhile take the next ready settlementV.2 unit, FD1. D is dispatched read-only on CODEX-FD1-SETTLEMENT-ERRATA-INVESTIGATOR-2026-10-02.md (5905 bytes SHA25698842b9b393ab1d3101b127521f7c1416533b85818ce7638476a252ba6db90d7). R196/R212 already close its old B1/B2 choices: per-process alternation now with actual multi-process witness, durable turn mandatory before Phase1. D prepares only the finite existing-plan correction and literal witness interfaces; no new sweep, execution, writes or GS substitution. Different B plan door follows. No unit is claimed complete; all earlier holds and full obligations survive. Founder may strike this ordinary sequencing disposition.
