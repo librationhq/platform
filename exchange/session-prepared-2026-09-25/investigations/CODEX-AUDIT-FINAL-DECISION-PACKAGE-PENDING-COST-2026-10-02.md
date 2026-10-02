@@ -1,0 +1,92 @@
+# Audit decision package — pending cost
+
+T0/off cliff; ordinary exchange record under founder219/220. Requested GPT-6.1 Sol High; no independent serving-model telemetry. This is the consolidated handoff candidate for different F review and root verification. **Audit closure and expanded build are not accepted.**
+
+## Goal and decision boundary
+
+Libration’s goal is the complete platform: report, understanding, routing, work order, assignment, impact, notification and proof across all five journeys, with the covenant’s protections. This audit examines shortcuts and reduced ambition, settles consequential choices and carries complete corrections into their owning units. Founder220 requires decision-audit closure before expanded build resumes in QG-first order.
+
+Membership/assignment reconciliation is complete for 1,378 original members; HU183 + NO54 =237. Identifier4836 denotes the sweep/brief, whose PR216 disposition covers40 numbered blocks. These counts do not accept decisions or prove capabilities. Two composite keys retain155 supporting references;154 have qualified assignments. Their exact labels are unavailable in the admitted disposition; excluded reading52 remains unknown.
+
+PR258 requires finite decision evidence, complete duties/owners, consequential-choice challenge, full cost evidence and one independently checked final package. It does not require every later capability proof or all14 performed acts before closing this audit. No genuinely unresolved normative choice is established by the admitted records beyond the question states below; this does not rule out future evidence-based forks.
+
+## Founder choices
+
+| Question / exact ruling | Settled effect |
+|---|---|
+| Q21 / R218 | Crisis/confidential resources alongside emergency help; selected screen-observer disclosure; fictional empty seats and protected copy without revealing sealed narrative class. |
+| Q23 / R222 | Contract A independently enrolls durable store identity; replacement/substitution uncertainty preserves the original obligation. |
+| Q24 / R223 | Contract B distinguishes missing/invalid original entry: manual backend_conflict, ambiguous outcome_unknown; no automatic repetition or success credit. |
+| Q25 / R224 | Contract C uses artifact_proof_refused for eligible unconfirmed rows; confirmed/absorbing states survive, with required human confirmation. |
+| Q26 / R225 | Bounded institutional-case continuity after authenticated role end: accepted current ownership, original absolute validity and all scope/consent/freeze/revocation/entry checks. Ownership grants no signing authority; uncertain operations retain identity. |
+| Q27 / R226 | Separate addition-policy continuity, limited by policy validity intersected with notice lifetime, with reviewed identity/supersession and Q26 protections. |
+| Q28 / R221 | Selected automatic assistance for true unconfirmed emergency replies outside applicable incidents after the registered wait; authoritative origin, original clocks, human duties and no-repeat remain. PR228’s explicit authenticated carrier-failure arm is distinct. |
+| Q29 / R227 | Ordinary facts.v1.json, authored justifications.v1.json and README through the exact reviewed §18 pointer; current reasons/risks/owners/provenance/reproduction remain required. |
+| Q30 / R228 | All ten clauses of the six-symbol prospective, purpose-reviewed topic policy; labels grant no authority and safety does not wait for labeling. |
+| Q31 / R229 | Root ≤1,500 lines/256 KiB; sole sealed companion ≤1,500 lines/96 KiB; combined ≤3,000 lines/320 KiB; Vision separate. All bytes count; recovery aids do not substitute for authority. |
+| Q32 / R230 | Complete ten-clause narrow first-Judge charter for R204’s one-notice margin decline, binding before the first capable judging feature. Independent inquiry, human appeal/reversal/repair and live backup coverage remain. |
+
+**Q22:** unasked and full-cost gated; no budget/cap inferred. **Q33:** unanswered; reserved ruling231 is not an answer. Only the original maker’s specific exact-save retry was proposed. No retry, proxy, alternate destination or reconstruction is authorized. Its filesystem PermissionError was not an automatic approval-review rejection. Answered policies are not reopened for ordinary implementation debts.
+
+## Corrections, owners and retained gates
+
+The complete obligations and original keys remain in the [current index](/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md), §3; its append-only §§9–11 control stale count/status wording. Nothing is retired by this summary. Root adjudicates; existing units prepare; nonbuilders check.
+
+- SMS/SC/WS own truthful reach/late-state/channel controls. IF/LK/AR own all approval/policy writers, asynchronous readers, final entry and partial recovery, preserving absolute bounds and original clocks. LA/MB/WS own complete language variants, declarations, hashes and equal fallback. AO/IF/WK own graph/history/concurrency, real database clocks and migration/runbook controls.
+- TH/JC/PF own complete card/chain proof and compatibility; Adapter/AN/FD/SMS/DM own U0–U6 callers, consent/correlation/late outcomes and durable U4 1,200/day/campus across both authorities. OR/INS own false-success gates, sabotage, FAIL/ERROR and reaping. TD/WIT own identity, restoration, cleanup and stranger controls. LAND/INS own actual-base provenance, independent signatures and immutable migrations.
+- CP/HON own full case/risk/language/grade semantics, required-answer versus lawful-decline obligations and missing outputs. The86-case admission is distinct;96 SYSTEM cases remain within824 with zero model credit. F3 witness schedules and the explicit +40 PS61 proposal are specifications, not created fixtures, fit results or an amended register.
+- SC/C32 owns complete199-entry dependency currentness: PR256 cures F1–F4 at specification/data scope;177 transitive reasons remain unauthored and199 security/review/approval states unestablished. Constitution/INS/LAND retain R229’s composed sources, eight law cases and PR252 loading design; hooks, transport, actual normal/merge enforcement, comprehension/clone proof and coherent sealed sitting remain owed.
+- QG/AUTH/SEC retain all-console sessions, exact bootstrap/read surfaces and expiry/revocation/role-zone controls. Existing DM/AP/AS/HYG, WC, security/emergency/export, privacy/ride-back/proof, activation/procurement and floor owners retain every earlier correction and original P1/EXAM/ACT trigger. Current public L8 requires independent review before reliance; historical reading52 equivalence cannot be recovered. LED’s exact-save stop survives.
+
+**C33 is resolved under PR231:** AC5’s raw-ingress-to-authorized-visibility promise stays5s; component budgets do not enlarge it. Fault/probe subdivisions require actual predicate traces. Complete incorporated AC12/resource/contention conditions survive. AC4 needs seed and authority; AC10 keeps the original ambiguity clock; AC1 retains eight scenarios/≥30 total clean runs; R96 remains limited. Physical selectors, source cures, instruments and measurements remain later acceptance work. PR254’s freshness/pagination cure is ordinary engineering, not a reopened interpretation.
+
+PR257’s seven Shell expressions and PR259’s six LK drafts establish source/predicate preparation only. Truthful recovery must distinguish current posture from an original attempt’s effect, unknown results from no-write, token absence from chronology and fresh approval from guaranteed send. Current fences can permit token absence; proposed review/tokenless/ending/remaining-scope consumers remain unimplemented. Both packets’18 controls remain NOTRUN. WS/LK/INS still owe full occurrence catalogs, normalization/digests/parser/refusal, semantic reviews, screens/marks and independent witness/bypass/design ceremonies; R201 words and R147 design gates remain separate.
+
+## Fourteen reserved acts
+
+Acts1–3 use historical Oct1 observations; none was refreshed. Acts4–14 have no new external completion verification.
+
+| Act / preparing owner | Known state and what remains blocked |
+|---|---|
+| 1 Permission/rebind — root/QG/INS | Historical landing-source hash recorded; permission alternative unverified. Held verifier/lane-M needs the exact reviewed permission/rebind packet. |
+| 2 Timeout — root/CI | Historical DOOR_HARD_TIMEOUT2800; no fresh setting/headroom proof. Reserved setter act awaits runtime/cleanup evidence. |
+| 3 Floor lists — floor/INS | File historically absent. Founder’s authentic15 lists, AC3’s12 conditions and36-class doubt rows remain owed before corresponding claims. |
+| 4 Key rotation — root/HYG | Rotation/custody unverified; reserved incident remediation precedes authorized hygiene. |
+| 5 Sealed sitting — root/INS/LAND | Candidates supported, whole operative packet unready; loading/law/clone/pin and full composition prerequisites survive. |
+| 6 Words seating — WS/LK | Catalog/source preparation only; complete truthful occurrences/refusal controls precede founder seating/strike. |
+| 7 Screens — MB/design | Three working pages/design locks unproved; reviewable fictional pages precede R147 choice. |
+| 8 Twin custody/grading — CP/twin | R208 answered; complete script/brief and separate custody unproved. Founder keeps private folder and grades each fire. |
+| 9 Paid fires — cost/HON/CP | Unready: complete measured workload/accounting package absent; each exact paid command requires fresh authority. |
+| 10 SES/timestamp activation — Adapter/AN/ACT | Domain, real email, two authorities and60min run unverified; real-account enclosure/accounting required. |
+| 11 Contracts — procurement/WS/LA | Qualified r3 preparation exists; engagement/full accessibility/native-review coverage unverified. |
+| 12 Reader/keeper/Judge/counsel — JC/ACT | Draft charter only; actual appointments/grants/coverage/contracts owed at distinct triggers, Judge before first capable feature. |
+| 13 Campus seating — ACT/WS | Fictional defaults/naming answered; actual values, resources, seats, counterpart/retention/ACT acceptance unverified. |
+| 14 Examination readiness — floor/INS/WIT | Unready: Phase1 GREEN, all16 measured floors and full current journey/oracle/stranger proof absent. This later gate is not an audit prerequisite. |
+
+These are future prepared acts, not questions ready now.
+
+## Completion checklist and holds
+
+1. Independently check this reconciliation and root’s exact decision/owner/trigger closure; retain every contrary-evidence qualification.
+2. Finish platform graded-evaluation cost evidence:824 scenarios, distinct86 admission, pass³/twin work, actual attempts/usage/billing, shared allocation, uncertainty, exposure and measured expectations. Costs concern this workload, not development agents. PR238 withdraws Haiku/Sonnet applicability; selected K3/Fireworks public facts remain conditional, not served/account/measurement facts. B’s rehearsal/exposure packet is pending; no content or outcome is anticipated. Q22 stays gated.
+3. Obtain the independently/root-checked final closure decision under R220; this package does not supply it. Q33 stays held pending its specific answer.
+4. After that gate, resume QG-first ordinary unit ceremony: investigator, different plan checker, independent red-first witness, different product maker, normal/end-to-end and applicable separate bypass checks, design/words acceptance, green landing/nonbuilder checks and one migration queue. Reserved acts retain their own triggers.
+
+All router/build_call, held SQL/reading52, rejected verifier/witness/external-landing/token-maintenance and status/register-promotion holds survive. No product/sealed/source/generator/test/runtime/provider/paid/account/config/private/vault/secret or held-source action, Git operation, new sweep or threshold occurred. Only this report is written; original records remain intact. Any guard refusal stops without reroute.
+
+Evidence: verified saved brief3,828 bytes/SHA2568d0145d6ccebfeb88a95e1b9f6e462ff589f532037a5af948be76e36c9ccb008; index49,175 bytes/SHA2561be72b197152778dacd72aa9ae2f621babc81651fb879045e5df34c05b4382dc; complete PR258/259 at the admitted PresumedRulings snapshot; complete C33 reconciliation and dependency root review, with its C33 wording superseded; previously preserved six/seven preparations. Earlier index truncation was repaired with bounded record reads. No fresh product investigation or live-state observation. Stop for preservation and different review.
+
+### Retained rehearsal boundary
+
+R143 preserves the existing monthly cap, concrete command, measured expected cost, smallest running-process rehearsal first and fresh founder fire. Q22 is not established as a universal prerequisite to every possible bounded rehearsal. A hypothetical exposure ceiling is not measured expectation; no first-measurement exception is granted or ready. If needed, that distinct reserved proposal requires exact independently reviewed numeric/command/custody controls. Actual selected-service route/SKU/medium equivalence, account and served usage remain unknown. This clarification grants no execution or paid authority.
+
+### Root qualifications — controlling corrections
+
+Q21/R218: the table’s “fictional empty seats” means empty resource/contact placeholders in draft sentences. Replace that phrase when using the table with “empty resource/contact placeholders in fictional draft copy.” R218 does not decide that fictional human seats should remain empty.
+
+Copy implementation: the proposed review/tokenless/ending/remaining-scope implementation is **not established in the inspected seams**. Read the earlier “remain unimplemented” sentence with that exact limitation; it is not a repository-wide absence proof. No additional investigation occurred. These corrections preserve the original package bytes and all readiness/hold boundaries.
+
+
+### Cost update — PR261, 2026-10-02
+
+The rehearsal packet has returned and passed independent/root static checks. Five conditional token-price components and three initial wire-body reconstructions agree. Full exposure, actual account/headroom, measured expectation and the full824/86/pass³/twin cost remain unknown. This supersedes the earlier statement that B's packet is in flight. The next ordinary task is a narrow producer/accounting plan with atomic parallel admission, exact factory binding and distinct local-fake witness work. No paid command or new founder question is ready; Q22/Q33 and R220's audit-before-expanded-build boundary remain. See PR261 and CODEX-SELECTED-SERVICE-REHEARSAL-ROOT-REVIEW-2026-10-02.md in the sibling doors directory.

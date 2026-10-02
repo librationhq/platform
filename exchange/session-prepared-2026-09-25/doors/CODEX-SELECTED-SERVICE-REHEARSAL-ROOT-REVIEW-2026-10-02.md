@@ -1,0 +1,27 @@
+# Selected-service rehearsal packet — root review
+
+T0/off cliff, ordinary audit records under founder219/220. Root is neither packet maker B nor independent checker F. The packet is 24410 bytes, SHA2563dcc62fb0e24bf1a4a59d75bb5bed91422db5f6bdb41ae35e832ef8b1c7fbb66. Its whole maker final and F's whole final are preserved beside their candidate/door records. Fixed product basis is origin/main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b; no product execution or change.
+
+## Decision
+
+Accept source bindings, conditional arithmetic, exact initial serialization and the finite next-plan boundary. Do not accept an executable command, implemented admission/accounting, measured expectation, full exposure, account/headroom facts, audit completion, Q22 readiness or a paid fire. First road: commission the narrow producer/accounting plan with separate checking and local-fake witness ownership. Second road retains unknown cost without preparing its actual producer; it does not remove the uncertainty. No model switch, new founder policy exception or repeated C33 work is warranted.
+
+## Independent root evidence
+
+Root read the complete candidate and its maker/checker briefs and whole F verdict. Root authenticated the five exact source identities listed in candidate section7. Root inspected provider turns/factory, client watchdog/transport/POST path, pipeline fixed rounds/spawn/step/natural prompt construction/run_pipeline/_run_pass and the relevant run-record tail. Some source reads were executable-line projections excluding comments/docstrings; complete blob hashes are not whole-source reading receipts. Prior prompt/request and public-fact reviews are reused at their existing scopes. No runtime/import/helper-closure claim follows.
+
+The actual factory has one inspected stream_call invocation; the inspected transport has one POST site and no retry loop. Fixed one pass, U5 skip before admission and 1+3+3 remaining opportunities support at most seven POST-site executions only with that factory and no re-entry. This is not a count of accepted or billed requests. Re-await uses original slots. Pipeline landing/socket shutdown does not settle possible provider work. Natural later prompts depend on actual prior-round claims; empty specimens cannot price them.
+
+Root independently calculated exact Fraction results before reading the maker's numerical table. For C1048576, proposed M2048, N7 and each conditional rate row, joint seven-request values are22.192128,27.740160,33.288192,33.288192,41.610240 USD; rectangular values22.235136,27.793920,33.352704,33.352704,41.690880. Joint prompt/completion maxima are7325696/14336 tokens. Zero cache maximizes these rates; output is dearer than input. These require all stated cap/category/single-completion/route assumptions. They are conditional token components, not observed expectation or all-in exposure. Failed/uncertain/fixed/shared/account/tax/rounding categories remain unresolved. US premium is already incorporated.
+
+Root parsed the authenticated165675-byte fictional JSON SHA256e307bcbab8d4bb010e6ca9d3a91db8135df9f61f87470b3a89b3f6bec22436ef and independently reproduced system2622/user2309 UTF-8 bytes and4903 combined code points. Current json.dumps shape gives base5351bytes SHA2565e67f89c3ee8afb35de25f1916dcc5991ce7e0986c3a1e131807c58709656426; fast5357 SHA2562bc99923ef11068fdc9dfe94228be5eeacfd71bb70bdcb0d6c772d8298d53d64; US5355 SHA256fd5ed2cb8998e6d9261fa814316a76e6ad11895c0753b2fb6429e6b3940b321e. These match F's separate inert source/specimen reconstruction. They are neither actual transmitted bodies nor proof of admitted release rows or tokens.
+
+## Mandatory next-plan details
+
+F identifies two load-bearing design obligations, accepted here. Parallel steps need atomic shared admission or a conservatively reserved whole tranche; they cannot independently reuse headroom. Prior liability survives death and uncertain writes. An arbitrary custodian_call cannot inherit the inspected factory bound: bind reviewed construction and frozen nonsecret settings, then independently witness callable substitution, re-entry and excess requests. These are prospective design requirements, not newly proved defects in implemented code.
+
+Keep exact durable attempt identities, cumulative compatible charge/residual accounting, unknown-liability refusal, non-overlapping allocation, immutable per-field provenance, no credential/header/reasoning-prose capture and no-provider default. Unproven cap/category semantics stay UNKNOWN; actual overruns are retained and stop admission. New N7/M2048 records and all applicable plan/witness gates precede implementation. Actual source/import/DB/session/release/custody closure still needs the bounded plan. R138 local-fake stall/refusal/death and R143 measured expectation/concrete command/proof/fresh authority remain. No first-measurement exception is granted.
+
+## Limits and preservation
+
+Only inert text/JSON/AST/hash and exact-rational operations. F corrected an inert annotated-assignment extractor before its specimen result; no guard refusal. No provider/API/paid/account/config/secret/vault/held-source/runtime/DB/test operation, no source or sealed edit. Q22 remains unasked/full-cost gated; Q33's exact refused LED save remains held, with no retry/proxy/reconstruction. C33 interpretation/action assignment stays closed under PR231. Expanded build remains parked under220. Complete product/floors/clone and real-use authorization remain unproved.

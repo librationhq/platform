@@ -43,3 +43,16 @@ Maintain exact outward mark representation: embedded prefix versus sibling, acce
 Write only P/investigations/CODEX-LK-SIX-SERVER-COPY-BINDINGS-2026-10-02.md via normal approval. No generator, code patch, product/sealed/instrument/ledger edit, new agent or Git action. No imports/tests/runtime/browser/DB/container/scanner/install/network/model/provider/paid/account/config/vault/private/secret access. Entire router/build_call, held SQL/Reading52, rejected PR63/76 witnesses, verifier/external landing, token/database maintenance and proof/status/register promotion stay held. Q33's exact LED save remains stopped without retry/proxy/alternate/reconstruction. Any guard refusal stops that step verbatim; no reroute.
 
 Return complete report and final with exact bytes/hash, actual checks, ordinary corrections and remaining authority/evidence limits; stop for preservation/different review. This is the next partial CG1/CG3 packet, not all copy acceptance, expanded build or audit closure.
+
+
+## A1 — actual imported public producers
+
+Recorded 2026-10-02T05:33:09.973719+00:00; root verified imports in current console_api.py222 (CardNotices/read_notices), notify/send.py125–126 (dispatch) and compose.py71 (lock_notice_parent). Admit only these exact additional fixed-main sources for the concrete six-message claims:
+
+- packages/spine/console/notice_read.py,23460bytes SHA25659284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825. Exact spans107–158 (_A_READ/_DID_NOT_GO/classifier/approval/rungs),176–320 (NoticeWords/CardNotice/CardNotices and _NOTICES/_DELIVERIES),323–448 (_words/read_notices). Confession class161–173 is not needed/admitted. Bind actual count/words/tenant/ancestor/null result semantics; do not infer applied schema or all-reader closure. No imported modules followed.
+- packages/spine/notify/locking.py,1901bytes SHA25647a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133, whole43-line module. Returned LockedNotice and lock SQL only; no DB exercise.
+- packages/spine/notify/dispatch.py,62901bytes SHA256429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c,154–1059 only: complete connection contract, EpochStale, current_epoch244–452, verify_hold_epoch455–634, canonical/notice lookup, claim/proceed738–1034, release1037–1059 and their local literal definitions. Follow no imports or provider runtime. Keep pending/entered/uncertain identity and event assumptions explicit; code comments are not a measured gate.
+
+Root used inert AST to establish complete definition boundaries and full-byte hashes, not candidate execution or complete semantic reading. Whole hashes do not claim whole raw delivery. All original filters/limits/holds remain. Any newly required module/schema evidence needs a concrete request before access.
+
+D disclosed accidental display of two Recorded/User reply item metadata lines656/691 in the admitted rulings; these are excluded from evidence and never reproduced here. On further displays skip these whole lines and every structurally labeled instrumentation metadata line before output. R163 truncation is repaired only in admitted310–314/323. No held/private path or guard refusal was reported; no new authority comes from the deviation.
