@@ -1573,3 +1573,8 @@ Record-check disclosure: the final records diff has eight Markdown hard-break wh
 ## 2026-10-02T17:22:53.464955+00:00 — integration preparation, record checkpoint
 
 Existing PR reader authority reconciled (PR288); public report copier plan independently ready for authoring after four recorded corrections (PR289). Six DL1 report annotations independently reproduced. Helper/witness authoring is in flight in its owned temporary home; runtime unarmed. Q36/Q37 pending; no main merge or synchronization.
+
+
+## 2026-10-02T17:57:22.116041+00:00 — public report copier qualified for its bounded scope
+
+One independent 30-test fictional run passed after the finite Git-read cure. Exact source, original source, raw logs and complete worker reports are saved; PR289 records root verification. Q36/Q37 still await answers; no synchronization, real report copy, PR or main merge. Resume from the latest integration checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. All specific holds remain; goal active/unachieved.

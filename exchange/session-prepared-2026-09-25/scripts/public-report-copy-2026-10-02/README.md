@@ -1,0 +1,11 @@
+# Public report copier: source and bounded evidence
+
+The current helper and independent witness passed one complete fictional run on 2026-10-02: 30 selected, 30 passed, 0 failures/errors/skips, native exit 0. The exact raw logs, input manifest and receipt are retained under runtime-rc1-r1/. Root independently matched the 30 test names from the source AST, raw verbose log and receipt, and verified every current source and raw-output digest.
+
+F/stage8_b_partition_door made the helper and interface. B/led1_plan_investigator made the independent witnesses. D/first_fire_cost_door reviewed both and observed the run. Root read the actual source and adjudicated the result. These are GPT-6.1 Sol High workers under the founder's Codex roles.
+
+The initial source review found one Git-read defect: possible lazy fetch and unproved path absence. source-review-initial/ retains the exact unrun source considered in that review. The current read_main explicitly prohibits transport and lazy fetch, authenticates locally available committed objects, and refuses unavailable required objects. Its four new independent controls passed. No network experiment was performed and no safety claim about an adversarial host is added.
+
+Read INTERFACE.md for the literal schemas and remaining prerequisites. Approval independence, completeness of the reviewed source profile and frozen single-writer custody remain external requirements. A passing fixture does not approve a real report's profile or copied output. Actual copying must bind the selected source, independently approved profile, destination and fixed main bytes, with output review. Do not execute this preserved record copy as an automatic continuation: a future authorized run restores exact qualified inputs into a newly owned working home and preserves new outputs separately.
+
+The whole author/reviewer reports are in ../../makers/ and ../../doors/ with CODEX-PUBLIC-REPORT-COPIER names; the activating runtime brief is ../../briefs/CODEX-PUBLIC-REPORT-COPIER-RUNTIME-2026-10-02.md. PR289 records the engineering disposition. These records grant no real report copy, main integration, held source access, paid/provider use or status promotion. Q36/Q37 still await answers. No DL1/platform floor, full-unit, CI, clone or landing acceptance is claimed.

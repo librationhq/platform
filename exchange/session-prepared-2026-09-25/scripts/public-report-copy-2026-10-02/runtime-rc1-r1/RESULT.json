@@ -1,0 +1,184 @@
+{
+  "classification": "PASS",
+  "native_exit_code": 0,
+  "timeout_observed": false,
+  "selected": 30,
+  "passed": 30,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "inventory": [
+    {
+      "name": "test_actual_cli_missing_approval_symlink_parent_and_traversal_refuse",
+      "status": "ok"
+    },
+    {
+      "name": "test_actual_cli_publication_and_noop_preserve_exact_bytes",
+      "status": "ok"
+    },
+    {
+      "name": "test_actual_cli_refuses_stale_source_guard_and_destination",
+      "status": "ok"
+    },
+    {
+      "name": "test_allowed_fiction_survives_and_inert_unregistered_email_is_marked",
+      "status": "ok"
+    },
+    {
+      "name": "test_both_account_forms_and_name_preserve_suffix_and_condition",
+      "status": "ok"
+    },
+    {
+      "name": "test_closed_json_rejects_duplicate_unknown_and_boolean_coordinates",
+      "status": "ok"
+    },
+    {
+      "name": "test_consumed_digest_row_preserved_but_new_digest_count_cannot_rewrite_history",
+      "status": "ok"
+    },
+    {
+      "name": "test_digest_annotations_prefix_once_and_disclose_first",
+      "status": "ok"
+    },
+    {
+      "name": "test_digest_missing_neighbor_stale_duplicate_and_terminator_binding",
+      "status": "ok"
+    },
+    {
+      "name": "test_every_duplicated_approval_binding_must_agree",
+      "status": "ok"
+    },
+    {
+      "name": "test_exact_machine_origin_survives_preceding_name_replacement",
+      "status": "ok"
+    },
+    {
+      "name": "test_exact_profile_bytes_and_detached_approval_bytes_are_bound",
+      "status": "ok"
+    },
+    {
+      "name": "test_forged_partial_mismatched_and_ambiguous_disclosure_history_refuse",
+      "status": "ok"
+    },
+    {
+      "name": "test_historical_prefix_and_duty_remain_exact",
+      "status": "ok"
+    },
+    {
+      "name": "test_identical_neighbor_needs_its_own_exact_exception",
+      "status": "ok"
+    },
+    {
+      "name": "test_missing_or_self_asserted_profile_review_does_not_default",
+      "status": "ok"
+    },
+    {
+      "name": "test_persisted_locators_are_relative_not_account_or_traversal_paths",
+      "status": "ok"
+    },
+    {
+      "name": "test_postpublication_reporting_failure_retains_published_bytes_and_truthful_status",
+      "status": "ok"
+    },
+    {
+      "name": "test_prepublication_replace_failure_keeps_old_bytes_and_removes_own_temp",
+      "status": "ok"
+    },
+    {
+      "name": "test_publication_rechecks_expected_destination_without_overwriting",
+      "status": "ok"
+    },
+    {
+      "name": "test_rc1_actual_cli_cannot_publish_after_false_absence_from_withheld_blob",
+      "status": "ok"
+    },
+    {
+      "name": "test_rc1_every_real_git_child_denies_transport_and_lazy_fetch_with_local_overrides",
+      "status": "ok"
+    },
+    {
+      "name": "test_rc1_genuine_path_absence_requires_available_local_ancestors",
+      "status": "ok"
+    },
+    {
+      "name": "test_rc1_unavailable_required_commit_tree_and_blob_never_become_absence",
+      "status": "ok"
+    },
+    {
+      "name": "test_reviewed_historical_disclosure_is_exactly_bound",
+      "status": "ok"
+    },
+    {
+      "name": "test_reviewed_zero_has_no_invented_transform_or_header",
+      "status": "ok"
+    },
+    {
+      "name": "test_span_range_overlap_count_and_form_refusals",
+      "status": "ok"
+    },
+    {
+      "name": "test_stale_partial_duplicate_unused_and_overlapping_machine_exceptions",
+      "status": "ok"
+    },
+    {
+      "name": "test_stale_source_guard_initializers_and_main_refuse",
+      "status": "ok"
+    },
+    {
+      "name": "test_unverified_inert_phone_shaped_run_refuses",
+      "status": "ok"
+    }
+  ],
+  "argv": [
+    "/opt/homebrew/bin/python3",
+    "-I",
+    "-S",
+    "-B",
+    "/private/tmp/libration-public-report-copy-20261002/test_copy_public_report.py",
+    "-v"
+  ],
+  "cwd": "/private/tmp/libration-public-report-copy-20261002",
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C",
+    "HOME": "/private/tmp/libration-public-report-copy-20261002/runtime-rc1-r1/home",
+    "TMPDIR": "/private/tmp/libration-public-report-copy-20261002/runtime-rc1-r1/tmp"
+  },
+  "environment_inherited": false,
+  "clock_before_dispatch_utc": "2026-10-02 17:52:04 UTC",
+  "clock_after_completion_utc": "2026-10-02 17:52:19 UTC",
+  "tool_wall_time_seconds": 3.252560667,
+  "inputs_before_and_after": [
+    {
+      "path": "copy_public_report.py",
+      "bytes": 24646,
+      "sha256": "846893eeb8c92af755d907565d67f74082e673bcbac1b56168cb66761625426b"
+    },
+    {
+      "path": "INTERFACE.md",
+      "bytes": 9559,
+      "sha256": "ad8ed448300027f11ad9353506eeb411f7c1b7d7854da17718e2cab7cbafcf0c"
+    },
+    {
+      "path": "test_copy_public_report.py",
+      "bytes": 34399,
+      "sha256": "aa873365d402338ce32a888ef78b99d17043789426227274bdfb63ab38a18e2d"
+    },
+    {
+      "path": "witness_fixture_guard/pii.py",
+      "bytes": 12848,
+      "sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e"
+    }
+  ],
+  "raw_files": {
+    "stdout.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stderr.log": {
+      "bytes": 4901,
+      "sha256": "5ed8e67ee18497d7c7cb9469f6c154a64d779e75e3371ab5e045a13be8ec97c1"
+    }
+  },
+  "limits": "One fictional unittest run; no real report copy, DL1/platform/CI/landing claim. 30s subprocess timeout is infrastructure containment."
+}

@@ -1,0 +1,167 @@
+{
+  "recorded_utc": "2026-10-02T17:59:14.353870+00:00",
+  "base_commit": "35287179704cf2680fa3f94a437dc0fd4bbc3828",
+  "basis": "Founder 2026-10-02 live integration direction; PR289 bounded ordinary helper and records. No main landing or hold release.",
+  "manifest_path": "exchange/session-prepared-2026-09-25/INTEGRATION-COPIER-WORK-MANIFEST-2026-10-02.json",
+  "manifest_change": "new; this file lists the other25 paths without a recursive self-digest",
+  "files": [
+    {
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "change": "append",
+      "bytes": 1147162,
+      "sha256": "66f844a20012946fba413a656648bd9df4439d9f44e8b36a6b9c74cfe915c796",
+      "preserved_prefix_bytes": 1144875,
+      "preserved_prefix_sha256": "2b307d092966b5e8544d0fc1864efd22b4f99909b4a390fc9a362edb97f1b255"
+    },
+    {
+      "path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+      "change": "append",
+      "bytes": 186791,
+      "sha256": "19d91b250b0bfcff838ebca89ad4a80a907a05e6ebdf852a8abbbcadea219727",
+      "preserved_prefix_bytes": 184504,
+      "preserved_prefix_sha256": "f457635bab6be2480122908eee6bfa2add8d95bbdf4f43402486ce6052bbad1f"
+    },
+    {
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "change": "append",
+      "bytes": 775670,
+      "sha256": "9f3521bb9aeba982974b86459d4edfae9f6349c63c9574df0272a1778d82a821",
+      "preserved_prefix_bytes": 773490,
+      "preserved_prefix_sha256": "184f986b6690de8f1cd613418e01e7e2297e996e00e5cdbcab85b6e0cc0a0cc4"
+    },
+    {
+      "path": "session/HANDOFF_LOG.md",
+      "change": "append",
+      "bytes": 181410,
+      "sha256": "bee6d04a153d863d6d1a40ea0bde176ae8cb19e9cf5244a0ac6d8f08522c2f5b",
+      "preserved_prefix_bytes": 180891,
+      "preserved_prefix_sha256": "339c6fdf38c3295a72c9ff961b0cb3fe590b0dfa79c41c576506ebfb2ca7072a"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-PUBLIC-REPORT-COPIER-RC1-CURE-2026-10-02.md",
+      "change": "new",
+      "bytes": 3470,
+      "sha256": "be2f819617b6c6c1ba489fda62076992fe52dcfd640d566e3803a00b2d2f0122"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-PUBLIC-REPORT-COPIER-RUNTIME-2026-10-02.md",
+      "change": "new",
+      "bytes": 3804,
+      "sha256": "47b06c16a1a63510b8cf63b68b6eac7dc31872717b681ef564fa9b6a81dfbbaf"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-PUBLIC-REPORT-COPIER-ACTUAL-SOURCE-VERDICT-2026-10-02.md",
+      "change": "new",
+      "bytes": 6461,
+      "sha256": "77c5e4be22324251b26b6b182d393c623d3f172cca60e9e13562363630639405"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-PUBLIC-REPORT-COPIER-RC1-RECHECK-2026-10-02.md",
+      "change": "new",
+      "bytes": 3625,
+      "sha256": "22de2f4a81d70a53eb62b32b532805d1d69826ebcf60c31c7428fb02b1846648"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-PUBLIC-REPORT-COPIER-RUNTIME-HANDBACK-2026-10-02.md",
+      "change": "new",
+      "bytes": 2626,
+      "sha256": "09e983e1d30e6ca0d48e9509e77232d3582204acf57fc91dc4f6b1f87bac04a7"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/CODEX-PUBLIC-REPORT-COPIER-RC1-SOURCE-HANDBACK-2026-10-02.md",
+      "change": "new",
+      "bytes": 1767,
+      "sha256": "8f4e240ad3d7abf7c8e6e4d9680534cf69b2fe304438d814143a8f5ec105d803"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/CODEX-PUBLIC-REPORT-COPIER-RC1-WITNESS-HANDBACK-2026-10-02.md",
+      "change": "new",
+      "bytes": 2007,
+      "sha256": "29d5536b0bab8e2dc698247e50bce5d5ada75bc41ea561913232a26ece5dfa83"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/CODEX-PUBLIC-REPORT-COPIER-SOURCE-HANDBACK-2026-10-02.md",
+      "change": "new",
+      "bytes": 1965,
+      "sha256": "2953d40344b0a5df9eec4a947d15421a226e5851806ef74d2131f82075317478"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/CODEX-PUBLIC-REPORT-COPIER-WITNESS-HANDBACK-2026-10-02.md",
+      "change": "new",
+      "bytes": 1995,
+      "sha256": "ce8732e2b6b729323fda864b2293fa98881809b60422c3bf8fad3da0b46370b1"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/INTERFACE.md",
+      "change": "new",
+      "bytes": 9559,
+      "sha256": "ad8ed448300027f11ad9353506eeb411f7c1b7d7854da17718e2cab7cbafcf0c"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/README.md",
+      "change": "new",
+      "bytes": 2304,
+      "sha256": "f17fa22bbdb382ee6071126e62649cfd40e85963461e0b6400e81b4be0ddd56c"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/copy_public_report.py",
+      "change": "new",
+      "bytes": 24646,
+      "sha256": "846893eeb8c92af755d907565d67f74082e673bcbac1b56168cb66761625426b"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/test_copy_public_report.py",
+      "change": "new",
+      "bytes": 34399,
+      "sha256": "aa873365d402338ce32a888ef78b99d17043789426227274bdfb63ab38a18e2d"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/witness_fixture_guard/pii.py",
+      "change": "new",
+      "bytes": 12848,
+      "sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/source-review-initial/INTERFACE.md",
+      "change": "new",
+      "bytes": 8461,
+      "sha256": "4ca623ab639a650bbd6f2fb5b46ea6c17e8efd3f629e141a301123823b98555a"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/source-review-initial/copy_public_report.py",
+      "change": "new",
+      "bytes": 22903,
+      "sha256": "af20b8659b05261c7067e439e944e6485b3ce5829e4ef9d79a5528e47e9f8fc5"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/source-review-initial/test_copy_public_report.py",
+      "change": "new",
+      "bytes": 27604,
+      "sha256": "ad098bc0ae20a687f1d583dbb7394318d980461498dce28b87d6eb33407d92c7"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/runtime-rc1-r1/RESULT.json",
+      "change": "new",
+      "bytes": 5389,
+      "sha256": "3c9622f9d175546acd440db9b808524a2341926ea0508b47eec241b96ff7c7a1"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/runtime-rc1-r1/inputs-before.json",
+      "change": "new",
+      "bytes": 593,
+      "sha256": "7b98d4751dbf8a12fc5d6ca817432d6d331964f3eb7429da2ae9eff915f1b425"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/runtime-rc1-r1/stdout.log",
+      "change": "new",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/scripts/public-report-copy-2026-10-02/runtime-rc1-r1/stderr.log",
+      "change": "new",
+      "bytes": 4901,
+      "sha256": "5ed8e67ee18497d7c7cb9469f6c154a64d779e75e3371ab5e045a13be8ec97c1"
+    }
+  ]
+}
