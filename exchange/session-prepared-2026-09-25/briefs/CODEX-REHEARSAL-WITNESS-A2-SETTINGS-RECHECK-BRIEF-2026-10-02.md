@@ -1,0 +1,15 @@
+# Different recheck: witness A2, fictional settings and isolated tenant scope
+
+F/stage8_b_partition_door; T0/off cliff, read-only. Requested GPT-6.1 Sol High, no served telemetry claim. Your whole prior4376-byte finding is preserved. Reuse its inspected11343-byte candidate prefix and accepted42477-byte plan; do not repeat source investigation.
+
+C=/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923; P=C/exchange/session-prepared-2026-09-25.
+
+Read the complete6111-byte A2 append in P/investigations/CODEX-REHEARSAL-INDEPENDENT-WITNESS-SETTINGS-AND-CASES-2026-10-02.md (effective17454bytes SHA2562883019d742f875efd1fefc06ab5ac0b49256a5489c78720a5370add035492f2; prefix unchanged). Independently determine whether it closes your monetary-retention and effective-runtime-privilege findings at case-contract scope. Reproduce the newly selected cache/reasoning vector and ensure mutations fail numeric assertions even with cap blocking. Check explicit headroom/unknown placement and actual-schema U1 field. No runtime claim.
+
+Read the two complete new registration sections (PS71–84 andPS85–87) in C/exchange/PROVISIONAL_SETTINGS.md, and heading-bounded PR264 including its registration update plus PR265. Challenge both the exact values and presumed ruling they rest on. Root registers prior qualified values, unchanged inherited limits and the selected new monetary controls. They remain UNMEASURED, no paid/provider permission or real pricing/cap guarantee. D's historical onlyPS69/70 statement is explicitly reconciled.
+
+PR265 deliberately permits preparation of one minimal auxiliary synthetic tenant/pool descriptor solely for T02's owned negative fixture. Judge whether this preserves the accepted positive seed/NULL activation/frozen data and closes the ordinary authorization-to-prepare gap without claiming actual seating or authority. This is no product seater expansion; no DB operation is dispatched. Actual minimal rows/ID allocation/authenticated roles and owned-resource commands/dependencies/cleanup must still be authored/reviewed before runtime. No weakening to a nonexistent-neighbor test is selected.
+
+B is separately finishing literal API signatures/returns. API compatibility and actual owned setup remain later prerequisites; do not refuse this finite correction merely because those separate steps are unfinished. Identify an actual incompatible assumption if one exists. Return concise whole final: findings closed/open, qualified registration/scope verdict, exact identities and remaining gates. No new report file is needed. Root preserves your whole final.
+
+All source/private/held boundaries remain: no new source reads, imports/tests/execution/DB/container/provider/account/config/env/network/paid/secret/vault/twin/Git action or new agent. Q33 exact LED save stays held without retry/proxy/alternate/reconstruction. Guard refusal stops the step verbatim and is reported, never rerouted. No founder question unless a genuine reserved choice is established. Stop for preservation.

@@ -1350,3 +1350,17 @@ Maker24163-byte plan and whole final preserved; different door finds F1 admissio
 ### 2026-10-02T07:49:15.552537+00:00 — PR263 plan closure; witness preparation active
 
 Whole corrected plan/maker final and independent recheck preserved. Root closes F1/F2 at plan scope, registers fictional PS-69/70 and preserves F's different records check. D is active on the finite witness settings/case/API proposal under the8917-byte brief SHA2567c6fe4eddae6009281078a4ae66ffd2c2de197cc258d7c3593fcb075a810745c; no code until root's next bounded reply. B reserved as separate source maker; F stopped/preserved. Latest handoff tail is the restore point. Q22 full cost/expectation unproved; Q33 exact write held; founder219/220/all holds remain. Goal active/unachieved. No actual product/runtime/paid/sealed/real act or audit/platform/floor/clone completion. Normal exact-allowlist commit/push and command verification follow; held ls-remote not retried.
+
+
+## COST-ONLY STOP — 2026-10-02T09:16:01.045510+00:00 — founder232; platform work continues
+
+The founder explicitly removed cost closure as an audit/build prerequisite, preserved spending permissions/holds and directed audit completion then build. Whole live instruction is ruling232; ruling231 remains reserved forQ33. PR269 executes the new order. Cost is PAUSED because further design/implementation/prerequisites are needed. No runtime or measurement is claimed.
+
+D has stopped; its entire preservation final is saved. No fixture/setup append was written;17454-byte witness proposal is the actual last saved specification. Its prior interim readiness wording is corrected. Complete pause and single resume prompt are exchange/COST-WORK-PAUSE-2026-10-02.md and exchange/COST-WORK-RESUME-PROMPT-2026-10-02.md. Existing cost briefs no longer authorize continuing that work.
+
+NEXT FIRING ARMED: B/led1_plan_investigator is preparing the finite audit closure proposal under CODEX-AUDIT-CLOSURE-AFTER-R232-BRIEF-2026-10-02.md. F/root independently adjudicate; if ready, resume QG-first ordinary execution. No new sweep or settled question is reopened. Q22 is not a build gate; Q33 exact save alone remains held. All actual founder/sealed/grant/word/provider/payment/capability triggers remain attached to their units. All16 measured floors, Phase1 GREEN, full witnesses/stranger clone and complete platform remain unproved. Goal remains active.
+
+
+## Controlling founder233 update — 2026-10-02T09:19:23.858668+00:00
+
+The founder has withdrawn the100-dollar spending limit and all other spending ceilings he previously imposed on this work. They no longer constrain platform ambition, architecture, quality, completeness or development priorities. The whole instruction is ruling233 in exchange/RULINGS_2026-09-30.md. Historical cap language in this document is superseded to that extent. Explicit paid-run approval and every specific safety/privacy/governance/activation hold remain. No spending or provider/real-world action is authorized by this receipt. R232's cost pause and removal of cost as audit/build dependency remain. Fictional test allocations are evidence fixtures, not founder budget ceilings. Continue the full-vision audit/build under the existing ceremony; avoid speculative prerequisite chains.

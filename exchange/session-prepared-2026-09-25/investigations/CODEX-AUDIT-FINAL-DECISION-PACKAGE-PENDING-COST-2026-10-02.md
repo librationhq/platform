@@ -100,3 +100,30 @@ The producer/accounting plan returned and received a different plan door plus ro
 ### Rehearsal plan closure — 2026-10-02T07:47:29.847491+00:00
 
 PR263 closes PR262 F1/F2 at specification scope after B's42477-byte correction and different F/root review. PS-69=N7 and PS-70=M2048 are registered for the fictional exercise only and independently checked; actual source, local witnesses and cost remain unproved. D is now preparing concrete independent witness settings/cases, B remains reserved as the different source maker, and expanded build remains parked. No new founder policy question: Q22 stays full-cost gated; Q33's exact save stays unanswered/held. Current detailed receipts are in P/doors/CODEX-REHEARSAL-ACCOUNTING-F1-F2-ROOT-REVIEW-2026-10-02.md and CODEX-REHEARSAL-PS69-70-RECORDS-INDEPENDENT-CHECK-2026-10-02.md. No audit or platform acceptance follows.
+
+
+## 2026-10-02T08:57:16.644219+00:00 — PR264–268 bounded rehearsal preparation update
+
+The local objective remains completion of the consequential-decision audit and cost closure under founder220, in service of the full platform. Completed audit/ruling work is not reopened. Expanded build remains parked; QG is not resumed. This tranche contains ordinary preparation records only.
+
+The corrected26-case witness contract and PS71–87 have passed different review at specification scope (PR266). Independent observations of exact monetary retention and effective privileges are required; cap blocking or catalog flags alone cannot substitute. All26 cases remain NOTRUN. The complete17454-byte witness proposal is SHA2562883019d742f875efd1fefc06ab5ac0b49256a5489c78720a5370add035492f2.
+
+B's literal API originally lacked the closed step bridge, nonnegative money-domain consumers and checked access to the actual internally reserved run. D found those gaps and root independently concurred (PR267). B's6758-byte correction and D's complete2739-byte different recheck close all three at interface compatibility scope (PR268); root verified exact bytes and whole correction/verdict. Effective26921-byte API SHA256e6551be9b3165ee9d229902503475a3c351ab9c36106e6ba9c3e0a3b0be10ae9; recheck SHA256bc5947ed44c3a62c296458b4b5b6aaf3f8ed1cdee4a56b5d6771c05014369e30. This is no implementation or runtime acceptance.
+
+Active finite work: D prepares exact remaining malformed numeric variants, auxiliary neighboring-scope fixture/roles and owned local setup/dependency/cleanup commands in one append; F/root will check. Source maker B remains separate. Settings must be registered before executable use; missing runtime identity/capability evidence remains explicit. No code, migration, runtime, container, provider/account/paid, sealed or real activation act has occurred in this tranche.
+
+Founder question status: Q21/Q23–Q32 answered throughR230; Q33's exact refused LED save remains held, founder231 reserved; Q22 stays unasked until its required measured/full-workload cost evidence is ready. Conditional published token arithmetic is not that evidence and supplies no fire authority. R138/R143 remain. Audit closure, all Phase1 rows/floors/witnesses/stranger clone, full-platform completion and real readiness remain unproved. All specific holds survive.
+
+
+## Controlling founder232 update — 2026-10-02T09:16:01.045510+00:00
+
+Cost closure is no longer a prerequisite for this audit or build. Earlier cost-dependent closure/build wording in this file is historical and superseded to that extent only. The complete live instruction is preserved asR232; PR269 implements it. Cost work is explicitly PAUSED at the exact saved state in exchange/COST-WORK-PAUSE-2026-10-02.md; its resume prompt is saved separately. No price or estimate narrows platform ambition.
+
+Q22 remains unasked with the parked cost work and is not a build blocker. Q33's unanswered exact-save hold remains; no retry/proxy/alternate reconstruction. All spending permissions, specific safety holds and actual sealed/grant/word/activation/paid/capability triggers survive. No new implementation or measurement is claimed. Existing duties/owners and original evidence qualifications survive intact.
+
+B now prepares only the finite remaining decision-audit adjudication; F/root check. Audit closure is not claimed by this status update, nor is every later unit proof or all14 performed founder acts imposed as a prerequisite. If the audit is ready, QG-first full-vision execution resumes under the existing independent-witness/different-maker ceremony. The platform goal remains active; no completed sweep or settled choice is reopened.
+
+
+## Controlling founder233 update — 2026-10-02T09:19:23.858668+00:00
+
+The founder has withdrawn the100-dollar spending limit and all other spending ceilings he previously imposed on this work. They no longer constrain platform ambition, architecture, quality, completeness or development priorities. The whole instruction is ruling233 in exchange/RULINGS_2026-09-30.md. Historical cap language in this document is superseded to that extent. Explicit paid-run approval and every specific safety/privacy/governance/activation hold remain. No spending or provider/real-world action is authorized by this receipt. R232's cost pause and removal of cost as audit/build dependency remain. Fictional test allocations are evidence fixtures, not founder budget ceilings. Continue the full-vision audit/build under the existing ceremony; avoid speculative prerequisite chains.

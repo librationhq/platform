@@ -444,3 +444,13 @@ Why this needs your decision: your live instruction says, “When the harness gu
 2. Keep this write held; continue ready units
 
 Status: prepared, not yet answered. Ruling231 is reserved; no selection inferred.
+
+
+## Founder232 priority change — 2026-10-02T09:16:01.045510+00:00
+
+The whole live instruction is preserved in RULINGS_2026-09-30.md. Cost closure andQ22 are no longer prerequisites for audit/build. Cost work is explicitly paused with all spending/safety permissions unchanged. Q33 remains unanswered; its exact refused save remains held and ruling231 reserved. No answered question is reopened. No new question is posed by this receipt.
+
+
+## Controlling founder233 update — 2026-10-02T09:19:23.858668+00:00
+
+The founder has withdrawn the100-dollar spending limit and all other spending ceilings he previously imposed on this work. They no longer constrain platform ambition, architecture, quality, completeness or development priorities. The whole instruction is ruling233 in exchange/RULINGS_2026-09-30.md. Historical cap language in this document is superseded to that extent. Explicit paid-run approval and every specific safety/privacy/governance/activation hold remain. No spending or provider/real-world action is authorized by this receipt. R232's cost pause and removal of cost as audit/build dependency remain. Fictional test allocations are evidence fixtures, not founder budget ceilings. Continue the full-vision audit/build under the existing ceremony; avoid speculative prerequisite chains.
