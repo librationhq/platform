@@ -1,0 +1,3602 @@
+{
+  "$comment": " REQUIRED CROSS-DOCUMENT SEMANTICS: Refuse duplicate JSON keys, IDs, source IDs, edge IDs, active states or history IDs; arrays of objects are not an ID uniqueness proof. Active IDs equal the exact facts set once each; compare fact_sha256 and version_sha256 per entry plus facts_payload_sha256, not membership alone. Recompute version_sha256 from exactly id,kind,name,location,declared_version,locked_version,version_status; fact_sha256 from the entire fact minus fact_sha256, including version_sha256; facts_payload_sha256 from all facts top-level fields minus that own field. Canonical metadata is sorted-key compact UTF-8 JSON, no final LF. Refuse missing/mismatched pinned source bytes, stale versions/facts, missing edge/target/source refs, contradictory or unresolved required coverage, unverified required provenance/pins, unknown security, unassigned owners or missing T2+/Registry/independent approval when evaluating CURRENT_COMPLETE. Structural validation alone never yields completeness. Validate exact declared fields/source pointers and all318 edges; lexical location candidates are not Node resolution/range compatibility/platform selection. History no-orphan applies to its historical fact/state bindings, not active facts; verify matching historical IDs/digests and immutable change attribution. A removed history entry is allowed without active membership and grants no current approval. Unknown fields/types/enums, bool-as-int counts, nonfinite data, invalid digests/refs and incorrect conditional state claims refuse; compatible updates require explicit new basis/schema/membership evidence. Independent review, scan, owner acceptance and provenance refs must bind exact fact/version subjects with actual permitted evidence and scope; matching a digest does not prove honesty or independence. No invented freshness duration: stale/current compatibility requires actual governing cadence/review/scan basis and changed-source triggers. Evaluation must retain NO if either artifact, accepted source scope or required currentness evidence is incomplete. No silent source expansion, future bulk approval or image-tag-to-digest promotion.\nR3 MANDATORY CROSS-DOCUMENT PREDICATES; no implemented semantic verifier. Effective facts are the exact unchanged DR1_FACTS_R2_V1 artifact named by facts_binding.facts_artifact; justifications are DR1_JUSTIFICATIONS_R3_V1. Check raw file identity plus canonical payload and exact199 fact/version joins. Canonical values: null, booleans, exact integers, valid Unicode scalar strings, lists and unique-string-key objects. Reject floats, nonfinite data, duplicates, invalid Unicode/surrogates, bool-as-int metadata and unsupported types. Serialize sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False,strict UTF-8,no final LF,no Unicode normalization. F1: Recover both complete prior snapshots from exact public exchange path at record_commit; authenticate raw sha256/bytes/schema. Recompute prior facts payload and canonical complete sources/declaration_edges/justification facts_binding hashes. Embedded old fact/state equals exactly one subject in those prior files; verify entire object equality, ID/fact/version/payload joins and all historical source/edge/target references against OLD complete basis, never replacement sources. Prior justification binds same prior facts payload/membership and, for r3, exact facts artifact. Supported qualified projections: facts DR1_FACTS_R2_V1 with justifications DR1_JUSTIFICATIONS_R2_V1 or DR1_JUSTIFICATIONS_R3_V1 whose actual retained subjects satisfy tightened evidence/state conditions. Actual independent qualification evidence binds old fact/version; no current approval. Preserve transition/date/change attribution and original bytes. Missing/mismatch/orphan/unsupported/malformed/incompatible old claims refuse qualified validation without deletion; exact originals remain attributable UNQUALIFIED_RETAINED_CLAIM, excluded from qualified/current evidence. No silent relabel/migration/approval. F2: Every current or qualified historical FINDINGS_DISPOSITIONED requires actual nonnull compatible scan and independent disposition evidence. Actual scan artifact determines findings_scope/finding IDs; disposition subject fact/version and scan artifact/scope digest must match. Resolved IDs and dispositions must each cover every actual finding exactly once, with actual resolution evidence, independent review and any required accepted-risk authority. Missing/additional/unresolved/contradictory findings, stale/incompatible scope/subject or unverified independence refuse. REVIEWED_CLEAR separately requires actual compatible independently accepted scan with zero actual findings in accepted scope. Empty metadata/digest alone proves no scope sufficiency or truth. Governing currentness/cadence/change triggers and actual permitted source support remain necessary. APPROVED_CURRENT requires real owner/pin/supply-chain/T2+/Registry/independent approval and complete scope; pending review requires actual review, REFUSED actual attributable refusal, STALE no current approval. F4 typed claim refs must support the exact claim in permitted bytes, not merely membership. All future behavioral controls remain NOTRUN.",
+  "$defs": {
+    "active": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "UNAUTHORED_TRANSITIVE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "proposal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "PROPOSED_UNREVIEWED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "state": {
+                    "const": "NOT_ESTABLISHED"
+                  }
+                }
+              },
+              "independent_review": {
+                "properties": {
+                  "state": {
+                    "const": "NOT_REVIEWED"
+                  }
+                }
+              },
+              "proposal": {
+                "$ref": "#/$defs/proposal"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "APPROVED_CURRENT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "state": {
+                    "const": "APPROVED"
+                  }
+                }
+              },
+              "independent_review": {
+                "properties": {
+                  "record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "state": {
+                    "const": "INDEPENDENT_REVIEWED"
+                  }
+                }
+              },
+              "owner": {
+                "properties": {
+                  "accepted_record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "accepted_role_ref": {
+                    "$ref": "#/$defs/artifact_ref"
+                  },
+                  "state": {
+                    "const": "ACCEPTED"
+                  }
+                }
+              },
+              "pin_and_supply_chain": {
+                "properties": {
+                  "state": {
+                    "const": "VERIFIED"
+                  },
+                  "verification_ref": {
+                    "$ref": "#/$defs/review_ref"
+                  }
+                }
+              },
+              "proposal": {
+                "$ref": "#/$defs/proposal"
+              },
+              "registry_ref": {
+                "$ref": "#/$defs/artifact_ref"
+              },
+              "security": {
+                "properties": {
+                  "scan_ref": {
+                    "$ref": "#/$defs/scan_ref"
+                  },
+                  "state": {
+                    "enum": [
+                      "REVIEWED_CLEAR",
+                      "FINDINGS_DISPOSITIONED"
+                    ]
+                  }
+                }
+              },
+              "specific_open_obligations": {
+                "maxItems": 0
+              },
+              "t2_plan_ref": {
+                "$ref": "#/$defs/artifact_ref"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "INDEPENDENTLY_REVIEWED_PENDING_APPROVAL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "state": {
+                    "const": "NOT_ESTABLISHED"
+                  }
+                }
+              },
+              "independent_review": {
+                "properties": {
+                  "record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "state": {
+                    "const": "INDEPENDENT_REVIEWED"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "REFUSED"
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "independent_review": {
+                    "properties": {
+                      "record": {
+                        "$ref": "#/$defs/review_ref"
+                      },
+                      "state": {
+                        "const": "REVIEWED_REFUSED"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "approval": {
+                    "properties": {
+                      "record": {
+                        "$ref": "#/$defs/review_ref"
+                      },
+                      "state": {
+                        "const": "REFUSED"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "STALE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "NOT_ESTABLISHED",
+                      "REFUSED",
+                      "WITHDRAWN"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "approval": {
+          "$ref": "#/$defs/approval"
+        },
+        "current_state": {
+          "enum": [
+            "PROPOSED_UNREVIEWED",
+            "UNAUTHORED_TRANSITIVE",
+            "INDEPENDENTLY_REVIEWED_PENDING_APPROVAL",
+            "APPROVED_CURRENT",
+            "REFUSED",
+            "STALE"
+          ]
+        },
+        "entry_id": {
+          "enum": [
+            "image:node:26-slim",
+            "image:python:3.14-slim",
+            "npm:node_modules/@asamuzakjp/css-color",
+            "npm:node_modules/@asamuzakjp/css-color/node_modules/lru-cache",
+            "npm:node_modules/@asamuzakjp/dom-selector",
+            "npm:node_modules/@asamuzakjp/dom-selector/node_modules/lru-cache",
+            "npm:node_modules/@babel/code-frame",
+            "npm:node_modules/@babel/compat-data",
+            "npm:node_modules/@babel/core",
+            "npm:node_modules/@babel/generator",
+            "npm:node_modules/@babel/helper-compilation-targets",
+            "npm:node_modules/@babel/helper-globals",
+            "npm:node_modules/@babel/helper-module-imports",
+            "npm:node_modules/@babel/helper-module-transforms",
+            "npm:node_modules/@babel/helper-plugin-utils",
+            "npm:node_modules/@babel/helper-string-parser",
+            "npm:node_modules/@babel/helper-validator-identifier",
+            "npm:node_modules/@babel/helper-validator-option",
+            "npm:node_modules/@babel/helpers",
+            "npm:node_modules/@babel/parser",
+            "npm:node_modules/@babel/plugin-transform-react-jsx-self",
+            "npm:node_modules/@babel/plugin-transform-react-jsx-source",
+            "npm:node_modules/@babel/runtime",
+            "npm:node_modules/@babel/template",
+            "npm:node_modules/@babel/traverse",
+            "npm:node_modules/@babel/types",
+            "npm:node_modules/@bramus/specificity",
+            "npm:node_modules/@csstools/color-helpers",
+            "npm:node_modules/@csstools/css-calc",
+            "npm:node_modules/@csstools/css-color-parser",
+            "npm:node_modules/@csstools/css-parser-algorithms",
+            "npm:node_modules/@csstools/css-syntax-patches-for-csstree",
+            "npm:node_modules/@csstools/css-tokenizer",
+            "npm:node_modules/@emnapi/core",
+            "npm:node_modules/@emnapi/runtime",
+            "npm:node_modules/@emnapi/wasi-threads",
+            "npm:node_modules/@exodus/bytes",
+            "npm:node_modules/@jridgewell/gen-mapping",
+            "npm:node_modules/@jridgewell/remapping",
+            "npm:node_modules/@jridgewell/resolve-uri",
+            "npm:node_modules/@jridgewell/sourcemap-codec",
+            "npm:node_modules/@jridgewell/trace-mapping",
+            "npm:node_modules/@napi-rs/wasm-runtime",
+            "npm:node_modules/@oxc-project/types",
+            "npm:node_modules/@rolldown/binding-android-arm64",
+            "npm:node_modules/@rolldown/binding-darwin-arm64",
+            "npm:node_modules/@rolldown/binding-darwin-x64",
+            "npm:node_modules/@rolldown/binding-freebsd-x64",
+            "npm:node_modules/@rolldown/binding-linux-arm-gnueabihf",
+            "npm:node_modules/@rolldown/binding-linux-arm64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-arm64-musl",
+            "npm:node_modules/@rolldown/binding-linux-ppc64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-s390x-gnu",
+            "npm:node_modules/@rolldown/binding-linux-x64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-x64-musl",
+            "npm:node_modules/@rolldown/binding-openharmony-arm64",
+            "npm:node_modules/@rolldown/binding-wasm32-wasi",
+            "npm:node_modules/@rolldown/binding-win32-arm64-msvc",
+            "npm:node_modules/@rolldown/binding-win32-x64-msvc",
+            "npm:node_modules/@rolldown/pluginutils",
+            "npm:node_modules/@standard-schema/spec",
+            "npm:node_modules/@tanstack/history",
+            "npm:node_modules/@tanstack/react-router",
+            "npm:node_modules/@tanstack/react-store",
+            "npm:node_modules/@tanstack/router-core",
+            "npm:node_modules/@tanstack/store",
+            "npm:node_modules/@testing-library/dom",
+            "npm:node_modules/@testing-library/react",
+            "npm:node_modules/@tybys/wasm-util",
+            "npm:node_modules/@types/aria-query",
+            "npm:node_modules/@types/babel__core",
+            "npm:node_modules/@types/babel__generator",
+            "npm:node_modules/@types/babel__template",
+            "npm:node_modules/@types/babel__traverse",
+            "npm:node_modules/@types/chai",
+            "npm:node_modules/@types/deep-eql",
+            "npm:node_modules/@types/estree",
+            "npm:node_modules/@types/react",
+            "npm:node_modules/@types/react-dom",
+            "npm:node_modules/@vitejs/plugin-react",
+            "npm:node_modules/@vitest/expect",
+            "npm:node_modules/@vitest/mocker",
+            "npm:node_modules/@vitest/pretty-format",
+            "npm:node_modules/@vitest/runner",
+            "npm:node_modules/@vitest/snapshot",
+            "npm:node_modules/@vitest/spy",
+            "npm:node_modules/@vitest/utils",
+            "npm:node_modules/ansi-regex",
+            "npm:node_modules/ansi-styles",
+            "npm:node_modules/aria-query",
+            "npm:node_modules/assertion-error",
+            "npm:node_modules/axe-core",
+            "npm:node_modules/baseline-browser-mapping",
+            "npm:node_modules/bidi-js",
+            "npm:node_modules/browserslist",
+            "npm:node_modules/caniuse-lite",
+            "npm:node_modules/chai",
+            "npm:node_modules/convert-source-map",
+            "npm:node_modules/cookie-es",
+            "npm:node_modules/css-tree",
+            "npm:node_modules/csstype",
+            "npm:node_modules/data-urls",
+            "npm:node_modules/data-urls/node_modules/whatwg-url",
+            "npm:node_modules/debug",
+            "npm:node_modules/decimal.js",
+            "npm:node_modules/dequal",
+            "npm:node_modules/detect-libc",
+            "npm:node_modules/dom-accessibility-api",
+            "npm:node_modules/electron-to-chromium",
+            "npm:node_modules/entities",
+            "npm:node_modules/es-module-lexer",
+            "npm:node_modules/escalade",
+            "npm:node_modules/estree-walker",
+            "npm:node_modules/expect-type",
+            "npm:node_modules/fdir",
+            "npm:node_modules/fsevents",
+            "npm:node_modules/gensync",
+            "npm:node_modules/html-encoding-sniffer",
+            "npm:node_modules/is-potential-custom-element-name",
+            "npm:node_modules/isbot",
+            "npm:node_modules/js-tokens",
+            "npm:node_modules/jsdom",
+            "npm:node_modules/jsdom/node_modules/lru-cache",
+            "npm:node_modules/jsesc",
+            "npm:node_modules/json5",
+            "npm:node_modules/lightningcss",
+            "npm:node_modules/lightningcss-android-arm64",
+            "npm:node_modules/lightningcss-darwin-arm64",
+            "npm:node_modules/lightningcss-darwin-x64",
+            "npm:node_modules/lightningcss-freebsd-x64",
+            "npm:node_modules/lightningcss-linux-arm-gnueabihf",
+            "npm:node_modules/lightningcss-linux-arm64-gnu",
+            "npm:node_modules/lightningcss-linux-arm64-musl",
+            "npm:node_modules/lightningcss-linux-x64-gnu",
+            "npm:node_modules/lightningcss-linux-x64-musl",
+            "npm:node_modules/lightningcss-win32-arm64-msvc",
+            "npm:node_modules/lightningcss-win32-x64-msvc",
+            "npm:node_modules/lru-cache",
+            "npm:node_modules/lz-string",
+            "npm:node_modules/magic-string",
+            "npm:node_modules/mdn-data",
+            "npm:node_modules/ms",
+            "npm:node_modules/nanoid",
+            "npm:node_modules/node-releases",
+            "npm:node_modules/obug",
+            "npm:node_modules/parse5",
+            "npm:node_modules/pathe",
+            "npm:node_modules/picocolors",
+            "npm:node_modules/picomatch",
+            "npm:node_modules/postcss",
+            "npm:node_modules/pretty-format",
+            "npm:node_modules/punycode",
+            "npm:node_modules/react",
+            "npm:node_modules/react-dom",
+            "npm:node_modules/react-is",
+            "npm:node_modules/react-refresh",
+            "npm:node_modules/require-from-string",
+            "npm:node_modules/rolldown",
+            "npm:node_modules/rolldown/node_modules/@rolldown/pluginutils",
+            "npm:node_modules/saxes",
+            "npm:node_modules/scheduler",
+            "npm:node_modules/semver",
+            "npm:node_modules/seroval",
+            "npm:node_modules/seroval-plugins",
+            "npm:node_modules/siginfo",
+            "npm:node_modules/source-map-js",
+            "npm:node_modules/stackback",
+            "npm:node_modules/std-env",
+            "npm:node_modules/symbol-tree",
+            "npm:node_modules/tinybench",
+            "npm:node_modules/tinyexec",
+            "npm:node_modules/tinyglobby",
+            "npm:node_modules/tinyrainbow",
+            "npm:node_modules/tldts",
+            "npm:node_modules/tldts-core",
+            "npm:node_modules/tough-cookie",
+            "npm:node_modules/tr46",
+            "npm:node_modules/tslib",
+            "npm:node_modules/typescript",
+            "npm:node_modules/undici",
+            "npm:node_modules/update-browserslist-db",
+            "npm:node_modules/use-sync-external-store",
+            "npm:node_modules/vite",
+            "npm:node_modules/vitest",
+            "npm:node_modules/w3c-xmlserializer",
+            "npm:node_modules/webidl-conversions",
+            "npm:node_modules/whatwg-mimetype",
+            "npm:node_modules/whatwg-url",
+            "npm:node_modules/why-is-node-running",
+            "npm:node_modules/xml-name-validator",
+            "npm:node_modules/xmlchars",
+            "npm:node_modules/yallist",
+            "py:fastapi",
+            "py:httpx",
+            "py:procrastinate",
+            "py:psycopg[binary]",
+            "py:uvicorn",
+            "tool:npm",
+            "tool:pip"
+          ]
+        },
+        "fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "independent_review": {
+          "$ref": "#/$defs/review"
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "parent_evidence": {
+          "$ref": "#/$defs/parent_evidence"
+        },
+        "pin_and_supply_chain": {
+          "$ref": "#/$defs/pin"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/proposal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "registry_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/artifact_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "security": {
+          "$ref": "#/$defs/security"
+        },
+        "specific_open_obligations": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "t2_plan_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/artifact_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "update_trigger": {
+          "type": "string"
+        },
+        "version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_id",
+        "fact_sha256",
+        "version_sha256",
+        "current_state",
+        "proposal",
+        "owner",
+        "parent_evidence",
+        "security",
+        "pin_and_supply_chain",
+        "independent_review",
+        "approval",
+        "t2_plan_ref",
+        "registry_ref",
+        "update_trigger",
+        "specific_open_obligations"
+      ],
+      "type": "object"
+    },
+    "approval": {
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "NOT_ESTABLISHED",
+            "APPROVED",
+            "REFUSED",
+            "WITHDRAWN"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "record"
+      ],
+      "type": "object"
+    },
+    "artifact_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "pattern": "^(?!/|.*\\.\\.)[^\\r\\n]+$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "children": {
+      "additionalProperties": false,
+      "properties": {
+        "dependencies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "devDependencies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "optionalDependencies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "peerDependencies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "peerDependenciesMeta": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "optional": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "dependencies",
+        "devDependencies",
+        "optionalDependencies",
+        "peerDependencies",
+        "peerDependenciesMeta"
+      ],
+      "type": "object"
+    },
+    "claim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PROPOSAL_WITH_DECLARATION_SUPPORT",
+            "CONDITIONAL_PROPOSAL",
+            "AUTHORED_RISK_HYPOTHESIS_OR_DECLARED_GAP",
+            "AUTHORED_ALTERNATIVE_NO_APPROVAL"
+          ]
+        },
+        "source_refs": {
+          "items": {
+            "$ref": "#/$defs/source_ref"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "kind",
+        "source_refs"
+      ],
+      "type": "object"
+    },
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "absent_location_targets": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ambiguous_location_relations": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "declaration_edges": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "direct_reason_targets": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "images": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "installers": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "npm": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "npm_dev_flag": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "npm_direct": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "npm_install_script_flag": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "npm_optional_flag": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "npm_transitive": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "python": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unique_location_relations": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "npm",
+        "python",
+        "images",
+        "installers",
+        "direct_reason_targets",
+        "npm_direct",
+        "npm_transitive",
+        "npm_dev_flag",
+        "npm_optional_flag",
+        "npm_install_script_flag",
+        "declaration_edges",
+        "absent_location_targets",
+        "unique_location_relations",
+        "ambiguous_location_relations"
+      ],
+      "type": "object"
+    },
+    "coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "PLATFORM_TOTAL",
+            "PYTHON_TRANSITIVES",
+            "PYTHON_BUILD",
+            "NPM_INSTALLED_PROFILE",
+            "IMAGE_OS_NATIVE",
+            "INSTALLER_TOOLCHAIN",
+            "VENDORED_GENERATED",
+            "CALLERS_PURPOSE",
+            "SECURITY",
+            "OWNER_REVIEW_APPROVAL",
+            "CURRENT_LIVE",
+            "CADENCE"
+          ]
+        },
+        "state": {
+          "enum": [
+            "UNRESOLVED",
+            "VERIFIED_COMPLETE"
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "state",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "disposition_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "dispositions": {
+          "items": {
+            "$ref": "#/$defs/finding_disposition"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "resolved_finding_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "reviewed_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "reviewer_role_ref": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "scan_artifact": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "scan_findings_scope_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "subject_fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "subject_version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact",
+        "subject_fact_sha256",
+        "subject_version_sha256",
+        "reviewer_role_ref",
+        "reviewed_at_utc",
+        "scan_artifact",
+        "scan_findings_scope_sha256",
+        "resolved_finding_ids",
+        "dispositions"
+      ],
+      "type": "object"
+    },
+    "edge": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_targets": {
+          "items": {
+            "$ref": "#/$defs/target"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "declaration_kind": {
+          "enum": [
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+            "peerDependencies"
+          ]
+        },
+        "declared_range": {
+          "type": "string"
+        },
+        "edge_id": {
+          "pattern": "^edge:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "installed_resolution": {
+          "enum": [
+            "UNVERIFIED",
+            "VERIFIED"
+          ]
+        },
+        "location_relation_state": {
+          "enum": [
+            "ABSENT",
+            "UNIQUE",
+            "AMBIGUOUS"
+          ]
+        },
+        "parent_fact_id": {
+          "anyOf": [
+            {
+              "enum": [
+                "image:node:26-slim",
+                "image:python:3.14-slim",
+                "npm:node_modules/@asamuzakjp/css-color",
+                "npm:node_modules/@asamuzakjp/css-color/node_modules/lru-cache",
+                "npm:node_modules/@asamuzakjp/dom-selector",
+                "npm:node_modules/@asamuzakjp/dom-selector/node_modules/lru-cache",
+                "npm:node_modules/@babel/code-frame",
+                "npm:node_modules/@babel/compat-data",
+                "npm:node_modules/@babel/core",
+                "npm:node_modules/@babel/generator",
+                "npm:node_modules/@babel/helper-compilation-targets",
+                "npm:node_modules/@babel/helper-globals",
+                "npm:node_modules/@babel/helper-module-imports",
+                "npm:node_modules/@babel/helper-module-transforms",
+                "npm:node_modules/@babel/helper-plugin-utils",
+                "npm:node_modules/@babel/helper-string-parser",
+                "npm:node_modules/@babel/helper-validator-identifier",
+                "npm:node_modules/@babel/helper-validator-option",
+                "npm:node_modules/@babel/helpers",
+                "npm:node_modules/@babel/parser",
+                "npm:node_modules/@babel/plugin-transform-react-jsx-self",
+                "npm:node_modules/@babel/plugin-transform-react-jsx-source",
+                "npm:node_modules/@babel/runtime",
+                "npm:node_modules/@babel/template",
+                "npm:node_modules/@babel/traverse",
+                "npm:node_modules/@babel/types",
+                "npm:node_modules/@bramus/specificity",
+                "npm:node_modules/@csstools/color-helpers",
+                "npm:node_modules/@csstools/css-calc",
+                "npm:node_modules/@csstools/css-color-parser",
+                "npm:node_modules/@csstools/css-parser-algorithms",
+                "npm:node_modules/@csstools/css-syntax-patches-for-csstree",
+                "npm:node_modules/@csstools/css-tokenizer",
+                "npm:node_modules/@emnapi/core",
+                "npm:node_modules/@emnapi/runtime",
+                "npm:node_modules/@emnapi/wasi-threads",
+                "npm:node_modules/@exodus/bytes",
+                "npm:node_modules/@jridgewell/gen-mapping",
+                "npm:node_modules/@jridgewell/remapping",
+                "npm:node_modules/@jridgewell/resolve-uri",
+                "npm:node_modules/@jridgewell/sourcemap-codec",
+                "npm:node_modules/@jridgewell/trace-mapping",
+                "npm:node_modules/@napi-rs/wasm-runtime",
+                "npm:node_modules/@oxc-project/types",
+                "npm:node_modules/@rolldown/binding-android-arm64",
+                "npm:node_modules/@rolldown/binding-darwin-arm64",
+                "npm:node_modules/@rolldown/binding-darwin-x64",
+                "npm:node_modules/@rolldown/binding-freebsd-x64",
+                "npm:node_modules/@rolldown/binding-linux-arm-gnueabihf",
+                "npm:node_modules/@rolldown/binding-linux-arm64-gnu",
+                "npm:node_modules/@rolldown/binding-linux-arm64-musl",
+                "npm:node_modules/@rolldown/binding-linux-ppc64-gnu",
+                "npm:node_modules/@rolldown/binding-linux-s390x-gnu",
+                "npm:node_modules/@rolldown/binding-linux-x64-gnu",
+                "npm:node_modules/@rolldown/binding-linux-x64-musl",
+                "npm:node_modules/@rolldown/binding-openharmony-arm64",
+                "npm:node_modules/@rolldown/binding-wasm32-wasi",
+                "npm:node_modules/@rolldown/binding-win32-arm64-msvc",
+                "npm:node_modules/@rolldown/binding-win32-x64-msvc",
+                "npm:node_modules/@rolldown/pluginutils",
+                "npm:node_modules/@standard-schema/spec",
+                "npm:node_modules/@tanstack/history",
+                "npm:node_modules/@tanstack/react-router",
+                "npm:node_modules/@tanstack/react-store",
+                "npm:node_modules/@tanstack/router-core",
+                "npm:node_modules/@tanstack/store",
+                "npm:node_modules/@testing-library/dom",
+                "npm:node_modules/@testing-library/react",
+                "npm:node_modules/@tybys/wasm-util",
+                "npm:node_modules/@types/aria-query",
+                "npm:node_modules/@types/babel__core",
+                "npm:node_modules/@types/babel__generator",
+                "npm:node_modules/@types/babel__template",
+                "npm:node_modules/@types/babel__traverse",
+                "npm:node_modules/@types/chai",
+                "npm:node_modules/@types/deep-eql",
+                "npm:node_modules/@types/estree",
+                "npm:node_modules/@types/react",
+                "npm:node_modules/@types/react-dom",
+                "npm:node_modules/@vitejs/plugin-react",
+                "npm:node_modules/@vitest/expect",
+                "npm:node_modules/@vitest/mocker",
+                "npm:node_modules/@vitest/pretty-format",
+                "npm:node_modules/@vitest/runner",
+                "npm:node_modules/@vitest/snapshot",
+                "npm:node_modules/@vitest/spy",
+                "npm:node_modules/@vitest/utils",
+                "npm:node_modules/ansi-regex",
+                "npm:node_modules/ansi-styles",
+                "npm:node_modules/aria-query",
+                "npm:node_modules/assertion-error",
+                "npm:node_modules/axe-core",
+                "npm:node_modules/baseline-browser-mapping",
+                "npm:node_modules/bidi-js",
+                "npm:node_modules/browserslist",
+                "npm:node_modules/caniuse-lite",
+                "npm:node_modules/chai",
+                "npm:node_modules/convert-source-map",
+                "npm:node_modules/cookie-es",
+                "npm:node_modules/css-tree",
+                "npm:node_modules/csstype",
+                "npm:node_modules/data-urls",
+                "npm:node_modules/data-urls/node_modules/whatwg-url",
+                "npm:node_modules/debug",
+                "npm:node_modules/decimal.js",
+                "npm:node_modules/dequal",
+                "npm:node_modules/detect-libc",
+                "npm:node_modules/dom-accessibility-api",
+                "npm:node_modules/electron-to-chromium",
+                "npm:node_modules/entities",
+                "npm:node_modules/es-module-lexer",
+                "npm:node_modules/escalade",
+                "npm:node_modules/estree-walker",
+                "npm:node_modules/expect-type",
+                "npm:node_modules/fdir",
+                "npm:node_modules/fsevents",
+                "npm:node_modules/gensync",
+                "npm:node_modules/html-encoding-sniffer",
+                "npm:node_modules/is-potential-custom-element-name",
+                "npm:node_modules/isbot",
+                "npm:node_modules/js-tokens",
+                "npm:node_modules/jsdom",
+                "npm:node_modules/jsdom/node_modules/lru-cache",
+                "npm:node_modules/jsesc",
+                "npm:node_modules/json5",
+                "npm:node_modules/lightningcss",
+                "npm:node_modules/lightningcss-android-arm64",
+                "npm:node_modules/lightningcss-darwin-arm64",
+                "npm:node_modules/lightningcss-darwin-x64",
+                "npm:node_modules/lightningcss-freebsd-x64",
+                "npm:node_modules/lightningcss-linux-arm-gnueabihf",
+                "npm:node_modules/lightningcss-linux-arm64-gnu",
+                "npm:node_modules/lightningcss-linux-arm64-musl",
+                "npm:node_modules/lightningcss-linux-x64-gnu",
+                "npm:node_modules/lightningcss-linux-x64-musl",
+                "npm:node_modules/lightningcss-win32-arm64-msvc",
+                "npm:node_modules/lightningcss-win32-x64-msvc",
+                "npm:node_modules/lru-cache",
+                "npm:node_modules/lz-string",
+                "npm:node_modules/magic-string",
+                "npm:node_modules/mdn-data",
+                "npm:node_modules/ms",
+                "npm:node_modules/nanoid",
+                "npm:node_modules/node-releases",
+                "npm:node_modules/obug",
+                "npm:node_modules/parse5",
+                "npm:node_modules/pathe",
+                "npm:node_modules/picocolors",
+                "npm:node_modules/picomatch",
+                "npm:node_modules/postcss",
+                "npm:node_modules/pretty-format",
+                "npm:node_modules/punycode",
+                "npm:node_modules/react",
+                "npm:node_modules/react-dom",
+                "npm:node_modules/react-is",
+                "npm:node_modules/react-refresh",
+                "npm:node_modules/require-from-string",
+                "npm:node_modules/rolldown",
+                "npm:node_modules/rolldown/node_modules/@rolldown/pluginutils",
+                "npm:node_modules/saxes",
+                "npm:node_modules/scheduler",
+                "npm:node_modules/semver",
+                "npm:node_modules/seroval",
+                "npm:node_modules/seroval-plugins",
+                "npm:node_modules/siginfo",
+                "npm:node_modules/source-map-js",
+                "npm:node_modules/stackback",
+                "npm:node_modules/std-env",
+                "npm:node_modules/symbol-tree",
+                "npm:node_modules/tinybench",
+                "npm:node_modules/tinyexec",
+                "npm:node_modules/tinyglobby",
+                "npm:node_modules/tinyrainbow",
+                "npm:node_modules/tldts",
+                "npm:node_modules/tldts-core",
+                "npm:node_modules/tough-cookie",
+                "npm:node_modules/tr46",
+                "npm:node_modules/tslib",
+                "npm:node_modules/typescript",
+                "npm:node_modules/undici",
+                "npm:node_modules/update-browserslist-db",
+                "npm:node_modules/use-sync-external-store",
+                "npm:node_modules/vite",
+                "npm:node_modules/vitest",
+                "npm:node_modules/w3c-xmlserializer",
+                "npm:node_modules/webidl-conversions",
+                "npm:node_modules/whatwg-mimetype",
+                "npm:node_modules/whatwg-url",
+                "npm:node_modules/why-is-node-running",
+                "npm:node_modules/xml-name-validator",
+                "npm:node_modules/xmlchars",
+                "npm:node_modules/yallist",
+                "py:fastapi",
+                "py:httpx",
+                "py:procrastinate",
+                "py:psycopg[binary]",
+                "py:uvicorn",
+                "tool:npm",
+                "tool:pip"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parent_location": {
+          "type": "string"
+        },
+        "peer_optional_declaration": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "range_compatibility": {
+          "enum": [
+            "NOT_EVALUATED",
+            "VERIFIED_COMPATIBLE",
+            "INCOMPATIBLE"
+          ]
+        },
+        "source_ref": {
+          "$ref": "#/$defs/source_ref"
+        },
+        "target_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parent_fact_id",
+        "parent_location",
+        "declaration_kind",
+        "target_name",
+        "declared_range",
+        "peer_optional_declaration",
+        "source_ref",
+        "candidate_targets",
+        "location_relation_state",
+        "installed_resolution",
+        "range_compatibility",
+        "edge_id"
+      ],
+      "type": "object"
+    },
+    "effective_facts_artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_count": {
+          "const": 809050
+        },
+        "path": {
+          "const": "exchange/session-prepared-2026-09-25/dependency-register-r2/facts.v1.json"
+        },
+        "schema_version": {
+          "const": "DR1_FACTS_R2_V1"
+        },
+        "sha256": {
+          "const": "05b3363ff073f1790255dd96c4bb6dbade64bf0ce3c475167fedf2c0c6bd1b46"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "byte_count",
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "fact": {
+      "additionalProperties": false,
+      "properties": {
+        "declared_children": {
+          "$ref": "#/$defs/children"
+        },
+        "declared_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "direct_declaration_scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "flags": {
+          "$ref": "#/$defs/flags"
+        },
+        "id": {
+          "enum": [
+            "image:node:26-slim",
+            "image:python:3.14-slim",
+            "npm:node_modules/@asamuzakjp/css-color",
+            "npm:node_modules/@asamuzakjp/css-color/node_modules/lru-cache",
+            "npm:node_modules/@asamuzakjp/dom-selector",
+            "npm:node_modules/@asamuzakjp/dom-selector/node_modules/lru-cache",
+            "npm:node_modules/@babel/code-frame",
+            "npm:node_modules/@babel/compat-data",
+            "npm:node_modules/@babel/core",
+            "npm:node_modules/@babel/generator",
+            "npm:node_modules/@babel/helper-compilation-targets",
+            "npm:node_modules/@babel/helper-globals",
+            "npm:node_modules/@babel/helper-module-imports",
+            "npm:node_modules/@babel/helper-module-transforms",
+            "npm:node_modules/@babel/helper-plugin-utils",
+            "npm:node_modules/@babel/helper-string-parser",
+            "npm:node_modules/@babel/helper-validator-identifier",
+            "npm:node_modules/@babel/helper-validator-option",
+            "npm:node_modules/@babel/helpers",
+            "npm:node_modules/@babel/parser",
+            "npm:node_modules/@babel/plugin-transform-react-jsx-self",
+            "npm:node_modules/@babel/plugin-transform-react-jsx-source",
+            "npm:node_modules/@babel/runtime",
+            "npm:node_modules/@babel/template",
+            "npm:node_modules/@babel/traverse",
+            "npm:node_modules/@babel/types",
+            "npm:node_modules/@bramus/specificity",
+            "npm:node_modules/@csstools/color-helpers",
+            "npm:node_modules/@csstools/css-calc",
+            "npm:node_modules/@csstools/css-color-parser",
+            "npm:node_modules/@csstools/css-parser-algorithms",
+            "npm:node_modules/@csstools/css-syntax-patches-for-csstree",
+            "npm:node_modules/@csstools/css-tokenizer",
+            "npm:node_modules/@emnapi/core",
+            "npm:node_modules/@emnapi/runtime",
+            "npm:node_modules/@emnapi/wasi-threads",
+            "npm:node_modules/@exodus/bytes",
+            "npm:node_modules/@jridgewell/gen-mapping",
+            "npm:node_modules/@jridgewell/remapping",
+            "npm:node_modules/@jridgewell/resolve-uri",
+            "npm:node_modules/@jridgewell/sourcemap-codec",
+            "npm:node_modules/@jridgewell/trace-mapping",
+            "npm:node_modules/@napi-rs/wasm-runtime",
+            "npm:node_modules/@oxc-project/types",
+            "npm:node_modules/@rolldown/binding-android-arm64",
+            "npm:node_modules/@rolldown/binding-darwin-arm64",
+            "npm:node_modules/@rolldown/binding-darwin-x64",
+            "npm:node_modules/@rolldown/binding-freebsd-x64",
+            "npm:node_modules/@rolldown/binding-linux-arm-gnueabihf",
+            "npm:node_modules/@rolldown/binding-linux-arm64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-arm64-musl",
+            "npm:node_modules/@rolldown/binding-linux-ppc64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-s390x-gnu",
+            "npm:node_modules/@rolldown/binding-linux-x64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-x64-musl",
+            "npm:node_modules/@rolldown/binding-openharmony-arm64",
+            "npm:node_modules/@rolldown/binding-wasm32-wasi",
+            "npm:node_modules/@rolldown/binding-win32-arm64-msvc",
+            "npm:node_modules/@rolldown/binding-win32-x64-msvc",
+            "npm:node_modules/@rolldown/pluginutils",
+            "npm:node_modules/@standard-schema/spec",
+            "npm:node_modules/@tanstack/history",
+            "npm:node_modules/@tanstack/react-router",
+            "npm:node_modules/@tanstack/react-store",
+            "npm:node_modules/@tanstack/router-core",
+            "npm:node_modules/@tanstack/store",
+            "npm:node_modules/@testing-library/dom",
+            "npm:node_modules/@testing-library/react",
+            "npm:node_modules/@tybys/wasm-util",
+            "npm:node_modules/@types/aria-query",
+            "npm:node_modules/@types/babel__core",
+            "npm:node_modules/@types/babel__generator",
+            "npm:node_modules/@types/babel__template",
+            "npm:node_modules/@types/babel__traverse",
+            "npm:node_modules/@types/chai",
+            "npm:node_modules/@types/deep-eql",
+            "npm:node_modules/@types/estree",
+            "npm:node_modules/@types/react",
+            "npm:node_modules/@types/react-dom",
+            "npm:node_modules/@vitejs/plugin-react",
+            "npm:node_modules/@vitest/expect",
+            "npm:node_modules/@vitest/mocker",
+            "npm:node_modules/@vitest/pretty-format",
+            "npm:node_modules/@vitest/runner",
+            "npm:node_modules/@vitest/snapshot",
+            "npm:node_modules/@vitest/spy",
+            "npm:node_modules/@vitest/utils",
+            "npm:node_modules/ansi-regex",
+            "npm:node_modules/ansi-styles",
+            "npm:node_modules/aria-query",
+            "npm:node_modules/assertion-error",
+            "npm:node_modules/axe-core",
+            "npm:node_modules/baseline-browser-mapping",
+            "npm:node_modules/bidi-js",
+            "npm:node_modules/browserslist",
+            "npm:node_modules/caniuse-lite",
+            "npm:node_modules/chai",
+            "npm:node_modules/convert-source-map",
+            "npm:node_modules/cookie-es",
+            "npm:node_modules/css-tree",
+            "npm:node_modules/csstype",
+            "npm:node_modules/data-urls",
+            "npm:node_modules/data-urls/node_modules/whatwg-url",
+            "npm:node_modules/debug",
+            "npm:node_modules/decimal.js",
+            "npm:node_modules/dequal",
+            "npm:node_modules/detect-libc",
+            "npm:node_modules/dom-accessibility-api",
+            "npm:node_modules/electron-to-chromium",
+            "npm:node_modules/entities",
+            "npm:node_modules/es-module-lexer",
+            "npm:node_modules/escalade",
+            "npm:node_modules/estree-walker",
+            "npm:node_modules/expect-type",
+            "npm:node_modules/fdir",
+            "npm:node_modules/fsevents",
+            "npm:node_modules/gensync",
+            "npm:node_modules/html-encoding-sniffer",
+            "npm:node_modules/is-potential-custom-element-name",
+            "npm:node_modules/isbot",
+            "npm:node_modules/js-tokens",
+            "npm:node_modules/jsdom",
+            "npm:node_modules/jsdom/node_modules/lru-cache",
+            "npm:node_modules/jsesc",
+            "npm:node_modules/json5",
+            "npm:node_modules/lightningcss",
+            "npm:node_modules/lightningcss-android-arm64",
+            "npm:node_modules/lightningcss-darwin-arm64",
+            "npm:node_modules/lightningcss-darwin-x64",
+            "npm:node_modules/lightningcss-freebsd-x64",
+            "npm:node_modules/lightningcss-linux-arm-gnueabihf",
+            "npm:node_modules/lightningcss-linux-arm64-gnu",
+            "npm:node_modules/lightningcss-linux-arm64-musl",
+            "npm:node_modules/lightningcss-linux-x64-gnu",
+            "npm:node_modules/lightningcss-linux-x64-musl",
+            "npm:node_modules/lightningcss-win32-arm64-msvc",
+            "npm:node_modules/lightningcss-win32-x64-msvc",
+            "npm:node_modules/lru-cache",
+            "npm:node_modules/lz-string",
+            "npm:node_modules/magic-string",
+            "npm:node_modules/mdn-data",
+            "npm:node_modules/ms",
+            "npm:node_modules/nanoid",
+            "npm:node_modules/node-releases",
+            "npm:node_modules/obug",
+            "npm:node_modules/parse5",
+            "npm:node_modules/pathe",
+            "npm:node_modules/picocolors",
+            "npm:node_modules/picomatch",
+            "npm:node_modules/postcss",
+            "npm:node_modules/pretty-format",
+            "npm:node_modules/punycode",
+            "npm:node_modules/react",
+            "npm:node_modules/react-dom",
+            "npm:node_modules/react-is",
+            "npm:node_modules/react-refresh",
+            "npm:node_modules/require-from-string",
+            "npm:node_modules/rolldown",
+            "npm:node_modules/rolldown/node_modules/@rolldown/pluginutils",
+            "npm:node_modules/saxes",
+            "npm:node_modules/scheduler",
+            "npm:node_modules/semver",
+            "npm:node_modules/seroval",
+            "npm:node_modules/seroval-plugins",
+            "npm:node_modules/siginfo",
+            "npm:node_modules/source-map-js",
+            "npm:node_modules/stackback",
+            "npm:node_modules/std-env",
+            "npm:node_modules/symbol-tree",
+            "npm:node_modules/tinybench",
+            "npm:node_modules/tinyexec",
+            "npm:node_modules/tinyglobby",
+            "npm:node_modules/tinyrainbow",
+            "npm:node_modules/tldts",
+            "npm:node_modules/tldts-core",
+            "npm:node_modules/tough-cookie",
+            "npm:node_modules/tr46",
+            "npm:node_modules/tslib",
+            "npm:node_modules/typescript",
+            "npm:node_modules/undici",
+            "npm:node_modules/update-browserslist-db",
+            "npm:node_modules/use-sync-external-store",
+            "npm:node_modules/vite",
+            "npm:node_modules/vitest",
+            "npm:node_modules/w3c-xmlserializer",
+            "npm:node_modules/webidl-conversions",
+            "npm:node_modules/whatwg-mimetype",
+            "npm:node_modules/whatwg-url",
+            "npm:node_modules/why-is-node-running",
+            "npm:node_modules/xml-name-validator",
+            "npm:node_modules/xmlchars",
+            "npm:node_modules/yallist",
+            "py:fastapi",
+            "py:httpx",
+            "py:procrastinate",
+            "py:psycopg[binary]",
+            "py:uvicorn",
+            "tool:npm",
+            "tool:pip"
+          ]
+        },
+        "incoming_declaration_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "NPM",
+            "PYTHON",
+            "IMAGE",
+            "INSTALLER"
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locked_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "outgoing_declaration_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "parent_evidence_state": {
+          "enum": [
+            "DECLARATION_RELATIONS_ONLY",
+            "NOT_APPLICABLE_DIRECT_NON_NPM",
+            "UNRESOLVED_NO_PARENT"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "role": {
+          "enum": [
+            "DIRECT_RUNTIME",
+            "DIRECT_DEVELOPMENT",
+            "TRANSITIVE_UNCLASSIFIED",
+            "RUNTIME",
+            "TEST",
+            "CONSOLE_BUILD",
+            "RUNTIME_IMAGE",
+            "DECLARED_INSTALLER"
+          ]
+        },
+        "scope_unknowns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "source_refs": {
+          "items": {
+            "$ref": "#/$defs/source_ref"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "unresolved_relation_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "version_status": {
+          "enum": [
+            "EXACT_LOCK_DECLARATION",
+            "EXACT_DECLARATION",
+            "TAG_ONLY",
+            "UNKNOWN"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "location",
+        "declared_version",
+        "locked_version",
+        "version_status",
+        "role",
+        "direct",
+        "direct_declaration_scope",
+        "flags",
+        "provenance",
+        "source_refs",
+        "declared_children",
+        "incoming_declaration_edge_ids",
+        "outgoing_declaration_edge_ids",
+        "parent_evidence_state",
+        "unresolved_relation_edge_ids",
+        "scope_unknowns",
+        "version_sha256",
+        "fact_sha256"
+      ],
+      "type": "object"
+    },
+    "facts": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "current_complete": {
+                "const": "YES"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "coverage": {
+                "items": {
+                  "properties": {
+                    "state": {
+                      "const": "VERIFIED_COMPLETE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "artifact_state": {
+          "enum": [
+            "DRAFT"
+          ]
+        },
+        "basis_commit": {
+          "const": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "coverage": {
+          "items": {
+            "$ref": "#/$defs/coverage"
+          },
+          "maxItems": 12,
+          "minItems": 12,
+          "type": "array"
+        },
+        "current_complete": {
+          "enum": [
+            "NO",
+            "YES"
+          ]
+        },
+        "declaration_edges": {
+          "items": {
+            "$ref": "#/$defs/edge"
+          },
+          "maxItems": 318,
+          "minItems": 318,
+          "type": "array"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/fact"
+          },
+          "maxItems": 199,
+          "minItems": 199,
+          "type": "array"
+        },
+        "facts_payload_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "membership": {
+          "$ref": "#/$defs/membership"
+        },
+        "observed_ref": {
+          "const": "origin/main"
+        },
+        "prepared_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/project"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "record_basis": {
+          "items": {
+            "$ref": "#/$defs/record_basis"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "DR1_FACTS_R2_V1"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "maxItems": 6,
+          "minItems": 6,
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "artifact_state",
+        "basis_commit",
+        "observed_ref",
+        "prepared_at_utc",
+        "sources",
+        "record_basis",
+        "projects",
+        "entries",
+        "declaration_edges",
+        "coverage",
+        "membership",
+        "counts",
+        "current_complete",
+        "facts_payload_sha256"
+      ],
+      "type": "object"
+    },
+    "facts_binding": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_binding": {
+          "type": "string"
+        },
+        "facts_artifact": {
+          "$ref": "#/$defs/effective_facts_artifact"
+        },
+        "facts_payload_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "membership_count": {
+          "const": 199
+        },
+        "membership_sha256": {
+          "const": "407d63491d6b9387e81f3397ae83ee7409ba4045e7ee569d1620d87dbb960ec0"
+        }
+      },
+      "required": [
+        "facts_payload_sha256",
+        "membership_count",
+        "membership_sha256",
+        "entry_binding",
+        "facts_artifact"
+      ],
+      "type": "object"
+    },
+    "finding_disposition": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "resolution_kind": {
+                "const": "ACCEPTED_UNDER_AUTHORITY"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "resolution_authority_ref": {
+                "$ref": "#/$defs/artifact_ref"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "finding_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "resolution_authority_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/artifact_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution_evidence_ref": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "resolution_kind": {
+          "enum": [
+            "REMEDIATED",
+            "NOT_APPLICABLE",
+            "ACCEPTED_UNDER_AUTHORITY"
+          ]
+        },
+        "specific_basis": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "resolution_kind",
+        "resolution_evidence_ref",
+        "resolution_authority_ref",
+        "specific_basis"
+      ],
+      "type": "object"
+    },
+    "findings_scope": {
+      "additionalProperties": false,
+      "properties": {
+        "finding_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "scope_evidence_ref": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "subject_scope": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_ids",
+        "subject_scope",
+        "scope_evidence_ref"
+      ],
+      "type": "object"
+    },
+    "flags": {
+      "additionalProperties": false,
+      "properties": {
+        "declared_flag_keys": {
+          "items": {
+            "enum": [
+              "dev",
+              "optional",
+              "hasInstallScript",
+              "peer",
+              "devOptional"
+            ]
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "dev": {
+          "type": "boolean"
+        },
+        "dev_optional": {
+          "type": "boolean"
+        },
+        "has_install_script": {
+          "type": "boolean"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "peer": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dev",
+        "optional",
+        "has_install_script",
+        "peer",
+        "dev_optional",
+        "declared_flag_keys"
+      ],
+      "type": "object"
+    },
+    "historical_active": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "UNAUTHORED_TRANSITIVE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "proposal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "PROPOSED_UNREVIEWED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "state": {
+                    "const": "NOT_ESTABLISHED"
+                  }
+                }
+              },
+              "independent_review": {
+                "properties": {
+                  "state": {
+                    "const": "NOT_REVIEWED"
+                  }
+                }
+              },
+              "proposal": {
+                "$ref": "#/$defs/proposal"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "APPROVED_CURRENT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "state": {
+                    "const": "APPROVED"
+                  }
+                }
+              },
+              "independent_review": {
+                "properties": {
+                  "record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "state": {
+                    "const": "INDEPENDENT_REVIEWED"
+                  }
+                }
+              },
+              "owner": {
+                "properties": {
+                  "accepted_record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "accepted_role_ref": {
+                    "$ref": "#/$defs/artifact_ref"
+                  },
+                  "state": {
+                    "const": "ACCEPTED"
+                  }
+                }
+              },
+              "pin_and_supply_chain": {
+                "properties": {
+                  "state": {
+                    "const": "VERIFIED"
+                  },
+                  "verification_ref": {
+                    "$ref": "#/$defs/review_ref"
+                  }
+                }
+              },
+              "proposal": {
+                "$ref": "#/$defs/proposal"
+              },
+              "registry_ref": {
+                "$ref": "#/$defs/artifact_ref"
+              },
+              "security": {
+                "properties": {
+                  "scan_ref": {
+                    "$ref": "#/$defs/scan_ref"
+                  },
+                  "state": {
+                    "enum": [
+                      "REVIEWED_CLEAR",
+                      "FINDINGS_DISPOSITIONED"
+                    ]
+                  }
+                }
+              },
+              "specific_open_obligations": {
+                "maxItems": 0
+              },
+              "t2_plan_ref": {
+                "$ref": "#/$defs/artifact_ref"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "INDEPENDENTLY_REVIEWED_PENDING_APPROVAL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "state": {
+                    "const": "NOT_ESTABLISHED"
+                  }
+                }
+              },
+              "independent_review": {
+                "properties": {
+                  "record": {
+                    "$ref": "#/$defs/review_ref"
+                  },
+                  "state": {
+                    "const": "INDEPENDENT_REVIEWED"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "REFUSED"
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "independent_review": {
+                    "properties": {
+                      "record": {
+                        "$ref": "#/$defs/review_ref"
+                      },
+                      "state": {
+                        "const": "REVIEWED_REFUSED"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "approval": {
+                    "properties": {
+                      "record": {
+                        "$ref": "#/$defs/review_ref"
+                      },
+                      "state": {
+                        "const": "REFUSED"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current_state": {
+                "const": "STALE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "NOT_ESTABLISHED",
+                      "REFUSED",
+                      "WITHDRAWN"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "approval": {
+          "$ref": "#/$defs/approval"
+        },
+        "current_state": {
+          "enum": [
+            "PROPOSED_UNREVIEWED",
+            "UNAUTHORED_TRANSITIVE",
+            "INDEPENDENTLY_REVIEWED_PENDING_APPROVAL",
+            "APPROVED_CURRENT",
+            "REFUSED",
+            "STALE"
+          ]
+        },
+        "entry_id": {
+          "type": "string"
+        },
+        "fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "independent_review": {
+          "$ref": "#/$defs/review"
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "parent_evidence": {
+          "$ref": "#/$defs/parent_evidence"
+        },
+        "pin_and_supply_chain": {
+          "$ref": "#/$defs/pin"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/proposal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "registry_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/artifact_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "security": {
+          "$ref": "#/$defs/security"
+        },
+        "specific_open_obligations": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "t2_plan_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/artifact_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "update_trigger": {
+          "type": "string"
+        },
+        "version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_id",
+        "fact_sha256",
+        "version_sha256",
+        "current_state",
+        "proposal",
+        "owner",
+        "parent_evidence",
+        "security",
+        "pin_and_supply_chain",
+        "independent_review",
+        "approval",
+        "t2_plan_ref",
+        "registry_ref",
+        "update_trigger",
+        "specific_open_obligations"
+      ],
+      "type": "object"
+    },
+    "historical_fact": {
+      "additionalProperties": false,
+      "properties": {
+        "declared_children": {
+          "$ref": "#/$defs/children"
+        },
+        "declared_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "direct_declaration_scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "flags": {
+          "$ref": "#/$defs/flags"
+        },
+        "id": {
+          "type": "string"
+        },
+        "incoming_declaration_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "NPM",
+            "PYTHON",
+            "IMAGE",
+            "INSTALLER"
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locked_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "outgoing_declaration_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "parent_evidence_state": {
+          "enum": [
+            "DECLARATION_RELATIONS_ONLY",
+            "NOT_APPLICABLE_DIRECT_NON_NPM",
+            "UNRESOLVED_NO_PARENT"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "role": {
+          "enum": [
+            "DIRECT_RUNTIME",
+            "DIRECT_DEVELOPMENT",
+            "TRANSITIVE_UNCLASSIFIED",
+            "RUNTIME",
+            "TEST",
+            "CONSOLE_BUILD",
+            "RUNTIME_IMAGE",
+            "DECLARED_INSTALLER"
+          ]
+        },
+        "scope_unknowns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "source_refs": {
+          "items": {
+            "$ref": "#/$defs/source_ref"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "unresolved_relation_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "version_status": {
+          "enum": [
+            "EXACT_LOCK_DECLARATION",
+            "EXACT_DECLARATION",
+            "TAG_ONLY",
+            "UNKNOWN"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "location",
+        "declared_version",
+        "locked_version",
+        "version_status",
+        "role",
+        "direct",
+        "direct_declaration_scope",
+        "flags",
+        "provenance",
+        "source_refs",
+        "declared_children",
+        "incoming_declaration_edge_ids",
+        "outgoing_declaration_edge_ids",
+        "parent_evidence_state",
+        "unresolved_relation_edge_ids",
+        "scope_unknowns",
+        "version_sha256",
+        "fact_sha256"
+      ],
+      "type": "object"
+    },
+    "history": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/qualified_history"
+        },
+        {
+          "$ref": "#/$defs/unqualified_history"
+        }
+      ]
+    },
+    "justifications": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "current_complete": {
+                "const": "YES"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "active_records": {
+                "items": {
+                  "properties": {
+                    "current_state": {
+                      "const": "APPROVED_CURRENT"
+                    }
+                  }
+                }
+              },
+              "unauthored_transitive_count": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "history_state": {
+                "const": "NO_HISTORICAL_RECORDS_AUTHORED_IN_THIS_DRAFT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "review_history": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "history_state": {
+                "const": "HISTORY_RETAINED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "review_history": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "active_records": {
+          "items": {
+            "$ref": "#/$defs/active"
+          },
+          "maxItems": 199,
+          "minItems": 199,
+          "type": "array"
+        },
+        "artifact_state": {
+          "enum": [
+            "DRAFT"
+          ]
+        },
+        "basis_commit": {
+          "const": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "current_complete": {
+          "enum": [
+            "NO",
+            "YES"
+          ]
+        },
+        "facts_binding": {
+          "$ref": "#/$defs/facts_binding"
+        },
+        "history_state": {
+          "enum": [
+            "NO_HISTORICAL_RECORDS_AUTHORED_IN_THIS_DRAFT",
+            "HISTORY_RETAINED"
+          ]
+        },
+        "independence": {
+          "type": "string"
+        },
+        "prepared_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "proposal_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "review_history": {
+          "items": {
+            "$ref": "#/$defs/history"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "DR1_JUSTIFICATIONS_R3_V1"
+        },
+        "unauthored_transitive_count": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "artifact_state",
+        "basis_commit",
+        "prepared_at_utc",
+        "facts_binding",
+        "active_records",
+        "review_history",
+        "history_state",
+        "proposal_count",
+        "unauthored_transitive_count",
+        "current_complete",
+        "independence"
+      ],
+      "type": "object"
+    },
+    "membership": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "const": 199
+        },
+        "id_bytes": {
+          "const": 6837
+        },
+        "id_serialization": {
+          "const": "sorted UTF-8 IDs joined by LF, one final LF"
+        },
+        "id_sha256": {
+          "const": "407d63491d6b9387e81f3397ae83ee7409ba4045e7ee569d1620d87dbb960ec0"
+        },
+        "npm_row_bytes": {
+          "const": 11566
+        },
+        "npm_row_count": {
+          "const": 190
+        },
+        "npm_row_serialization": {
+          "const": "compact UTF-8 JSON of sorted [location,version,dev,optional,hasInstallScript], no final LF"
+        },
+        "npm_row_sha256": {
+          "const": "066e88fc71af366d3a92311bdd0ed69787bb96242e21f94c4096f48c41554ca3"
+        }
+      },
+      "required": [
+        "count",
+        "id_serialization",
+        "id_bytes",
+        "id_sha256",
+        "npm_row_serialization",
+        "npm_row_count",
+        "npm_row_bytes",
+        "npm_row_sha256"
+      ],
+      "type": "object"
+    },
+    "owner": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_role_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/artifact_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposal_limit": {
+          "type": "string"
+        },
+        "proposed_coordination_unit": {
+          "enum": [
+            "DR-1"
+          ]
+        },
+        "state": {
+          "enum": [
+            "UNASSIGNED",
+            "ACCEPTED"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "accepted_role_ref",
+        "accepted_record",
+        "proposed_coordination_unit",
+        "proposal_limit"
+      ],
+      "type": "object"
+    },
+    "parent_evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "limit": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "DECLARATION_RELATIONS_ONLY",
+            "NOT_APPLICABLE_DIRECT_NON_NPM",
+            "UNRESOLVED_NO_PARENT"
+          ]
+        },
+        "unresolved_relation_edge_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "state",
+        "edge_ids",
+        "unresolved_relation_edge_ids",
+        "limit"
+      ],
+      "type": "object"
+    },
+    "pin": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "UNRESOLVED_PIN",
+            "DECLARATION_ONLY",
+            "VERIFIED"
+          ]
+        },
+        "verification_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "verification_ref"
+      ],
+      "type": "object"
+    },
+    "prior_snapshot_basis": {
+      "additionalProperties": false,
+      "properties": {
+        "declaration_edges_basis_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "facts_payload_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "facts_snapshot": {
+          "$ref": "#/$defs/public_snapshot_artifact"
+        },
+        "justifications_facts_binding_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "justifications_snapshot": {
+          "$ref": "#/$defs/public_snapshot_artifact"
+        },
+        "sources_basis_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "facts_snapshot",
+        "justifications_snapshot",
+        "facts_payload_sha256",
+        "sources_basis_sha256",
+        "declaration_edges_basis_sha256",
+        "justifications_facts_binding_sha256"
+      ],
+      "type": "object"
+    },
+    "project": {
+      "additionalProperties": false,
+      "properties": {
+        "engine_pin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "package_manager_pin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requires_python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_id": {
+          "enum": [
+            "S_WEB_MANIFEST",
+            "S_WEB_LOCK",
+            "S_PYTHON",
+            "S_DOCKER",
+            "S_GROUNDWORK",
+            "S_ENGINEERING"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "source_id",
+        "requires_python",
+        "package_manager_pin",
+        "engine_pin"
+      ],
+      "type": "object"
+    },
+    "proposal": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative": {
+          "$ref": "#/$defs/claim"
+        },
+        "author_role": {
+          "type": "string"
+        },
+        "authored_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "necessity": {
+          "$ref": "#/$defs/claim"
+        },
+        "purpose": {
+          "$ref": "#/$defs/claim"
+        },
+        "risk": {
+          "$ref": "#/$defs/claim"
+        },
+        "state": {
+          "enum": [
+            "AUTHORED_PROPOSAL"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "author_role",
+        "authored_at_utc",
+        "purpose",
+        "necessity",
+        "risk",
+        "alternative"
+      ],
+      "type": "object"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_verification": {
+          "enum": [
+            "NOT_PERFORMED",
+            "VERIFIED"
+          ]
+        },
+        "immutable_image_digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "installed_provenance": {
+          "enum": [
+            "UNKNOWN",
+            "VERIFIED"
+          ]
+        },
+        "installer_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "integrity_declaration": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_declaration": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolved_uri_declaration": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "resolved_uri_declaration",
+        "integrity_declaration",
+        "license_declaration",
+        "artifact_verification",
+        "installed_provenance",
+        "immutable_image_digest",
+        "installer_version"
+      ],
+      "type": "object"
+    },
+    "public_snapshot_artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_count": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "path": {
+          "pattern": "^exchange/(?!.*\\.\\.)[^\\r\\n]+$",
+          "type": "string"
+        },
+        "record_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "schema_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "byte_count",
+        "record_commit",
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "qualified_history": {
+      "additionalProperties": false,
+      "properties": {
+        "change_record": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "entry_id": {
+          "type": "string"
+        },
+        "grants_current_approval": {
+          "const": false
+        },
+        "historical_fact": {
+          "$ref": "#/$defs/historical_fact"
+        },
+        "historical_state": {
+          "$ref": "#/$defs/historical_active"
+        },
+        "history_id": {
+          "type": "string"
+        },
+        "prior_basis": {
+          "$ref": "#/$defs/prior_snapshot_basis"
+        },
+        "qualification": {
+          "const": "QUALIFIED"
+        },
+        "qualification_ref": {
+          "$ref": "#/$defs/review_ref"
+        },
+        "recorded_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "transition": {
+          "enum": [
+            "REMOVED",
+            "SUPERSEDED",
+            "CORRECTED"
+          ]
+        }
+      },
+      "required": [
+        "history_id",
+        "entry_id",
+        "historical_fact",
+        "historical_state",
+        "transition",
+        "recorded_at_utc",
+        "change_record",
+        "grants_current_approval",
+        "qualification",
+        "prior_basis",
+        "qualification_ref"
+      ],
+      "type": "object"
+    },
+    "record_basis": {
+      "additionalProperties": false,
+      "properties": {
+        "hash_scope": {
+          "enum": [
+            "WHOLE_FILE",
+            "EXACT_INCLUSIVE_LINE_SPAN"
+          ]
+        },
+        "line_end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "record_id": {
+          "enum": [
+            "R_C32",
+            "R_DOOR",
+            "R227",
+            "PR230",
+            "PR253"
+          ]
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "path",
+        "line_start",
+        "line_end",
+        "sha256",
+        "hash_scope"
+      ],
+      "type": "object"
+    },
+    "review": {
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/review_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "NOT_REVIEWED",
+            "INDEPENDENT_REVIEWED",
+            "REVIEWED_REFUSED"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "record"
+      ],
+      "type": "object"
+    },
+    "review_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "reviewed_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "reviewer_role_ref": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "subject_fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "subject_version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact",
+        "subject_fact_sha256",
+        "subject_version_sha256",
+        "reviewer_role_ref",
+        "reviewed_at_utc"
+      ],
+      "type": "object"
+    },
+    "scan_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "findings_scope": {
+          "$ref": "#/$defs/findings_scope"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "performed_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "subject_fact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "subject_version_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact",
+        "tool",
+        "tool_version",
+        "subject_fact_sha256",
+        "subject_version_sha256",
+        "performed_at_utc",
+        "limitations",
+        "findings_scope"
+      ],
+      "type": "object"
+    },
+    "security": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "FINDINGS_DISPOSITIONED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "findings_disposition_ref": {
+                "$ref": "#/$defs/disposition_ref"
+              },
+              "scan_ref": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/scan_ref"
+                  },
+                  {
+                    "properties": {
+                      "findings_scope": {
+                        "properties": {
+                          "finding_ids": {
+                            "minItems": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "REVIEWED_CLEAR"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "findings_disposition_ref": {
+                "type": "null"
+              },
+              "scan_ref": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/scan_ref"
+                  },
+                  {
+                    "properties": {
+                      "findings_scope": {
+                        "properties": {
+                          "finding_ids": {
+                            "maxItems": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "FINDINGS_UNRESOLVED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scan_ref": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/scan_ref"
+                  },
+                  {
+                    "properties": {
+                      "findings_scope": {
+                        "properties": {
+                          "finding_ids": {
+                            "minItems": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "findings_disposition_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/disposition_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scan_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scan_ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "UNKNOWN",
+            "REVIEWED_CLEAR",
+            "FINDINGS_UNRESOLVED",
+            "FINDINGS_DISPOSITIONED"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "scan_ref",
+        "findings_disposition_ref"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commit": {
+          "const": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "path": {
+          "type": "string"
+        },
+        "read_scope": {
+          "enum": [
+            "WHOLE",
+            "WHOLE",
+            "WHOLE",
+            "WHOLE",
+            "LINES_173_180_AND_400",
+            "LINES_107_108_210_211_2106_2108_2156"
+          ]
+        },
+        "ref": {
+          "const": "origin/main"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "source_id": {
+          "enum": [
+            "S_WEB_MANIFEST",
+            "S_WEB_LOCK",
+            "S_PYTHON",
+            "S_DOCKER",
+            "S_GROUNDWORK",
+            "S_ENGINEERING"
+          ]
+        },
+        "state": {
+          "enum": [
+            "PRESENT_PINNED_SNAPSHOT"
+          ]
+        }
+      },
+      "required": [
+        "source_id",
+        "path",
+        "ref",
+        "commit",
+        "byte_count",
+        "sha256",
+        "read_scope",
+        "state"
+      ],
+      "type": "object"
+    },
+    "source_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "json_pointer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_end": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_start": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_id": {
+          "enum": [
+            "S_WEB_MANIFEST",
+            "S_WEB_LOCK",
+            "S_PYTHON",
+            "S_DOCKER",
+            "S_GROUNDWORK",
+            "S_ENGINEERING"
+          ]
+        }
+      },
+      "required": [
+        "source_id",
+        "json_pointer",
+        "line_start",
+        "line_end"
+      ],
+      "type": "object"
+    },
+    "target": {
+      "additionalProperties": false,
+      "properties": {
+        "locked_version": {
+          "type": "string"
+        },
+        "relation": {
+          "enum": [
+            "NESTED_CHILD",
+            "ANCESTOR_CONTAINER",
+            "PROJECT_ROOT"
+          ]
+        },
+        "target_fact_id": {
+          "enum": [
+            "image:node:26-slim",
+            "image:python:3.14-slim",
+            "npm:node_modules/@asamuzakjp/css-color",
+            "npm:node_modules/@asamuzakjp/css-color/node_modules/lru-cache",
+            "npm:node_modules/@asamuzakjp/dom-selector",
+            "npm:node_modules/@asamuzakjp/dom-selector/node_modules/lru-cache",
+            "npm:node_modules/@babel/code-frame",
+            "npm:node_modules/@babel/compat-data",
+            "npm:node_modules/@babel/core",
+            "npm:node_modules/@babel/generator",
+            "npm:node_modules/@babel/helper-compilation-targets",
+            "npm:node_modules/@babel/helper-globals",
+            "npm:node_modules/@babel/helper-module-imports",
+            "npm:node_modules/@babel/helper-module-transforms",
+            "npm:node_modules/@babel/helper-plugin-utils",
+            "npm:node_modules/@babel/helper-string-parser",
+            "npm:node_modules/@babel/helper-validator-identifier",
+            "npm:node_modules/@babel/helper-validator-option",
+            "npm:node_modules/@babel/helpers",
+            "npm:node_modules/@babel/parser",
+            "npm:node_modules/@babel/plugin-transform-react-jsx-self",
+            "npm:node_modules/@babel/plugin-transform-react-jsx-source",
+            "npm:node_modules/@babel/runtime",
+            "npm:node_modules/@babel/template",
+            "npm:node_modules/@babel/traverse",
+            "npm:node_modules/@babel/types",
+            "npm:node_modules/@bramus/specificity",
+            "npm:node_modules/@csstools/color-helpers",
+            "npm:node_modules/@csstools/css-calc",
+            "npm:node_modules/@csstools/css-color-parser",
+            "npm:node_modules/@csstools/css-parser-algorithms",
+            "npm:node_modules/@csstools/css-syntax-patches-for-csstree",
+            "npm:node_modules/@csstools/css-tokenizer",
+            "npm:node_modules/@emnapi/core",
+            "npm:node_modules/@emnapi/runtime",
+            "npm:node_modules/@emnapi/wasi-threads",
+            "npm:node_modules/@exodus/bytes",
+            "npm:node_modules/@jridgewell/gen-mapping",
+            "npm:node_modules/@jridgewell/remapping",
+            "npm:node_modules/@jridgewell/resolve-uri",
+            "npm:node_modules/@jridgewell/sourcemap-codec",
+            "npm:node_modules/@jridgewell/trace-mapping",
+            "npm:node_modules/@napi-rs/wasm-runtime",
+            "npm:node_modules/@oxc-project/types",
+            "npm:node_modules/@rolldown/binding-android-arm64",
+            "npm:node_modules/@rolldown/binding-darwin-arm64",
+            "npm:node_modules/@rolldown/binding-darwin-x64",
+            "npm:node_modules/@rolldown/binding-freebsd-x64",
+            "npm:node_modules/@rolldown/binding-linux-arm-gnueabihf",
+            "npm:node_modules/@rolldown/binding-linux-arm64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-arm64-musl",
+            "npm:node_modules/@rolldown/binding-linux-ppc64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-s390x-gnu",
+            "npm:node_modules/@rolldown/binding-linux-x64-gnu",
+            "npm:node_modules/@rolldown/binding-linux-x64-musl",
+            "npm:node_modules/@rolldown/binding-openharmony-arm64",
+            "npm:node_modules/@rolldown/binding-wasm32-wasi",
+            "npm:node_modules/@rolldown/binding-win32-arm64-msvc",
+            "npm:node_modules/@rolldown/binding-win32-x64-msvc",
+            "npm:node_modules/@rolldown/pluginutils",
+            "npm:node_modules/@standard-schema/spec",
+            "npm:node_modules/@tanstack/history",
+            "npm:node_modules/@tanstack/react-router",
+            "npm:node_modules/@tanstack/react-store",
+            "npm:node_modules/@tanstack/router-core",
+            "npm:node_modules/@tanstack/store",
+            "npm:node_modules/@testing-library/dom",
+            "npm:node_modules/@testing-library/react",
+            "npm:node_modules/@tybys/wasm-util",
+            "npm:node_modules/@types/aria-query",
+            "npm:node_modules/@types/babel__core",
+            "npm:node_modules/@types/babel__generator",
+            "npm:node_modules/@types/babel__template",
+            "npm:node_modules/@types/babel__traverse",
+            "npm:node_modules/@types/chai",
+            "npm:node_modules/@types/deep-eql",
+            "npm:node_modules/@types/estree",
+            "npm:node_modules/@types/react",
+            "npm:node_modules/@types/react-dom",
+            "npm:node_modules/@vitejs/plugin-react",
+            "npm:node_modules/@vitest/expect",
+            "npm:node_modules/@vitest/mocker",
+            "npm:node_modules/@vitest/pretty-format",
+            "npm:node_modules/@vitest/runner",
+            "npm:node_modules/@vitest/snapshot",
+            "npm:node_modules/@vitest/spy",
+            "npm:node_modules/@vitest/utils",
+            "npm:node_modules/ansi-regex",
+            "npm:node_modules/ansi-styles",
+            "npm:node_modules/aria-query",
+            "npm:node_modules/assertion-error",
+            "npm:node_modules/axe-core",
+            "npm:node_modules/baseline-browser-mapping",
+            "npm:node_modules/bidi-js",
+            "npm:node_modules/browserslist",
+            "npm:node_modules/caniuse-lite",
+            "npm:node_modules/chai",
+            "npm:node_modules/convert-source-map",
+            "npm:node_modules/cookie-es",
+            "npm:node_modules/css-tree",
+            "npm:node_modules/csstype",
+            "npm:node_modules/data-urls",
+            "npm:node_modules/data-urls/node_modules/whatwg-url",
+            "npm:node_modules/debug",
+            "npm:node_modules/decimal.js",
+            "npm:node_modules/dequal",
+            "npm:node_modules/detect-libc",
+            "npm:node_modules/dom-accessibility-api",
+            "npm:node_modules/electron-to-chromium",
+            "npm:node_modules/entities",
+            "npm:node_modules/es-module-lexer",
+            "npm:node_modules/escalade",
+            "npm:node_modules/estree-walker",
+            "npm:node_modules/expect-type",
+            "npm:node_modules/fdir",
+            "npm:node_modules/fsevents",
+            "npm:node_modules/gensync",
+            "npm:node_modules/html-encoding-sniffer",
+            "npm:node_modules/is-potential-custom-element-name",
+            "npm:node_modules/isbot",
+            "npm:node_modules/js-tokens",
+            "npm:node_modules/jsdom",
+            "npm:node_modules/jsdom/node_modules/lru-cache",
+            "npm:node_modules/jsesc",
+            "npm:node_modules/json5",
+            "npm:node_modules/lightningcss",
+            "npm:node_modules/lightningcss-android-arm64",
+            "npm:node_modules/lightningcss-darwin-arm64",
+            "npm:node_modules/lightningcss-darwin-x64",
+            "npm:node_modules/lightningcss-freebsd-x64",
+            "npm:node_modules/lightningcss-linux-arm-gnueabihf",
+            "npm:node_modules/lightningcss-linux-arm64-gnu",
+            "npm:node_modules/lightningcss-linux-arm64-musl",
+            "npm:node_modules/lightningcss-linux-x64-gnu",
+            "npm:node_modules/lightningcss-linux-x64-musl",
+            "npm:node_modules/lightningcss-win32-arm64-msvc",
+            "npm:node_modules/lightningcss-win32-x64-msvc",
+            "npm:node_modules/lru-cache",
+            "npm:node_modules/lz-string",
+            "npm:node_modules/magic-string",
+            "npm:node_modules/mdn-data",
+            "npm:node_modules/ms",
+            "npm:node_modules/nanoid",
+            "npm:node_modules/node-releases",
+            "npm:node_modules/obug",
+            "npm:node_modules/parse5",
+            "npm:node_modules/pathe",
+            "npm:node_modules/picocolors",
+            "npm:node_modules/picomatch",
+            "npm:node_modules/postcss",
+            "npm:node_modules/pretty-format",
+            "npm:node_modules/punycode",
+            "npm:node_modules/react",
+            "npm:node_modules/react-dom",
+            "npm:node_modules/react-is",
+            "npm:node_modules/react-refresh",
+            "npm:node_modules/require-from-string",
+            "npm:node_modules/rolldown",
+            "npm:node_modules/rolldown/node_modules/@rolldown/pluginutils",
+            "npm:node_modules/saxes",
+            "npm:node_modules/scheduler",
+            "npm:node_modules/semver",
+            "npm:node_modules/seroval",
+            "npm:node_modules/seroval-plugins",
+            "npm:node_modules/siginfo",
+            "npm:node_modules/source-map-js",
+            "npm:node_modules/stackback",
+            "npm:node_modules/std-env",
+            "npm:node_modules/symbol-tree",
+            "npm:node_modules/tinybench",
+            "npm:node_modules/tinyexec",
+            "npm:node_modules/tinyglobby",
+            "npm:node_modules/tinyrainbow",
+            "npm:node_modules/tldts",
+            "npm:node_modules/tldts-core",
+            "npm:node_modules/tough-cookie",
+            "npm:node_modules/tr46",
+            "npm:node_modules/tslib",
+            "npm:node_modules/typescript",
+            "npm:node_modules/undici",
+            "npm:node_modules/update-browserslist-db",
+            "npm:node_modules/use-sync-external-store",
+            "npm:node_modules/vite",
+            "npm:node_modules/vitest",
+            "npm:node_modules/w3c-xmlserializer",
+            "npm:node_modules/webidl-conversions",
+            "npm:node_modules/whatwg-mimetype",
+            "npm:node_modules/whatwg-url",
+            "npm:node_modules/why-is-node-running",
+            "npm:node_modules/xml-name-validator",
+            "npm:node_modules/xmlchars",
+            "npm:node_modules/yallist",
+            "py:fastapi",
+            "py:httpx",
+            "py:procrastinate",
+            "py:psycopg[binary]",
+            "py:uvicorn",
+            "tool:npm",
+            "tool:pip"
+          ]
+        },
+        "target_location": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "target_fact_id",
+        "target_location",
+        "relation",
+        "locked_version"
+      ],
+      "type": "object"
+    },
+    "unqualified_history": {
+      "additionalProperties": false,
+      "properties": {
+        "change_record": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "entry_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure_codes": {
+          "items": {
+            "enum": [
+              "MISSING_PRIOR_FACTS",
+              "MISSING_PRIOR_JUSTIFICATIONS",
+              "UNSUPPORTED_SCHEMA",
+              "MALFORMED_CLAIM",
+              "DIGEST_MISMATCH",
+              "SUBJECT_MISMATCH",
+              "UNRESOLVED_SOURCE_EDGE_TARGET",
+              "INCOMPATIBLE_DISPOSITION"
+            ]
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "grants_current_approval": {
+          "const": false
+        },
+        "history_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "qualification": {
+          "const": "UNQUALIFIED_RETAINED_CLAIM"
+        },
+        "recorded_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "retained_claim": {
+          "$ref": "#/$defs/public_snapshot_artifact"
+        }
+      },
+      "required": [
+        "history_id",
+        "entry_id",
+        "qualification",
+        "retained_claim",
+        "failure_codes",
+        "recorded_at_utc",
+        "change_record",
+        "grants_current_approval"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:libration:dependency-register:r3:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Draft data contract; closed structural schema plus mandatory cross-document predicates. No implemented semantic verifier or dependency acceptance.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/facts"
+    },
+    {
+      "$ref": "#/$defs/justifications"
+    }
+  ],
+  "title": "DR1 r3 unchanged r2 facts and corrected r3 justification contract"
+}
