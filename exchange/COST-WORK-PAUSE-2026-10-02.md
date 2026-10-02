@@ -40,3 +40,8 @@ R232 directs finite audit closure without reopened settlements, then QG-first pl
 ## Controlling founder233 update — 2026-10-02T09:19:23.858668+00:00
 
 The founder has withdrawn the100-dollar spending limit and all other spending ceilings he previously imposed on this work. They no longer constrain platform ambition, architecture, quality, completeness or development priorities. The whole instruction is ruling233 in exchange/RULINGS_2026-09-30.md. Historical cap language in this document is superseded to that extent. Explicit paid-run approval and every specific safety/privacy/governance/activation hold remain. No spending or provider/real-world action is authorized by this receipt. R232's cost pause and removal of cost as audit/build dependency remain. Fictional test allocations are evidence fixtures, not founder budget ceilings. Continue the full-vision audit/build under the existing ceremony; avoid speculative prerequisite chains.
+
+
+### Q22 correction after founder233 — 2026-10-02T09:27:36.026846+00:00
+
+PR270 checks the complete original Q22: it is the100-dollar monthly-cap choice. Founder233 supersedes its premise by withdrawing every founder-imposed spending ceiling. Q22 is RETIRED/SUPERSEDED and must not be asked again; the historical wording is preserved. No total-plus-ten-percent or other replacement ceiling is selected. Earlier post233 language calling Q22 pending/parked is corrected. Concrete paid-run approval remains a separate reserved act with its applicable evidence and all holds. Cost remains paused and is not an audit/build gate.

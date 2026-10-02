@@ -8,3 +8,6 @@ You orchestrate and verify; GPT-6.1 Sol High subagents do investigation, making,
 
 
 Also apply founder ruling233: the100-dollar limit and all other founder-imposed spending ceilings are withdrawn. Historical cap wording must not be reinstated or used to reduce ambition, architecture, quality or completeness. Explicit paid-run approval and every specific safety/privacy/governance/activation hold still bind. Cost remains secondary to full-vision implementation; spending must be justified by what it enables or proves.
+
+
+Controlling Q22 correction: founder233 superseded the original monthly-cap question completely. Do not ask Q22 again and do not install its proposed total-plus-ten-percent replacement cap. The earlier sentence treating Q22 as a future evidence-gated question is superseded. Specific paid-run approval remains separate and mandatory.

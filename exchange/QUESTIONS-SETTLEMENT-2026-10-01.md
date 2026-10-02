@@ -591,3 +591,8 @@ The founder selected the first recommendation for both questions in `call_fwnOC8
 | Q32 | 230 | Complete ten-clause narrow evidence-based first-Judge charter policy |
 
 All presented policy questions are now answered. Q22 remains identified but unasked: its specified full graded-evaluation cost measurement is still owed. These choices establish prospective directions, not operative sealed changes, role appointments, implementation acceptance or paid/provider authority. The previous two displays of Q31/Q32 are the same decisions, not additional unanswered questions.
+
+
+### Q22 correction after founder233 — 2026-10-02T09:27:36.026846+00:00
+
+PR270 checks the complete original Q22: it is the100-dollar monthly-cap choice. Founder233 supersedes its premise by withdrawing every founder-imposed spending ceiling. Q22 is RETIRED/SUPERSEDED and must not be asked again; the historical wording is preserved. No total-plus-ten-percent or other replacement ceiling is selected. Earlier post233 language calling Q22 pending/parked is corrected. Concrete paid-run approval remains a separate reserved act with its applicable evidence and all holds. Cost remains paused and is not an audit/build gate.

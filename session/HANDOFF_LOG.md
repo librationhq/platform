@@ -1364,3 +1364,15 @@ NEXT FIRING ARMED: B/led1_plan_investigator is preparing the finite audit closur
 ## Controlling founder233 update — 2026-10-02T09:19:23.858668+00:00
 
 The founder has withdrawn the100-dollar spending limit and all other spending ceilings he previously imposed on this work. They no longer constrain platform ambition, architecture, quality, completeness or development priorities. The whole instruction is ruling233 in exchange/RULINGS_2026-09-30.md. Historical cap language in this document is superseded to that extent. Explicit paid-run approval and every specific safety/privacy/governance/activation hold remain. No spending or provider/real-world action is authorized by this receipt. R232's cost pause and removal of cost as audit/build dependency remain. Fictional test allocations are evidence fixtures, not founder budget ceilings. Continue the full-vision audit/build under the existing ceremony; avoid speculative prerequisite chains.
+
+
+### Q22 correction after founder233 — 2026-10-02T09:27:36.026846+00:00
+
+PR270 checks the complete original Q22: it is the100-dollar monthly-cap choice. Founder233 supersedes its premise by withdrawing every founder-imposed spending ceiling. Q22 is RETIRED/SUPERSEDED and must not be asked again; the historical wording is preserved. No total-plus-ten-percent or other replacement ceiling is selected. Earlier post233 language calling Q22 pending/parked is corrected. Concrete paid-run approval remains a separate reserved act with its applicable evidence and all holds. Cost remains paused and is not an audit/build gate.
+
+
+## 2026-10-02T09:38:45.346994+00:00 — PR271 DECISION AUDIT CLOSED; QG-FIRST EXECUTION RESUMES
+
+The exact B closure proposal passed different F and root adjudication. Complete evidence and scope are P/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-ROOT-ADJUDICATION-2026-10-02.md. Audit CLOSED at disposition/authority/complete-obligation-assignment scope; every qualified obligation and later unit/act trigger survives. Cost PAUSED; founder ceilings withdrawn;Q22 superseded;Q33 exact save held. No product/floor/clone/real-use acceptance.
+
+QG parked implementation and witnesses are preserved and clean at9af00f68464b22a6a066f31b8e5426199b9acdbc. The next concrete assignment is its missing ordinary records and exact source-home integration, followed by existing independent checks and held binding/CI/clone/landing gates. All reports are saved. Root is preparing that bounded maker dispatch; no cost task is armed. Full platform goal remains active.
