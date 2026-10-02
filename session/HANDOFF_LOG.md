@@ -1412,3 +1412,12 @@ D's whole source review, its candidate/main line clarification, F's whole instru
 NEXT FIRING ACTIVE: F is checking the actual existing lawful local witness entry for those two defects under P/briefs/CODEX-QG1-TWO-FINDINGS-LOCAL-WITNESS-ENTRY-2026-10-02.md. It must separate safe independent seams from any held import/resource edge; no runtime, new harness, copied-function execution, source substitution, old launcher or worker219 retry. On return root preserves/rechecks, then dispatches the smallest exact independent regression assignment and a different repair maker when lawful. B/D are stopped. No broad audit/cost work restarts.
 
 Current cost resume prompt is exchange/COST-WORK-RESUME-PROMPT.md at pushed885434972; cost remains PAUSED, ceilings withdrawn, explicit paid approval and all holds intact. Audit closurePR271 stands; Q22 superseded; Q34 answered/R234; Q33 specifically held. Map/E*/private-rail/binding/oracle/CI/clone/final-checker obligations remain owed. Full platform goal remains active and unachieved.
+
+
+## D1 independent regression dispatched — 2026-10-02T11:01:42.594408+00:00
+
+T0/off-cliff record update. F's complete local-entry finding and cache-locator handback are preserved in P/investigations/CODEX-QG1-LOCAL-WITNESS-ENTRY-2026-10-02.md and its CACHE-LOCATORS companion. D1 has a pure real-session unittest seam; no runtime is yet proved. F1's app import reaches held understand/router.py and remains held; no substituted app, copied census or alternate importer is admitted.
+
+NEXT FIRING ACTIVE: B/led1_plan_investigator owns the independent D1 witness under P/briefs/CODEX-QG1-D1-INDEPENDENT-REGRESSION-WITNESS-2026-10-02.md,8834 bytes SHA256916599b519d070bf64dffcd239f0a33fa5eb9182472398c4cc6298267a6214af. Root verified W clean at438f7f13c766b9c214bfa8f14881817ae1b16a06. Only a new pure test class and its local capture/evidence are assigned, using unchanged session product and the exact clean fictional process environment. Setup failure cannot be called the intended red. Different F/root check before D receives a bounded product repair. D2's R234 attribution correction remains owed.
+
+Audit disposition closurePR271 stands; cost is paused, Q22 superseded, Q34/R234 answered and completed only for the ordinary records, Q33's exact save still held. All other specific holds and whole-unit/floor/clone/real-use obligations survive. Goal active and unachieved.
