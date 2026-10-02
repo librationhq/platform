@@ -1583,3 +1583,14 @@ One independent 30-test fictional run passed after the finite Git-read cure. Exa
 ## 2026-10-02T18:19:42.148807+00:00 — six DL1 profiles and approvals preserved
 
 PR290: exact cached-main copy metadata independently approved and root-verified. Actual copying and integration remain held pending Q36/Q37. Resume from the latest integration checkpoint; no repeat sweep, tests or helper work. Goal active/unachieved.
+
+
+## INTEGRATION CHECKPOINT — RA1 source defects and pending questions consolidated — 2026-10-02T18:58:59.916176+00:00
+
+PR291's bounded independent RA1 review is complete. Source acceptance REFUSED on two P1 defects (withdrawal read skew; newly required park lost to delta-only deduplication). Root verified the bytes. B's nine-path cached-main composition and24 historical RA1-row reconciliation are complete, with root's literal R179/call-line corrections in P/investigations/CODEX-RA1-ROOT-DISPOSITION-2026-10-03.md. D's complete12310-byte verdict and B's complete23188-byte handback are saved, no product/runtime/merge change. Existing witness bytes remain unchanged. Five code deltas have no intervening cached-main textual change, three new paths are absent, map regeneration is needed and the migration number remains unallocated.
+
+Founder requested all pending questions. Exact four-question payload and readable copy are exchange/FOUNDER-QUESTIONS-PENDING-2026-10-03.{json,md}; saved before accepted dispatch at2026-10-02T18:51:12.161Z, exact arguments independently matched. Q36/R236,Q37/R237,Q35/R235,Q33/R231 remain unanswered here. Record whole answers before dependent work. No old policy question is reopened.
+
+All assigned workers have finished. Explicit stop remains on the specifically held synchronization, DL1 gate/landing and refused GS/LED writes pending their answers. Next independent authorized work is the finite RA1 two-defect cure preparation, with distinct maker/witness/checker roles; no runtime/import/held-source or migration allocation is granted by this checkpoint. Prefer the prepared DL1 integration when its actual permissions arrive. Copier/30-test results, six profiles and previous branch work are complete at their bounded scopes: do not repeat them. No sweep resumes.
+
+Current known heads before this records checkpoint: C00949ceda; E17aecbdb; WQGa7777620; MBed1a78ab; GSddda4d60; cached mainf05c1bc6; primary maincc207fd5. Fresh remote main verification and synchronization have not occurred. Audit disposition closurePR271 stands; cost parkedR232, ceilings removedR233, explicit paid approvals and all specific private/source/governance/maintenance/activation holds remain. Phase1/full platform, all16 floors, complete journeys and stranger clone remain unproved. Goal active and unachieved; this is a preservation checkpoint, not a founder pause or completion.

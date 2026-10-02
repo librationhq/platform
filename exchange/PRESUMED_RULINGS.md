@@ -2890,3 +2890,21 @@ F's six profiles and different B's six detached approvals are complete for cache
 Root and B independently established selected-directory absence from available parent trees at the fixed cache with transport denied. B corrected an overstrict empty-stderr assertion: Git's Darwin temporary-directory warning did not change the exit0/empty selected stdout result. The warning and correction remain in B's full report; no guard refusal or repeat command was inferred.
 
 Accept only these exact preparation records. No helper execution, transformed report, destination write, source mutation, fresh remote verification or landing occurred. Changed main requires new exact bindings and review. Q36/Q37 and all other holds remain. The next first-integration step is the already asked hold release and fresh-main qualification, not another copier design, sweep or test round.
+
+
+## PR291 — Review RA1's existing source and cached-main composition while synchronization remains held
+
+Recorded 2026-10-02T18:38:14.258141+00:00. T2 person-risk/privacy review; root's records are T0. The founder may strike this ordinary engineering assignment.
+
+The latest branch inventory identifies RA1's missing independent ordinary door. Its builder and different witness maker completed on r17; root verified nine r17-to-tip changed paths at 767a9d419ae8dfb4b1f623baa3d1c6da863add77. Complete the source-only review and disjoint cached-main compatibility check, using D and B respectively. Preserve the older reports as historical claims. No execution, composition, migration renumbering or acceptance promotion is authorized by this assignment.
+
+This advances the founder's integration priority without repeating the audit, rebuilding an existing unit, or treating silence on Q36/Q37 as permission. RA1's later obligations under PR194/199/205/210 remain distinct from its counts-only comparison. Both reviewers must challenge this premise and return any concrete conflict. The exact brief is P/briefs/CODEX-RA1-SOURCE-AND-COMPOSITION-REVIEW-2026-10-03.md. All specific holds remain, including public app/router and held proof/verifier inspection, rejected witness writes and Docker access. Cost remains parked. Reversal costs only bounded review effort; no product or external effect occurs.
+
+
+### PR291 source verdict and composition disposition — 2026-10-02T18:58:59.916176+00:00
+
+D's independent source review refuses RA1 at its767a9d41 tip on two P1 defects: inconsistent withdrawal observations can manufacture a departure/park, and delta-only deduplication can suppress a newly required park when the still-owed baseline shrinks. Root independently checked the actual functions and witness omissions. No runtime was run. B's disjoint cached-main composition/24-row authority reconciliation is accepted with two literal corrections: R179 concerned the notice waiting for approval, not waiting for design witnesses; last_inch is worker1787–1788, not1789. Whole reports remain intact; P/investigations/CODEX-RA1-ROOT-DISPOSITION-2026-10-03.md controls this qualified acceptance.
+
+The five existing code paths equal their r17 base on cached main, three new paths are absent, and the generated map has a concrete stale-count/lost-entry risk. open_task is already available. Migration allocation, source cures with independent controls, actual composition and all ordinary/runtime/landing evidence remain owed. No new founder policy question arises from the two defects. No product, ledger, floor, E* or proof/register state is promoted.
+
+At the founder's request all four currently pending questions were saved and re-presented together: Q36,Q37,Q35,Q33. The exact payload matches the accepted question-tool call at18:51:12.161Z. These questions remain unanswered at this record. Settled choices stay closed, Q34 is complete, Q22 is retired and cost stays parked. Every specific hold remains.
