@@ -179,3 +179,8 @@ PR259 now accepts the six LK messages at source/predicate scope only, beside PR2
 ### Cost update — PR261, 2026-10-02
 
 The rehearsal packet has returned and passed independent/root static checks. Five conditional token-price components and three initial wire-body reconstructions agree. Full exposure, actual account/headroom, measured expectation and the full824/86/pass³/twin cost remain unknown. This supersedes the earlier statement that B's packet is in flight. The next ordinary task is a narrow producer/accounting plan with atomic parallel admission, exact factory binding and distinct local-fake witness work. No paid command or new founder question is ready; Q22/Q33 and R220's audit-before-expanded-build boundary remain. See PR261 and CODEX-SELECTED-SERVICE-REHEARSAL-ROOT-REVIEW-2026-10-02.md in the sibling doors directory.
+
+
+### Producer-plan update — PR262, 2026-10-02
+
+The producer/accounting plan returned and received a different plan door plus root review. Its bounded design is useful, but implementation readiness is refused pending two finite corrections: F1 makes budget-block publication win the required ordering against subsequent POST admission; F2 binds complete fixture/session and schema/store-generation/privilege/recovery contracts. These are ordinary engineering corrections, not new founder policy questions. B owns one append-only correction under the saved CODEX-REHEARSAL-ACCOUNTING-F1-F2-CORRECTION-BRIEF-2026-10-02.md; a different recheck follows. All runtime, actual accounting, expected/full-workload cost and fresh-fire gates remain. Q22/Q33 and every hold are unchanged.
