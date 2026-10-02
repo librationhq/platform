@@ -1493,3 +1493,8 @@ PR280; D handles finite web/queue bindings, B independently rechecks, F prepares
 ## FD1 witness authoring active — 2026-10-02T14:10:32.896373+00:00
 
 PR281: B/root accepted the bounded web specification; F authors/freeze only in ed40 codex/fd1-front-door-20261002 at mainf05c1bc6. No product/runtime/commit authorized yet. Current witness brief14704/48d43bfb... supplies exact scope and one shared test helper. B rechecks the retained queue appendix; D independently reviews F’s unapplied three-file MB1 cure. Whole reports and exact identities are in the latest LIVE CONTINUATION. Preserve finals, review actual witness/capture/selection, then explicitly dispatch the intended-red run. Q33/Q35 and all prior holds stand; costs paused and spending ceilings withdrawn. Goal active, no unit/floor/Phase1 acceptance.
+
+
+## MB1 source checkpoint backed up; FD1 actual witness review active — 2026-10-02T14:45:33.830373+00:00
+
+PR282–284; exact latest LIVE CONTINUATION is the restore point. M ed1a78abb clean/pushed, three-file comment/raw-exclusion cure independently byte-checked; runtime/binding/full acceptance held. F finishes34-case FD1 web witness freeze; D checks actual instrument/capture with two concrete discrimination repairs. B's six-file product preparation is ready but implementation unarmed until accepted red and witness commit. Queue specification accepted/PS90–97; web settings PS98–101; none measured yet. C001db566b was pushed before this checkpoint. Q33/Q35 held, R234 fulfilled, audit closed, cost parked, ceilings withdrawn, all specific holds survive. Goal active; next source-review/initial-run firing awaits exact freeze, not a new founder policy decision.

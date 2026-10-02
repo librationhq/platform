@@ -69,3 +69,8 @@ Exact controlling pointers omitted from the prior appendix:
 - P/investigations/CODEX-FD1-SETTLEMENT-SUCCESSOR-ERRATUM-2026-10-02.md,33985 bytes SHA25652e36bcdcec156f63e228df7c7dbb95b34ba707b91619ec6e16b9dbb882cf83a: F01–F06 and their web acceptance obligations.
 - P/investigations/CODEX-FD1-FOUR-SPECIFICATION-CORRECTIONS-2026-10-02.md,19475 bytes SHA256b010413b34b4f23190d53c547285a7bbad1b383b1e6618742970b07e82f6e8b4: queue correction; incorporate by identity, no queue authoring in this assignment.
 - Original P/investigations/fd1-front-door-PLAN-INV-4790/PLAN.md,43857 bytes SHA256feecb9ccceb103b5775616ad0e7930ea2966c518a61af2a7ae10eb95830e8a62, and PLAN-ERRATA-1.md,44875 bytes SHA256ac769cdb524a51c54447c449bed1b10c1c52df530556bf5e8525a6f090d4b2ef. Retrieve original web obligations whole as needed; later accepted corrections supersede conflicting historical runtime/model instructions. No sweep or renewed old runtime permission.
+
+
+## Independent source-door allocation — 2026-10-02T14:31:31.763527+00:00
+
+D/first_fire_cost_door now performs the actual witness/capture review under CODEX-FD1-ACTUAL-WEB-WITNESS-CAPTURE-DOOR-2026-10-02.md while B completes MB1. D authored none of F's instrument package; B's accepted design door remains the plan authority. Root independently verifies the actual witness. This changes only reviewer allocation; author/freeze-only, no runtime/commit until explicit dispatch, and every scope/hold remain.
