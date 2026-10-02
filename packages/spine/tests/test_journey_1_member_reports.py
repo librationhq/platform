@@ -279,11 +279,11 @@ class _PageTexts(HTMLParser):
 
 
 def _page_texts(page):
-    """What a person reads on a server-rendered page: the text of each `<p>`
-    and `<h1>`, in order, its whitespace joined and its entities unescaped
-    — the one reader this journey, `test_member_door` and the two teeth the
-    receipt's door rewrote share (MB-1; door 4740's A5). A JSON body or the
-    SPA shell reads as `[]`."""
+    """Extract paragraph/heading text for the positive wording assertions.
+    This includes only `<p>` and `<h1>` text, in order, with whitespace
+    joined and entities unescaped; it excludes other elements, attributes
+    and comments. It cannot establish raw HTML non-disclosure. A JSON body
+    or the SPA shell reads as `[]` (MB-1; door 4740's A5)."""
     reader = _PageTexts()
     reader.feed(page)
     reader.close()
@@ -568,6 +568,10 @@ class JourneyOne(unittest.TestCase):
                          (200, received),
                          "her receipt's link did not open her report's "
                          "status on another client")
+        for kept in (OKAFOR, SEAT, HALL, "outlet", first,
+                     receipt["report_id"], receipt["receipt"]):
+            self.assertNotIn(kept, opened.text,
+                             "her receipt page discloses fixture data")
         by_id = self.client.get(f"/r/{receipt['report_id']}")
         self.assertEqual((by_id.status_code, by_id.text),
                          (nowhere.status_code, nowhere.text),
@@ -722,13 +726,17 @@ class JourneyOne(unittest.TestCase):
         mine = f"/r/{smoke['receipt']}"
 
         def shown(when, texts):
-            # her status page, opened with her receipt: what it says of her
-            # report at this step, whole, and nothing else
+            # Check exact paragraph/heading words and known raw exclusions
+            # at every step opened with this receipt.
             r = self.client.get(mine)
             self.assertEqual((r.status_code, _page_texts(r.text)),
                              (200, texts),
                              f"her status page {when} does not say where her "
-                             "report is, in its words and no others")
+                             "report is in its paragraph/heading words")
+            for kept in (OKAFOR, SEAT, "boiler", "smoke", fire, HALL,
+                         smoke["report_id"], smoke["receipt"]):
+                self.assertNotIn(kept, r.text,
+                                 f"her status page {when} discloses fixture data")
             return r
 
         self.assertTrue(smoke["emergency_redirect"])
@@ -822,11 +830,8 @@ class JourneyOne(unittest.TestCase):
                          "the beat routed the card on — or held the window "
                          "with — the ratification its verdict error "
                          "disowned")
-        told = shown("once her card is back in triage",
-                     page(door.REENTERED_TRIAGE, private))
-        for kept in (OKAFOR, SEAT, "boiler", "smoke", fire):
-            self.assertNotIn(kept, told.text, "her read says more than that "
-                                              "her report is back")
+        shown("once her card is back in triage",
+              page(door.REENTERED_TRIAGE, private))
         fresh = self.client.post(f"/api/console/cards/{fire}/ratify", json={
             "issue_class": "utility.electric_power", "entity_ref": HALL,
             "urgency": "urgent", "safety_adjacent": True,
