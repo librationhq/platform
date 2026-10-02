@@ -44,7 +44,7 @@ import unicodedata
 # The six Spanish/eight English selected pairs are implemented here; native
 # review and full consumer/floor evidence remain owed. Selected GS1b recall-
 # preserving format-character handling remains unimplemented in this cut.
-# Historical regex timings (8-10 and 23-40 ms per 20,000 reports at the old
+# Historical regex timings (8-10 and 23-40 ms per 20,000-character call at the old
 # named cuts in the GS plan/door) are observations, not a current proved bound.
 # evidence/briefs/drive_d02_claims.py remains unchanged, stale and unexecuted.
 # The selected "dragging her into" gate remains: it loses bare "dragging her"
