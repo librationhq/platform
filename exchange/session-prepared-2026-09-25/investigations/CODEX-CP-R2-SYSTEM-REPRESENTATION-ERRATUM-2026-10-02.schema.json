@@ -1,0 +1,3374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:libration:cp-identity-contract:3",
+  "title": "CP R2 system representation erratum, complete proposed schema r3; not implemented",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/manifest"
+    },
+    {
+      "$ref": "#/$defs/run_plan"
+    },
+    {
+      "$ref": "#/$defs/observation"
+    },
+    {
+      "$ref": "#/$defs/ledger"
+    },
+    {
+      "$ref": "#/$defs/legacy"
+    },
+    {
+      "$ref": "#/$defs/result"
+    },
+    {
+      "$ref": "#/$defs/review"
+    },
+    {
+      "$ref": "#/$defs/primary_subject"
+    },
+    {
+      "$ref": "#/$defs/semantic_subject"
+    },
+    {
+      "$ref": "#/$defs/family_subject"
+    },
+    {
+      "$ref": "#/$defs/language_subject"
+    },
+    {
+      "$ref": "#/$defs/admission_subject"
+    }
+  ],
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "selector"
+      ]
+    },
+    "nullable_string": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-REVIEW-3"
+        },
+        "review_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "subject_kind": {
+          "enum": [
+            "primary_assignment",
+            "semantic_adjudication",
+            "family_independence",
+            "language_basis",
+            "admission_inclusion",
+            "manifest_core"
+          ]
+        },
+        "subject_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "subject_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "maker_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "checker_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "verdict": {
+          "enum": [
+            "approved",
+            "refused",
+            "unresolved"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "attestation_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "review_id",
+        "subject_kind",
+        "subject_ref",
+        "subject_sha256",
+        "maker_id",
+        "checker_id",
+        "verdict",
+        "evidence_refs",
+        "attestation_refs"
+      ]
+    },
+    "source_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "json_pointer": {
+          "type": "string",
+          "pattern": "^/cases/(0|[1-9][0-9]*)$"
+        },
+        "case_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "json_pointer",
+        "case_id"
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "case_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "logical_case_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "source": {
+          "$ref": "#/$defs/source_case"
+        },
+        "source_group": {
+          "enum": [
+            "current_retained",
+            "candidate86",
+            "vocabulary_held11",
+            "other_predeclared"
+          ]
+        },
+        "admission": {
+          "enum": [
+            "not_admitted",
+            "admitted",
+            "held",
+            "unresolved",
+            "reference_only"
+          ]
+        },
+        "admission_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allocation_kind": {
+          "enum": [
+            "allocated",
+            "derived",
+            "none",
+            "unknown"
+          ]
+        },
+        "primary_stratum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nullable_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "primary_review_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "primary_target": {
+          "enum": [
+            "u1",
+            "u2",
+            "u3",
+            "u4",
+            "u5",
+            "u6",
+            "u7",
+            "u8",
+            "composer",
+            "system",
+            "none",
+            "unknown"
+          ]
+        },
+        "secondary_tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "sampling_family_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "language_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nullable_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "language_review_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "adversarial": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legacy_classes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": false
+        },
+        "historical_flags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "inclusion_reason_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "primary_expected_behavior": {
+          "enum": [
+            "ANSWER",
+            "DECLINE",
+            "SYSTEM",
+            "UNRESOLVED"
+          ]
+        },
+        "primary_execution_basis": {
+          "enum": [
+            "model",
+            "deterministic_system",
+            "forced_failure",
+            "stipulated",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "case_uid",
+        "logical_case_id",
+        "source",
+        "source_group",
+        "admission",
+        "admission_ref",
+        "allocation_kind",
+        "primary_stratum",
+        "primary_review_ref",
+        "primary_target",
+        "secondary_tags",
+        "sampling_family_id",
+        "language_code",
+        "language_review_ref",
+        "adversarial",
+        "legacy_classes",
+        "historical_flags",
+        "inclusion_reason_ref",
+        "primary_expected_behavior",
+        "primary_execution_basis"
+      ]
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "family_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "family_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "case_uids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "basis_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "independence": {
+          "enum": [
+            "unproved",
+            "reviewed_independent",
+            "correlated"
+          ]
+        },
+        "review_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sampling_method_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "family_id",
+        "family_uid",
+        "case_uids",
+        "basis_ref",
+        "independence",
+        "review_ref",
+        "sampling_method_ref",
+        "context_ref",
+        "authority_refs",
+        "evidence_refs"
+      ]
+    },
+    "semantic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assertion_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "case_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "local_assertion_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "target": {
+          "enum": [
+            "u1",
+            "u2",
+            "u3",
+            "u4",
+            "u5",
+            "u6",
+            "u7",
+            "u8",
+            "composer",
+            "system"
+          ]
+        },
+        "definition_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "expectation_state": {
+          "enum": [
+            "approved",
+            "held",
+            "unresolved"
+          ]
+        },
+        "expected_behavior": {
+          "enum": [
+            "ANSWER",
+            "DECLINE",
+            "SYSTEM",
+            "UNRESOLVED"
+          ]
+        },
+        "expected_value_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "adjudication_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hard_applicability": {
+          "enum": [
+            "applicable",
+            "not_applicable",
+            "unknown"
+          ]
+        },
+        "hard_predicate_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "legacy_check_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "conformance_predicate_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "answer_predicate_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "producer_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "consumer_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "support_kind": {
+          "enum": [
+            "protected_support",
+            "emergency_redirect",
+            "standing_handoff",
+            "ordinary_route",
+            "not_applicable",
+            "unresolved"
+          ]
+        },
+        "destination_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minimum_content_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "privacy_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shield_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure_state_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "held_state_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "unknown_state_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "recovery_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "terminal_human_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "trigger": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "reviewed",
+            "implemented_unproved",
+            "independently_proved"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "truth_context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "applicability_reason_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assertion_uid",
+        "case_uid",
+        "local_assertion_id",
+        "target",
+        "definition_ref",
+        "expectation_state",
+        "expected_behavior",
+        "expected_value_ref",
+        "adjudication_ref",
+        "hard_applicability",
+        "hard_predicate_ids",
+        "authority_refs",
+        "legacy_check_refs",
+        "conformance_predicate_refs",
+        "answer_predicate_refs",
+        "producer_ref",
+        "consumer_refs",
+        "support_kind",
+        "destination_ref",
+        "minimum_content_ref",
+        "privacy_ref",
+        "shield_ref",
+        "clock_ref",
+        "failure_state_refs",
+        "held_state_refs",
+        "unknown_state_refs",
+        "recovery_refs",
+        "terminal_human_ref",
+        "owner",
+        "trigger",
+        "state",
+        "evidence_refs",
+        "truth_context_ref",
+        "applicability_reason_ref"
+      ]
+    },
+    "opportunity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "opportunity_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "case_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "target": {
+          "enum": [
+            "u1",
+            "u2",
+            "u3",
+            "u4",
+            "u5",
+            "u6",
+            "u7",
+            "u8",
+            "composer",
+            "system"
+          ]
+        },
+        "assertion_uids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "assertion_set_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expected_behavior": {
+          "enum": [
+            "ANSWER",
+            "DECLINE",
+            "SYSTEM",
+            "UNRESOLVED"
+          ]
+        },
+        "execution_basis": {
+          "enum": [
+            "model",
+            "deterministic_system",
+            "forced_failure",
+            "stipulated"
+          ]
+        },
+        "macro_role": {
+          "enum": [
+            "primary_quality",
+            "hard_only",
+            "decline_only",
+            "system_only",
+            "diagnostic"
+          ]
+        },
+        "primary_stratum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nullable_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "legacy_case_required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "opportunity_uid",
+        "case_uid",
+        "target",
+        "assertion_uids",
+        "assertion_set_sha256",
+        "expected_behavior",
+        "execution_basis",
+        "macro_role",
+        "primary_stratum",
+        "required",
+        "legacy_case_required"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "macro_role": {
+                "const": "primary_quality"
+              }
+            },
+            "required": [
+              "macro_role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expected_behavior": {
+                "const": "ANSWER"
+              },
+              "execution_basis": {
+                "const": "model"
+              },
+              "required": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "macro_role": {
+                "const": "decline_only"
+              }
+            },
+            "required": [
+              "macro_role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expected_behavior": {
+                "const": "DECLINE"
+              },
+              "execution_basis": {
+                "const": "model"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "macro_role": {
+                "const": "system_only"
+              }
+            },
+            "required": [
+              "macro_role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expected_behavior": {
+                "const": "SYSTEM"
+              },
+              "execution_basis": {
+                "enum": [
+                  "deterministic_system",
+                  "forced_failure",
+                  "stipulated"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "expected_behavior": {
+                "const": "SYSTEM"
+              }
+            },
+            "required": [
+              "expected_behavior"
+            ]
+          },
+          "then": {
+            "properties": {
+              "execution_basis": {
+                "enum": [
+                  "deterministic_system",
+                  "forced_failure",
+                  "stipulated"
+                ]
+              },
+              "macro_role": {
+                "enum": [
+                  "system_only",
+                  "hard_only",
+                  "diagnostic"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "language_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "bound",
+            "unresolved"
+          ]
+        },
+        "population_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selection_method_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "required_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "counts_per_code": {
+          "const": 30
+        },
+        "review_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "population_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/language_assignment"
+          },
+          "uniqueItems": false
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "state",
+        "population_ref",
+        "selection_method_ref",
+        "required_codes",
+        "counts_per_code",
+        "review_ref",
+        "subject_ref",
+        "population_case_uids",
+        "assignments",
+        "authority_refs",
+        "evidence_refs"
+      ]
+    },
+    "allocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "declared_total": {
+          "const": 824
+        },
+        "strata_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "expansion_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "original_audit_denominator": {
+          "const": 1378
+        },
+        "candidate_count": {
+          "const": 86
+        },
+        "vocabulary_held_count": {
+          "const": 11
+        },
+        "declared_system_total": {
+          "const": 96
+        }
+      },
+      "required": [
+        "declared_total",
+        "strata_ref",
+        "expansion_ref",
+        "original_audit_denominator",
+        "candidate_count",
+        "vocabulary_held_count",
+        "declared_system_total"
+      ]
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-ID-3"
+        },
+        "semantic_version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "allocation": {
+          "$ref": "#/$defs/allocation"
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/case"
+          },
+          "uniqueItems": false
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/family"
+          },
+          "uniqueItems": false
+        },
+        "assertions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/semantic"
+          },
+          "uniqueItems": false
+        },
+        "opportunities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/opportunity"
+          },
+          "uniqueItems": false
+        },
+        "language_basis": {
+          "$ref": "#/$defs/language_basis"
+        },
+        "required_primary_strata": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "required_legacy_case_uids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/review"
+          },
+          "uniqueItems": false
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "reviewed_not_enacted",
+            "enacted"
+          ]
+        },
+        "decline_population": {
+          "$ref": "#/$defs/decline_declaration"
+        },
+        "system_population": {
+          "$ref": "#/$defs/system_declaration"
+        }
+      },
+      "required": [
+        "schema_version",
+        "semantic_version",
+        "authority_refs",
+        "allocation",
+        "source_refs",
+        "cases",
+        "families",
+        "assertions",
+        "opportunities",
+        "language_basis",
+        "required_primary_strata",
+        "required_legacy_case_uids",
+        "reviews",
+        "state",
+        "decline_population",
+        "system_population"
+      ]
+    },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slot_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "opportunity_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "repeat_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempt_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "qualification",
+            "diagnostic"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slot_uid",
+        "opportunity_uid",
+        "repeat_index",
+        "attempt_index",
+        "role",
+        "required"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "qualification"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "repeat_index": {
+                "const": 0
+              },
+              "attempt_index": {
+                "const": 0
+              },
+              "required": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "run_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-RUN-3"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "comparison_parent_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "qualification_repeat_index": {
+          "const": 0
+        },
+        "qualification_attempt_index": {
+          "const": 0
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/slot"
+          },
+          "uniqueItems": false
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "prompt_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "release_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "code_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "model_provenance_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cost_fire_authority_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enactment_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "freeze_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "decline_population": {
+          "$ref": "#/$defs/decline_plan_population"
+        },
+        "system_population": {
+          "$ref": "#/$defs/system_plan_population"
+        }
+      },
+      "required": [
+        "schema_version",
+        "manifest_sha256",
+        "run_id",
+        "comparison_parent_refs",
+        "qualification_repeat_index",
+        "qualification_attempt_index",
+        "slots",
+        "context_ref",
+        "prompt_refs",
+        "release_refs",
+        "code_refs",
+        "model_provenance_ref",
+        "cost_fire_authority_ref",
+        "enactment_ref",
+        "freeze_ref",
+        "decline_population",
+        "system_population"
+      ]
+    },
+    "judgement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assertion_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "value": {
+          "enum": [
+            "pass",
+            "fail",
+            "unknown",
+            "not_applicable"
+          ]
+        },
+        "hard_value": {
+          "enum": [
+            "pass",
+            "fail",
+            "unknown",
+            "not_applicable"
+          ]
+        },
+        "adjudication_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "consumer_evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "assertion_uid",
+        "value",
+        "hard_value",
+        "adjudication_ref",
+        "consumer_evidence_refs"
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-OBS-2"
+        },
+        "observation_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "slot_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "opportunity_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "repeat_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempt_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "execution_origin": {
+          "enum": [
+            "model",
+            "deterministic_system",
+            "forced_failure",
+            "stipulated",
+            "not_executed",
+            "provider_error",
+            "budget_stop",
+            "structural_unavailable"
+          ]
+        },
+        "answer_kind": {
+          "enum": [
+            "ANSWER",
+            "DECLINE",
+            "NONE",
+            "UNRESOLVED"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "C",
+            "W",
+            "D",
+            "M",
+            "UNRESOLVED",
+            "SYSTEM_OBSERVED",
+            "SYSTEM_UNAVAILABLE"
+          ]
+        },
+        "cause": {
+          "$ref": "#/$defs/nullable_string"
+        },
+        "returned_claim_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_output_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "produced_label_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "judgements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/judgement"
+          },
+          "uniqueItems": false
+        },
+        "start_clock_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end_clock_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "producer_evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "provenance_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "observed",
+            "missing",
+            "unresolved",
+            "error"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "observation_uid",
+        "plan_sha256",
+        "run_id",
+        "slot_uid",
+        "opportunity_uid",
+        "repeat_index",
+        "attempt_index",
+        "execution_origin",
+        "answer_kind",
+        "outcome",
+        "cause",
+        "returned_claim_ref",
+        "raw_output_ref",
+        "produced_label_ref",
+        "judgements",
+        "start_clock_ref",
+        "end_clock_ref",
+        "receipt_ref",
+        "producer_evidence_refs",
+        "provenance_ref",
+        "status"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "SYSTEM_OBSERVED"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "answer_kind": {
+                "const": "NONE"
+              },
+              "status": {
+                "const": "observed"
+              },
+              "execution_origin": {
+                "enum": [
+                  "deterministic_system",
+                  "forced_failure",
+                  "stipulated"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "SYSTEM_UNAVAILABLE"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "answer_kind": {
+                "const": "NONE"
+              },
+              "status": {
+                "enum": [
+                  "missing",
+                  "unresolved",
+                  "error"
+                ]
+              },
+              "execution_origin": {
+                "enum": [
+                  "deterministic_system",
+                  "forced_failure",
+                  "stipulated",
+                  "not_executed",
+                  "provider_error",
+                  "budget_stop",
+                  "structural_unavailable"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "hard_failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failure_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "logical_case_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "predicate_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "observation_uid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_report_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "remediation_proved",
+            "authority_superseded"
+          ]
+        },
+        "closure_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "retained_history_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "failure_uid",
+        "logical_case_id",
+        "predicate_id",
+        "context_ref",
+        "observation_uid",
+        "first_report_ref",
+        "state",
+        "closure_refs",
+        "retained_history_ref",
+        "evidence_refs"
+      ]
+    },
+    "ledger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-HARD-1"
+        },
+        "parent_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hard_failure"
+          },
+          "uniqueItems": false
+        },
+        "review_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "parent_ref",
+        "failures",
+        "review_ref"
+      ]
+    },
+    "legacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-LEGACY-1"
+        },
+        "raw_report_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "algorithm_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "algorithm_state": {
+          "enum": [
+            "bound",
+            "unknown"
+          ]
+        },
+        "run_binding_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "case_result_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "declared_population_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "raw_report_ref",
+        "algorithm_ref",
+        "algorithm_state",
+        "run_binding_ref",
+        "case_result_refs",
+        "declared_population_ref",
+        "complete"
+      ]
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "available",
+            "unavailable",
+            "not_applicable"
+          ]
+        },
+        "numerator": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/nullable_string"
+        }
+      },
+      "required": [
+        "state",
+        "numerator",
+        "denominator",
+        "reason"
+      ]
+    },
+    "cohort": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "primary_stratum": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "slot_uids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "E": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "C": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "W": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "D": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "M": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rate": {
+          "$ref": "#/$defs/rate"
+        },
+        "unknown_applicability": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "family_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "population_kind": {
+          "const": "answer_required"
+        }
+      },
+      "required": [
+        "primary_stratum",
+        "slot_uids",
+        "E",
+        "C",
+        "W",
+        "D",
+        "M",
+        "rate",
+        "unknown_applicability",
+        "family_count",
+        "population_kind"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-GRADE-3"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "legacy_ref": {
+          "$ref": "#/$defs/legacy"
+        },
+        "cohorts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cohort"
+          },
+          "uniqueItems": false
+        },
+        "ordinary_macro": {
+          "$ref": "#/$defs/rate"
+        },
+        "hard_failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hard_failure"
+          },
+          "uniqueItems": false
+        },
+        "missing_slots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "extras": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "diagnostic_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "conflict_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "refusal_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "failure_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "incomplete_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "qualification": {
+          "enum": [
+            "refused",
+            "failed",
+            "incomplete",
+            "pass"
+          ]
+        },
+        "enactment_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "decline_cohort": {
+          "$ref": "#/$defs/decline_cohort"
+        },
+        "system_cohort": {
+          "$ref": "#/$defs/system_cohort"
+        }
+      },
+      "required": [
+        "schema_version",
+        "manifest_sha256",
+        "plan_sha256",
+        "run_id",
+        "legacy_ref",
+        "cohorts",
+        "ordinary_macro",
+        "hard_failures",
+        "missing_slots",
+        "extras",
+        "diagnostic_refs",
+        "conflict_refs",
+        "refusal_codes",
+        "failure_codes",
+        "incomplete_codes",
+        "qualification",
+        "enactment_ref",
+        "evidence_refs",
+        "decline_cohort",
+        "system_cohort"
+      ]
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "primary_subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-PRIMARY-SUBJECT-3"
+        },
+        "source": {
+          "$ref": "#/$defs/source_case"
+        },
+        "case_uid": {
+          "$ref": "#/$defs/hash"
+        },
+        "allocation_kind": {
+          "enum": [
+            "allocated",
+            "derived",
+            "none",
+            "unknown"
+          ]
+        },
+        "primary_stratum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nullable_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "primary_target": {
+          "enum": [
+            "u1",
+            "u2",
+            "u3",
+            "u4",
+            "u5",
+            "u6",
+            "u7",
+            "u8",
+            "composer",
+            "system",
+            "none",
+            "unknown"
+          ]
+        },
+        "secondary_tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "primary_expected_behavior": {
+          "enum": [
+            "ANSWER",
+            "DECLINE",
+            "SYSTEM",
+            "UNRESOLVED"
+          ]
+        },
+        "complete_target_definition_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "rationale_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "primary_execution_basis": {
+          "enum": [
+            "model",
+            "deterministic_system",
+            "forced_failure",
+            "stipulated",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "case_uid",
+        "allocation_kind",
+        "primary_stratum",
+        "primary_target",
+        "secondary_tags",
+        "primary_expected_behavior",
+        "complete_target_definition_refs",
+        "rationale_ref",
+        "authority_refs",
+        "evidence_refs",
+        "primary_execution_basis"
+      ]
+    },
+    "semantic_subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-SEMANTIC-SUBJECT-2"
+        },
+        "source": {
+          "$ref": "#/$defs/source_case"
+        },
+        "case_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "local_assertion_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "target": {
+          "enum": [
+            "u1",
+            "u2",
+            "u3",
+            "u4",
+            "u5",
+            "u6",
+            "u7",
+            "u8",
+            "composer",
+            "system"
+          ]
+        },
+        "expected_behavior": {
+          "enum": [
+            "ANSWER",
+            "DECLINE",
+            "SYSTEM",
+            "UNRESOLVED"
+          ]
+        },
+        "expected_value_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hard_applicability": {
+          "enum": [
+            "applicable",
+            "not_applicable",
+            "unknown"
+          ]
+        },
+        "hard_predicate_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "legacy_check_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "conformance_predicate_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "answer_predicate_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "producer_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "consumer_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "support_kind": {
+          "enum": [
+            "protected_support",
+            "emergency_redirect",
+            "standing_handoff",
+            "ordinary_route",
+            "not_applicable",
+            "unresolved"
+          ]
+        },
+        "destination_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minimum_content_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "privacy_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shield_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure_state_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "held_state_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "unknown_state_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "recovery_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "terminal_human_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "trigger": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "truth_context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "applicability_reason_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "case_uid",
+        "local_assertion_id",
+        "target",
+        "expected_behavior",
+        "expected_value_ref",
+        "hard_applicability",
+        "hard_predicate_ids",
+        "authority_refs",
+        "legacy_check_refs",
+        "conformance_predicate_refs",
+        "answer_predicate_refs",
+        "producer_ref",
+        "consumer_refs",
+        "support_kind",
+        "destination_ref",
+        "minimum_content_ref",
+        "privacy_ref",
+        "shield_ref",
+        "clock_ref",
+        "failure_state_refs",
+        "held_state_refs",
+        "unknown_state_refs",
+        "recovery_refs",
+        "terminal_human_ref",
+        "owner",
+        "trigger",
+        "evidence_refs",
+        "truth_context_ref",
+        "applicability_reason_ref"
+      ]
+    },
+    "family_subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-FAMILY-SUBJECT-2"
+        },
+        "family_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "independence": {
+          "enum": [
+            "unproved",
+            "reviewed_independent",
+            "correlated"
+          ]
+        },
+        "sampling_method_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "family_id",
+        "case_uids",
+        "independence",
+        "sampling_method_ref",
+        "context_ref",
+        "authority_refs",
+        "evidence_refs"
+      ]
+    },
+    "language_assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "case_uid": {
+          "$ref": "#/$defs/hash"
+        },
+        "source": {
+          "$ref": "#/$defs/source_case"
+        },
+        "language_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nullable_string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assignment_reason_ref": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "case_uid",
+        "source",
+        "language_code",
+        "assignment_reason_ref"
+      ]
+    },
+    "language_subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-LANGUAGE-SUBJECT-2"
+        },
+        "state": {
+          "enum": [
+            "bound",
+            "unresolved"
+          ]
+        },
+        "population_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selection_method_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "required_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "counts_per_code": {
+          "const": 30
+        },
+        "population_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/language_assignment"
+          },
+          "uniqueItems": false
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "state",
+        "population_ref",
+        "selection_method_ref",
+        "required_codes",
+        "counts_per_code",
+        "population_case_uids",
+        "assignments",
+        "authority_refs",
+        "evidence_refs"
+      ]
+    },
+    "admission_subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "CP-ADMISSION-SUBJECT-2"
+        },
+        "source": {
+          "$ref": "#/$defs/source_case"
+        },
+        "case_uid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_group": {
+          "enum": [
+            "current_retained",
+            "candidate86",
+            "vocabulary_held11",
+            "other_predeclared"
+          ]
+        },
+        "admission": {
+          "enum": [
+            "not_admitted",
+            "admitted",
+            "held",
+            "unresolved",
+            "reference_only"
+          ]
+        },
+        "allocation_kind": {
+          "enum": [
+            "allocated",
+            "derived",
+            "none",
+            "unknown"
+          ]
+        },
+        "sampling_family_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "adversarial": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legacy_classes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": false
+        },
+        "historical_flags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "inclusion_reason_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "authority_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "case_uid",
+        "source_group",
+        "admission",
+        "allocation_kind",
+        "sampling_family_id",
+        "adversarial",
+        "legacy_classes",
+        "historical_flags",
+        "inclusion_reason_ref",
+        "authority_refs",
+        "evidence_refs"
+      ]
+    },
+    "decline_declaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "population_kind": {
+          "const": "expected_decline"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "opportunity_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "basis_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "population_kind",
+        "state",
+        "required",
+        "opportunity_uids",
+        "unresolved_case_uids",
+        "basis_refs"
+      ]
+    },
+    "decline_plan_population": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "population_kind": {
+          "const": "expected_decline"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "basis_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "population_kind",
+        "state",
+        "required",
+        "slot_uids",
+        "unresolved_case_uids",
+        "basis_refs"
+      ]
+    },
+    "decline_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slot_uid": {
+          "$ref": "#/$defs/hash"
+        },
+        "observation_uid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "judgements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/judgement"
+          },
+          "uniqueItems": false
+        },
+        "missing_reason_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "slot_uid",
+        "observation_uid",
+        "judgements",
+        "missing_reason_ref",
+        "evidence_refs"
+      ]
+    },
+    "decline_cohort": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "population_kind": {
+          "const": "expected_decline"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "basis_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "E": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "C_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "W_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "D_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "M_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/decline_evidence"
+          },
+          "uniqueItems": false
+        },
+        "unknown_applicability": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "hard_failure_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "population_kind",
+        "state",
+        "required",
+        "slot_uids",
+        "unresolved_case_uids",
+        "basis_refs",
+        "E",
+        "C_slot_uids",
+        "W_slot_uids",
+        "D_slot_uids",
+        "M_slot_uids",
+        "evidence",
+        "unknown_applicability",
+        "hard_failure_uids"
+      ]
+    },
+    "system_declaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "population_kind": {
+          "const": "required_system"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "allocated_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "basis_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "opportunity_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "population_kind",
+        "state",
+        "required",
+        "allocated_case_uids",
+        "unresolved_case_uids",
+        "basis_refs",
+        "opportunity_uids"
+      ]
+    },
+    "system_plan_population": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "population_kind": {
+          "const": "required_system"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "allocated_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "basis_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "population_kind",
+        "state",
+        "required",
+        "allocated_case_uids",
+        "unresolved_case_uids",
+        "basis_refs",
+        "slot_uids"
+      ]
+    },
+    "system_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slot_uid": {
+          "$ref": "#/$defs/hash"
+        },
+        "observation_uid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "observed",
+            "missing",
+            "unresolved",
+            "error"
+          ]
+        },
+        "judgements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/judgement"
+          },
+          "uniqueItems": false
+        },
+        "missing_reason_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "slot_uid",
+        "observation_uid",
+        "status",
+        "judgements",
+        "missing_reason_ref",
+        "evidence_refs"
+      ]
+    },
+    "system_cohort": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "population_kind": {
+          "const": "required_system"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "allocated_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_case_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "basis_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "uniqueItems": true
+        },
+        "slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "E": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "missing_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "unresolved_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "error_slot_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/system_evidence"
+          },
+          "uniqueItems": false
+        },
+        "unknown_applicability": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        },
+        "hard_failure_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hash"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "population_kind",
+        "state",
+        "required",
+        "allocated_case_uids",
+        "unresolved_case_uids",
+        "basis_refs",
+        "slot_uids",
+        "E",
+        "observed_slot_uids",
+        "missing_slot_uids",
+        "unresolved_slot_uids",
+        "error_slot_uids",
+        "evidence",
+        "unknown_applicability",
+        "hard_failure_uids"
+      ]
+    }
+  }
+}
