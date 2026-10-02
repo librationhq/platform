@@ -1,0 +1,25 @@
+# CP R2 — independent root review and remaining system representation defect
+
+2026-10-02 02:07:03 UTC; T0/off cliff under219/220. B made R2; root is the different checker. Report73995bytes SHAd1062a0a54db0537e246ee1f33a8a90be88cca3b1eab5db5ec6fd95ff68faa78; schema64953bytes SHA8ccfe4c2f0ed431e57b60d4cf18097d173968ee448b90ad0d988b3f715c1d736; preserved full final7311bytes SHA6db73ddc15c5ea8fcbe724c4cb6a89060543ef7833b1d6669378ef9d3bf083e1. Root read every changed prose block and every changed/new schema definition; unchanged material matched the completely read original. No candidate consumer or external schema validator ran.
+
+## The two requested corrections are supported
+
+CP-ID-R1: report47/59/61 and237–284 now distinguish case allocation, required-answer primary opportunity and genuinely expected-decline primary. E_answer explicitly binds required qualification/repeat0/attempt0, model, primary_quality, ANSWER, matching stratum and admitted allocated case. Unexpected observed decline stays D in that denominator. Expected-decline cases retain allocation and separate exact required slots without answer-quality credit. The manifest declaration, plan population and result identity partitions are closed and joined. Missing planned slot versus absent observation is distinguished. Required-empty/unknown remains incomplete. The decline object has no ordinary rate field; individual conformance/hard/consumer obligations remain, with no new universal100% ordinary-decline floor.
+
+CP-ID-R2: report286–335 specifies five complete canonical detached subjects, selector $, exact stored bytes/digests and subject-to-row joins. Original whole-manifest reviews=[]/state=draft rule is preserved. Semantics/primary/family/language/admission references precede their detached reviews; case IDs derive only from source; semantic/family derived IDs come after definition/basis subjects. Prior evidence/attestations bind review identity, subject and verdict without depending on the later envelope digest. Manifest-core approval precedes complete manifest, external enactment and run plan. Arbitrary projections, stale/rebound subjects and reference cycles refuse. Unknown truth cannot become actual approval through matching strings or hashes.
+
+Root reproduced32definitions/30closed object schemas/188resolved refs with required-property equality, no removed definition, unchanged original35 control rows plus12 contiguous additions. Observation/ledger/hard-failure/legacy/rate/source-case/allocation definitions remain equal to original. New subject schemas exclude their own downstream review fields and self hash. Schema closure and source semantics support these corrections; they do not prove implemented traversal, actual independent signatures, semantic adjudication or runtime behavior.
+
+## CP-SYS-1 — known allocated system behavior has no truthful primary representation
+
+New case.primary_expected_behavior and primary_subject enumerate only ANSWER, DECLINE and UNRESOLVED. R2§11 requires admitted allocated ANSWER primary to become required model primary_quality, DECLINE to become model decline_only, and unresolved behavior blocks completion. The proposal's general system-only/legacy preservation language does not supply a system primary-case path.
+
+This is not hypothetical scope growth. Root directly read main corpus_harness238–244: STEP_FLOORS includes composer96 and RATIFIED_TOTAL=824. The admitted CP preparation86–103/184–192 and adopted D11 explicitly retain these96 deterministic/system scenarios separately from model quality. A truthful known system-only primary must not fabricate a model answer/decline, lose its committed allocation or claim semantic uncertainty merely to fit the enum. B confirmed no exact existing R2 clause resolves the contradiction and left R2 unchanged.
+
+Required finite erratum: complete case/primary-review/opportunity/slot/observation/result and legacy reconciliation for known system obligations. Keep96within824, each applicable original scenario/conformance/hard duty and missingness, zero model-answer or expected-model-decline credit. Preserve genuine unknown model behavior and every separate mixed model/system consequence. Make any necessary wire version/compatibility consequence explicit; no runtime result or actual assignment. An enum addition alone is insufficient.
+
+D is the new maker under P/briefs/CODEX-CP-SYSTEM-REPRESENTATION-ERRATUM-BRIEF-2026-10-02.md,5692bytes SHAa4295301b4416306cf04f3a0bac28514e7152a0878e2eb048eb9c24cdbdf94e3. Root or another different checker follows. No founder policy fork: the adopted separation already chooses the required behavior.
+
+## Disposition
+
+Close CP-ID-R1/R2 at specification scope. Withhold complete CP-F1/F4 acceptance pending CP-SYS-1's exact erratum and independent check. CPF2 actual truth/coverage/primary mappings/source-consumer/privacy/clocks/recovery/human-terminal/language evidence and actual test discovery/grading/enactment still remain. No corpus census, narrative access, source execution/product edit, pin/authority act, cost measurement or fire occurred. Q33 LED1 write remains stopped; Q22 cost prerequisite remains.

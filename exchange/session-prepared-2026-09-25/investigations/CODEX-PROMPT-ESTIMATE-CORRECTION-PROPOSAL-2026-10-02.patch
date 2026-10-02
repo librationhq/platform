@@ -1,0 +1,72 @@
+--- a/packages/spine/understand/pipeline.py
++++ b/packages/spine/understand/pipeline.py
+@@ -294,7 +294,7 @@
+-    #: H5 (Movement 4): the raw material for a TERMINATED call's estimate.
+-    #: `prompt_chars` is stamped at dispatch (the input we certainly paid
+-    #: for); `out_chars` is what the wire delivered before a truncation
+-    #: (counted by `provider.chars_in_events`, which owns frame shapes).
+-    #: The seal loop materializes these into flagged token estimates ONLY
+-    #: when the provider reported no usage — a vendor-actual count always
+-    #: wins.
++    #: H5 (Movement 4): raw material for a flagged character heuristic.
++    #: `prompt_chars` counts the supplied turn text at callable entry,
++    #: in Python str code points. Dispatch does not establish provider
++    #: acceptance, token usage or payment. `out_chars` counts text carried
++    #: by truncation events through `provider.chars_in_events`.
++    #: The seal fallback uses these lengths when input usage is absent;
++    #: the resulting estimates do not establish complete billed usage.
+@@ -306 +306 @@
+-def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
++def _spawn(call, step: str, prompt: str | Prompt, slot: _Slot) -> None:
+@@ -318 +318 @@
+-def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
++def _run_step(call, step: str, prompt: str | Prompt, slot: _Slot) -> None:
+@@ -320 +320,3 @@
+-    slot.prompt_chars = len(prompt)  # H5: the input we certainly paid for
++    # Count text without combining the structurally separate turns.
++    slot.prompt_chars = (len(prompt.system) + len(prompt.user)
++                         if isinstance(prompt, Prompt) else len(prompt))
+@@ -1787,16 +1789,7 @@
+-            # H5 (ruling ②: ONE METER, ESTIMATES FLAGGED). A dispatched
+-            # step whose provider reported no usage was TERMINATED — by
+-            # our budget, a truncation, or a provider error — and the
+-            # vendor billed its input plus whatever crossed the wire.
+-            # Sealing NULL priced that traffic at $0.00, so the ceiling
+-            # undercounted in exactly the storm hours it exists for. The
+-            # estimate: chars/4 for the input we certainly sent, chars/4
+-            # for the ANSWER text that reached us — which is counted ONLY
+-            # on a truncation (StreamTruncated carries its frames). TWO
+-            # residuals, both under-counts, both named: the server-side
+-            # reasoning a cut call generated unseen (0117's header), and
+-            # the frames a hard-timeout ABORT saw but the client discards
+-            # at the raise (CallAborted carries no events — fire2's u2
+-            # had deltas flowing at 18.4s and they are not in this
+-            # estimate). A vendor-actual count always wins; only its
+-            # absence estimates.
++            # H5 (ruling ②: ONE METER, ESTIMATES FLAGGED). When a
++            # dispatched callable supplies no input usage, retain a flagged
++            # fallback: max(1, supplied-text code points // 4) for input,
++            # and received truncation-text code points // 4 for output.
++            # This also applies to bare-output fakes and completed calls
++            # without usage. The dispatch marker proves callable entry,
++            # not provider acceptance, billing or payment.
+@@ -1804,6 +1797,4 @@
+-            # AND THE BRANCH IS WIDER THAN "TERMINATED", disclosed (the
+-            # door's #4): a bare-output FAKE call and a completed real
+-            # call whose stream carried no usage frames also land here —
+-            # witness ledgers gain flagged noise-scale estimates
+-            # (~prompt/4 tokens), filterable by the flag, priced honestly
+-            # rather than $0.00.
++            # This is a heuristic, not a tokenizer result or spend bound.
++            # It omits unobserved reasoning and abort frames unavailable
++            # here; it does not resolve retries, billing categories or
++            # outstanding exposure. Reported input usage bypasses it.
+@@ -1811,5 +1802,3 @@
+-            # A nanosecond sliver (the door's #7): an expired-but-alive
+-            # thread completing between these two attribute reads can
+-            # tear actual-in/NULL-out sealing unflagged — disclosed
+-            # rather than locked; the flag stays true of the sealed
+-            # values and no money direction survives the window.
++            # Slot usage fields are read separately; a late daemon may
++            # update them during sealing. This branch does not establish
++            # an atomic final usage snapshot or billing finality.
