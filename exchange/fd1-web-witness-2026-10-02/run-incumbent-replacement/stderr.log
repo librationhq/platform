@@ -1,0 +1,49 @@
+stderr | src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > FD-I: not-found and standalone root-error each retain one standing banner
+Warning: useRouter must be used inside a <RouterProvider> component!
+Warning: useRouter must be used inside a <RouterProvider> component!
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > FD-I: not-found and standalone root-error each retain one standing banner
+AssertionError: expected [ '/emergency-help' ] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+
+- Expected
++ Received
+
+  [
+-   "tel:911",
+-   "tel:555-0199",
+    "/emergency-help",
+  ]
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:105:89
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+       |                                                                                         ^
+    106| }
+    107| export function staticDocument() {
+ ❯ src/a11y.test.tsx:362:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > FD-I: not-found and standalone root-error each retain one standing banner
+AssertionError: expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+
+- Expected:
+undefined
+
++ Received:
+"TypeError: Cannot read properties of null (reading 'isServer')"
+
+ ❯ src/a11y.test.tsx:365:114
+    363|       view.unmount()
+    364|       const ErrorPage = router.options.defaultErrorComponent!
+    365|       expect(() => render(<ErrorPage error={new Error('FD1 standalone …
+       |                                                                                                                  ^
+    366|       expect(screen.getByRole('heading', { level: 1 }).textContent).to…
+    367|       expect(banners()).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

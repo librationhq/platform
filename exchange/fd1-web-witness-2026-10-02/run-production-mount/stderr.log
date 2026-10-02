@@ -1,0 +1,202 @@
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: F01 missing actual static banner is behavioral red: expected null not to be null
+ ❯ src/FrontDoor.production-mount.test.tsx:26:84
+     24|   let navigationSpy: { mockRestore(): void } | undefined
+     25|   try {
+     26|     expect.soft(initial, 'F01 missing actual static banner is behavior…
+       |                                                                                    ^
+     27|     expect.soft(initial?.parentElement).toBe(document.body)
+     28|     expect.soft(initial?.closest('#root')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected undefined to be <body><div id="root"></div></body> // Object.is equality
+
+- Expected:
+<body>
+  
+    
+  <div
+    id="root"
+  />
+  
+    
+  
+
+
+</body>
+
++ Received:
+undefined
+
+ ❯ src/FrontDoor.production-mount.test.tsx:27:41
+     25|   try {
+     26|     expect.soft(initial, 'F01 missing actual static banner is behavior…
+     27|     expect.soft(initial?.parentElement).toBe(document.body)
+       |                                         ^
+     28|     expect.soft(initial?.closest('#root')).toBeNull()
+     29|     lineContract(initial?.querySelector('.safety-line') ?? null, true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected undefined to be null
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ src/FrontDoor.production-mount.test.tsx:28:44
+     26|     expect.soft(initial, 'F01 missing actual static banner is behavior…
+     27|     expect.soft(initial?.parentElement).toBe(document.body)
+     28|     expect.soft(initial?.closest('#root')).toBeNull()
+       |                                            ^
+     29|     lineContract(initial?.querySelector('.safety-line') ?? null, true)
+     30|     expect.soft(norm(initial?.querySelector('small')?.textContent)).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected null not to be null
+ ❯ lineContract src/FrontDoor.fixture.tsx:101:19
+     99| export function lineContract(line: Element | null, soft = false) {
+    100|   const check = soft ? expect.soft : expect
+    101|   check(line).not.toBeNull()
+       |                   ^
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+    103|   check(line?.getAttribute('role')).toBe('note')
+ ❯ src/FrontDoor.production-mount.test.tsx:29:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected '' to be 'Emergency? Call 911 now, or Campus Sa…' // Object.is equality
+
+- Expected
++ Received
+
+- Emergency? Call 911 now, or Campus Safety at 555-0199 (demo). This page never waits on AI for an emergency. Is this an emergency?
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:102:34
+    100|   const check = soft ? expect.soft : expect
+    101|   check(line).not.toBeNull()
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+       |                                  ^
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+ ❯ src/FrontDoor.production-mount.test.tsx:29:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected undefined to be 'note' // Object.is equality
+
+- Expected:
+"note"
+
++ Received:
+undefined
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:103:37
+    101|   check(line).not.toBeNull()
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+    103|   check(line?.getAttribute('role')).toBe('note')
+       |                                     ^
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+ ❯ src/FrontDoor.production-mount.test.tsx:29:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected undefined to be 'Emergency guidance' // Object.is equality
+
+- Expected:
+"Emergency guidance"
+
++ Received:
+undefined
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:104:43
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+       |                                           ^
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+    106| }
+ ❯ src/FrontDoor.production-mount.test.tsx:29:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected [] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+
+- Expected
++ Received
+
+- [
+-   "tel:911",
+-   "tel:555-0199",
+-   "/emergency-help",
+- ]
++ []
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:105:89
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+       |                                                                                         ^
+    106| }
+    107| export function staticDocument() {
+ ❯ src/FrontDoor.production-mount.test.tsx:29:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected '' to be 'DRAFT, not locked' // Object.is equality
+
+- Expected
++ Received
+
+- DRAFT, not locked
+
+ ❯ src/FrontDoor.production-mount.test.tsx:30:69
+     28|     expect.soft(initial?.closest('#root')).toBeNull()
+     29|     lineContract(initial?.querySelector('.safety-line') ?? null, true)
+     30|     expect.soft(norm(initial?.querySelector('small')?.textContent)).to…
+       |                                                                     ^
+     31|     expect.soft(links).toHaveLength(3)
+     32|     for (const link of links) { link.focus(); expect.soft(document.act…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  src/FrontDoor.production-mount.test.tsx > FD-PM: actual main retains static nodes and confirms only committed help navigation
+AssertionError: expected [] to have a length of 3 but got +0
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ src/FrontDoor.production-mount.test.tsx:31:24
+     29|     lineContract(initial?.querySelector('.safety-line') ?? null, true)
+     30|     expect.soft(norm(initial?.querySelector('small')?.textContent)).to…
+     31|     expect.soft(links).toHaveLength(3)
+       |                        ^
+     32|     for (const link of links) { link.focus(); expect.soft(document.act…
+     33|     anchor?.focus()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+

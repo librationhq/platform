@@ -1,0 +1,21 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web
+
+stdout | src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+FD1 request ledger: []
+
+ × src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection 67ms
+   → missing static protection is a product failure: expected null not to be null
+   → expected null not to be null
+   → expected '' to be 'Emergency? Call 911 now, or Campus Sa…' // Object.is equality
+   → expected undefined to be 'note' // Object.is equality
+   → expected undefined to be 'Emergency guidance' // Object.is equality
+   → expected [] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+   → expected [] to have a length of 1 but got +0
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  20:30:22
+   Duration  1.03s (transform 168ms, setup 0ms, import 343ms, tests 69ms, environment 472ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-production-error/vitest.json

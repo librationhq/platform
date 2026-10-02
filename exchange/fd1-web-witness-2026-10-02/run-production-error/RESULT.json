@@ -1,0 +1,58 @@
+{
+  "returncode": 1,
+  "timeout": false,
+  "end_utc": "2026-10-02T15:00:23.937098+00:00",
+  "end_monotonic_ns": 561244665535041,
+  "elapsed_ns": 1409609375,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-PE: actual root render failure retains permanent static protection"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-PE: actual root render failure retains permanent static protection"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx",
+      "title": "FD-PE: actual root render failure retains permanent static protection",
+      "fullName": "FD-PE: actual root render failure retains permanent static protection",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: missing static protection is a product failure: expected null not to be null\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:18:79\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected null not to be null\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:101:19)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:19:5\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected '' to be 'Emergency? Call 911 now, or Campus Sa\u2026' // Object.is equality\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:102:34)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:19:5\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected undefined to be 'note' // Object.is equality\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:103:37)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:19:5\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected undefined to be 'Emergency guidance' // Object.is equality\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:104:43)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:19:5\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected [] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:19:5\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected [] to have a length of 1 but got +0\n    at Proxy.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/expect/dist/index.js:1164:22)\n    at Proxy.methodWrapper (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/chai/index.js:1700:25)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.production-error.test.tsx:25:28\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-production-error/stdout.log",
+      "bytes": 1148,
+      "sha256": "516a420a96389e13e4470835dae494716a07dbc294d8ecd22e4669c6215149a5"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-production-error/stderr.log",
+      "bytes": 5658,
+      "sha256": "a08c8b62e98492e87d0d95375238aa288e01674a1ab1c5b3c28dfd98d7226fbe"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-production-error/vitest.json",
+      "bytes": 5086,
+      "sha256": "6ed108ba71c68b7637f0ff154636be23f6c02a9d345088f69570d4b9916d4152"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-production-error/invocation.json",
+      "bytes": 1208,
+      "sha256": "a1e5173af846b32a1a9b0272e48a275874902b8fbe075589aa98da8ba4c73249"
+    }
+  ]
+}

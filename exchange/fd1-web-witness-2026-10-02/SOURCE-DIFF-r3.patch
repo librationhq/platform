@@ -1,0 +1,678 @@
+--- /dev/null
++++ b/web/src/FrontDoor.fixture.tsx
+@@ -0,0 +1,150 @@
++/// <reference types="vite/client" />
++// FD1 independent witness support. No product implementation or main import.
++import { StrictMode } from 'react'
++import ReactDOM, { type Root } from 'react-dom/client'
++import { act, fireEvent, render, waitFor, cleanup } from '@testing-library/react'
++import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
++import { expect, vi } from 'vitest'
++import html from '../index.html?raw'
++import { router } from './router'
++
++export const WORDS = 'The fictional north ramp is blocked.'
++export const REPORT = '10000000-0000-4000-8000-000000000031'
++export const CARD = '10000000-0000-4000-8000-000000000032'
++export const PENDING = 'Opening emergency guidance. If it does not open, use this link again to open it as a page. Unsaved report text may be lost.'
++export const UNCONFIRMED = 'Emergency guidance has not opened here. Use this link to open it as a page. Unsaved report text may be lost.'
++export const SAFETY = 'Emergency? Call 911 now, or Campus Safety at 555-0199 (demo). This page never waits on AI for an emergency. Is this an emergency?'
++export const calm = {
++  '/api/console/session/whoami': { operator_id: 'fictional-op', handle: 'fictional-seat', display_name: 'Fictional Operator', tenant_id: 'fictional-campus', seat: 'dean' },
++  '/api/console/send-posture': { sends_open: true, frozen_for_campus: false, thrown_by: null, reason: null, at: null, last_beat_at: null },
++  '/api/console/queue': { rows: [], total: 0, assist_banner: null, backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } },
++  '/api/console/escalations': { escalations: [] },
++  '/api/console/quarantine': { quarantined: [] },
++  '/api/console/dispatch': { pages: [], assignments: [] },
++}
++export const admitted = (extra: Record<string, unknown> = {}) => ({ disposition: 'admitted', card_id: CARD, report_id: REPORT, emergency_redirect: false, ...extra })
++export const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
++export function deferred() {
++  let resolve!: (value: Response) => void
++  let reject!: (reason: Error) => void
++  const promise = new Promise<Response>((yes, no) => { resolve = yes; reject = no })
++  return { promise, resolve, reject }
++}
++type Reply = unknown | ReturnType<typeof deferred>
++export type Entry = { sequence: number; method: string; path: string; body: string | null; signal: AbortSignal | null; state: 'pending' | 'resolved' | 'rejected'; events: string[] }
++export function closedFetch(options: { posture?: Reply; posts?: Reply[]; console?: boolean; ignoreAbort?: boolean } = {}) {
++  const entries: Entry[] = [], unexpected: string[] = []
++  const posts = [...(options.posts ?? [])]
++  const settle: (() => void)[] = []
++  const abortRemovers: (() => void)[] = []
++  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
++    const request = input instanceof Request ? input : null
++    const raw = request?.url ?? String(input)
++    const url = new URL(raw, window.location.href)
++    const entry: Entry = { sequence: entries.length + 1, method: (init?.method ?? request?.method ?? 'GET').toUpperCase(), path: url.pathname + url.search, body: typeof init?.body === 'string' ? init.body : null, signal: init?.signal ?? request?.signal ?? null, state: 'pending', events: ['initiated'] }
++    entries.push(entry)
++    let reply: Reply
++    if (url.origin !== window.location.origin) {
++      unexpected.push(`${entry.sequence}: foreign origin ${url.origin}`)
++      const rejected = deferred(); rejected.reject(new Error('FD1 unexpected origin')); reply = rejected
++    } else if (entry.method === 'GET' && entry.path === '/api/intake/safety-posture') {
++      reply = Object.hasOwn(options, 'posture') ? options.posture : { elevate_safety_line: false }
++      // Each StrictMode initiation can own a distinct controlled response slot.
++      if (typeof reply === 'function') reply = reply(entry)
++    } else if (options.console && entry.method === 'GET' && Object.hasOwn(calm, entry.path)) {
++      reply = calm[entry.path as keyof typeof calm]
++    } else if (entry.method === 'POST' && entry.path === '/api/reports' && posts.length) {
++      try { expect(JSON.parse(entry.body ?? '')).toEqual({ reporter_ref: 'member-demo@example.edu', content_text: WORDS }) }
++      catch { unexpected.push(`${entry.sequence}: report body mismatch`) }
++      reply = posts.shift()
++    } else if (entry.method === 'POST' && entry.path === `/api/reports/${REPORT}/deflection-rendered` && (options.posts?.some((p) => typeof p === 'object' && p !== null && 'emergency_redirect' in p && p.emergency_redirect === true && 'report_id' in p && p.report_id === REPORT))) {
++      reply = {}
++    } else {
++      unexpected.push(`${entry.sequence}: ${entry.method} ${entry.path}`)
++      const rejected = deferred(); rejected.reject(new Error('FD1 unexpected request')); reply = rejected
++    }
++    const held = typeof reply === 'object' && reply !== null && 'promise' in reply
++    const pending = held ? reply as ReturnType<typeof deferred> : null
++    if (pending) settle.push(() => pending.resolve(response({ elevate_safety_line: false })))
++    return new Promise<Response>((resolve, reject) => {
++      let finished = false
++      const done = (value: Response) => { if (!finished) { finished = true; entry.state = 'resolved'; entry.events.push('resolved'); resolve(value) } }
++      const fail = (error: unknown) => { if (!finished) { finished = true; entry.state = 'rejected'; entry.events.push('rejected'); reject(error) } }
++      const onAbort = () => { entry.events.push('abort'); if (!options.ignoreAbort) fail(new DOMException('Fictional client abort', 'AbortError')) }
++      entry.signal?.addEventListener('abort', onAbort)
++      abortRemovers.push(() => entry.signal?.removeEventListener('abort', onAbort))
++      if (entry.signal?.aborted) onAbort()
++      ;(pending?.promise ?? Promise.resolve(reply instanceof Response ? reply : response(reply))).then(done, fail)
++    })
++  })
++  return {
++    entries, unexpected,
++    count: (method: string, path: string) => entries.filter((e) => e.method === method && e.path === path).length,
++    async finish() {
++      await act(async () => { for (const finish of settle) finish(); await Promise.resolve(); await Promise.resolve() })
++      for (const remove of abortRemovers) remove()
++      console.log('FD1 request ledger:', JSON.stringify(entries.map(({ signal, ...e }) => ({ ...e, signalPresent: signal !== null, aborted: signal?.aborted ?? false }))))
++      try {
++        expect(unexpected, 'unexpected requests remain visible even if caught by product').toEqual([])
++        expect(entries.filter((e) => e.state === 'pending'), 'no unresolved fixture request').toEqual([])
++        expect(posts, 'every selected deliberate submission was exercised').toEqual([])
++      } finally { spy.mockRestore() }
++    },
++  }
++}
++export const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
++export function banners() {
++  return [...document.querySelectorAll('header')].filter((e) => e.querySelector('.safety-line') && !e.closest('main,section,article,aside,nav'))
++}
++export function lineContract(line: Element | null, soft = false) {
++  const check = soft ? expect.soft : expect
++  check(line).not.toBeNull()
++  check(norm(line?.textContent)).toBe(SAFETY)
++  check(line?.getAttribute('role')).toBe('note')
++  check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
++  check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribute('href')) : []).toEqual(['tel:911', 'tel:555-0199', '/emergency-help'])
++}
++export function staticDocument() {
++  const old = { body: document.body.innerHTML, head: document.head.innerHTML, lang: document.documentElement.lang, href: window.location.href }
++  const parsed = new DOMParser().parseFromString(html, 'text/html')
++  for (const script of parsed.querySelectorAll('script[type="module"]')) script.remove()
++  document.head.innerHTML = parsed.head.innerHTML
++  document.body.innerHTML = parsed.body.innerHTML
++  document.documentElement.lang = parsed.documentElement.lang
++  window.history.replaceState(null, '', '/')
++  return () => { document.head.innerHTML = old.head; document.body.innerHTML = old.body; document.documentElement.lang = old.lang; window.history.replaceState(null, '', old.href) }
++}
++export function observeRoot() {
++  const original = ReactDOM.createRoot
++  const roots: { root: Root; container: Parameters<typeof original>[0]; unmounted?: boolean }[] = []
++  const spy = vi.spyOn(ReactDOM, 'createRoot').mockImplementation((...args) => {
++    const root = original(...args); roots.push({ root, container: args[0] }); return root
++  })
++  return { roots, async unmount() { await act(async () => { for (const entry of roots) if (!entry.unmounted) { entry.root.unmount(); entry.unmounted = true } }); spy.mockRestore() } }
++}
++export async function at(path = '/', strict = false) {
++  router.update({ history: createMemoryHistory({ initialEntries: [path] }) })
++  const view = render(strict ? <StrictMode><RouterProvider router={router} /></StrictMode> : <RouterProvider router={router} />)
++  await waitFor(() => expect(view.container.querySelector('main')).not.toBeNull(), { timeout: 2000 })
++  return view
++}
++export async function submit(container: HTMLElement) {
++  const field = container.querySelector('textarea')!
++  fireEvent.change(field, { target: { value: WORDS } })
++  fireEvent.submit(container.querySelector('form')!)
++}
++export async function dispose(fixture: ReturnType<typeof closedFetch>) {
++  cleanup()
++  await fixture.finish()
++}
++export function errorLedger(allowed: string[] = []) {
++  const unexpected: string[] = []
++  const expected: string[] = []
++  const record = (...args: unknown[]) => {
++    const text = args.map((a) => a instanceof Error ? `${a.name}: ${a.message}` : String(a)).join(' ')
++    if (allowed.some((s) => text.includes(s))) expected.push(text)
++    else unexpected.push(text)
++  }
++  const spy = vi.spyOn(console, 'error').mockImplementation(record)
++  return { expected, unexpected, finish() { try { expect(unexpected, 'unclassified console errors').toEqual([]) } finally { spy.mockRestore() } } }
++}
+--- /dev/null
++++ b/web/src/FrontDoor.production-mount.test.tsx
+@@ -0,0 +1,189 @@
++// One actual main import; this file runs in its own fresh normal process.
++import { act, fireEvent, waitFor } from '@testing-library/react'
++import axe from 'axe-core'
++import { expect, it, vi } from 'vitest'
++import { banners, closedFetch, errorLedger, lineContract, norm, observeRoot, PENDING, staticDocument, UNCONFIRMED } from './FrontDoor.fixture'
++
++it('FD-PM: actual main retains static nodes and confirms only committed help navigation', async () => {
++  const restoreDocument = staticDocument()
++  const fixture = closedFetch({ console: true })
++  const errors = errorLedger()
++  const mount = observeRoot()
++  const initial = document.querySelector<HTMLElement>('#standing-safety')
++  const anchor = initial?.querySelector<HTMLAnchorElement>('a[href="/emergency-help"]') ?? null
++  const links = initial ? [...initial.querySelectorAll<HTMLAnchorElement>('a')] : []
++  const violations: string[] = []
++  let startup = true
++  const observe = () => {
++    if (initial && (!initial.isConnected || document.querySelector('#standing-safety') !== initial || initial.hidden || initial.getAttribute('aria-hidden') === 'true' || getComputedStyle(initial).display === 'none' || getComputedStyle(initial).visibility === 'hidden')) violations.push('standing header removed/replaced/hidden')
++    if (anchor && (!anchor.isConnected || initial?.querySelector('a[href="/emergency-help"]') !== anchor)) violations.push('native help anchor removed/replaced')
++    if (startup && anchor && document.activeElement !== anchor) violations.push('startup lost focused native link')
++  }
++  const observer = new MutationObserver(observe)
++  observer.observe(document.body, { subtree: true, childList: true, attributes: true })
++  let navigationSpy: { mockRestore(): void } | undefined
++  try {
++    expect.soft(initial, 'F01 missing actual static banner is behavioral red').not.toBeNull()
++    expect.soft(initial?.parentElement).toBe(document.body)
++    expect.soft(initial?.closest('#root')).toBeNull()
++    lineContract(initial?.querySelector('.safety-line') ?? null, true)
++    expect.soft(norm(initial?.querySelector('small')?.textContent)).toBe('DRAFT, not locked')
++    expect.soft(links).toHaveLength(3)
++    for (const link of links) { link.focus(); expect.soft(document.activeElement).toBe(link); expect.soft(link.tabIndex).toBe(0) }
++    anchor?.focus()
++    const scan = await axe.run(document.body, { resultTypes: ['violations', 'incomplete'] })
++    expect.soft(scan.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
++    console.log('FD-PM axe incomplete (not passes):', scan.incomplete.map((v) => v.id))
++    await act(async () => { await import('./main') })
++    await waitFor(() => expect(document.querySelector('#root main')).not.toBeNull(), { timeout: 2000 })
++    observe(); startup = false
++    expect.soft(mount.roots).toHaveLength(1)
++    expect.soft(mount.roots[0]?.container).toBe(document.getElementById('root'))
++    expect.soft(banners()).toHaveLength(1)
++    expect.soft(document.querySelector('#standing-safety')).toBe(initial)
++    expect.soft(violations).toEqual([])
++    for (const link of links) {
++      expect.soft(link.isConnected).toBe(true)
++      expect.soft(initial?.querySelector(`a[href="${link.getAttribute('href')}"]`)).toBe(link)
++      link.focus(); expect.soft(document.activeElement).toBe(link)
++    }
++    const { router } = await import('./router')
++    await waitFor(() => {
++      expect(router.state.status).toBe('idle')
++      expect(router.state.isLoading).toBe(false)
++      expect(router.state.matches.length).toBeGreaterThan(0)
++      expect(router.state.matches.every((m) => m.status === 'success')).toBe(true)
++    }, { timeout: 2000 })
++    // Positive path uses the actual router. Never mock it to supply help.
++    if (anchor) {
++      const alreadyPrevented = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
++      alreadyPrevented.preventDefault() // Independent negative input before product handling.
++      const observedNavigation = vi.spyOn(router, 'navigate') // Delegates to actual navigation.
++      try {
++        fireEvent(anchor, alreadyPrevented)
++        expect.soft(observedNavigation).not.toHaveBeenCalled()
++        expect.soft(anchor.getAttribute('href')).toBe('/emergency-help')
++      } finally { observedNavigation.mockRestore() }
++      const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
++      await act(async () => { anchor.dispatchEvent(click) })
++      expect.soft(click.defaultPrevented).toBe(true)
++      await waitFor(() => {
++        expect(router.state.location.pathname).toBe('/emergency-help')
++        expect(router.state.resolvedLocation?.pathname).toBe('/emergency-help')
++        expect(router.state.status).toBe('idle')
++        expect(router.state.isLoading).toBe(false)
++        expect(router.state.matches.some((m) => m.routeId === '/emergency-help' && m.status === 'success')).toBe(true)
++        expect(document.querySelector('#root main[data-emergency-help]')).not.toBeNull()
++      }, { timeout: 2000 })
++      expect.soft(document.querySelector('#root h1')?.textContent).toBe('If someone may be in danger')
++      expect.soft(document.activeElement).toBe(anchor)
++      expect.soft(initial?.querySelector('[role="status"]')?.textContent ?? '').toBe('')
++      expect.soft(document.querySelector('#standing-safety')).toBe(initial)
++      expect.soft(banners()).toHaveLength(1)
++    } else {
++      // Still exercise actual route selection after collecting static failure.
++      await act(async () => { await router.navigate({ to: '/emergency-help' }) })
++      expect.soft(document.querySelector('#root h1')?.textContent).toBe('If someone may be in danger')
++    }
++    for (const path of ['/console', '/no-such-fd1-page', '/'] as const) {
++      await act(async () => { await router.navigate({ to: path as '/' }) })
++      await waitFor(() => expect(document.querySelector('#root main')).not.toBeNull(), { timeout: 2000 })
++      expect.soft(banners()).toHaveLength(1)
++      expect.soft(document.querySelector('#standing-safety')).toBe(initial)
++      if (path === '/console') {
++        await waitFor(() => expect(document.querySelector('#root .mast .meta')?.textContent).toBe('dean'), { timeout: 2000 })
++        expect.soft(document.querySelectorAll('#root main button, #root main input').length).toBeGreaterThan(0)
++        expect.soft(document.querySelector('#root main')?.textContent).not.toMatch(/could not be read|the read failed/i)
++        expect.soft(fixture.entries.filter((e) => e.path.startsWith('/api/console/')).every((e) => e.signal === null)).toBe(true)
++      }
++      if (path === '/no-such-fd1-page') expect.soft(document.querySelector('#root h1')?.textContent).toBe('That page does not exist')
++    }
++    if (anchor) {
++      // Discriminate these inputs while enhancement is genuinely ready,
++      // before any pending/unconfirmed attempt can make all clicks native.
++      await waitFor(() => {
++        expect(router.state.status).toBe('idle')
++        expect(router.state.isLoading).toBe(false)
++        expect(router.state.resolvedLocation?.pathname).toBe('/')
++        expect(document.querySelector('#root textarea')).not.toBeNull()
++      }, { timeout: 2000 })
++      const observeNativeNavigation = vi.spyOn(router, 'navigate') // Real delegation.
++      try {
++        for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
++          let native: boolean | undefined
++          document.addEventListener('click', (e) => { native = !e.defaultPrevented; e.preventDefault() }, { once: true })
++          fireEvent(anchor, new MouseEvent('click', { bubbles: true, cancelable: true, ...init }))
++          expect.soft(native).toBe(true)
++          expect.soft(observeNativeNavigation).not.toHaveBeenCalled()
++          expect.soft(anchor.getAttribute('href')).toBe('/emergency-help')
++        }
++        for (const [attribute, value] of [['target', '_blank'], ['download', 'fictional-guidance']] as const) {
++          anchor.setAttribute(attribute, value)
++          let native: boolean | undefined
++          document.addEventListener('click', (e) => { native = !e.defaultPrevented; e.preventDefault() }, { once: true })
++          fireEvent.click(anchor)
++          expect.soft(native).toBe(true)
++          expect.soft(observeNativeNavigation).not.toHaveBeenCalled()
++          expect.soft(anchor.getAttribute('href')).toBe('/emergency-help')
++          anchor.removeAttribute(attribute)
++        }
++      } finally { observeNativeNavigation.mockRestore() }
++      // Negative-only interceptions of the actual router. No simulated success.
++      // A fulfilled promise without a committed help main is not success.
++      navigationSpy = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
++      await act(async () => { fireEvent.click(anchor) })
++      expect.soft(norm(initial?.querySelector('[role="status"]')?.textContent)).toBe(PENDING)
++      navigationSpy.mockRestore(); navigationSpy = undefined
++      await act(async () => { await router.navigate({ to: '/no-such-fd1-page' as '/' }) })
++      await waitFor(() => expect(document.querySelector('#root h1')?.textContent).toBe('That page does not exist'), { timeout: 2000 })
++      expect.soft(norm(initial?.querySelector('[role="status"]')?.textContent)).toBe(UNCONFIRMED)
++      // Only real successful help rendering clears this attempt for the next leg.
++      await act(async () => { await router.navigate({ to: '/emergency-help' }) })
++      await waitFor(() => expect(initial?.querySelector('[role="status"]')?.textContent ?? '').toBe(''), { timeout: 2000 })
++      await act(async () => { await router.navigate({ to: '/' }) })
++      let reject!: (e: Error) => void
++      navigationSpy = vi.spyOn(router, 'navigate').mockImplementation(() => new Promise<void>((_, no) => { reject = no }))
++      const first = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
++      await act(async () => { anchor.dispatchEvent(first) })
++      expect.soft(first.defaultPrevented).toBe(true)
++      expect.soft(norm(initial?.querySelector('[role="status"]')?.textContent)).toBe(PENDING)
++      // Witness capture prevents jsdom's native navigation only AFTER observing
++      // the product's decision. It supplies no help page or product fallback.
++      const retry = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
++      let nativeRetry: boolean | undefined
++      document.addEventListener('click', (e) => { nativeRetry = !e.defaultPrevented; e.preventDefault() }, { once: true })
++      fireEvent(anchor, retry)
++      expect.soft(nativeRetry).toBe(true)
++      expect.soft(navigationSpy).toHaveBeenCalledTimes(1)
++      await act(async () => { reject(new Error('FD1 deliberate navigation rejection')) })
++      expect.soft(norm(initial?.querySelector('[role="status"]')?.textContent)).toBe(UNCONFIRMED)
++      navigationSpy.mockRestore(); navigationSpy = undefined
++      // A real successful help commit separates the late-callback control.
++      await act(async () => { await router.navigate({ to: '/emergency-help' }) })
++      await waitFor(() => expect(initial?.querySelector('[role="status"]')?.textContent ?? '').toBe(''), { timeout: 2000 })
++      await act(async () => { await router.navigate({ to: '/' }) })
++      let lateReject!: (e: Error) => void
++      navigationSpy = vi.spyOn(router, 'navigate').mockImplementation(() => new Promise<void>((_, no) => { lateReject = no }))
++      await act(async () => { fireEvent.click(anchor) })
++      expect.soft(norm(initial?.querySelector('[role="status"]')?.textContent)).toBe(PENDING)
++      await mount.unmount()
++      const retiredStatus = initial?.querySelector('[role="status"]')?.textContent ?? ''
++      expect.soft(retiredStatus).toBe('')
++      await act(async () => { lateReject(new Error('FD1 retired navigation rejection')) })
++      expect.soft(initial?.querySelector('[role="status"]')?.textContent ?? '').toBe(retiredStatus)
++      let afterUnmountNative: boolean | undefined
++      document.addEventListener('click', (e) => { afterUnmountNative = !e.defaultPrevented; e.preventDefault() }, { once: true })
++      fireEvent.click(anchor)
++      expect.soft(afterUnmountNative).toBe(true)
++      navigationSpy.mockRestore(); navigationSpy = undefined
++    }
++    expect.soft(violations).toEqual([])
++  } finally {
++    navigationSpy?.mockRestore()
++    await mount.unmount()
++    observer.disconnect()
++    if (initial) expect.soft(initial.querySelector('[role="status"]')?.textContent ?? '').toBe('')
++    try { await fixture.finish(); errors.finish() }
++    finally { restoreDocument() }
++  }
++}, 15000)
+--- /dev/null
++++ b/web/src/FrontDoor.production-error.test.tsx
+@@ -0,0 +1,53 @@
++// Separate process: one actual main import through the real route error boundary.
++import { act, fireEvent, waitFor } from '@testing-library/react'
++import { expect, it, vi } from 'vitest'
++import { banners, closedFetch, errorLedger, lineContract, observeRoot, staticDocument } from './FrontDoor.fixture'
++
++it('FD-PE: actual root render failure retains permanent static protection', async () => {
++  const restoreDocument = staticDocument()
++  const fixture = closedFetch()
++  const errors = errorLedger(['FD1 root-render witness'])
++  const mount = observeRoot()
++  const header = document.querySelector('#standing-safety')
++  const { router } = await import('./router')
++  const saved = router.routeTree.options.component
++  const removed: string[] = []
++  const observer = new MutationObserver(() => { if (header && !header.isConnected) removed.push('static protection detached') })
++  observer.observe(document.body, { childList: true, subtree: true })
++  try {
++    expect.soft(header, 'missing static protection is a product failure').not.toBeNull()
++    lineContract(header?.querySelector('.safety-line') ?? null, true)
++    router.routeTree.update({ component: () => { throw new Error('FD1 root-render witness') } })
++    await act(async () => { await import('./main') })
++    await waitFor(() => expect(document.querySelector('#root h1')?.textContent).toBe('Something went wrong here'), { timeout: 2000 })
++    expect.soft(mount.roots).toHaveLength(1)
++    expect.soft(document.querySelector('#standing-safety')).toBe(header)
++    expect.soft(banners()).toHaveLength(1)
++    expect.soft(removed).toEqual([])
++    expect.soft(errors.expected.length, 'the controlled route error was actually observed').toBeGreaterThan(0)
++    expect.soft(document.querySelector('#root h1')?.textContent).not.toBe('That page does not exist')
++    // A render boundary failure need not turn a successful route match into
++    // match.status='error'. The actual heading and controlled error prove it.
++    const help = header?.querySelector<HTMLAnchorElement>('a[href="/emergency-help"]')
++    expect.soft(help, 'error match still offers native help').not.toBeNull()
++    if (help) {
++      const navigation = vi.spyOn(router, 'navigate') // No fake success or error state.
++      let native: boolean | undefined
++      // Observe the product's decision, then suppress jsdom document navigation.
++      document.addEventListener('click', (event) => { native = !event.defaultPrevented; event.preventDefault() }, { once: true })
++      try {
++        fireEvent.click(help)
++        expect.soft(native).toBe(true)
++        expect.soft(navigation).not.toHaveBeenCalled()
++        expect.soft(help.getAttribute('href')).toBe('/emergency-help')
++        expect.soft(document.querySelector('#root h1')?.textContent).toBe('Something went wrong here')
++      } finally { navigation.mockRestore() }
++    }
++  } finally {
++    await mount.unmount()
++    router.routeTree.update({ component: saved })
++    observer.disconnect()
++    try { await fixture.finish(); errors.finish() }
++    finally { restoreDocument() }
++  }
++}, 10000)
+--- /dev/null
++++ b/web/src/FrontDoor.test.tsx
+@@ -0,0 +1,210 @@
++// FD1 DOM/focus mechanisms only. Browser, AT, served deep links and F03 remain owed.
++import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
++import { expect, it, vi } from 'vitest'
++import { router } from './router'
++import { admitted, at, banners, CARD, closedFetch, deferred, dispose, type Entry, lineContract, REPORT, response, submit } from './FrontDoor.fixture'
++
++for (const path of ['/', '/emergency-help', '/no-such-fd1-component-page']) {
++  it(`FD-C ownership: actual standalone router ${path}`, async () => {
++    const f = closedFetch()
++    try {
++      const view = await at(path)
++      expect(banners()).toHaveLength(1)
++      lineContract(banners()[0].querySelector('.safety-line'))
++      if (path === '/emergency-help') expect(view.getByRole('heading', { level: 1 }).textContent).toBe('If someone may be in danger')
++      if (path.includes('no-such')) expect(view.getByRole('heading', { level: 1 }).textContent).toBe('That page does not exist')
++    } finally { await dispose(f) }
++  })
++}
++
++it('FD-C standalone default error supplies native protection without router context', async () => {
++  const f = closedFetch()
++  try {
++    const ErrorPage = router.options.defaultErrorComponent!
++    // This is the actual existing default error component, not a copied Stranded.
++    expect(() => render(<ErrorPage error={new Error('FD1 standalone error witness')} reset={() => {}} />)).not.toThrow()
++    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong here')
++    expect(banners()).toHaveLength(1)
++    lineContract(banners()[0].querySelector('.safety-line'))
++  } finally { await dispose(f) }
++})
++
++it('FD-C returned true raises live result guidance and repeats completion focus once', async () => {
++  const out = admitted({ safety_line_elevated: true })
++  const f = closedFetch({ posts: [out, out] })
++  try {
++    const view = await at('/', true)
++    await waitFor(() => expect(screen.queryByRole('region', { name: 'If someone may be in danger' })).toBeNull(), { timeout: 2000 })
++    const status = view.container.querySelector<HTMLElement>('#report-status')!
++    expect(status.getAttribute('role')).toBe('status')
++    expect(status.getAttribute('aria-live')).toBe('polite')
++    const focus = vi.spyOn(status, 'focus')
++    await submit(view.container)
++    await waitFor(() => expect(status.textContent).toContain('Received.'), { timeout: 2000 })
++    expect.soft(status.textContent).toContain('If someone may be in danger')
++    expect.soft(status.textContent).toContain('911')
++    expect.soft(status.textContent).toContain('555-0199')
++    expect.soft(status.textContent).not.toMatch(/provider|breaker/i)
++    expect.soft(document.activeElement).toBe(status)
++    expect.soft(focus).toHaveBeenCalledTimes(1)
++    const firstNodes = [...status.children]
++    const before = status.textContent
++    // Move focus away: the same result must still be a second completion.
++    view.getByRole('textbox').focus()
++    await submit(view.container)
++    await waitFor(() => expect(f.count('POST', '/api/reports')).toBe(2), { timeout: 2000 })
++    await waitFor(() => expect(status.textContent).toContain('Received.'), { timeout: 2000 })
++    expect.soft(status.textContent).toBe(before)
++    expect.soft([...status.children].some((node) => !firstNodes.includes(node))).toBe(true)
++    expect.soft(document.activeElement).toBe(status)
++    expect.soft(focus).toHaveBeenCalledTimes(2)
++    expect.soft(status.isConnected).toBe(true)
++    focus.mockRestore()
++  } finally { await dispose(f) }
++})
++
++it('FD-C late initial false cannot undo a returned true latch', async () => {
++  const held = deferred()
++  const f = closedFetch({ posture: held, posts: [admitted({ safety_line_elevated: true })], ignoreAbort: true })
++  try {
++    const view = await at('/', true)
++    await submit(view.container)
++    await waitFor(() => expect(view.container.querySelector('#report-status')?.textContent).toContain('Received.'), { timeout: 2000 })
++    await act(async () => { held.resolve(response({ elevate_safety_line: false })) })
++    expect.soft(screen.queryByRole('region', { name: 'If someone may be in danger' })).not.toBeNull()
++    expect.soft(view.container.querySelector('#report-status')?.textContent).toContain('911')
++    expect.soft(f.count('POST', '/api/reports')).toBe(1)
++    expect.soft(f.entries.filter((e) => e.path === '/api/intake/safety-posture').some((e) => e.events.includes('abort'))).toBe(true)
++  } finally { await dispose(f) }
++})
++
++const returnedFields = [false, undefined, 'true', 1, null, [true]]
++for (const value of returnedFields) {
++  it(`FD-C initial true stays raised after returned ${JSON.stringify(value) ?? 'absent'}`, async () => {
++    const f = closedFetch({ posture: { elevate_safety_line: true }, posts: [admitted(value === undefined ? {} : { safety_line_elevated: value })] })
++    try {
++      const view = await at('/')
++      await submit(view.container)
++      await waitFor(() => expect(view.container.querySelector('#report-status')?.textContent).toContain('Received.'), { timeout: 2000 })
++      expect(screen.getByRole('region', { name: 'If someone may be in danger' }).textContent).toContain('911')
++      expect(f.count('POST', '/api/reports')).toBe(1)
++    } finally { await dispose(f) }
++  })
++}
++
++for (const value of [undefined, false, 'true', 1, null, [true]]) {
++  it(`FD-C initial false is not raised by returned ${JSON.stringify(value) ?? 'absent'}`, async () => {
++    const f = closedFetch({ posts: [admitted(value === undefined ? {} : { safety_line_elevated: value })] })
++    try {
++      const view = await at('/')
++      await waitFor(() => expect(screen.queryByRole('region', { name: 'If someone may be in danger' })).toBeNull(), { timeout: 2000 })
++      await submit(view.container)
++      await waitFor(() => expect(view.container.querySelector('#report-status')?.textContent).toContain('Received.'), { timeout: 2000 })
++      expect(screen.queryByRole('region', { name: 'If someone may be in danger' })).toBeNull()
++      expect(view.container.querySelector('#report-status')?.textContent).not.toContain('If someone may be in danger')
++    } finally { await dispose(f) }
++  })
++}
++
++it('FD-C StrictMode retired false cannot lower an active true posture', async () => {
++  const slots: { entry: Entry; held: ReturnType<typeof deferred> }[] = []
++  const f = closedFetch({ posture: (entry: Entry) => {
++    const held = deferred(); slots.push({ entry, held }); return held
++  }, ignoreAbort: true })
++  try {
++    await at('/', true)
++    const active = slots.filter(({ entry }) => !entry.signal?.aborted)
++    const retired = slots.filter(({ entry }) => entry.signal?.aborted)
++    expect(active.length).toBeGreaterThan(0)
++    expect(retired.length, 'StrictMode replay must actually be observed').toBeGreaterThan(0)
++    await act(async () => { for (const { held } of active) held.resolve(response({ elevate_safety_line: true })) })
++    expect(screen.getByRole('region', { name: 'If someone may be in danger' }).textContent).toContain('911')
++    await act(async () => { for (const { held } of retired) held.resolve(response({ elevate_safety_line: false })) })
++    expect(screen.getByRole('region', { name: 'If someone may be in danger' }).textContent).toContain('911')
++    expect(retired.every(({ entry }) => entry.events.includes('abort'))).toBe(true)
++  } finally { await dispose(f) }
++})
++
++it('FD-C a focused guidance link survives initial false until focus leaves', async () => {
++  const held = deferred(), f = closedFetch({ posture: held })
++  try {
++    const view = await at('/')
++    const link = within(screen.getByRole('region', { name: 'If someone may be in danger' })).getByRole('link', { name: 'Is this an emergency?' })
++    await act(async () => { link.focus() })
++    await act(async () => { held.resolve(response({ elevate_safety_line: false })) })
++    expect(document.activeElement).toBe(link)
++    expect(link.isConnected).toBe(true)
++    await act(async () => { view.getByRole('textbox').focus() })
++    expect(screen.queryByRole('region', { name: 'If someone may be in danger' })).toBeNull()
++  } finally { await dispose(f) }
++})
++
++it('FD-C departed posture replies are ignored with recorded client abort', async () => {
++  const held = deferred(), f = closedFetch({ posture: held, ignoreAbort: true })
++  try {
++    await at('/', true)
++    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
++    const main = screen.getByRole('main'), before = main.innerHTML
++    const reads = f.entries.filter((e) => e.path === '/api/intake/safety-posture')
++    expect(reads.length).toBeGreaterThan(0)
++    expect(reads.every((e) => e.signal?.aborted && e.events.includes('abort'))).toBe(true)
++    await act(async () => { held.resolve(response({ elevate_safety_line: false })) })
++    expect(main.innerHTML).toBe(before)
++    expect(screen.queryByRole('textbox')).toBeNull()
++  } finally { await dispose(f) }
++})
++
++it('FD-C departed submission aborts locally and late response cannot replace help', async () => {
++  const held = deferred(), f = closedFetch({ posts: [held], ignoreAbort: true })
++  try {
++    const view = await at('/')
++    await submit(view.container)
++    const post = f.entries.find((e) => e.path === '/api/reports')!
++    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
++    const main = screen.getByRole('main'), before = main.innerHTML
++    const back = within(main).getByRole('link'); back.focus()
++    expect.soft(post.signal, 'submission owns a client AbortController').not.toBeNull()
++    expect.soft(post.signal?.aborted).toBe(true)
++    expect.soft(post.events).toContain('abort')
++    await act(async () => { held.resolve(response(admitted({ safety_line_elevated: true }))) })
++    expect.soft(main.innerHTML).toBe(before)
++    expect.soft(document.activeElement).toBe(back)
++    expect.soft(document.querySelector('#report-status')).toBeNull()
++    // No assertion claims that this client abort cancelled server receipt.
++  } finally { await dispose(f) }
++})
++
++for (const queued of [false, true]) {
++  it(`FD-C StrictMode deflection focuses guidance and seals ${queued ? 'zero for queued null ID' : 'once for a report'}`, async () => {
++    const out = admitted({ disposition: queued ? 'queued' : 'admitted', card_id: queued ? null : CARD, report_id: queued ? null : REPORT, emergency_redirect: true, safety_line_elevated: true })
++    const f = closedFetch({ posts: [out] })
++    try {
++      const view = await at('/', true)
++      await submit(view.container)
++      await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('If someone may be in danger, call 911 now'), { timeout: 2000 })
++      const heading = screen.getByRole('heading', { level: 1 })
++      expect.soft(document.activeElement).toBe(heading)
++      expect.soft(heading.getAttribute('tabindex')).toBe('-1')
++      expect.soft(document.querySelector('#report-status')).toBeNull()
++      expect.soft(f.count('POST', '/api/reports')).toBe(1)
++      expect.soft(f.count('POST', `/api/reports/${REPORT}/deflection-rendered`)).toBe(queued ? 0 : 1)
++      expect.soft(banners()).toHaveLength(1)
++    } finally { await dispose(f) }
++  })
++}
++
++for (const [name, posture] of [
++  ['null', null], ['missing', {}], ['string false', { elevate_safety_line: 'false' }],
++  ['zero', { elevate_safety_line: 0 }], ['array', [false]],
++  ['HTTP 503', new Response('{}', { status: 503 })], ['invalid JSON', new Response('{')],
++] as const) {
++  it(`FD-C initial uncertainty keeps usable guidance: ${name}`, async () => {
++    const f = closedFetch({ posture })
++    try {
++      const view = await at('/')
++      await act(async () => { await Promise.resolve(); await Promise.resolve() })
++      expect(screen.getByRole('region', { name: 'If someone may be in danger' }).textContent).toContain('911')
++      expect((view.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(false)
++    } finally { await dispose(f) }
++  })
++}
+--- a/web/src/a11y.test.tsx
++++ b/web/src/a11y.test.tsx
+@@ -349,24 +349,24 @@
+ })
+ 
+ describe('the FAILURE paths — never rendered by any test until now', () => {
+-  it('the stranded page carries the line IN ITS OWN SUBTREE', async () => {
+-    // **THE RENDER HARNESS NEVER MOUNTED A FAILURE PATH**, and my first
+-    // attempt at this test did not discriminate either: it asserted the
+-    // PAGE contains 911. The 404 renders inside the root's `<Outlet/>`,
+-    // so the root's own header satisfied that — I deleted `Stranded`'s
+-    // line and the test stayed green, 0/2. A proxy, not the property.
+-    //
+-    // The property is that `Stranded` carries the number **in its own
+-    // subtree**, because the root's `errorComponent` REPLACES the root
+-    // component: on a root-level crash `Stranded` renders ALONE and its
+-    // own line is the only number left. jsdom cannot make the real root
+-    // throw, so this asserts the same structural fact on the path it CAN
+-    // reach — scoped to the `<main>` that the failure page owns.
+-    const view = await at('/no-such-page-at-all')
+-    const stranded = view.getByRole('heading', {level: 1}).closest('main')
+-    expect(stranded).not.toBeNull()
+-    expect(stranded!.textContent).toContain('911')
+-    expect(stranded!.textContent).toContain(CAMPUS_SAFETY)
++  it('FD-I: not-found and standalone root-error each retain one standing banner', async () => {
++    // Instrument replacement: distinguish nested not-found from the actual
++    // standalone default error component, whose root frame is unavailable.
++    // Actual production root-render failure is separately witnessed in FD-PE.
++    const { banners, closedFetch, dispose, lineContract } = await import('./FrontDoor.fixture')
++    const fixture = closedFetch()
++    try {
++      const view = await at('/no-such-page-at-all')
++      expect(view.getByRole('heading', { level: 1 }).textContent).toBe('That page does not exist')
++      expect.soft(banners()).toHaveLength(1)
++      lineContract(banners()[0]?.querySelector('.safety-line') ?? null, true)
++      view.unmount()
++      const ErrorPage = router.options.defaultErrorComponent!
++      expect(() => render(<ErrorPage error={new Error('FD1 standalone error witness')} reset={() => {}} />)).not.toThrow()
++      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong here')
++      expect(banners()).toHaveLength(1)
++      lineContract(banners()[0].querySelector('.safety-line'))
++    } finally { await dispose(fixture) }
+   })
+ })
+ 
+--- a/web/vitest.config.ts
++++ b/web/vitest.config.ts
+@@ -13,6 +13,9 @@
+ // names. Those legs need a real browser and are recorded as owed, with
+ // a tripwire that fails the day this environment can measure layout.
+ export default defineConfig({
++  envDir: false,
++  cacheDir: '.cache/vitest',
++  css: { postcss: { plugins: [] } },
+   plugins: [react()],
+   test: {
+     environment: 'jsdom',
+--- a/web/.gitignore
++++ b/web/.gitignore
+@@ -1,3 +1,4 @@
+ node_modules/
+ dist/
+ tsconfig.tsbuildinfo
++.cache/vitest/

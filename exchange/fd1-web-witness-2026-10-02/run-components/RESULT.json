@@ -1,0 +1,344 @@
+{
+  "returncode": 1,
+  "timeout": false,
+  "end_utc": "2026-10-02T15:00:53.723019+00:00",
+  "end_monotonic_ns": 561274451694208,
+  "elapsed_ns": 1694289708,
+  "inventory_ok": true,
+  "expected_titles": [
+    "FD-C StrictMode deflection focuses guidance and seals once for a report",
+    "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+    "FD-C StrictMode retired false cannot lower an active true posture",
+    "FD-C a focused guidance link survives initial false until focus leaves",
+    "FD-C departed posture replies are ignored with recorded client abort",
+    "FD-C departed submission aborts locally and late response cannot replace help",
+    "FD-C initial false is not raised by returned \"true\"",
+    "FD-C initial false is not raised by returned 1",
+    "FD-C initial false is not raised by returned [true]",
+    "FD-C initial false is not raised by returned absent",
+    "FD-C initial false is not raised by returned false",
+    "FD-C initial false is not raised by returned null",
+    "FD-C initial true stays raised after returned \"true\"",
+    "FD-C initial true stays raised after returned 1",
+    "FD-C initial true stays raised after returned [true]",
+    "FD-C initial true stays raised after returned absent",
+    "FD-C initial true stays raised after returned false",
+    "FD-C initial true stays raised after returned null",
+    "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+    "FD-C initial uncertainty keeps usable guidance: array",
+    "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+    "FD-C initial uncertainty keeps usable guidance: missing",
+    "FD-C initial uncertainty keeps usable guidance: null",
+    "FD-C initial uncertainty keeps usable guidance: string false",
+    "FD-C initial uncertainty keeps usable guidance: zero",
+    "FD-C late initial false cannot undo a returned true latch",
+    "FD-C ownership: actual standalone router /",
+    "FD-C ownership: actual standalone router /emergency-help",
+    "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+    "FD-C returned true raises live result guidance and repeats completion focus once",
+    "FD-C standalone default error supplies native protection without router context"
+  ],
+  "modules": [
+    "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx"
+  ],
+  "executed_titles": [
+    "FD-C StrictMode deflection focuses guidance and seals once for a report",
+    "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+    "FD-C StrictMode retired false cannot lower an active true posture",
+    "FD-C a focused guidance link survives initial false until focus leaves",
+    "FD-C departed posture replies are ignored with recorded client abort",
+    "FD-C departed submission aborts locally and late response cannot replace help",
+    "FD-C initial false is not raised by returned \"true\"",
+    "FD-C initial false is not raised by returned 1",
+    "FD-C initial false is not raised by returned [true]",
+    "FD-C initial false is not raised by returned absent",
+    "FD-C initial false is not raised by returned false",
+    "FD-C initial false is not raised by returned null",
+    "FD-C initial true stays raised after returned \"true\"",
+    "FD-C initial true stays raised after returned 1",
+    "FD-C initial true stays raised after returned [true]",
+    "FD-C initial true stays raised after returned absent",
+    "FD-C initial true stays raised after returned false",
+    "FD-C initial true stays raised after returned null",
+    "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+    "FD-C initial uncertainty keeps usable guidance: array",
+    "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+    "FD-C initial uncertainty keeps usable guidance: missing",
+    "FD-C initial uncertainty keeps usable guidance: null",
+    "FD-C initial uncertainty keeps usable guidance: string false",
+    "FD-C initial uncertainty keeps usable guidance: zero",
+    "FD-C late initial false cannot undo a returned true latch",
+    "FD-C ownership: actual standalone router /",
+    "FD-C ownership: actual standalone router /emergency-help",
+    "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+    "FD-C returned true raises live result guidance and repeats completion focus once",
+    "FD-C standalone default error supplies native protection without router context"
+  ],
+  "observed_including_unselected_skips": [
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C ownership: actual standalone router /",
+      "fullName": "FD-C ownership: actual standalone router /",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [ '/emergency-help' ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:13:7\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C ownership: actual standalone router /emergency-help",
+      "fullName": "FD-C ownership: actual standalone router /emergency-help",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [ '/emergency-help' ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:13:7\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+      "fullName": "FD-C ownership: actual standalone router /no-such-fd1-component-page",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [ '/emergency-help' ] to deeply equal [ 'tel:911', 'tel:555-0199', \u2026(1) ]\n    at lineContract (/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.fixture.tsx:105:89)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:13:7\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C standalone default error supplies native protection without router context",
+      "fullName": "FD-C standalone default error supplies native protection without router context",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected [Function] to not throw an error but 'TypeError: Cannot read properties of \u2026' was thrown\n    at Proxy.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/expect/dist/index.js:1552:16)\n    at Proxy.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/chai/index.js:1700:25)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:25:112\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C returned true raises live result guidance and repeats completion focus once",
+      "fullName": "FD-C returned true raises live result guidance and repeats completion focus once",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected 'Received. Your report is on the recor\u2026' to contain 'If someone may be in danger'\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:44:37\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected 'Received. Your report is on the recor\u2026' to contain '911'\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:45:37\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected 'Received. Your report is on the recor\u2026' to contain '555-0199'\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:46:37\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C late initial false cannot undo a returned true latch",
+      "fullName": "FD-C late initial false cannot undo a returned true latch",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected 'Received. Your report is on the recor\u2026' to contain '911'\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:75:78\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned false",
+      "fullName": "FD-C initial true stays raised after returned false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned absent",
+      "fullName": "FD-C initial true stays raised after returned absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned \"true\"",
+      "fullName": "FD-C initial true stays raised after returned \"true\"",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned 1",
+      "fullName": "FD-C initial true stays raised after returned 1",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned null",
+      "fullName": "FD-C initial true stays raised after returned null",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial true stays raised after returned [true]",
+      "fullName": "FD-C initial true stays raised after returned [true]",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned absent",
+      "fullName": "FD-C initial false is not raised by returned absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned false",
+      "fullName": "FD-C initial false is not raised by returned false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned \"true\"",
+      "fullName": "FD-C initial false is not raised by returned \"true\"",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned 1",
+      "fullName": "FD-C initial false is not raised by returned 1",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned null",
+      "fullName": "FD-C initial false is not raised by returned null",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial false is not raised by returned [true]",
+      "fullName": "FD-C initial false is not raised by returned [true]",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C StrictMode retired false cannot lower an active true posture",
+      "fullName": "FD-C StrictMode retired false cannot lower an active true posture",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C a focused guidance link survives initial false until focus leaves",
+      "fullName": "FD-C a focused guidance link survives initial false until focus leaves",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C departed posture replies are ignored with recorded client abort",
+      "fullName": "FD-C departed posture replies are ignored with recorded client abort",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C departed submission aborts locally and late response cannot replace help",
+      "fullName": "FD-C departed submission aborts locally and late response cannot replace help",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: submission owns a client AbortController: expected null not to be null\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:166:78\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected undefined to be true // Object.is equality\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:167:39\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected [ 'initiated' ] to include 'abort'\n    at Proxy.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/expect/dist/index.js:1164:22)\n    at Proxy.methodWrapper (file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/chai/index.js:1700:25)\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:168:30\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C StrictMode deflection focuses guidance and seals once for a report",
+      "fullName": "FD-C StrictMode deflection focuses guidance and seals once for a report",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected <body><div>\u2026(2)</div></body> to be <h1></h1> // Object.is equality\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:186:43\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected null to be '-1' // Object.is equality\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:187:53\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+      "fullName": "FD-C StrictMode deflection focuses guidance and seals zero for queued null ID",
+      "status": "failed",
+      "failureMessages": [
+        "AssertionError: expected <body><div>\u2026(2)</div></body> to be <h1></h1> // Object.is equality\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:186:43\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20",
+        "AssertionError: expected null to be '-1' // Object.is equality\n    at /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx:187:53\n    at file:///Users/deepankerseth/.codex/worktrees/qg1-session-guard/Libration%20AI%20Platform/web/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: null",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: null",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: missing",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: missing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: string false",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: string false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: zero",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: zero",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: array",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: array",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: HTTP 503",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web/src/FrontDoor.test.tsx",
+      "title": "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+      "fullName": "FD-C initial uncertainty keeps usable guidance: invalid JSON",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "reporter_error": null,
+  "classification": "REQUIRES_INDEPENDENT_JUDGMENT",
+  "outputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-components/stdout.log",
+      "bytes": 19074,
+      "sha256": "3004f170a7a0cf9845cc3e86de812a254968f250b345bb80819856071443c09c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-components/stderr.log",
+      "bytes": 15043,
+      "sha256": "c1440c46e5263530c2cc251171ea096a7aa0a97915b413e24d6f32b6e8637b8e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-components/vitest.json",
+      "bytes": 15893,
+      "sha256": "1eb5ee467d700cc0ba768371bef35548e30bca501f79c055c95dffc9f417c07e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-components/invocation.json",
+      "bytes": 1174,
+      "sha256": "bd5ede9f326e14a4351a84ba3d66fb5ad56e3f510c94353c7d1e337b9a998d51"
+    }
+  ]
+}

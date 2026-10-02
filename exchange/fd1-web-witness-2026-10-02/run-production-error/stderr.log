@@ -1,0 +1,133 @@
+stderr | src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+Warning: Error in route match: __root__/
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: missing static protection is a product failure: expected null not to be null
+ ❯ src/FrontDoor.production-error.test.tsx:18:79
+     16|   observer.observe(document.body, { childList: true, subtree: true })
+     17|   try {
+     18|     expect.soft(header, 'missing static protection is a product failur…
+       |                                                                               ^
+     19|     lineContract(header?.querySelector('.safety-line') ?? null, true)
+     20|     router.routeTree.update({ component: () => { throw new Error('FD1 …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: expected null not to be null
+ ❯ lineContract src/FrontDoor.fixture.tsx:101:19
+     99| export function lineContract(line: Element | null, soft = false) {
+    100|   const check = soft ? expect.soft : expect
+    101|   check(line).not.toBeNull()
+       |                   ^
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+    103|   check(line?.getAttribute('role')).toBe('note')
+ ❯ src/FrontDoor.production-error.test.tsx:19:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: expected '' to be 'Emergency? Call 911 now, or Campus Sa…' // Object.is equality
+
+- Expected
++ Received
+
+- Emergency? Call 911 now, or Campus Safety at 555-0199 (demo). This page never waits on AI for an emergency. Is this an emergency?
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:102:34
+    100|   const check = soft ? expect.soft : expect
+    101|   check(line).not.toBeNull()
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+       |                                  ^
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+ ❯ src/FrontDoor.production-error.test.tsx:19:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: expected undefined to be 'note' // Object.is equality
+
+- Expected:
+"note"
+
++ Received:
+undefined
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:103:37
+    101|   check(line).not.toBeNull()
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+    103|   check(line?.getAttribute('role')).toBe('note')
+       |                                     ^
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+ ❯ src/FrontDoor.production-error.test.tsx:19:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: expected undefined to be 'Emergency guidance' // Object.is equality
+
+- Expected:
+"Emergency guidance"
+
++ Received:
+undefined
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:104:43
+    102|   check(norm(line?.textContent)).toBe(SAFETY)
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+       |                                           ^
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+    106| }
+ ❯ src/FrontDoor.production-error.test.tsx:19:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: expected [] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+
+- Expected
++ Received
+
+- [
+-   "tel:911",
+-   "tel:555-0199",
+-   "/emergency-help",
+- ]
++ []
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:105:89
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+       |                                                                                         ^
+    106| }
+    107| export function staticDocument() {
+ ❯ src/FrontDoor.production-error.test.tsx:19:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  src/FrontDoor.production-error.test.tsx > FD-PE: actual root render failure retains permanent static protection
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/FrontDoor.production-error.test.tsx:25:28
+     23|     expect.soft(mount.roots).toHaveLength(1)
+     24|     expect.soft(document.querySelector('#standing-safety')).toBe(heade…
+     25|     expect.soft(banners()).toHaveLength(1)
+       |                            ^
+     26|     expect.soft(removed).toEqual([])
+     27|     expect.soft(errors.expected.length, 'the controlled route error wa…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+

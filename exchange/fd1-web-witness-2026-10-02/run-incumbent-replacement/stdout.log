@@ -1,0 +1,44 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/web
+
+stdout | src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > FD-I: not-found and standalone root-error each retain one standing banner
+FD1 request ledger: []
+
+ ↓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > renders inside the BANNER landmark on a matched route
+ ↓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > reaches a MATCHED route, not only the failure paths
+ ↓ src/a11y.test.tsx > AC-7's two NAMED failures > moves FOCUS to the status region when the async result lands
+ ↓ src/a11y.test.tsx > AC-7's two NAMED failures > ANNOUNCES the async result in a live region whose text CHANGES
+ ↓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans EVERY route the router declares — the census, not a list
+ ↓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > reaches a GRANDCHILD route, which the retired census could not
+ ↓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /, and REPORTS what it could not judge
+ ↓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+ ↓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /emergency-help, and REPORTS what it could not judge
+ ↓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans the console DEGRADED state too, which is what it used to scan
+ × src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > FD-I: not-found and standalone root-error each retain one standing banner 87ms
+   → expected [ '/emergency-help' ] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+   → expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+ ↓ src/a11y.test.tsx > §5.1a leg (ii) — the affirmative emergency control > is a real LINK, reachable by keyboard
+ ↓ src/a11y.test.tsx > what this harness CANNOT do > proves jsdom cannot measure layout, so REFLOW is owed
+ ↓ src/a11y.test.tsx > what this harness CANNOT do > records the SCREEN-READER half as a HUMAN duty
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > reads posture before typing and keeps true guidance above a usable form
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > reduces only an explicit false to the original permanent strip
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after network rejection
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after non-OK with false
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after invalid JSON
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after null
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after missing field
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after string false
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after number zero
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps immediate guidance after array
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > allows a report to finish while posture remains pending
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps keyboard focus in the form when posture resolves true
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps keyboard focus in the form when posture resolves false
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > keeps a focused emergency control until focus leaves after explicit false
+ ↓ src/a11y.test.tsx > §5.1a leg (iv) — intake guidance on load > opens emergency help during the pending read and ignores its late reply
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 28 skipped (29)
+   Start at  20:31:37
+   Duration  1.07s (transform 168ms, setup 0ms, import 368ms, tests 89ms, environment 474ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform/exchange/fd1-web-witness-2026-10-02/run-incumbent-replacement/vitest.json

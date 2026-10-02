@@ -1,0 +1,368 @@
+stderr | src/FrontDoor.test.tsx > FD-C standalone default error supplies native protection without router context
+Warning: useRouter must be used inside a <RouterProvider> component!
+Warning: useRouter must be used inside a <RouterProvider> component!
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /
+ FAIL  src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /emergency-help
+ FAIL  src/FrontDoor.test.tsx > FD-C ownership: actual standalone router /no-such-fd1-component-page
+AssertionError: expected [ '/emergency-help' ] to deeply equal [ 'tel:911', 'tel:555-0199', …(1) ]
+
+- Expected
++ Received
+
+  [
+-   "tel:911",
+-   "tel:555-0199",
+    "/emergency-help",
+  ]
+
+ ❯ lineContract src/FrontDoor.fixture.tsx:105:89
+    103|   check(line?.getAttribute('role')).toBe('note')
+    104|   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
+    105|   check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribu…
+       |                                                                                         ^
+    106| }
+    107| export function staticDocument() {
+ ❯ src/FrontDoor.test.tsx:13:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C standalone default error supplies native protection without router context
+AssertionError: expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+
+- Expected:
+undefined
+
++ Received:
+"TypeError: Cannot read properties of null (reading 'isServer')"
+
+ ❯ src/FrontDoor.test.tsx:25:112
+     23|     const ErrorPage = router.options.defaultErrorComponent!
+     24|     // This is the actual existing default error component, not a copi…
+     25|     expect(() => render(<ErrorPage error={new Error('FD1 standalone er…
+       |                                                                                                                ^
+     26|     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe…
+     27|     expect(banners()).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C returned true raises live result guidance and repeats completion focus once
+AssertionError: expected 'Received. Your report is on the recor…' to contain 'If someone may be in danger'
+
+Expected: "If someone may be in danger"
+Received: "Received. Your report is on the record — reference 10000000. A named person owns what happens next; you can ask about this report with that reference."
+
+ ❯ src/FrontDoor.test.tsx:44:37
+     42|     await submit(view.container)
+     43|     await waitFor(() => expect(status.textContent).toContain('Received…
+     44|     expect.soft(status.textContent).toContain('If someone may be in da…
+       |                                     ^
+     45|     expect.soft(status.textContent).toContain('911')
+     46|     expect.soft(status.textContent).toContain('555-0199')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C returned true raises live result guidance and repeats completion focus once
+AssertionError: expected 'Received. Your report is on the recor…' to contain '911'
+
+Expected: "911"
+Received: "Received. Your report is on the record — reference 10000000. A named person owns what happens next; you can ask about this report with that reference."
+
+ ❯ src/FrontDoor.test.tsx:45:37
+     43|     await waitFor(() => expect(status.textContent).toContain('Received…
+     44|     expect.soft(status.textContent).toContain('If someone may be in da…
+     45|     expect.soft(status.textContent).toContain('911')
+       |                                     ^
+     46|     expect.soft(status.textContent).toContain('555-0199')
+     47|     expect.soft(status.textContent).not.toMatch(/provider|breaker/i)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C returned true raises live result guidance and repeats completion focus once
+AssertionError: expected 'Received. Your report is on the recor…' to contain '555-0199'
+
+Expected: "555-0199"
+Received: "Received. Your report is on the record — reference 10000000. A named person owns what happens next; you can ask about this report with that reference."
+
+ ❯ src/FrontDoor.test.tsx:46:37
+     44|     expect.soft(status.textContent).toContain('If someone may be in da…
+     45|     expect.soft(status.textContent).toContain('911')
+     46|     expect.soft(status.textContent).toContain('555-0199')
+       |                                     ^
+     47|     expect.soft(status.textContent).not.toMatch(/provider|breaker/i)
+     48|     expect.soft(document.activeElement).toBe(status)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C late initial false cannot undo a returned true latch
+AssertionError: expected 'Received. Your report is on the recor…' to contain '911'
+
+Expected: "911"
+Received: "Received. Your report is on the record — reference 10000000. A named person owns what happens next; you can ask about this report with that reference."
+
+ ❯ src/FrontDoor.test.tsx:75:78
+     73|     await act(async () => { held.resolve(response({ elevate_safety_lin…
+     74|     expect.soft(screen.queryByRole('region', { name: 'If someone may b…
+     75|     expect.soft(view.container.querySelector('#report-status')?.textCo…
+       |                                                                              ^
+     76|     expect.soft(f.count('POST', '/api/reports')).toBe(1)
+     77|     expect.soft(f.entries.filter((e) => e.path === '/api/intake/safety…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C departed submission aborts locally and late response cannot replace help
+AssertionError: submission owns a client AbortController: expected null not to be null
+ ❯ src/FrontDoor.test.tsx:166:78
+    164|     const main = screen.getByRole('main'), before = main.innerHTML
+    165|     const back = within(main).getByRole('link'); back.focus()
+    166|     expect.soft(post.signal, 'submission owns a client AbortController…
+       |                                                                              ^
+    167|     expect.soft(post.signal?.aborted).toBe(true)
+    168|     expect.soft(post.events).toContain('abort')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C departed submission aborts locally and late response cannot replace help
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ src/FrontDoor.test.tsx:167:39
+    165|     const back = within(main).getByRole('link'); back.focus()
+    166|     expect.soft(post.signal, 'submission owns a client AbortController…
+    167|     expect.soft(post.signal?.aborted).toBe(true)
+       |                                       ^
+    168|     expect.soft(post.events).toContain('abort')
+    169|     await act(async () => { held.resolve(response(admitted({ safety_li…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C departed submission aborts locally and late response cannot replace help
+AssertionError: expected [ 'initiated' ] to include 'abort'
+ ❯ src/FrontDoor.test.tsx:168:30
+    166|     expect.soft(post.signal, 'submission owns a client AbortController…
+    167|     expect.soft(post.signal?.aborted).toBe(true)
+    168|     expect.soft(post.events).toContain('abort')
+       |                              ^
+    169|     await act(async () => { held.resolve(response(admitted({ safety_li…
+    170|     expect.soft(main.innerHTML).toBe(before)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals once for a report
+AssertionError: expected <body><div>…(2)</div></body> to be <h1></h1> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <header>
++       <div
++         aria-label="Emergency guidance"
++         class="safety-line"
++         role="note"
++       >
++         <strong>
++           Emergency?
++         </strong>
++          Call 
++         <strong>
++           911
++         </strong>
++          now, or Campus Safety at 
++         <strong>
++           555-0199 (demo)
++         </strong>
++         . This page never waits on AI for an emergency.
++          
++         <a
++           href="/emergency-help"
++         >
++           Is this an emergency?
++         </a>
++       </div>
++     </header>
++     <main
++       class="deflection"
++     >
+        <h1>
+          If someone may be in danger, call 911 now
+        </h1>
++       <p>
++         Your words suggest this could be an emergency. 
++         <strong>
++           Call 911
++         </strong>
++         , or Campus Safety at 
++         <strong>
++           555-0199 (demo)
++         </strong>
++          — a person answers, immediately.
++       </p>
++       <p>
++         Your report was 
++         <strong>
++           not discarded
++         </strong>
++          — it continues on the normal path too, and the campus team will see it. Redirecting you to people is a step we record, not an exit.
++       </p>
++       <p
++         class="dim"
++       >
++         This screen is shown by a fixed rule, before any AI reads your report. It errs toward showing you this — a false alarm here is cheap; a missed emergency is not.
++       </p>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/FrontDoor.test.tsx:186:43
+    184|       await waitFor(() => expect(screen.getByRole('heading', { level: …
+    185|       const heading = screen.getByRole('heading', { level: 1 })
+    186|       expect.soft(document.activeElement).toBe(heading)
+       |                                           ^
+    187|       expect.soft(heading.getAttribute('tabindex')).toBe('-1')
+    188|       expect.soft(document.querySelector('#report-status')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals once for a report
+ FAIL  src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals zero for queued null ID
+AssertionError: expected null to be '-1' // Object.is equality
+
+- Expected:
+"-1"
+
++ Received:
+null
+
+ ❯ src/FrontDoor.test.tsx:187:53
+    185|       const heading = screen.getByRole('heading', { level: 1 })
+    186|       expect.soft(document.activeElement).toBe(heading)
+    187|       expect.soft(heading.getAttribute('tabindex')).toBe('-1')
+       |                                                     ^
+    188|       expect.soft(document.querySelector('#report-status')).toBeNull()
+    189|       expect.soft(f.count('POST', '/api/reports')).toBe(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯
+
+ FAIL  src/FrontDoor.test.tsx > FD-C StrictMode deflection focuses guidance and seals zero for queued null ID
+AssertionError: expected <body><div>…(2)</div></body> to be <h1></h1> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <header>
++       <div
++         aria-label="Emergency guidance"
++         class="safety-line"
++         role="note"
++       >
++         <strong>
++           Emergency?
++         </strong>
++          Call 
++         <strong>
++           911
++         </strong>
++          now, or Campus Safety at 
++         <strong>
++           555-0199 (demo)
++         </strong>
++         . This page never waits on AI for an emergency.
++          
++         <a
++           href="/emergency-help"
++         >
++           Is this an emergency?
++         </a>
++       </div>
++     </header>
++     <main
++       class="deflection"
++     >
+        <h1>
+          If someone may be in danger, call 911 now
+        </h1>
++       <p>
++         Your words suggest this could be an emergency. 
++         <strong>
++           Call 911
++         </strong>
++         , or Campus Safety at 
++         <strong>
++           555-0199 (demo)
++         </strong>
++          — a person answers, immediately.
++       </p>
++       <p>
++         Your report is 
++         <strong>
++           saved but still waiting in line
++         </strong>
++          — campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number.
++          
++         <strong>
++           Do not wait for it.
++         </strong>
++          Call the numbers above.
++       </p>
++       <p
++         class="dim"
++       >
++         This screen is shown by a fixed rule, before any AI reads your report. It errs toward showing you this — a false alarm here is cheap; a missed emergency is not.
++       </p>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/FrontDoor.test.tsx:186:43
+    184|       await waitFor(() => expect(screen.getByRole('heading', { level: …
+    185|       const heading = screen.getByRole('heading', { level: 1 })
+    186|       expect.soft(document.activeElement).toBe(heading)
+       |                                           ^
+    187|       expect.soft(heading.getAttribute('tabindex')).toBe('-1')
+    188|       expect.soft(document.querySelector('#report-status')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/15]⎯
+
