@@ -1421,3 +1421,10 @@ T0/off-cliff record update. F's complete local-entry finding and cache-locator h
 NEXT FIRING ACTIVE: B/led1_plan_investigator owns the independent D1 witness under P/briefs/CODEX-QG1-D1-INDEPENDENT-REGRESSION-WITNESS-2026-10-02.md,8834 bytes SHA256916599b519d070bf64dffcd239f0a33fa5eb9182472398c4cc6298267a6214af. Root verified W clean at438f7f13c766b9c214bfa8f14881817ae1b16a06. Only a new pure test class and its local capture/evidence are assigned, using unchanged session product and the exact clean fictional process environment. Setup failure cannot be called the intended red. Different F/root check before D receives a bounded product repair. D2's R234 attribution correction remains owed.
 
 Audit disposition closurePR271 stands; cost is paused, Q22 superseded, Q34/R234 answered and completed only for the ordinary records, Q33's exact save still held. All other specific holds and whole-unit/floor/clone/real-use obligations survive. Goal active and unachieved.
+
+
+## D1 red independently accepted; separate repair active — 2026-10-02T11:22:01.948699+00:00
+
+PR274 records B's local witness commit e41e0ff92d728762cc3a7ee3aa0b6d32680e0710 and F/root's bounded intended-red acceptance. The first run observed ten UnicodeEncodeError subtest errors across five malformed inputs at parser/dependency boundaries; three control methods passed. All incumbent test/product bytes were preserved. Whole B/F handbacks are saved; no HTTP/full-suite/QG acceptance follows.
+
+NEXT FIRING ACTIVE: D/first_fire_cost_door is dispatched on P/briefs/CODEX-QG1-D1-SEPARATE-PRODUCT-REPAIR-2026-10-02.md (6910 bytes SHA25675e23364b960d0a29104945459250830b6d635cf5e4c68b992372c740c2df333), from clean e41e0ff9. Only the session malformed-message boundary, append-only D2 authority attribution and new repair evidence are assigned. B's witness stays frozen. F/root check the actual result next. F1's full-app import, Q33 and all other specific holds remain. QG staysRED; cost paused; audit disposition closure stands. Platform goal active/unachieved.
