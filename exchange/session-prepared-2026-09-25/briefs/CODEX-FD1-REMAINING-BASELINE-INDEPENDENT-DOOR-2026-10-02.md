@@ -1,0 +1,9 @@
+2026-10-02T15:08:13.304929+00:00
+
+# FD1 remaining baseline independent result review
+
+T0/off-cliff read-only review. D/first_fire_cost_door, GPT-6.1 Sol High, independently check F's completed three baseline selections against frozen r3. Read the whole maker handback in investigations/CODEX-FD1-REMAINING-BASELINE-HANDBACK-2026-10-02.md. E is /Users/deepankerseth/.codex/worktrees/ed40/Libration AI Platform. Read each actual run-production-error, run-components and run-incumbent-replacement invocation, RESULT, stdout, stderr and native vitest.json under E/exchange/fd1-web-witness-2026-10-02. Verify output identities, actual selected inventories, failure classifications and limits against unchanged tests/product. Existing PM verdict stands; no rerun or repeated source-plan review.
+
+Determine whether these are meaningful behavioral baseline failures, or any concrete instrument/setup problem must be resolved before committing the witness. Account for skipped branches, known jsdom diagnostics, explicit passing controls and the exact 34 selected cases across four invocations. Do not conflate latch/focus/seal properties or assertion counts with distinct defects. No runtime, edits, commit, binding or status promotion. Return one complete verdict for root preservation and decisive byte checks. No broad audit or extra speculative prerequisites.
+
+All inherited holds remain: no Python understand/router.py/build_call even read, app.py, held SQL/Reading52, old launcher, Docker/worker219, private/vault/secrets, held verifier/landing, sealed/canon amendments, paid/model/provider/real data/activation/outreach/deploy; Q33/Q35 remain stopped. Cost remains parked. Source proposal acceptance is not product acceptance, browser/AT/floor/whole FD1/CI/clone/landing proof. Stop any refused step verbatim. Product maker B remains unarmed until committed accepted witnesses.
