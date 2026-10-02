@@ -25,3 +25,9 @@ Read the actual whole relevant submit_report body already admitted. Freeze a rea
 ## Common bounds
 
 No edits, prototypes, imports, tests, DB, Docker, browser, provider, paid run, network, Git mutation, env/config value reads, app.py, Python map generator, understand/router.py/build_call, held SQL/Reading52, private/vault/twin/founder/sealed lanes, worker219 or old launcher. No Q33/Q35 retry, proxy or alternate save. No subagents. Stop a refusal verbatim. Return finite web correction first, queue correction second, exact identities/read limits and next ready assignment. You do not self-accept your plan or make/judge its resulting product/witness. Root preserves the complete text and different B checks it.
+
+## Exact source admission correction — 2026-10-02T13:40:04.956525+00:00
+
+Root's package name in FD-W1 was mistaken: the actual main.tsx, router.tsx and SafetyLine.tsx import @tanstack/react-router, not react-router-dom. Root reread those complete main blobs. The narrow installed-source admission is corrected to W/web/node_modules/@tanstack/react-router and its directly invoked @tanstack/router-core implementation/types for the named actual navigate/readiness/state/error-control seams. Do not open unrelated React Router packages. This corrects an allowed source path; it is not a retry of any guard refusal.
+
+The exact admitted main queue source is packages/spine/intake/damper.py (78102 bytes SHA25627ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a). The packages/spine/damper.py locator was an absent-path error, not a harness refusal; read only the correct admitted source through git show. Worker remains packages/spine/intake/worker.py. No other scope changes.

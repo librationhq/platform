@@ -1488,3 +1488,8 @@ Next: save D's correction whole; give B its exact identity for the independent r
 ## FD1 cures and MB1 preparation active — 2026-10-02T13:39:07.803432+00:00
 
 PR280; D handles finite web/queue bindings, B independently rechecks, F prepares the existing MB1 three-door cure. Complete D four-cure and B web verdict preserved; see the latest LIVE CONTINUATION for exact records and briefs. No FD product/witness/config/runtime yet. Q33/Q35 held; Q34/R234 fulfilled. Cost paused, ceilings withdrawn, all explicit paid/source/privacy/real-use holds stand. Next firing remains armed; whole returned reports and actual bytes precede dispatch. Goal remains active.
+
+
+## FD1 witness authoring active — 2026-10-02T14:10:32.896373+00:00
+
+PR281: B/root accepted the bounded web specification; F authors/freeze only in ed40 codex/fd1-front-door-20261002 at mainf05c1bc6. No product/runtime/commit authorized yet. Current witness brief14704/48d43bfb... supplies exact scope and one shared test helper. B rechecks the retained queue appendix; D independently reviews F’s unapplied three-file MB1 cure. Whole reports and exact identities are in the latest LIVE CONTINUATION. Preserve finals, review actual witness/capture/selection, then explicitly dispatch the intended-red run. Q33/Q35 and all prior holds stand; costs paused and spending ceilings withdrawn. Goal active, no unit/floor/Phase1 acceptance.
