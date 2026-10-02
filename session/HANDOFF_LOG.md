@@ -1610,3 +1610,8 @@ At the prior record head C=f20242abc8c8440b45e5fdf80aad18f25d4448a9; primary mai
 ## 2026-10-02 20:40:21 UTC — RA1 independent witness source ready
 
 PR293 authored11 methods/30 cases, preserved the first refusal, corrected three finite witness defects and completed separate D/root source review. Current r2 and both whole doors are saved under P/witnesses and P/doors. No runtime or product/integration acceptance. Q33/Q35/Q36/Q37/Q38 remain unanswered. Resume from the latest RA1 witness checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md; do not repeat completed source work. Goal active/unachieved; all specific holds persist.
+
+
+## 2026-10-02T22:11:20.418155+00:00 — founder resume and synchronized main
+
+All five FIRST recommendations recorded as R231/235/236/237/238. Clean primary main now equals fresh GitHub main f05c1bc6; observed before/after receipt saved. Q33/Q38 exact original reports unavailable to original maker, no archive attempt or transcript access. PR294 finite OV1 source reviewed/UNRUN and full plan unaccepted are preserved. B composing exact DL1 candidate under Q37, F exact GS retry, D resumed OV1b review. Latest LIVE CONTINUATION in exchange/HANDOFF-2026-10-01-usage-limit-stop.md is restore point. No candidate merged; all unrelated holds survive. Cost parked; complete platform remains unproved.

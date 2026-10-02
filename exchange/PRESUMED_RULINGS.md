@@ -2944,3 +2944,31 @@ B's separate r2 closes the three finite source findings. D's whole 6342-byte ind
 The current source is P/witnesses/ra1-cure-2026-10-03-r2/test_living_audience_cure.py, 37262 bytes, a3fee66220411ced21cb75ce7d6d1ee9141faff14c4fb4469c97ab41ae486075. Its manifest is 10305/7c059e96face10f51e513979be7db24b0b5cd60c8707083b74baeefbecfa56a4 and author record is 2130/a92f70d6f072c4b0fc722590a9567e826552a63b3fc729918ebf5b7db30e63ee. The 11 methods/30 named cases and PS-102/103 remain unchanged. Original version and first refusal are preserved; no rejected history was rewritten.
 
 No behavioral red/green, import/discovery, DB, product repair, migration, full gate or integration result follows. Runtime closure and actual psycopg instrumentation remain unqualified. F cannot start product work from this static verdict. Q33/Q35/Q36/Q37/Q38 and all specific holds remain unanswered. The new source does not preserve or replace the original Q38-held report. No new guard refusal occurred.
+
+
+### PR294 — OV1 witness corrections and complete binding plan — 2026-10-02T21:01:09.103047+00:00
+
+Previous goal turn re-presented five pending founder questions and made no new platform progress. Root verified C clean at b77d5c309; no answer or synchronization is inferred. Select the existing OV1 ordinary-door B1/A2 corrections and the still-required PR225 C16 complete OV1b plan as useful independent work. T0/off-cliff records; T2 source/design for a person-risk invariant. D judges the finite plan before B authors new witness source; F separately designs the full binding mechanism; D/root remain nonmakers and review actual bytes. The exact brief is P/briefs/CODEX-OV1-FINITE-CURE-AND-COMPLETE-BINDING-PLAN-2026-10-03.md.
+
+The narrow test cure cannot close OV1 or call overflow processing safe. Every completed claim must bind to its actual durable report or dead letter, with all writers/retries/crash/concurrency/wrong-report and failed-dead-letter controls, per PR225 C16. An older residual-only disposition cannot narrow that duty. No runtime, product mutation, migration allocation, instrument/status promotion or landing is armed. All five questions and specific holds remain; cost is parked and main integration remains first on actual release. This ordinary scope decision may be struck by number.
+
+
+### PR294 finite plan accepted for witness source authoring — 2026-10-02T21:08:41.277084+00:00
+
+D's complete independent plan door (12059 bytes, SHA2566419fd98c7653d8c34193441343b3c2700f5517e6c2b28976322a506a54eef28) is saved at P/doors/CODEX-OV1-FINITE-WITNESS-PLAN-DOOR-2026-10-03.md. Root read it whole and independently inspected the complete historical848-line witness, actual headroom/worker loop and complete0129 migration. The full-capacity precondition and exact FINAL RaiseException controls address the two measured historical gaps without weakening the journey. Accept only finite plan readiness and activate B's exact new three-file exchange source charge. D/root remain separate reviewers; F owns full OV1b design.
+
+The old schema's same-campus report FK and open-dead-letter-key check do not bind the queue's actual words to an outcome. PR225 C16 remains mandatory before safe-overflow acceptance. All behavioral controls remain UNRUN; no runtime, product, migration, full unit or integration acceptance is supplied. Five founder questions and all specific holds remain unanswered.
+
+
+### PR294 finite witness source accepted; full binding remains owed — 2026-10-02T21:18:24.651684+00:00
+
+B's three new files under P/witnesses/ov1-finite-cure-2026-10-03/ are frozen. Source45983/4b4899dfa8654b79ab28fe7afa959b483f3a7db935f514cff5d92d654213468b; manifest13381/657f956fabd1b1135fe8a4b5f93c761798ae61f4847e84c765b5d7c3da98b0b6; author3079/a7df6e04b0b812b1172076fe2c6b7cf63c5dbdb170df2f99d9891668c1fb4ce0. D's whole independent source door7251/26449c1c07f8ab268c1a341647a220e91060f67f4f8cbc3131c1044bcd1ee11f is P/doors/CODEX-OV1-FINITE-WITNESS-SOURCE-DOOR-2026-10-03.md. Root read the complete historical source, complete new delta and both metadata files/doors; independently verified13 bindings, exact22-method inventory,20 byte-identical originals plus W1's one predicate, two diff operations and exact reversal. Root's first printed total11 was a summary counter error, subsequently corrected to13; no verification changed.
+
+Accept only source readiness. B1 retains the real75-second/1-second wait while requiring full CAP. A2 obtains a genuine poison finish and requires named FINAL refusals, DELETE refusal and unchanged complete queue/dead-letter evidence. Every behavioral control remains UNRUN. The d1 future failure is the actual reached guard oracle: an allowed unmark fails assertRaises before the later FINAL-text check, not necessarily at that text check. No source rewrite is needed to preserve that exact interpretation.
+
+PR225 C16 still requires the full binding design, independent witnesses, separate product maker and ordinary/bypass/integration evidence. These corrections neither close OV1 nor authorize runtime, held imports/DB, product work, allocation, promotion or landing. F's complete plan remains in progress. The original witness and all old reports remain unchanged. Five founder decisions are unanswered; no new guard refusal occurred.
+
+
+### PR295 — resume with exact releases, synchronize main and compose DL1 — 2026-10-02T22:08:00.746902+00:00
+
+Founder selected all five first recommendations; R231/235/236/237/238 recorded. Q36 completed: freshly fetched main f05c1bc6 matches remote; clean primary main fast-forwarded from cc207fd5 to f05c1bc6 with0ahead/0behind. Receipt saved. Q33/Q38 exact original content unavailable to original author, so no write attempted and no reconstruction/transcript access. Whole unavailability handback preserved. F owns Q35 GS build; D resumes OV1b review; B now owns exact DL1 integration under the saved after-release brief. Fresh-main CI run36825363479 completed/success, open PR list[]. Existing copy qualification/profiles are reused on unchanged exact main; candidate behavior and later CI/landing are still owed. No status promotion or cost restart. Current no-instrument note is ordinary provenance only; G-A3 stays RED/UNMEASURED. Root records/synchronizes and judges different makers, never authors their product/witness cures.

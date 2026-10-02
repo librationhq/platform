@@ -1,0 +1,471 @@
+{
+  "author_output": {
+    "bytes": 3079,
+    "path": "AUTHOR.md",
+    "sha256": "a7df6e04b0b812b1172076fe2c6b7cf63c5dbdb170df2f99d9891668c1fb4ce0"
+  },
+  "authority_records": [
+    {
+      "bytes": 35207,
+      "kind": "current ordinary record, bounded clause evidence",
+      "path": "exchange/SETTLEMENT-2026-10-01.md",
+      "read_lines": [
+        [
+          54,
+          88
+        ],
+        [
+          118,
+          175
+        ]
+      ],
+      "sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc"
+    },
+    {
+      "bytes": 790171,
+      "kind": "current ordinary record, bounded clause evidence",
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "read_lines": [
+        [
+          2049,
+          2053
+        ],
+        [
+          2061,
+          2061
+        ],
+        [
+          2084,
+          2084
+        ],
+        [
+          2949,
+          2953
+        ]
+      ],
+      "sha256": "28dfba817b69efecf2ac8f8fd69a07a3e3658e852b92d33524a8e3f4a8e4b5c8"
+    }
+  ],
+  "bases": {
+    "cached_main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "historical_r17": "d3c31be4c45adb9e415cb00cef0437f7988480dd",
+    "remote_freshness": "NOT_PROVED",
+    "witness": "0a948bfb66e84bd4cf52710f92215afc83a19bee"
+  },
+  "changed_spans": [
+    {
+      "operation": "replace",
+      "output_lines": {
+        "end_exclusive": 608,
+        "start": 607
+      },
+      "source_lines": {
+        "end_exclusive": 608,
+        "start": 607
+      }
+    },
+    {
+      "operation": "insert",
+      "output_lines": {
+        "end_exclusive": 857,
+        "start": 804
+      },
+      "source_lines": {
+        "end_exclusive": 804,
+        "start": 804
+      }
+    }
+  ],
+  "cliff": "off",
+  "control_records": [
+    {
+      "bytes": 11624,
+      "path": "briefs/CODEX-OV1-FINITE-CURE-AND-COMPLETE-BINDING-PLAN-2026-10-03.md",
+      "reading": "complete",
+      "sha256": "db48d6eb129f25a7ccad15e1ce32ced0f8f6e691c1212b50d9aa983cb2c9ae9d"
+    },
+    {
+      "bytes": 12059,
+      "path": "doors/CODEX-OV1-FINITE-WITNESS-PLAN-DOOR-2026-10-03.md",
+      "reading": "complete",
+      "sha256": "6419fd98c7653d8c34193441343b3c2700f5517e6c2b28976322a506a54eef28"
+    },
+    {
+      "bytes": 57566,
+      "path": "investigations/ov1-ov2-flood-queue-PLAN-INV-4754/PLAN.md",
+      "reading": "hash-authenticated; full narrative retained in independent plan door",
+      "sha256": "447fc77a6aa7755b7bc68f3a7e126b56c6fabed2f93e0c4625ef1ba75075763c"
+    },
+    {
+      "bytes": 21424,
+      "path": "doors/ov1-ov2-flood-queue-PLAN-DOOR-4761/REPORT.md",
+      "reading": "hash-authenticated; full narrative retained in independent plan door",
+      "sha256": "a7c65c2b801946ac4351dec08c1908e237ee2770a42edfa0cd5ab68c1a2e020e"
+    },
+    {
+      "bytes": 22583,
+      "path": "makers/ov1-never-deleted-WITNESS-MAKER-4770/REPORT.md",
+      "reading": "hash-authenticated; full narrative retained in independent plan door",
+      "sha256": "ce962e17fafecb4629384e1b8a04a7ad99eb10111aa776384f9c12bb985aac2a"
+    },
+    {
+      "bytes": 29030,
+      "path": "makers/ov1-never-deleted-BUILDER-4787/REPORT.md",
+      "reading": "hash-authenticated; full narrative retained in independent plan door",
+      "sha256": "91e6451b6c24768514ce5d11d1aa6c7633cd606cd257359d2a95249fd3b720a0"
+    },
+    {
+      "bytes": 28055,
+      "path": "doors/ov1-never-deleted-ORDINARY-DOOR-4806/REPORT.md",
+      "reading": "hash-authenticated; full narrative retained in independent plan door",
+      "sha256": "9416d48121225f73b5ed7294018646694d40b2121b5b3e9a5c190e3dbbf02990"
+    },
+    {
+      "bytes": 18676,
+      "path": "doors/ov1-never-deleted-BYPASS-DOOR-4807/REPORT.md",
+      "reading": "hash-authenticated; full narrative retained in independent plan door",
+      "sha256": "cf118f310167ced673cc3de8971dc833ff315da4060fc4116643bcac5b17cb5b"
+    }
+  ],
+  "delta": {
+    "A2": "separate reportless finished-row poison-drain immutability method; no edits to existing W2(d)",
+    "B1": "one predicate <= 0 becomes < CAP; all deadline/poll and assertions retained",
+    "modified_original_methods": 1,
+    "original_methods": 21,
+    "output_methods": 22,
+    "reverse_delta_exact": true,
+    "unchanged_original_methods": 20
+  },
+  "dependencies": [
+    "incumbent db_util lifecycle/DSN and actual database migrations/roles",
+    "psycopg and real runtime-role connection",
+    "FastAPI TestClient and held app import in historical W1, not followed",
+    "existing damper/worker source retained by reference; no new product read or run"
+  ],
+  "execution": "NONE",
+  "existing_bounds": {
+    "A2_poison_drain_limit": 5,
+    "CAP": "imported ADMISSION[unverified_per_window], not replaced",
+    "W1_deadline_seconds": 75,
+    "W1_poll_seconds": 1,
+    "other_historical_limits": "all retained byte-identically; no new numeric exercise bound"
+  },
+  "full_binding_status": "OWED_SEPARATE_PLAN_AND_CONTROLS",
+  "future_behavioral_controls": [
+    {
+      "basis": "985fec6261d7caeb23a35f2f5d65fd6588fa0039",
+      "expectation": "whole successor witness against unchanged historical builder, setup separately qualified",
+      "id": "clean-builder",
+      "status": "UNRUN"
+    },
+    {
+      "basis": "0a948bfb66e84bd4cf52710f92215afc83a19bee",
+      "expectation": "named old behavioral/permission failures distinguished from incidental setup failures",
+      "id": "witness-base",
+      "status": "UNRUN"
+    },
+    {
+      "expectation": "exact report-id-only FINAL guard sabotage; A2 reportless mutation must fail at reached FINAL assertion",
+      "id": "d1",
+      "status": "UNRUN"
+    },
+    {
+      "expectation": "unchanged applicable end-to-end controls from historical ordinary/bypass batteries",
+      "id": "retained-s01-s04-s12",
+      "status": "UNRUN"
+    },
+    {
+      "expectation": "full applicable unit battery, independently bound at later dispatch; no execution authorized here",
+      "id": "broader-ordinary-bypass",
+      "status": "UNRUN"
+    }
+  ],
+  "guard_refusal": "NONE",
+  "held_sources_accessed": false,
+  "independent_checkers": [
+    "D",
+    "root"
+  ],
+  "maker": "B",
+  "method_inventory": [
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        99,
+        114
+      ],
+      "method": "test_a_standing_tick_drains_a_queue_no_arrival_would_touch",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        117,
+        132
+      ],
+      "method": "test_a_tick_with_a_full_window_lands_nothing",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        134,
+        148
+      ],
+      "method": "test_one_tick_never_lands_more_than_the_cap",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        150,
+        168
+      ],
+      "method": "test_the_queue_empties_as_the_window_rolls",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        171,
+        183
+      ],
+      "method": "test_poison_in_the_queue_never_stops_the_tick",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        185,
+        206
+      ],
+      "method": "test_poison_at_the_HEAD_of_the_queue_costs_only_itself",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        208,
+        217
+      ],
+      "method": "test_a_tick_on_an_empty_queue_is_a_noop",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        228,
+        285
+      ],
+      "method": "test_no_channel_exceeds_its_cap_when_several_are_queued",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        287,
+        319
+      ],
+      "method": "test_concurrent_ticks_cannot_exceed_the_cap",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        321,
+        360
+      ],
+      "method": "test_a_tick_racing_arriving_members_cannot_exceed_the_cap",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        362,
+        401
+      ],
+      "method": "test_a_channel_at_cap_does_not_block_a_channel_with_room",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        403,
+        445
+      ],
+      "method": "test_a_row_written_without_the_column_is_landed_never_swept",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        447,
+        471
+      ],
+      "method": "test_a_row_with_no_source_channel_does_not_freeze_the_queue",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "DrainWorkerTest",
+      "lines": [
+        473,
+        486
+      ],
+      "method": "test_a_partly_full_window_admits_exactly_its_remainder",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheFloodDrainsAsTheAppRole",
+      "lines": [
+        561,
+        665
+      ],
+      "method": "test_after_a_FLOOD_the_APP_ROLE_drains_the_queue_and_the_NEXT_report_is_STORED",
+      "origin": "B1-corrected"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        718,
+        730
+      ],
+      "method": "test_a_POISON_row_is_dead_lettered_and_FINISHED",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        732,
+        744
+      ],
+      "method": "test_an_UNCHANNELED_row_is_dead_lettered_and_FINISHED",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        746,
+        767
+      ],
+      "method": "test_a_MISSING_PERMISSION_is_LOUD_keeps_the_row_and_QUARANTINES_NOTHING",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        769,
+        802
+      ],
+      "method": "test_a_FINISHED_row_REFUSES_every_write",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        804,
+        855
+      ],
+      "method": "test_a_REPORTLESS_FINISHED_row_REFUSES_every_write",
+      "origin": "A2-reportless-addition"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        857,
+        881
+      ],
+      "method": "test_a_FINISHED_HISTORY_is_not_a_BACKLOG",
+      "origin": "historical-preserved"
+    },
+    {
+      "behavior": "UNRUN",
+      "class": "TheQueueAsTheAppRole",
+      "lines": [
+        883,
+        897
+      ],
+      "method": "test_a_REPORTLESS_FINISH_with_no_DEAD_LETTER_is_REFUSED_at_COMMIT",
+      "origin": "historical-preserved"
+    }
+  ],
+  "migration": "0129 historical only; no allocation",
+  "operative_authority": [
+    "PR196: complete person-protecting follow-on OV1b",
+    "settlement Part V: distinct maker/checker ceremony",
+    "PR225 C16: complete actual durable outcome binding remains owed",
+    "PR294: finite source correction only; no status or runtime promotion"
+  ],
+  "original_Q33_Q38_reports_touched": false,
+  "product_maker": "F",
+  "requested_model": "GPT-6.1 Sol High",
+  "served_model_evidence": "unavailable",
+  "source": {
+    "bytes": 42968,
+    "commit": "985fec6261d7caeb23a35f2f5d65fd6588fa0039",
+    "lines": 848,
+    "path": "packages/spine/tests/test_drain_worker.py",
+    "sha256": "c7baabc13a5f37158a9622fc5c3a6dac01a178ecba55ac7b8667eb33f1926657"
+  },
+  "source_output": {
+    "bytes": 45983,
+    "lines": 901,
+    "path": "test_drain_worker.py",
+    "prospective_destination": "packages/spine/tests/test_drain_worker.py",
+    "sha256": "4b4899dfa8654b79ab28fe7afa959b483f3a7db935f514cff5d92d654213468b"
+  },
+  "static_checks": [
+    "AST syntax only",
+    "22-method inventory and named subtest sites",
+    "20 unchanged original method bodies and W1 exact predicate-only delta",
+    "complete source reversible by removing one added method and reversing one replacement",
+    "exact two source diff operations",
+    "raw hashes and output bindings"
+  ],
+  "status": "SOURCE_AUTHORED_UNRUN_UNACCEPTED",
+  "subtest_inventory": [
+    {
+      "argument": "positional label",
+      "labels": [
+        "un-mark",
+        "rewrite"
+      ],
+      "method": "TheQueueAsTheAppRole.test_a_FINISHED_row_REFUSES_every_write",
+      "origin": "historical byte-identical",
+      "status": "UNRUN"
+    },
+    {
+      "argument": "reportless_write",
+      "labels": [
+        "un-mark",
+        "rewrite",
+        "delete"
+      ],
+      "method": "TheQueueAsTheAppRole.test_a_REPORTLESS_FINISHED_row_REFUSES_every_write",
+      "origin": "new A2 scope",
+      "status": "UNRUN"
+    }
+  ],
+  "tier": "T2",
+  "version": 1
+}

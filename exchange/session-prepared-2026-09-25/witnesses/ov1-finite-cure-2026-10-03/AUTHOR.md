@@ -1,0 +1,15 @@
+# OV1 finite witness source author handback
+
+T2, off cliff: B authored new witness source only; D/root are independent checkers and F owns full-binding investigation/future product. Requested GPT-6.1 Sol High; served telemetry unavailable.
+
+## Exact source changes
+
+The entire fixed historical `test_drain_worker.py` is preserved outside two approved scopes. B1 changes W1's real-time headroom predicate from `<= 0` to `< CAP`, retaining the 75-second monotonic deadline, one-second polling and every assertion. A2 adds a separately named `test_a_REPORTLESS_FINISHED_row_REFUSES_every_write` for clearer attribution. It uses the incumbent poison payload, real `damper.drain_overflow` as the verified runtime role and limit 5; requires one complete dead letter and `(True, {}, None)`; checks actual RaiseException containing FINAL for un-mark/rewrite and InsufficientPrivilege for DELETE. Full queue-row and full quarantine-row snapshots remain equal after every refused write, and the original complete dead-letter payload/reason is rechecked. No row is manually finished.
+
+All 21 historical methods and original assertions remain; only W1's predicate changes. There are now 22 methods. The new method names un-mark, rewrite and delete subcases; the original successful-report subcases and active-row CHECK/FK controls remain byte-identical. No wrong-existing-report binding claim was added. The source restores exactly to the historical input by removing the new method and reversing the one predicate replacement.
+
+## Static checks and limits
+
+Authenticated the whole 42968-byte, 848-line historical source; read it in two bounded sanitized displays. Read the whole active brief and independent plan door, plus settlement/PR authority clauses. The six historical supporting records were authenticated by full raw-byte hashes; their full narrative reads are D's retained evidence, not this author's new reading receipt. A truncated authority display was recovered in bounded lines. Inert stdlib AST/literal inventory, exact method-body and reverse-delta checks, byte/hash and manifest checks only. No import, collection, py_compile, tests, DB/container, provider/network, product or Git action occurred. No guard refusal occurred. The three outputs were exclusively created through normal approved escalation.
+
+All behavioral entries are UNRUN. Existing import/fixture/role/DB setup and actual timing need separate qualification. The held app import in W1 remains a runtime prerequisite, not source-access or execution permission. Historical execution reports are not current results. Source readiness cannot close OV1/OV1b or establish overflow safety, floor/gate/E*/clone/landing acceptance. PR225 C16 still requires every finish's actual durable outcome binding and all independently designed full controls. Migration 0129 remains historical, unallocated here. All pending questions and holds remain; original Q33/Q38 report-save subjects were neither read nor saved. Restore point is the immutable historical builder/path/hash in MANIFEST.json. STOP for actual-byte review.
