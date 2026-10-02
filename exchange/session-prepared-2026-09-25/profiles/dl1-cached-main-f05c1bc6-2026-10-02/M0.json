@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "source_path": "exchange/session-prepared-2026-09-25/makers/dl1-delivery-matrix-MAKER-4733/REPORT.md",
+  "source_sha256": "0b3a8a7d441b3a0bffb99e77f01644dad047f10512f2929630c709ded38a1575",
+  "destination_path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 4
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 6,
+      "start_byte": 52,
+      "end_byte": 72
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 22,
+      "start_byte": 54,
+      "end_byte": 74
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 22,
+      "start_byte": 181,
+      "end_byte": 201
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 207,
+      "start_byte": 92,
+      "end_byte": 112
+    }
+  ],
+  "machine_numbers": [],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": null,
+    "disclosures": []
+  }
+}

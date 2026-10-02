@@ -1,0 +1,12 @@
+{
+  "checker": "B-led1_plan_investigator-independent-profile-checker",
+  "decision": "APPROVE",
+  "destination_path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4794.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_blob_sha256": null,
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M2.json",
+  "profile_sha256": "1cbc32f83d5e8b471bee0766ae5690d5c520d3c522d434838b3e0ceb72280ee8",
+  "source_sha256": "7a1da9d43ebe5e28054b06358f0a1c5d294445ed43bd0a923bea014ee25bed04",
+  "version": 1
+}

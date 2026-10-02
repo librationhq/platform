@@ -1578,3 +1578,8 @@ Existing PR reader authority reconciled (PR288); public report copier plan indep
 ## 2026-10-02T17:57:22.116041+00:00 — public report copier qualified for its bounded scope
 
 One independent 30-test fictional run passed after the finite Git-read cure. Exact source, original source, raw logs and complete worker reports are saved; PR289 records root verification. Q36/Q37 still await answers; no synchronization, real report copy, PR or main merge. Resume from the latest integration checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. All specific holds remain; goal active/unachieved.
+
+
+## 2026-10-02T18:19:42.148807+00:00 — six DL1 profiles and approvals preserved
+
+PR290: exact cached-main copy metadata independently approved and root-verified. Actual copying and integration remain held pending Q36/Q37. Resume from the latest integration checkpoint; no repeat sweep, tests or helper work. Goal active/unachieved.

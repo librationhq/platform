@@ -2870,3 +2870,23 @@ The initial actual-source door found one P1 issue (RC-1): Git reads could attemp
 Under the exact runtime brief, D observed one unchanged 30-method fictional unittest run: 30 passed, 0 failures/errors/skips, native exit 0; unittest reports 3.177 seconds. Root independently matched the complete AST/raw-log/receipt inventory, all four unchanged input identities and every retained raw-output digest. The whole runtime handback is P/doors/CODEX-PUBLIC-REPORT-COPIER-RUNTIME-HANDBACK-2026-10-02.md, 2626 bytes, SHA256 09e983e1d30e6ca0d48e9509e77232d3582204acf57fc91dc4f6b1f87bac04a7. P/scripts/public-report-copy-2026-10-02/ preserves the qualified helper, interface, witness, pinned guard, initial source, input manifest and raw result. RESULT.json is 5389 bytes, SHA256 3c9622f9d175546acd440db9b808524a2341926ea0508b47eec241b96ff7c7a1; stderr.log is 4901 bytes, SHA256 5ed8e67ee18497d7c7cb9469f6c154a64d779e75e3371ab5e045a13be8ec97c1; stdout is empty.
 
 Accept these bounded instrument results and preserve them through a normal records-only checkpoint. This is no actual report-profile/output approval or DL1/platform/CI/clone/landing acceptance. Independent semantic profile approval, fixed current main binding and single-writer custody remain required. No repeat run is needed without changed inputs or a concrete concern. The 30-second child bound is infrastructure containment only; fictional Git dates are fixture data, not a clock override. Q33/Q35/Q36/Q37 and all specific holds remain. Cost is parked. No new founder decision was required for this ordinary engineering correction.
+
+
+## PR290 — Prepare the six DL1 copy profiles without entering held integration
+
+Recorded 2026-10-02T18:08:54.857260+00:00. T2 privacy/evidence metadata; root records are T0. The founder may strike this ordinary engineering decision.
+
+The qualified copier is complete for its bounded scope. Prepare its six exact input profiles and obtain different-agent approval of their actual bytes while Q36/Q37 remain open. F makes profiles; B reviews them and authors detached approvals; root verifies the bindings. Use only the previously accepted six-source coverage, eight account-prefix coordinates, exact destination allowlist, pinned guard and cached main f05c1bc6. This completes necessary integration input work without repeating the sweep or tests. Waiting before preparing these stable inputs would add no evidence.
+
+Root verified the two selected destination directories absent from available parent trees at that fixed local commit, with lazy fetch and all transport denied. Fresh GitHub state remains unknown. The profiles do not authorize copying or landing and cannot silently survive a changed main binding. Any later fresh main change requires corresponding exact binding review, with these records preserved. No substantive promise, acceptance floor, spending authority or hold is altered.
+
+The complete assignment is P/briefs/CODEX-DL1-EXACT-COPY-PROFILES-2026-10-02.md. Source/approval writing is confined to a new owned temporary home; root alone preserves accepted records in C. Actual transformations, Q36 synchronization, Q37 held gates and landing remain unarmed. All specific holds survive; cost stays parked. Reversal costs only ordinary preparation work and leaves historical reports intact.
+
+
+### PR290 profiles and independent approvals preserved — 2026-10-02T18:19:42.148807+00:00
+
+F's six profiles and different B's six detached approvals are complete for cached main f05c1bc6. B's whole verdict is P/doors/CODEX-DL1-COPY-PROFILES-INDEPENDENT-DOOR-2026-10-02.md; it explicitly challenged and accepted PR290 only as bounded metadata preparation. Root read all13 actual JSON files and independently verified closed schemas/types, every source/destination binding, source hashes, eight exact admitted extents, all profile/approval digests and the frozen manifest. The files are preserved byte-for-byte under P/profiles/dl1-cached-main-f05c1bc6-2026-10-02/.
+
+Root and B independently established selected-directory absence from available parent trees at the fixed cache with transport denied. B corrected an overstrict empty-stderr assertion: Git's Darwin temporary-directory warning did not change the exit0/empty selected stdout result. The warning and correction remain in B's full report; no guard refusal or repeat command was inferred.
+
+Accept only these exact preparation records. No helper execution, transformed report, destination write, source mutation, fresh remote verification or landing occurred. Changed main requires new exact bindings and review. Q36/Q37 and all other holds remain. The next first-integration step is the already asked hold release and fresh-main qualification, not another copier design, sweep or test round.

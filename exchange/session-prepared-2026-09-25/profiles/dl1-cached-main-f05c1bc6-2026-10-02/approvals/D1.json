@@ -1,0 +1,12 @@
+{
+  "checker": "B-led1_plan_investigator-independent-profile-checker",
+  "decision": "APPROVE",
+  "destination_path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-delta-c3e62e5c.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_blob_sha256": null,
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D1.json",
+  "profile_sha256": "5e269280181aa39e3d0f2e0dba4cf6ddd034acc7c8bc97765b4a67b0ee33b2ea",
+  "source_sha256": "372fffd39239939ee950b3ae6cf4bfa55fdda24259084ec6a6b8a68981f9c2c4",
+  "version": 1
+}

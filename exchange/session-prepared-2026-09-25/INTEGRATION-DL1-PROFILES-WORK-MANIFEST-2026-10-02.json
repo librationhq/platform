@@ -1,0 +1,143 @@
+{
+  "recorded_utc": "2026-10-02T18:21:22.848431+00:00",
+  "base_commit": "00e3fec1c727b30454e68089991477d03e473814",
+  "basis": "Founder integration direction; PR290 six-profile cached-main preparation only. Q36/Q37 remain unanswered.",
+  "manifest_path": "exchange/session-prepared-2026-09-25/INTEGRATION-DL1-PROFILES-WORK-MANIFEST-2026-10-02.json",
+  "manifest_change": "new; other21 paths listed without a recursive self-digest",
+  "files": [
+    {
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "change": "append",
+      "bytes": 778838,
+      "sha256": "ce30b3076e2b5c8f64c617b447af952573bed9c5f2053f736474923c63c37f35",
+      "preserved_prefix_bytes": 775670,
+      "preserved_prefix_sha256": "9f3521bb9aeba982974b86459d4edfae9f6349c63c9574df0272a1778d82a821"
+    },
+    {
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "change": "append",
+      "bytes": 1149272,
+      "sha256": "38a8b8611266dd38c4a61ece0977a9f708eef73341a170b9931d4fc939a77d62",
+      "preserved_prefix_bytes": 1147162,
+      "preserved_prefix_sha256": "66f844a20012946fba413a656648bd9df4439d9f44e8b36a6b9c74cfe915c796"
+    },
+    {
+      "path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+      "change": "append",
+      "bytes": 188901,
+      "sha256": "faaaa795cd3444b9e3cda9b93b7ea8aef9828bca3930975747888543ea2bd438",
+      "preserved_prefix_bytes": 186791,
+      "preserved_prefix_sha256": "19d91b250b0bfcff838ebca89ad4a80a907a05e6ebdf852a8abbbcadea219727"
+    },
+    {
+      "path": "session/HANDOFF_LOG.md",
+      "change": "append",
+      "bytes": 181745,
+      "sha256": "38481d37e1cdd6acedd445806bc80cd152d29f048ff8326436591217109e9924",
+      "preserved_prefix_bytes": 181410,
+      "preserved_prefix_sha256": "bee6d04a153d863d6d1a40ea0bde176ae8cb19e9cf5244a0ac6d8f08522c2f5b"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-DL1-EXACT-COPY-PROFILES-2026-10-02.md",
+      "change": "new",
+      "bytes": 7653,
+      "sha256": "8ab71d83fc9fab12a2bd9fac7a94b19066d578edcbb57a78d57ae53c1e60d270"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/makers/CODEX-DL1-COPY-PROFILES-MAKER-HANDBACK-2026-10-02.md",
+      "change": "new",
+      "bytes": 2616,
+      "sha256": "3b1426b87c476201a3a9aebc1bfe43c0e1a55b8cd1850ebd1594adeaf02560d7"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-DL1-COPY-PROFILES-INDEPENDENT-DOOR-2026-10-02.md",
+      "change": "new",
+      "bytes": 4077,
+      "sha256": "adaa004e8c754abe4ae0391b3edcc3a730732e94886d8498db4c9585df3c6ffa"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D0.json",
+      "change": "new",
+      "bytes": 742,
+      "sha256": "e9dbc6d7ebe203d1ef040c6ed167dca8f0f2d91693b13c9529dfea3b224507a8"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D1.json",
+      "change": "new",
+      "bytes": 772,
+      "sha256": "5e269280181aa39e3d0f2e0dba4cf6ddd034acc7c8bc97765b4a67b0ee33b2ea"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D2.json",
+      "change": "new",
+      "bytes": 767,
+      "sha256": "f5dbe37e49716f666bb60a2cf016cf1b63f754bbff188002c1000171a2136bdf"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M0.json",
+      "change": "new",
+      "bytes": 1299,
+      "sha256": "001f5564bf01258b18a758e0450dfac456091a7f0dc6db335e0b56ad4b58a97d"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M1.json",
+      "change": "new",
+      "bytes": 904,
+      "sha256": "fdb0b4017ccd7c1b919eec2700b80fde1c5101fc0cc3643f8f56101cac09afa4"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M2.json",
+      "change": "new",
+      "bytes": 1164,
+      "sha256": "1cbc32f83d5e8b471bee0766ae5690d5c520d3c522d434838b3e0ceb72280ee8"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D0.json",
+      "change": "new",
+      "bytes": 658,
+      "sha256": "77e52cc31dc455d1290d15bc429834a1e36de1a650a42b012ca34995600abea5"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D1.json",
+      "change": "new",
+      "bytes": 673,
+      "sha256": "a5b49bbeb73b812baf51d5f09c135b2e4edf77283ed27e2d33469dc2147d5ca5"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D2.json",
+      "change": "new",
+      "bytes": 666,
+      "sha256": "a8fca8e7a3d73799c36a39f7aa6e4f361160d3afe98d6afc054c0244cbcacd32"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M0.json",
+      "change": "new",
+      "bytes": 660,
+      "sha256": "4c8847f0144e3cd3d1d4b06f317c3ba886f71959dccca8578f3856df206647dc"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M1.json",
+      "change": "new",
+      "bytes": 669,
+      "sha256": "9679a939a2d5758bc334f10d324ce07dda5ad22f19faa95c3fe310cd5cd225cd"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M2.json",
+      "change": "new",
+      "bytes": 660,
+      "sha256": "c279d2be2083b9ac8b4c4be563794e679ef197f4a0b0d6f0dd13d67fe762073f"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/MANIFEST.json",
+      "change": "new",
+      "bytes": 5068,
+      "sha256": "c4ce89921d02e7473c7cd2a3c52137a8e2f1a44bac1e38df1bda3db9d6b24a00"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/README.md",
+      "change": "new",
+      "bytes": 1396,
+      "sha256": "a6c59d6f25eb8833b834334b0f13fafd26e51937b02ec0129db445fdf202a300"
+    }
+  ]
+}

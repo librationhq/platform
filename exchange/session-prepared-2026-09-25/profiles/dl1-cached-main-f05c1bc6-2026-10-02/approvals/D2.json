@@ -1,0 +1,12 @@
+{
+  "checker": "B-led1_plan_investigator-independent-profile-checker",
+  "decision": "APPROVE",
+  "destination_path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-recheck.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_blob_sha256": null,
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D2.json",
+  "profile_sha256": "f5dbe37e49716f666bb60a2cf016cf1b63f754bbff188002c1000171a2136bdf",
+  "source_sha256": "c54ac2f8fc0c015930e2b33f443552b1980ab3f8313665fde212fb961cd67bea",
+  "version": 1
+}

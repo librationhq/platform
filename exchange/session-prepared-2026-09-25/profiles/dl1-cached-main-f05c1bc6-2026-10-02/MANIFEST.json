@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "scope": "six DL1 profiles only; no approvals or report copies",
+  "source_commit": "00e3fec1c727b30454e68089991477d03e473814",
+  "cached_main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage_records": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-DL1-SIX-REPORTS-ANNOTATION-HANDBACK-2026-10-02.md",
+      "sha256": "f6570155b8b539ef8b7bc2bae506c2e153628fb7a5a8b5be2dc34fa3d75f74c1"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-DL1-SIX-REPORTS-NAME-COVERAGE-SUPPLEMENT-2026-10-02.md",
+      "sha256": "29200f290e9ede6964bc2a4266a4de8037cb7d237c611cf413a1b670b7b08325"
+    }
+  ],
+  "main_absence_basis": "Root local parent-tree verification recorded in the authenticated profile brief; independent B verification remains owed.",
+  "profiles": [
+    {
+      "id": "D0",
+      "local_path": "profiles/D0.json",
+      "repository_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D0.json",
+      "byte_count": 742,
+      "sha256": "e9dbc6d7ebe203d1ef040c6ed167dca8f0f2d91693b13c9529dfea3b224507a8",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/dl1-delivery-matrix-DOOR-4746/REPORT.md",
+      "source_byte_count": 29964,
+      "source_sha256": "4fc1216eeb6f5fc8a9003475c4956264a92775c2245d400cd95851ac1b97526b",
+      "destination_path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746.md"
+    },
+    {
+      "id": "D1",
+      "local_path": "profiles/D1.json",
+      "repository_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D1.json",
+      "byte_count": 772,
+      "sha256": "5e269280181aa39e3d0f2e0dba4cf6ddd034acc7c8bc97765b4a67b0ee33b2ea",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/dl1-delivery-matrix-DOOR-4746/REPORT-DELTA-C3E62E5C.md",
+      "source_byte_count": 17769,
+      "source_sha256": "372fffd39239939ee950b3ae6cf4bfa55fdda24259084ec6a6b8a68981f9c2c4",
+      "destination_path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-delta-c3e62e5c.md"
+    },
+    {
+      "id": "D2",
+      "local_path": "profiles/D2.json",
+      "repository_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D2.json",
+      "byte_count": 767,
+      "sha256": "f5dbe37e49716f666bb60a2cf016cf1b63f754bbff188002c1000171a2136bdf",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/dl1-delivery-matrix-DOOR-4746/REPORT-RECHECK-093314C0.md",
+      "source_byte_count": 15236,
+      "source_sha256": "c54ac2f8fc0c015930e2b33f443552b1980ab3f8313665fde212fb961cd67bea",
+      "destination_path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-recheck.md"
+    },
+    {
+      "id": "M0",
+      "local_path": "profiles/M0.json",
+      "repository_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M0.json",
+      "byte_count": 1299,
+      "sha256": "001f5564bf01258b18a758e0450dfac456091a7f0dc6db335e0b56ad4b58a97d",
+      "source_path": "exchange/session-prepared-2026-09-25/makers/dl1-delivery-matrix-MAKER-4733/REPORT.md",
+      "source_byte_count": 22638,
+      "source_sha256": "0b3a8a7d441b3a0bffb99e77f01644dad047f10512f2929630c709ded38a1575",
+      "destination_path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733.md"
+    },
+    {
+      "id": "M1",
+      "local_path": "profiles/M1.json",
+      "repository_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M1.json",
+      "byte_count": 904,
+      "sha256": "fdb0b4017ccd7c1b919eec2700b80fde1c5101fc0cc3643f8f56101cac09afa4",
+      "source_path": "exchange/session-prepared-2026-09-25/makers/dl1-delivery-matrix-MAKER-4733/REPORT-FOLLOWUP.md",
+      "source_byte_count": 11847,
+      "source_sha256": "d3c7c0efdc51dedba61e3b81fbb13c752a77056e1571b240ad81c470b2cc9168",
+      "destination_path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733-followup.md"
+    },
+    {
+      "id": "M2",
+      "local_path": "profiles/M2.json",
+      "repository_path": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M2.json",
+      "byte_count": 1164,
+      "sha256": "1cbc32f83d5e8b471bee0766ae5690d5c520d3c522d434838b3e0ceb72280ee8",
+      "source_path": "exchange/session-prepared-2026-09-25/makers/dl1-delivery-matrix-CURE-MAKER-4794/REPORT.md",
+      "source_byte_count": 18084,
+      "source_sha256": "7a1da9d43ebe5e28054b06358f0a1c5d294445ed43bd0a923bea014ee25bed04",
+      "destination_path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4794.md"
+    }
+  ],
+  "use_preconditions": [
+    "Independent profile review and detached approvals by B; root byte verification.",
+    "Q36 fresh-main qualification and Q37 selected integration scope remain held.",
+    "Explicit real-copy dispatch and output review remain required; changed main requires preserved new bindings and review."
+  ]
+}
