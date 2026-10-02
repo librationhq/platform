@@ -102,16 +102,16 @@ The columns are fixed: `id · class · capability · mechanism · witness · flo
 
 ## Counts
 ```text
-rows: 212
+rows: 213
 class loop: 16
 class ac: 72
-class journey: 25
+class journey: 26
 class integration: 19
 class refusal: 63
 class scope: 17
 state GREEN: 59
 state AMBER: 60
-state RED: 63
+state RED: 64
 state WAITS-FOUNDER: 12
 state SCOPE-PHASE-2: 12
 state SCOPE-PHASE-4: 2
@@ -335,3 +335,4 @@ state SUPERSEDED: 1
 | R-S1.overflow-delete | refusal | The Gate A role swap loses reports: spine_app has no DELETE on the spine schema (0116:50 grants SELECT, INSERT, UPDATE) while the damper deletes overflow rows from spine.intake_overflow (packages/spine/intake/damper.py:977, 1012, 1100); its intake_meta.content_keys delete (:1037) is lawful — 0116:60 grants DELETE on every intake_meta table and test_access_matrix.py:411-418 pins it as designed; test_access_matrix asserts DELETE false on spine.* as law; driven 2026-09-01 as latent (crucible/BOOK_V_THE_GAP_LIST.md:1581: a post-flood submit is wholly lost once the app runs as spine_app). Static evidence at 96a6c051 (INV-JP-7 S6), not re-driven. The capability owed: no report is lost when the damper runs as spine_app | — |  | n/a | evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-7.md | RED |
 | G-A14-f | ac | §5.1a(iv) — the route docstring's own label reads (iii); in ARCHITECTURE.md §5.1a, (iii) is the `stop_reason: refusal` floor and the open-breaker elevation of the 911 line is (iv) (records door 4578, A21): the intake surface reads the safety-posture route on load to elevate the standing 911 line during a provider outage. The route stands (app.py, /api/intake/safety-posture); no file under web/ reads it (measured by the co-founder account, INV-JP-1 §6 item 3, and by maker 4580 at 12c32372 — evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md:68, landed with #263; records door 4578's A21 read the attribution against the tree at #261's tip a70a262a, before #263 (records door 4604 A13, A19) — records door 4604 B1); a gap of AC-14 | — |  | UNMEASURED | evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md | RED |
 | G-J3-f | journey | Journey 3's forged approvals: door 4551's own sabotages D1 (a route sealing a constant approver name in place of the operator's handle, console_api.py:1761) and D2 (the confession route without its session guard) left the rehearsal green (DOOR-4551.md:137-138), and whether any other test refuses D1 is not established (INV-JP-2 §4 item 1). Owed: a witness that refuses both | — |  | n/a | evidence/doors/m4-j3-2026-09-25/DOOR-4551.md; evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-2.md | RED |
+| J-QG-1 | journey | Ruling213: every console data/identity read requires a witnessed operator session; exact four bootstrap/control exceptions are PRESUMED PR-218. Queue, evidence, send posture and notices guarded; browser retires protected children on observed session loss/change. Unit in flight at source checkpoint, not landed; complete independent unit evidence and exact bindings remain owed. | route:GET /api/console/queue; route:GET /api/console/cards/{card_id}/evidence; route:GET /api/console/send-posture; route:GET /api/console/cards/{card_id}/notices | tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG; tests/test_journey_3_recipient_guided.py::RecipientGuided::test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them | n/a | evidence/doors/qg-1/ORDINARY-RECORDS.md; exchange/qg1-witness-2026-10-01/REPORT.md; exchange/qg1-product-2026-10-01/MAKER.md | RED |

@@ -2089,3 +2089,16 @@ at build time (stripped, never logged; loopback-only host overrides for
 witnesses). Per-step routing + prices are founder-ratified ROWS (the
 next slice); budgets stay canon-quoted in pipeline.py; fallback is
 ADMIT-time only and rides the health slice.
+
+
+## QG-1 dated correction — 2026-10-02, candidate implementation not landed
+
+Ruling213 closes console data reads; the exact bootstrap/control interpretation is PRESUMED PR-218, accepted by the complete QG plan recheck. Source checkpoint9af00f68464b22a6a066f31b8e5426199b9acdbc guards queue, card evidence, send posture and card notices with incumbent require_operator before protected handler data connections. An active local witnessed operator is required; existing tenant/reader, shielding, validation, flat-miss and authenticated response behavior remain obligations. This is authentication, not a new role/zone clearance.
+
+Exactly four authentication-bootstrap/control pairs remain sessionless: POST /api/console/session/login; POST /api/console/session/logout; GET /api/console/session/oidc/start; GET /api/console/session/oidc/callback. They grant no console data access; whoami remains guarded. No prefix or fifth data exemption follows. The accepted static inventory is51 decorators (20GET/31POST), including18 data/identity GET declarations; this is not a measured runtime resolved-route count.
+
+ConsoleShell mounts Storm and ThisSeat under SessionRead and CaseRoom under witnessed identity plus card context. Loading/out/error leaves protected children unmounted; sign-in remains outside. Observed identity/card loss or change retires contexts; equal-identity DOM/draft semantics and explicit human ceremonies remain. Server authentication is authoritative per request. This dated correction supersedes old open-read claims while preserving their history.
+
+Continuous expiry observation, copied-token revocation, in-flight cancellation, general overlapping-refresh repair and wider operator role/zone authority are not established; AUTH-R1/INS-1 and SEC-7 retain their follow-ons. The outer SessionRead rail witness alone does not prove retirement through the private ThisSeat wrapper on internally observed shell change; independent production-composition review remains.
+
+The existing DRAFT, not locked mark seats no words. Ordinary/bypass/design review, complete named E* sabotage reach, two stale journey bindings/physical act1, actual full oracle/CI/clone and two final independent landing checks remain owed. Map regeneration/drift is outstanding under the held-source read boundary, without a manual substitute. Exact evidence: evidence/doors/qg-1/ORDINARY-RECORDS.md.
