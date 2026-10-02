@@ -1,0 +1,24 @@
+{
+  "exit_code": 1,
+  "timed_out": false,
+  "stdout": "",
+  "stderr": "..FFF\n======================================================================\nFAIL: test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='sexual_violence', phrase='me agredieron sexualmente', stem='me agredieron sexualmente')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/packages/spine/tests/test_intake.py\", line 1065, in test_selected_phrases_detected\n    self.assertIs(tripwire_hit(phrase), True)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not True\n\n======================================================================\nFAIL: test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='sexual_violence', stem='me agredieron sexualmente')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/packages/spine/tests/test_intake.py\", line 1081, in test_selected_stems_fire_on_own_text\n    self.assertIs(tripwire_hit(stem), True)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not True\n\n======================================================================\nFAIL: test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='sexual_violence', stem='me agredieron sexualmente')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/packages/spine/tests/test_intake.py\", line 1075, in test_selected_stems_seated_in_named_class\n    self.assertIn(stem, seated[cls])\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\nAssertionError: 'me agredieron sexualmente' not found in ['rape', 'raped', 'was raped', 'been raped', 'rape me', 'raping', 'sexual assault', 'sexually assault', 'assaulted me', 'molested', 'groped', 'groping', 'forced me', 'forcing me', 'drugged', 'spiked my drink', 'touched me', \"won't let me leave\", \"wouldn't let me leave\", 'held me down', 'me viol\u00f3', 'me violaron', 'violaci\u00f3n', 'violarme', 'abuso sexual', 'abus\u00f3 de m\u00ed', 'me toc\u00f3', 'me manose\u00f3', 'me manosearon', 'me drogaron', 'agresi\u00f3n sexual', 'me forz\u00f3', 'no me dej\u00f3 salir', 'no me dejaba salir', 'was assaulted', 'been assaulted', 'got assaulted', 'wont let me leave', 'wouldnt let me leave', 'held her down', 'pinned me down', 'pinned her down', 'dragging her into', 'dragged her into', 'dragging a girl', 'dragging a woman', 'screaming for help', 'drink was spiked', 'drink got spiked', 'roofie', 'nonconsensual', 'non-consensual', 'non consensual', 'didnt consent', \"didn't consent\", 'did not consent', 'touching me', 'dragging her away', 'dragging her out', 'dragged her away', 'dragged her out', 'dragging him into', 'dragged him into', 'dragging someone into', 'dragged someone into', 'dragged her to', 'abusaron de mi', 'me tocaron sin permiso', 'no me deja salir de su cuarto']\n\n----------------------------------------------------------------------\nRan 5 tests in 0.002s\n\nFAILED (failures=3)\n",
+  "utc_start": "2026-10-02T22:15:43.285202+00:00",
+  "utc_end": "2026-10-02T22:15:43.506887+00:00",
+  "monotonic_seconds": 0.22151333303190768,
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest"
+  ],
+  "cwd": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814",
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_TEST_WORKER": "0"
+  },
+  "manifest_sha256": "1f3209496251d03bb865f8e2f7e2237eaebce693b4e8a0dfba1c83edb6b4bd0b"
+}

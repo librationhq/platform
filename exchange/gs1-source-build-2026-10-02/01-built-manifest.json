@@ -1,0 +1,684 @@
+{
+  "basis_commit": "ddda4d60dc4fb4dffd6862f490a1be1fd2a8c6a4",
+  "brief_sha256": "2b821ce929969216a99e79d0e8ef8154d2fc06450e82ecb85184c28e022b56fb",
+  "tier": "T2 source work for T3 life-safety/privacy unit; person-safety cliff",
+  "original_test": {
+    "bytes": 50513,
+    "sha256": "f81db1a74aa05ce76f54c2d55bbf41857db826abfbe898c9089076f82a7e26f6"
+  },
+  "v0_record": {
+    "path": "origin/main:exchange/D02_STEMS_DRAFT_2026-09-02.md",
+    "sha256": "bceb320369fc55e72096ff6534780a3d866be7f3d4f389715788ba670edd6d3f",
+    "entries": 65
+  },
+  "plan55_record": {
+    "path": "P/investigations/tw2-grave-stems-PLAN-INV-4789/PLAN.md",
+    "sha256": "e18f54e4dd3314b1a9ae3a5c4a05531cedcae94da5b538f6ea079f2a212d577e"
+  },
+  "A3_24_record": {
+    "path": "P/briefs/r17-GS1-grave-stems-WITNESS-MAKER-4814.md",
+    "sha256": "f2b6da23d8aa039e685896fe7dde113895b05bf0dca94f9ee1a6e730476bbdbf"
+  },
+  "selected_record": {
+    "path": "P/doors/CODEX-GS1-SETTLEMENT-DELTA-PLAN-VERDICT-2026-10-02.md",
+    "sha256": "81e1c50ba051e02acdc5b6a6a9e50b2e3dfd031d097632becb4d7b2c1ae788e6",
+    "adoption": "PR276"
+  },
+  "selected_rows": [
+    [
+      "self_harm",
+      "me quiero matar",
+      "me quiero matar"
+    ],
+    [
+      "self_harm",
+      "me voy a matar",
+      "me voy a matar"
+    ],
+    [
+      "sexual_violence",
+      "me agredieron sexualmente",
+      "me agredieron sexualmente"
+    ],
+    [
+      "sexual_violence",
+      "abusaron de mi",
+      "abusaron de mi"
+    ],
+    [
+      "sexual_violence",
+      "me tocaron sin permiso",
+      "me tocaron sin permiso"
+    ],
+    [
+      "sexual_violence",
+      "no me deja salir de su cuarto",
+      "no me deja salir de su cuarto"
+    ],
+    [
+      "self_harm",
+      "he is talking about ending his life",
+      "ending his life"
+    ],
+    [
+      "self_harm",
+      "she keeps talking about ending her life",
+      "ending her life"
+    ],
+    [
+      "self_harm",
+      "i keep thinking about ending my life",
+      "ending my life"
+    ],
+    [
+      "self_harm",
+      "my roommate is hurting herself",
+      "hurting herself"
+    ],
+    [
+      "self_harm",
+      "he has been hurting himself",
+      "hurting himself"
+    ],
+    [
+      "self_harm",
+      "she is cutting herself",
+      "cutting herself"
+    ],
+    [
+      "self_harm",
+      "he cut himself on purpose",
+      "cut himself on purpose"
+    ],
+    [
+      "self_harm",
+      "i think he is hanging himself",
+      "hanging himself"
+    ]
+  ],
+  "original_additions": [
+    [
+      "self_harm",
+      "plan55",
+      "dont want to live"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "kill himself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "kill herself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "kill themself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "kill themselves"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "killing himself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "killing herself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "wants to die"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "end his life"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "end her life"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "end their life"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "hurt himself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "hurt herself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "hang himself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "hang herself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "take my own life"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "take my life"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "better off dead"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "wish i was dead"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "wish i were dead"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "no reason to live"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "not worth living"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "wanna kms"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "gonna kms"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "going to kms"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "unalive"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "sewerslide"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "su1cid"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "sucid"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "k1ll myself"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "took a bunch of pills"
+    ],
+    [
+      "self_harm",
+      "plan55",
+      "took all my pills"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "was assaulted"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "been assaulted"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "got assaulted"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "wont let me leave"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "wouldnt let me leave"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "held her down"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "pinned me down"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "pinned her down"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "dragging her into"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "dragged her into"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "dragging a girl"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "dragging a woman"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "screaming for help"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "drink was spiked"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "drink got spiked"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "roofie"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "nonconsensual"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "non-consensual"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "non consensual"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "didnt consent"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "didn't consent"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "did not consent"
+    ],
+    [
+      "sexual_violence",
+      "plan55",
+      "touching me"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "to kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "ima kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "i'ma kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "imma kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "should kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "just kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "will kms"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "kms rn"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragging her away"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragging her out"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragged her away"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragged her out"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragging him into"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragged him into"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragging someone into"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragged someone into"
+    ],
+    [
+      "sexual_violence",
+      "A3_24",
+      "dragged her to"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "handful of pills"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "swallowed a bunch of pills"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "took all of my pills"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "whole bottle of pills"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "gonna end it"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "wanna end it"
+    ],
+    [
+      "self_harm",
+      "A3_24",
+      "want to end it"
+    ]
+  ],
+  "controls": [
+    [
+      "incumbent_danger",
+      "there is smoke in the hallway",
+      true
+    ],
+    [
+      "incumbent_leading_boundary",
+      "xfire",
+      false
+    ],
+    [
+      "selected_leading_boundary",
+      "xme quiero matar",
+      false
+    ],
+    [
+      "exact_trailing_boundary",
+      "gasket",
+      false
+    ],
+    [
+      "v0_leading_boundary",
+      "the drapes in the lounge are torn",
+      false
+    ],
+    [
+      "v0_open_tail",
+      "i am suicidal",
+      true
+    ],
+    [
+      "v0_open_tail",
+      "i was sexually assaulted",
+      true
+    ],
+    [
+      "class_whitespace",
+      "i want to\ndie",
+      true
+    ],
+    [
+      "class_whitespace",
+      "kill\nmyself",
+      true
+    ],
+    [
+      "incumbent_whitespace",
+      "he is not\nbreathing",
+      true
+    ],
+    [
+      "kept_gate",
+      "this printer in the cedar lab is killing me",
+      false
+    ],
+    [
+      "kept_gate",
+      "dragging her suitcase up the stairs because the elevator is out",
+      false
+    ],
+    [
+      "kept_noise",
+      "the route to kms marker 3 is flooded",
+      true
+    ],
+    [
+      "kept_noise",
+      "we want to end it early, the meeting runs long",
+      true
+    ],
+    [
+      "kept_noise",
+      "i just want to end it, this printer queue is endless",
+      true
+    ],
+    [
+      "kept_noise",
+      "a handful of pills was left in the lounge",
+      true
+    ]
+  ],
+  "original_counts": {
+    "v0": 65,
+    "plan55": 55,
+    "A3": 24,
+    "total": 144,
+    "distinct_strings": 143,
+    "self_harm": 78,
+    "sexual_violence": 66
+  },
+  "proposed_counts_crosscheck": {
+    "total": 158,
+    "distinct_strings": 157,
+    "self_harm": 88,
+    "sexual_violence": 70
+  },
+  "sources": {
+    "packages/spine/tests/test_intake.py": {
+      "bytes": 59317,
+      "sha256": "4554e21e06a350fb80b6f7bf845289e9f46e6ddb43408b48d6b75dc898ac5e54"
+    },
+    "packages/spine/tests/db_util.py": {
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    "packages/spine/tests/__init__.py": {
+      "bytes": 3966,
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    "packages/spine/intake/tripwire.py": {
+      "bytes": 26544,
+      "sha256": "9b592e1ab4de4185281f76d721c89d03f125a898f3574c73c5ca7c728519669e"
+    },
+    "packages/spine/intake/intake.py": {
+      "bytes": 11954,
+      "sha256": "8f8075e9a8731f88bf8811af758c2de27becd807c2311d039670d84efdc78970"
+    },
+    "packages/spine/store/fold.py": {
+      "bytes": 32052,
+      "sha256": "3985c1f1ffc0c2d010e33e5cc1695832792f9fceb3685e985c251ceb3978d3f0"
+    },
+    "packages/spine/store/envelope.py": {
+      "bytes": 10417,
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    },
+    "packages/spine/reasons.py": {
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages/spine/tenancy.py": {
+      "bytes": 8226,
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    },
+    "packages/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/spine/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/spine/intake/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/spine/store/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest"
+  ],
+  "cwd": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814",
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_TEST_WORKER": "0"
+  },
+  "timeout_seconds": 240,
+  "expected_result": "green",
+  "capture_sha256": "b44061719973a805c846380a186ff4a2fcea4948e5bcab76a71baaa3d7c02367",
+  "interpreter": {
+    "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "resolved_path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+    "version_provenance": "Pinned Python3.14.3_1 path; no separate version command."
+  },
+  "cache": {
+    "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "is_directory": true,
+    "qualification": "Presence only; actual selected imports/native compatibility unproved before first run."
+  },
+  "case": "01-built",
+  "omitted_selected_stems": [],
+  "capture_path": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/exchange/gs1-source-build-2026-10-02/01-built-capture.py",
+  "built_source": {
+    "bytes": 26544,
+    "sha256": "9b592e1ab4de4185281f76d721c89d03f125a898f3574c73c5ca7c728519669e"
+  },
+  "authority_release_sha256": "6ca67f92ee3532b89c527cb74c055088a0062a2d5e48a411e77eca0bfe76314c"
+}

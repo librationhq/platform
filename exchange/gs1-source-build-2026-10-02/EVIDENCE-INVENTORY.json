@@ -1,0 +1,130 @@
+{
+  "01-built-capture.py": {
+    "bytes": 2285,
+    "sha256": "b44061719973a805c846380a186ff4a2fcea4948e5bcab76a71baaa3d7c02367"
+  },
+  "01-built-manifest.json": {
+    "bytes": 13829,
+    "sha256": "1e779b9ab24d94d30e770feb1ed3f3928f540a4d43a70f5dc30dd36750b2b780"
+  },
+  "01-built-result.json": {
+    "bytes": 1026,
+    "sha256": "aa1712532c76baa251a42d5410d575e9804279fb920f1ed27277a5f860deca54"
+  },
+  "01-built-tripwire.py": {
+    "bytes": 26544,
+    "sha256": "9b592e1ab4de4185281f76d721c89d03f125a898f3574c73c5ca7c728519669e"
+  },
+  "02-all14-capture.py": {
+    "bytes": 2285,
+    "sha256": "c23d5108b166816b3dd833d5f53fea73e44da92b71c4da660e6302b086749c62"
+  },
+  "02-all14-manifest.json": {
+    "bytes": 14243,
+    "sha256": "b5efb0e77082756f8e51ec13b5e935eb67d268bf1d203c308b1922e8d3da5d4a"
+  },
+  "02-all14-restoration.json": {
+    "bytes": 161,
+    "sha256": "6d90bd0dbb7afab7b668a5a5117cb4b2e6f98fa09dad56b822c7bcec2cc3ba63"
+  },
+  "02-all14-result.json": {
+    "bytes": 47599,
+    "sha256": "b5e93bd76953baef91ddb2b1648fb036be74e479f9604f8e16f0851fecc22625"
+  },
+  "02-all14-tripwire.py": {
+    "bytes": 26187,
+    "sha256": "96baf4c0f1412a298d6e8dd0deb3a8a58c462b4a732ba2a26e50b409b8aaae5f"
+  },
+  "03-sh1-capture.py": {
+    "bytes": 2281,
+    "sha256": "27f5fef9cde67eb991f87681caeb81437b745fdb197e7b2887ae531dfecb9002"
+  },
+  "03-sh1-manifest.json": {
+    "bytes": 13905,
+    "sha256": "9141d81e2fef8956435cb51b3068cf4882827bc5b67fa253ed3b4ff57b7a9c3d"
+  },
+  "03-sh1-restoration.json": {
+    "bytes": 161,
+    "sha256": "ad9c987d04f749bbf828cb148f2486018bd43ba4d1cf5e4079fb0c281c382441"
+  },
+  "03-sh1-result.json": {
+    "bytes": 4566,
+    "sha256": "6cda60cdf612ffcbc67faa617b7ffd1d952dfdda2b2a26dfa39b05a85743ef34"
+  },
+  "03-sh1-tripwire.py": {
+    "bytes": 26521,
+    "sha256": "d4d3d2c1ffbf785aec47d248175b8f48bcb6ab095abfe62da069a34073a71d25"
+  },
+  "04-sv1-capture.py": {
+    "bytes": 2281,
+    "sha256": "c566fac594a885f92fe0b18bdb37589dfaf037794f2bd366221ea9f9741ea33f"
+  },
+  "04-sv1-manifest.json": {
+    "bytes": 13915,
+    "sha256": "1f3209496251d03bb865f8e2f7e2237eaebce693b4e8a0dfba1c83edb6b4bd0b"
+  },
+  "04-sv1-restoration.json": {
+    "bytes": 161,
+    "sha256": "cb07875d700a6f85e66a2f0416e7314b7a59184fea684c8d7d60ab6d3b0d699c"
+  },
+  "04-sv1-result.json": {
+    "bytes": 4409,
+    "sha256": "4b358f2603bec64bde0d1023158c84b4a8a0a16cf853b8bfb4fcb05f26182040"
+  },
+  "04-sv1-tripwire.py": {
+    "bytes": 26511,
+    "sha256": "fd83f72eae1e46b58328eb0bc5cb90a3c9fc748e4408b379ad4d0e7b1c89b1b9"
+  },
+  "05-restored-capture.py": {
+    "bytes": 2291,
+    "sha256": "396929a353ab8588285cdf308cc3ffb2efa9b397958f6ab7c1a26cacd529472e"
+  },
+  "05-restored-manifest.json": {
+    "bytes": 13835,
+    "sha256": "6d3a8f75e1dbc44a33fd9ed6ace06d9fef86477014cf975a4ca9e414e9ff2fb6"
+  },
+  "05-restored-result.json": {
+    "bytes": 1025,
+    "sha256": "4f5e5e2530b7c5c85b5f8b5160623066bdfb4fbb176d2a17f75603c02ff77e68"
+  },
+  "05-restored-tripwire.py": {
+    "bytes": 26544,
+    "sha256": "9b592e1ab4de4185281f76d721c89d03f125a898f3574c73c5ca7c728519669e"
+  },
+  "AFTER.json": {
+    "bytes": 3585,
+    "sha256": "c42e8343f4b0fa44043485848c03bb0c1fddaa094b1ca4237608521958838dd3"
+  },
+  "BEFORE.json": {
+    "bytes": 3700,
+    "sha256": "ac3e1c0bcfe82dd621ac6d0765b5dc860d18eaffbe694ad140fdddfe2bc4faf9"
+  },
+  "COMMIT-MESSAGE.txt": {
+    "bytes": 746,
+    "sha256": "808e7bf0027c449ad67ee1d7c7af04cd05a1ee8fbfe83bbf95250ce7d87502e9"
+  },
+  "MAKER.md": {
+    "bytes": 6280,
+    "sha256": "e80abdc195a59220d9391fb77c54e0cb82d2a8660553dc3d6304eb994fdc7304"
+  },
+  "RUN-SUMMARY.json": {
+    "bytes": 13228,
+    "sha256": "3278b1d1466f45bd21d460e1c87224fcc186151ff1019b5c2f9c3701816fcbec"
+  },
+  "SOURCE-DIFF.patch": {
+    "bytes": 6354,
+    "sha256": "bb4f62c1735ada068e5a2a68760edab2fdf63d2dcf2cab4a602665c37b181157"
+  },
+  "STATIC-PRESERVATION.json": {
+    "bytes": 5269,
+    "sha256": "b6c0340765e1d01520fc3f947482210df68f8aa1b33541fdc9c32adcf5cc9202"
+  },
+  "tripwire-before.py": {
+    "bytes": 21595,
+    "sha256": "f5a93a57bad4377c3c5e6c87fc914042c8d2abd15059d2698fa24c0ffec6c653"
+  },
+  "tripwire-built.py": {
+    "bytes": 26544,
+    "sha256": "9b592e1ab4de4185281f76d721c89d03f125a898f3574c73c5ca7c728519669e"
+  }
+}

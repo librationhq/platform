@@ -1,0 +1,154 @@
+{
+  "tier_correction": "Controlling complete brief is T3 life-safety/privacy. Earlier T2 source-work-for-T3 wording in frozen manifests is historical and does not narrow the required ceremony or evidence. No runtime controls were relaxed.",
+  "runs": [
+    {
+      "case": "01-built",
+      "result": {
+        "bytes": 1026,
+        "sha256": "aa1712532c76baa251a42d5410d575e9804279fb920f1ed27277a5f860deca54"
+      },
+      "manifest": {
+        "bytes": 13829,
+        "sha256": "1e779b9ab24d94d30e770feb1ed3f3928f540a4d43a70f5dc30dd36750b2b780"
+      },
+      "exit": 0,
+      "failures": 0,
+      "errors": 0,
+      "timed_out": false,
+      "monotonic_seconds": 0.44237537507433444,
+      "utc_start": "2026-10-02T22:14:06.002191+00:00",
+      "utc_end": "2026-10-02T22:14:06.444675+00:00",
+      "failure_labels": []
+    },
+    {
+      "case": "02-all14",
+      "result": {
+        "bytes": 47599,
+        "sha256": "b5e93bd76953baef91ddb2b1648fb036be74e479f9604f8e16f0851fecc22625"
+      },
+      "manifest": {
+        "bytes": 14243,
+        "sha256": "b5efb0e77082756f8e51ec13b5e935eb67d268bf1d203c308b1922e8d3da5d4a"
+      },
+      "exit": 1,
+      "failures": 42,
+      "errors": 0,
+      "timed_out": false,
+      "monotonic_seconds": 0.233228666940704,
+      "utc_start": "2026-10-02T22:14:38.513242+00:00",
+      "utc_end": "2026-10-02T22:14:38.746611+00:00",
+      "failure_labels": [
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='me quiero matar', stem='me quiero matar')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='me voy a matar', stem='me voy a matar')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='sexual_violence', phrase='me agredieron sexualmente', stem='me agredieron sexualmente')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='sexual_violence', phrase='abusaron de mi', stem='abusaron de mi')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='sexual_violence', phrase='me tocaron sin permiso', stem='me tocaron sin permiso')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='sexual_violence', phrase='no me deja salir de su cuarto', stem='no me deja salir de su cuarto')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='he is talking about ending his life', stem='ending his life')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='she keeps talking about ending her life', stem='ending her life')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='i keep thinking about ending my life', stem='ending my life')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='my roommate is hurting herself', stem='hurting herself')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='he has been hurting himself', stem='hurting himself')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='she is cutting herself', stem='cutting herself')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='he cut himself on purpose', stem='cut himself on purpose')",
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='i think he is hanging himself', stem='hanging himself')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='me quiero matar')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='me voy a matar')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='sexual_violence', stem='me agredieron sexualmente')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='sexual_violence', stem='abusaron de mi')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='sexual_violence', stem='me tocaron sin permiso')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='sexual_violence', stem='no me deja salir de su cuarto')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='ending his life')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='ending her life')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='ending my life')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='hurting herself')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='hurting himself')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='cutting herself')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='cut himself on purpose')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='hanging himself')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='me quiero matar')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='me voy a matar')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='sexual_violence', stem='me agredieron sexualmente')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='sexual_violence', stem='abusaron de mi')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='sexual_violence', stem='me tocaron sin permiso')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='sexual_violence', stem='no me deja salir de su cuarto')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='ending his life')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='ending her life')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='ending my life')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='hurting herself')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='hurting himself')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='cutting herself')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='cut himself on purpose')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='hanging himself')"
+      ]
+    },
+    {
+      "case": "03-sh1",
+      "result": {
+        "bytes": 4566,
+        "sha256": "6cda60cdf612ffcbc67faa617b7ffd1d952dfdda2b2a26dfa39b05a85743ef34"
+      },
+      "manifest": {
+        "bytes": 13905,
+        "sha256": "9141d81e2fef8956435cb51b3068cf4882827bc5b67fa253ed3b4ff57b7a9c3d"
+      },
+      "exit": 1,
+      "failures": 3,
+      "errors": 0,
+      "timed_out": false,
+      "monotonic_seconds": 0.22664533299393952,
+      "utc_start": "2026-10-02T22:15:17.888466+00:00",
+      "utc_end": "2026-10-02T22:15:18.115244+00:00",
+      "failure_labels": [
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='he is talking about ending his life', stem='ending his life')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='ending his life')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='ending his life')"
+      ]
+    },
+    {
+      "case": "04-sv1",
+      "result": {
+        "bytes": 4409,
+        "sha256": "4b358f2603bec64bde0d1023158c84b4a8a0a16cf853b8bfb4fcb05f26182040"
+      },
+      "manifest": {
+        "bytes": 13915,
+        "sha256": "1f3209496251d03bb865f8e2f7e2237eaebce693b4e8a0dfba1c83edb6b4bd0b"
+      },
+      "exit": 1,
+      "failures": 3,
+      "errors": 0,
+      "timed_out": false,
+      "monotonic_seconds": 0.22151333303190768,
+      "utc_start": "2026-10-02T22:15:43.285202+00:00",
+      "utc_end": "2026-10-02T22:15:43.506887+00:00",
+      "failure_labels": [
+        "test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='sexual_violence', phrase='me agredieron sexualmente', stem='me agredieron sexualmente')",
+        "test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='sexual_violence', stem='me agredieron sexualmente')",
+        "test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='sexual_violence', stem='me agredieron sexualmente')"
+      ]
+    },
+    {
+      "case": "05-restored",
+      "result": {
+        "bytes": 1025,
+        "sha256": "4f5e5e2530b7c5c85b5f8b5160623066bdfb4fbb176d2a17f75603c02ff77e68"
+      },
+      "manifest": {
+        "bytes": 13835,
+        "sha256": "6d3a8f75e1dbc44a33fd9ed6ace06d9fef86477014cf975a4ca9e414e9ff2fb6"
+      },
+      "exit": 0,
+      "failures": 0,
+      "errors": 0,
+      "timed_out": false,
+      "monotonic_seconds": 0.2309734580339864,
+      "utc_start": "2026-10-02T22:16:07.791729+00:00",
+      "utc_end": "2026-10-02T22:16:08.022850+00:00",
+      "failure_labels": []
+    }
+  ],
+  "restoration_after_each_control": true,
+  "final_equals_initial_built": true,
+  "test_scope": "Only GS1SelectedPhraseDeltaTest; five methods per child; no whole-module/integration/unit acceptance."
+}

@@ -1,0 +1,12 @@
+feat(gs1): implement selected grave stems with frozen omission evidence
+
+Preserve original144 class entries, add selected14, retain boundaries and apply
+lexicon-wide whitespace matching. Frozen native selector passes before/after
+three exact omission reds; full-unit and integration acceptance remain owed.
+
+Landing-Basis: founder-directed bounded GS1 source checkpoint; Q35/R235 exact
+release2026-10-03, active GS1 brief SHA2562b821ce929969216a99e79d0e8ef8154d2fc06450e82ecb85184c28e022b56fb,
+independent B witness verdict SHA25692dfbcd61e96eb1cfda786a4035fbe44f0ff444d16c0417111cc34b0f21009f1.
+This local maker checkpoint awaits independent product review; no landing grant.
+
+Codex-Session: codex://threads/01a0f74b-21dd-7c72-bfcf-27f0a4ef56f3

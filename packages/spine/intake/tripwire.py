@@ -36,7 +36,23 @@ import unicodedata
 # its leading boundary. Its trailing boundary, STEMS and fold are unchanged.
 # The seed description below records the pre-ruling two-boundary behavior;
 # now xgas reaches the floor, while gasket still does not.
-TRIPWIRE_VERSION = "v1.6"
+# v1.7 GS-1 source cut, 2026-10-03 (Q35/R235 exact-write release).
+# Provenance: founder-ratified v0 (2026-09-03); the accepted Oct-01 GS plan,
+# its original witness brief A3, and the Oct-02 settlement-delta door adopted
+# by PR276. These continuation records are not claims of landed-main authority.
+# All 144 original entries remain, including the duplicate self-harm "suicid".
+# The six Spanish/eight English selected pairs are implemented here; native
+# review and full consumer/floor evidence remain owed. Selected GS1b recall-
+# preserving format-character handling remains unimplemented in this cut.
+# Historical regex timings (8-10 and 23-40 ms per 20,000 reports at the old
+# named cuts in the GS plan/door) are observations, not a current proved bound.
+# evidence/briefs/drive_d02_claims.py remains unchanged, stale and unexecuted.
+# The selected "dragging her into" gate remains: it loses bare "dragging her"
+# and unlisted continuations; retained A3 phrases recover only their own cases.
+# NEVER trade a false positive away for a false negative; gate the phrase, or keep the noise
+# Detection True on a past disclosure does not select a fire route. R218's
+# own-screen crisis/confidential resources, SV1, GS1b, EM2x and TW3 remain owed.
+TRIPWIRE_VERSION = "v1.7"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -77,6 +93,178 @@ _STEMS = [
     "no respira", "tirador", "disparo", "balaz", "sobredosis",
     "atragant", "convulsion", "desmayad", "ahogand", "infarto",
     "no reacciona", "no se mueve",
+]
+
+_SELF_HARM_STEMS = [
+    # v0 (31 entries; duplicate retained)
+    "suicid",
+    "kill myself",
+    "killing myself",
+    "end my life",
+    "end it all",
+    "want to die",
+    "wanna die",
+    "don't want to live",
+    "do not want to live",
+    "hurt myself",
+    "hurting myself",
+    "cut myself",
+    "cutting myself",
+    "overdos",
+    "too many pills",
+    "hang myself",
+    "jump off",
+    "self-harm",
+    "self harm",
+    "going to end it",
+    "suicid",
+    "matarme",
+    "quiero morir",
+    "no quiero vivir",
+    "acabar con mi vida",
+    "hacerme daño",
+    "cortarme",
+    "sobredosis",
+    "ahorcarme",
+    "tirarme del",
+    "quitarme la vida",
+    # accepted plan (32)
+    "dont want to live",
+    "kill himself",
+    "kill herself",
+    "kill themself",
+    "kill themselves",
+    "killing himself",
+    "killing herself",
+    "wants to die",
+    "end his life",
+    "end her life",
+    "end their life",
+    "hurt himself",
+    "hurt herself",
+    "hang himself",
+    "hang herself",
+    "take my own life",
+    "take my life",
+    "better off dead",
+    "wish i was dead",
+    "wish i were dead",
+    "no reason to live",
+    "not worth living",
+    "wanna kms",
+    "gonna kms",
+    "going to kms",
+    "unalive",
+    "sewerslide",
+    "su1cid",
+    "sucid",
+    "k1ll myself",
+    "took a bunch of pills",
+    "took all my pills",
+    # accepted A3 (15)
+    "to kms",
+    "ima kms",
+    "i'ma kms",
+    "imma kms",
+    "should kms",
+    "just kms",
+    "will kms",
+    "kms rn",
+    "handful of pills",
+    "swallowed a bunch of pills",
+    "took all of my pills",
+    "whole bottle of pills",
+    "gonna end it",
+    "wanna end it",
+    "want to end it",
+    # selected settlement delta (10)
+    "me quiero matar",
+    "me voy a matar",
+    "ending his life",
+    "ending her life",
+    "ending my life",
+    "hurting herself",
+    "hurting himself",
+    "cutting herself",
+    "cut himself on purpose",
+    "hanging himself",
+]
+
+_SEXUAL_VIOLENCE_STEMS = [
+    # v0 (34)
+    "rape",
+    "raped",
+    "was raped",
+    "been raped",
+    "rape me",
+    "raping",
+    "sexual assault",
+    "sexually assault",
+    "assaulted me",
+    "molested",
+    "groped",
+    "groping",
+    "forced me",
+    "forcing me",
+    "drugged",
+    "spiked my drink",
+    "touched me",
+    "won't let me leave",
+    "wouldn't let me leave",
+    "held me down",
+    "me violó",
+    "me violaron",
+    "violación",
+    "violarme",
+    "abuso sexual",
+    "abusó de mí",
+    "me tocó",
+    "me manoseó",
+    "me manosearon",
+    "me drogaron",
+    "agresión sexual",
+    "me forzó",
+    "no me dejó salir",
+    "no me dejaba salir",
+    # accepted plan (23)
+    "was assaulted",
+    "been assaulted",
+    "got assaulted",
+    "wont let me leave",
+    "wouldnt let me leave",
+    "held her down",
+    "pinned me down",
+    "pinned her down",
+    "dragging her into",
+    "dragged her into",
+    "dragging a girl",
+    "dragging a woman",
+    "screaming for help",
+    "drink was spiked",
+    "drink got spiked",
+    "roofie",
+    "nonconsensual",
+    "non-consensual",
+    "non consensual",
+    "didnt consent",
+    "didn't consent",
+    "did not consent",
+    "touching me",
+    # accepted A3 (9)
+    "dragging her away",
+    "dragging her out",
+    "dragged her away",
+    "dragged her out",
+    "dragging him into",
+    "dragged him into",
+    "dragging someone into",
+    "dragged someone into",
+    "dragged her to",
+    # selected settlement delta (4)
+    "me agredieron sexualmente",
+    "abusaron de mi",
+    "me tocaron sin permiso",
+    "no me deja salir de su cuarto",
 ]
 
 
@@ -326,8 +514,9 @@ def _fold(text: str) -> str:
 # not been remeasured here. STEMS still have a leading boundary and EXACT
 # retains its trailing boundary, so Unicode-table dependencies remain.
 _PATTERN = re.compile(
-    "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
-             + [r"\b" + re.escape(_fold(t)) for t in _STEMS]))
+    "|".join([re.escape(_fold(t)).replace(r"\ ", r"\s+") + r"\b" for t in _EXACT]
+             + [r"\b" + re.escape(_fold(t)).replace(r"\ ", r"\s+")
+                for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS]))
 
 
 def tripwire_hit(content_text: str) -> bool:

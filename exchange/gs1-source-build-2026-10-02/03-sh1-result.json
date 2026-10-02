@@ -1,0 +1,24 @@
+{
+  "exit_code": 1,
+  "timed_out": false,
+  "stdout": "",
+  "stderr": "..FFF\n======================================================================\nFAIL: test_selected_phrases_detected (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_phrases_detected) (cls='self_harm', phrase='he is talking about ending his life', stem='ending his life')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/packages/spine/tests/test_intake.py\", line 1065, in test_selected_phrases_detected\n    self.assertIs(tripwire_hit(phrase), True)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not True\n\n======================================================================\nFAIL: test_selected_stems_fire_on_own_text (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_fire_on_own_text) (cls='self_harm', stem='ending his life')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/packages/spine/tests/test_intake.py\", line 1081, in test_selected_stems_fire_on_own_text\n    self.assertIs(tripwire_hit(stem), True)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not True\n\n======================================================================\nFAIL: test_selected_stems_seated_in_named_class (packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest.test_selected_stems_seated_in_named_class) (cls='self_harm', stem='ending his life')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814/packages/spine/tests/test_intake.py\", line 1075, in test_selected_stems_seated_in_named_class\n    self.assertIn(stem, seated[cls])\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\nAssertionError: 'ending his life' not found in ['suicid', 'kill myself', 'killing myself', 'end my life', 'end it all', 'want to die', 'wanna die', \"don't want to live\", 'do not want to live', 'hurt myself', 'hurting myself', 'cut myself', 'cutting myself', 'overdos', 'too many pills', 'hang myself', 'jump off', 'self-harm', 'self harm', 'going to end it', 'suicid', 'matarme', 'quiero morir', 'no quiero vivir', 'acabar con mi vida', 'hacerme da\u00f1o', 'cortarme', 'sobredosis', 'ahorcarme', 'tirarme del', 'quitarme la vida', 'dont want to live', 'kill himself', 'kill herself', 'kill themself', 'kill themselves', 'killing himself', 'killing herself', 'wants to die', 'end his life', 'end her life', 'end their life', 'hurt himself', 'hurt herself', 'hang himself', 'hang herself', 'take my own life', 'take my life', 'better off dead', 'wish i was dead', 'wish i were dead', 'no reason to live', 'not worth living', 'wanna kms', 'gonna kms', 'going to kms', 'unalive', 'sewerslide', 'su1cid', 'sucid', 'k1ll myself', 'took a bunch of pills', 'took all my pills', 'to kms', 'ima kms', \"i'ma kms\", 'imma kms', 'should kms', 'just kms', 'will kms', 'kms rn', 'handful of pills', 'swallowed a bunch of pills', 'took all of my pills', 'whole bottle of pills', 'gonna end it', 'wanna end it', 'want to end it', 'me quiero matar', 'me voy a matar', 'ending her life', 'ending my life', 'hurting herself', 'hurting himself', 'cutting herself', 'cut himself on purpose', 'hanging himself']\n\n----------------------------------------------------------------------\nRan 5 tests in 0.002s\n\nFAILED (failures=3)\n",
+  "utc_start": "2026-10-02T22:15:17.888466+00:00",
+  "utc_end": "2026-10-02T22:15:18.115244+00:00",
+  "monotonic_seconds": 0.22664533299393952,
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest"
+  ],
+  "cwd": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814",
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_TEST_WORKER": "0"
+  },
+  "manifest_sha256": "9141d81e2fef8956435cb51b3068cf4882827bc5b67fa253ed3b4ff57b7a9c3d"
+}

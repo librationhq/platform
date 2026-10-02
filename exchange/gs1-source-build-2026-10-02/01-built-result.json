@@ -1,0 +1,24 @@
+{
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "",
+  "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.002s\n\nOK\n",
+  "utc_start": "2026-10-02T22:14:06.002191+00:00",
+  "utc_end": "2026-10-02T22:14:06.444675+00:00",
+  "monotonic_seconds": 0.44237537507433444,
+  "argv": [
+    "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "-S",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_intake.GS1SelectedPhraseDeltaTest"
+  ],
+  "cwd": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814",
+  "child_env": {
+    "PYTHONPATH": "/Users/deepankerseth/Work/.libration-platform-worktrees/gs1-grave-stems-witness-4814:/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "SPINE_TEST_WORKER": "0"
+  },
+  "manifest_sha256": "1e779b9ab24d94d30e770feb1ed3f3928f540a4d43a70f5dc30dd36750b2b780"
+}
