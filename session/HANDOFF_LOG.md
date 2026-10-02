@@ -1605,3 +1605,8 @@ A new automatic approval rejection stopped root's own-session extraction/save of
 Q36/Q37/Q35/Q33 remain pending alongside Q38. Main integration remains the priority on actual selected releases. Independently, the saved plan/door support a separate witness-only authoring brief; that code may not substitute for the held B archive, run a fixture, import a held module, allocate a migration or promote evidence. Red-first execution precedes product build and remains unarmed. Do not repeat the completed source review, branch sweep, copier/profile or cost work.
 
 At the prior record head C=f20242abc8c8440b45e5fdf80aad18f25d4448a9; primary main=cc207fd5, cached main=f05c1bc6, FD1=17aecbdb, QG1=a7777620, MB1=ed1a78ab, GS1=ddda4d60. Product checkouts were clean/unchanged at19:39:06 UTC; the backup-branch-only PR preflight returned[] at19:42 UTC. This checkpoint adds ordinary records only; no fresh remote-main check or merge. All specific holds remain. Goal active/unachieved; full Phase1/floors/journeys/clone unproved.
+
+
+## 2026-10-02 20:40:21 UTC — RA1 independent witness source ready
+
+PR293 authored11 methods/30 cases, preserved the first refusal, corrected three finite witness defects and completed separate D/root source review. Current r2 and both whole doors are saved under P/witnesses and P/doors. No runtime or product/integration acceptance. Q33/Q35/Q36/Q37/Q38 remain unanswered. Resume from the latest RA1 witness checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md; do not repeat completed source work. Goal active/unachieved; all specific holds persist.

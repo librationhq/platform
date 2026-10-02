@@ -2923,3 +2923,24 @@ Automatic approval review rejected the attempted own-session extraction/save of 
 ### PR292 — composed plan accepted at specification scope — 2026-10-02T19:46:10.858568+00:00
 
 Root accepts D's independent plan verdict after actual-byte review. F1 shared snapshot, F2 atomic handled-park state and the literal interface addendum are ready for a separately bounded witness-authoring charge; no source/runtime/product acceptance follows. The legacy refusal and corrected R4 contract are exact; recovery is still owed. Whole F/D reports are directly saved. B's original archive remains Q38-held following the verbatim automatic rejection; no transcript/alternate copy authority is inferred. See CODEX-RA1-CURE-PLAN-ROOT-DISPOSITION-2026-10-03.md under P/investigations for the evidence and narrow preservation correction. All five pending questions and original holds persist.
+
+
+### PR293 — independent RA1 cure witness source authoring — 2026-10-02T19:53:27.290679+00:00
+
+Prior goal turn was progress: the cure specification and independent plan verdict removed concrete design uncertainty and were preserved atfbf1b9b83. Root now dispatches only new witness source plus exact manifest and new-source handback under P/witnesses/ra1-cure-2026-10-03/. B is the witness maker; D/root review; F remains separate product maker after qualified reds. The saved plan/addendum/door, corrected legacy contract and registeredPS-102/103 govern. No test, import, DB, held-source, product build, integration or metadata promotion is armed. This novel witness does not reconstruct or replace the Q38-held report; that archive and every pending question remain held. Root makes no concurrent C edits while the assigned author writes. D must challenge this limited premise against the actual source.
+
+
+### PR293 first witness source refused; finite correction dispatched — 2026-10-02 20:30:38 UTC
+
+The previous goal turn re-presented the five pending questions at the founder's request and made no new platform progress. This continuation took the next independent authorized action: B authored actual new witness source, and D completed a separate review. Root verified and read every authored byte. The first source has 11 methods and 30 named cases; no execution occurred. D's whole 14051-byte verdict is preserved at P/doors/CODEX-RA1-CURE-WITNESS-SOURCE-DOOR-2026-10-03.md, SHA256 594e6e969f036da155f56602c361d2c784549b46c189a0c410f2f103c49a0332.
+
+Accept its refusal at source scope: the withdrawal setup reads the observer's old snapshot for a newer commit, R1 does not fully check empty-comparison history/digest preservation, and three fault cases omit exception-chain checks. Root independently corroborates all three. Preserve the initial files and authorize only B's finite successor under the exact CODEX-RA1-CURE-WITNESS-R2-2026-10-03.md brief. D/root remain separate reviewers; no new case family or policy change. No runtime, product change, integration or evidence promotion follows. All five questions and specific holds remain pending.
+
+
+### PR293 corrected witness accepted at source scope — 2026-10-02 20:40:21 UTC
+
+B's separate r2 closes the three finite source findings. D's whole 6342-byte independent recheck is P/doors/CODEX-RA1-CURE-WITNESS-R2-SOURCE-DOOR-2026-10-03.md, SHA256 c557930ff657c57f202f3a19848da8e6db575404849e37eff544ece079ec6cc4. Root read the complete initial source and reports, inspected every successor delta, and independently matched all six witness-file hashes, both literal inventories, exact five changed blocks, controlling records and settings. Accept only source readiness.
+
+The current source is P/witnesses/ra1-cure-2026-10-03-r2/test_living_audience_cure.py, 37262 bytes, a3fee66220411ced21cb75ce7d6d1ee9141faff14c4fb4469c97ab41ae486075. Its manifest is 10305/7c059e96face10f51e513979be7db24b0b5cd60c8707083b74baeefbecfa56a4 and author record is 2130/a92f70d6f072c4b0fc722590a9567e826552a63b3fc729918ebf5b7db30e63ee. The 11 methods/30 named cases and PS-102/103 remain unchanged. Original version and first refusal are preserved; no rejected history was rewritten.
+
+No behavioral red/green, import/discovery, DB, product repair, migration, full gate or integration result follows. Runtime closure and actual psycopg instrumentation remain unqualified. F cannot start product work from this static verdict. Q33/Q35/Q36/Q37/Q38 and all specific holds remain unanswered. The new source does not preserve or replace the original Q38-held report. No new guard refusal occurred.

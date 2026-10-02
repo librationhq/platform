@@ -1,0 +1,270 @@
+{
+  "author_record": {
+    "bytes": 2757,
+    "path": "AUTHOR.md",
+    "sha256": "97e0806d3b11fae92900c3b0b6f4e0c29b57159358414d062327550b0f415b3f"
+  },
+  "authored_source": {
+    "bytes": 36641,
+    "path": "test_living_audience_cure.py",
+    "sha256": "dfebbb7b5df60e1150be8eb54df1d932818cc5ba7739abad134a950e55e94185"
+  },
+  "basis": {
+    "cached_main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "freshness": "CACHED_ONLY",
+    "r17": "d3c31be4c45adb9e415cb00cef0437f7988480dd",
+    "record_parent": "fbf1b9b83bee51084accc6ca566c7438358c6c66",
+    "reviewed_builder": "767a9d419ae8dfb4b1f623baa3d1c6da863add77",
+    "witness": "c4d5334049d494272eccb7bae709cf3d25056b1f"
+  },
+  "controlling_records": [
+    {
+      "bytes": 10175,
+      "path": "briefs/CODEX-RA1-INDEPENDENT-CURE-WITNESS-AUTHORING-2026-10-03.md",
+      "sha256": "6ac66acb670afd70b56adcecae13b89a953dfb0ee0752e76cb0586aecd4a8511"
+    },
+    {
+      "bytes": 10295,
+      "path": "investigations/CODEX-RA1-TWO-DEFECT-CURE-PLAN-HANDBACK-2026-10-03.md",
+      "sha256": "a280b49809aa1c9898afe68b8ea83a9942cf5b5d6a46eafd130a0bc912c39989"
+    },
+    {
+      "bytes": 3218,
+      "path": "investigations/CODEX-RA1-CURE-INTERFACE-ADDENDUM-2026-10-03.md",
+      "sha256": "fcb23dae6086d85d875b251f9185d5111d0592b31e7524f066aa3f82b0c7677c"
+    },
+    {
+      "bytes": 14750,
+      "path": "doors/CODEX-RA1-TWO-DEFECT-PLAN-DOOR-2026-10-03.md",
+      "sha256": "6ddc795c7b51859484595fa004117c1b3e8c841cd299a5aee1e91900e2d7a863"
+    },
+    {
+      "bytes": 6895,
+      "path": "investigations/CODEX-RA1-CURE-PLAN-ROOT-DISPOSITION-2026-10-03.md",
+      "sha256": "719b7b2b27e0684e89256339f1bf7db57422be5694d78eaa88f7b0b1071351c3"
+    }
+  ],
+  "counts": {
+    "expanded_cases": 30,
+    "original_seven_edited": 0,
+    "test_classes": 5,
+    "test_methods": 11
+  },
+  "dependencies": {
+    "existing_harness": "namespace incumbent _Campus/_open_campus/_member/_own_notice/_connection/_seals/_parks plus db_util lifecycle",
+    "expected_product_extension": "approved_baseline_reader optional;opaque v2 supplied baseline;nullable living_delta_parked paired with identity digest",
+    "original_tests": "Guard1+Edges5+Journey1 remain untouched; namespace import avoids rediscovery",
+    "runtime_unqualified": [
+      "Python/interpreter and psycopg/FastAPI dependencies",
+      "Docker/PostgreSQL and numbered migrations",
+      "held application/router/proof import closure",
+      "actual SQL locks/snapshots/concurrency/cleanup",
+      "psycopg connection execute method instrumentation"
+    ]
+  },
+  "execution": "NONE",
+  "fixed_source_identities": [
+    {
+      "bytes": 12712,
+      "path": "packages/spine/notify/living_audience.py",
+      "sha256": "fa6d200e4637b7b9dbb2ae4d7e197180e30f1b778f8678bd4442d3a1594ca269"
+    },
+    {
+      "bytes": 24249,
+      "path": "packages/spine/notify/living_candidate.py",
+      "sha256": "c471016bb363f0eb10f81c6aaf4124fc813d181dab554446a86f9bf82a1df808"
+    },
+    {
+      "bytes": 32359,
+      "path": "packages/spine/tests/test_living_audience.py",
+      "sha256": "8fc2fbf599cd59aa4afc9157588fd4e3476ed24d7896f72c6eaa6dc8f3088ed1"
+    },
+    {
+      "bytes": 160961,
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6"
+    },
+    {
+      "bytes": 3843,
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "bytes": 69579,
+      "path": "packages/spine/criteria/people.py",
+      "sha256": "f026b4424a87c7eb7ed4e4bebc135ce84646dcb91d2b12572835ef6e09b72322"
+    },
+    {
+      "bytes": 27315,
+      "path": "packages/spine/criteria/expand.py",
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    },
+    {
+      "bytes": 100466,
+      "path": "packages/spine/notify/send.py",
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec"
+    },
+    {
+      "bytes": 17717,
+      "path": "packages/spine/notify/draft.py",
+      "sha256": "f4c08f430ae8c5e67eecc0cbf8e850f756bf9328e7b4eb9bb9d1e1f2173f478f"
+    },
+    {
+      "bytes": 53354,
+      "path": "packages/spine/notify/compose.py",
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452"
+    },
+    {
+      "bytes": 23512,
+      "path": "packages/spine/escalation.py",
+      "sha256": "deffe6a2c62df9ef27954cd5e8eb9bb84cb129929ed48093bac65c4001404962"
+    },
+    {
+      "bytes": 8226,
+      "path": "packages/spine/tenancy.py",
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    }
+  ],
+  "held_original_report": "NOT_READ_NOT_SAVED_NOT_RECONSTRUCTED",
+  "intended_old_source_outcomes": {
+    "F1_four": "behavioral assertion finds false parked departure/task",
+    "F1_twenty": "behavioral assertion finds false within-guard departure seal",
+    "F2_sequence": "behavioral assertion finds missing second parked observation/task",
+    "legacy_equal": "shared assertion finds silent unchanged instead of fixed legacy_digest_state_unavailable",
+    "new_callback_interface": "explicit NEW_API_ABSENCE qualification on old signature; not an intended behavioral red",
+    "positive_controls": "expected preservation; no actual outcome claimed"
+  },
+  "inventory": [
+    {
+      "old_source_classification": "F1_BEHAVIORAL_RED",
+      "selector": "WithdrawalRace.test_post_B_withdrawal",
+      "subcases": [
+        "four",
+        "twenty"
+      ]
+    },
+    {
+      "old_source_classification": "POSITIVE",
+      "selector": "InstitutionalDeparture.test_real_departures",
+      "subcases": [
+        "four",
+        "twenty"
+      ]
+    },
+    {
+      "old_source_classification": "F2_BEHAVIORAL_RED",
+      "selector": "DecisionTransition.test_upgrade_and_handled_identity",
+      "subcases": [
+        "sequence"
+      ]
+    },
+    {
+      "old_source_classification": "LEGACY_BEHAVIORAL_RED",
+      "selector": "LegacyIdentity.test_equal_legacy_refuses",
+      "subcases": [
+        "within",
+        "open",
+        "answered",
+        "unknown"
+      ]
+    },
+    {
+      "old_source_classification": "POSITIVE",
+      "selector": "LegacyIdentity.test_changed_legacy_establishes",
+      "subcases": [
+        "changed"
+      ]
+    },
+    {
+      "old_source_classification": "POSITIVE",
+      "selector": "CandidateInterface.test_v1_without_reader",
+      "subcases": [
+        "none"
+      ]
+    },
+    {
+      "old_source_classification": "NEW_API_QUALIFICATION",
+      "selector": "CandidateInterface.test_v2_real_baseline",
+      "subcases": [
+        "provided"
+      ]
+    },
+    {
+      "old_source_classification": "NEW_API_QUALIFICATION",
+      "selector": "CandidateInterface.test_noncallable_before_BEGIN",
+      "subcases": [
+        "integer"
+      ]
+    },
+    {
+      "old_source_classification": "NEW_API_QUALIFICATION",
+      "selector": "CandidateInterface.test_bad_reader_is_sanitized",
+      "subcases": [
+        "missing",
+        "extra",
+        "not_dict",
+        "noncanonical_id",
+        "wrong_id",
+        "list",
+        "unordered",
+        "duplicate",
+        "empty_name",
+        "invisible_name",
+        "outside_signed",
+        "wrong_withdrawn",
+        "raised",
+        "database_exception"
+      ]
+    },
+    {
+      "old_source_classification": "NEW_API_QUALIFICATION",
+      "selector": "CandidateInterface.test_callback_cancellation_cleans",
+      "subcases": [
+        "cancelled"
+      ]
+    },
+    {
+      "old_source_classification": "NEW_API_QUALIFICATION",
+      "selector": "CandidateInterface.test_completion_and_cleanup_quarantine",
+      "subcases": [
+        "rollback_failure",
+        "commit_ack_failure"
+      ]
+    }
+  ],
+  "maker": "B",
+  "pending_questions": [
+    "Q33",
+    "Q35",
+    "Q36",
+    "Q37",
+    "Q38"
+  ],
+  "prospective_destination": "packages/spine/tests/test_living_audience_cure.py",
+  "requested_model": "GPT-6.1 Sol High",
+  "served_model_evidence": "UNAVAILABLE",
+  "settings": {
+    "barrier_seconds": 10,
+    "connection_lock_seconds": 8,
+    "connection_statement_seconds": 10,
+    "future_seconds": 30,
+    "ids": [
+      "PS-102",
+      "PS-103"
+    ],
+    "populations": "4/20 departures;17 institutional+3 declarations;one then distinct newcomer;four legacy variants",
+    "register_bytes": 42315,
+    "register_path": "exchange/PROVISIONAL_SETTINGS.md",
+    "register_sha256": "04714312aae1a99abbf612a4223e967cda55afa9bc0a66fe40da8ddb5f6b7351",
+    "scope": "fictional exercise only",
+    "workers": 2
+  },
+  "static_checks": [
+    "stdlib AST syntax only",
+    "literal inventory matches 11 actual methods and 30 subcases",
+    "no importlib or skips",
+    "exclusive creation of exact three allotted files"
+  ],
+  "status": "AUTHORED_NOT_EXECUTED_NOT_ACCEPTED",
+  "version": 1
+}
