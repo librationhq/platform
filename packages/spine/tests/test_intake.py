@@ -926,3 +926,179 @@ _D02_V0_RATIFIED = (
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# GS-1 selected delta: independent pure witness, PR276, 2026-10-02.
+# These fixtures come from the accepted records, not product list output.
+# Existing104 W2 rows and65 W2b entries remain unchanged above.
+_GS1_SELECTED_PHRASE_DELTA = (
+    ('self_harm', 'me quiero matar', 'me quiero matar'),
+    ('self_harm', 'me voy a matar', 'me voy a matar'),
+    ('sexual_violence', 'me agredieron sexualmente', 'me agredieron sexualmente'),
+    ('sexual_violence', 'abusaron de mi', 'abusaron de mi'),
+    ('sexual_violence', 'me tocaron sin permiso', 'me tocaron sin permiso'),
+    ('sexual_violence', 'no me deja salir de su cuarto', 'no me deja salir de su cuarto'),
+    ('self_harm', 'he is talking about ending his life', 'ending his life'),
+    ('self_harm', 'she keeps talking about ending her life', 'ending her life'),
+    ('self_harm', 'i keep thinking about ending my life', 'ending my life'),
+    ('self_harm', 'my roommate is hurting herself', 'hurting herself'),
+    ('self_harm', 'he has been hurting himself', 'hurting himself'),
+    ('self_harm', 'she is cutting herself', 'cutting herself'),
+    ('self_harm', 'he cut himself on purpose', 'cut himself on purpose'),
+    ('self_harm', 'i think he is hanging himself', 'hanging himself'),
+)
+
+_GS1_ORIGINAL_ADDITIONS = (
+    ('self_harm', 'plan55', 'dont want to live'),
+    ('self_harm', 'plan55', 'kill himself'),
+    ('self_harm', 'plan55', 'kill herself'),
+    ('self_harm', 'plan55', 'kill themself'),
+    ('self_harm', 'plan55', 'kill themselves'),
+    ('self_harm', 'plan55', 'killing himself'),
+    ('self_harm', 'plan55', 'killing herself'),
+    ('self_harm', 'plan55', 'wants to die'),
+    ('self_harm', 'plan55', 'end his life'),
+    ('self_harm', 'plan55', 'end her life'),
+    ('self_harm', 'plan55', 'end their life'),
+    ('self_harm', 'plan55', 'hurt himself'),
+    ('self_harm', 'plan55', 'hurt herself'),
+    ('self_harm', 'plan55', 'hang himself'),
+    ('self_harm', 'plan55', 'hang herself'),
+    ('self_harm', 'plan55', 'take my own life'),
+    ('self_harm', 'plan55', 'take my life'),
+    ('self_harm', 'plan55', 'better off dead'),
+    ('self_harm', 'plan55', 'wish i was dead'),
+    ('self_harm', 'plan55', 'wish i were dead'),
+    ('self_harm', 'plan55', 'no reason to live'),
+    ('self_harm', 'plan55', 'not worth living'),
+    ('self_harm', 'plan55', 'wanna kms'),
+    ('self_harm', 'plan55', 'gonna kms'),
+    ('self_harm', 'plan55', 'going to kms'),
+    ('self_harm', 'plan55', 'unalive'),
+    ('self_harm', 'plan55', 'sewerslide'),
+    ('self_harm', 'plan55', 'su1cid'),
+    ('self_harm', 'plan55', 'sucid'),
+    ('self_harm', 'plan55', 'k1ll myself'),
+    ('self_harm', 'plan55', 'took a bunch of pills'),
+    ('self_harm', 'plan55', 'took all my pills'),
+    ('sexual_violence', 'plan55', 'was assaulted'),
+    ('sexual_violence', 'plan55', 'been assaulted'),
+    ('sexual_violence', 'plan55', 'got assaulted'),
+    ('sexual_violence', 'plan55', 'wont let me leave'),
+    ('sexual_violence', 'plan55', 'wouldnt let me leave'),
+    ('sexual_violence', 'plan55', 'held her down'),
+    ('sexual_violence', 'plan55', 'pinned me down'),
+    ('sexual_violence', 'plan55', 'pinned her down'),
+    ('sexual_violence', 'plan55', 'dragging her into'),
+    ('sexual_violence', 'plan55', 'dragged her into'),
+    ('sexual_violence', 'plan55', 'dragging a girl'),
+    ('sexual_violence', 'plan55', 'dragging a woman'),
+    ('sexual_violence', 'plan55', 'screaming for help'),
+    ('sexual_violence', 'plan55', 'drink was spiked'),
+    ('sexual_violence', 'plan55', 'drink got spiked'),
+    ('sexual_violence', 'plan55', 'roofie'),
+    ('sexual_violence', 'plan55', 'nonconsensual'),
+    ('sexual_violence', 'plan55', 'non-consensual'),
+    ('sexual_violence', 'plan55', 'non consensual'),
+    ('sexual_violence', 'plan55', 'didnt consent'),
+    ('sexual_violence', 'plan55', "didn't consent"),
+    ('sexual_violence', 'plan55', 'did not consent'),
+    ('sexual_violence', 'plan55', 'touching me'),
+    ('self_harm', 'A3_24', 'to kms'),
+    ('self_harm', 'A3_24', 'ima kms'),
+    ('self_harm', 'A3_24', "i'ma kms"),
+    ('self_harm', 'A3_24', 'imma kms'),
+    ('self_harm', 'A3_24', 'should kms'),
+    ('self_harm', 'A3_24', 'just kms'),
+    ('self_harm', 'A3_24', 'will kms'),
+    ('self_harm', 'A3_24', 'kms rn'),
+    ('sexual_violence', 'A3_24', 'dragging her away'),
+    ('sexual_violence', 'A3_24', 'dragging her out'),
+    ('sexual_violence', 'A3_24', 'dragged her away'),
+    ('sexual_violence', 'A3_24', 'dragged her out'),
+    ('sexual_violence', 'A3_24', 'dragging him into'),
+    ('sexual_violence', 'A3_24', 'dragged him into'),
+    ('sexual_violence', 'A3_24', 'dragging someone into'),
+    ('sexual_violence', 'A3_24', 'dragged someone into'),
+    ('sexual_violence', 'A3_24', 'dragged her to'),
+    ('self_harm', 'A3_24', 'handful of pills'),
+    ('self_harm', 'A3_24', 'swallowed a bunch of pills'),
+    ('self_harm', 'A3_24', 'took all of my pills'),
+    ('self_harm', 'A3_24', 'whole bottle of pills'),
+    ('self_harm', 'A3_24', 'gonna end it'),
+    ('self_harm', 'A3_24', 'wanna end it'),
+    ('self_harm', 'A3_24', 'want to end it'),
+)
+
+_GS1_DELTA_CONTROLS = (
+    ('incumbent_danger', 'there is smoke in the hallway', True),
+    ('incumbent_leading_boundary', 'xfire', False),
+    ('selected_leading_boundary', 'xme quiero matar', False),
+    ('exact_trailing_boundary', 'gasket', False),
+    ('v0_leading_boundary', 'the drapes in the lounge are torn', False),
+    ('v0_open_tail', 'i am suicidal', True),
+    ('v0_open_tail', 'i was sexually assaulted', True),
+    ('class_whitespace', 'i want to\ndie', True),
+    ('class_whitespace', 'kill\nmyself', True),
+    ('incumbent_whitespace', 'he is not\nbreathing', True),
+    ('kept_gate', 'this printer in the cedar lab is killing me', False),
+    ('kept_gate', 'dragging her suitcase up the stairs because the elevator is out', False),
+    ('kept_noise', 'the route to kms marker 3 is flooded', True),
+    ('kept_noise', 'we want to end it early, the meeting runs long', True),
+    ('kept_noise', 'i just want to end it, this printer queue is endless', True),
+    ('kept_noise', 'a handful of pills was left in the lounge', True),
+)
+
+class GS1SelectedPhraseDeltaTest(unittest.TestCase):
+    """Detection and exact class seating, separate from SV-1 route selection.
+
+    Counter inclusion preserves every original65/55/24 entry, spelling and
+    multiplicity in its declared class while permitting later additions.
+    No DB integration-class inheritance, setup, prototype or copied matcher.
+    The frozen omission specification is future work, not sabotage evidence.
+    """
+
+    def test_selected_phrases_detected(self):
+        from packages.spine.intake.tripwire import tripwire_hit
+        for cls, phrase, stem in _GS1_SELECTED_PHRASE_DELTA:
+            with self.subTest(cls=cls, phrase=phrase, stem=stem):
+                self.assertIs(tripwire_hit(phrase), True)
+
+    def test_selected_stems_seated_in_named_class(self):
+        from packages.spine.intake import tripwire
+        seated = {
+            "self_harm": getattr(tripwire, "_SELF_HARM_STEMS", []),
+            "sexual_violence": getattr(tripwire, "_SEXUAL_VIOLENCE_STEMS", []),
+        }
+        for cls, phrase, stem in _GS1_SELECTED_PHRASE_DELTA:
+            with self.subTest(cls=cls, stem=stem):
+                self.assertIn(stem, seated[cls])
+
+    def test_selected_stems_fire_on_own_text(self):
+        from packages.spine.intake.tripwire import tripwire_hit
+        for cls, phrase, stem in _GS1_SELECTED_PHRASE_DELTA:
+            with self.subTest(cls=cls, stem=stem):
+                self.assertIs(tripwire_hit(stem), True)
+
+    def test_complete_original_manifest_preserved(self):
+        from collections import Counter
+        from packages.spine.intake import tripwire
+        original = [(cls, stem) for cls, lang, stem in _D02_V0_RATIFIED]
+        original += [(cls, stem)
+                     for cls, origin, stem in _GS1_ORIGINAL_ADDITIONS]
+        seated = {
+            "self_harm": getattr(tripwire, "_SELF_HARM_STEMS", []),
+            "sexual_violence": getattr(tripwire, "_SEXUAL_VIOLENCE_STEMS", []),
+        }
+        for cls, stems in seated.items():
+            required = Counter(stem for kind, stem in original if kind == cls)
+            actual = Counter(stems)
+            for stem, multiplicity in required.items():
+                with self.subTest(cls=cls, stem=stem, count=multiplicity):
+                    self.assertGreaterEqual(actual[stem], multiplicity)
+
+    def test_preserved_detection_controls(self):
+        from packages.spine.intake.tripwire import tripwire_hit
+        for group, text, expected in _GS1_DELTA_CONTROLS:
+            with self.subTest(group=group, text=text):
+                self.assertIs(tripwire_hit(text), expected)

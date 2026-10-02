@@ -1,0 +1,126 @@
+{
+  "basis_commit": "69b312ff54a913644cd05dce674f69c26354c308",
+  "original_test_prefix": {
+    "bytes": 50513,
+    "sha256": "f81db1a74aa05ce76f54c2d55bbf41857db826abfbe898c9089076f82a7e26f6",
+    "exact_preserved": true
+  },
+  "original_AST_definitions_and_literal_rows": "Exact ordered AST prefix equality; all104 W2 rows and65 W2b entries untouched.",
+  "new_top_level_nodes": [
+    "three pure literal fixture constants",
+    "GS1SelectedPhraseDeltaTest(unittest.TestCase)"
+  ],
+  "new_class_methods": [
+    "test_selected_phrases_detected",
+    "test_selected_stems_seated_in_named_class",
+    "test_selected_stems_fire_on_own_text",
+    "test_complete_original_manifest_preserved",
+    "test_preserved_detection_controls"
+  ],
+  "existing_tracked_changed_paths": [
+    "packages/spine/tests/test_intake.py"
+  ],
+  "every_other_tracked_path": "No diff against69b, including tripwire/intake/fold/app/product, test_sms_inbound W1, all original GS witnesses, stranger binding, sealed/canon/register/ledger/map/oracle/workflows. Byte preservation only.",
+  "actual_sources": {
+    "packages/spine/tests/test_intake.py": {
+      "bytes": 59317,
+      "sha256": "4554e21e06a350fb80b6f7bf845289e9f46e6ddb43408b48d6b75dc898ac5e54"
+    },
+    "packages/spine/tests/db_util.py": {
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    "packages/spine/tests/__init__.py": {
+      "bytes": 3966,
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    "packages/spine/intake/tripwire.py": {
+      "bytes": 21595,
+      "sha256": "f5a93a57bad4377c3c5e6c87fc914042c8d2abd15059d2698fa24c0ffec6c653"
+    },
+    "packages/spine/intake/intake.py": {
+      "bytes": 11954,
+      "sha256": "8f8075e9a8731f88bf8811af758c2de27becd807c2311d039670d84efdc78970"
+    },
+    "packages/spine/store/fold.py": {
+      "bytes": 32052,
+      "sha256": "3985c1f1ffc0c2d010e33e5cc1695832792f9fceb3685e985c251ceb3978d3f0"
+    },
+    "packages/spine/store/envelope.py": {
+      "bytes": 10417,
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    },
+    "packages/spine/reasons.py": {
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages/spine/tenancy.py": {
+      "bytes": 8226,
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    },
+    "packages/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/spine/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/spine/intake/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/spine/store/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "fixture_source_fidelity": "v0 independently parsed from exact main draft; all65 ordered class/language strings equal incumbent literal. plan55 and A3_24 parsed from exact records,14 pairs equal adopted door table; runtime expectations frozen as literal data before first run.",
+  "count_crosschecks": {
+    "original": {
+      "v0": 65,
+      "plan55": 55,
+      "A3": 24,
+      "total": 144,
+      "distinct_strings": 143,
+      "self_harm": 78,
+      "sexual_violence": 66
+    },
+    "proposed": {
+      "total": 158,
+      "distinct_strings": 157,
+      "self_harm": 88,
+      "sexual_violence": 70
+    }
+  },
+  "capture": {
+    "bytes": 2280,
+    "sha256": "3b15a1245531e89638b06936fa8ad2ce37c9f933b7bd29344d8d76058b60818f"
+  },
+  "frozen_manifest": {
+    "bytes": 13494,
+    "sha256": "3bff0a747fa3ff4df57a9da3dbeb27967ac1c7ad9c5670cd9c59655a7293ab67"
+  },
+  "raw_result": {
+    "bytes": 142622,
+    "sha256": "678427051802ab1bb32fc1c502b5728f21a053244719075f6f859e8cbf75c966"
+  },
+  "actual_product_run_count": 1,
+  "run_classification": "Expected ordinary assertion red against unchanged v1.6, no setup/import error; independent review due.",
+  "failure_counts": {
+    "test_complete_original_manifest_preserved": 143,
+    "test_preserved_detection_controls": 9,
+    "test_selected_phrases_detected": 14,
+    "test_selected_stems_fire_on_own_text": 14,
+    "test_selected_stems_seated_in_named_class": 14
+  },
+  "error_count": 0,
+  "controlled_rows": 16,
+  "controlled_rows_passed": 7,
+  "omission_controls_executed": false,
+  "product_or_prototype_changes": false,
+  "guard_refusal": false,
+  "self_acceptance": false,
+  "display_deviation": "One combined source display truncated envelope112\u2013127; exact112\u2013128 subsequently read. No source byte missing from required read.",
+  "existing_diff_whitespace_check": 0
+}

@@ -1,0 +1,10 @@
+test(gs1): freeze selected fourteen-phrase recall delta
+
+Append one independent pure class and preserve every incumbent witness byte.
+Freeze all14 adopted probes/stems and complete65/55/24 class multiplicities.
+The one unchanged-product run completed5 methods with194 assertion failures
+and no import/setup errors; product and omission execution remain separate.
+
+Landing-Basis: founder-directed build; settlementPR203; PR276; CODEX-GS1-FOURTEEN-PHRASE-INDEPENDENT-WITNESS-2026-10-02.md SHA256 f4606d4386a6867ffd73acc161e5f7ac8271327876fb85fa89cad5e1e32c1782. Normal local independent-witness checkpoint only; B/root review and different builder remain due.
+Codex-Session: codex://threads/01a0f74b-21dd-7c72-bfcf-27f0a4ef56f3
+Maker-Attribution: Codex delegated /root/first_fire_cost_door, GS-1 independent witness maker, 2026-10-02.
