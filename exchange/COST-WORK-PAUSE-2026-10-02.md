@@ -45,3 +45,8 @@ The founder has withdrawn the100-dollar spending limit and all other spending ce
 ### Q22 correction after founder233 — 2026-10-02T09:27:36.026846+00:00
 
 PR270 checks the complete original Q22: it is the100-dollar monthly-cap choice. Founder233 supersedes its premise by withdrawing every founder-imposed spending ceiling. Q22 is RETIRED/SUPERSEDED and must not be asked again; the historical wording is preserved. No total-plus-ten-percent or other replacement ceiling is selected. Earlier post233 language calling Q22 pending/parked is corrected. Concrete paid-run approval remains a separate reserved act with its applicable evidence and all holds. Cost remains paused and is not an audit/build gate.
+
+
+### Current single resume prompt — 2026-10-02T09:53:31.099962+00:00
+
+Use exchange/COST-WORK-RESUME-PROMPT.md (2044 bytes SHA256ce4122ed00298dd0ba176d188f26ab16e5ba8202fd6bfe8987c594c0a5c86df4). It composes R232/R233/PR270 into one cohesive prompt. The earlier dated prompt remains historical; its controlling corrections are preserved, but it is superseded as the prompt to store/send. No cost work is resumed by this preservation edit.

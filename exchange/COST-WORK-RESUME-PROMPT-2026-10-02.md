@@ -11,3 +11,8 @@ Also apply founder ruling233: the100-dollar limit and all other founder-imposed 
 
 
 Controlling Q22 correction: founder233 superseded the original monthly-cap question completely. Do not ask Q22 again and do not install its proposed total-plus-ten-percent replacement cap. The earlier sentence treating Q22 as a future evidence-gated question is superseded. Specific paid-run approval remains separate and mandatory.
+
+
+### Current single resume prompt — 2026-10-02T09:53:31.099962+00:00
+
+Use exchange/COST-WORK-RESUME-PROMPT.md (2044 bytes SHA256ce4122ed00298dd0ba176d188f26ab16e5ba8202fd6bfe8987c594c0a5c86df4). It composes R232/R233/PR270 into one cohesive prompt. The earlier dated prompt remains historical; its controlling corrections are preserved, but it is superseded as the prompt to store/send. No cost work is resumed by this preservation edit.
