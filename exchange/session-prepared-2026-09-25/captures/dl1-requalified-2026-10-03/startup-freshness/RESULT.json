@@ -1,0 +1,784 @@
+{
+  "start_utc": "2026-10-02T23:17:04.270456+00:00",
+  "start_monotonic": 591044.982689041,
+  "source": {
+    "bytes": 5010,
+    "sha256": "fb39ed63d04e915338311923eca40c6861f3f7e3afc5173b4b8af224f311b749"
+  },
+  "supported": true,
+  "pyvenv_candidates": [
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/pyvenv.cfg",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/pyvenv.cfg",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/bin/pyvenv.cfg",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/pyvenv.cfg",
+      "exists": false,
+      "symlink": false
+    }
+  ],
+  "selected_executable": "/opt/homebrew/bin/python3",
+  "resolved_executable": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+  "argv": [
+    "/opt/homebrew/bin/python3",
+    "-I",
+    "-S",
+    "-c",
+    "import sys, json, importlib.machinery as m; print(json.dumps({\"executable\":sys.executable,\"prefix\":sys.prefix,\"base_prefix\":sys.base_prefix,\"path\":sys.path,\"source_suffixes\":m.SOURCE_SUFFIXES,\"bytecode_suffixes\":m.BYTECODE_SUFFIXES,\"extension_suffixes\":m.EXTENSION_SUFFIXES},sort_keys=True))"
+  ],
+  "env": {
+    "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONPATH": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "SPINE_TEST_WORKER": "4805",
+    "SPINE_PAGE_BASE_URL": "https://notice.example.edu",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_NO_LAZY_FETCH": "1",
+    "GIT_ALLOW_PROTOCOL": "",
+    "GIT_NO_REPLACE_OBJECTS": "1",
+    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_TERMINAL_PROMPT": "0"
+  },
+  "native_exit": 0,
+  "raw": {
+    "stdout.txt": {
+      "bytes": 702,
+      "sha256": "f54cc64ffabd426f313367f808c0fe1634ed4c70f890cf383caeb28c8e360604"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "metadata": {
+    "base_prefix": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14",
+    "bytecode_suffixes": [
+      ".pyc"
+    ],
+    "executable": "/opt/homebrew/bin/python3",
+    "extension_suffixes": [
+      ".cpython-314-darwin.so",
+      ".abi3.so",
+      ".so"
+    ],
+    "path": [
+      "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python314.zip",
+      "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14",
+      "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload"
+    ],
+    "prefix": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14",
+    "source_suffixes": [
+      ".py"
+    ]
+  },
+  "customization_candidates": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/sitecustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform/usercustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/sitecustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/usercustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize.py",
+      "exists": true,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/usercustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/sitecustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/usercustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/sitecustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages/usercustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/sitecustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize/__init__.py",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize/__init__.pyc",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize/__init__.cpython-314-darwin.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize/__init__.abi3.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize.so",
+      "exists": false,
+      "symlink": false
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/usercustomize/__init__.so",
+      "exists": false,
+      "symlink": false
+    }
+  ],
+  "system_pth": [
+    {
+      "directory": "/opt/homebrew/lib/python3.14/site-packages",
+      "resolved_directory": "/opt/homebrew/lib/python3.14/site-packages",
+      "paths": []
+    },
+    {
+      "directory": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages",
+      "resolved_directory": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/lib/python3.14/site-packages",
+      "paths": []
+    }
+  ],
+  "zip_candidates": [
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python314.zip",
+      "exists": false,
+      "symlink": false
+    }
+  ],
+  "startup_sources": [
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site.py",
+      "bytes": 25768,
+      "sha256": "bf3567b10092d10189a9f7eb12eb1f0c72d023c0d4e72cfa93a5f2e7d3122fd0"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/sitecustomize.py",
+      "bytes": 3773,
+      "sha256": "cbf9d8d0f07943b63ed5e5983e2b33d91fadc54251e66df7eb7c31f1b816b5d6"
+    }
+  ],
+  "end_utc": "2026-10-02T23:17:04.317493+00:00",
+  "end_monotonic": 591045.029665583
+}

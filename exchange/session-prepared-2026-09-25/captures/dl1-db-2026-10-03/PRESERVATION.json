@@ -1,0 +1,144 @@
+{
+  "preserved_utc": "2026-10-02T23:26:54.085391+00:00",
+  "source_root": "/private/tmp/libration-dl1-db-20261003",
+  "maker_report": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/makers/CODEX-DL1-MATRIX-TENANCY-RUNTIME-2026-10-03.md",
+  "maker_report_sha256": "3adcc7d0bdb103812f4980a172f8dae1e91d33225f9d5daa5824d08c7c9a36a2",
+  "mode": "verbatim copies of exact enumerated task-owned captures; no execution or source rewrite",
+  "artifacts": [
+    {
+      "path": "01-matrix/INVOCATION.json",
+      "bytes": 29039,
+      "sha256": "3676e81b4933d3eb40a6b5b01a15ba902911339563c8906b80b9f07c324ce6c5"
+    },
+    {
+      "path": "01-matrix/RESULT.json",
+      "bytes": 29455,
+      "sha256": "ab34ef0d9453010d985161866bed9a23376a0038c2e7357f97f0970da9edaaa6"
+    },
+    {
+      "path": "01-matrix/stderr.txt",
+      "bytes": 116,
+      "sha256": "9a6bc6073ad06a2cf9ce3e1e72820f7c75e5983d90d402a7cab266c073d27531"
+    },
+    {
+      "path": "01-matrix/stdout.txt",
+      "bytes": 135041,
+      "sha256": "8a19da2f3fe5176e1d1a3ee3ae8d7eca4c1ecd9631eeb948b7262f6415aa90af"
+    },
+    {
+      "path": "02-tenancy/INVOCATION.json",
+      "bytes": 29030,
+      "sha256": "2cec13eb49dbdca86f1df9178a81629e4fdd7ee3957ebd621c7f6ed92cb00ed6"
+    },
+    {
+      "path": "02-tenancy/RESULT.json",
+      "bytes": 29441,
+      "sha256": "0e527dc80c0b83afadf4cfb7a07fdabd9d920c1ce4221819f630492bb06d3269"
+    },
+    {
+      "path": "02-tenancy/stderr.txt",
+      "bytes": 111,
+      "sha256": "93c04737cfe7d797c4ddfc98a03535659cb18f34484fd2324e451c6a01b47bd8"
+    },
+    {
+      "path": "02-tenancy/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 28773,
+      "sha256": "146e4a8634921fac66170b60531a51a8c6e2c32a0e9e2bde7c5014bbac85dba1"
+    },
+    {
+      "path": "POST-CUSTODY.json",
+      "bytes": 28448,
+      "sha256": "1d0629c43fd52f2e95d4eedfba78347da376e5a2e8bec54e7ee761a02a251300"
+    },
+    {
+      "path": "PRE-CUSTODY.json",
+      "bytes": 747,
+      "sha256": "5f291651c1224ea7f53af195b3ed5b5e6753384426bfba0e5de5288a1f4df39e"
+    },
+    {
+      "path": "SUMMARY.json",
+      "bytes": 2239,
+      "sha256": "1f91271f398302d2a5d363ec7dcefbbaeac0ec21d9470c9275d505a9de354ffe"
+    },
+    {
+      "path": "after-matrix/01-stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "after-matrix/01-stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "after-matrix/RESULT.json",
+      "bytes": 1391,
+      "sha256": "613f7b3fde46b2d585878a7dd9d9dd587aaba1ca231a39b2531ef16caa4edd60"
+    },
+    {
+      "path": "after-tenancy/01-stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "after-tenancy/01-stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "after-tenancy/RESULT.json",
+      "bytes": 1387,
+      "sha256": "bcb6be0acd18a2333ae7046252c63efd15c643df010aaaeecca4e8e58cde2b3b"
+    },
+    {
+      "path": "capture.py",
+      "bytes": 4616,
+      "sha256": "bd50e0f37d00344364695ebcfb620f82797389ad03c2026690f6c45ee9fc92b6"
+    },
+    {
+      "path": "preflight/01-stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "preflight/01-stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "preflight/02-stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "preflight/02-stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "preflight/03-stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "preflight/03-stdout.txt",
+      "bytes": 178,
+      "sha256": "95f1c1f2c4052060d46132f5e5c70f0bacfb0b79e74328ebf52b66f42843bc0e"
+    },
+    {
+      "path": "preflight/RESULT.json",
+      "bytes": 2805,
+      "sha256": "3241abc85b6da75622fb52d326d165dc66e8ab8c028e47d52399e4ff86b461be"
+    },
+    {
+      "path": "preflight.py",
+      "bytes": 3433,
+      "sha256": "88830ab6c2ca4fb8d4258ed1be695712e5ac8c9851e869dfdecd249ef636fa8e"
+    }
+  ]
+}

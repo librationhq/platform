@@ -1,0 +1,90 @@
+{
+  "01-matrix": {
+    "start_utc": "2026-10-02T23:03:19.678727+00:00",
+    "end_utc": "2026-10-02T23:03:53.383656+00:00",
+    "start_monotonic": 590220.358304083,
+    "end_monotonic": 590254.063187541,
+    "elapsed_seconds": 33.70488345797639,
+    "native_exit": 0,
+    "timed_out": false,
+    "setup_error_class": null,
+    "cleanup_error_class": null,
+    "native_tests": 16,
+    "native_seconds": "33.256",
+    "native_summary": "OK"
+  },
+  "02-tenancy": {
+    "start_utc": "2026-10-02T23:04:39.481875+00:00",
+    "end_utc": "2026-10-02T23:04:55.872885+00:00",
+    "start_monotonic": 590300.161559916,
+    "end_monotonic": 590316.552484875,
+    "elapsed_seconds": 16.39092495897785,
+    "native_exit": 0,
+    "timed_out": false,
+    "setup_error_class": null,
+    "cleanup_error_class": null,
+    "native_tests": 11,
+    "native_seconds": "16.116",
+    "native_summary": "OK"
+  },
+  "matrix_observation_rows": 100,
+  "bounded_observations": [
+    {
+      "case": "seeded-sequences",
+      "cells": 12,
+      "channel": "sms",
+      "moved": 723,
+      "refused": 1362,
+      "same fact": 564,
+      "seed": 20260930,
+      "send:accept": 784,
+      "send:ambiguous": 102,
+      "send:refused": 114,
+      "sequences": 1000
+    },
+    {
+      "case": "seeded-sequences",
+      "cells": 12,
+      "channel": "email",
+      "moved": 1031,
+      "refused": 575,
+      "same fact": 1254,
+      "seed": 20260930,
+      "send:accept": 816,
+      "send:ambiguous": 100,
+      "send:refused": 84,
+      "sequences": 1000
+    },
+    {
+      "admitted": 19,
+      "case": "pair-matrix",
+      "channel": "sms",
+      "guards_in_0089": 7,
+      "pairs": 72,
+      "probe_origins": 8,
+      "probe_writes": 152,
+      "probes": 19,
+      "refusal_names_seen": 8,
+      "refused": 53
+    },
+    {
+      "admitted": 19,
+      "case": "pair-matrix",
+      "channel": "email",
+      "guards_in_0089": 7,
+      "pairs": 72,
+      "probe_origins": 8,
+      "probe_writes": 152,
+      "probes": 19,
+      "refusal_names_seen": 8,
+      "refused": 53
+    },
+    {
+      "asserted": 0,
+      "case": "named-conditions",
+      "whose": "the founder's to publish (ruling 149)"
+    }
+  ],
+  "all147_inputs_unchanged": true,
+  "exact_custody_unchanged": true
+}

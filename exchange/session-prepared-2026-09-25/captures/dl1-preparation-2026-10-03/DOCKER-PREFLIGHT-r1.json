@@ -1,0 +1,29 @@
+{
+  "start": "2026-10-02T22:40:31.184401+00:00",
+  "authority": "root Q37 read-only preflight",
+  "socket": "/var/run/docker.sock",
+  "commands": [
+    {
+      "argv": [
+        "/usr/local/bin/docker",
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/spine-intake-test-pg-4805$",
+        "--format",
+        "{{.ID}}\t{{.Names}}\t{{.Status}}"
+      ],
+      "start": "2026-10-02T22:40:31.184933+00:00",
+      "end": "2026-10-02T22:40:31.664896+00:00",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "permission denied while trying to connect to the docker API at unix:///var/run/docker.sock\n"
+    }
+  ],
+  "socket_link": true,
+  "socket_target_class": "local filesystem target",
+  "is_unix_socket": true,
+  "empty_config": true,
+  "stopped": "container absence not established",
+  "end": "2026-10-02T22:40:31.664927+00:00"
+}

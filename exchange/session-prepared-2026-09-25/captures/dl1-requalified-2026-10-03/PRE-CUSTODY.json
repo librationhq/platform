@@ -1,0 +1,16 @@
+{
+  "head": "9f281a1aa1f772477c9db5a9b3917b7c89bd40c3",
+  "tree": "fcaedfeccfedf8272918861331b9e869dc361dcd",
+  "status": [
+    " M exchange/CHECKER_CHANGES.md",
+    " M session/HANDOFF_LOG.md",
+    "?? evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-delta-c3e62e5c.md",
+    "?? evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-recheck.md",
+    "?? evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746.md",
+    "?? evidence/makers/dl1-delivery-matrix-2026-10-01/INTEGRATION.md",
+    "?? evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733-followup.md",
+    "?? evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733.md",
+    "?? evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4794.md"
+  ],
+  "index_changes": []
+}

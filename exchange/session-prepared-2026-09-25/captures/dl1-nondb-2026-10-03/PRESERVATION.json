@@ -1,0 +1,60 @@
+{
+  "basis": "Verbatim preservation of new task-owned captures; no rerun, transcript or held-source retrieval. Runtime scope and limits remain in the whole maker/door reports.",
+  "files": [
+    {
+      "path": "INPUTS.json",
+      "bytes": 4044,
+      "sha256": "9f4e250bfc4bdca10194931b7aaceddcda8bfc25551f58f99f9043073f75b13f"
+    },
+    {
+      "path": "POST-CUSTODY.json",
+      "bytes": 3861,
+      "sha256": "2938842bcf354ca307e45ecdb7ae2fa998b98743ed9ccb0270cd7e06b58e980b"
+    },
+    {
+      "path": "capture.py",
+      "bytes": 4295,
+      "sha256": "38683f7b0835168d2c1e3eed8027a9a9dae27978e4177422a9b8a5c97feab708"
+    },
+    {
+      "path": "04-archmap-check/INVOCATION.json",
+      "bytes": 4305,
+      "sha256": "b15bdcf4506048e23b0007273054c1c080af55179f679a67f8c638a346c3c7af"
+    },
+    {
+      "path": "04-archmap-check/RESULT.json",
+      "bytes": 4716,
+      "sha256": "ed881b454b9e34e548ed0d719031c14e3a0ef8640dbfc6f10377cab95cf3cf61"
+    },
+    {
+      "path": "04-archmap-check/stdout.txt",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "04-archmap-check/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "05-stranger-source/INVOCATION.json",
+      "bytes": 4375,
+      "sha256": "17583db769e1a1c45cce2b12222dff9983975d79972e863ba4ec831406e81f4b"
+    },
+    {
+      "path": "05-stranger-source/RESULT.json",
+      "bytes": 4788,
+      "sha256": "a97d7c6a031ad443e774ee1910a88c87c492209de63afdd1cb05e663ae64037a"
+    },
+    {
+      "path": "05-stranger-source/stdout.txt",
+      "bytes": 2507,
+      "sha256": "bf37f601bf6cc78ec5839f09f55095150804788ae25ab1300ada6008a3d4ef57"
+    },
+    {
+      "path": "05-stranger-source/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

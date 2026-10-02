@@ -1,0 +1,58 @@
+{
+  "01-suite-integrity": {
+    "start_utc": "2026-10-02T23:14:14.235230+00:00",
+    "end_utc": "2026-10-02T23:14:51.196835+00:00",
+    "start_monotonic": 590874.94691175,
+    "end_monotonic": 590911.908240541,
+    "elapsed_seconds": 36.96132879098877,
+    "native_exit": 0,
+    "timed_out": false,
+    "setup_error_class": null,
+    "cleanup_error_class": null,
+    "native_tests": 6,
+    "native_seconds": "36.788",
+    "native_summary": "OK",
+    "FailedTest_marker_present": false,
+    "import_exception_marker_present": false,
+    "warning_classes": [
+      "StarletteDeprecationWarning"
+    ]
+  },
+  "02-capability-ledger": {
+    "start_utc": "2026-10-02T23:15:39.260830+00:00",
+    "end_utc": "2026-10-02T23:15:41.104186+00:00",
+    "start_monotonic": 590959.972671791,
+    "end_monotonic": 590961.815879416,
+    "elapsed_seconds": 1.8432076249737293,
+    "native_exit": 0,
+    "timed_out": false,
+    "setup_error_class": null,
+    "cleanup_error_class": null,
+    "native_tests": 3,
+    "native_seconds": "0.595",
+    "native_summary": "OK",
+    "FailedTest_marker_present": false,
+    "import_exception_marker_present": false,
+    "warning_classes": []
+  },
+  "03-archmap": {
+    "start_utc": "2026-10-02T23:17:52.699845+00:00",
+    "end_utc": "2026-10-02T23:17:58.013448+00:00",
+    "start_monotonic": 591093.4124635,
+    "end_monotonic": 591098.725962416,
+    "elapsed_seconds": 5.313498915988021,
+    "native_exit": 0,
+    "timed_out": false,
+    "setup_error_class": null,
+    "cleanup_error_class": null,
+    "native_tests": 13,
+    "native_seconds": "5.183",
+    "native_summary": "OK",
+    "FailedTest_marker_present": false,
+    "import_exception_marker_present": false,
+    "warning_classes": []
+  },
+  "all169_inputs_unchanged": true,
+  "exact_custody_unchanged": true,
+  "startup_facts_unchanged": true
+}

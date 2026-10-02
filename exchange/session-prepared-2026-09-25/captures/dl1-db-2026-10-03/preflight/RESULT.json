@@ -1,0 +1,95 @@
+{
+  "start_utc": "2026-10-02T23:03:01.172961+00:00",
+  "start_monotonic": 590201.8527755,
+  "env": {
+    "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "DOCKER_HOST": "unix:///var/run/docker.sock",
+    "DOCKER_CONFIG": "/private/tmp/libration-dl1-integration-20261003/docker-config-preflight-r1"
+  },
+  "source": {
+    "bytes": 3433,
+    "sha256": "88830ab6c2ca4fb8d4258ed1be695712e5ac8c9851e869dfdecd249ef636fa8e"
+  },
+  "observations": [
+    {
+      "argv": [
+        "/usr/local/bin/docker",
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/spine-intake-test-pg-4805$",
+        "--format",
+        "{{.ID}}\t{{.Names}}\t{{.Status}}"
+      ],
+      "start_utc": "2026-10-02T23:03:01.173406+00:00",
+      "start_monotonic": 590201.852833958,
+      "native_exit": 0,
+      "error_class": null,
+      "end_utc": "2026-10-02T23:03:03.131430+00:00",
+      "end_monotonic": 590203.811111291,
+      "stdout": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "qualified": true
+    },
+    {
+      "argv": [
+        "/usr/sbin/lsof",
+        "-nP",
+        "-iTCP:10306",
+        "-sTCP:LISTEN"
+      ],
+      "start_utc": "2026-10-02T23:03:03.133657+00:00",
+      "start_monotonic": 590203.813108875,
+      "native_exit": 1,
+      "error_class": null,
+      "end_utc": "2026-10-02T23:03:03.214664+00:00",
+      "end_monotonic": 590203.894109,
+      "stdout": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "qualified": true
+    },
+    {
+      "argv": [
+        "/usr/local/bin/docker",
+        "image",
+        "inspect",
+        "pgvector/pgvector:pg18",
+        "--format",
+        "{{.Id}}\t{{json .RepoDigests}}\t{{.Os}}/{{.Architecture}}"
+      ],
+      "start_utc": "2026-10-02T23:03:03.214866+00:00",
+      "start_monotonic": 590203.894298333,
+      "native_exit": 0,
+      "error_class": null,
+      "end_utc": "2026-10-02T23:03:03.293153+00:00",
+      "end_monotonic": 590203.972628916,
+      "stdout": {
+        "bytes": 178,
+        "sha256": "95f1c1f2c4052060d46132f5e5c70f0bacfb0b79e74328ebf52b66f42843bc0e"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "qualified": true
+    }
+  ],
+  "supported": true,
+  "setup_error_class": null,
+  "end_utc": "2026-10-02T23:03:03.295270+00:00",
+  "end_monotonic": 590203.974711666
+}

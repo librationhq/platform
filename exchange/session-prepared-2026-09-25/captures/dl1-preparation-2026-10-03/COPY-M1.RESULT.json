@@ -1,0 +1,27 @@
+{
+  "id": "M1",
+  "start_utc": "2026-10-02T22:14:50.838281+00:00",
+  "end_utc": "2026-10-02T22:14:50.965059+00:00",
+  "exit_code": 0,
+  "python": "/opt/homebrew/bin/python3",
+  "python_version": "Python 3.14.3",
+  "flags": [
+    "-I",
+    "-S",
+    "-B"
+  ],
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C",
+    "LANG": "C",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M1.json",
+  "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M1.json",
+  "approval_sha256": "9679a939a2d5758bc334f10d324ce07dda5ad22f19faa95c3fe310cd5cd225cd",
+  "stdout_sha256": "a766facce674f58dfa16853929f6e884437b3a9ff50873f4f3a2b216ce0f5747",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "destination": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733-followup.md",
+  "output_bytes": 12117,
+  "output_sha256": "cc64517957e7348b05cb33f3d422afc8f9ebd243b4ffb086df786963ae189e4f"
+}

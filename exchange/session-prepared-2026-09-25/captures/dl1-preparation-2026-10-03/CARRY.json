@@ -1,0 +1,71 @@
+{
+  "base": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "head": "9f281a1aa1f772477c9db5a9b3917b7c89bd40c3",
+  "tree": "fcaedfeccfedf8272918861331b9e869dc361dcd",
+  "commits": [
+    {
+      "source": "8d318543031aadd20317fe71134a646bdf44db74",
+      "candidate": "db4bf113326e855fe402c77caa57238ee9265693",
+      "patch_id": "2679397d13989ac6a13890b722c7662797f943fa",
+      "original_message_and_trailers_preserved": true,
+      "x_provenance": true
+    },
+    {
+      "source": "6f2cfdaa35d791ec2e932fea6b297ed79ca1a9f7",
+      "candidate": "6ad6e9b05b4a0fa5dc6685ee7c1155238bb7411e",
+      "patch_id": "a7ea5023990f09dccba1efe947608eeffd636a5c",
+      "original_message_and_trailers_preserved": true,
+      "x_provenance": true
+    },
+    {
+      "source": "bd16bd18dc180d2020f23884150f8c8c7920805b",
+      "candidate": "c65d553abba679865dbdb5789b83c648cebf36c9",
+      "patch_id": "6445780a3a75b11d111123db8082f0d556978f20",
+      "original_message_and_trailers_preserved": true,
+      "x_provenance": true
+    },
+    {
+      "source": "c3e62e5c6114fd282169a719fa122164b8bddecb",
+      "candidate": "a20d2d577edc9c910a18db092e932412289044a3",
+      "patch_id": "44e3c90780328d2b4148c3aa9f06ed2e4e511490",
+      "original_message_and_trailers_preserved": true,
+      "x_provenance": true
+    },
+    {
+      "source": "2b47437771bb06ccd7913820f73a5529309c476c",
+      "candidate": "2be6be28897e07c89732a0567b3c9a8dada88464",
+      "patch_id": "4bc4029387411373bf9d4ad8f7a310d22eda2361",
+      "original_message_and_trailers_preserved": true,
+      "x_provenance": true
+    },
+    {
+      "source": "093314c0e658987828ba921c34f4f9c903385780",
+      "candidate": "9f281a1aa1f772477c9db5a9b3917b7c89bd40c3",
+      "patch_id": "bb728c3989086341079047353e7a8d7907c24f5b",
+      "original_message_and_trailers_preserved": true,
+      "x_provenance": true
+    }
+  ],
+  "files": [
+    {
+      "path": "packages/spine/tests/delivery_receipt_model.py",
+      "bytes": 5923,
+      "sha256": "e9a046e450cc174262b6880b1d840929b84a67c4652f43c5aaa4e720e4149bff"
+    },
+    {
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "bytes": 51143,
+      "sha256": "9894057e978d4623f34337d9b4cc93af08bc364fddd97d6d53c53a95675ecd52"
+    }
+  ],
+  "paths_exact": true,
+  "clean_after_carry": true,
+  "source_remote_ref": [
+    "refs/remotes/origin/claude/dl1-delivery-matrix-cure-4794"
+  ],
+  "landing_basis_forms": {
+    "founder_2026_09_30": 6,
+    "unattended": 0
+  },
+  "runtime": "NONE"
+}

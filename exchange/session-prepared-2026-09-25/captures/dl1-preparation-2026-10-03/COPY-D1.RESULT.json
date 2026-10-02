@@ -1,0 +1,27 @@
+{
+  "id": "D1",
+  "start_utc": "2026-10-02T22:14:50.413324+00:00",
+  "end_utc": "2026-10-02T22:14:50.572953+00:00",
+  "exit_code": 0,
+  "python": "/opt/homebrew/bin/python3",
+  "python_version": "Python 3.14.3",
+  "flags": [
+    "-I",
+    "-S",
+    "-B"
+  ],
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C",
+    "LANG": "C",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D1.json",
+  "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D1.json",
+  "approval_sha256": "a5b49bbeb73b812baf51d5f09c135b2e4edf77283ed27e2d33469dc2147d5ca5",
+  "stdout_sha256": "298630ddf3ad2a4466bfb90a35f6728fd023e0c632991c550f125c4bd018c304",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "destination": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-delta-c3e62e5c.md",
+  "output_bytes": 17769,
+  "output_sha256": "372fffd39239939ee950b3ae6cf4bfa55fdda24259084ec6a6b8a68981f9c2c4"
+}

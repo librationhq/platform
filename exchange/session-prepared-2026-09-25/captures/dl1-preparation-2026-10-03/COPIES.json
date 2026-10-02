@@ -1,0 +1,164 @@
+[
+  {
+    "id": "D0",
+    "start_utc": "2026-10-02T22:14:50.264949+00:00",
+    "end_utc": "2026-10-02T22:14:50.412656+00:00",
+    "exit_code": 0,
+    "python": "/opt/homebrew/bin/python3",
+    "python_version": "Python 3.14.3",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D0.json",
+    "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D0.json",
+    "approval_sha256": "77e52cc31dc455d1290d15bc429834a1e36de1a650a42b012ca34995600abea5",
+    "stdout_sha256": "fc2ce92771fd2c009eb0c566067986e743bbc7d81a53c441d1a85fd961c1ec07",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "destination": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746.md",
+    "output_bytes": 29964,
+    "output_sha256": "4fc1216eeb6f5fc8a9003475c4956264a92775c2245d400cd95851ac1b97526b"
+  },
+  {
+    "id": "D1",
+    "start_utc": "2026-10-02T22:14:50.413324+00:00",
+    "end_utc": "2026-10-02T22:14:50.572953+00:00",
+    "exit_code": 0,
+    "python": "/opt/homebrew/bin/python3",
+    "python_version": "Python 3.14.3",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D1.json",
+    "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D1.json",
+    "approval_sha256": "a5b49bbeb73b812baf51d5f09c135b2e4edf77283ed27e2d33469dc2147d5ca5",
+    "stdout_sha256": "298630ddf3ad2a4466bfb90a35f6728fd023e0c632991c550f125c4bd018c304",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "destination": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-delta-c3e62e5c.md",
+    "output_bytes": 17769,
+    "output_sha256": "372fffd39239939ee950b3ae6cf4bfa55fdda24259084ec6a6b8a68981f9c2c4"
+  },
+  {
+    "id": "D2",
+    "start_utc": "2026-10-02T22:14:50.573591+00:00",
+    "end_utc": "2026-10-02T22:14:50.703277+00:00",
+    "exit_code": 0,
+    "python": "/opt/homebrew/bin/python3",
+    "python_version": "Python 3.14.3",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/D2.json",
+    "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/D2.json",
+    "approval_sha256": "a8fca8e7a3d73799c36a39f7aa6e4f361160d3afe98d6afc054c0244cbcacd32",
+    "stdout_sha256": "b8176d8d2dd1111e607e3a4bc2a1905f38389a6ec3c3715de5a4ccdd66c61afc",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "destination": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-recheck.md",
+    "output_bytes": 15236,
+    "output_sha256": "c54ac2f8fc0c015930e2b33f443552b1980ab3f8313665fde212fb961cd67bea"
+  },
+  {
+    "id": "M0",
+    "start_utc": "2026-10-02T22:14:50.703919+00:00",
+    "end_utc": "2026-10-02T22:14:50.837612+00:00",
+    "exit_code": 0,
+    "python": "/opt/homebrew/bin/python3",
+    "python_version": "Python 3.14.3",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M0.json",
+    "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M0.json",
+    "approval_sha256": "4c8847f0144e3cd3d1d4b06f317c3ba886f71959dccca8578f3856df206647dc",
+    "stdout_sha256": "95f28a9da532f68b5ff797544e9f81bb14d75bc806dd02686cba452b5ba1dc0e",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "destination": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733.md",
+    "output_bytes": 22851,
+    "output_sha256": "a7c5ee3261aa2ecf380e615d431a0a8c9993ccfcacea7251dc2f8bdf646a16b1"
+  },
+  {
+    "id": "M1",
+    "start_utc": "2026-10-02T22:14:50.838281+00:00",
+    "end_utc": "2026-10-02T22:14:50.965059+00:00",
+    "exit_code": 0,
+    "python": "/opt/homebrew/bin/python3",
+    "python_version": "Python 3.14.3",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M1.json",
+    "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M1.json",
+    "approval_sha256": "9679a939a2d5758bc334f10d324ce07dda5ad22f19faa95c3fe310cd5cd225cd",
+    "stdout_sha256": "a766facce674f58dfa16853929f6e884437b3a9ff50873f4f3a2b216ce0f5747",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "destination": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733-followup.md",
+    "output_bytes": 12117,
+    "output_sha256": "cc64517957e7348b05cb33f3d422afc8f9ebd243b4ffb086df786963ae189e4f"
+  },
+  {
+    "id": "M2",
+    "start_utc": "2026-10-02T22:14:50.965763+00:00",
+    "end_utc": "2026-10-02T22:14:51.097007+00:00",
+    "exit_code": 0,
+    "python": "/opt/homebrew/bin/python3",
+    "python_version": "Python 3.14.3",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M2.json",
+    "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M2.json",
+    "approval_sha256": "c279d2be2083b9ac8b4c4be563794e679ef197f4a0b0d6f0dd13d67fe762073f",
+    "stdout_sha256": "d7f29d790f8b8ea08919f0cf06fdbf77b7275d21ef06640745fb2122b6e45dd2",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "destination": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4794.md",
+    "output_bytes": 18316,
+    "output_sha256": "451113559e0a6343497deb66997effa3dda209553792e1a2d77c2288fc407073"
+  }
+]

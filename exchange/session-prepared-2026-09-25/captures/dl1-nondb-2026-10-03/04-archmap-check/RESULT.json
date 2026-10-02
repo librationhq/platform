@@ -1,0 +1,141 @@
+{
+  "selection": "04-archmap-check",
+  "argv": [
+    "/opt/homebrew/bin/python3",
+    "-S",
+    "-B",
+    "tools/archmap.py",
+    "--check"
+  ],
+  "cwd": "/Users/deepankerseth/.codex/worktrees/dl1-integration/Libration AI Platform",
+  "env": {
+    "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONPATH": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "SPINE_TEST_WORKER": "4805",
+    "SPINE_PAGE_BASE_URL": "https://notice.example.edu",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_NO_LAZY_FETCH": "1",
+    "GIT_ALLOW_PROTOCOL": "",
+    "GIT_NO_REPLACE_OBJECTS": "1",
+    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_TERMINAL_PROMPT": "0"
+  },
+  "inputs": [
+    {
+      "path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746.md",
+      "bytes": 29964,
+      "sha256": "4fc1216eeb6f5fc8a9003475c4956264a92775c2245d400cd95851ac1b97526b"
+    },
+    {
+      "path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-delta-c3e62e5c.md",
+      "bytes": 17769,
+      "sha256": "372fffd39239939ee950b3ae6cf4bfa55fdda24259084ec6a6b8a68981f9c2c4"
+    },
+    {
+      "path": "evidence/doors/dl1-delivery-matrix-2026-10-01/DOOR-4746-recheck.md",
+      "bytes": 15236,
+      "sha256": "c54ac2f8fc0c015930e2b33f443552b1980ab3f8313665fde212fb961cd67bea"
+    },
+    {
+      "path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733.md",
+      "bytes": 22851,
+      "sha256": "a7c5ee3261aa2ecf380e615d431a0a8c9993ccfcacea7251dc2f8bdf646a16b1"
+    },
+    {
+      "path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4733-followup.md",
+      "bytes": 12117,
+      "sha256": "cc64517957e7348b05cb33f3d422afc8f9ebd243b4ffb086df786963ae189e4f"
+    },
+    {
+      "path": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4794.md",
+      "bytes": 18316,
+      "sha256": "451113559e0a6343497deb66997effa3dda209553792e1a2d77c2288fc407073"
+    },
+    {
+      "path": "evidence/makers/dl1-delivery-matrix-2026-10-01/INTEGRATION.md",
+      "bytes": 2574,
+      "sha256": "48daa901ae29e5600c47dc65b56d5453e9f78dad1b6a09dceeb2c127be71e77f"
+    },
+    {
+      "path": "session/HANDOFF_LOG.md",
+      "bytes": 130334,
+      "sha256": "55ad034ef170050f3968bcbc76c7c4b3975aa8cfe2b573eb51e7c0f84a261950"
+    },
+    {
+      "path": "exchange/CHECKER_CHANGES.md",
+      "bytes": 184902,
+      "sha256": "ab3b1e080764564a21e11d05a5a4298ec7579e055612252f11fa7b1ec1b54ab2"
+    },
+    {
+      "path": "packages/spine/tests/delivery_receipt_model.py",
+      "bytes": 5923,
+      "sha256": "e9a046e450cc174262b6880b1d840929b84a67c4652f43c5aaa4e720e4149bff"
+    },
+    {
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "bytes": 51143,
+      "sha256": "9894057e978d4623f34337d9b4cc93af08bc364fddd97d6d53c53a95675ecd52"
+    },
+    {
+      "path": "packages/spine/tests/test_suite_integrity.py",
+      "bytes": 28141,
+      "sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01"
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "bytes": 70890,
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    },
+    {
+      "path": "packages/spine/tests/test_archmap.py",
+      "bytes": 34154,
+      "sha256": "6d43c7e3906e905b490d896e53c2bfef479fb3f64ee2260001a1abb65f6f7ddc"
+    },
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "bytes": 3966,
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    {
+      "path": "tools/archmap.py",
+      "bytes": 36909,
+      "sha256": "97b6a01c605940b2dac5cde789f20cad8690cb261ededd49cc000ba0aafb25fc"
+    },
+    {
+      "path": "tools/stranger.py",
+      "bytes": 13678,
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5"
+    }
+  ],
+  "capture_source": {
+    "bytes": 4295,
+    "sha256": "38683f7b0835168d2c1e3eed8027a9a9dae27978e4177422a9b8a5c97feab708"
+  },
+  "start_utc": "2026-10-02T22:55:16.210796+00:00",
+  "start_monotonic": 589736.8899415,
+  "timeout_seconds": 600,
+  "timed_out": false,
+  "native_exit": 0,
+  "process_started": true,
+  "setup_error_class": null,
+  "cleanup_error_class": null,
+  "pid": 17222,
+  "end_utc": "2026-10-02T22:55:17.455299+00:00",
+  "end_monotonic": 589738.134312916,
+  "elapsed_seconds": 1.2443714159308001,
+  "raw": {
+    "stdout.txt": {
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

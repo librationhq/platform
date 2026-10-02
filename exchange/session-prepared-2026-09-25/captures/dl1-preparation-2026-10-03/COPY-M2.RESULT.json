@@ -1,0 +1,27 @@
+{
+  "id": "M2",
+  "start_utc": "2026-10-02T22:14:50.965763+00:00",
+  "end_utc": "2026-10-02T22:14:51.097007+00:00",
+  "exit_code": 0,
+  "python": "/opt/homebrew/bin/python3",
+  "python_version": "Python 3.14.3",
+  "flags": [
+    "-I",
+    "-S",
+    "-B"
+  ],
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C",
+    "LANG": "C",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "profile": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/M2.json",
+  "approval": "exchange/session-prepared-2026-09-25/profiles/dl1-cached-main-f05c1bc6-2026-10-02/approvals/M2.json",
+  "approval_sha256": "c279d2be2083b9ac8b4c4be563794e679ef197f4a0b0d6f0dd13d67fe762073f",
+  "stdout_sha256": "d7f29d790f8b8ea08919f0cf06fdbf77b7275d21ef06640745fb2122b6e45dd2",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "destination": "evidence/makers/dl1-delivery-matrix-2026-10-01/MAKER-4794.md",
+  "output_bytes": 18316,
+  "output_sha256": "451113559e0a6343497deb66997effa3dda209553792e1a2d77c2288fc407073"
+}

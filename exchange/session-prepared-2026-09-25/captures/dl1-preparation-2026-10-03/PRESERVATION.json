@@ -1,0 +1,130 @@
+{
+  "basis": "Verbatim preservation of new task-owned captures; no rerun, transcript or held-source retrieval. Runtime scope and limits remain in the whole maker/door reports.",
+  "files": [
+    {
+      "path": "CARRY.json",
+      "bytes": 2497,
+      "sha256": "a088881f8948d0e640de7fecc48a548669d817465902a15bc4f47d6d8e7b029f"
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 5649,
+      "sha256": "10d0577e0e492213d2f8be67c9cf6cd3e68a856f921168d91654a7b4593b0ea1"
+    },
+    {
+      "path": "COPIES.json",
+      "bytes": 6737,
+      "sha256": "c742e85a3a4cbb636d8c29e94ab10ce83e809f85a7b1fe7c5f6462bc312205b9"
+    },
+    {
+      "path": "STAGE-B-SOURCE.json",
+      "bytes": 31336,
+      "sha256": "3b00e741c7bc43f7c8e38e6284138217daaa1a553ef8cd2a6b563ece27e1de1c"
+    },
+    {
+      "path": "FREEZE.json",
+      "bytes": 2681,
+      "sha256": "1588291037bf31506518cef01a1d25cbba99f17d1b5631082f49f48edbb39627"
+    },
+    {
+      "path": "DOCKER-PREFLIGHT-r1.json",
+      "bytes": 848,
+      "sha256": "20012d8d5b16d3d00f1f237d9ee34ccbeff052e1b7d1caf7909443e9176470e9"
+    },
+    {
+      "path": "DOCKER-PREFLIGHT-r2.json",
+      "bytes": 1550,
+      "sha256": "ef3cfc0ed0a591d05aa453048375fb3276fe257700ec6b128e85137cfa32af57"
+    },
+    {
+      "path": "COPY-D0.RESULT.json",
+      "bytes": 1061,
+      "sha256": "345397700792ba079fefc8729f5eed930eb366134e18904675a01046591db51b"
+    },
+    {
+      "path": "COPY-D0.stdout",
+      "bytes": 185,
+      "sha256": "fc2ce92771fd2c009eb0c566067986e743bbc7d81a53c441d1a85fd961c1ec07"
+    },
+    {
+      "path": "COPY-D0.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "COPY-D1.RESULT.json",
+      "bytes": 1076,
+      "sha256": "e5338b73018699e8fc5a014c2ebb9b137d1a8abf2fd16317f5d4e4555903c72e"
+    },
+    {
+      "path": "COPY-D1.stdout",
+      "bytes": 200,
+      "sha256": "298630ddf3ad2a4466bfb90a35f6728fd023e0c632991c550f125c4bd018c304"
+    },
+    {
+      "path": "COPY-D1.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "COPY-D2.RESULT.json",
+      "bytes": 1069,
+      "sha256": "59eca51488b200acc8421934062f3255c655f2c618d368e75585035727be04b1"
+    },
+    {
+      "path": "COPY-D2.stdout",
+      "bytes": 193,
+      "sha256": "b8176d8d2dd1111e607e3a4bc2a1905f38389a6ec3c3715de5a4ccdd66c61afc"
+    },
+    {
+      "path": "COPY-D2.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "COPY-M0.RESULT.json",
+      "bytes": 1063,
+      "sha256": "12d351569f5f23028ef3c09b8ad3e692981ce8ed0b6c88c709dd68811dc72342"
+    },
+    {
+      "path": "COPY-M0.stdout",
+      "bytes": 187,
+      "sha256": "95f28a9da532f68b5ff797544e9f81bb14d75bc806dd02686cba452b5ba1dc0e"
+    },
+    {
+      "path": "COPY-M0.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "COPY-M1.RESULT.json",
+      "bytes": 1072,
+      "sha256": "f030ac64eb505fc14c6b86927753c1fdcc7731a40c38fb9dced672c77bba10dd"
+    },
+    {
+      "path": "COPY-M1.stdout",
+      "bytes": 196,
+      "sha256": "a766facce674f58dfa16853929f6e884437b3a9ff50873f4f3a2b216ce0f5747"
+    },
+    {
+      "path": "COPY-M1.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "COPY-M2.RESULT.json",
+      "bytes": 1063,
+      "sha256": "7ca6ce78340751d9f89c552759ce0ccb144e8cb51cbb5c2ca854ed9f3fb32aee"
+    },
+    {
+      "path": "COPY-M2.stdout",
+      "bytes": 187,
+      "sha256": "d7f29d790f8b8ea08919f0cf06fdbf77b7275d21ef06640745fb2122b6e45dd2"
+    },
+    {
+      "path": "COPY-M2.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

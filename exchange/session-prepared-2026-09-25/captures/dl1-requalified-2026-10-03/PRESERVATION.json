@@ -1,0 +1,114 @@
+{
+  "preserved_utc": "2026-10-02T23:26:54.091675+00:00",
+  "source_root": "/private/tmp/libration-dl1-requalified-20261003",
+  "maker_report": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/makers/CODEX-DL1-THREE-REQUALIFIED-CHECKS-2026-10-03.md",
+  "maker_report_sha256": "65cdf8be04f66a2f27743d146e2aaae0f66714d81020f9c0677a91c452712745",
+  "mode": "verbatim copies of exact enumerated task-owned captures; no execution or source rewrite",
+  "artifacts": [
+    {
+      "path": "01-suite-integrity/INVOCATION.json",
+      "bytes": 31484,
+      "sha256": "aa3afbdf24fd4c2b35232ba4992f0ecdf39e94fb86ac05767e25cab818875978"
+    },
+    {
+      "path": "01-suite-integrity/RESULT.json",
+      "bytes": 31895,
+      "sha256": "0c58f2dcd5bb1268ddc612d0f6689ad45a46b7649201d60a416e0d398993e1ce"
+    },
+    {
+      "path": "01-suite-integrity/stderr.txt",
+      "bytes": 376,
+      "sha256": "95bd5babb5dc572961a5a1fec6201ced1ddf9d7b999d639e7d2ed34b39b676db"
+    },
+    {
+      "path": "01-suite-integrity/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "02-capability-ledger/INVOCATION.json",
+      "bytes": 31489,
+      "sha256": "3ade8fccc8441203a3e02753f4638e086ae48fbd453608ebd7ce8c07783a54bc"
+    },
+    {
+      "path": "02-capability-ledger/RESULT.json",
+      "bytes": 31901,
+      "sha256": "1b8d7a2713e0f5a1f4abf730778ceef085d674ec55dd740ad64b65e9d72ac184"
+    },
+    {
+      "path": "02-capability-ledger/stderr.txt",
+      "bytes": 101,
+      "sha256": "e5de9f1e0a7313be22645d093fc9ae4640b2df780785d8d0899ef875fb77f815"
+    },
+    {
+      "path": "02-capability-ledger/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "03-archmap/INVOCATION.json",
+      "bytes": 31467,
+      "sha256": "e325fd500bb0664172761cb252de2121493e39c8d68d452f092839648feadd2c"
+    },
+    {
+      "path": "03-archmap/RESULT.json",
+      "bytes": 31878,
+      "sha256": "c9b9bd164ff04b4224de819b44efde134aea2a994530daacfcfa3e85c085c2b5"
+    },
+    {
+      "path": "03-archmap/stderr.txt",
+      "bytes": 112,
+      "sha256": "0e50f0c39a64eb47889587f66d2e99775ef01c78408364bba0327b5e65a30b0d"
+    },
+    {
+      "path": "03-archmap/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 31378,
+      "sha256": "f6efe1323258718b51ec438840dd56d20c53090f01050f085f7d67de7b0352bb"
+    },
+    {
+      "path": "POST-CUSTODY.json",
+      "bytes": 31036,
+      "sha256": "2612611bdaca0970005fd55548eeeb4f06a7d7ec54cad094cf80796a3adda0a3"
+    },
+    {
+      "path": "PRE-CUSTODY.json",
+      "bytes": 747,
+      "sha256": "5f291651c1224ea7f53af195b3ed5b5e6753384426bfba0e5de5288a1f4df39e"
+    },
+    {
+      "path": "SUMMARY.json",
+      "bytes": 1826,
+      "sha256": "5f9a23ba3607bdcc01e52ce1342ddb241c02b324461e76c8009200d15e59d526"
+    },
+    {
+      "path": "capture.py",
+      "bytes": 4513,
+      "sha256": "3cff20bf84a20270f46651975f52db18018572d0bbef60fb84ebbb6d9125ee71"
+    },
+    {
+      "path": "startup-freshness/RESULT.json",
+      "bytes": 28944,
+      "sha256": "b489e219815ed2276f143ba85cf0f9479cba8ff01e196c8b15be3b1de30bcfa4"
+    },
+    {
+      "path": "startup-freshness/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "startup-freshness/stdout.txt",
+      "bytes": 702,
+      "sha256": "f54cc64ffabd426f313367f808c0fe1634ed4c70f890cf383caeb28c8e360604"
+    },
+    {
+      "path": "startup_freshness.py",
+      "bytes": 5010,
+      "sha256": "fb39ed63d04e915338311923eca40c6861f3f7e3afc5173b4b8af224f311b749"
+    }
+  ]
+}

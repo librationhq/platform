@@ -1,0 +1,55 @@
+{
+  "start": "2026-10-02T22:48:15.380056+00:00",
+  "authority": "Q37/root identical read-only preflight through normal escalated permissions",
+  "socket": "/var/run/docker.sock",
+  "commands": [
+    {
+      "argv": [
+        "/usr/local/bin/docker",
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/spine-intake-test-pg-4805$",
+        "--format",
+        "{{.ID}}\t{{.Names}}\t{{.Status}}"
+      ],
+      "start": "2026-10-02T22:48:15.380684+00:00",
+      "end": "2026-10-02T22:48:17.305830+00:00",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/usr/sbin/lsof",
+        "-nP",
+        "-iTCP:10306",
+        "-sTCP:LISTEN"
+      ],
+      "start": "2026-10-02T22:48:17.305923+00:00",
+      "end": "2026-10-02T22:48:17.356133+00:00",
+      "exit": 1,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/usr/local/bin/docker",
+        "image",
+        "inspect",
+        "pgvector/pgvector:pg18",
+        "--format",
+        "{{.Id}}\t{{json .RepoDigests}}\t{{.Os}}/{{.Architecture}}"
+      ],
+      "start": "2026-10-02T22:48:17.356182+00:00",
+      "end": "2026-10-02T22:48:17.396843+00:00",
+      "exit": 0,
+      "stdout": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\t[\"pgvector/pgvector@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\"]\tlinux/arm64\n",
+      "stderr": ""
+    }
+  ],
+  "socket_link": true,
+  "is_unix_socket": true,
+  "empty_config": true,
+  "end": "2026-10-02T22:48:17.396901+00:00"
+}
