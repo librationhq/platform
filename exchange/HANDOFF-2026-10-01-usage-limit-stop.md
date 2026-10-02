@@ -844,3 +844,16 @@ All workers are finished and no capture is running. Explicit stop on the depende
 
 
 Record-check disclosure: the final records diff has eight Markdown hard-break whitespace warnings in two exact, hash-verified whole worker handbacks (DL1 gate preparation and FD1 checkpoint). Root initially expected only the latter and its own assertion stopped before commit, after staging. The actual warnings were inspected and the original bytes preserved. This was a preflight assertion error, not a harness refusal; no hook or gate was bypassed.
+
+
+## INTEGRATION PREPARATION CHECKPOINT — 2026-10-02T17:22:53.464955+00:00
+
+This is a save during active work, not a completion or pause. Goal remains active. Start from the preceding restore point for FD1 commit17aecbdb, DL1's exact two-file range, L12's selective record allowlist and Q36/Q37. Those questions remain unanswered; no remote-main freshness or main synchronization is claimed.
+
+New decisions: PR288 confirms the unchanged subscription CI reader already has recurring authority; the complete independent report is investigations/CODEX-EXISTING-PR-DOOR-AUTHORITY-HANDBACK-2026-10-02.md under P. This avoids an unnecessary founder question and grants no new billing/provider/configuration act. PR289 accepts the corrected public-input copier specification for authoring only. Read P/doors/CODEX-PUBLIC-REPORT-COPIER-C1-C4-RECHECK-2026-10-02.md (5031 bytes, SHA256 af1538eb36ef91ea0e1a56c28f5db3225a37f618fdd180b98c830df50f01c860), with its exact design/cure references. The original refusal remains historical and retrievable.
+
+F is writing only copy_public_report.py and INTERFACE.md in /private/tmp/libration-public-report-copy-20261002/. B writes independent test_copy_public_report.py and necessary fictional fixture support there. D has the independent source/bypass brief and awaits whole frozen handbacks. Root must read actual files, verify identities and D's findings before any execution. The guard loads from its exact authenticated bytes in a private namespace, not ambient package discovery. No real report copy, test/helper runtime, commit of those source files or publication is armed yet.
+
+The six DL1 reports are authenticated (115538 bytes in total). D's complete annotation inventory and separate name-coverage supplement are saved under P/investigations; root reproduced the six hashes, eight exact home-prefix spans and zero guarded email/phone, covered-name and digest-manifest hits. Public first-name verification used only the already-public MAKER-4580.md line148 cited by the old public door; captured bytes were never emitted or saved, and no historically refused private path was followed. Do not repeat the inventory.
+
+Next: finish and independently check the small copier/witness implementation, then the bounded fictional tests if source qualification passes. Preserve reports and any actual result. Q36/Q37 still gate repository synchronization and DL1's specifically held source/runtime/landing sequence. All other specific holds survive. Do not rerun FD1, reopen settled audit/cost questions, or merge the old product tree in C. No Phase1 floor or full-journey claim is added by this preparation.

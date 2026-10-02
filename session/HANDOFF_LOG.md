@@ -1568,3 +1568,8 @@ All workers are finished and no capture is running. Explicit stop on the depende
 
 
 Record-check disclosure: the final records diff has eight Markdown hard-break whitespace warnings in two exact, hash-verified whole worker handbacks (DL1 gate preparation and FD1 checkpoint). Root initially expected only the latter and its own assertion stopped before commit, after staging. The actual warnings were inspected and the original bytes preserved. This was a preflight assertion error, not a harness refusal; no hook or gate was bypassed.
+
+
+## 2026-10-02T17:22:53.464955+00:00 — integration preparation, record checkpoint
+
+Existing PR reader authority reconciled (PR288); public report copier plan independently ready for authoring after four recorded corrections (PR289). Six DL1 report annotations independently reproduced. Helper/witness authoring is in flight in its owned temporary home; runtime unarmed. Q36/Q37 pending; no main merge or synchronization.

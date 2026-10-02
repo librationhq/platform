@@ -2830,3 +2830,34 @@ Q36/R236 andQ37/R237 are recorded and asked, unanswered. They request respective
 ### PR287 checkpoint closure — 2026-10-02T16:33:33.112892+00:00
 
 The exact55-file FD1 checkpoint17aecbdb is independently verified, normally backed up and clean. The latest RESTORE POINT records source/result identities, the two unanswered integration questions and the additional conditional Claude PR-job fact. No overall unit, floor, CI or landing acceptance follows.
+
+
+## PR288 — Existing subscription PR review remains authorized
+
+Recorded 2026-10-02T16:55:31.927042+00:00. T0, off-cliff authority reconciliation; no execution or configuration change. The founder may strike this presumed ruling.
+
+**Question.** Does this Codex continuation need another founder decision solely because an ordinary PR triggers the existing Claude subscription reader?
+
+**Decision.** No. Preserve that unchanged recurring reader under its existing authorization. Ruling 7 of 2026-09-10 selects the best model in the chosen harness; ruling 10 expressly selects subscription judging without per-token API billing. Both are recorded in `exchange/RULINGS_2026-09-08.md`. Ruling 12 of 2026-09-12 retains the reader on PRs. Standing ruling 89 retains its build-phase advisory role. R219 specifies the orchestrator and workers in this Codex continuation; it does not migrate or retire the separate CI reader. R232/R233 retain specific spending approvals and holds without rescinding this existing recurring authorization.
+
+**Evidence and reasoning.** Different D's complete report is `session-prepared-2026-09-25/investigations/CODEX-EXISTING-PR-DOOR-AUTHORITY-HANDBACK-2026-10-02.md` relative to exchange: 5349 bytes, SHA256 `24343e85e1262ede4d0d3fad53b1bb5c97970e53ee47a0eaaf700f427f2f2930`. Root independently read the cited primary clauses and verified the workflow identity and actual trigger/condition/timeout declarations. At cached main f05c1bc6, `door.yml` is 20226 bytes, SHA256 `0e35a585f0d40a70214bf475d9dc32c88803900838aeddf0eb877b23876505b6`. It runs for non-draft opened, synchronize, reopened and ready_for_review events; configured judging uses the existing subscription-token path. Actual configuration, entitlement, served model and billing were not inspected or proved. The earlier advisory echo describes only `ai-code-gates.yml`, not this separate workflow. My brief's inferred 2026-09-10 rulings filename was wrong; the correct 2026-09-08 file contains the complete relevant dated entries.
+
+**Boundary and reversal.** This decides the existing authority question only. Q36/Q37 remain unanswered; no PR, model call, synchronization or merge is authorized by this record itself. No API billing, procurement, configuration change, product-provider activation, secret inspection or gate bypass is granted. Actual refusals retain their disposition. Reversal has no external cost because no job was triggered: cease relying on this interpretation before a future trigger and append the correction. All specific holds survive; cost work stays parked.
+
+
+## PR289 — Author the public-input report copier after the finite plan cure
+
+Recorded 2026-10-02T17:18:02.425394+00:00. T2, privacy and evidence fidelity; root's record is T0. Founder may strike this ordinary engineering disposition.
+
+**Question and decision.** How can DL1/L12 carry their required public reports while the incumbent copier depends on prohibited private-memory discovery? Author a small explicit-input successor, with F as source maker, B as independent witness maker and D/root as actual source/result checkers. The old helper remains immutable and unexecuted. B's initial four plan findings are retained in full; the exact 8111-byte C1–C4 cure is now independently READY TO AUTHOR. B's complete recheck is `session-prepared-2026-09-25/doors/CODEX-PUBLIC-REPORT-COPIER-C1-C4-RECHECK-2026-10-02.md` (5031 bytes, SHA256 `af1538eb36ef91ea0e1a56c28f5db3225a37f618fdd180b98c830df50f01c860`). This accepts the specification for authoring, not code or output.
+
+**Reasoning and evidence.** Exact detached approval binds the entire profile; explicit account forms preserve path suffixes; original-byte mapping prevents a phone exception transferring to a neighboring occurrence; source-bound digest annotations use the established public marker. Root verified that marker and the cited public privacy precedents. Independent semantic review remains a human/agent responsibility, not a property proved by an APPROVE field. Unsupported scope refuses the affected copy. This preserves the existing protections without opening private sources or inventing a policy. Manual copying without the same reproducible identity and preservation checks is the weaker alternative and is not selected.
+
+D's six-report inventory and its separate name-coverage supplement are saved whole. Root independently reproduced all six source identities (115538 bytes), eight home-prefix spans and zero guarded email/phone, covered-name and digest-manifest hits. The remaining name check used only the exact already-public `evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md` line148 at cached main, authenticated by complete-file digest; two matching captures stayed in memory and were never printed, saved or separately hashed. Neither historically refused private-folder pointer in that public line was followed. This establishes the finite source coverage, not approval of any copied result. My initial association of the digest-marker precedent with per-card work was wrong: the actual L1 precedent is the r16 units 1–20 landing's walked_reach report.
+
+**Scope and reversal.** Author only in the newly owned `/private/tmp/libration-public-report-copy-20261002/` directory, with disjoint source and witness ownership. Actual source/import/file/subprocess effects must be reviewed before any execution. Real report transformation and all main integration remain unarmed. Q33/Q35/Q36/Q37, sealed-source, private, paid/provider and other holds survive; no new founder question is required for this correction. Reversal costs only local engineering work: stop using the new helper and retain or normally revert its ordinary source while preserving every historical report. No external effect has occurred.
+
+
+### PR289 guard-loading implementation choice — 2026-10-02T17:22:53.464955+00:00
+
+F will compile only the exact authenticated public guard bytes in a private module namespace after verifying the fixed expected digest and both empty initializer inputs. No sys.path mutation, ambient package discovery, sys.modules borrowing or mismatch fallback. Root chose this direct byte binding over filesystem package loading; D will verify the actual implementation. The source remains the existing pure public guard, whose sole import is re. No new guard policy, arbitrary-source execution or runtime authorization follows.

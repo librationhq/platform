@@ -24,3 +24,8 @@ Both options preserve Q33/Q35, rejectedPR63/76writes, heldSQL/Reading52, oldlaun
 ### Additional workflow evidence before any PR trigger — 2026-10-02T16:33:33.112892+00:00
 
 The separate public .github/workflows/door.yml conditionally invokes the Claude harness when configured. Earlier statements about an advisory echo described ai-code-gates.yml only. No secret configuration was inspected and no model job was triggered. Q37 retains its explicit no-paid/model/provider boundary: the existing PR job must be reconciled with actual standing authority before creating a PR. No extra permission is inferred from an answer to this question.
+
+
+### Existing PR reader reconciled — 2026-10-02T17:02:34.111302+00:00
+
+PR288 resolves the workflow qualification above from prior authority. Independent D's complete report, `session-prepared-2026-09-25/investigations/CODEX-EXISTING-PR-DOOR-AUTHORITY-HANDBACK-2026-10-02.md` (5349 bytes, SHA256 `24343e85e1262ede4d0d3fad53b1bb5c97970e53ee47a0eaaf700f427f2f2930`), and root's direct source checks establish that R7/R10 of 2026-09-10 and R12 of 2026-09-12 already authorize the unchanged recurring subscription-based PR reader. R219 applies the selected Astra/Sol roles to this Codex continuation. No new question is needed solely for that existing reader. Actual configuration, entitlement, served model and billing remain unverified; no job was triggered. API billing, new procurement, workflow/configuration changes and product-provider activation retain their separate boundaries. Q36/Q37 themselves remain unanswered; this append is not an answer or a release of either hold.
