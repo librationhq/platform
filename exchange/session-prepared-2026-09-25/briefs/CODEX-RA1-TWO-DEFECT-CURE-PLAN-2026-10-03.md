@@ -1,0 +1,43 @@
+# RA1: finite cure plan and independent regression design
+
+## Charge and limits
+
+The founder prioritizes clean integration of existing branches into main. Source review PR291 refused two actual observer defects. Resolve their engineering design now so the RA1 candidate can later receive its required red-first repair. This is T2 person-data/decision-adjacent preparation; saving this ordinary brief is T0. No new policy question is required. Q36/Q37/Q35/Q33 remain pending and none is inferred answered.
+
+Root orchestrates and judges, never makes the product. Requested worker model is GPT-6.1 Sol High. F (stage8_b_partition_door) investigates the smallest complete correction and owns no witness. B (led1_plan_investigator) independently specifies concrete regression controls and may later make witnesses; B owns no product. D (first_fire_cost_door) will challenge the finished finite plan and presumed ruling PR292 before authoring. No product, witness, Git or external mutation is dispatched by this brief. Return complete reports in final messages for root preservation. Root alone writes the record checkout.
+
+## Fixed sources and prior result
+
+C = /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923. P = C/exchange/session-prepared-2026-09-25. Current product/canon is read only through git -C C show origin/main:<path>. Local cached main must remain f05c1bc6be77437b03643cf3e9b7aac83a8eb36b; this is not remote freshness. Historical RA1 reads are narrowly admitted at r17 d3c31be4c45adb9e415cb00cef0437f7988480dd, independent witness c4d5334049d494272eccb7bae709cf3d25056b1f and builder 767a9d419ae8dfb4b1f623baa3d1c6da863add77. C's working product tree is old. Do not use it as product truth.
+
+First read these complete current dispositions:
+- P/investigations/CODEX-RA1-ROOT-DISPOSITION-2026-10-03.md (8112 bytes; SHA256 5e88f5eba0d2d50900245b6fafcc96214ebff0aa02daaa406bf23f5c5bfc20c4).
+- P/doors/CODEX-RA1-INDEPENDENT-SOURCE-VERDICT-2026-10-03.md (12310 bytes; ffdd50c22d0a28ca24a34bef874caf33c32deb6e0d66d442667ea214fd985c8b).
+- P/investigations/CODEX-RA1-CACHED-MAIN-COMPOSITION-HANDBACK-2026-10-03.md (23188 bytes; 11b2c9fef885ebe5d6e573ded9be7c4d6bec18e033edf343897e44d4274fc172), qualified by root's literal R179 and line corrections.
+- P/briefs/CODEX-RA1-SOURCE-AND-COMPOSITION-REVIEW-2026-10-03.md for the exact nine-blob identity table and earlier source/authority records. Retain earlier completed reads; do not repeat the sweep, all24-row reconciliation, branch inventory or prior runtime. Read the complete original RA1 plan erratum and plan-door verdict if you have not already read them.
+
+Read the complete observer and the relevant complete candidate-acquisition, baseline and criteria functions. Read whole existing seven-witness source before specifying additions. Permitted public dependencies are the nine paths in the preceding brief plus notify/send.py, locking.py, compose.py, reassess.py; escalation.py; criteria/expand.py; the directly used tenancy.py::assert_session_tenant and workorder/contract.py::is_name_shaped declarations/constants; numbered public migrations cited by those functions. Do not follow imports wholesale. Ask root for an essential additional non-held path/function, naming why. Public canon/rulings are available within this unit's authority scope.
+
+## Required behavior
+
+F1: A declaration-only withdrawal committed between the observer's B and C observations must not manufacture an institutional departure. The review's concrete B4/C3 case falsely parks; B20/C19 falsely records a departure. Make the comparison's withdrawal observation coherent, or reliably detect an intervening change and refuse/retry without a seal/task. Preserve the anti-locating check, tenant enclosure, original approved identities, actual institutional departures and timely retries. Candidate acquisition owns an idle autocommit connection and its read-only repeatable-read transaction; wrapping it in another transaction violates the present contract. Specify an exact compatible interface, transaction ownership, relevant concurrent writers and final record checks. No new person-bearing logs, exports or lasting cache may appear.
+
+F2: B20/C21 with new Y records one within-guard addition. Declaration-only X then withdraws before the next coherent comparison; B19/C20 has the same delta but now requires a park. Delta-only digest currently returns unchanged. Admit exactly one newly required park and task while deduplicating the unchanged observation under its actual notice lock. Preserve the existing already-parked/answered withdrawal control. A baseline-count hash alone is not a sufficient spec: handled identical observations must not reopen merely because an irrelevant count changes. Specify precise classification/identity transitions and persisted compatibility, including a last digest made by the old implementation. Do not erase old history or claim a new digest retroactively interprets old evidence.
+
+Existing behavior stays in scope: unchanged empty comparison, genuine addition/departure thresholds, same-observation concurrency, human resolution contention, invalid seeds, moved approval/notice, enclosure and counts-only evidence. No send or applied removal is introduced. Full RA1/AU2 and AR1/RA2/FB1/AV1/retention promises remain assigned, not completed by these repairs.
+
+## F deliverable: implementation-ready cure plan
+
+Give one recommended concrete design for both defects, justified from actual functions, plus any serious alternative only where it clarifies the tradeoff. Name exact files/functions/API or schema changes, transaction/snapshot ownership, compatible call sites, state/digest transition behavior and old-row handling. Prefer existing mechanisms. Do not author implementation or witness code yet. Distinguish exact source requirements from things requiring later runtime. Include ordinary ceremony and migration/map implications without allocating a number or granting execution. Bound the work; avoid a new architecture or speculative generalization.
+
+## B deliverable: independent regression specification
+
+Specify the smallest complete set of integration witnesses that observes these failures against the real RA1 chain, with fixture identity, exact event ordering, observable assertions and the defects each test must detect. Include the real withdrawal write between B/C, the 20-to19 threshold transition, genuine-departure control, repeated/concurrent deduplication and already-answered protection. Preserve all original seven tests unchanged. Name insertion/hook mechanisms only after reading the real source; a fabricated algorithm mirror is not evidence. Explain how to retain determinism without replacing the behavior under test. Identify actual imports, fixture and runtime dependencies, marking held ones explicitly. Do not execute, import, author tests or invent a new DB harness. The result should let the separate witness maker write exact tests after the plan door, with red evidence before product implementation.
+
+## Standing authority and holds
+
+Read Settlement Part V's ceremony and the applicable R164/R175/R178/R204, PR199/205/207/208/210 scopes. R179 originally waited for ratify/decline, not for design witnesses; R204 governs later current-audience behavior. No old no-preference answer becomes a founder question. PR292 allows only finite cure preparation; the independent plan door must challenge it. Preserve all specific holds and the four pending scopes. No new spending ceiling; cost remains parked, explicit paid-run approval remains.
+
+No product execution/import/tests, DB/container work, runtime runner, real/provider/model socket, paid run, remote query, Git mutation, patch application, map generation, migration allocation, status/binding promotion, PR or merge. Use local Git with GIT_NO_LAZY_FETCH=1, GIT_ALLOW_PROTOCOL empty, GIT_NO_REPLACE_OBJECTS=1, GIT_OPTIONAL_LOCKS=0 and protocol.allow=never. Entire understand/router.py, build_call, api/app.py, held proof/verifier sources/generators, the held47-mind SQL and Reading52 spans remain excluded even from reads/projections. No private vault, secret, transcript, identity discovery or held scratch pointer. Do not retry rejected PR63/PR76, LED/GS writes or worker219 Docker access. No sealed edits or rewritten history. A refusal stops that exact step: return it verbatim and do not route around it.
+
+Return a concise complete report with actual byte identities, findings, exact proposed correction/controls, unresolved limits and explicit stop. Do not supply a fresh runtime or acceptance claim. Root will preserve both reports, resolve concrete mismatches, and send their literal composed plan to D before any authoring charge.

@@ -2908,3 +2908,18 @@ D's independent source review refuses RA1 at its767a9d41 tip on two P1 defects: 
 The five existing code paths equal their r17 base on cached main, three new paths are absent, and the generated map has a concrete stale-count/lost-entry risk. open_task is already available. Migration allocation, source cures with independent controls, actual composition and all ordinary/runtime/landing evidence remain owed. No new founder policy question arises from the two defects. No product, ledger, floor, E* or proof/register state is promoted.
 
 At the founder's request all four currently pending questions were saved and re-presented together: Q36,Q37,Q35,Q33. The exact payload matches the accepted question-tool call at18:51:12.161Z. These questions remain unanswered at this record. Settled choices stay closed, Q34 is complete, Q22 is retired and cost stays parked. Every specific hold remains.
+
+
+### PR292 — finite RA1 two-defect cure preparation — 2026-10-02T19:12:12.153675+00:00
+
+The prior goal turn made concrete progress: PR291 established two source defects and cached composition, preserved whole reports and consolidated four pending questions. Local C is clean at f20242abc and cached main remains f05c1bc6; no remote freshness or unanswered permission is inferred. Root selects finite ordinary engineering cure planning with F, independent regression design with B, and D plan challenge before authoring. The scope and exclusions are the exact CODEX-RA1-TWO-DEFECT-CURE-PLAN-2026-10-03.md brief. This is T2 preparation, not runtime, source mutation, acceptance or integration authorization. Q36/Q37/Q35/Q33 and all specific holds remain. Root does not make the product or its witnesses.
+
+
+### PR292 preservation stop — 2026-10-02T19:28:54.110641+00:00
+
+Automatic approval review rejected the attempted own-session extraction/save of B's RA1 regression report. The full refusal and bounded proposed replacement are in exchange/QUESTIONS-RA1-REPORT-PRESERVATION-2026-10-03.md; Q38/R238 is reserved. The command did not execute. Stop that extraction and report save; no retry, proxy, alternate path or reconstruction before the founder's answer. Unaffected finite source planning/review may finish. The prior checkpoint's extraction pattern is not authority to repeat a refused action. No original four question is answered by this new request.
+
+
+### PR292 — composed plan accepted at specification scope — 2026-10-02T19:46:10.858568+00:00
+
+Root accepts D's independent plan verdict after actual-byte review. F1 shared snapshot, F2 atomic handled-park state and the literal interface addendum are ready for a separately bounded witness-authoring charge; no source/runtime/product acceptance follows. The legacy refusal and corrected R4 contract are exact; recovery is still owed. Whole F/D reports are directly saved. B's original archive remains Q38-held following the verbatim automatic rejection; no transcript/alternate copy authority is inferred. See CODEX-RA1-CURE-PLAN-ROOT-DISPOSITION-2026-10-03.md under P/investigations for the evidence and narrow preservation correction. All five pending questions and original holds persist.
