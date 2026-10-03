@@ -1,0 +1,290 @@
+{
+  "acceptance_adapter_authored": false,
+  "base": {
+    "files": {
+      "packages/spine/intake/damper.py": {
+        "bytes": 78102,
+        "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a"
+      },
+      "packages/spine/intake/intake.py": {
+        "bytes": 9666,
+        "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+      },
+      "packages/spine/intake/worker.py": {
+        "bytes": 13178,
+        "sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c"
+      },
+      "packages/spine/store/envelope.py": {
+        "bytes": 10417,
+        "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+      },
+      "packages/spine/understand/runs.py": {
+        "bytes": 38195,
+        "sha256": "1f8f4f7a8801cc39ecd810e757a30d49d2c0b05f4e7758237876836520bc51ac"
+      },
+      "packages/spine/worker.py": {
+        "bytes": 142549,
+        "sha256": "8402f79f3c37fbe1f4123717f9700fdabded45e60ce74220da62321376190d3d"
+      }
+    },
+    "ref": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+  },
+  "handoff": {
+    "bytes": 8256,
+    "sha256": "f950a38f13f15ec05d591ae50244594550876031eccf1978cda4f7d0a60d3040"
+  },
+  "historical_base_receipt": {
+    "bytes": 987,
+    "sha256": "27c502e7932fc6cad87b30d038f710221ea7792d9cbb8a91e2968418571ce938"
+  },
+  "inputs": {
+    "briefs/CODEX-RET1-RX2-REPORT-PRODUCT-SOURCE-2026-10-03.md": {
+      "bytes": 8332,
+      "sha256": "a5623709d31939b8e67752d5985f876ec44453d9f77924c0a0a55e0806d865fc"
+    },
+    "doors/CODEX-RET1-RX2-U4-LIFECYCLE-TWO-CURES-DOOR-2026-10-03.md": {
+      "bytes": 17991,
+      "sha256": "96c4858e5ed27995011396159ba29ac2226b91b8daed8fc20de630304397718b"
+    },
+    "investigations/CODEX-OV1B-PHYSICAL-TRANSPORT-ADDENDUM-2026-10-03.md": {
+      "bytes": 38275,
+      "sha256": "094b8773a955bd6c59cfe37c073c88200a8e56ca6061649aa411c82f4b231457"
+    },
+    "investigations/CODEX-OV1B-U4-FINAL-BOUNDARY-AND-BACKEND-2026-10-03.md": {
+      "bytes": 22340,
+      "sha256": "3c4b09d03b8b2aa599b16e49f63daa8a9d28d251bcda129898415885e94a37fb"
+    },
+    "investigations/CODEX-RET1-RX2-U4-LIFECYCLE-PLAN-2026-10-03.md": {
+      "bytes": 38560,
+      "sha256": "43cdf907347a7bba5b4525a0ae74d04de92a29532222c3a76d308999f991ffb7"
+    },
+    "investigations/CODEX-RET1-RX2-U4-LIFECYCLE-TWO-CURES-2026-10-03.md": {
+      "bytes": 33982,
+      "sha256": "4f268e0c53a4894285b032684b9498f502b4b82b0c6cf263573d72c6ca0a5bfb"
+    },
+    "source/ret1-rx2-report-2026-10-03/SQL-INTERFACES.md": {
+      "bytes": 3638,
+      "sha256": "46a144d67ff4a8f5a29abbba2177763f494fb96048c4c6554704e64beda163a6"
+    },
+    "witnesses/ov1b-complete-binding-r2-2026-10-03/test_overflow_binding.py": {
+      "bytes": 103903,
+      "sha256": "03aa583b33c904fde96963a88f443e14b8a21be8a9fcf05b7069fc9a79a693c8"
+    },
+    "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/MANIFEST.json": {
+      "bytes": 13559,
+      "sha256": "b5a4b08f53568b5e59c90a98ffef3c288984a6fbc2873b0cad075eb929fae79b"
+    },
+    "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/lifecycle_fixture_contract.py": {
+      "bytes": 27465,
+      "sha256": "06d123d5fc04073198135b633f975953b54a238cd677f2c0aaff5af0c63cdf1c"
+    },
+    "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/test_retention_authority.py": {
+      "bytes": 6982,
+      "sha256": "a379c59cb7c4a43e88294c89870fad8f446405c48400ed050790230a9fe7b8bd"
+    },
+    "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/test_retention_lifecycle.py": {
+      "bytes": 20748,
+      "sha256": "3ff4856f730dc046f3d7e8c644788a770f49a0294e40ea998f2e4c79d4948efe"
+    }
+  },
+  "interfaces": {
+    "tree/packages/spine/intake/damper.py": {
+      "_drain_locked": "conn, *, tenant_id: str, source_channel: str, limit: int",
+      "_ignorable": "c: str",
+      "_looks_lep_or_low_confidence": "text: str",
+      "_script_evidence": "text: str",
+      "_validate": "*, source_channel: str, verification_tier: str, content_text, provenance, occurred_at=None",
+      "_validate_queued_payload": "payload",
+      "claim_overflow": "conn, *, tenant_id, source_channel",
+      "claim_unchanneled_overflow": "conn, *, tenant_id",
+      "content_key": "text: str",
+      "drain_overflow": "conn, *, tenant_id: str, source_channel: str, limit: int=20",
+      "finish_overflow_dead_letter": "conn, *, overflow_claim, reason_code",
+      "finish_overflow_report": "conn, *, overflow_claim",
+      "headroom": "conn, *, tenant_id: str, source_channel: str",
+      "overflow_age_seconds": "conn, *, tenant_id: str",
+      "overflow_outcome": "open_connection, *, tenant_id, overflow_id, closed_attempt=None",
+      "poison_claimed": "conn, *, tenant_id, claimed, reason_code",
+      "priority_of": "content_text: str",
+      "readmit_quarantined": "conn, *, tenant_id: str, quarantine_id: str, operator_ref: str, reason: str",
+      "reclaim_overflow_for_dead_letter": "conn, *, tenant_id, overflow_id, expected_payload, expected_priority, expected_enqueued_at, expected_not_before",
+      "record_content_key": "conn, *, tenant_id: str, source_channel: str, key: bytes",
+      "submit_report": "conn, *, tenant_id: str, source_channel: str, reporter_ref, verification_tier: str, content_text: str, provenance: dict, occurred_at=None",
+      "sweep_expired_keys": "conn, *, tenant_id: str",
+      "sweep_unchanneled": "conn, *, tenant_id: str, limit: int=20",
+      "window_counts": "conn, *, tenant_id: str, source_channel: str"
+    },
+    "tree/packages/spine/intake/intake.py": {
+      "intake_report": "conn, *, tenant_id: str, source_channel: str, reporter_ref: str | None, verification_tier: str, content_text: str | None, provenance: dict[str, Any], intake_priority: str, occurred_at=None, arrived_at=None, overflow_claim=None, receipt_id=None",
+      "overflow_create_card": "conn, *, overflow_claim, overlay_state",
+      "overflow_record_received": "conn, *, overflow_claim, receipt_payload",
+      "overflow_record_report": "conn, *, overflow_claim, normalized_reporter_ref, normalized_provenance, occurred_at, intake_priority"
+    },
+    "tree/packages/spine/intake/worker.py": {
+      "_connect": "dsn: str, tenant_id: str",
+      "_queued_channels": "conn, *, tenant_id: str",
+      "_still_queued": "conn, *, tenant_id: str, channel: str",
+      "drain_tick": "conn, *, tenant_id: str",
+      "run_forever": "dsn: str, *, tenant_id: str, interval: int=TICK_SECONDS"
+    },
+    "tree/packages/spine/retention/__init__.py": {},
+    "tree/packages/spine/retention/authority.py": {
+      "_claim": "value",
+      "_id": "value",
+      "_query": "conn, sql, params, names, oids",
+      "_registration": "conn, sql, params",
+      "_result": "conn, sql, params",
+      "_transaction": "conn",
+      "capture_receipt": "conn, *, tenant_id",
+      "correct_report_source": "conn, *, tenant_id, report_id, expected_source_version, verified_scope_act_id",
+      "lift_source_hold": "conn, *, tenant_id, report_id, expected_revision, hold_id, two_person_act_id",
+      "pause_source": "conn, *, tenant_id, report_id, expected_revision, act_id, cause",
+      "place_source_hold": "conn, *, tenant_id, report_id, expected_revision, scope_act_id, two_person_act_id",
+      "register_completed_overflow_source": "conn, *, tenant_id, overflow_claim, report_id, receipt_id",
+      "register_report_source": "conn, *, tenant_id, report_id, received_staging_id, receipt_id",
+      "resume_source": "conn, *, tenant_id, report_id, expected_revision, act_id, pause_id"
+    },
+    "tree/packages/spine/retention/lifecycle.py": {
+      "_prepare": "conn, tenant_id, report_id, version, revision",
+      "_work": "conn, tenant_id",
+      "erase_report_slice": "conn, *, tenant_id, report_id, expected_source_version, expected_revision, erasure_act_id",
+      "retained_attempt": "open_connection, *, tenant_id, attempt_id, closed_attempt=None",
+      "sweep_report_retention": "conn, *, tenant_id, open_connection=None"
+    },
+    "tree/packages/spine/store/envelope.py": {
+      "_overflow_claim": "value",
+      "_overflow_execute": "conn, sql, params, *, family, expected_claim=None, expected_status=None, expected_tenant=None, expected_overflow=None",
+      "_overflow_intrans": "conn",
+      "_overflow_json_dumps": "value",
+      "_overflow_json_loads": "text",
+      "_overflow_outcome": "values",
+      "_overflow_sql_result": "cur, *, family",
+      "content_commitment": "salt: bytes, content_text: str",
+      "ensure_envelope": "conn, *, tenant_id: str, person_ref: str, data_class: str, card_id: str, overflow_claim=None",
+      "overflow_create_envelope": "conn, *, overflow_claim",
+      "owner_transaction": "conn",
+      "shred_bound_slice": "conn, *, tenant_id, dek_id",
+      "shred_envelope": "conn, *, tenant_id: str, dek_id: str"
+    },
+    "tree/packages/spine/understand/runs.py": {
+      "_framed": "part: str",
+      "_law_refused": "exc: ValidationError",
+      "_prose_slice": "conn, tenant_id: str, refs: list[str]",
+      "_record_overflow_prose": "conn, *, tenant_id: str, run_card_id: str, run: dict, prose_text: str",
+      "_record_report_prose": "conn, *, tenant_id: str, run_card_id: str, run: dict, prose_text: str",
+      "_slice_already_shredded": "conn, tenant_id: str, person_ref: str, card_id: str",
+      "_withhold_and_keep_prose": "body: dict",
+      "_withhold_prose": "body: dict",
+      "parse_response": "step: str, response: Any, leaves: dict[str, bool] | None=None",
+      "prompt_hash": "prompt: str | Prompt",
+      "record_step": "conn, *, tenant_id: str, card_id: str, step: str, model_id: str, model_version: str, prompt: str, input_refs: list[str], response: Any, source_refs: list[str] | None=None, tokens_in: int | None=None, tokens_out: int | None=None, tokens_estimated: bool=False, latency_ms: int | None=None, leaves: dict[str, bool] | None=None, provider: str | None=None, model_served: str | None=None",
+      "report_ref": "report_id"
+    },
+    "tree/packages/spine/worker.py": {
+      "_arm_approved": "conn, *, tenant_id: str",
+      "_checkpoint_over": "conn, *, tenant_id: str, card_id: str, trusted_ca_pem: bytes",
+      "_connect": "dsn: str, tenant_id: str",
+      "_corrected": "conn, *, tenant_id: str",
+      "_dispatch": "conn, *, tenant_id: str, adapter, claimant: str, email_adapter=None",
+      "_draft_work_orders": "conn, *, tenant_id: str",
+      "_expire": "conn, *, tenant_id: str",
+      "_handoff": "conn, *, tenant_id: str, fake, claimant: str",
+      "_ingredients": "conn, model, window_at",
+      "_install_signal_handlers": "",
+      "_log_beat": "out: dict",
+      "_mark_beat": "conn, *, tenant_id: str",
+      "_pending_cards": "conn, *, tenant_id: str, limit: int",
+      "_pending_items": "conn, *, tenant_id: str",
+      "_ratified_claims": "conn, *, tenant_id: str, card_id: str",
+      "_recover_sealed_strand": "conn, *, tenant_id: str, card_id: str",
+      "_route_ratified": "conn, *, tenant_id: str, window_at, now",
+      "_seal": "conn, *, tenant_id: str, sign",
+      "_sleep_unless_stopped": "seconds: float",
+      "_stop_requested": "",
+      "_sweep": "conn, *, tenant_id: str",
+      "_taxonomy_release_in_force": "conn",
+      "_terminal": "conn, *, tenant_id: str, sign, trusted_ca_pem: bytes",
+      "_unanchored_cards": "conn, *, tenant_id: str",
+      "_understand": "conn, *, tenant_id: str, understanding: Understanding, now: datetime",
+      "_verdict_errors": "conn, *, tenant_id: str",
+      "assemble_signer": "env=os.environ",
+      "assemble_understanding": "conn, *, model=None, prompts_for=None, window_at=None, host=None, port=None",
+      "beat": "conn, *, tenant_id: str, adapter=None, email_adapter=None, understanding: Understanding | None=None, sign=None, window_at=None, now: datetime | None=None, claimant: str | None=None, trusted_ca_pem: bytes | None=None",
+      "durable_health": "dsn: str, conn",
+      "main": "argv=None",
+      "run_forever": "dsn: str, *, tenant_id: str, interval: int=BEAT_SECONDS, once: bool=False, **seams",
+      "understanding_gaps": "conn, *, model=None, window_at=None"
+    }
+  },
+  "maker": "F",
+  "ordinary_u3_sql": {
+    "arguments": [
+      "uuid",
+      "uuid",
+      "jsonb",
+      "text"
+    ],
+    "name": "spine.record_report_prose",
+    "result_names": [
+      "status",
+      "run_id",
+      "prose_dek_id"
+    ],
+    "result_oids": [
+      25,
+      2950,
+      2950
+    ]
+  },
+  "outputs": {
+    "tree/packages/spine/intake/damper.py": {
+      "bytes": 80350,
+      "sha256": "db512f357be1238b14de6856e92871cae004750ac24ace349ead018003fb19d2"
+    },
+    "tree/packages/spine/intake/intake.py": {
+      "bytes": 12957,
+      "sha256": "5b345e8e7e7f901d1303b48fa582c68a2b13adb7792a3844e8b125c92b8732db"
+    },
+    "tree/packages/spine/intake/worker.py": {
+      "bytes": 14232,
+      "sha256": "5cf46b626edde9fe50c3fa7804526c41fc3129f7de8d9ef39859e92c86424746"
+    },
+    "tree/packages/spine/retention/__init__.py": {
+      "bytes": 84,
+      "sha256": "40c5ec61cd00c36b3a50081233a47194e79c1f67fbec1a15a6c8a858c8d07090"
+    },
+    "tree/packages/spine/retention/authority.py": {
+      "bytes": 7550,
+      "sha256": "b84990cdc191e962c5ec3c662b6500ca43c8d50ad53004b775cd6822483f8a03"
+    },
+    "tree/packages/spine/retention/fictional_schedule.json": {
+      "bytes": 2514,
+      "sha256": "a358116ce60703b29f80e5e4b914daf5b303edd4ba449179b44b454ea58b61d8"
+    },
+    "tree/packages/spine/retention/lifecycle.py": {
+      "bytes": 8735,
+      "sha256": "0476fafbb904322b750bc31ae7f46ef138b01ee4b29492c681252cdde6820c6f"
+    },
+    "tree/packages/spine/store/envelope.py": {
+      "bytes": 23853,
+      "sha256": "6f528856c75c07ff4c12d207bc631abcaccfa80e3d083970d43419a78bd5a6ba"
+    },
+    "tree/packages/spine/understand/runs.py": {
+      "bytes": 38404,
+      "sha256": "3059f4311e613f02fa60c087b3860b4f95123f9c8a83a6767e54cc5c84d9d8a0"
+    },
+    "tree/packages/spine/worker.py": {
+      "bytes": 142706,
+      "sha256": "9aa362a22a1848990f4ae5d42df8b04763c1d4d3b4e02510b845ffd65c50d7d0"
+    }
+  },
+  "phase": "SOURCE_ONLY_UNRUN",
+  "requested_model": "GPT-6.1 Sol High",
+  "runtime_armed": false,
+  "schema_version": 1,
+  "served_telemetry": "unavailable",
+  "sql_maker": "D",
+  "sql_source_frozen_by_this_manifest": false,
+  "tier": "T3",
+  "witnesses_changed": false
+}

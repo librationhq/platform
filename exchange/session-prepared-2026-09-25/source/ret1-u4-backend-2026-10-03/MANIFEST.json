@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "status": "SOURCE_ONLY_UNRUN_NOT_SELF_ACCEPTED",
+  "maker": "F",
+  "requested_model_effort": "GPT-6.1 Sol High",
+  "tier": "T3",
+  "files": [
+    {
+      "path": "Dockerfile",
+      "bytes": 4053,
+      "sha256": "8afd1adfda484225861357744f0998a6bb4c81d79292ff51d56456e01d74e25e"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 1715,
+      "sha256": "c2d256b3ab55327c429f2611c02e49236dcfbe994f17ad2ab08e805708a3b027"
+    },
+    {
+      "path": "LOCK.json",
+      "bytes": 14591,
+      "sha256": "d535ca59810871bcd72b4373d565c1d503233a1482b3cf8eafa2937d1b8acfbc"
+    },
+    {
+      "path": "QUALIFY.sql",
+      "bytes": 1882,
+      "sha256": "5f6b0f9cee3c87230394e3c684ba10476f45d3dd015376f6bc17471f0329cab5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 8472,
+      "sha256": "85e18cf7535350dc1149484b873d1e9ccc3eddbb4de56f56d2e73c0513885cd3"
+    },
+    {
+      "path": "fetch.py",
+      "bytes": 1612,
+      "sha256": "4ffdbfbaccdfad9deced219589414142f49458dbdf6f86885e48644d7bd743de"
+    }
+  ],
+  "runtime_armed": false,
+  "existing_python_tree_unchanged": true,
+  "sql_and_adapter_final_binding": null
+}

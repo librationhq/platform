@@ -1,0 +1,29 @@
+{
+  "files": {
+    "packages/spine/intake/damper.py": {
+      "bytes": 78102,
+      "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a"
+    },
+    "packages/spine/intake/intake.py": {
+      "bytes": 9666,
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    "packages/spine/intake/worker.py": {
+      "bytes": 13178,
+      "sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c"
+    },
+    "packages/spine/store/envelope.py": {
+      "bytes": 10417,
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    },
+    "packages/spine/understand/runs.py": {
+      "bytes": 38195,
+      "sha256": "1f8f4f7a8801cc39ecd810e757a30d49d2c0b05f4e7758237876836520bc51ac"
+    },
+    "packages/spine/worker.py": {
+      "bytes": 142549,
+      "sha256": "8402f79f3c37fbe1f4123717f9700fdabded45e60ce74220da62321376190d3d"
+    }
+  },
+  "ref": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+}

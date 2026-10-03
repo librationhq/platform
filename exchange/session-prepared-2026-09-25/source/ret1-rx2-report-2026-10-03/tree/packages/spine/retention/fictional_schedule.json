@@ -1,0 +1,106 @@
+{
+  "classes": [
+    {
+      "data_class": "report_content",
+      "duration_seconds": 2592000,
+      "origin_rule": "FIRST_SERVER_RECEIPT",
+      "performer": "report_slice"
+    },
+    {
+      "data_class": "ai_prose",
+      "duration_seconds": null,
+      "origin_rule": "SOURCE_CLOCK",
+      "performer": "report_slice"
+    },
+    {
+      "data_class": "intake_metadata",
+      "duration_seconds": 604800,
+      "origin_rule": "FIRST_SERVER_RECEIPT",
+      "performer": "UNBOUND"
+    },
+    {
+      "data_class": "reporter_identity",
+      "duration_seconds": 2592000,
+      "origin_rule": "CARD_TERMINAL_PLUS",
+      "performer": "UNBOUND"
+    }
+  ],
+  "decision": "R209/PS110-113",
+  "exercise": {
+    "duration_seconds": 2,
+    "policy_ref": "fictional-report-retention-exercise",
+    "policy_version": 1,
+    "scope": "ISOLATED_FICTIONAL_EXERCISE"
+  },
+  "other_classes": [
+    {
+      "data_class": "dependency",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "membership_schedule",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "delivery_notice",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "decision_audit",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "private_audience",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "language_attribute",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "receipt_quarantine",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "door_proof",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "embedding",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "evaluation",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    },
+    {
+      "data_class": "learned_baseline",
+      "duration_seconds": null,
+      "performer": "UNBOUND",
+      "status": "UNBOUND"
+    }
+  ],
+  "policy_ref": "fictional-report-retention",
+  "policy_version": 1,
+  "scope": "FICTIONAL_ONLY"
+}

@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "state": "SOURCE_ONLY_UNRUN",
+  "platform": "linux/arm64/v8",
+  "base": {
+    "registry": "docker.io/library/postgres",
+    "recorded_local_id": "sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+    "recorded_repo_digest": "postgres@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+    "oci_index_sha256": "d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+    "arm64_manifest_sha256": "cbe15165195f7f2d63885b4d990fdec7b602248533cb05bd992284a45a58fed3",
+    "config_sha256": "6def1cb8d5ffa3443c527419cc13f395ab328c27bf90fcb1e80831aae4103bc3",
+    "index_bytes": 10293,
+    "manifest_bytes": 2680,
+    "config_bytes": 8525,
+    "source_url": "https://raw.githubusercontent.com/docker-library/postgres/e00e1bd34ec5c8a8e7ad89b273b3d42efaf6d5bc/18/alpine3.24/Dockerfile",
+    "source_sha256": "0073346318552de18e716061fcb958d021f3a5329e5fe8d6dec5633d62f06a4d",
+    "source_bytes": 8680
+  },
+  "package_index": {
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/APKINDEX.tar.gz",
+    "bytes": 529402,
+    "sha256": "2ef3bcbdc4f57c254c83954d03bb560c29a2043976615b12731aec0c58adf3c0",
+    "signature_verified": false,
+    "used_for_selection_only": true
+  },
+  "signing_key": {
+    "filename": "alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub",
+    "url": "https://alpinelinux.org/keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub",
+    "bytes": 800,
+    "sha256": "d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d"
+  },
+  "packages": [
+    {
+      "name": "gdbm",
+      "version": "1.26-r0",
+      "architecture": "aarch64",
+      "filename": "gdbm-1.26-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/gdbm-1.26-r0.apk",
+      "bytes": 33830,
+      "sha256": "bad50eb26533e2f58e014fbcd3c1744f2fdb79954af6e3c188ccd059251c7790",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libgdbm.so.6=6.0.0",
+        "so:libgdbm_compat.so.4=4.0.0"
+      ]
+    },
+    {
+      "name": "libbz2",
+      "version": "1.0.8-r6",
+      "architecture": "aarch64",
+      "filename": "libbz2-1.0.8-r6.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libbz2-1.0.8-r6.apk",
+      "bytes": 34259,
+      "sha256": "28cb76bb6d11d2a55c3061b5fcb2ab84996412a248b2c9fe52bb710d0a2a84e7",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libbz2.so.1=1.0.8"
+      ]
+    },
+    {
+      "name": "libcrypto3",
+      "version": "3.5.9-r0",
+      "architecture": "aarch64",
+      "filename": "libcrypto3-3.5.9-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libcrypto3-3.5.9-r0.apk",
+      "bytes": 2286800,
+      "sha256": "2676a2b0b6e23ea2edccf3ee982b9842a665d52603d047de3d0a185dc316d983",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libcrypto.so.3=3"
+      ]
+    },
+    {
+      "name": "libexpat",
+      "version": "2.8.5-r0",
+      "architecture": "aarch64",
+      "filename": "libexpat-2.8.5-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libexpat-2.8.5-r0.apk",
+      "bytes": 60926,
+      "sha256": "568a12a4889a00711d1c80c197a5540ee1cdec26c1c59da38f8342ad69e7eff9",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libexpat.so.1=1.12.5"
+      ]
+    },
+    {
+      "name": "libffi",
+      "version": "3.5.2-r1",
+      "architecture": "aarch64",
+      "filename": "libffi-3.5.2-r1.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libffi-3.5.2-r1.apk",
+      "bytes": 17799,
+      "sha256": "9a67280b0c7c62db658c2d4d32ed1199903bef859c32dd4245e1a7e35c89ab4b",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libffi.so.8=8.2.0"
+      ]
+    },
+    {
+      "name": "libgcc",
+      "version": "15.2.0-r5",
+      "architecture": "aarch64",
+      "filename": "libgcc-15.2.0-r5.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libgcc-15.2.0-r5.apk",
+      "bytes": 66323,
+      "sha256": "369aaa6e9d099a737bad6dd3e6c2fe7bb1547ca26d22b94ee0411228f709b403",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libgcc_s.so.1=1"
+      ]
+    },
+    {
+      "name": "libncursesw",
+      "version": "6.6_p20260516-r0",
+      "architecture": "aarch64",
+      "filename": "libncursesw-6.6_p20260516-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libncursesw-6.6_p20260516-r0.apk",
+      "bytes": 161906,
+      "sha256": "51a7aa4b3ec40b144d0801c0544e0a9f62e2a41d04b6067bb5e95786040741c6",
+      "dependencies": [
+        "ncurses-terminfo-base=6.6_p20260516-r0",
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libncursesw.so.6=6.6"
+      ]
+    },
+    {
+      "name": "libpanelw",
+      "version": "6.6_p20260516-r0",
+      "architecture": "aarch64",
+      "filename": "libpanelw-6.6_p20260516-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libpanelw-6.6_p20260516-r0.apk",
+      "bytes": 5903,
+      "sha256": "a6912c654c821db4f8a801321709205bd482b0e515b862f2d02045e21b73d97d",
+      "dependencies": [
+        "ncurses-terminfo-base=6.6_p20260516-r0",
+        "so:libc.musl-aarch64.so.1",
+        "so:libncursesw.so.6"
+      ],
+      "provides": [
+        "so:libpanelw.so.6=6.6"
+      ]
+    },
+    {
+      "name": "libssl3",
+      "version": "3.5.9-r0",
+      "architecture": "aarch64",
+      "filename": "libssl3-3.5.9-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libssl3-3.5.9-r0.apk",
+      "bytes": 373023,
+      "sha256": "20ac252b276d73f2c69c1d25f84537c7fba81caefc026c6be1094b394af2082e",
+      "dependencies": [
+        "libcrypto3=3.5.9-r0",
+        "so:libc.musl-aarch64.so.1",
+        "so:libcrypto.so.3"
+      ],
+      "provides": [
+        "so:libssl.so.3=3"
+      ]
+    },
+    {
+      "name": "libstdc++",
+      "version": "15.2.0-r5",
+      "architecture": "aarch64",
+      "filename": "libstdc++-15.2.0-r5.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libstdc++-15.2.0-r5.apk",
+      "bytes": 908984,
+      "sha256": "2302e766d4e4926038ec166ecb85837ee884576115236ddb565e3a5fca4a11d7",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1",
+        "so:libgcc_s.so.1"
+      ],
+      "provides": [
+        "so:libstdc++.so.6=6.0.34"
+      ]
+    },
+    {
+      "name": "mpdecimal",
+      "version": "4.0.1-r0",
+      "architecture": "aarch64",
+      "filename": "mpdecimal-4.0.1-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/mpdecimal-4.0.1-r0.apk",
+      "bytes": 81031,
+      "sha256": "358959600f99f58deee30ca9089c7f6f0f1bd73cc0021e321a7dbf6f735935c6",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1",
+        "so:libgcc_s.so.1",
+        "so:libstdc++.so.6"
+      ],
+      "provides": [
+        "so:libmpdec++.so.4=4.0.1",
+        "so:libmpdec.so.4=4.0.1"
+      ]
+    },
+    {
+      "name": "musl",
+      "version": "1.2.6-r2",
+      "architecture": "aarch64",
+      "filename": "musl-1.2.6-r2.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/musl-1.2.6-r2.apk",
+      "bytes": 417710,
+      "sha256": "5e9674b7f41152fe2119093b5cb4c13eaaadb19c2d5422b2d7267913e663ee6e",
+      "dependencies": [],
+      "provides": [
+        "so:libc.musl-aarch64.so.1=1"
+      ]
+    },
+    {
+      "name": "ncurses-terminfo-base",
+      "version": "6.6_p20260516-r0",
+      "architecture": "aarch64",
+      "filename": "ncurses-terminfo-base-6.6_p20260516-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/ncurses-terminfo-base-6.6_p20260516-r0.apk",
+      "bytes": 22150,
+      "sha256": "e0c546b9461bdce206a90bc720cb69aa4628b5a5b8d908c3e5084e00f28f6a9d",
+      "dependencies": [],
+      "provides": []
+    },
+    {
+      "name": "python3",
+      "version": "3.14.8-r0",
+      "architecture": "aarch64",
+      "filename": "python3-3.14.8-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/python3-3.14.8-r0.apk",
+      "bytes": 8302633,
+      "sha256": "fb5cc51e45afd7cc78b3189d8019a554e48c6751f0ccbe1aa551d6d94453db5c",
+      "dependencies": [
+        "libssl3>=3.3.0",
+        "libexpat>=2.8.0",
+        "so:libbz2.so.1",
+        "so:libc.musl-aarch64.so.1",
+        "so:libcrypto.so.3",
+        "so:libexpat.so.1",
+        "so:libffi.so.8",
+        "so:libgdbm_compat.so.4",
+        "so:liblzma.so.5",
+        "so:libmpdec.so.4",
+        "so:libncursesw.so.6",
+        "so:libpanelw.so.6",
+        "so:libreadline.so.8",
+        "so:libsqlite3.so.0",
+        "so:libssl.so.3",
+        "so:libz.so.1"
+      ],
+      "provides": [
+        "pythonispython3=3.14.8-r0",
+        "cmd:pydoc3.14=3.14.8-r0",
+        "cmd:pydoc3=3.14.8-r0",
+        "cmd:python3.14=3.14.8-r0",
+        "cmd:python3=3.14.8-r0",
+        "cmd:python=3.14.8-r0",
+        "so:libpython3.14.so.1.0=1.0",
+        "so:libpython3.so=0"
+      ]
+    },
+    {
+      "name": "readline",
+      "version": "8.3.3-r1",
+      "architecture": "aarch64",
+      "filename": "readline-8.3.3-r1.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/readline-8.3.3-r1.apk",
+      "bytes": 129706,
+      "sha256": "9f0ae0923c02b0d6aba62e9173542b65396ba3f0efefcbf087ea32f1120e7b34",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1",
+        "so:libncursesw.so.6"
+      ],
+      "provides": [
+        "so:libreadline.so.8=8.3"
+      ]
+    },
+    {
+      "name": "sqlite-libs",
+      "version": "3.53.4-r0",
+      "architecture": "aarch64",
+      "filename": "sqlite-libs-3.53.4-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/sqlite-libs-3.53.4-r0.apk",
+      "bytes": 852532,
+      "sha256": "b39d8d73c1208838a436f2d481ba605b52a095f8d6ff781556eafc81cd1a13e9",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libsqlite3.so.0=3.53.4"
+      ]
+    },
+    {
+      "name": "xz-libs",
+      "version": "5.8.4-r0",
+      "architecture": "aarch64",
+      "filename": "xz-libs-5.8.4-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/xz-libs-5.8.4-r0.apk",
+      "bytes": 119423,
+      "sha256": "9be375832e747afe14f98e400e8b55d8f6fde25e41663090c81600628daab093",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:liblzma.so.5=5.8.4"
+      ]
+    },
+    {
+      "name": "zlib",
+      "version": "1.3.2-r0",
+      "architecture": "aarch64",
+      "filename": "zlib-1.3.2-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/zlib-1.3.2-r0.apk",
+      "bytes": 54312,
+      "sha256": "a535991af7c9e8369ebbf33c1e388c1bc63c87ead5142eddaee71f65836c33e3",
+      "dependencies": [
+        "so:libc.musl-aarch64.so.1"
+      ],
+      "provides": [
+        "so:libz.so.1=1.3.2"
+      ]
+    }
+  ],
+  "archive_signatures_verified": false,
+  "signature_requirement": "Future apk verify and apk add must accept all exact archives against only this pinned official key; no allow-untrusted, force, network, repository/cache resolution or signature bypass. Any failure stops construction.",
+  "python_package_source": {
+    "url": "https://raw.githubusercontent.com/alpinelinux/aports/bc27f38b89f034547fd7da4dba62eeb6a0daeb3b/main/python3/APKBUILD",
+    "bytes": 7702,
+    "sha256": "40fd3da413d7788612a203cb0d556cfe600a0d76eb1a3cad3b85c2e37afc75a3",
+    "upstream": "https://www.python.org/ftp/python/3.14.8/Python-3.14.8.tar.xz",
+    "upstream_sha512_from_build_source": "f9e6809b0c45d90fcc174b8051e15058a3037981c9136c598d110a118a22cbbb8263fbd677e07b2b9d93e1aa83cd9cb835b61b6af898fd301d1080a29c2156fe",
+    "upstream_archive_retrieved": false
+  },
+  "package_member_hashes": [
+    {
+      "path": "/usr/lib/libpython3.14.so.1.0",
+      "bytes": 5353616,
+      "sha256": "33f5ee89a4d4092360a48449aec62ac9974ffb054a21c1a35d703b7e2574bd11"
+    },
+    {
+      "path": "/usr/lib/libpython3.so",
+      "bytes": 67256,
+      "sha256": "e1664f81663f7eb7366122178b89402e480f56f6829127417a82c95c3302d72b"
+    },
+    {
+      "path": "/usr/lib/python3.14/json/__init__.py",
+      "bytes": 14132,
+      "sha256": "2dd10f1bf4c9ea5478e589216805e7f279d0e4bce134a19efa297404fb87407d"
+    },
+    {
+      "path": "/usr/lib/python3.14/json/__main__.py",
+      "bytes": 421,
+      "sha256": "2135d18ded78bcb96b7b96e144b822039c90c37609fe6311ee239af2424a003a"
+    },
+    {
+      "path": "/usr/lib/python3.14/json/decoder.py",
+      "bytes": 12877,
+      "sha256": "dc98d3e677612ea7311303f06a144cec6b91ebadc7ec037d1777501647578a07"
+    },
+    {
+      "path": "/usr/lib/python3.14/json/encoder.py",
+      "bytes": 16990,
+      "sha256": "d68a4d04d2cfd95897498307f29349058b42c3f48ea6aa6739714a09200a7d01"
+    },
+    {
+      "path": "/usr/lib/python3.14/json/scanner.py",
+      "bytes": 2434,
+      "sha256": "572958017eae8842eeddd0e3d18d3c56cc0a197348224915e1d87ce937841764"
+    },
+    {
+      "path": "/usr/lib/python3.14/json/tool.py",
+      "bytes": 4618,
+      "sha256": "b4536fe48c3485d1d2bbf156498c74b3ea75e650221dabd6b2d9ec74ee4bf0c2"
+    },
+    {
+      "path": "/usr/lib/python3.14/lib-dynload/_json.cpython-314-aarch64-linux-musl.so",
+      "bytes": 68776,
+      "sha256": "1a1f2ac914aa63b24b23b1c3d91288767ec34898f4769096ba24f9b970779ba0"
+    }
+  ],
+  "expected_existing_components": [
+    {
+      "path": "/usr/local/lib/postgresql/plpython3.so",
+      "sha256": "57f2a76146f5591335cb13acf2e350c86d2e7028ac415d866e17f97b7f06f3c1"
+    },
+    {
+      "path": "/usr/local/share/postgresql/extension/plpython3u.control",
+      "sha256": "efdfc8503fb9e88e0ecf3c8352ea2fd187ef698e10d67f152b37c7855b9a6114"
+    }
+  ],
+  "apk_options_source": [
+    {
+      "url": "https://raw.githubusercontent.com/alpinelinux/apk-tools/v3.0.6/doc/apk.8.scd",
+      "bytes": 17443,
+      "sha256": "b1987f9b39b1fe373fbc4a62aae1c905148b6bba6394cda44859bd9b909e9c28"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/alpinelinux/apk-tools/v3.0.6/doc/apk-add.8.scd",
+      "bytes": 2699,
+      "sha256": "d55e223dca4b2bd5b5b3b067e50d3380a6713788e109cfc24ade845b22c336de"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/alpinelinux/apk-tools/v3.0.6/doc/apk-verify.8.scd",
+      "bytes": 555,
+      "sha256": "e3e725717b86fd7971d02488b4e8b5dd3ae8d1957b866239af25a322f2199717"
+    }
+  ]
+}

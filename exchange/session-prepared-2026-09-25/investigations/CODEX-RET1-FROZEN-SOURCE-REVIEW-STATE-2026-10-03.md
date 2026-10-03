@@ -1,0 +1,21 @@
+# Current retained-source review state
+
+Root orchestration record; T1 ordinary evidence custody, no product edit or acceptance. Written at 2026-10-03T08:34:45.036670+00:00. The complete platform goal remains active. The audit remains closed under PR271; cost remains parked under R232. Source work continues while the separate integration permissions Q39/Q40 remain unanswered.
+
+## Exact current cuts
+
+Python source is frozen under source/ret1-rx2-report-2026-10-03. HANDOFF.md is8256 bytes/f950a38f13f15ec05d591ae50244594550876031eccf1978cda4f7d0a60d3040; MANIFEST.json is14285/74c459df8b93dfaf3c8c8f45873f504c533232bdf30c9034eb37e19cf4f1f6b4. B and root have checked the actual files and main bases. This is not runtime evidence. The manifest's original SQL-interface snapshot is historical; the final SQL interface was not frozen at that Python observation.
+
+D's SQL cut is187643/5403b7b9d7bea4a8c612c72623b13c8d018cf77536128434ce1c24b2a1638190; SQL-INTERFACES.md is10478/39efda9ff86c10ac25af8759a6df9ab7ab7a037031dbb263f07d4bde12fd6073; SQL-HANDOFF.md is10810/ae35db4931002a0b2c47790f898ec7411b3fbaffe6249dc1e8d15de0be8232da. B is independently reading the complete composed source. Root has read the complete handback/interfaces and the load-bearing authority, clock, correction, whole-slice erasure and storage boundaries. No SQL has run.
+
+This SQL cut is not accepted. B identified two quarantine compatibility defects, independently confirmed by root against actual SQL and damper bytes: the dead-letter staging_row lacks source=spine.intake_overflow, and the guard names reconciliation_reason while the actual column/writer is reconciled_reason. B also found source-ref grammar narrower than the retained Python slice resolver; root confirmed the strict SQL loops and awaits the complete correction scope. Root identified absent fixed pg_catalog search paths on two PLPython definitions for B's disposition. These are ordinary implementation defects. D must repair the consolidated findings, and B/root must inspect the exact successor.
+
+F's separate backend recipe is source/ret1-u4-backend-2026-10-03: seven files totaling33468 bytes; MANIFEST.json1143/a5343f4ce9a7e228704c3bb99162db5a836f2b15857329176115a2c027d9c4b6. Root read all seven and verified the manifest's exact file set and hashes. D is its independent checker. Root additionally verified27 specifically named public source/package artifacts against LOCK and nine selected component hashes directly inside the Python archive. The OCI index, arm64 child and config bind exactly. Whole upstream Dockerfile and pinned apk global/add/verify documentation were read. These are byte/source observations, not cryptographic package-signature or installation results. No raw artifact, bearer, host metadata or temporary receipt is included in this record.
+
+## Next work and limits
+
+Finish the two independent reviews, cure concrete defects and recheck the exact changed source. Qualify one concrete isolated backend and the real frozen-witness adapter only after their exact execution scope is prepared and reviewed. Actual signatures, build, embedded imports, ABI, roles/ACLs, SQL installation, producer/driver behavior, witness execution, lifecycle/class/floor evidence and stranger-clone reproduction remain unproved. No current unit completion, main landing or real-use claim is made.
+
+Q39/Q40 integration gates, Q41 raw evidence custody and Q42 exact root-receipt/checkpoint publication remain unanswered. Q42's rejected receipt copy and three proposed checkpoint appends have not been executed or retried. Its refusal and question are already separately recorded. This new note records different current source-review facts and does not replace the stopped receipt or checkpoint proposal. Every specific safety/privacy/governance/paid/provider/activation hold survives. No transcript or prohibited private source was accessed for this record.
+
+Preserve the present unaccepted cuts through a normal continuation-branch backup before source corrections. That backup is evidence custody only. It must exclude all held raw captures, the private temporary root receipt and the stopped checkpoint proposal. Product makers remain F/D; B judges their product. D judges only F's separate backend recipe. Root verifies and orchestrates.
