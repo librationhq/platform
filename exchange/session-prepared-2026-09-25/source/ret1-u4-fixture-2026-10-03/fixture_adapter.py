@@ -702,14 +702,14 @@ class ReportFixture:
         if kind=='foreign_receipt':
             before=self._pair_retained(other)
             error=self._native_error(self.case.app,'SELECT spine.register_report_source(%s::uuid,%s::uuid,%s::uuid,%s::uuid)',
-                (self.case.tenant,subject.report_id,foreign['receipt_id'],subject.legacy_stage_id))
+                (self.case.tenant,subject.report_id,subject.legacy_stage_id,foreign['receipt_id']))
             native.append({'boundary':'register_report_source','error':error,'before':before,'after':self._pair_retained(other)})
             before=self._pair_retained(other);error=None;captured=None
             try:
                 with self.case.app.transaction():
                     captured=authority.capture_receipt(self.case.app,tenant_id=self.case.tenant)
                     self.case.app.execute('SELECT spine.register_report_source(%s::uuid,%s::uuid,%s::uuid,%s::uuid)',
-                        (self.case.tenant,subject.report_id,captured['receipt_id'],subject.legacy_stage_id))
+                        (self.case.tenant,subject.report_id,subject.legacy_stage_id,captured['receipt_id']))
             except psycopg.Error as caught:error=caught
             native.append({'boundary':'register_report_source_local_new','error':error,'before':before,'after':self._pair_retained(other),'capture':captured})
             fresh=self.birth(policy='campus',scope='authorized');h=self._head(fresh)

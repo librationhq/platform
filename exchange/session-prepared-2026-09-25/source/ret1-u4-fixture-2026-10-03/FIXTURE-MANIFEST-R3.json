@@ -1,0 +1,142 @@
+{
+  "basis_commit": "71ef5d80613193eb2e145ea0af8114c12df6ca61",
+  "brief_sha256": "d090ec25ee9ee0c0dd4ade23a5d0304e08b51e92022dfb914ca29f34d1c259af",
+  "case_count_changed": false,
+  "changed_lines": [
+    705,
+    712
+  ],
+  "different_checker": "D/root",
+  "maker": "B",
+  "new_adapter": {
+    "bytes": 81691,
+    "path": "fixture_adapter.py",
+    "sha256": "074ecee81b02901f2de49983eeeb0cbad60f533c01fc2d745ba961cb9d44bf94"
+  },
+  "old_adapter": {
+    "bytes": 81691,
+    "path": "fixture_adapter.py",
+    "sha256": "5c56e075d2c97b2375ddd63e806b23f9c831239ca71a2628bc5fa5dfa6b59393"
+  },
+  "preserved": [
+    {
+      "bytes": 26813,
+      "path": "query_observer.py",
+      "r2_group": "changed",
+      "sha256": "f7943427481288f2124ab12e81dc57236fe07fdb822a381267e9bf0afdce43b1"
+    },
+    {
+      "bytes": 16239,
+      "path": "PROPOSED-R4-BINDING-R2.patch",
+      "r2_group": "changed",
+      "sha256": "590c14d532bfacbdc0239ba8ba714d0ef13b91fbdd5a5d093f8013b5dac9fd6b"
+    },
+    {
+      "bytes": 28938,
+      "path": "BINDINGS.md",
+      "r2_group": "changed",
+      "sha256": "1c7dbd29f4173de71affd3382133cd1a1de572fc945c0e984539682efc587e7a"
+    },
+    {
+      "bytes": 3757,
+      "path": "HANDOFF.md",
+      "r2_group": "changed",
+      "sha256": "8021d86f2f1caeb9f069086eda103b8cd259db0629dfa90610174bfbf3272d48"
+    },
+    {
+      "bytes": 16253,
+      "path": "FIXTURE-CURES-R2.md",
+      "r2_group": "changed",
+      "sha256": "4a16d11e18937ac5a331793362940293e5c6d15029fe865b844e49b75e7ab4ed"
+    },
+    {
+      "bytes": 6890,
+      "path": "case_allocation.py",
+      "r2_group": "preserved",
+      "sha256": "41053e0311632b40d48941fb80774ae1736c3b37a4e9d77e5ee996b92e4ccc63"
+    },
+    {
+      "bytes": 2774,
+      "path": "preinstall_seed.py",
+      "r2_group": "preserved",
+      "sha256": "0b63417159389878986e96d2a04153fc51bbdcf8cceb282ae2cd3b6c5eabcf22"
+    },
+    {
+      "bytes": 8279,
+      "path": "driver_observer.py",
+      "r2_group": "preserved",
+      "sha256": "b2ebd50e95cef467a5409a89477746e2b0e1bc35a018ce73bec07bfca9c51651"
+    },
+    {
+      "bytes": 6242,
+      "path": "commit_ack_cut.py",
+      "r2_group": "preserved",
+      "sha256": "97f274f64c638e2cf2bfd44f1b00e115760aa9e94817e51df480b3eb248af842"
+    },
+    {
+      "bytes": 4833,
+      "path": "PROPOSED-R4-BINDING.patch",
+      "r2_group": "preserved",
+      "sha256": "c71e6d66e378c4a3eaa4cc88d1681952e207ac4f8833c4133305215c75fd4a02"
+    },
+    {
+      "bytes": 4480,
+      "path": "MANIFEST.json",
+      "r2_group": "preserved",
+      "sha256": "25c70a926a71cc8800cfbb4aecc40eb43eb5ed3abc924b85d6d610d7ea541525"
+    },
+    {
+      "bytes": 33934,
+      "path": "ret1_owned_backend.py",
+      "r2_group": "f_owned_observed_only",
+      "sha256": "98f793dca1bca587a26d41a018fdcff3c964d4c1b55e344b4199236aa566c229"
+    },
+    {
+      "bytes": 7473,
+      "path": "proposed/packages/spine/tests/db_util.py",
+      "r2_group": "f_owned_observed_only",
+      "sha256": "965f2a310c6be1e69a831523c56a0a5112b8d66877f16cd536dcef70df22c513"
+    },
+    {
+      "bytes": 19548,
+      "path": "legacy_seed_runner.py",
+      "r2_group": "f_owned_observed_only",
+      "sha256": "f661bed74a27bc95b9a4c66f5da1dcd3450daeed7e1ea279ecaac5d545b3a9a0"
+    },
+    {
+      "bytes": 25176,
+      "path": "BACKEND-MANIFEST-R3.json",
+      "r2_group": "f_owned_observed_only",
+      "sha256": "706d9c48e1397164d03efc74fc52eb09e0ab42539d25758710fb031e008d91c3"
+    },
+    {
+      "bytes": 3896,
+      "path": "FIXTURE-MANIFEST-R2.json",
+      "r2_group": "historical_manifest",
+      "sha256": "ca8361b4b4a7351720b6dbc08eb2b09c2cd3afe1a0bde493447c2164a99efb34"
+    }
+  ],
+  "proposal_applied": false,
+  "runtime": "UNRUN",
+  "static_checks": [
+    "exact two once-only tuple substitutions",
+    "only lines705/712 differ",
+    "AST parse and inert compile",
+    "all 16 preserved identities matched"
+  ],
+  "status": "SOURCE_ONLY_UNRUN_NOT_ACCEPTED",
+  "successor_report": {
+    "bytes": 4379,
+    "path": "FIXTURE-RECEIPT-CURE-R3.md",
+    "sha256": "4c4935562b473d0d6d65cc908f4f50d8b2f945860f336b7e104b8ad5e321caae"
+  },
+  "unbound": [
+    "late_keep:hold",
+    "late_keep:discovery",
+    "late_keep:restore",
+    "late_keep:exit",
+    "transaction:deadline_before_outer_commit",
+    "race:correction_stale_version:winner_first"
+  ],
+  "version": 3
+}
