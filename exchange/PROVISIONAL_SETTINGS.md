@@ -191,3 +191,15 @@ T0 ordinary registration under R209/PR293; source-authoring values only, PROVISI
 |---|---|---|---|
 | PS-102 | Post-acquisition barrier10 seconds; future-result wait30 seconds; existing observer connection statement timeout10 seconds and lock timeout8 seconds | Reuse test_living_audience.py W4/_connection's bounded exercise settings for the new real two-observer comparison; new test_living_audience_cure.py | All real participants and commits must be observed; setup/timeout/connection failure is distinct from intended behavioral red. No retry, silent increase or hard OS timing claim. Revise only on concrete qualified setup evidence by appended review |
 | PS-103 | Two concurrent observer connections. Withdrawal/departure controls: approved counts4 and20, one affected person. Same-delta transition:17 institutional+3 declaration-only=20 approved, one newcomer; withdraw the three declarations one at a time, preserving that new identity, then add a distinct newcomer. Four legacy-history variants: within, open, answered, unknown | Discriminate false departures, strict20-to19 boundary, duplicate/reopened task errors and invented legacy handling; fixture-only populations, not campus capacity or policy limits | Require exact synthetic row identities and before/after counts, real commit ordering and original history preserved. Any topology change requires a reasoned ordinary appended review; R178's actual guard values remain unchanged |
+
+
+## L12-A2 local composition supervision settings
+T0/off cliff ordinary root registration under PR300. PROVISIONAL and UNMEASURED for this A2 invocation; no person-facing wait, cost ceiling, runtime activation or gate exemption.
+
+| ID | Exact value and scope | Reason | Evidence and revision trigger |
+|---|---|---|---|
+| PS-104 | Composer direct-child timeout60seconds | Finite supervision of the exact local13-source composition; prior A1 completed in1.329seconds but does not predict this run | Capture actual UTC/monotonic duration and native exit. Timeout is not successful copy or behavioral evidence. Preserve any partial candidate; no retry or silent extension |
+| PS-105 | Termination grace5seconds before owned process-group kill | Permit ordinary child exit while bounding cleanup after PS104 | Capture actual process-group/direct-child cleanup. Surviving group or cleanup failure refuses success; no hard OS timing guarantee |
+| PS-106 | Each post-copy native Git call timeout15seconds | Bound31 exact read-only local status/diff/check receipts without network | Preserve partial native streams, actual code and timeout/setup status. Stop before success accounting on failure; no substituted command or silent extension |
+
+Only the separately qualified r2 source, exact bound invocation, exclusive candidate/projection and independent root dispatch may use these values. Raw capture archive/publication remains separately scoped; Q41's refused raw37 is untouched.

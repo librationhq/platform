@@ -1651,3 +1651,7 @@ Complete current state is appended to exchange/HANDOFF-2026-10-01-usage-limit-st
 
 
 Checkpoint native diagnostic supplement: staged git diff --check returned2, exactly the original and r2 scripts/l12-a2-copy-composition*/PROVENANCE-TEMPLATE.md line10 new blank line at EOF. Both1262-byte frozen templates remain byte-identical at1edcb8656e4123ea09744d1915f29842f88a6d46312aed0a974e6ecbeccf5f77. Retain literal source bytes and diagnostics; do not trim, claim whitespace-green or bypass hooks. This is a normal Git diagnostic, not an automatic approval refusal. Backup custody does not constitute gate/CI/landing acceptance.
+
+
+### 2026-10-03 04:11:05 UTC — active integration evidence backup
+A2 actual15-file copy is complete with root byte comparisons, Boutput/size review finishing. F prepares B1/B2 source without redoing7qualified profiles. DRETtwo-cure addendum awaits Bcheck. Full actual restore pointers are at the newest handoff checkpoint. No main landing/fullgate/CI; Q39-Q41 remain unanswered and raw37 excluded. Preserve actual A2 local captures; no repeat firing.
