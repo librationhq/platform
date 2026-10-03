@@ -1,0 +1,88 @@
+{
+  "files": [
+    {
+      "bytes": 11651,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "outer/INVOCATION.json",
+      "sha256": "042e3dada211db6fd354fe047ed82180aebdb3b60bebc0674aa26a817715015f",
+      "source": "/private/tmp/libration-act0-support-baseline-outer-20261004/INVOCATION.json"
+    },
+    {
+      "bytes": 649,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "outer/RESULT.json",
+      "sha256": "fc2179854355d77e9689505ce52bd8e51653a8d70bd1f95e856adf13e9e4c234",
+      "source": "/private/tmp/libration-act0-support-baseline-outer-20261004/RESULT.json"
+    },
+    {
+      "bytes": 162,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "outer/stdout.bin",
+      "sha256": "9dadbb1e8d7d5a5e71da8c6a56ad4c563aa0c0ee769b00385059d1d30c528217",
+      "source": "/private/tmp/libration-act0-support-baseline-outer-20261004/stdout.bin"
+    },
+    {
+      "bytes": 0,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "outer/stderr.bin",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "/private/tmp/libration-act0-support-baseline-outer-20261004/stderr.bin"
+    },
+    {
+      "bytes": 5173,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "inner/INVOCATION.json",
+      "sha256": "1e3d5d96e1e45e2a4b2085f3d18d47b98ca27ce1cb2a08366393e03e9107564d",
+      "source": "/private/tmp/libration-act0-support-baseline-run-20261004/INVOCATION.json"
+    },
+    {
+      "bytes": 3630,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "inner/RESULT.json",
+      "sha256": "47935ccaa08ffdfbfac004e12824d840918e01165b1211eb0a66f1300623da8a",
+      "source": "/private/tmp/libration-act0-support-baseline-run-20261004/RESULT.json"
+    },
+    {
+      "bytes": 3209,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "inner/stdout.bin",
+      "sha256": "3c7f4697e1281dfe94172778644aa7e10cfdd8fb7cc21a9d5adab58f763d9b9c",
+      "source": "/private/tmp/libration-act0-support-baseline-run-20261004/stdout.bin"
+    },
+    {
+      "bytes": 1652,
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "path": "inner/stderr.bin",
+      "sha256": "f8d9520d903fe7d0dc8cfd2bf103f1da9f733b8209a269658765b6c1f1656ba9",
+      "source": "/private/tmp/libration-act0-support-baseline-run-20261004/stderr.bin"
+    }
+  ],
+  "kind": "byte_identical_original_baseline_capture_backup",
+  "native_child_exit": 1,
+  "root_raw_and_command_verification": "completed; independent evidence door pending at backup creation",
+  "run_bracket_basis": "F direct tool/clock receipt18318/a539818632696b6385d33ed108881b5f008db649656ea05428f97561c218dc25",
+  "run_bracket_utc": [
+    "2026-10-03 20:18:18 UTC",
+    "2026-10-03 20:18:29 UTC"
+  ],
+  "schema_version": 1,
+  "scope": "two original BaselinePlanning methods only; complete intercepted incumbent command plans; no real Docker or SQL",
+  "source_freeze_commit": "bde70b5343a00b8d2a9584ac8ac15a623a7e1877",
+  "supervisor_decision": "BASELINE_CAPTURED"
+}

@@ -1,0 +1,22 @@
+test_B01_unselected_incumbent_planning_positive (act0_support_baseline.BaselinePlanning.test_B01_unselected_incumbent_planning_positive) ... ok
+test_B02_explicit_partial_ACT_must_not_acquire (act0_support_baseline.BaselinePlanning.test_B02_explicit_partial_ACT_must_not_acquire) ... FAIL
+
+======================================================================
+FAIL: test_B02_explicit_partial_ACT_must_not_acquire (act0_support_baseline.BaselinePlanning.test_B02_explicit_partial_ACT_must_not_acquire)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-2026-10-04/test_act0_owned_support.py", line 114, in test_B02_explicit_partial_ACT_must_not_acquire
+    self.assertEqual(calls,[],'ACT malformed opt-in must refuse before native intent; actual incumbent ignores selection')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'argv': ['docker', 'rm', '-f', '-v', 'sp[841 chars]120}] != []
+
+First list contains 5 additional elements.
+First extra element 0:
+{'argv': ['docker', 'rm', '-f', '-v', 'spine-intake-test-pg-33'], 'stdin_sha256': None, 'timeout': 120}
+
+Diff is 1390 characters long. Set self.maxDiff to None to see it. : ACT malformed opt-in must refuse before native intent; actual incumbent ignores selection
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.005s
+
+FAILED (failures=1)
