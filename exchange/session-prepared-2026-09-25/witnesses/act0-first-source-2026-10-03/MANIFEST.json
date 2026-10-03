@@ -1,0 +1,674 @@
+{
+  "schema_version": 1,
+  "unit": "ACT0-I-T",
+  "role": "INDEPENDENT_WITNESS_MAKER",
+  "maker": "B",
+  "product_maker": "F",
+  "reviewers": [
+    "D",
+    "root"
+  ],
+  "tier": "T3",
+  "cliff": "OFF_EXECUTION_CLIFF",
+  "status": "FROZEN_FOR_SOURCE_REVIEW",
+  "runtime_status": "UNRUN",
+  "self_acceptance": false,
+  "requested_model": "GPT-6.1 Sol High",
+  "served_telemetry": "UNOBSERVED",
+  "product_ref": "origin/main",
+  "product_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "inputs": [
+    {
+      "path": "briefs/CODEX-ACT0-INDEPENDENT-WITNESS-SOURCE-2026-10-03.md",
+      "bytes": 10483,
+      "sha256": "e27fc3cb84c5ffd4d1750e1761c570097e5e91138bc4e64862affcd4bc4ef0c9",
+      "semantic_read": "whole controlling brief"
+    },
+    {
+      "path": "briefs/CODEX-ACT0-WITNESS-TENANCY-SOURCE-ADMISSION-2026-10-03.md",
+      "bytes": 1621,
+      "sha256": "ec9df2c777b27c0582297db71e0fffc4569d91b5f02dba92a74b79d78fc6cfbf",
+      "semantic_read": "whole finite admission"
+    },
+    {
+      "path": "briefs/CODEX-ACT0-WITNESS-BEAT-ERROR-SOURCE-ADMISSION-2026-10-03.md",
+      "bytes": 2250,
+      "sha256": "a863088e6eb6d99dc49c5eb56102ec3445f7c772da381d8e998f2cf4bd5fa8b0",
+      "semantic_read": "whole finite admission"
+    },
+    {
+      "path": "investigations/CODEX-ACT0-PLAN-2026-10-01.md",
+      "bytes": 45025,
+      "sha256": "42822f993c883989caa05170df1df5fade633c7f5a7577d58c766a1bed1cf586",
+      "semantic_read": "whole bounded outputs; truncated middle recovered"
+    },
+    {
+      "path": "investigations/CODEX-ACT0-PLAN-ERRATUM-1-2026-10-01.md",
+      "bytes": 34689,
+      "sha256": "b7746c3041adb0b988db761e5684b6dadc08d46df61f1e0bd271d54bf2cd8ec3",
+      "semantic_read": "whole bounded outputs"
+    },
+    {
+      "path": "investigations/CODEX-ACT0-PLAN-ERRATUM-2-2026-10-01.md",
+      "bytes": 45534,
+      "sha256": "5472325ed0d12803a82ccb93b4ff0fc82acaa12bd3bfedecc12b21baee30ea4e",
+      "semantic_read": "whole bounded outputs; later exact grammar sections"
+    },
+    {
+      "path": "investigations/CODEX-ACT0-PLAN-ERRATUM-3-2026-10-03.md",
+      "bytes": 51994,
+      "sha256": "3b0977db1863cf20ecb7f4e6209c95026f2b36882606536ddeb27807ec9e932c",
+      "semantic_read": "whole including A1; later exact schema/role clauses"
+    },
+    {
+      "path": "doors/CODEX-ACT0-ADMISSION-CONTRACT-COMPLETION-INDEPENDENT-DOOR-2026-10-03.md",
+      "bytes": 19002,
+      "sha256": "7b25ec57d023f55e874f1c71e4759b990ea0544d3ff250334503487e228763de",
+      "semantic_read": "whole composed plan door"
+    }
+  ],
+  "source_inputs": [
+    {
+      "path": "packages/spine/tests/test_verification.py",
+      "bytes": 218908,
+      "sha256": "8a5ef01007462f671b14d8681a34c14fb6b2e3905427dcf3fbaff22c93fdb532",
+      "semantically_read_spans": [
+        [
+          1,
+          145
+        ],
+        [
+          1204,
+          1623
+        ],
+        [
+          1671,
+          1675
+        ],
+        [
+          3671,
+          4019
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "bytes": 160961,
+      "sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+      "semantically_read_spans": [
+        [
+          55,
+          112
+        ],
+        [
+          2597,
+          2634
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tests/test_cascade_wire.py",
+      "bytes": 33457,
+      "sha256": "42004844944582ce80a2691ac1d8bba03f37153400254aebd96786f88cb5c7d3",
+      "semantically_read_spans": [
+        [
+          1,
+          72
+        ],
+        [
+          114,
+          127
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tests/test_notice_page.py",
+      "bytes": 67529,
+      "sha256": "ae2ef90c04960028afadcd312fc89fc0a7c7b5d6aa439c55f89d23b6e78cd709",
+      "semantically_read_spans": [
+        [
+          25,
+          80
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "semantically_read_spans": "whole",
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "bytes": 2220,
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "semantically_read_spans": "whole",
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "bytes": 28317,
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "semantically_read_spans": "whole",
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/ride_back.py",
+      "bytes": 45275,
+      "sha256": "b4923fd81b8aa189e526369729a9ec555738e96aaded3c61224bff9691cb7980",
+      "semantically_read_spans": [
+        [
+          1,
+          84
+        ],
+        [
+          147,
+          184
+        ],
+        [
+          221,
+          312
+        ],
+        [
+          482,
+          566
+        ],
+        [
+          792,
+          797
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "bytes": 142549,
+      "sha256": "8402f79f3c37fbe1f4123717f9700fdabded45e60ce74220da62321376190d3d",
+      "semantically_read_spans": [
+        [
+          250,
+          265
+        ],
+        [
+          1410,
+          1646
+        ],
+        [
+          1675,
+          1690
+        ],
+        [
+          1694,
+          1854
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/triage/handoff.py",
+      "bytes": 88825,
+      "sha256": "892399c1790a16d1317fd83559142498e7677e32ee0fe6080e825907f2b9c27f",
+      "semantically_read_spans": [
+        [
+          53,
+          60
+        ],
+        [
+          185,
+          233
+        ],
+        [
+          1432,
+          1553
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    },
+    {
+      "path": "packages/spine/tenancy.py",
+      "bytes": 8226,
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+      "semantically_read_spans": [
+        [
+          1,
+          22
+        ],
+        [
+          66,
+          123
+        ]
+      ],
+      "full_raw_identity_only_outside_spans": true
+    }
+  ],
+  "source_read_qualification": "Historical contact-valued fixture fields omitted by role in later displays; first bounded display deviation disclosed without values. Whole hash is not semantic coverage of omitted or unrelated lines. Public operative contract clauses read in named full records/bounded outputs with recovered truncation.",
+  "outputs": [
+    {
+      "path": "test_activation_enclosure.py",
+      "bytes": 23619,
+      "sha256": "0d7421e9ad9f52807c32684f1574ff9ae7827542ad04234fc5b768e543db166a"
+    },
+    {
+      "path": "test_activation_inventory.py",
+      "bytes": 59400,
+      "sha256": "5d4fe1ee2ff3b42d8df88ecaa20b645260fb4f169f5e1962e3287b04a7fc13e6"
+    },
+    {
+      "path": "CASE-MAP.md",
+      "bytes": 15273,
+      "sha256": "95017afa45e28ded83a972de86764b4bbff8a93b919340ac26edf74cfc0cbc97"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 14295,
+      "sha256": "518cac5a2713a5b42fe6fc2f97cddfee7bbc59bc88a0092ea7c4597f3670d9df"
+    }
+  ],
+  "manifest_self_hash": "DETACHED_IN_HANDBACK",
+  "test_method_count": 39,
+  "test_methods": [
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationEnclosure",
+      "method": "test_E1_flip_before_selection_preserves_card_then_restores_proof",
+      "start_line": 214,
+      "end_line": 241,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationEnclosure",
+      "method": "test_E2_committed_flip_after_actual_selection_refuses_commit",
+      "start_line": 243,
+      "end_line": 274,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationEnclosure",
+      "method": "test_E3_actual_tenant_lock_orders_close_before_flip",
+      "start_line": 276,
+      "end_line": 358,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationEnclosure",
+      "method": "test_E4_direct_closable_context_refusal_and_valid_control",
+      "start_line": 360,
+      "end_line": 380,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationPrimitive",
+      "method": "test_P01_literal_fictional_select_and_real_refusal",
+      "start_line": 404,
+      "end_line": 413,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationPrimitive",
+      "method": "test_P02_unknown_capability_and_purpose_are_declaration_errors",
+      "start_line": 415,
+      "end_line": 419,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_enclosure.py",
+      "class": "ActivationPrimitive",
+      "method": "test_P03_commit_requires_retaining_transaction_then_accepts",
+      "start_line": 421,
+      "end_line": 427,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_I01_closed_membership_and_purposes",
+      "start_line": 470,
+      "end_line": 487,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_I02_direct_qualified_and_all_four_path_site_membership",
+      "start_line": 489,
+      "end_line": 492,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_I03_unregistered_deleted_renamed_duplicate_and_opaque",
+      "start_line": 494,
+      "end_line": 522,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 3
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_I04_complete_sql_assignment_expression_and_dependency_domains",
+      "start_line": 524,
+      "end_line": 536,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_I05_deterministic_packaging_and_runtime_closed_shape",
+      "start_line": 538,
+      "end_line": 552,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP01_bookkeeping_does_not_change_packaged_policy",
+      "start_line": 554,
+      "end_line": 559,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP02_each_policy_projection_domain_invalidates_old_binding",
+      "start_line": 561,
+      "end_line": 580,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP03_schema_domain_change_is_stale",
+      "start_line": 582,
+      "end_line": 584,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP04_each_implementation_or_census_change_is_stale",
+      "start_line": 586,
+      "end_line": 589,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP05_each_witness_and_required_dependency_change_is_stale",
+      "start_line": 591,
+      "end_line": 594,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP06_runtime_grants_cannot_hide_in_bookkeeping",
+      "start_line": 596,
+      "end_line": 600,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_FP07_no_full_file_or_self_hash_in_payload",
+      "start_line": 602,
+      "end_line": 608,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC01_complete_synthetic_landed_graph_parser_only",
+      "start_line": 610,
+      "end_line": 611,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC02_every_role_nonpositive_and_unconfirmed_provenance",
+      "start_line": 613,
+      "end_line": 618,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC03_fixed_role_substitution",
+      "start_line": 620,
+      "end_line": 623,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC04_self_back_and_same_rank_edges",
+      "start_line": 625,
+      "end_line": 628,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC05_every_mixed_target_and_scope",
+      "start_line": 630,
+      "end_line": 635,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC06_immutable_ref_path_object_digest_mode",
+      "start_line": 637,
+      "end_line": 641,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC07_ci_capture_oracle_clone_clock_cleanup_completeness",
+      "start_line": 643,
+      "end_line": 653,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC08_distinct_built_nothing_checkers_and_human_alias",
+      "start_line": 655,
+      "end_line": 658,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC09_stale_fingerprint_and_current_operatives",
+      "start_line": 660,
+      "end_line": 661,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC10_no_real_or_universal_promotions",
+      "start_line": 663,
+      "end_line": 666,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC11_each_required_case_and_effective_hunk_sabotage",
+      "start_line": 668,
+      "end_line": 672,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC12_source_only_and_self_status_cannot_promote",
+      "start_line": 674,
+      "end_line": 675,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC13_storage_subject_and_main_ancestry",
+      "start_line": 677,
+      "end_line": 679,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC14_guessed_future_or_self_result_refused",
+      "start_line": 681,
+      "end_line": 682,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC15_same_bytes_and_unavailable_candidate",
+      "start_line": 684,
+      "end_line": 686,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC16_structural_ACCEPTED_without_human_precondition",
+      "start_line": 688,
+      "end_line": 689,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC17_Participant_complete_consistent_and_negative_shapes",
+      "start_line": 691,
+      "end_line": 696,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 0
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC18_same_operatives_exact_domains_and_unavailable_closure",
+      "start_line": 698,
+      "end_line": 719,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_RC19_original_register_fullblob_entry_and_judgment",
+      "start_line": 721,
+      "end_line": 728,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 1
+    },
+    {
+      "file": "test_activation_inventory.py",
+      "class": "ActivationInventory",
+      "method": "test_I06_stage_two_four_locations_only_and_no_operative_change",
+      "start_line": 730,
+      "end_line": 780,
+      "status": "UNRUN",
+      "subtest_syntax_sites": 2
+    }
+  ],
+  "case_families": {
+    "terminal_E": 4,
+    "primitive_P": 3,
+    "instrument_I": 6,
+    "fingerprint_FP": 7,
+    "receipt_RC": 19
+  },
+  "fixed_policy_member_count": 34,
+  "initial_state_counts": {
+    "planned": 21,
+    "incumbent_separate": 9,
+    "unverified": 4
+  },
+  "census_path_count": 4,
+  "named_fixture_site_count": 12,
+  "unchanged_incumbent_regression_count": 4,
+  "c1_c4_source_unchanged": true,
+  "whole_suite_or_import_closure_claim": false,
+  "unbound_case_groups": {
+    "U1": "I01-I06/FP01-FP07/RC01-RC19 exact proposed physical tool/schema/serializer binding",
+    "U2": "P01-P03 and E2 proposed primitive exception/hold binding",
+    "U3": "E1-E4/P01-P03 actual owned ACT apparatus/dependencies and quarantine retirement",
+    "U4": "E1 restored standalone/import/capture/held consumer qualification",
+    "U5": "All native/measurement/shard bounds; proposed0.02 poll registration",
+    "U6": "Actual native effect/register/provenance/T-M-B/gate/clock/clone/CI",
+    "U7": "All unobserved baseline outcomes"
+  },
+  "synthetic_parser_graph_is_actual_acceptance": false,
+  "guard_refusals": [],
+  "historical_snapshots_are_separately_saved_claim": false,
+  "static_checks": [
+    {
+      "path": "test_activation_enclosure.py",
+      "bytes": 23619,
+      "sha256": "0d7421e9ad9f52807c32684f1574ff9ae7827542ad04234fc5b768e543db166a",
+      "ast_parse": "PASSED",
+      "import": "UNRUN"
+    },
+    {
+      "path": "test_activation_inventory.py",
+      "bytes": 59400,
+      "sha256": "5d4fe1ee2ff3b42d8df88ecaa20b645260fb4f169f5e1962e3287b04a7fc13e6",
+      "ast_parse": "PASSED",
+      "import": "UNRUN"
+    }
+  ],
+  "no_subject_import_or_execution": true
+}
