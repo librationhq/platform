@@ -1,0 +1,11 @@
+# F — commit the accepted B1 bytes locally
+
+T1/off cliff; ordinary record custody. Root read D's complete8864-byte output door799f7bceaaf78974a4cdbef089e35e403a50fa47abab4d620299b4636bc16e33 and independently reconstructed the full source transform/provenance/log and actual native evidence. Root output receipt1170/7af8ec52c3d1c4cf1f599e2381d6723af60ab5b815208b3708685d357fd02d90. Accept only the exact three outputs at the unchanged candidate base; no full gates/CI/main claim.
+
+In your current B1 candidate, branch codex/l12-authority-b1-20261003 at1d531603f1cb6c2fc0fc9098d662425b812b4de4: require exactly the three expected dirty paths, empty index and exact ACTUAL-OUTPUTS5710/479bbd9b3eaddf35c4d968c7c4d2e3610ce726044cf0aeac63edc54e51f3cf6a. Stage only exchange/DOCKET-2026-09-26.md1160504/588462cdd48e773843963aeacf31720d267a199814e93817229fac4ef9e343cd, exchange/RETRIEVABLE-2026-10-03-L12-B1.md2838/f289c727da0984e327a7c094ac1b5bc22fc72cd304c738c365dd8b3a4b3a1f34 and session/HANDOFF_LOG.md131335/3cd10a202bb328fa3955734556d406bbb61ef75afc2dbe421f50ffe5012f7d87. Verify staged blob equality before a normal native git diff --cached --check and normal git commit -F.
+
+Use exact owner-only message /private/tmp/libration-l12-b1-local-custody-20261003.txt, 561/8439c68a34b7191cbd76b4ab55b2456a6e9d21c201e835011ae926692684d748. Preserve required Landing-Basis/Codex-Session/Co-Authored-By trailers. No bypassed hooks/config, amendment, reset or source normalization. Stop on unexpected diagnostics/refusal; preserve native outcomes. Do not conflate an ordinary check status with a guard refusal.
+
+Save exclusive owner-only native commit/check receipts and streams under NEW /private/tmp/libration-l12-b1-commit-20261003; no new aggregate evidence cap or raw archive grant. Verify exact parent, tree, three changed paths, committed/working bytes, empty index and clean status after success. Report the actual commit/message/receipt identities in P/makers/CODEX-L12-B1-LOCAL-CUSTODY-COMMIT-2026-10-03.md, using account aliases and concise facts. Root independently verifies actual Git objects before the next cut.
+
+No further copy, B2 preparation, push/PR/CI/fullgate/main/product/sealed/private/vault/transcript/held/raw37/provider/paid action. Q39–Q41 remain pending. Stop after the local commit and whole handback.

@@ -1,0 +1,439 @@
+{
+  "enumerated_parameter_cases": 74,
+  "existing_path_behavioral_red_controls": [],
+  "existing_path_candidates": "Receipt-origin reset/missing lifecycle gating remain candidates until actual observation bindings are qualified; not missing-API reds.",
+  "files": [
+    {
+      "bytes": 10366,
+      "path": "lifecycle_fixture_contract.py",
+      "sha256": "e60e0e510783e6a41e054f132427f23b28e826c4872da1992111fd16e4bfa8ef"
+    },
+    {
+      "bytes": 6649,
+      "path": "test_retention_authority.py",
+      "sha256": "c5bb2b49a93302dc4ac84b31b83de3fcb0a5194c27a21a32419e7e5f98a0ce8c"
+    },
+    {
+      "bytes": 11976,
+      "path": "test_retention_lifecycle.py",
+      "sha256": "2f1158ad3be6e8eabcd759c9043ae29626f34e187aa4df920ca592fadeb1fda3"
+    },
+    {
+      "bytes": 9338,
+      "path": "CASE-MAP.md",
+      "sha256": "7ae8471bf505ef7d828721f901a734e039beb455a1a05f0abf8a433bafb2bc56"
+    },
+    {
+      "bytes": 2631,
+      "path": "AUTHOR.md",
+      "sha256": "e41cd9d5f600380500d9dd0e37b8aeed90ebb2b6f2e889ad40a73b786335e10f"
+    }
+  ],
+  "future_interface_controls": [
+    "test_real_birth_installed_policy_scope_and_prose",
+    "test_missing_policy_and_scope_preserve_admission",
+    "test_legacy_and_foreign_authority_have_no_positive_default",
+    "test_receipt_precedes_actual_admission_wait",
+    "test_protected_complete_identity_and_registration_order",
+    "test_correction_retry_and_new_prose_keep_original_receipt",
+    "test_abort_each_creation_finish_and_registration_boundary",
+    "test_valid_runtime_denied_direct_authority_mutation",
+    "test_no_echo_driver_errors_and_privacy_projection",
+    "test_real_nonzero_expiry_erases_entire_slice_at_commit",
+    "test_later_nonzero_member_refusal_rolls_back_all_facts",
+    "test_open_pause_past_stored_projection_retains_running_lifetime",
+    "test_overlap_close_one_and_repeat_resume_do_not_double_extend",
+    "test_all_four_late_causes_preserve_expired_debt_without_revival",
+    "test_projection_revision_mismatch_withholds_without_read_repair",
+    "test_real_two_connection_races_revalidate_each_winner",
+    "test_source_erase_prevents_later_first_prose",
+    "test_prepared_outer_abort_late_commit_and_unknown_reconcile",
+    "test_world_failure_not_poison_and_poison_requires_owner_exit",
+    "test_erased_words_cannot_return_through_controls_or_correction"
+  ],
+  "independent_acceptance": false,
+  "method_count": 20,
+  "methods": [
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 13,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 5,
+      "literal_parameter_axes": [],
+      "method": "test_real_birth_installed_policy_scope_and_prose",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 24,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 15,
+      "literal_parameter_axes": [
+        [
+          [
+            "missing",
+            "authorized"
+          ],
+          [
+            "campus",
+            "missing"
+          ]
+        ]
+      ],
+      "method": "test_missing_policy_and_scope_preserve_admission",
+      "parameter_cases": 2,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 35,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 26,
+      "literal_parameter_axes": [
+        [
+          "legacy_receipt",
+          "foreign_receipt",
+          "foreign_policy",
+          "missing_version"
+        ]
+      ],
+      "method": "test_legacy_and_foreign_authority_have_no_positive_default",
+      "parameter_cases": 4,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 48,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 37,
+      "literal_parameter_axes": [
+        [
+          "immediate",
+          "protected"
+        ]
+      ],
+      "method": "test_receipt_precedes_actual_admission_wait",
+      "parameter_cases": 2,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 64,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 50,
+      "literal_parameter_axes": [
+        [
+          "tenant_id",
+          "card_id",
+          "report_id",
+          "source_dek_id",
+          "received_staging_id"
+        ]
+      ],
+      "method": "test_protected_complete_identity_and_registration_order",
+      "parameter_cases": 5,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 74,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 66,
+      "literal_parameter_axes": [],
+      "method": "test_correction_retry_and_new_prose_keep_original_receipt",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 88,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 76,
+      "literal_parameter_axes": [
+        [
+          "top_level",
+          "enclosing_savepoint"
+        ],
+        [
+          "receipt",
+          "card",
+          "envelope",
+          "report",
+          "received",
+          "finish",
+          "registration",
+          "deferred_validation"
+        ]
+      ],
+      "method": "test_abort_each_creation_finish_and_registration_boundary",
+      "parameter_cases": 16,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 99,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 90,
+      "literal_parameter_axes": [
+        [
+          "policy",
+          "bridge",
+          "receipt",
+          "source_head",
+          "resolution",
+          "private_erase"
+        ]
+      ],
+      "method": "test_valid_runtime_denied_direct_authority_mutation",
+      "parameter_cases": 6,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 110,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_authority.py",
+      "line": 101,
+      "literal_parameter_axes": [
+        [
+          "permission",
+          "clock_mismatch",
+          "cancellation",
+          "foreign_tenant"
+        ]
+      ],
+      "method": "test_no_echo_driver_errors_and_privacy_projection",
+      "parameter_cases": 4,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 20,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 5,
+      "literal_parameter_axes": [],
+      "method": "test_real_nonzero_expiry_erases_entire_slice_at_commit",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 37,
+      "execution_readiness": "BLOCKED_C27",
+      "file": "test_retention_lifecycle.py",
+      "line": 22,
+      "literal_parameter_axes": [],
+      "method": "test_later_nonzero_member_refusal_rolls_back_all_facts",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 50,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 39,
+      "literal_parameter_axes": [],
+      "method": "test_open_pause_past_stored_projection_retains_running_lifetime",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 72,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 52,
+      "literal_parameter_axes": [],
+      "method": "test_overlap_close_one_and_repeat_resume_do_not_double_extend",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 89,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 74,
+      "literal_parameter_axes": [
+        [
+          "hold",
+          "discovery",
+          "restore",
+          "exit"
+        ]
+      ],
+      "method": "test_all_four_late_causes_preserve_expired_debt_without_revival",
+      "parameter_cases": 4,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 99,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 91,
+      "literal_parameter_axes": [
+        [
+          "projection",
+          "revision",
+          "interval_authority"
+        ]
+      ],
+      "method": "test_projection_revision_mismatch_withholds_without_read_repair",
+      "parameter_cases": 3,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 148,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 101,
+      "literal_parameter_axes": [
+        [
+          "storage_erase",
+          "hold_erase",
+          "pause_expiry",
+          "correction_stale_version"
+        ],
+        [
+          "first",
+          "second"
+        ]
+      ],
+      "method": "test_real_two_connection_races_revalidate_each_winner",
+      "parameter_cases": 8,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 155,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 150,
+      "literal_parameter_axes": [],
+      "method": "test_source_erase_prevents_later_first_prose",
+      "parameter_cases": 1,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 174,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 157,
+      "literal_parameter_axes": [
+        [
+          "prepared_outer_abort",
+          "deadline_before_outer_commit",
+          "lost_ack_reconcile"
+        ]
+      ],
+      "method": "test_prepared_outer_abort_late_commit_and_unknown_reconcile",
+      "parameter_cases": 3,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 187,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 176,
+      "literal_parameter_axes": [
+        [
+          "infrastructure",
+          "clock",
+          "schema",
+          "cancellation",
+          "typed_input_poison"
+        ]
+      ],
+      "method": "test_world_failure_not_poison_and_poison_requires_owner_exit",
+      "parameter_cases": 5,
+      "state": "UNRUN"
+    },
+    {
+      "classification": "FUTURE_INTERFACE_GREEN_OR_NEGATIVE_CONTROL",
+      "end_line": 198,
+      "execution_readiness": "UNBOUND_ADAPTER",
+      "file": "test_retention_lifecycle.py",
+      "line": 189,
+      "literal_parameter_axes": [
+        [
+          "pause",
+          "resume",
+          "hold_lift",
+          "source_correction",
+          "policy_correction"
+        ]
+      ],
+      "method": "test_erased_words_cannot_return_through_controls_or_correction",
+      "parameter_cases": 5,
+      "state": "UNRUN"
+    }
+  ],
+  "open_obligations": [
+    "C27 later lawful nonzero member refusal",
+    "C27 complete earlier scrub/key/bridge/resolution/stage rollback",
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "U6",
+    "exact equality as-of seam",
+    "qualified hold-purpose read",
+    "stage-to-seal/prune correspondence"
+  ],
+  "predecessor": [
+    {
+      "bytes": 103903,
+      "path": "exchange/session-prepared-2026-09-25/witnesses/ov1b-complete-binding-r2-2026-10-03/test_overflow_binding.py",
+      "sha256": "03aa583b33c904fde96963a88f443e14b8a21be8a9fcf05b7069fc9a79a693c8"
+    },
+    {
+      "bytes": 31462,
+      "path": "exchange/session-prepared-2026-09-25/witnesses/ov1b-complete-binding-r2-2026-10-03/CASE-MAP.md",
+      "sha256": "808e92970c209e414e476124be3f6b94af91c627a7cc5a80a924e7f4b93efe3e"
+    },
+    {
+      "bytes": 42421,
+      "path": "exchange/session-prepared-2026-09-25/witnesses/ov1b-complete-binding-r2-2026-10-03/MANIFEST.json",
+      "sha256": "fbdb358acf0f5ea96bc4483a42bbb9478108f8fb7c5ef18319819750f0a83a43"
+    },
+    {
+      "bytes": 11208,
+      "path": "exchange/session-prepared-2026-09-25/witnesses/ov1b-complete-binding-r2-2026-10-03/AUTHOR.md",
+      "sha256": "78ea308fa23c79e1c3fa3ceb82c1d290d23a06e35f141775e9e4e731cbec1586"
+    }
+  ],
+  "predecessor_methods": 50,
+  "predecessor_subtest_sites": 25,
+  "settings": [
+    "PS-110",
+    "PS-111",
+    "PS-112",
+    "PS-113"
+  ],
+  "status": "SOURCE_ONLY_UNRUN",
+  "unbound_inputs": [
+    "concrete adapter source/query/import hash",
+    "real policy/scope/control producer binding",
+    "new authority table mapping",
+    "transaction/race/COMMIT instrumentation",
+    "R209 polling/barrier/connection/cleanup registration",
+    "lawful C27 constructor"
+  ],
+  "version": 1
+}
