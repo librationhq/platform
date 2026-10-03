@@ -1,0 +1,11 @@
+# A2 exact local custody commit
+
+Root accepts B's whole output door27435/ef5281d04a5627859fa279c8e95f9e3410f2607725537ac55a689489be2268da. Root independently compared every source transformation/history/provenance/native receipt and reproduced the exact156-artifact792615-byte review range. T1/off cliff. F is the maker; B and root are different reviewers. This authorizes one normal LOCAL commit of the exact15 already accepted files, not gates/CI/push/PR/landing.
+
+Candidate is the exact bound A2 worktree on codex/l12-authority-a2-20261003, HEAD385642f02f11d86aee8dc2d3e37b772f0260616a. Read the15 expected identities from unchanged COPY/ACTUAL-OUTPUTS.json26459/f7ee29f5f8529203718d6edfea43a70d5991d5e98afefad8536ec52ff3af23cd. Verify HEAD, exact modified/untracked set, empty index and all working bytes; stage only those15 paths, then verify all staged bytes and unchanged work. No new content or normalization.
+
+Commit message is /private/tmp/libration-l12-a2-local-custody-20261003.txt809/60a885c5050392158844d39fa78c32703b06cda734b7cae2ac8d13e78c5a93ce. Parse its three required final trailers; root already matched actual session. Use normal git commit -F, no amend/reset/hook/config change or alternate route. On any rejection/failure retain exact result and stop. Preserve history and all holds.
+
+Retain actual commit command, returncode/stdout/stderr and HEAD/parent/tree/changed-path/index/work-state verification in one fresh local /private/tmp/libration-l12-a2-commit-20261003 directory. No raw archive/public save. Native output must not be regenerated. Keep a compact exact receipt referencing already retained output identities; avoid duplicating full patches or inventories. Before commit retain the normal staged --check outcome. Report any unexpected new diagnostic literally; no bypass.
+
+Save concise whole handback P/makers/CODEX-L12-A2-LOCAL-CUSTODY-COMMIT-2026-10-03.md, referencing existing output inventory plus actual commit/parent/tree, clean state and native result identities. No machine email in that public report. All new brief/native/handback bytes count toward800000; report actual total additions without predicting cap acceptance. Stop after handback; root verifies committed bytes and total. Q39-Q41 unanswered; no held-read, product, sealed, paid/provider, CI or main action.

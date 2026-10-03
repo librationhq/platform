@@ -203,3 +203,28 @@ T0/off cliff ordinary root registration under PR300. PROVISIONAL and UNMEASURED 
 | PS-106 | Each post-copy native Git call timeout15seconds | Bound31 exact read-only local status/diff/check receipts without network | Preserve partial native streams, actual code and timeout/setup status. Stop before success accounting on failure; no substituted command or silent extension |
 
 Only the separately qualified r2 source, exact bound invocation, exclusive candidate/projection and independent root dispatch may use these values. Raw capture archive/publication remains separately scoped; Q41's refused raw37 is untouched.
+
+
+## L12 B1/B2 local copy supervision — ordinary PR300 registration
+T0/off cliff. PS107–109 are PROVISIONAL infrastructure values for the already reviewed B1/B2 composer/capture. A2's observed child3.205seconds is context, not a duration promise. No person's deadline, spending ceiling, gate exception or runtime grant follows.
+
+| ID | Exact value and consumer | Failure and revision rule |
+|---|---|---|
+| PS-107 | Direct composer child timeout60seconds for each separately bound B1/B2 invocation | Retain actual time/streams/exit and any partial candidate. Timeout is not copy success; no automatic retry or silent increase |
+| PS-108 | Owned-group termination grace5seconds | Retain cleanup outcome; surviving group/cleanup failure refuses success; no hard OS timing promise |
+| PS-109 | Each post-copy native Git call timeout15seconds; B1seven/B2seventeen calls | Preserve actual stdout/stderr/code and stop on command-specific fatal/setup statuses; never rewrite a diagnostic as clean |
+
+Only an actual qualified projection, startup/argv/environment, exclusive candidate and separate root dispatch may fire. Raw capture custody and Q39–Q41 remain separate. Source/input/receipt review is still complete; the800000 limit is the actual inlined PR diff under corrected PR300, not an aggregate archive ceiling.
+
+
+## RET1/RX2 report-family provisional settings — PS26 successor, PR298
+T1 ordinary registration under founderR209, read directly at RULINGS_2026-09-30.md:488. All rows bind fictional scope only. Root selects the independently reviewed plan's finite values; no real campus may inherit these without its own staff-set, founder-ratified values. This registers policy meaning for source authoring, not an installed policy, actual clock, performer, runtime grant or floor measurement.
+
+| ID | Selected value and source rule | Person-based reason and revision trigger |
+|---|---|---|
+| PS-110 | report_content30days from retained first system receipt; ai_prose inherits the exact effective source clock with no additional lifetime | Supports fictional report follow-through without indefinite narrative retention. Queue delay, corrections, retries and new prose do not restart it. Real staff/counsel seating or demonstrated purpose change requires a new reviewed version |
+| PS-111 | intake metadata7days from retained first system receipt | Bounded technical troubleshooting; does not claim the report-content performer erases metadata. Its own performer and missing-actor/hold controls remain owed |
+| PS-112 | reporter identity for the card's life plus30days from its actual terminal act | Preserve accountability while help is live, then retire identity under its own performer. Unknown terminal facts are explicit duties, not an invented expiry or indefinite retention permission |
+| PS-113 |2-second report-content policy for only the future owned fictional RET1/RX2/U4 expiry fixture; derived prose inherits it | Exercise real nonzero expiry through the actual database-clock producer, with no mocked ELIGIBLE/EXPIRED flag. It must be a separately named/versioned exercise policy that cannot replace the30-day fictional-campus policy. Exact fixture/install/role/source identity and bounded waits must be qualified and bound before runtime; none is supplied by this row |
+
+Maintained home will be packages/spine/retention/fictional_schedule.json; imported immutable DB rows are execution receipts of its exact version, not a second editable schedule. Current sources retain their version unless an attributed lawful correction selects them. Lawful interval-union tolling, exhaustion precedence, hold-purpose limits, no resurrection and append-only corrections follow the accepted composed plan. Other classes keep existing ratified values or explicit UNBOUND obligations; no all-class RET/RX closure. R209 permits the founder to strike these numbers at any time. Values remain PROVISIONAL and UNMEASURED.

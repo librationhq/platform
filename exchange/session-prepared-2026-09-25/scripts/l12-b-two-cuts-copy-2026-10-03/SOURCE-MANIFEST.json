@@ -1,0 +1,41 @@
+{
+  "files": [
+    {
+      "bytes": 34273,
+      "path": "compose_b.py",
+      "sha256": "85be079d19716c11bd918da1d5bbd4ce5be4328a15594abb61e39394d4380a0d"
+    },
+    {
+      "bytes": 9887,
+      "path": "capture_b.py",
+      "sha256": "9610bac9aea36dac006e7770d1babba86ef16012c78c4e29083c8e83c9832d41"
+    },
+    {
+      "bytes": 7876,
+      "path": "INPUTS-B1-TEMPLATE.json",
+      "sha256": "9739027d01f49cb37052da1eb1a68299618471ccf3c9ef6265d301a866c0e0f5"
+    },
+    {
+      "bytes": 966,
+      "path": "PROVENANCE-B1-TEMPLATE.md",
+      "sha256": "8519ce7ebd90fc736d74c721071859a63d763930e98622c24ade0277861406f6"
+    },
+    {
+      "bytes": 13473,
+      "path": "INPUTS-B2-TEMPLATE.json",
+      "sha256": "1e82086809161a441aa91581562f824f270f570cbf8f66cb8a06c926eb7b6386"
+    },
+    {
+      "bytes": 966,
+      "path": "PROVENANCE-B2-TEMPLATE.md",
+      "sha256": "d5bc837c012b255ce4ec7ae3e9c116efe5de07bc7632f6b458da33f28b4c0eed"
+    },
+    {
+      "bytes": 10904,
+      "path": "CONTRACT.md",
+      "sha256": "d09d1cdd23839ee822b1736e132e335ea567072df225c5020725f1a2fa6dca0e"
+    }
+  ],
+  "status": "UNRUN_SOURCE_PROPOSAL",
+  "version": 1
+}

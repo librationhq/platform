@@ -1655,3 +1655,7 @@ Checkpoint native diagnostic supplement: staged git diff --check returned2, exac
 
 ### 2026-10-03 04:11:05 UTC — active integration evidence backup
 A2 actual15-file copy is complete with root byte comparisons, Boutput/size review finishing. F prepares B1/B2 source without redoing7qualified profiles. DRETtwo-cure addendum awaits Bcheck. Full actual restore pointers are at the newest handoff checkpoint. No main landing/fullgate/CI; Q39-Q41 remain unanswered and raw37 excluded. Preserve actual A2 local captures; no repeat firing.
+
+
+### 2026-10-03T05:05:00.860928+00:00 — active integration checkpoint
+A2 exact15-file commit1d531603 independently accepted for local custody, not main. PR300 corrects aggregate-cap error: actual inlined PRdiff alone capped800000; A2/A1 417567 fits, stackedmain863822 does not. B1 clean candidate fromA2 has actual ninepayload preparation; D/root checks support separate next firing. B2 source already qualified. RET report-family two-cure plan accepted; B writes separate witness source, no runtime. Q39–Q41 pending, originalfive settled, auditclosed/costparked. Full restoration detail is the latest active checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. Raw37/captures remain local; no fullgates/CI/merge/Phase1 claim.
