@@ -69,3 +69,25 @@ FP02's current source changes actual declarations and preserves receipt targets.
 F is returning a finite maker compatibility response about the proposed callable spellings and serializers. That response is engineering input, not a substitute for D's independent judgment. If further changes are needed, identify the smallest concrete correction and notify B/root; no conditional full readiness based on future fixes. Source acceptance, if earned, must state precisely what remains unrun/unbound and cannot authorize ACT activation, state promotion or held execution.
 
 The sole final written output and all exclusions remain the original brief's. No new report family, plan sweep, actual apparatus or native command is requested.
+
+## A4 — Frozen four-finding correction: independent recheck
+
+B has delivered and stopped at the complete corrected five-file source, total 154009 bytes. T3 source preparation, off the execution cliff. This is the next actual-source target; preserve the old REFUSED door and every earlier binding as history.
+
+| File in the same witness directory | Bytes | SHA256 |
+|---|---:|---|
+| test_activation_enclosure.py | 25999 | 32163f196525d504b88169e639840daf8380332d3f7231242b5eb0d5d0f0fcd3 |
+| test_activation_inventory.py | 65941 | 8cd1da0ee06cb6ae193aed0f91dc2f52834de0402965a8841d801c7e80c560e4 |
+| CASE-MAP.md | 18646 | 813976e1046d4ea9c3946e487f5c6d6da70cfc7b02e4e2687f4c8727d7ad92ab |
+| HANDOFF.md | 19534 | db9d897d4f6fbf6852956aa6c705665edbdea20fcc35c8fd501d0f9cb13e5eb8 |
+| MANIFEST.json | 23889 | 8e1ac180974da9dbaa198d7fec5c1f5c2d1e28968531200bc70e0960ce9ab5b8 |
+
+Read the complete correction brief CODEX-ACT0-WITNESS-SOURCE-FOUR-CORRECTIONS-2026-10-03.md (7496 bytes, SHA256 afd63eee62e2dd8d4b94cfafd78d059d3aa48bccc6afe00a92795095d73f8a68), your own retained door (14507 bytes, SHA256 9e727511fea2ce56c7674924684ad3cbf7ced89c2f708378e6fa9d645c1f6236), and all five actual corrected files. Verify bindings and decide AW-F1 through AW-F4 against the actual source and the accepted plan. No source changes, subject import, collection, execution, held reads, fixture acquisition or gate are authorized.
+
+Root has read the source changes, the complete current inventory tail and the final isolated Q01 body. The new Q01 originally changed the actual retained class apparatus; root returned that defect during drafting. The bound version now refuses any real retained quarantine/live participants before its import sentinel, passes a plain isolated Probe to the actual classmethod function, and leaves the real class handles untouched. Verify that actual boundary yourself.
+
+FP02 now uses a lawful refreshed handoff source and its matching anchors/sites; those two descriptions necessarily change together. It constructs a corresponding positive graph, introduces only the retained old policy digest coherently across Target/snapshot/capture relationships, and restores the same fixture. Root accepted this as a finite engineering design under PR-219, not as source or behavioral acceptance. Verify all graph edges and source domains, matching register mutations, all required literal I03/CI vectors and every before/negative/restored assertion. No new result taxonomy or production algorithm mirror is intended.
+
+B reports 40 methods: the old 39 plus Q01, with four fresh TestCase classes. Its original HANDOFF prefix is reportedly preserved; authenticate that rather than rely on the claim. All methods and C1–C4 remain UNRUN. Existing U1–U7 limits remain, apart from the attributed PS-122 record entry only. The exact physical APIs are compatible engineering choices, not installed behavior. I06's delta acceptance remains separate from admission on the exact same after operands.
+
+Append one complete dated A1 recheck to the existing door report. Preserve its 14507-byte prefix exactly; return prefix/append/whole identities and a definitive finite source-readiness verdict. Mark each actual finding closed or unresolved with exact evidence. Source readiness, if earned, prepares the next qualified dispatch; it cannot establish an incumbent red, grant runtime/held-source access, authorize product work before the required red, or promote any ACT state, floor or landing. Do not reopen settled policy, launch a new sweep or substitute another witness family.

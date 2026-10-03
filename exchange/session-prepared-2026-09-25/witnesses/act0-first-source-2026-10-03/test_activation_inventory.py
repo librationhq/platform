@@ -11,6 +11,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import zlib
+from contextlib import contextmanager
 
 IDS = (
  'common_enclosure','campus_activation','campus_timezone','campus_values',
@@ -100,7 +101,8 @@ SOURCE_FIXTURE = {
 
 # Independent named-site registration from the fixed text fixture above.
 # This builder uses only that literal source; it never sees subject output.
-def fixture_sites():
+def fixture_sites(sources=None):
+    sources=SOURCE_FIXTURE if sources is None else sources
     descriptions=[
       (CENSUS[3],'_start','_fictional(cur, tenant_id)','direct_local','_fictional','handoff_fictional','fictional_only',1),
       (CENSUS[3],'sweep','_fictional(cur, tenant_id)','direct_local','_fictional','handoff_fictional','fictional_only',1),
@@ -116,7 +118,7 @@ def fixture_sites():
       (CENSUS[0],'require_enclosure',"cur.execute('SELECT synthetic FROM spine.tenants WHERE tenant_id=%s FOR SHARE', (tenant_id,))",'literal_sql','cur.execute','common_enclosure','inventory',1)]
     grouped={}
     for path,function,expression,form,callee,cap,purpose,occurrence in descriptions:
-        raw=SOURCE_FIXTURE[path];text=raw.decode();nodes=ast.parse(raw).body
+        raw=sources[path];text=raw.decode();nodes=ast.parse(raw).body
         node=next((n for n in nodes if isinstance(n,ast.FunctionDef) and n.name==function),None)
         if function=='<module>':binding=raw
         else:binding=ast.get_source_segment(text,node).encode()
@@ -291,10 +293,11 @@ class ReceiptFixture:
     """Complete finite parser graph, with explicitly synthetic human context.
     This fixture cannot certify real CI, native runs, main custody or people.
     """
-    def __init__(self,root):
+    def __init__(self,root,*,decl=None,sources=None):
         self.git=GitObjects(root)
-        self.files={p:SOURCE_FIXTURE.get(p,('# fixture '+p+'\n').encode()) for p in set(IMPLEMENTATION+WITNESS+SCHEMA+CENSUS+DEPENDENCIES)}
-        self.decl=declarations();self.policy=policy(self.decl)
+        actual_sources=SOURCE_FIXTURE if sources is None else sources
+        self.files={p:actual_sources.get(p,('# fixture '+p+'\n').encode()) for p in set(IMPLEMENTATION+WITNESS+SCHEMA+CENSUS+DEPENDENCIES)}
+        self.decl=copy.deepcopy(declarations() if decl is None else decl);self.policy=policy(self.decl)
         self.files['exchange/ACTIVATION_DECLARATIONS.json']=cjson(self.decl)
         self.runtime_schema=runtime_schema()
         self.files[IMPLEMENTATION[1]]=package_bytes(self.decl)
@@ -349,7 +352,7 @@ class ReceiptFixture:
             for row in b['case_results']:row['outcome']='INTENDED_ASSERTION_FAILURE'
         return self.receipt(name,b)
 
-    def build(self):
+    def build(self,*,selected_register=None):
         green=self.run('green',cases=E_CASES+C_CASES+CONTROL_CASES);red=self.run('first-red',phase='FIRST_RED',cases=E_CASES)
         regress=self.run('regress',kind='REGRESSION',cases=C_CASES)
         restored=self.run('restored',phase='RESTORED',cases=E_CASES+C_CASES+CONTROL_CASES)
@@ -380,6 +383,7 @@ class ReceiptFixture:
         reg=self.git.ref('exchange/CHECKER_CHANGES.md',raw)
         start=raw.index(b'ACT0-fixture')
         self.register={**reg,'entry_id':'ACT0-fixture','start_byte':start,'end_byte':len(raw),'entry_sha256':sha(raw[start:])}
+        if selected_register is not None:self.register=copy.deepcopy(selected_register)
         b=self.common('ORDINARY',self.ordinary)
         b.update(built_nothing=True,run_refs=[red,green,regress,restored],sabotage_ref=sab,
          requirements={k:'ACCEPTED' for k in ('e1_e4','c1_c4','regressions','proof','tenant_context','suite_integrity','cleanup','packaging','shard_measurement','essential_reach')},
@@ -447,9 +451,9 @@ class ActivationInventory(unittest.TestCase):
     def _census(self,sources):
         return self.subject.census(sources,declarations_bytes=cjson(declarations()),lock_context=fixture_lock_context())
 
-    def graph(self):
+    def graph(self,*,decl=None,sources=None):
         root=Path(self.tmp.name)/('g'+str(len(list(Path(self.tmp.name).iterdir()))));root.mkdir()
-        return ReceiptFixture(root)
+        return ReceiptFixture(root,decl=decl,sources=sources)
 
     def admission(self,g,expected='ACCEPTED',provenance='CONFIRMED',trusted=None):
         # The callback is an explicitly synthetic stand-in for the separately
@@ -467,314 +471,399 @@ class ActivationInventory(unittest.TestCase):
         if result['decision']!='ACCEPTED':self.assertTrue(result['errors'])
         return result
 
+
+    @contextmanager
+    def paired_graph(self,g):
+        """Retain/restore exactly this fixture's actual inputs; keep Git objects.
+        No new graph replaces the restored one. Exact original committed Refs
+        remain available; the subject always resolves their immutable commits.
+        """
+        original=copy.deepcopy({k:v for k,v in g.__dict__.items() if k!='git'})
+        git=g.git
+        self.admission(g)
+        try:yield g
+        finally:
+            g.__dict__.clear();g.__dict__.update(copy.deepcopy(original));g.git=git
+            self.admission(g)
+
+    @contextmanager
+    def paired_operand(self,value,invoke,assert_positive):
+        """One mutable carrier for the original/changed/restored raw operand."""
+        original=copy.deepcopy(value)
+        assert_positive(invoke(value))
+        try:yield value
+        finally:
+            value.clear();value.update(copy.deepcopy(original))
+            assert_positive(invoke(value))
+
     def test_I01_closed_membership_and_purposes(self):
         self.assertEqual(len(IDS),34);self.assertEqual(len(set(IDS)),34)
-        self.assertEqual(sorted(INITIAL_STATES.values()).count('planned'),21)
-        self.assertEqual(sorted(INITIAL_STATES.values()).count('incumbent_separate'),9)
-        self.assertEqual(sorted(INITIAL_STATES.values()).count('unverified'),4)
-        self.assertEqual(self.subject.project_policy(cjson(declarations())),policy(declarations()))
-        for mutation in ('missing','extra','duplicate','unknown-purpose','unknown-state','extra-key'):
-            with self.subTest(mutation=mutation):
+        self.assertEqual([list(INITIAL_STATES.values()).count(s) for s in ('planned','incumbent_separate','unverified')],[21,9,4])
+        original=cjson(declarations());positive=lambda result:self.assertEqual(result,policy(declarations()))
+        for mutation in ('missing','extra','duplicate','unknown-purpose','unknown-state','extra-key','duplicate-json-key'):
+            with self.subTest(mutation=mutation),self.paired_operand({'bytes':original},lambda v:self.subject.project_policy(v['bytes']),positive) as v:
                 d=declarations()
                 if mutation=='missing':d['rows'].pop()
                 elif mutation=='extra':d['rows'].append({**d['rows'][0],'id':'unknown'})
                 elif mutation=='duplicate':d['rows'].append(copy.deepcopy(d['rows'][0]))
                 elif mutation=='unknown-purpose':d['rows'][0]['purposes']=['unknown']
                 elif mutation=='unknown-state':d['rows'][0]['state']='GREEN'
-                else:d['rows'][0]['secret']=None
-                with self.assertRaises(self.subject.ContractRefused):self.subject.project_policy(cjson(d))
-        with self.assertRaises(self.subject.ContractRefused):
-            self.subject.project_policy(b'{"schema_version":1,"schema_version":1,"rows":[]}')
+                elif mutation=='extra-key':d['rows'][0]['secret']=None
+                v['bytes']=cjson(d) if mutation!='duplicate-json-key' else b'{"schema_version":1,"schema_version":1,"rows":[]}'
+                with self.assertRaises(self.subject.ContractRefused):self.subject.project_policy(v['bytes'])
 
     def test_I02_direct_qualified_and_all_four_path_site_membership(self):
-        result=self._census(copy.deepcopy(SOURCE_FIXTURE))
-        self.assertEqual(tuple(result['site_ids']),SITES)
-        self.assertEqual(tuple(result['paths']),CENSUS)
+        self.census_positive(self._census(copy.deepcopy(SOURCE_FIXTURE)))
+
+    def census_positive(self,result):
+        self.assertEqual(tuple(result['site_ids']),SITES);self.assertEqual(tuple(result['paths']),CENSUS)
 
     def test_I03_unregistered_deleted_renamed_duplicate_and_opaque(self):
-        mutations={
-          'direct-extra':(CENSUS[3],b'\ndef extra(cur, tenant_id):\n    _fictional(cur, tenant_id)\n'),
-          'qualified-extra':(CENSUS[1],b"\ndef extra(cur, tenant_id):\n    enclosure.require_enclosure(cur, tenant_id=tenant_id, capability='ride_back.terminal', purpose='terminal_select')\n"),
-          'alias':(CENSUS[3],b'\nalias=_fictional\n'),
-          'module-reassign':(CENSUS[1],b'\nenclosure=object()\n')}
-        for label,(path,tail) in mutations.items():
-            with self.subTest(label=label):
-                s=copy.deepcopy(SOURCE_FIXTURE);s[path]+=tail
-                with self.assertRaises(self.subject.ContractRefused):self._census(s)
-        replacements=[(CENSUS[3],b'def _start(cur, tenant_id):',b'def _start(cur, tenant_id, _fictional=None):'),
-          (CENSUS[3],b'    _fictional(cur, tenant_id)\n',b'    alias(cur, tenant_id)\n'),
-          (CENSUS[1],b"purpose='terminal_select'",b'purpose=purpose'),
-          (CENSUS[1],b'enclosure.require_enclosure(',b"getattr(enclosure, 'require_enclosure')("),
-          (CENSUS[3],b'def sweep(cur, tenant_id):',b'def moved(cur, tenant_id):'),
-          (CENSUS[3],b'    _fictional(cur, tenant_id)\n',b'    _fictional(cur, tenant_id)\n    _fictional(cur, tenant_id)\n')]
-        for path,old,new in replacements:
-            with self.subTest(path=path,new=new):
-                s=copy.deepcopy(SOURCE_FIXTURE);s[path]=s[path].replace(old,new,1)
-                with self.assertRaises(self.subject.ContractRefused):self._census(s)
-        for path,old,new in [(CENSUS[1],b'WHERE tenant_id=%s',b'WHERE tenant_id=%s AND false'),
-                             (CENSUS[1],b'a.created_at DESC',b'a.created_at ASC'),
-                             (CENSUS[3],b"'operators','tenants'",b"'tenants','operators'"),
-                             (CENSUS[3],b'for table in',b'for renamed in'),
-                             (CENSUS[3],b"'operators','tenants'",b"'unknown','tenants'")]:
-            with self.subTest(dependency=(path,old,new)):
-                changed=copy.deepcopy(SOURCE_FIXTURE);changed[path]=changed[path].replace(old,new,1)
-                with self.assertRaises(self.subject.ContractRefused):self._census(changed)
-        self.assertEqual(tuple(self._census(copy.deepcopy(SOURCE_FIXTURE))['site_ids']),SITES)
+        variants=[
+          ('direct-extra',CENSUS[3],None,b'\ndef extra(cur, tenant_id):\n    _fictional(cur, tenant_id)\n'),
+          ('qualified-extra',CENSUS[1],None,b"\ndef extra(cur, tenant_id):\n    enclosure.require_enclosure(cur, tenant_id=tenant_id, capability='ride_back.terminal', purpose='terminal_select')\n"),
+          ('function-alias',CENSUS[3],None,b'\nalias=_fictional\n'),
+          ('module-reassign',CENSUS[1],None,b'\nenclosure=object()\n'),
+          ('direct-parameter-shadow',CENSUS[3],b'def _start(cur, tenant_id):',b'def _start(cur, tenant_id, _fictional=None):'),
+          ('direct-local-shadow',CENSUS[3],b'def sweep(cur, tenant_id):',b'def sweep(cur, tenant_id):\n    _fictional=lambda *_: True'),
+          ('direct-import-shadow',CENSUS[3],b'def sweep(cur, tenant_id):',b'def sweep(cur, tenant_id):\n    from another import _fictional'),
+          ('qualified-parameter-shadow',CENSUS[1],b'def closable(cur, tenant_id):',b'def closable(cur, tenant_id, enclosure=None):'),
+          ('qualified-local-shadow',CENSUS[1],b'def closable(cur, tenant_id):',b'def closable(cur, tenant_id):\n    enclosure=object()'),
+          ('qualified-import-shadow',CENSUS[1],b'def closable(cur, tenant_id):',b'def closable(cur, tenant_id):\n    import another as enclosure'),
+          ('alias-call',CENSUS[3],b'    _fictional(cur, tenant_id)\n',b'    alias(cur, tenant_id)\n'),
+          ('dynamic-purpose',CENSUS[1],b"purpose='terminal_select'",b'purpose=purpose'),
+          ('dynamic-capability',CENSUS[1],b"capability='ride_back.terminal'",b'capability=capability'),
+          ('getattr',CENSUS[1],b'enclosure.require_enclosure(',b"getattr(enclosure, 'require_enclosure')("),
+          ('renamed-function',CENSUS[3],b'def sweep(cur, tenant_id):',b'def moved(cur, tenant_id):'),
+          ('renamed-module',CENSUS[1],b'from packages.spine import enclosure',b'from packages.spine import enclosure as renamed'),
+          ('removed-direct',CENSUS[3],b'    _fictional(cur, tenant_id)\n',b''),
+          ('removed-qualified',CENSUS[1],b"    enclosure.require_enclosure(cur, tenant_id=tenant_id, capability='ride_back.terminal', purpose='terminal_select')\n",b''),
+          ('duplicate-direct',CENSUS[3],b'    _fictional(cur, tenant_id)\n',b'    _fictional(cur, tenant_id)\n    _fictional(cur, tenant_id)\n'),
+          ('duplicate-qualified',CENSUS[1],b"    enclosure.require_enclosure(cur, tenant_id=tenant_id, capability='ride_back.terminal', purpose='terminal_select')\n",b"    enclosure.require_enclosure(cur, tenant_id=tenant_id, capability='ride_back.terminal', purpose='terminal_select')\n    enclosure.require_enclosure(cur, tenant_id=tenant_id, capability='ride_back.terminal', purpose='terminal_select')\n"),
+          ('binding-body',CENSUS[1],b'WHERE tenant_id=%s',b'WHERE tenant_id=%s AND false'),
+          ('sql-dependency',CENSUS[1],b'a.created_at DESC',b'a.created_at ASC'),
+          ('lock-reorder',CENSUS[3],b"'operators','tenants'",b"'tenants','operators'"),
+          ('lock-target',CENSUS[3],b'for table in',b'for renamed in'),
+          ('lock-unknown-table',CENSUS[3],b"'operators','tenants'",b"'unknown','tenants'")]
+        for label,path,old,new in variants:
+            with self.subTest(vector=label),self.paired_operand(copy.deepcopy(SOURCE_FIXTURE),self._census,self.census_positive) as value:
+                if old is None:value[path]+=new
+                else:
+                    self.assertIn(old,value[path]);value[path]=value[path].replace(old,new,1)
+                with self.assertRaises(self.subject.ContractRefused):self._census(value)
 
     def test_I04_complete_sql_assignment_expression_and_dependency_domains(self):
-        source=b'A="SELECT "\nB=A+"synthetic "\nQ=B+"FROM tenants"\n'
-        result=self.subject.resolve_sql(source,binding='Q',registered_bindings=('A','B','Q'))
-        self.assertEqual(set(result),{'assignment_sha256','expression_sha256','resolved_sha256','dependencies'})
-        self.assertEqual(result['assignment_sha256'],sha(b'Q=B+"FROM tenants"'))
-        self.assertEqual(result['expression_sha256'],sha(b'B+"FROM tenants"'))
-        self.assertEqual(result['resolved_sha256'],sha(b'SELECT synthetic FROM tenants'))
-        self.assertEqual([r['binding'] for r in result['dependencies']],['A','B'])
-        bad=[b'Q=f"SELECT {value}"\n',b'Q="x".format()\n',b'Q=get_sql()\n',b'Q=unknown\n',
-             b'A=B\nB=A\nQ=A\n',b'Q="x"\nQ="y"\n',b'Q=registry["x"]\n']
-        for value in bad:
-            with self.subTest(value=value):
-                with self.assertRaises(self.subject.ContractRefused):self.subject.resolve_sql(value,binding='Q',registered_bindings=('A','B','Q'))
+        original=b'A="SELECT "\nB=A+"synthetic "\nQ=B+"FROM tenants"\n'
+        def invoke(value):return self.subject.resolve_sql(value['bytes'],binding='Q',registered_bindings=('A','B','Q'))
+        def positive(result):
+            self.assertEqual(set(result),{'assignment_sha256','expression_sha256','resolved_sha256','dependencies'})
+            self.assertEqual(result['assignment_sha256'],sha(b'Q=B+"FROM tenants"'))
+            self.assertEqual(result['expression_sha256'],sha(b'B+"FROM tenants"'))
+            self.assertEqual(result['resolved_sha256'],sha(b'SELECT synthetic FROM tenants'))
+            self.assertEqual([r['binding'] for r in result['dependencies']],['A','B'])
+        for bad in (b'Q=f"SELECT {value}"\n',b'Q="x".format()\n',b'Q=get_sql()\n',b'Q=unknown\n',b'A=B\nB=A\nQ=A\n',b'Q="x"\nQ="y"\n',b'Q=registry["x"]\n'):
+            with self.subTest(sql=bad),self.paired_operand({'bytes':original},invoke,positive) as value:
+                value['bytes']=bad
+                with self.assertRaises(self.subject.ContractRefused):invoke(value)
+
+    def package_positive(self,result,decl=None):
+        decl=declarations() if decl is None else decl
+        self.assertEqual(set(result),{'policy_json','policy_sha256','runtime_schema_json','runtime_schema_sha256','module_bytes'})
+        self.assertEqual(result['policy_json'],cjson(policy(decl)));self.assertEqual(result['policy_sha256'],sha(cjson(policy(decl))))
+        self.assertEqual(result['runtime_schema_json'],cjson(runtime_schema()));self.assertEqual(result['runtime_schema_sha256'],sha(result['runtime_schema_json']))
+        self.assertEqual(result['module_bytes'],package_bytes(decl))
+        tree=ast.parse(result['module_bytes']);self.assertEqual(len(tree.body),4)
+        self.assertEqual([n.targets[0].id for n in tree.body],['POLICY_JSON','POLICY_SHA256','RUNTIME_SCHEMA_JSON','RUNTIME_SCHEMA_SHA256'])
+        self.assertTrue(all(isinstance(n,ast.Assign) and isinstance(n.value,ast.Constant) and isinstance(n.value.value,str) for n in tree.body))
+        self.assertTrue(result['module_bytes'].endswith(b'\n'))
 
     def test_I05_deterministic_packaging_and_runtime_closed_shape(self):
-        d=declarations();expected=policy(d)
-        a=self.subject.package_policy(cjson(d));b=self.subject.package_policy(cjson(d))
-        self.assertEqual(a,b)
-        self.assertEqual(set(a),{'policy_json','policy_sha256','runtime_schema_json','runtime_schema_sha256','module_bytes'})
-        self.assertEqual(a['policy_json'],cjson(expected));self.assertEqual(a['policy_sha256'],sha(cjson(expected)))
-        self.assertEqual(a['runtime_schema_json'],cjson(runtime_schema()))
-        self.assertEqual(a['runtime_schema_sha256'],sha(a['runtime_schema_json']))
-        tree=ast.parse(a['module_bytes']);assignments=[n for n in tree.body if isinstance(n,ast.Assign)]
-        self.assertEqual(len(tree.body),4)
-        self.assertEqual([n.targets[0].id for n in assignments],['POLICY_JSON','POLICY_SHA256','RUNTIME_SCHEMA_JSON','RUNTIME_SCHEMA_SHA256'])
-        self.assertTrue(all(isinstance(n.value,ast.Constant) and isinstance(n.value.value,str) for n in assignments))
-        self.assertEqual(assignments[0].value.value.encode(),a['policy_json'])
-        self.assertEqual(a['module_bytes'],package_bytes(d))
-        self.assertTrue(a['module_bytes'].endswith(b'\n'))
+        a=self.subject.package_policy(cjson(declarations()));self.package_positive(a)
+        self.assertEqual(self.subject.package_policy(cjson(declarations())),a)
 
     def test_FP01_bookkeeping_does_not_change_packaged_policy(self):
-        d=declarations();before=self.subject.package_policy(cjson(d))
-        for row in d['rows']:
-            if row['id'] in STATES:row.update(state=STATES[row['id']],evidence_refs=[{'kind':'source_observation','path':'evidence/doors/act-0/fixture.json','sha256':'1'*64,'public_git_ref':'1'*40,'capability_id':row['id'],'purposes':row['purposes'],'scope_id':'ACT0-I-T'}])
-        self.assertEqual(self.subject.package_policy(cjson(d)),before)
-        self.assertEqual(policy(d),policy(declarations()))
+        original=declarations();expected=self.subject.package_policy(cjson(original))
+        with self.paired_operand({'bytes':cjson(original)},lambda v:self.subject.package_policy(v['bytes']),self.package_positive) as value:
+            d=copy.deepcopy(original)
+            for row in d['rows']:
+                if row['id'] in STATES:row.update(state=STATES[row['id']],evidence_refs=[{'kind':'source_observation','path':'evidence/doors/act-0/fixture.json','sha256':'1'*64,'public_git_ref':'1'*40,'capability_id':row['id'],'purposes':row['purposes'],'scope_id':'ACT0-I-T'}])
+            value['bytes']=cjson(d);self.assertEqual(self.subject.package_policy(value['bytes']),expected)
 
     def test_FP02_each_policy_projection_domain_invalidates_old_binding(self):
-        fields=[('owner','different-unit'),('purposes',['real_campus']),('gate_names',['different-gate']),
-                ('authority_refs',[{'path':'exchange/FIXTURE.md','section':'changed'}]),
-                ('next_owned_plan','exchange/DIFFERENT.md'),('source_anchors',None),('consumer_sites',None)]
-        for field,value in fields:
+        old=sha(cjson(policy(declarations())))
+        for field in ('owner','purposes','gate_names','authority_refs','next_owned_plan','source_anchors','consumer_sites'):
             with self.subTest(field=field):
-                d=declarations()
-                # Anchor/site mutations use complete independently registered
-                # objects; no extension key or incomplete-object rejection.
+                d=declarations();sources=copy.deepcopy(SOURCE_FIXTURE)
                 if field in ('source_anchors','consumer_sites'):
-                    d['rows'][0][field]=copy.deepcopy(d['rows'][IDS.index('ride_back.terminal')][field])
-                else:d['rows'][0][field]=value
+                    # Both descriptions of the same real binding co-vary with
+                    # its harmless body/comment and byte-span refresh. Every
+                    # related source/domain/receipt binding is freshly lawful.
+                    sources[CENSUS[3]]=sources[CENSUS[3]].replace(b'def sweep(cur, tenant_id):\n',b'def sweep(cur, tenant_id):\n    # lawful registered source refresh\n',1)
+                    row=d['rows'][IDS.index('handoff_fictional')]
+                    row['source_anchors']=copy.deepcopy(fixture_sites(sources)['handoff_fictional'])
+                    row['consumer_sites']=copy.deepcopy(row['source_anchors'])
+                else:
+                    row=d['rows'][IDS.index('campus_activation')]
+                    row[field]=({'owner':'different-unit','purposes':['fictional_only'],'gate_names':['different-gate'],
+                        'authority_refs':[{'path':'exchange/FIXTURE.md','section':'changed'}],
+                        'next_owned_plan':'exchange/DIFFERENT.md'})[field]
                 self.assertEqual(self.subject.project_policy(cjson(d)),policy(d))
-                self.assertNotEqual(sha(cjson(policy(d))),sha(cjson(policy(declarations()))))
-                g=self.graph()
-                # Every receipt/Target/comparison binding stays coherent and
-                # unchanged. Only actual current declaration policy changes;
-                # no mixed-target short circuit can supply this negative.
-                g.files['exchange/ACTIVATION_DECLARATIONS.json']=cjson(d)
-                self.admission(g,'REFUSED')
+                self.assertNotEqual(sha(cjson(policy(d))),old)
+                g=self.graph(decl=d,sources=sources)
+                with self.paired_graph(g):
+                    # One stale policy binding, mirrored everywhere. Actual
+                    # source/declaration/module/schema/T/M domains stay lawful.
+                    g.target['policy_sha256']=old;g.snapshot['policy_sha256']=old
+                    g.refs={};g.bodies={};g.build()
+                    self.admission(g,'REFUSED')
 
     def test_FP03_schema_domain_change_is_stale(self):
-        g=self.graph();g.files[SCHEMA[0]]+=b'\n';self.admission(g,'REFUSED')
-        g=self.graph();g.files[SCHEMA[1]]+=b'\n';self.admission(g,'REFUSED')
+        for path in SCHEMA:
+            with self.subTest(path=path):
+                g=self.graph()
+                with self.paired_graph(g):
+                    g.files[path]+=b'\n';self.admission(g,'REFUSED')
 
     def test_FP04_each_implementation_or_census_change_is_stale(self):
-        for path in set(IMPLEMENTATION+CENSUS):
+        for path in sorted(set(IMPLEMENTATION+CENSUS)):
             with self.subTest(path=path):
-                g=self.graph();g.files[path]+=b'# changed\n';self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):g.files[path]+=b'# changed\n';self.admission(g,'REFUSED')
 
     def test_FP05_each_witness_and_required_dependency_change_is_stale(self):
         for path in WITNESS+DEPENDENCIES:
             with self.subTest(path=path):
-                g=self.graph();g.files[path]+=b'# changed\n';self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):g.files[path]+=b'# changed\n';self.admission(g,'REFUSED')
 
     def test_FP06_runtime_grants_cannot_hide_in_bookkeeping(self):
-        for field,value in [('runtime',{'capability_id':'all'}),('synthetic',True),('activated_at','2026-10-03')]:
-            with self.subTest(field=field):
-                d=declarations();d['rows'][0][field]=value
-                with self.assertRaises(self.subject.ContractRefused):self.subject.package_policy(cjson(d))
+        for field,value in (('runtime',{'capability_id':'all'}),('synthetic',True),('activated_at','2026-10-03')):
+            with self.subTest(field=field),self.paired_operand({'bytes':cjson(declarations())},lambda v:self.subject.package_policy(v['bytes']),self.package_positive) as carrier:
+                d=declarations();d['rows'][0][field]=value;carrier['bytes']=cjson(d)
+                with self.assertRaises(self.subject.ContractRefused):self.subject.package_policy(carrier['bytes'])
 
     def test_FP07_no_full_file_or_self_hash_in_payload(self):
-        for field in ('declaration_sha256','admissions_sha256','inventory_sha256','generated_at','implementation_sha256'):
-            with self.subTest(field=field):
-                d=declarations();d[field]='1'*64
-                with self.assertRaises(self.subject.ContractRefused):self.subject.package_policy(cjson(d))
-        d=declarations();d['rows'][0]['source_anchors']=[{'path':'packages/spine/enclosure_declarations.py'}]
-        with self.assertRaises(self.subject.ContractRefused):self.subject.package_policy(cjson(d))
+        for field in ('declaration_sha256','admissions_sha256','inventory_sha256','generated_at','implementation_sha256','self-source'):
+            with self.subTest(field=field),self.paired_operand({'bytes':cjson(declarations())},lambda v:self.subject.package_policy(v['bytes']),self.package_positive) as carrier:
+                d=declarations()
+                if field=='self-source':
+                    # Exactly one forbidden path change to a complete original
+                    # registered site. No missing-field refusal can mask it.
+                    site=copy.deepcopy(d['rows'][0]['source_anchors'][0])
+                    self.assertEqual(site['capability_id'],'common_enclosure');self.assertEqual(site['purpose'],'inventory')
+                    site['path']=IMPLEMENTATION[1];d['rows'][0]['source_anchors'][0]=site
+                else:d[field]='1'*64
+                carrier['bytes']=cjson(d)
+                with self.assertRaises(self.subject.ContractRefused):self.subject.package_policy(carrier['bytes'])
 
-    def test_RC01_complete_synthetic_landed_graph_parser_only(self):
-        self.admission(self.graph())
+    def test_RC01_complete_synthetic_landed_graph_parser_only(self):self.admission(self.graph())
 
     def test_RC02_every_role_nonpositive_and_unconfirmed_provenance(self):
         for role in ('green','sabotage','ordinary','bypass','landing1','landing2','provenance'):
             for decision in ('REFUSED','INCOMPLETE','UNKNOWN'):
                 with self.subTest(role=role,decision=decision):
-                    g=self.graph();g.mutate(role,lambda b:b.update(decision=decision));self.admission(g,('REFUSED','INCOMPLETE','UNKNOWN'))
-        g=self.graph();g.mutate('provenance',lambda b:b.update(judgment='UNKNOWN'));self.admission(g,'REFUSED')
+                    g=self.graph()
+                    with self.paired_graph(g):g.mutate(role,lambda b:b.update(decision=decision));self.admission(g,('REFUSED','INCOMPLETE','UNKNOWN'))
+        g=self.graph()
+        with self.paired_graph(g):g.mutate('provenance',lambda b:b.update(judgment='UNKNOWN'));self.admission(g,'REFUSED')
 
     def test_RC03_fixed_role_substitution(self):
-        for name,role in [('ordinary','RUN'),('bypass','ORDINARY'),('landing1','BYPASS')]:
+        for name,role in (('ordinary','RUN'),('bypass','ORDINARY'),('landing1','BYPASS')):
             with self.subTest(name=name):
-                g=self.graph();g.mutate(name,lambda b:b.update(role=role));self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):g.mutate(name,lambda b:b.update(role=role));self.admission(g,'REFUSED')
 
     def test_RC04_self_back_and_same_rank_edges(self):
-        for name,key,refname in [('bypass','ordinary_ref','bypass'),('ordinary','sabotage_ref','provenance'),('landing1','ordinary_ref','landing2')]:
+        for name,key,refname in (('bypass','ordinary_ref','bypass'),('ordinary','sabotage_ref','provenance'),('landing1','ordinary_ref','landing2')):
             with self.subTest(name=name,refname=refname):
-                g=self.graph();g.mutate(name,lambda b:b.update({key:g.refs[refname]}));self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):g.mutate(name,lambda b:b.update({key:g.refs[refname]}));self.admission(g,'REFUSED')
 
     def test_RC05_every_mixed_target_and_scope(self):
-        for key,value in [('product_commit','2'*40),('policy_sha256','2'*64),('witness_sha256','2'*64),('unit','ACT1')]:
+        for key,value in (('product_commit','2'*40),('policy_sha256','2'*64),('witness_sha256','2'*64),('unit','ACT1')):
             with self.subTest(key=key):
-                g=self.graph();g.mutate('ordinary',lambda b:b['target'].update({key:value}));self.admission(g,'REFUSED')
-        for key,value in [('scope','ACT0-T'),('claims',['REAL_CAMPUS']),('residual_limitations',[])]:
-            g=self.graph();g.mutate('ordinary',lambda b:b.update({key:value}));self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):g.mutate('ordinary',lambda b:b['target'].update({key:value}));self.admission(g,'REFUSED')
+        for key,value in (('scope','ACT0-T'),('claims',['REAL_CAMPUS']),('residual_limitations',[])):
+            with self.subTest(key=key):
+                g=self.graph()
+                with self.paired_graph(g):g.mutate('ordinary',lambda b:b.update({key:value}));self.admission(g,'REFUSED')
 
     def test_RC06_immutable_ref_path_object_digest_mode(self):
-        for key,value,expected in [('commit','main','REFUSED'),('commit','f'*40,'INCOMPLETE'),('path','../working.json','REFUSED'),('sha256','2'*64,'REFUSED')]:
+        for key,value,expected in (('commit','main','REFUSED'),('commit','f'*40,'INCOMPLETE'),('path','../working.json','REFUSED'),('sha256','2'*64,'REFUSED'),('mode','120000','REFUSED')):
             with self.subTest(key=key):
-                g=self.graph();g.manifest['ordinary_ref'][key]=value;self.admission(g,expected)
-        g=self.graph();ref=g.git.ref(g.refs['ordinary']['path'],b'fixture','120000');g.manifest['ordinary_ref']=ref;g.manifest['main_anchor']=g.git.head;self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):
+                    if key=='mode':
+                        g.manifest['ordinary_ref']=g.git.ref(g.refs['ordinary']['path'],cjson(g.bodies['ordinary']),value);g.manifest['main_anchor']=g.git.head
+                    else:g.manifest['ordinary_ref'][key]=value
+                    self.admission(g,expected)
 
     def test_RC07_ci_capture_oracle_clone_clock_cleanup_completeness(self):
-        for case in ('missing-shard','failed-native','setup','timeout','cleanup'):
+        variants=['CI-SHARD-'+str(i) for i in range(1,7)]+['CI-COMPLETE','failed-native','setup','timeout','cleanup','oracle_ref','clone_ref','real_clock_ref']
+        for case in variants:
             with self.subTest(case=case):
                 g=self.graph()
-                if case=='missing-shard':g.mutate('ci',lambda b:b['case_results'].pop())
-                elif case=='failed-native':g.mutate('green',lambda b:b.update(native_exit=2))
-                elif case in ('setup','timeout'):g.mutate('green',lambda b:b['case_results'][0].update(outcome='SETUP_FAILURE' if case=='setup' else 'TIMEOUT'))
-                else:g.mutate('green',lambda b:b.update(cleanup_ref=None))
-                self.admission(g,'REFUSED')
-        for field in ('oracle_ref','clone_ref','real_clock_ref'):
-            g=self.graph();g.mutate('landing1',lambda b:b.update({field:None}));self.admission(g,'REFUSED')
+                with self.paired_graph(g):
+                    if case.startswith('CI-'):
+                        g.mutate('ci',lambda b:b.update(case_results=[r for r in b['case_results'] if r['case_id']!=case]))
+                        retained=[r['case_id'] for r in g.bodies['ci']['case_results']]
+                        if case!='CI-COMPLETE':self.assertIn('CI-COMPLETE',retained)
+                        self.assertNotIn(case,retained)
+                    elif case=='failed-native':g.mutate('green',lambda b:b.update(native_exit=2))
+                    elif case in ('setup','timeout'):g.mutate('green',lambda b:b['case_results'][0].update(outcome='SETUP_FAILURE' if case=='setup' else 'TIMEOUT'))
+                    elif case=='cleanup':g.mutate('green',lambda b:b.update(cleanup_ref=None))
+                    else:g.mutate('landing1',lambda b:b.update({case:None}))
+                    self.admission(g,'REFUSED')
 
     def test_RC08_distinct_built_nothing_checkers_and_human_alias(self):
-        g=self.graph();g.mutate('landing2',lambda b:b.update(author=g.landing1,checker=g.landing1));self.admission(g,'REFUSED')
-        g=self.graph();g.mutate('landing1',lambda b:b.update(author=g.product,checker=g.product));self.admission(g,'REFUSED')
-        self.admission(self.graph(),'REFUSED',provenance='REFUSED')
+        for case in ('duplicate','maker','human'):
+            with self.subTest(case=case):
+                g=self.graph()
+                with self.paired_graph(g):
+                    if case=='duplicate':g.mutate('landing2',lambda b:b.update(author=g.landing1,checker=g.landing1))
+                    elif case=='maker':g.mutate('landing1',lambda b:b.update(author=g.product,checker=g.product))
+                    self.admission(g,'REFUSED',provenance='REFUSED' if case=='human' else 'CONFIRMED')
 
     def test_RC09_stale_fingerprint_and_current_operatives(self):
-        g=self.graph();g.manifest['target']['implementation_sha256']='2'*64;self.admission(g,'REFUSED')
+        g=self.graph()
+        with self.paired_graph(g):g.manifest['target']['implementation_sha256']='2'*64;self.admission(g,'REFUSED')
 
     def test_RC10_no_real_or_universal_promotions(self):
-        for claim in ('REAL_CAMPUS','UNIVERSAL','ACT1','WS1','FLOOR','PROVIDER'):
-            g=self.graph();g.mutate('ordinary',lambda b:b.update(claims=[claim]));self.admission(g,'REFUSED')
-        g=self.graph();g.manifest['requested_states']['sms']='shared_enforced';self.admission(g,'REFUSED')
+        for claim in ('REAL_CAMPUS','UNIVERSAL','ACT1','WS1','FLOOR','PROVIDER','UNRELATED_STATE'):
+            with self.subTest(claim=claim):
+                g=self.graph()
+                with self.paired_graph(g):
+                    if claim=='UNRELATED_STATE':g.manifest['requested_states']['sms']='shared_enforced'
+                    else:g.mutate('ordinary',lambda b:b.update(claims=[claim]))
+                    self.admission(g,'REFUSED')
 
     def test_RC11_each_required_case_and_effective_hunk_sabotage(self):
-        for case in E_CASES+C_CASES:
+        for case in E_CASES+C_CASES+['ineffective']:
             with self.subTest(case=case):
-                g=self.graph();g.mutate('green',lambda b:b.update(case_results=[r for r in b['case_results'] if r['case_id']!=case]));self.admission(g,'REFUSED')
-        g=self.graph();g.mutate('sabotage',lambda b:b['cases'][0].update(effective=False));self.admission(g,'REFUSED')
+                g=self.graph()
+                with self.paired_graph(g):
+                    if case=='ineffective':g.mutate('sabotage',lambda b:b['cases'][0].update(effective=False))
+                    else:g.mutate('green',lambda b:b.update(case_results=[r for r in b['case_results'] if r['case_id']!=case]))
+                    self.admission(g,'REFUSED')
 
     def test_RC12_source_only_and_self_status_cannot_promote(self):
-        g=self.graph();g.manifest['ordinary_ref']=g.artifact('source-only',{'decision':'ACCEPTED','status':'GREEN'});g.manifest['main_anchor']=g.git.head;self.admission(g,'REFUSED')
+        g=self.graph()
+        with self.paired_graph(g):
+            g.manifest['ordinary_ref']=g.artifact('source-only',{'decision':'ACCEPTED','status':'GREEN'});g.manifest['main_anchor']=g.git.head;self.admission(g,'REFUSED')
 
     def test_RC13_storage_subject_and_main_ancestry(self):
-        g=self.graph();g.mutate('ordinary',lambda b:b['target'].update(product_commit=g.refs['ordinary']['commit']));self.admission(g,'REFUSED')
-        g=self.graph();self.admission(g,'REFUSED',trusted=g.T)
+        for kind in ('storage-subject','trust-cut'):
+            with self.subTest(kind=kind):
+                g=self.graph()
+                with self.paired_graph(g):
+                    if kind=='storage-subject':g.mutate('ordinary',lambda b:b['target'].update(product_commit=g.refs['ordinary']['commit']))
+                    self.admission(g,'REFUSED',trusted=g.T if kind=='trust-cut' else None)
 
     def test_RC14_guessed_future_or_self_result_refused(self):
-        g=self.graph();g.mutate('landing1',lambda b:b.update(ci_ref=g.refs['landing1']));self.admission(g,'REFUSED')
+        g=self.graph()
+        with self.paired_graph(g):g.mutate('landing1',lambda b:b.update(ci_ref=g.refs['landing1']));self.admission(g,'REFUSED')
 
     def test_RC15_same_bytes_and_unavailable_candidate(self):
-        self.admission(self.graph())
-        g=self.graph();g.manifest['target']['product_commit']='e'*40;self.admission(g,'INCOMPLETE')
+        g=self.graph()
+        with self.paired_graph(g):g.manifest['target']['product_commit']='e'*40;self.admission(g,'INCOMPLETE')
 
     def test_RC16_structural_ACCEPTED_without_human_precondition(self):
-        self.admission(self.graph(),'INCOMPLETE',provenance='INCOMPLETE')
+        g=self.graph()
+        with self.paired_graph(g):self.admission(g,'INCOMPLETE',provenance='INCOMPLETE')
 
     def test_RC17_Participant_complete_consistent_and_negative_shapes(self):
-        self.admission(self.graph())
-        mutations=[lambda p:p.pop('authorship_ref'),lambda p:p.update(extra=1),lambda p:p.update(schema_version=True),lambda p:p.update(label='private name'),lambda p:p.update(label='fixture/product')]
-        for mutate in mutations:
-            g=self.graph();g.mutate('landing1',lambda b:mutate(b['author']));self.admission(g,'REFUSED')
-        g=self.graph();g.mutate('ordinary',lambda b:b.update(author='fixture/ordinary'));self.admission(g,'REFUSED')
+        variants=('missing-ref','extra','boolean','invalid-label','inconsistent-label','string-only')
+        for case in variants:
+            with self.subTest(case=case):
+                g=self.graph()
+                with self.paired_graph(g):
+                    def mutate(body):
+                        p=body['author']
+                        if case=='missing-ref':p.pop('authorship_ref')
+                        elif case=='extra':p['extra']=1
+                        elif case=='boolean':p['schema_version']=True
+                        elif case=='invalid-label':p['label']='invalid label'
+                        elif case=='inconsistent-label':p['label']='fixture/product'
+                        else:body['author']='fixture/ordinary'
+                    g.mutate('ordinary' if case=='string-only' else 'landing1',mutate);self.admission(g,'REFUSED')
 
     def test_RC18_same_operatives_exact_domains_and_unavailable_closure(self):
-        g=self.graph();self.admission(g)
+        g=self.graph()
         body={'schema_version':1,'role':'SAME_OPERATIVES','decision':'ACCEPTED','product_commit':g.T,'landed_commit':g.M,'product_snapshot':copy.deepcopy(g.snapshot),'landed_snapshot':copy.deepcopy(g.snapshot),'errors':[]}
-        def comparison(value,expected):
-            result=self.subject.compare_operatives(cjson(value),resolver=self.subject.GitResolver(g.git.root),target=g.target,required_dependencies=DEPENDENCIES)
-            self.assertIn(result['decision'],expected if isinstance(expected,tuple) else (expected,))
-        comparison(body,'ACCEPTED')
-        for mutation in ('extra','missing','boolean','reversed','duplicate','dependency','aggregate','blob','domain'):
-            with self.subTest(mutation=mutation):
-                b=copy.deepcopy(body);snap=b['landed_snapshot']
+        def invoke(value):return self.subject.compare_operatives(cjson(value),resolver=self.subject.GitResolver(g.git.root),target=g.target,required_dependencies=DEPENDENCIES)
+        positive=lambda result:self.assertEqual(result['decision'],'ACCEPTED')
+        for mutation in ('extra','missing','boolean','reversed','duplicate','dependency','aggregate','blob','domain','unavailable','unknown'):
+            with self.subTest(mutation=mutation),self.paired_operand(copy.deepcopy(body),invoke,positive) as b:
+                snap=b['landed_snapshot'];expected='REFUSED'
                 if mutation=='extra':b['equal']=True
                 elif mutation=='missing':b.pop('errors')
                 elif mutation=='boolean':b['schema_version']=True
                 elif mutation=='reversed':snap['implementation_files'].reverse()
-                elif mutation=='duplicate':snap['implementation_files'].append(snap['implementation_files'][0])
+                elif mutation=='duplicate':snap['implementation_files'].append(copy.deepcopy(snap['implementation_files'][0]))
                 elif mutation=='dependency':snap['required_dependency_files'].pop()
                 elif mutation=='aggregate':snap['schema_sha256']='2'*64
                 elif mutation=='blob':snap['witness_files'][0]['sha256']='2'*64
-                else:snap['schema_files']=snap['witness_files']
-                comparison(b,'REFUSED')
-        b=copy.deepcopy(body);b['product_commit']='e'*40;comparison(b,'INCOMPLETE')
-        b=copy.deepcopy(body);b['decision']='UNKNOWN';b['errors']=['SO_RESULT_UNKNOWN'];comparison(b,'UNKNOWN')
+                elif mutation=='domain':snap['schema_files']=copy.deepcopy(snap['witness_files'])
+                elif mutation=='unavailable':b['product_commit']='e'*40;expected='INCOMPLETE'
+                else:b['decision']='UNKNOWN';b['errors']=['SO_RESULT_UNKNOWN'];expected='UNKNOWN'
+                self.assertEqual(invoke(b)['decision'],expected)
 
     def test_RC19_original_register_fullblob_entry_and_judgment(self):
-        self.admission(self.graph())
-        for field,value in [('path','evidence/doors/act-0/register-copy.md'),('sha256','2'*64),('entry_sha256','2'*64),('entry_id','different'),('start_byte',True),('end_byte',999999)]:
+        variants=(('path','evidence/doors/act-0/register-copy.md'),('sha256','2'*64),('entry_sha256','2'*64),('entry_id','different'),('start_byte',True),('end_byte',999999))
+        for field,value in variants:
             with self.subTest(field=field):
-                g=self.graph();g.mutate('bypass',lambda b:b['register_ref'].update({field:value}));self.admission(g,'REFUSED')
-        g=self.graph();g.mutate('ordinary',lambda b:b['register_binding'].update(decision='REFUSED'));self.admission(g,'REFUSED')
-        g=self.graph();g.mutate('bypass',lambda b:b.update(joint_revert_ref=None));self.admission(g,'REFUSED')
-        self.admission(self.graph(),'INCOMPLETE',provenance='INCOMPLETE')
+                g=self.graph()
+                with self.paired_graph(g):
+                    selected=copy.deepcopy(g.register);selected[field]=value
+                    # Mirror the exact selected original edge into ordinary,
+                    # bypass and its opaque source-review artifact. Equality
+                    # cannot mask original-coordinate/blob/entry validation.
+                    g.refs={};g.bodies={};g.build(selected_register=selected)
+                    self.assertEqual(g.bodies['ordinary']['register_binding']['register_ref'],g.bodies['bypass']['register_ref'])
+                    self.admission(g,'REFUSED')
+        for case in ('unequal-binding','ordinary-nonpositive','no-joint-revert','missing-human'):
+            with self.subTest(case=case):
+                g=self.graph()
+                with self.paired_graph(g):
+                    if case=='unequal-binding':g.mutate('bypass',lambda b:b['register_ref'].update(entry_sha256='2'*64))
+                    elif case=='ordinary-nonpositive':g.mutate('ordinary',lambda b:b['register_binding'].update(decision='REFUSED'))
+                    elif case=='no-joint-revert':g.mutate('bypass',lambda b:b.update(joint_revert_ref=None))
+                    self.admission(g,'INCOMPLETE' if case=='missing-human' else 'REFUSED',provenance='INCOMPLETE' if case=='missing-human' else 'CONFIRMED')
 
     def test_I06_stage_two_four_locations_only_and_no_operative_change(self):
         g=self.graph();before=copy.deepcopy(g.files);after=copy.deepcopy(before)
-        prefix=b'# ACT0 fixture sheet\n\nRetained before block.\n'
-        suffix=b'\nRetained after block.\n'
         d_before=declarations();d_after=copy.deepcopy(d_before)
         for row in d_after['rows']:
-            if row['id'] in STATES:
-                row['state']=STATES[row['id']]
-                row['evidence_refs']=[copy.deepcopy(g.refs['ordinary'])]
+            if row['id'] in STATES:row['state']=STATES[row['id']];row['evidence_refs']=[copy.deepcopy(g.refs['ordinary'])]
         census_rows={'paths':list(CENSUS),'site_ids':list(SITES),'sites':fixture_sites(),'lock_context':fixture_lock_context()}
-        def inventory(decl,decision,states,errors):
-            return {'schema_version':1,'decision':decision,'admitted_states':states,'errors':errors,
-                    'policy_rows':policy(decl)['rows'],'census':copy.deepcopy(census_rows)}
-        before.update({'exchange/ACTIVATION_DECLARATIONS.json':cjson(d_before),
-            'exchange/ACTIVATION_ADMISSIONS.json':cjson({**g.manifest,'decision':'INCOMPLETE'}),
-            'exchange/ACTIVATION_INVENTORY.json':cjson(inventory(d_before,'INCOMPLETE',{},['ADMISSION_EVIDENCE_INCOMPLETE'])),
-            'exchange/ACTIVATION_SHEET.md':b'<!-- ACT0 generated begin -->\ncommon_enclosure: planned\nride_back.terminal: planned\n<!-- ACT0 generated end -->\n'})
-        after.update({'exchange/ACTIVATION_DECLARATIONS.json':cjson(d_after),
-            'exchange/ACTIVATION_ADMISSIONS.json':cjson(g.manifest),
-            'exchange/ACTIVATION_INVENTORY.json':cjson(inventory(d_after,'ACCEPTED',STATES,[])),
-            'exchange/ACTIVATION_SHEET.md':b'<!-- ACT0 generated begin -->\ncommon_enclosure: infrastructure\nride_back.terminal: shared_enforced\n<!-- ACT0 generated end -->\n'})
-        sheet='exchange/ACTIVATION_SHEET.md'
+        def inventory(decl,decision,states,errors):return {'schema_version':1,'decision':decision,'admitted_states':states,'errors':errors,'policy_rows':policy(decl)['rows'],'census':copy.deepcopy(census_rows)}
+        for files,decl,decision,states,errors in ((before,d_before,'INCOMPLETE',{},['ADMISSION_EVIDENCE_INCOMPLETE']),(after,d_after,'ACCEPTED',STATES,[])):
+            files['exchange/ACTIVATION_DECLARATIONS.json']=cjson(decl)
+            files['exchange/ACTIVATION_ADMISSIONS.json']=cjson({**g.manifest,'decision':decision})
+            files['exchange/ACTIVATION_INVENTORY.json']=cjson(inventory(decl,decision,states,errors))
         def block(files,decl,states):
             values={'states':states,'evidence_refs':{r['id']:r['evidence_refs'] for r in decl['rows'] if r['id'] in STATES},
-              'bookkeeping':{path:sha(files[path]) for path in ('exchange/ACTIVATION_DECLARATIONS.json','exchange/ACTIVATION_ADMISSIONS.json','exchange/ACTIVATION_INVENTORY.json')}}
+                'bookkeeping':{path:sha(files[path]) for path in ('exchange/ACTIVATION_DECLARATIONS.json','exchange/ACTIVATION_ADMISSIONS.json','exchange/ACTIVATION_INVENTORY.json')}}
             return b'<!-- ACT0 generated begin -->\n'+cjson(values)+b'\n<!-- ACT0 generated end -->\n'
+        prefix=b'# ACT0 fixture sheet\n\nRetained before block.\n';suffix=b'\nRetained after block.\n';sheet='exchange/ACTIVATION_SHEET.md'
         old_block=block(before,d_before,{});new_block=block(after,d_after,STATES)
-        before[sheet]=prefix+old_block+suffix;after[sheet]=prefix+new_block+suffix
-        extent=(len(prefix),len(prefix)+len(old_block))
-        result=self.subject.check_stage_two(before,after,generated_sheet_extent=extent)
-        self.assertEqual(result['decision'],'ACCEPTED')
+        before[sheet]=prefix+old_block+suffix;after[sheet]=prefix+new_block+suffix;extent=(len(prefix),len(prefix)+len(old_block))
+        def invoke(files):return self.subject.check_stage_two(before,files,generated_sheet_extent=extent)
+        positive=lambda result:self.assertEqual(result['decision'],'ACCEPTED')
+        positive(invoke(after))
         for path in IMPLEMENTATION+SCHEMA+WITNESS+CENSUS:
-            with self.subTest(path=path):
-                changed=copy.deepcopy(after);changed[path]+=b'# forbidden operative edit\n'
-                self.assertEqual(self.subject.check_stage_two(before,changed,generated_sheet_extent=extent)['decision'],'REFUSED')
-
-        for field in ('owner','purposes','source_anchors','consumer_sites','gate_names','authority_refs','next_owned_plan'):
-            with self.subTest(forbidden_policy_field=field):
-                changed=copy.deepcopy(after);decl=copy.deepcopy(d_after)
-                if field=='owner':decl['rows'][0][field]='another-unit'
-                elif field=='next_owned_plan':decl['rows'][0][field]='exchange/CHANGED.md'
-                elif field=='purposes':decl['rows'][0][field]=['fictional_only']
-                else:decl['rows'][0][field]=['changed']
-                changed['exchange/ACTIVATION_DECLARATIONS.json']=cjson(decl)
-                self.assertEqual(self.subject.check_stage_two(before,changed,generated_sheet_extent=extent)['decision'],'REFUSED')
-        changed=copy.deepcopy(after);decl=copy.deepcopy(d_after)
-        decl['rows'][1]['state']='shared_enforced';changed['exchange/ACTIVATION_DECLARATIONS.json']=cjson(decl)
-        self.assertEqual(self.subject.check_stage_two(before,changed,generated_sheet_extent=extent)['decision'],'REFUSED')
-        for bad in (b'changed '+after[sheet],after[sheet]+b'changed'):
-            changed=copy.deepcopy(after);changed[sheet]=bad
-            self.assertEqual(self.subject.check_stage_two(before,changed,generated_sheet_extent=extent)['decision'],'REFUSED')
+            with self.subTest(path=path),self.paired_operand(copy.deepcopy(after),invoke,positive) as changed:
+                changed[path]+=b'# forbidden operative edit\n';self.assertEqual(invoke(changed)['decision'],'REFUSED')
+        for field in ('owner','purposes','source_anchors','consumer_sites','gate_names','authority_refs','next_owned_plan','other-state','prefix','suffix'):
+            with self.subTest(field=field),self.paired_operand(copy.deepcopy(after),invoke,positive) as changed:
+                if field in ('prefix','suffix'):changed[sheet]=(b'changed '+changed[sheet] if field=='prefix' else changed[sheet]+b'changed')
+                else:
+                    d=copy.deepcopy(d_after)
+                    if field=='other-state':d['rows'][1]['state']='shared_enforced'
+                    elif field=='owner':d['rows'][0][field]='another-unit'
+                    elif field=='next_owned_plan':d['rows'][0][field]='exchange/CHANGED.md'
+                    elif field=='purposes':d['rows'][0][field]=['fictional_only']
+                    else:d['rows'][0][field]=['changed']
+                    changed['exchange/ACTIVATION_DECLARATIONS.json']=cjson(d)
+                self.assertEqual(invoke(changed)['decision'],'REFUSED')

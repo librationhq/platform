@@ -77,3 +77,66 @@ Root subsequently reports PS-122 registering only the candidate's 0.02-second ob
 No test collection/import, subject execution, SQL, Docker, network, paid/provider action, Git mutation, source edit, raw archive, private/vault/transcript/client-state access or held-file consumption occurred. One mistaken dated erratum2 locator was absent; no content was read and it was not a guard refusal. Its exact manifest-named ordinary locator was then used. No actual guard refusal occurred in this review. Q39–Q43, the stopped R5 step, held public inputs, raw37 and rejected receipt/checkpoint boundaries survive unchanged.
 
 **STOP — frozen independent source findings returned for root adjudication and a separately authorized finite maker correction.** No source correction or execution is authorized by this report.
+
+
+## A1 — 2026-10-03 independent four-finding source recheck
+
+Closing clock: 2026-10-03 17:59:46 UTC. D remains the different checker of B's witnesses. Requested Sol High; served telemetry unobserved. T3 protective source preparation, off the execution cliff. This is an append to the original refusal; its 14,507-byte prefix remains unchanged.
+
+**SOURCE READY — AW-F1–AW-F4 are closed for this corrected witness package.** No remaining blocking source defect was found in the finite recheck. This prepares the package for the next independently qualified dispatch. It neither arms a run nor supplies an observed incumbent red, product-build authority before required reds, admission, activation, floor or landing acceptance.
+
+### Frozen subject and completed checks
+
+A4 of the controlling brief is 15,740 bytes, SHA256 `aa9362581904b40821979e531d0511ebbea516db17bd44320f48490baed7c8a1`. The complete four-correction charge is 7,496 bytes, SHA256 `afd63eee62e2dd8d4b94cfafd78d059d3aa48bccc6afe00a92795095d73f8a68`. Both were authenticated and read; the original full door and composed-plan readings were retained.
+
+All five current subjects were authenticated and read completely, including all changed functions, every mutation/restoration assertion, the complete map and append-only handoff, and the full manifest. They are under `P/witnesses/act0-first-source-2026-10-03/`:
+
+| File | Bytes | SHA256 |
+|---|---:|---|
+| `test_activation_enclosure.py` | 25,999 | `32163f196525d504b88169e639840daf8380332d3f7231242b5eb0d5d0f0fcd3` |
+| `test_activation_inventory.py` | 65,941 | `8cd1da0ee06cb6ae193aed0f91dc2f52834de0402965a8841d801c7e80c560e4` |
+| `CASE-MAP.md` | 18,646 | `813976e1046d4ea9c3946e487f5c6d6da70cfc7b02e4e2687f4c8727d7ad92ab` |
+| `HANDOFF.md` | 19,534 | `db9d897d4f6fbf6852956aa6c705665edbdea20fcc35c8fd501d0f9cb13e5eb8` |
+| `MANIFEST.json` | 23,889 | `8e1ac180974da9dbaa198d7fec5c1f5c2d1e28968531200bc70e0960ce9ab5b8` |
+
+Total 154,009 bytes. Independently matched all ten ordinary-record inputs, eleven named public blobs at fixed f05 main and four manifest output rows. The input for this door denotes its original 14,507-byte refusal snapshot, verified before this authorized append; it is not a claim that the new whole file still has the old hash. The original 14,295-byte HANDOFF prefix retains SHA256 `518cac5a2713a5b42fe6fc2f97cddfee7bbc59bc88a0092ea7c4597f3670d9df`.
+
+Both ASTs parse; all 40 declared method names, class names, line spans and subTest syntax counts exactly equal the manifest. Four fresh TestCase classes are present: ActivationEnclosure, ActivationPrimitive, ActivationOwnership and ActivationInventory. E4/P3/Q1/I6/FP7/RC19 totals 40; C1–C4 remain separately selected unchanged incumbent regressions. No top-level load_tests hook or discoverable rebound incumbent class was introduced. No subject import, actual unittest discovery or collection occurred. Raw public blob identities and author reading spans remain distinct from D's retained bounded semantic source receipts.
+
+### Finding dispositions against actual source
+
+**AW-F1 — CLOSED.** Enclosure lines 43–45 check retained quarantine/live participants before db_util import, resetting `_race_threads`, registering apparatus cleanup or starting a database. Existing guarded cancellation/join/tempdir/connection/client/environment/DB retirement remains. New Q01 at 436–463 first refuses any genuine retained ActivationEnclosure quarantine/live participants. It then gives the actual classmethod function a separate plain Probe, with no TestCase inheritance or acquired apparatus. Three isolated states cover quarantine/live, quarantine/quiescent and live without quarantine. Its import sentinel fails any fixture acquisition, while exact participant-list, connection, client, proof and quarantine identity assertions require preservation. It never replaces the real class's handles or calls start_db. Thus late quiescence cannot defeat the quarantine entry rule. Native cancellation, cleanup and outer-owner retirement remain unperformed U3 duties.
+
+**AW-F2 — CLOSED.** Inventory FP02 at 592–618 now builds otherwise lawful refreshed graphs and proves their positive baseline through paired_graph. The five metadata fields change on campus_activation, without an unrelated consumer mapping. Anchor/site variants refresh the real handoff sweep text with a harmless comment and recompute its exact spans/body fingerprints under the same capability and purpose. Both descriptions of that binding co-vary explicitly; these are two selected variants of a coupled relationship, not proof that its two descriptions can vary independently. Source, generated module, raw file arrays, T/M and all other receipt domains belong to the refreshed graph. Only its retained old policy SHA is mirrored across Target/snapshot and rebuild-produced capture/comparison relationships before REFUSED. All relationships are restored to that same valid refreshed graph afterwards. This tests a stale policy binding without the former malformed common_enclosure/terminal mapping or mixed-Target shortcut.
+
+FP07 at 645–657 copies a complete registered common_enclosure/inventory site and changes only its path to the forbidden generated module. Missing-field refusal no longer masks the self-source exclusion. The path restriction is itself the relevant exclusion, not an additional incomplete-site defect. Packaging is proved positive before and after each restored original operand.
+
+RC19 at 812–832 rebuilds ORDINARY, BYPASS and source-review correspondence with the same selected RegisterRef for each of six full-blob/entry/path/type/extent variants. It explicitly asserts equal ordinary/bypass bindings before refusal. Thus equality alone cannot satisfy those negatives. Unequal binding, nonpositive ordinary binding, absent joint revert and missing human judgment remain separately isolated variants. Immutable source objects are retained and the same original graph is restored positive.
+
+**AW-F3 — CLOSED.** I03 at 521–553 contains the actual 25 literal variants, including direct and qualified parameter/local-assignment/import shadows, dynamic capability as well as purpose, renamed module and function, removed direct and qualified consumers, duplicates and the preserved source/SQL/lock variants. Each mutates a single retained source carrier and restores its exact original twelve-site positive. RC07 at 702–717 has fourteen actual variants: it removes each named shard separately, explicitly retains CI-COMPLETE in all six shard variants, separately removes CI-COMPLETE, and retains native/setup/timeout/cleanup/oracle/clone/clock controls. Each omitted case is asserted absent and each same graph is restored.
+
+**AW-F4 — CLOSED.** paired_graph at 475–487 snapshots that fixture's complete non-Git input state, proves its initial admission positive, and finally restores the same object and original immutable refs/target/trusted cut before revalidating. Its original GitObjects owner is retained; appended objects remain historical objects, not substitutes for the restored operands. Restoring the original lawful trusted cut does not claim the extra fictional commits landed in that cut. paired_operand at 490–497 similarly proves the original positive, reverses the actual mutable carrier and re-proves that same original positive, including on an unexpected failure path. It does not implement the subject validator.
+
+The complete source now applies these paired controls through I01/I03/I04, FP01–FP07, RC02–RC19, comparison and stage-two variants. Positive-only I02/I05/RC01 remain explicit. Provenance/trusted-cut overrides are scoped to the negative invocation and absent from restored validation. RC18 checks exact REFUSED/INCOMPLETE/UNKNOWN decisions then restores its original comparison positive. I06 restores the same complete after map and unchanged before map/block extent; a new unrelated graph or synthetic RESTORED label no longer serves as restoration proof. This closes the source obligation; actual passing before/negative/restored observations remain UNRUN.
+
+One nonblocking P3 comment remains: enclosure module docstring line 2 says two fresh TestCase classes although that file now has three (the package has four). The current manifest, map and dated handoff correction correctly report four/40. This stale introductory sentence supplies no discovery or coverage credit and does not alter any control. It can be corrected as an ordinary comment precision change; no source edit was made by D.
+
+### Exact readiness limits
+
+U1: Agreed finite instrument APIs, schema/serializer spellings and fixture examples remain unimplemented and unqualified. Source acceptance does not prove a positive executable parser or native local-object reader.
+
+U2: The proposed enclosure primitive, exact typed refusal/hold and packaging still need actual product binding. Missing modules or symbols are setup debt, never incumbent reds.
+
+U3: The ACT-specific interpreter/dependency/driver/immutable image/migration and owned DB/container/port allocation, absence and cleanup protocol remain unseated. This source review does not permit incumbent start_db's unconditional removal or borrow another unit's backend. Real thread quiescence/outer retirement and actual timing remain owed.
+
+U4: App/router/proof/standalone verifier and active capture consumer closure remain held or outside this source charge. E1's exactly one restored standalone leg is unqualified. The existing capture whitelist cannot be spoofed, relabeled or bypassed to admit the new ACT story.
+
+U5: PS-122 is attributed to root's later R209 registration of only the nominal 0.02-second poll. It is provisional/unmeasured and arms nothing. Other exercise bounds and actual module/shard placement still require qualification and measurements. No production clock/timeout claim follows.
+
+U6: The genuine original register, human authorship/independence, actual publicly retained T, main M, trusted cut B, CI/oracle/clock/clone/capture and per-hunk effective sabotage remain actual ceremony obligations. Synthetic labels/native exits/PASS/INTENDED_ASSERTION_FAILURE/effective fields are parser fixture stipulations, not their evidence. PR-219 supports this finite preparation, not authority fabricated by accepted fields.
+
+U7: All 40 methods and unchanged C1–C4 are UNRUN. E1–E4 semantic baseline outcomes are not observed. Import/API/report-shape/setup/timeout/cancellation/cleanup failure cannot earn an intended red. Source readiness cannot bypass required observed reds before successor product building.
+
+I06 remains only the byte-delta/regeneration component. Actual admission must validate the exact same after inputs with validate_admission and then satisfy the real external stage-two ceremony; check_stage_two's ACCEPTED alone cannot promote a state. The 34-ID planning inventory and two narrowly requested later states retain all other owed ACT1/WS1/integration/real-use limitations.
+
+No subject imports, tests, native setup, SQL, Docker, network, product changes, source edits, Git mutation, raw archive or held/private/vault/transcript/client-state access occurred. No actual guard refusal occurred. All Q39–Q43, stopped R5, held public inputs, raw37 and rejected receipt/checkpoint limits remain. This single append is the only write. **STOP — source recheck frozen for root; no execution armed.**

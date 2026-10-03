@@ -3,6 +3,7 @@ No product/new primitive import at collection. Two fresh TestCase classes are di
 Current db_util/app/proof/import closure must be qualified before any run.
 """
 import importlib
+import builtins
 import json
 import os
 import shutil
@@ -39,6 +40,9 @@ class ActivationEnclosure(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        # Inspect retained ownership BEFORE import/reset/cleanup acquisition.
+        if getattr(cls, "_quarantined", False) or any(t.is_alive() for t in getattr(cls, "_race_threads", ())):
+            raise SetupBindingDebt("retained quarantine/live owner: no apparatus adoption")
         from packages.spine.tests import db_util
         # Direct owned start, no inherited setup or silent retention override.
         cls.db_util = db_util
@@ -425,3 +429,35 @@ class ActivationPrimitive(unittest.TestCase):
             self.assertEqual(caught.exception.code,'transaction_required')
         with self.conn.transaction(),self.conn.cursor() as cur:
             self.enclosure.require_enclosure(cur,tenant_id=self.T,capability='ride_back.terminal',purpose='terminal_commit')
+
+
+class ActivationOwnership(unittest.TestCase):
+    """Pure entry refusal control; no database/imported fixture is acquired."""
+    def test_Q01_retained_class_ownership_refuses_before_any_acquisition(self):
+        # Never replace or touch a real retained apparatus, even for this probe.
+        if getattr(ActivationEnclosure,'_quarantined',False) or any(t.is_alive() for t in getattr(ActivationEnclosure,'_race_threads',())):
+            raise SetupBindingDebt('real retained owner: isolated entry probe cannot proceed')
+        real_import=builtins.__import__
+        class Participant:
+            def __init__(self,alive): self.alive=alive
+            def is_alive(self): return self.alive
+        imports=[]
+        def disallow_fixture(name,*args,**kwargs):
+            if name.startswith('packages.spine'):
+                imports.append(name)
+                raise AssertionError('apparatus import preceded retained ownership refusal')
+            return real_import(name,*args,**kwargs)
+        for quarantined,alive in ((True,True),(True,False),(False,True)):
+            with self.subTest(quarantined=quarantined,alive=alive):
+                # A fresh non-TestCase probe receives the actual classmethod's
+                # function. It has no inherited setup, resources or cleanup.
+                class Probe: pass
+                participants=[Participant(alive)];connection=object();client=object();proof=object()
+                Probe._quarantined=quarantined;Probe._race_threads=participants
+                Probe.conn=connection;Probe.client=client;Probe.proof=proof
+                with mock.patch.object(builtins,'__import__',side_effect=disallow_fixture):
+                    with self.assertRaises(SetupBindingDebt):ActivationEnclosure.setUpClass.__func__(Probe)
+                self.assertEqual(imports,[])
+                self.assertIs(Probe._race_threads,participants)
+                self.assertIs(Probe.conn,connection);self.assertIs(Probe.client,client);self.assertIs(Probe.proof,proof)
+                self.assertEqual(Probe._quarantined,quarantined)
