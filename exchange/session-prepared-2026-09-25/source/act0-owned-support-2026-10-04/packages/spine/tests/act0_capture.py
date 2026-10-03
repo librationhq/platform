@@ -86,6 +86,7 @@ class ACTCapture:
         self.state = 'NEW'; self.events = []; self.blobs = []; self.errors = []; self.tests = {}
         self.current = None; self.started = False; self.stopped = False; self.finished = False
         self.responses = {}; self.starts = {}; self.results = {}; self._event_disk = []
+        self._pending_subtest = None; self._subtest_classifications = []
         try:
             if not self.root.is_absolute() or '..' in self.root.parts or self.root.exists() or self.root.is_symlink():
                 raise ValueError()
@@ -293,6 +294,18 @@ class ACTCapture:
                             if type(data['error']['exception_type']) is not str or not data['error']['exception_type']:
                                 self._fail('ACT_CALLBACK_SCHEMA',test_id)
                             test['subtest_failed'] = True
+                            binding = self._pending_subtest
+                            self._pending_subtest = None  # one matching callback consumes it
+                            if binding is None:
+                                # A manual name string is not observed exception identity.
+                                self._subtest_classifications.append(dict(test_id=test_id,semantic=False,phase='unknown',ref=None))
+                            elif binding['test_id'] != test_id or binding['data'] != data:
+                                self._fail('ACT_SUBTEST_BINDING_MISMATCH',test_id)
+                            else:
+                                self._subtest_classifications.append(dict(test_id=test_id,semantic=binding['semantic'],phase=binding['phase'],ref=binding['ref']))
+                        elif self._pending_subtest is not None:
+                            self._pending_subtest = None
+                            self._fail('ACT_SUBTEST_BINDING_MISMATCH',test_id)
                         encoded(data)
                     elif kind in ('addFailure','addError','addSkip','addExpectedFailure','addUnexpectedSuccess'):
                         _closed(data, ('exception_type','phase'))
@@ -303,6 +316,26 @@ class ACTCapture:
                         self._fail('ACT_CALLBACK_UNKNOWN',test_id)
             self._emit(kind,test_id,data)
         return self._guard(record)
+
+    def _bind_observed_subtest(self, test_id, params, err, trace_ref):
+        """Private actual-observer input, never a callback name/approval flag."""
+        def bind():
+            if self._pending_subtest is not None or self.current != test_id:
+                self._fail('ACT_SUBTEST_BINDING_MISMATCH',test_id)
+            if (type(err) is not tuple or len(err) != 3 or not isinstance(err[0],type) or
+                    not isinstance(err[1],BaseException) or type(err[1]) is not err[0] or
+                    err[2] is None or trace_ref not in self.blobs):
+                self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
+            phase = ACTResult._phase(err)
+            semantic = err[0] is AssertionError and phase == 'body'
+            data = dict(params=copy.deepcopy(params),error=dict(exception_type=err[0].__name__))
+            # Retain the derivation alongside the actual full diagnostic trace.
+            evidence = dict(test_id=test_id,callback=data,exception_module=err[0].__module__,
+                            exception_qualname=err[0].__qualname__,phase=phase,
+                            ordinary_assertion_identity=err[0] is AssertionError,trace=copy.deepcopy(trace_ref))
+            ref = self._blob(encoded(evidence))
+            self._pending_subtest = dict(test_id=test_id,data=data,phase=phase,semantic=semantic,ref=ref)
+        return self._guard(bind)
 
     def retain_observer_trace(self, test_id, kind, raw):
         """Actual unittest diagnostic bytes, separate from closed callback phase data."""
@@ -320,6 +353,11 @@ class ACTCapture:
 
     def finish(self):
         if not self.finished:
+            if self._pending_subtest is not None:
+                try:
+                    self._fail('ACT_SUBTEST_EVIDENCE_UNCONSUMED',self._pending_subtest['test_id'])
+                except ACTCaptureRefused:
+                    pass
             try:
                 for ref in self.blobs + self._event_disk:
                     path = self.root/ref['path']
@@ -343,9 +381,10 @@ class ACTCapture:
         successful_gap = any(t['outcomes'] and t['outcomes'][0]['kind'] == 'addSuccess' and any(r['test_id'] == identity for r in missing)
                              for identity,t in self.tests.items())
         native_bad = any(r['returncode'] != 0 for r in self.results.values())
-        setup_bad = any(v['kind'] in ('addError','addSkip','addExpectedFailure','addUnexpectedSuccess') or v['data'].get('phase') in ('setup','cleanup') for v in outcomes)
-        semantic_bad = any(v['kind']=='addFailure' for v in outcomes) or any(t['subtest_failed'] for t in self.tests.values())
-        if self.errors or successful_gap:
+        setup_bad = (any(v['kind'] in ('addError','addSkip','addExpectedFailure','addUnexpectedSuccess') or v['data'].get('phase') in ('setup','cleanup') for v in outcomes) or
+                     any(not v['semantic'] for v in self._subtest_classifications))
+        semantic_bad = any(v['kind']=='addFailure' for v in outcomes) or any(v['semantic'] for v in self._subtest_classifications)
+        if self.errors or successful_gap or self._pending_subtest is not None:
             decision = 'INSTRUMENT_FAILURE'
         elif native_bad:
             decision = 'NATIVE_FAILURE'
@@ -442,7 +481,12 @@ class ACTResult(unittest.TextTestResult):
         super().addUnexpectedSuccess(test); self._observe('addUnexpectedSuccess',test,dict(exception_type='UnexpectedSuccess',phase='body'))
     def addSubTest(self,test,subtest,err):
         super().addSubTest(test,subtest,err)
+        params = {str(k):v for k,v in subtest.params.items()}
         if err is not None:
             self._diagnostic('addSubTest',test,err)
-        params = {str(k):v for k,v in subtest.params.items()}
+            try:
+                self.capture._bind_observed_subtest(test.id(),params,err,self.observations[-1]['trace'])
+            except ACTCaptureRefused:
+                self.shouldStop = True
+                self.capture.observer_boundary_failure(test.id())
         self._observe('addSubTest',test,dict(params=params,error=None if err is None else dict(exception_type=err[0].__name__)))

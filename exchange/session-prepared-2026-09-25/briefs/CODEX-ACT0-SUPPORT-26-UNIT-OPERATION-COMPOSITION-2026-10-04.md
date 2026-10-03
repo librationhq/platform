@@ -1,0 +1,25 @@
+# ACT0 support — compose the existing pure operation with two focused controls
+
+D is operation/oracle maker, F implementation maker and B/root independent checkers. T2 acceptance-instrument preparation, off execution cliff. This is a finite successor to the already reviewed24-unit operation, not a new execution framework. The preceding two-method/four-file regression source must first be frozen; no reading changing files and no alteration of that freeze is part of this charge. Root will separately dispatch you when that condition holds.
+
+C is /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923; P is C/exchange/session-prepared-2026-09-25. Write exactly two new files under P/witnesses/act0-support-composed-operation-2026-10-04/: RUN-PROPOSAL.md and MANIFEST.json. Do not modify the accepted24-unit oracle, original operation, focused regression or F source. Do not execute/import/collect any subject or create/probe a capture home.
+
+## Preserve the accepted operation
+
+Base RUN-PROPOSAL.md is P/witnesses/act0-support-future-operation-2026-10-04/RUN-PROPOSAL.md53248/6185a8cc9c14f910b6a06d01dde6e5b93aac257706e2ba11cf14acbaad985eff, MANIFEST9159/ab792ce0c6394e08c07e410dbd5e7b066f6544416401501882bce10515d1777b. B's complete existing operation door13955/8da8c7166db0eeaf8d7ffa7df35da9dd2c8a41e1dbd3c66960188d52462950e2 is source-ready with explicit unbound actual inputs. Preserve its complete native guarding, input validation, source admission, child/controller/nonterminating-outer supervision, true callback/native accounting, immutable raw-custody joins, refusal and no-retry behavior.
+
+Only the new admitted regression input closure, exact two additional selectors, their retained evidence, total26 success predicate, identities and truthful scope text should differ. Explain every other required change. Preserve60/2/2/90 bounds, now registered PS132-135; fictional fixture operands are PS136. Registration is not runtime authority. Original prospective /private/tmp/libration-act0-support-future-run-20261004 and /private/tmp/libration-act0-support-future-outer-20261004 have never been used in this thread; keep these exact exclusive homes, with later freshness preflight and no alternate path/adoption. No old Q01/baseline home or result is reused.
+
+## Exact two-module selection and compatibility
+
+Load the original55237/1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8 R2 witness under its existing act0_support_future_unit identity and select the same24 declared methods in the same order. Load the entire newly frozen focused module under one exact separately stated module identity and select its two declared methods, in their actual order, after the24. Authenticate all required original helper/test bytes before use; if the focused module itself loads the same original R2 buffer privately, retain and verify that complete closure rather than silently changing the test. No discovery, BaselinePlanning, original ACT E/P/C/Q01 or product import.
+
+Preserve real outer unittest superclass accounting and require exactly26 reached ordered start/success/stop methods, no errors/failures/skips/expected/unexpected success or forbidden native intent for UNIT_SUCCESS. A nested deliberately failing instrument subtest is a fixture observation, not an outer suite failure; keep its actual native failure/error/callback/diagnostic records available when the focused witness produces them. Never rewrite those nested outcomes as native success. A test assertion can verify a deliberately nonpositive collector decision while the outer test passes; state the distinction.
+
+Actual F source identity remains the separately qualified closed three-row admission and explicit two command arguments. Read source identities without running act0_runner. Actual ACTResult is exercised only within the focused synthetic instrument fixture; this still does not execute original ACT behavioral journeys, prove the whole runner or qualify native resources. Missing setup/import/admission is failure, never an intended red.
+
+## Frozen deliverable
+
+Provide full child/controller/outer literal bytes and updated half-open spans, lengths/SHA256, exact embedded/displayed child equality, all input/output identities and exact26 selector inventory. Avoid independent redesign of the existing operation. Inert AST/compile and byte/diff validation only; no source execution. Declare all still-unbound admission path/digest/actual source/final command/runtime preparation. The final native command is still a later root-qualified act.
+
+Manifest is nonrecursive. Report the exact two-file freeze and finite delta against the admitted operation; stop for B/root. No fresh numerical values, product/test/support-source edits, native/Docker/SQL/socket/resource inspection, private/vault/client-state/transcript/held44/raw37 access, refused RET/R5/checkpoint retry, Git/main/sealed/canon/gate/CI/PR/landing/paid/provider/deployment action. Any guard refusal stops exactly and is reported verbatim. Q39-Q44 and existing holds remain; no new founder question or run permission follows.

@@ -1,0 +1,9 @@
+# ACT0 focused regression maker handback
+
+Frozen source only: two methods, four new files; all UNRUN. D is the oracle maker; B/root judge actual source. Requested GPT-6.1 Sol High; served telemetry unavailable. No subject or witness import, test, native acquisition, operation preparation or numeric registration occurred.
+
+R1 supplies fresh real ACTOwner fixtures for both resource kinds, eight bad-absence vectors and six uncertain-acknowledgement vectors, plus LIVE_OWNER and clean idempotence controls. It inspects actual command IDs/count/order and retained native partial evidence; no new private attempt flag is assumed. R2 drives actual stdlib unittest with real ACTResult for seven fresh lifecycle/subtest cases, comparing native failures/errors, full callback sequence, diagnostic phase/type/trace and finish result. The phases-empty E2 label is a synthetic instrument fixture only.
+
+Reuse is the exact whole 55237-byte frozen R2 oracle module. Its config/native/admission/collector fixture methods remain unchanged; no inherited test methods are executed or selected here. Future source admission and actual implementation bytes are intentionally unbound. Only committed pre-cure blobs at 3ef11e2a838ad08bc294a4eae0d6986537d8d4f2 were used for source seams; F's changing working tree was not read. Original 24 tests, baseline/Q01 evidence and prior operation proposal are untouched.
+
+Inert AST parsing and compile-without-execution succeed. Exactly two top-level selectable methods are recorded with source spans in MANIFEST; dynamic inner fixture uses runTest, not extra discovery methods. No self-acceptance or observed red/PASS claim. B/root independent source review, exact admission, runtime closure, registered limits and a later explicit operation remain owed. Q39–Q44 and all specific holds survive. No guard refusal occurred. STOP at source freeze.

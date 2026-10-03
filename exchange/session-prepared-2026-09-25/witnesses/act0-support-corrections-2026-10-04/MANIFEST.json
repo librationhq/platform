@@ -1,0 +1,186 @@
+{
+  "checker": "B/root pending",
+  "inputs": [
+    {
+      "bytes": 6022,
+      "path": "briefs/CODEX-ACT0-IS-F1-F2-INDEPENDENT-REGRESSION-PREPARATION-2026-10-04.md",
+      "sha256": "e78e6803dd8359b107d538acd303825b538aedc0237ddfea9b977ab6fdf08ed1"
+    },
+    {
+      "bytes": 17427,
+      "path": "doors/CODEX-ACT0-OWNED-SUPPORT-IMPLEMENTATION-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "330bc7a8b0ea7160f2cb55c78068a269dd7366aecb56026c09c0eb67bea801b6"
+    },
+    {
+      "bytes": 55237,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py",
+      "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8"
+    },
+    {
+      "bytes": 20682,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/CONTRACT.md",
+      "sha256": "982c8013434222b9a9a0ca86030bbe6503dae071af914bc4f6c2c880fd0e12de"
+    }
+  ],
+  "maker": "D",
+  "methods": [
+    {
+      "end": 210,
+      "id": "test_act0_support_corrections.SupportCorrections.test_R1_uncertain_removal_reentry_never_replays",
+      "start": 122
+    },
+    {
+      "end": 314,
+      "id": "test_act0_support_corrections.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error",
+      "start": 212
+    }
+  ],
+  "outputs": [
+    {
+      "bytes": 18668,
+      "path": "test_act0_support_corrections.py",
+      "sha256": "728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894"
+    },
+    {
+      "bytes": 5425,
+      "path": "CONTRACT.md",
+      "sha256": "ae76055ac55e41f443f747e4e58f1c14157ef83d08cd0858bc813d4475e1a33b"
+    },
+    {
+      "bytes": 1871,
+      "path": "HANDOFF.md",
+      "sha256": "8ed42fa2e41360ad118a126e9eea28f9785fe3515289ec1f3f21fba555a32d32"
+    }
+  ],
+  "pre_cure": {
+    "commit": "3ef11e2a838ad08bc294a4eae0d6986537d8d4f2",
+    "files": [
+      {
+        "bytes": 27590,
+        "path": "packages/spine/tests/db_util.py",
+        "sha256": "aef6237fab6c537d0401947f16b22e9c31f4760cff0756e9ebee75dbca09b3e1"
+      },
+      {
+        "bytes": 23411,
+        "path": "packages/spine/tests/act0_capture.py",
+        "sha256": "ffce208c4bb8d5dd8030af9ac168b35f466b8b358bde29f25e28e9552e035e2f"
+      },
+      {
+        "bytes": 12935,
+        "path": "act0_runner.py",
+        "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+      }
+    ]
+  },
+  "public_seams": {
+    "collector": [
+      "ACTCapture(root,registry=,provenance=,read_file=,read_head=)",
+      "ACTResult(stream,descriptions,verbosity,capture=)",
+      "snapshot()",
+      "finish()"
+    ],
+    "native_unittest": [
+      "TestCase",
+      "TestSuite",
+      "TextTestRunner"
+    ],
+    "owner": [
+      "ACTOwner(environment,native=,read_file=,participant_alive=)",
+      "start()",
+      "stop()",
+      "snapshot()"
+    ]
+  },
+  "runtime_armed": false,
+  "schema_version": 1,
+  "source_spans": {
+    "pre_cure_owner": {
+      "path": "packages/spine/tests/db_util.py",
+      "spans": [
+        [
+          276,
+          359
+        ],
+        [
+          426,
+          449
+        ]
+      ]
+    },
+    "pre_cure_result": {
+      "path": "packages/spine/tests/act0_capture.py",
+      "spans": [
+        [
+          252,
+          366
+        ],
+        [
+          369,
+          448
+        ]
+      ]
+    },
+    "reused_fixture": {
+      "spans": [
+        [
+          35,
+          65
+        ],
+        [
+          117,
+          187
+        ],
+        [
+          421,
+          436
+        ]
+      ]
+    }
+  },
+  "status": "SOURCE_FREEZE_UNRUN",
+  "subcases": {
+    "R1": {
+      "acknowledged_removal_bad_absence": {
+        "modes": [
+          "failed",
+          "timed-out",
+          "malformed",
+          "nonempty"
+        ],
+        "resources": [
+          "container",
+          "network"
+        ]
+      },
+      "clean_controls": 2,
+      "live_owner": 1,
+      "uncertain_acknowledgement": {
+        "modes": [
+          "failed",
+          "timed-out",
+          "malformed"
+        ],
+        "resources": [
+          "container",
+          "network"
+        ]
+      }
+    },
+    "R2": [
+      "success",
+      "assertion",
+      "runtime-error",
+      "setup-assertion",
+      "cleanup-assertion",
+      "custom-failure",
+      "teardown-assertion"
+    ]
+  },
+  "unbound": [
+    "future actual three-source admission",
+    "native execution and results",
+    "full actual observer/runner qualification",
+    "operation/registration/dispatch",
+    "original ACT/native behavioral acceptance"
+  ]
+}

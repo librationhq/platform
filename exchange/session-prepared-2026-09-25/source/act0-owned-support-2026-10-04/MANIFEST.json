@@ -52,8 +52,72 @@
       "bytes": 55237,
       "path": "witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py",
       "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8"
+    },
+    {
+      "bytes": 5784,
+      "path": "briefs/CODEX-ACT0-IS-F1-F2-SOURCE-CORRECTION-2026-10-04.md",
+      "sha256": "34423528f98221f52c184ff2ef110d410e006b01c096d4d8e97e005377c0787d"
+    },
+    {
+      "bytes": 17427,
+      "path": "doors/CODEX-ACT0-OWNED-SUPPORT-IMPLEMENTATION-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "330bc7a8b0ea7160f2cb55c78068a269dd7366aecb56026c09c0eb67bea801b6"
     }
   ],
+  "is_f1_f2_correction": {
+    "acceptance": false,
+    "changed_functions": {
+      "act0_runner.py": [],
+      "packages/spine/tests/act0_capture.py": [
+        "ACTCapture.__init__",
+        "ACTCapture._bind_observed_subtest",
+        "ACTCapture.finish",
+        "ACTCapture.observe",
+        "ACTResult.addSubTest"
+      ],
+      "packages/spine/tests/db_util.py": [
+        "ACTOwner.__init__",
+        "ACTOwner.stop"
+      ]
+    },
+    "handback_prefix_bytes": 10996,
+    "handback_prefix_sha256": "6b6cbe219664b9a3b3a120d4f8284618934ad0ae7ee7cb65f559d5628a43879f",
+    "native_effects": false,
+    "original_commit": "3ef11e2a838ad08bc294a4eae0d6986537d8d4f2",
+    "original_cut": [
+      {
+        "bytes": 27590,
+        "path": "packages/spine/tests/db_util.py",
+        "sha256": "aef6237fab6c537d0401947f16b22e9c31f4760cff0756e9ebee75dbca09b3e1"
+      },
+      {
+        "bytes": 23411,
+        "path": "packages/spine/tests/act0_capture.py",
+        "sha256": "ffce208c4bb8d5dd8030af9ac168b35f466b8b358bde29f25e28e9552e035e2f"
+      },
+      {
+        "bytes": 12935,
+        "path": "act0_runner.py",
+        "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+      },
+      {
+        "bytes": 10996,
+        "path": "HANDOFF.md",
+        "sha256": "6b6cbe219664b9a3b3a120d4f8284618934ad0ae7ee7cb65f559d5628a43879f"
+      },
+      {
+        "bytes": 12858,
+        "path": "MANIFEST.json",
+        "sha256": "559505f4c10d57cd4e115266d49c15237a8a584546ec61a6e7173fc115c931db"
+      }
+    ],
+    "runner_byte_identical": true,
+    "source_diff": {
+      "bytes": 9139,
+      "sha256": "242fa3eaf0e8dd5e43aee2578934de31e8daa0d5884114a718640842fffa1b83"
+    },
+    "source_execution": false
+  },
   "legacy_body_AST_preservation": {
     "_run": true,
     "start_db": true,
@@ -64,14 +128,14 @@
   "observed_serving_telemetry": null,
   "outputs": [
     {
-      "bytes": 27590,
+      "bytes": 28835,
       "path": "packages/spine/tests/db_util.py",
-      "sha256": "aef6237fab6c537d0401947f16b22e9c31f4760cff0756e9ebee75dbca09b3e1"
+      "sha256": "7277122858e50518504d3a3637fbd8c84b229b71d323badcb026e97d564a4818"
     },
     {
-      "bytes": 23411,
+      "bytes": 26505,
       "path": "packages/spine/tests/act0_capture.py",
-      "sha256": "ffce208c4bb8d5dd8030af9ac168b35f466b8b358bde29f25e28e9552e035e2f"
+      "sha256": "4d07a1eb97fd315a7fe5b2715426d4e9080cbac35f6fc74c960ec7d14a47ee36"
     },
     {
       "bytes": 12935,
@@ -79,9 +143,9 @@
       "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
     },
     {
-      "bytes": 10996,
+      "bytes": 25202,
       "path": "HANDOFF.md",
-      "sha256": "6b6cbe219664b9a3b3a120d4f8284618934ad0ae7ee7cb65f559d5628a43879f"
+      "sha256": "d43710d589337f19d904514e5d0f75110906aa564e4cd6ef6fd6bef5ffb4ce88"
     }
   ],
   "public_inputs": [
@@ -165,151 +229,155 @@
     "packages/spine/tests/act0_capture.py": {
       "ACTCapture": {
         "first_line": 83,
-        "last_line": 366
+        "last_line": 405
       },
       "ACTCapture.__init__": {
         "first_line": 84,
-        "last_line": 119
+        "last_line": 120
       },
       "ACTCapture._argv": {
-        "first_line": 214,
-        "last_line": 224
+        "first_line": 215,
+        "last_line": 225
+      },
+      "ACTCapture._bind_observed_subtest": {
+        "first_line": 320,
+        "last_line": 338
       },
       "ACTCapture._blob": {
-        "first_line": 136,
-        "last_line": 141
+        "first_line": 137,
+        "last_line": 142
       },
       "ACTCapture._emit": {
-        "first_line": 143,
-        "last_line": 148
+        "first_line": 144,
+        "last_line": 149
       },
       "ACTCapture._fail": {
-        "first_line": 150,
-        "last_line": 156
+        "first_line": 151,
+        "last_line": 157
       },
       "ACTCapture._guard": {
-        "first_line": 158,
-        "last_line": 166
+        "first_line": 159,
+        "last_line": 167
       },
       "ACTCapture._pinned": {
-        "first_line": 121,
-        "last_line": 129
+        "first_line": 122,
+        "last_line": 130
       },
       "ACTCapture._seam": {
-        "first_line": 176,
-        "last_line": 181
+        "first_line": 177,
+        "last_line": 182
       },
       "ACTCapture._source_audit": {
-        "first_line": 210,
-        "last_line": 212
+        "first_line": 211,
+        "last_line": 213
       },
       "ACTCapture._write": {
-        "first_line": 131,
-        "last_line": 134
+        "first_line": 132,
+        "last_line": 135
       },
       "ACTCapture.check_story": {
-        "first_line": 168,
-        "last_line": 174
+        "first_line": 169,
+        "last_line": 175
       },
       "ACTCapture.finish": {
-        "first_line": 321,
-        "last_line": 366
+        "first_line": 354,
+        "last_line": 405
       },
       "ACTCapture.observe": {
-        "first_line": 252,
-        "last_line": 305
+        "first_line": 253,
+        "last_line": 318
       },
       "ACTCapture.observer_boundary_failure": {
-        "first_line": 311,
-        "last_line": 316
+        "first_line": 344,
+        "last_line": 349
       },
       "ACTCapture.retain_call": {
-        "first_line": 238,
-        "last_line": 250
+        "first_line": 239,
+        "last_line": 251
       },
       "ACTCapture.retain_observer_trace": {
-        "first_line": 307,
-        "last_line": 309
+        "first_line": 340,
+        "last_line": 342
       },
       "ACTCapture.retain_response": {
-        "first_line": 183,
-        "last_line": 208
+        "first_line": 184,
+        "last_line": 209
       },
       "ACTCapture.snapshot": {
-        "first_line": 318,
-        "last_line": 319
+        "first_line": 351,
+        "last_line": 352
       },
       "ACTCapture.start_call": {
-        "first_line": 226,
-        "last_line": 236
+        "first_line": 227,
+        "last_line": 237
       },
       "ACTCaptureRefused": {
         "first_line": 27,
         "last_line": 28
       },
       "ACTResult": {
-        "first_line": 369,
-        "last_line": 448
+        "first_line": 408,
+        "last_line": 492
       },
       "ACTResult.__init__": {
-        "first_line": 371,
-        "last_line": 373
+        "first_line": 410,
+        "last_line": 412
       },
       "ACTResult._diagnostic": {
-        "first_line": 395,
-        "last_line": 404
+        "first_line": 434,
+        "last_line": 443
       },
       "ACTResult._observe": {
-        "first_line": 387,
-        "last_line": 393
-      },
-      "ACTResult._phase": {
-        "first_line": 376,
-        "last_line": 385
-      },
-      "ACTResult.addError": {
-        "first_line": 429,
+        "first_line": 426,
         "last_line": 432
       },
-      "ACTResult.addExpectedFailure": {
-        "first_line": 439,
-        "last_line": 440
-      },
-      "ACTResult.addFailure": {
-        "first_line": 425,
-        "last_line": 428
-      },
-      "ACTResult.addSkip": {
-        "first_line": 433,
-        "last_line": 438
-      },
-      "ACTResult.addSubTest": {
-        "first_line": 443,
-        "last_line": 448
-      },
-      "ACTResult.addSuccess": {
-        "first_line": 423,
+      "ACTResult._phase": {
+        "first_line": 415,
         "last_line": 424
       },
+      "ACTResult.addError": {
+        "first_line": 468,
+        "last_line": 471
+      },
+      "ACTResult.addExpectedFailure": {
+        "first_line": 478,
+        "last_line": 479
+      },
+      "ACTResult.addFailure": {
+        "first_line": 464,
+        "last_line": 467
+      },
+      "ACTResult.addSkip": {
+        "first_line": 472,
+        "last_line": 477
+      },
+      "ACTResult.addSubTest": {
+        "first_line": 482,
+        "last_line": 492
+      },
+      "ACTResult.addSuccess": {
+        "first_line": 462,
+        "last_line": 463
+      },
       "ACTResult.addUnexpectedSuccess": {
-        "first_line": 441,
-        "last_line": 442
+        "first_line": 480,
+        "last_line": 481
       },
       "ACTResult.startTest": {
-        "first_line": 410,
-        "last_line": 411
+        "first_line": 449,
+        "last_line": 450
       },
       "ACTResult.startTestRun": {
-        "first_line": 406,
-        "last_line": 407
+        "first_line": 445,
+        "last_line": 446
       },
       "ACTResult.stopTest": {
-        "first_line": 412,
-        "last_line": 422
+        "first_line": 451,
+        "last_line": 461
       },
       "ACTResult.stopTestRun": {
-        "first_line": 408,
-        "last_line": 409
+        "first_line": 447,
+        "last_line": 448
       },
       "_closed": {
         "first_line": 48,
@@ -335,79 +403,79 @@
     "packages/spine/tests/db_util.py": {
       "ACTOwner": {
         "first_line": 276,
-        "last_line": 449
+        "last_line": 469
       },
       "ACTOwner.__init__": {
         "first_line": 277,
-        "last_line": 285
+        "last_line": 287
       },
       "ACTOwner._absence": {
-        "first_line": 330,
-        "last_line": 349
+        "first_line": 332,
+        "last_line": 351
       },
       "ACTOwner._call": {
-        "first_line": 296,
-        "last_line": 317
+        "first_line": 298,
+        "last_line": 319
       },
       "ACTOwner._check_absence": {
-        "first_line": 351,
-        "last_line": 358
+        "first_line": 353,
+        "last_line": 360
       },
       "ACTOwner._fail": {
-        "first_line": 291,
-        "last_line": 294
+        "first_line": 293,
+        "last_line": 296
       },
       "ACTOwner._ok": {
-        "first_line": 320,
-        "last_line": 321
+        "first_line": 322,
+        "last_line": 323
       },
       "ACTOwner._success": {
-        "first_line": 323,
-        "last_line": 327
+        "first_line": 325,
+        "last_line": 329
       },
       "ACTOwner.snapshot": {
-        "first_line": 287,
-        "last_line": 289
+        "first_line": 289,
+        "last_line": 291
       },
       "ACTOwner.start": {
-        "first_line": 360,
-        "last_line": 424
+        "first_line": 362,
+        "last_line": 426
       },
       "ACTOwner.stop": {
-        "first_line": 426,
-        "last_line": 449
+        "first_line": 428,
+        "last_line": 469
       },
       "ACTSupportRefused": {
         "first_line": 94,
         "last_line": 95
       },
       "_NativeJournalFailure": {
-        "first_line": 452,
-        "last_line": 455
+        "first_line": 472,
+        "last_line": 475
       },
       "_NativeJournalFailure.__init__": {
-        "first_line": 453,
-        "last_line": 455
+        "first_line": 473,
+        "last_line": 475
       },
       "_RealNative": {
-        "first_line": 458,
-        "last_line": 499
+        "first_line": 478,
+        "last_line": 519
       },
       "_RealNative.__call__": {
-        "first_line": 468,
-        "last_line": 483
+        "first_line": 488,
+        "last_line": 503
       },
       "_RealNative.__init__": {
-        "first_line": 460,
-        "last_line": 464
+        "first_line": 480,
+        "last_line": 484
       },
       "_RealNative._execute": {
-        "first_line": 484,
-        "last_line": 499
+        "first_line": 504,
+        "last_line": 519
       },
       "_RealNative._save": {
-        "first_line": 465,
-        "last_line": 467
+        "first_line": 485,
+        "last_line": 487
       },
       "_absolute": {
         "first_line": 120,
@@ -450,8 +518,8 @@
         "last_line": 173
       },
       "_real_participants": {
-        "first_line": 520,
-        "last_line": 523
+        "first_line": 540,
+        "last_line": 543
       },
       "_reject": {
         "first_line": 98,
@@ -466,32 +534,32 @@
         "last_line": 36
       },
       "act_owner_snapshot": {
-        "first_line": 561,
-        "last_line": 562
+        "first_line": 581,
+        "last_line": 582
       },
       "bind_act_participants": {
-        "first_line": 512,
-        "last_line": 517
+        "first_line": 532,
+        "last_line": 537
       },
       "prepare_act_owner": {
-        "first_line": 526,
-        "last_line": 545
+        "first_line": 546,
+        "last_line": 565
       },
       "quarantine_act_owner": {
-        "first_line": 565,
-        "last_line": 571
+        "first_line": 585,
+        "last_line": 591
       },
       "select_act_config": {
         "first_line": 189,
         "last_line": 273
       },
       "start_db": {
-        "first_line": 548,
-        "last_line": 551
+        "first_line": 568,
+        "last_line": 571
       },
       "stop_db": {
-        "first_line": 554,
-        "last_line": 558
+        "first_line": 574,
+        "last_line": 578
       }
     }
   },

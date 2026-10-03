@@ -283,6 +283,8 @@ class ACTOwner:
         self.migrations = [_pinned(dict(r,path=str(Path(self.cfg['source_root'])/r['path'])),read_file) for r in manifest['migrations']]
         self.state = 'NEW'; self.next_generation = 0; self.generation = None
         self.resources = []; self.commands = []; self.failures = []; self.quarantined = False
+        # Private irreversible removal boundary; public resource status stays closed.
+        self._removals = {}
 
     def snapshot(self):
         return copy.deepcopy(dict(state=self.state,next_generation=self.next_generation,generation=self.generation,
@@ -441,9 +443,27 @@ class ACTOwner:
             for resource in [r for r in owned if r['kind'] == kind]:
                 op = kind+'_remove'; native_id = resource['id']
                 args = ['container','rm','-f',native_id] if kind == 'container' else ['network','rm',native_id]
-                r = self._success(op,args,code='REMOVAL_UNCERTAIN')
-                if r['stdout'] != (native_id+'\n').encode():
+                key = (resource['generation'],kind,native_id)
+                attempt = self._removals.get(key)
+                if attempt is None:
+                    # Persist BEFORE entering the destructive native boundary.
+                    attempt = dict(attempted=True,acknowledged=False,result=None,
+                                   command_index=len(self.commands))
+                    self._removals[key] = attempt
+                    try:
+                        r = self._call(op,args)
+                    except ACTSupportRefused:
+                        if len(self.commands) > attempt['command_index']:
+                            attempt['result'] = copy.deepcopy(self.commands[attempt['command_index']]['result'])
+                        self._fail('REMOVAL_UNCERTAIN',op)
+                    attempt['result'] = copy.deepcopy(r)
+                    if not self._ok(r) or r['stdout'] != (native_id+'\n').encode():
+                        self._fail('REMOVAL_UNCERTAIN',op)
+                    attempt['acknowledged'] = True
+                elif not attempt['acknowledged']:
+                    # Later absence cannot invent an unreceived acknowledgement.
                     self._fail('REMOVAL_UNCERTAIN',op)
+                # Acknowledged deletion may owe observation, never another deletion.
                 self._check_absence(kind+'_id_absence',[kind,'ls',*(['--all'] if kind == 'container' else []),'--no-trunc','--filter','id='+native_id,'--format','{{json .}}'],retiring=True)
                 resource['status'] = 'RETIRED'
         self.state = 'QUARANTINED' if self.quarantined else 'RETIRED'
