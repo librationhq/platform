@@ -73,3 +73,32 @@ No source/import/test/SQL/container/network/provider/paid execution, cleanup, Gi
 All timing, discovery, clean owned fixtures, helper delegation, capture compatibility, built-package contents, proof subprocesses, actual partition/shifted shard margins, per-hunk reach, real-clock/CI/clone and enacted admission remain unobserved. Capture.check_story's five stories do not automatically admit a new ACT story; no spoofing or bound-helper bypass is approved. Proposed1200/30-second module limits and all retained subordinate bounds are unmeasured, and the sealed1800 cap is unchanged. Q39–Q43 and every specific stopped boundary remain in force.
 
 **STOP — whole composed-plan REFUSED pending AC-F1 and AC-F2. Root receives the complete saved door for independent byte review; no implementation or activation acceptance is given.**
+
+
+## A1 independent bounded recheck — AC-F1/AC-F2 (2026-10-03)
+
+**Disposition: both findings are CLOSED at composed-plan contract scope. READY FOR INDEPENDENT SOURCE AUTHORING within the separately authorized ceremony.** This supersedes the preceding two-finding refusal only for the corrected plan. It supplies no witness execution, product implementation, admission, landing or runtime acceptance.
+
+### Actual review inputs
+
+Read the entire new 15,041-byte A1 append once. Authenticated erratum3 prefix: 36,953 bytes / SHA256 `1c83eb2ce3ee7ee7b1eb6f03a5ec9310f0c4e85d457a34535a37953abef73b3f`; append: 15,041 / `4261cb1b3acad28dcc039879d2e082f94597124bf68724d6ab93770ad1794440`; composed subject: 51,994 / `3b0977db1863cf20ecb7f4e6209c95026f2b36882606536ddeb27807ec9e932c`. The appended charge is 7,656 / `c3323e84a07fe6fb7f875f80bc45a67d6cd9fcbecb5913c9e392b03971063034`, preserving its prior 6,698 bytes. Reused the completed inherited-plan review; checked retained erratum3 lines73–135 only for exact schema/edge composition. No register or new operative source was accessed.
+
+### AC-F1 — literal nested types: CLOSED
+
+A1.1, lines194–200, selects the exact three-key Participant object, integer version, bounded ASCII label grammar and ordinary Ref. It fixes every common/landing/provenance use, positive null exclusion and consistent label/reference equality. Actual independence still requires externally accepted provenance; two labels cannot manufacture it. Authorship edges remain terminal rank0 artifacts.
+
+A1.2, lines202–212, selects the exact SAME_OPERATIVES object and closed snapshots: policy/runtime-schema digests; complete schema, implementation, witness, census and required-dependency arrays; three raw-file aggregates. Exact T/M correspondence, domain membership, ordering, full Git blob hashes, recomputed aggregates and policy/schema projections decide equality. Dependency membership is the independently qualified repository-source union of the applicable consumed manifests, not an optional caller subset. Non-repository apparatus stays a RUN qualification duty. Snapshot correspondence to Target applies to their shared fields; required_dependency_files is the additional comparison domain, not a silent new Target key. Absent lawful closure produces INCOMPLETE.
+
+The comparison parses finite value fields without following receipt edges. Thus rank0 remains terminal in the traversal sense; comparing its explicit pinned source domains does not authorize arbitrary reference discovery. Fixed decisions/errors, nonpositive null rules and consumer recomputation defeat an asserted ACCEPTED/equality shortcut. RC17–18 give honest positives and discriminating malformed/domain/operand controls. No residual AC-F1 blocker is established.
+
+### AC-F2 — original checker-register edge: CLOSED
+
+A1.3, lines214–224, expressly replaces only BYPASS.register_ref and the matching new ORDINARY.register_binding edge with RegisterRef. It pins the original literal exchange/CHECKER_CHANGES.md path, full committed blob, regular100644 mode, trusted-main ancestry, exact entry label and original half-open UTF-8 byte extent/digest. All other Ref prefix restrictions survive. This resolves the old evidence-prefix conflict without an unproved copy projection.
+
+ORDINARY gains exactly one closed binding; its accepted entry must equal BYPASS's entire RegisterRef. Actual source review, target correspondence, joint revert and provenance judgments remain mandatory. The consumer verifies bytes and accepted edge relationships; Markdown or caller ACCEPTED text cannot create human acceptance. Rank0 prevents recursive register discovery. A later append does not invalidate an otherwise accepted pinned entry, while stale target correspondence, unaccepted judgment or missing joint revert cannot be rehabilitated by a wrapper. RC19 distinguishes those failures and genuine unavailable prerequisites. No actual register snapshot, acceptance or dispatch is claimed.
+
+### Retained readiness and limits
+
+No further concrete contradiction is established in these two cures or their composition with the retained roles, Target, fixed ranks, T/M/main custody and stage-two bookkeeping boundary. Policy-only packaging, all raw fingerprint domains, terminal behavior/locks, 34-row census, independent red/sabotage/restored-green controls, ordinary/bypass/two-checker provenance, gates, clock, clone, capture and shard obligations remain intact. The new controls are UNRUN and future exact register/entry/closure bindings are owed before their corresponding dispatch; absent inputs stay INCOMPLETE. Plan readiness cannot skip observed reds or authorize promotion through a disconnected helper.
+
+D is the different checker of F's proposal. This append alone was authored; the original door and all subject prefixes remain unchanged. No import, test, runtime, SQL, Docker, network, Git mutation, held/private source, raw archive, Q43 retry or product change occurred. Q39–Q43 and every specific retained hold survive. STOP for root adjudication.
