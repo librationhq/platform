@@ -1,0 +1,409 @@
+{
+  "a1_history": {
+    "basis": "root A2 charge; no raw evidence read or independent A1 result verdict in this preparation",
+    "receipt": {
+      "bytes": 16873,
+      "path": "investigations/CODEX-ACT0-SUPPORT-26-UNIT-A1-RUN-RECEIPT-2026-10-04.md",
+      "sha256": "aaae065ddfdde4a62d9b568604bc5fe62b9ee83e02d6957211dfb9e64c9d3ef3"
+    }
+  },
+  "excluded": [
+    "BaselinePlanning",
+    "ACT E/P module",
+    "C1-C4",
+    "Q01",
+    "discovery"
+  ],
+  "finite_deltas": [
+    "fresh A2 run/scratch and outer homes",
+    "new proposal self-reference",
+    "recomputed exact child embedding/code spans/hashes",
+    "truthful A2 provenance and unchanged logic/selector/closure statement"
+  ],
+  "fixed_witness_closure": [
+    {
+      "bytes": 55237,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py",
+      "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8"
+    },
+    {
+      "bytes": 20682,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/CONTRACT.md",
+      "sha256": "982c8013434222b9a9a0ca86030bbe6503dae071af914bc4f6c2c880fd0e12de"
+    },
+    {
+      "bytes": 10462,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/CORRECTIONS.md",
+      "sha256": "08e1ce8aec7641b758ca8c8f3b91130cf4b982f8585a1926c52bb76aecfdd877"
+    },
+    {
+      "bytes": 6317,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/HANDOFF.md",
+      "sha256": "d2e9f993d53b01db369d0520981503d3cdf13680ccd63a10a594edca7774836f"
+    },
+    {
+      "bytes": 14680,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/MANIFEST.json",
+      "sha256": "ce72c6c2e025f01019efe71a02592038ea444d8d5a617fbdb4aa09b1752c68d6"
+    },
+    {
+      "bytes": 18668,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py",
+      "sha256": "728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894"
+    },
+    {
+      "bytes": 5425,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/CONTRACT.md",
+      "sha256": "ae76055ac55e41f443f747e4e58f1c14157ef83d08cd0858bc813d4475e1a33b"
+    },
+    {
+      "bytes": 1871,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/HANDOFF.md",
+      "sha256": "8ed42fa2e41360ad118a126e9eea28f9785fe3515289ec1f3f21fba555a32d32"
+    },
+    {
+      "bytes": 4470,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/MANIFEST.json",
+      "sha256": "4fd0768799a233d311384b1adedef9e17955be285319bd06e3b6587df2ee978c"
+    }
+  ],
+  "future_inputs": {
+    "actual_three_subject_identities": null,
+    "admission_path": null,
+    "admission_sha256": null,
+    "root_qualification_and_final_command": null,
+    "runtime_preparation": null
+  },
+  "holds": "Q39-Q44 and all specific holds unchanged",
+  "homes_created_or_probed": false,
+  "inherited_inputs": [
+    {
+      "bytes": 5123,
+      "path": "briefs/CODEX-ACT0-SUPPORT-26-UNIT-OPERATION-COMPOSITION-2026-10-04.md",
+      "sha256": "38611f4fa280002dcb6d85024c74f586f92e1e37a61ba97c78cf46463b00e2f0"
+    },
+    {
+      "bytes": 53248,
+      "path": "witnesses/act0-support-future-operation-2026-10-04/RUN-PROPOSAL.md",
+      "sha256": "6185a8cc9c14f910b6a06d01dde6e5b93aac257706e2ba11cf14acbaad985eff"
+    },
+    {
+      "bytes": 9159,
+      "path": "witnesses/act0-support-future-operation-2026-10-04/MANIFEST.json",
+      "sha256": "ab792ce0c6394e08c07e410dbd5e7b066f6544416401501882bce10515d1777b"
+    },
+    {
+      "bytes": 13955,
+      "path": "doors/CODEX-ACT0-SUPPORT-FUTURE-UNIT-OPERATION-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "8da8c7166db0eeaf8d7ffa7df35da9dd2c8a41e1dbd3c66960188d52462950e2"
+    }
+  ],
+  "inputs": [
+    {
+      "bytes": 3768,
+      "path": "briefs/CODEX-ACT0-SUPPORT-A2-FINITE-OPERATION-SUCCESSOR-2026-10-04.md",
+      "sha256": "0064636e1609600c7774ec4d1d3d2816826a916a7ff40de9f55195f836988957"
+    },
+    {
+      "bytes": 70598,
+      "path": "witnesses/act0-support-composed-operation-2026-10-04/RUN-PROPOSAL.md",
+      "sha256": "1df009d70fad39e983bc4e977d9422c40874aa09530a7f51629da652f8bf7567"
+    },
+    {
+      "bytes": 17172,
+      "path": "witnesses/act0-support-composed-operation-2026-10-04/MANIFEST.json",
+      "sha256": "f5ce8aa4bae355c7c252bda2d8184e5cc12b5731b3622a0cfdceed58957912ef"
+    }
+  ],
+  "interpreter": {
+    "bytes": 52448,
+    "identity_basis": "existing admitted observation; not reprobed during authorship",
+    "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "literals": {
+    "child": {
+      "bytes": 17424,
+      "sha256": "0e144ba2dab300ef357445d7aa55607f8d8e6846402c8f0a981a67b81a8a99c7",
+      "span": [
+        5088,
+        22512
+      ]
+    },
+    "controller": {
+      "bytes": 31551,
+      "sha256": "2e144e3861f9abc7a98aa403e95bffd5525fd9976b5dad51537c27efab7f08b7",
+      "span": [
+        22551,
+        54102
+      ]
+    },
+    "outer": {
+      "bytes": 14590,
+      "sha256": "0807351edd1b2d12d6016f6d52ede83adcb6e4387764ba6b06e788d3dd7762c7",
+      "span": [
+        54151,
+        68741
+      ]
+    }
+  },
+  "outputs": [
+    {
+      "bytes": 72252,
+      "path": "RUN-PROPOSAL.md",
+      "sha256": "fd6beb13472b0a3e96b49357cc19c5326be5856fd8584d2d32ec04db5b594084"
+    }
+  ],
+  "permitted_checks_performed": [
+    "inert AST",
+    "compile without exec",
+    "embedded/displayed child equality",
+    "26 exact selectors",
+    "identical common validation AST",
+    "unchanged shared functions except fixed-closure inputs",
+    "original operation/witness preservation"
+  ],
+  "preservation_checks": {
+    "child_inverse_home_byte_equality": true,
+    "controller_inverse_home_byte_equality": true,
+    "embedded_displayed_child_byte_equality": true,
+    "outer_inverse_home_path_binding_byte_equality": true,
+    "startup_settings_guards_logic": "unchanged; actual complete buffers compared",
+    "unchanged_fixed_witness_closure": 9,
+    "unchanged_selectors": 26
+  },
+  "prospective_output_homes": [
+    "/private/tmp/libration-act0-support-a2-run-20261004",
+    "/private/tmp/libration-act0-support-a2-outer-20261004"
+  ],
+  "role": "D operation maker; F subject maker; B/root different checkers",
+  "runtime_or_ACT_acceptance": false,
+  "schema_version": 1,
+  "selected_count": 26,
+  "selection": [
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O01_absent_vs_malformed_selection",
+      "method": "test_O01_absent_vs_malformed_selection"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O02_closed_schema_and_full_source_pin",
+      "method": "test_O02_closed_schema_and_full_source_pin"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O03_collision_no_predelete",
+      "method": "test_O03_collision_no_predelete"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O04_immutable_transport_and_storage_positive",
+      "method": "test_O04_immutable_transport_and_storage_positive"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O12_native_image_and_container_inspection_guards",
+      "method": "test_O12_native_image_and_container_inspection_guards"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O13_native_collision_error_and_malformed_absence",
+      "method": "test_O13_native_collision_error_and_malformed_absence"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O14_final_absence_and_removal_ack_custody",
+      "method": "test_O14_final_absence_and_removal_ack_custody"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O05_reject_tag_host_scope_worker_storage",
+      "method": "test_O05_reject_tag_host_scope_worker_storage"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O06_complete_install_and_failure_stop",
+      "method": "test_O06_complete_install_and_failure_stop"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O07_timeout_retains_partial_and_unknown_creation",
+      "method": "test_O07_timeout_retains_partial_and_unknown_creation"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O08_exact_id_retirement_and_repeated_stop",
+      "method": "test_O08_exact_id_retirement_and_repeated_stop"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O09_generation_and_live_owner_quarantine",
+      "method": "test_O09_generation_and_live_owner_quarantine"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O10_sequential_generation_and_removal_failure",
+      "method": "test_O10_sequential_generation_and_removal_failure"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C01_exact_registry_lifecycle_and_original_bytes_positive",
+      "method": "test_C01_exact_registry_lifecycle_and_original_bytes_positive"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C02_wrong_id_phase_label_and_inactive",
+      "method": "test_C02_wrong_id_phase_label_and_inactive"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C03_changed_operand_CA_head_argv_source",
+      "method": "test_C03_changed_operand_CA_head_argv_source"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C04_duplicate_missing_start_result_and_success_capture_gap",
+      "method": "test_C04_duplicate_missing_start_result_and_success_capture_gap"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C05_native_failure_and_early_semantic_vs_setup",
+      "method": "test_C05_native_failure_and_early_semantic_vs_setup"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C06_subtest_cleanup_and_IO_failure_not_success",
+      "method": "test_C06_subtest_cleanup_and_IO_failure_not_success"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C07_clean_success_missing_capture_phases",
+      "method": "test_C07_clean_success_missing_capture_phases"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C08_ordinary_cleanup_error_and_failure_preserve_evidence",
+      "method": "test_C08_ordinary_cleanup_error_and_failure_preserve_evidence"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C09_owned_blob_corruption_final_audit",
+      "method": "test_C09_owned_blob_corruption_final_audit"
+    },
+    {
+      "class": "FuturePublic",
+      "id": "act0_support_future_unit.FuturePublic.test_O11_actual_public_malformed_opt_in_no_fallback",
+      "method": "test_O11_actual_public_malformed_opt_in_no_fallback"
+    },
+    {
+      "class": "FuturePublic",
+      "id": "act0_support_future_unit.FuturePublic.test_O15_actual_public_valid_preimport_DSN",
+      "method": "test_O15_actual_public_valid_preimport_DSN"
+    },
+    {
+      "class": "SupportCorrections",
+      "id": "act0_support_corrections_unit.SupportCorrections.test_R1_uncertain_removal_reentry_never_replays",
+      "method": "test_R1_uncertain_removal_reentry_never_replays"
+    },
+    {
+      "class": "SupportCorrections",
+      "id": "act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error",
+      "method": "test_R2_real_unittest_subtest_assertion_and_error"
+    }
+  ],
+  "settings": {
+    "identity_basis": "Exact PS132\u2013136 row identities inherited from immutable A1 manifest; no new registration or current whole-record observation.",
+    "path": "exchange/PROVISIONAL_SETTINGS.md",
+    "registration_is_runtime_authority": false,
+    "rows": [
+      {
+        "bytes": 510,
+        "row": "| PS-132 | Child wait60seconds for the one future-only support-unit invocation | Permit the 24 existing controls and the separately qualified two focused regression methods, including fresh mocked128-migration fixtures and real stdlib observer cases. No actual DB readiness wait occurs. Timeout remains setup/supervision failure; retain actual partial output and do not omit a control or weaken an assertion to fit. No automatic retry or silent extension; concrete measured need permits a reviewed successor |",
+        "sha256": "7fe10e2e3295a89af4e80b374a611832a78fde685b9428db2d9259f3adda7b17"
+      },
+      {
+        "bytes": 197,
+        "row": "| PS-133 | Owned child process-group TERM grace2seconds | Observe retirement of the process actually created. Signal/wait errors remain separate failures; later test completion cannot erase them |",
+        "sha256": "9b1cb4e0bacde18126c5282df3873796727b097188252199def0f3ef57a4b555"
+      },
+      {
+        "bytes": 228,
+        "row": "| PS-134 | Owned child process-group KILL/reap grace2seconds after PS133 | Bound the next observation while retaining live or unreaped responsibility. This is neither arbitrary-process authority nor an OS scheduling guarantee |",
+        "sha256": "8967c398cf1c25c2dfd63af382430afb3dede6ce41aa46ae0bd4b5d3caf71056"
+      },
+      {
+        "bytes": 326,
+        "row": "| PS-135 | Outer controller wait90seconds, with no termination signal | Exceed the nominal60+2+2 child supervision path while preserving controller custody. A live controller leaves PID and partial streams and explicit executing-hand/root responsibility. No pre-emption, abandonment, alternate home or reconstructed success |",
+        "sha256": "e04aed083eab06111929ec6f39742cb96a0ddd349dd408878b6e26e6ede9efdb"
+      },
+      {
+        "bytes": 637,
+        "row": "| PS-136 | Pure owner fixtures: synthetic worker33/derived port5534; mocked command timeout7seconds; at most2 scripted readiness attempts; nominal scripted elapsed0.001seconds or7.0seconds for timeout | These are deterministic fictional command/result inputs in the pinned R2-A1 fixture, and may be reused unchanged by the focused regression. No port is bound, Docker socket opened, migration installed or actual duration measured. The128 fictional migration buffers,2 declared generations and actual operation counts are source inventory, not real capacity or policy. Native ACT settings require their own selection and qualification |",
+        "sha256": "0d406126c4d8aa57d14a91efa1a7b509328940ad949b819cfd6a636e3e805998"
+      }
+    ],
+    "values": {
+      "child_wait_seconds": 60,
+      "kill_grace_seconds": 2,
+      "outer_nonterminating_wait_seconds": 90,
+      "term_grace_seconds": 2
+    },
+    "whole_record_observation": {
+      "bytes": 61274,
+      "sha256": "4016cdf83ff72aeb5cb6ea001aa36d769b8f176671f91eac6a4d22be9877976c"
+    }
+  },
+  "startup_source_evidence": [
+    {
+      "bytes": 111757,
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/mock.py",
+      "read_spans": [
+        [
+          27,
+          27
+        ]
+      ],
+      "sha256": "17524ad3b170cdf9173bc1bd2ec83f02330c745d5495b1550ed6503153d86e5c"
+    },
+    {
+      "bytes": 2413,
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/asyncio/__init__.py",
+      "read_spans": [
+        [
+          8,
+          8
+        ]
+      ],
+      "sha256": "8148552daea881e3b33639d6e9bdab0da2021367ab694ee0604431c33c16983f"
+    },
+    {
+      "bytes": 80683,
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/asyncio/base_events.py",
+      "read_spans": [
+        [
+          33,
+          35
+        ]
+      ],
+      "sha256": "a82285b1ccb379d4bc18f3c1b05a2876040daed1523e7fb6bc05c0a86977894d"
+    },
+    {
+      "bytes": 52715,
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ssl.py",
+      "read_spans": [
+        [
+          260,
+          260
+        ],
+        [
+          978,
+          978
+        ]
+      ],
+      "sha256": "21d28174e953bcfd042b328676c52584fcd8b4f0457a4db582b7f0acd78854d5"
+    }
+  ],
+  "status": "A2_SOURCE_PREPARED_UNRUN_UNARMED_NOT_DISPATCH_READY",
+  "subject_execution": false
+}

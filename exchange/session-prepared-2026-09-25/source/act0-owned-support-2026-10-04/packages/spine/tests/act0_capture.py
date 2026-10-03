@@ -317,7 +317,7 @@ class ACTCapture:
             self._emit(kind,test_id,data)
         return self._guard(record)
 
-    def _bind_observed_subtest(self, test_id, params, err, trace_ref):
+    def _bind_observed_subtest(self, test_id, params, err, trace_ref, diagnostic):
         """Private actual-observer input, never a callback name/approval flag."""
         def bind():
             if self._pending_subtest is not None or self.current != test_id:
@@ -326,13 +326,23 @@ class ACTCapture:
                     not isinstance(err[1],BaseException) or type(err[1]) is not err[0] or
                     err[2] is None or trace_ref not in self.blobs):
                 self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
-            phase = ACTResult._phase(err)
-            semantic = err[0] is AssertionError and phase == 'body'
+            # The actual observer's one diagnostic carries this same err/test.
+            if (type(diagnostic) is not tuple or len(diagnostic) != 6 or
+                    diagnostic[0] != test_id or diagnostic[1] is not err or
+                    diagnostic[3] not in self.blobs or diagnostic[4] != trace_ref):
+                self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
+            phase = diagnostic[2]
+            observed_phase = diagnostic[5]
+            if (observed_phase not in ('setup','body','cleanup','unknown') or
+                    phase != ('setup' if observed_phase == 'unknown' else observed_phase)):
+                self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
+            semantic = err[0] is AssertionError and observed_phase == 'body'
             data = dict(params=copy.deepcopy(params),error=dict(exception_type=err[0].__name__))
             # Retain the derivation alongside the actual full diagnostic trace.
             evidence = dict(test_id=test_id,callback=data,exception_module=err[0].__module__,
-                            exception_qualname=err[0].__qualname__,phase=phase,
-                            ordinary_assertion_identity=err[0] is AssertionError,trace=copy.deepcopy(trace_ref))
+                            exception_qualname=err[0].__qualname__,phase=phase,observed_phase=observed_phase,
+                            ordinary_assertion_identity=err[0] is AssertionError,trace=copy.deepcopy(trace_ref),
+                            phase_derivation=copy.deepcopy(diagnostic[3]))
             ref = self._blob(encoded(evidence))
             self._pending_subtest = dict(test_id=test_id,data=data,phase=phase,semantic=semantic,ref=ref)
         return self._guard(bind)
@@ -409,19 +419,60 @@ class ACTResult(unittest.TextTestResult):
     """Preserve native unittest accounting; callback refusal never erases its error."""
     def __init__(self, stream, descriptions, verbosity, *, capture, stop_probe=None):
         super().__init__(stream,descriptions,verbosity); self.capture = capture; self.observations = []
-        self.stop_probe = stop_probe
+        self.stop_probe = stop_probe; self._last_diagnostic = None
 
     @staticmethod
-    def _phase(err):
-        names = []
+    def _phase(test, err):
+        """Observe same-test stdlib dispatch identity, never a user function name."""
+        dispatch = ((unittest.TestCase._callSetUp, 'setup'),
+                    (unittest.TestCase._callTestMethod, 'body'),
+                    (unittest.TestCase._callTearDown, 'cleanup'),
+                    (unittest.TestCase._callCleanup, 'cleanup'),
+                    (unittest.TestCase.doCleanups, 'cleanup'))
+        # Effective setup is a conservative outcome bucket, never observed setup.
+        evidence = dict(basis='unknown',phase='unknown',effective_phase='setup',
+                        same_test_run_owners=0,active=[],traceback=[])
+        frame = inspect.currentframe()
+        try:
+            frame = None if frame is None else frame.f_back
+            while frame is not None:
+                if frame.f_locals.get('self') is test:
+                    if frame.f_code is unittest.TestCase.run.__code__:
+                        evidence['same_test_run_owners'] += 1
+                    for function, phase in dispatch:
+                        if frame.f_code is function.__code__:
+                            evidence['active'].append(dict(dispatch='unittest.TestCase.'+function.__name__,
+                                phase=phase,source=frame.f_code.co_filename,
+                                first_line=frame.f_code.co_firstlineno,same_test=True))
+                frame = frame.f_back
+        finally:
+            del frame  # no frame/locals/exception graph is retained
         tb = err[2]
-        while tb is not None:
-            names.append(tb.tb_frame.f_code.co_name); tb = tb.tb_next
-        if any(n in ('_callCleanup','_callTearDown','doCleanups','doClassCleanups','tearDownClass','tearDownModule') for n in names):
-            return 'cleanup'
-        if any(n in ('_callSetUp','setUpClass','setUpModule') for n in names):
-            return 'setup'
-        return 'body'
+        try:
+            while tb is not None:
+                if tb.tb_frame.f_locals.get('self') is test:
+                    for function, phase in dispatch:
+                        if tb.tb_frame.f_code is function.__code__:
+                            evidence['traceback'].append(dict(dispatch='unittest.TestCase.'+function.__name__,
+                                phase=phase,source=tb.tb_frame.f_code.co_filename,
+                                first_line=tb.tb_frame.f_code.co_firstlineno,same_test=True))
+                tb = tb.tb_next
+        finally:
+            del tb
+        if evidence['same_test_run_owners'] == 1:
+            # Active dispatch wins for internally caught subTests. Once the
+            # ordinary dispatcher unwinds, its real traceback can supply phase.
+            rows = evidence['active'] or evidence['traceback']
+            phases = {row['phase'] for row in rows}
+            if len(phases) == 1:
+                evidence['basis'] = 'active-dispatch' if evidence['active'] else 'traceback-dispatch'
+                evidence['phase'] = next(iter(phases))
+                evidence['effective_phase'] = evidence['phase']
+            elif len(phases) > 1:
+                evidence['basis'] = 'ambiguous-dispatch'
+        else:
+            evidence['basis'] = 'missing-or-ambiguous-test-owner'
+        return evidence
 
     def _observe(self, kind, test=None, data=None):
         identity = None if test is None else test.id()
@@ -433,14 +484,19 @@ class ACTResult(unittest.TextTestResult):
 
     def _diagnostic(self, kind, test, err):
         identity = test.id()
+        self._last_diagnostic = None
+        derivation = self._phase(test,err)
+        phase = derivation['effective_phase']  # closed outcome bucket; derivation retains unknown
         raw = ''.join(traceback.format_exception(*err)).encode('utf-8')
-        ref = None
+        ref = None; phase_ref = None
         try:
             ref = self.capture.retain_observer_trace(identity,kind,raw)
+            phase_ref = self.capture.retain_observer_trace(identity,'phase-derivation',encoded(derivation))
         except ACTCaptureRefused:
             self.shouldStop = True
-        self.observations.append(dict(kind=kind,test_id=identity,exception_type=err[0].__name__,phase=self._phase(err),trace=ref))
-        return dict(exception_type=err[0].__name__,phase=self._phase(err))
+        self.observations.append(dict(kind=kind,test_id=identity,exception_type=err[0].__name__,phase=phase,trace=ref))
+        self._last_diagnostic = (identity,err,phase,phase_ref,ref,derivation['phase'])
+        return dict(exception_type=err[0].__name__,phase=phase)
 
     def startTestRun(self):
         super().startTestRun(); self._observe('startTestRun')
@@ -463,10 +519,12 @@ class ACTResult(unittest.TextTestResult):
         super().addSuccess(test); self._observe('addSuccess',test)
     def addFailure(self,test,err):
         super().addFailure(test,err); data = self._diagnostic('addFailure',test,err)
+        self._last_diagnostic = None
         self._observe('addFailure',test,data)
         if data['phase'] == 'cleanup': self.shouldStop = True
     def addError(self,test,err):
         super().addError(test,err); data = self._diagnostic('addError',test,err)
+        self._last_diagnostic = None
         self._observe('addError',test,data)
         if data['phase'] == 'cleanup': self.shouldStop = True
     def addSkip(self,test,reason):
@@ -476,7 +534,9 @@ class ACTResult(unittest.TextTestResult):
         phase = 'cleanup' if any(n in ('_callCleanup','_callTearDown','doCleanups') for n in names) else 'setup' if any(n in ('_callSetUp','setUpClass','setUpModule') for n in names) else 'body'
         self._observe('addSkip',test,dict(exception_type='SkipTest',phase=phase))
     def addExpectedFailure(self,test,err):
-        super().addExpectedFailure(test,err); self._observe('addExpectedFailure',test,self._diagnostic('addExpectedFailure',test,err))
+        super().addExpectedFailure(test,err); data = self._diagnostic('addExpectedFailure',test,err)
+        self._last_diagnostic = None
+        self._observe('addExpectedFailure',test,data)
     def addUnexpectedSuccess(self,test):
         super().addUnexpectedSuccess(test); self._observe('addUnexpectedSuccess',test,dict(exception_type='UnexpectedSuccess',phase='body'))
     def addSubTest(self,test,subtest,err):
@@ -485,8 +545,10 @@ class ACTResult(unittest.TextTestResult):
         if err is not None:
             self._diagnostic('addSubTest',test,err)
             try:
-                self.capture._bind_observed_subtest(test.id(),params,err,self.observations[-1]['trace'])
+                self.capture._bind_observed_subtest(test.id(),params,err,self.observations[-1]['trace'],self._last_diagnostic)
             except ACTCaptureRefused:
                 self.shouldStop = True
                 self.capture.observer_boundary_failure(test.id())
+            finally:
+                self._last_diagnostic = None
         self._observe('addSubTest',test,dict(params=params,error=None if err is None else dict(exception_type=err[0].__name__)))
