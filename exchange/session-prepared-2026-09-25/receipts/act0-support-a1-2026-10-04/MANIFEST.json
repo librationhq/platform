@@ -1,0 +1,86 @@
+{
+  "files": [
+    {
+      "bytes": 25543,
+      "origin": "/private/tmp/libration-act0-support-future-run-20261004/INVOCATION.json",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "inner/INVOCATION.json",
+      "sha256": "caf0660033860ab3909b1c042c4f5312ed9b2b2a4cb9654a71f804642c2c0d00"
+    },
+    {
+      "bytes": 120090,
+      "origin": "/private/tmp/libration-act0-support-future-run-20261004/stdout.bin",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "inner/stdout.bin",
+      "sha256": "7b6f3b1a96b432b6889297ad08e091ac5adaeb9f0ebbdbdd06b44a994eb4d4fe"
+    },
+    {
+      "bytes": 8782,
+      "origin": "/private/tmp/libration-act0-support-future-run-20261004/stderr.bin",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "inner/stderr.bin",
+      "sha256": "d64d656aba4ce64347e74233c0c6fcc1206566872bd166adca5c56089886fa00"
+    },
+    {
+      "bytes": 125134,
+      "origin": "/private/tmp/libration-act0-support-future-run-20261004/RESULT.json",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "inner/RESULT.json",
+      "sha256": "5e2124e415116a342715dfb11f4f8f13a0692e134693869c398d7b108731ab6f"
+    },
+    {
+      "bytes": 37187,
+      "origin": "/private/tmp/libration-act0-support-future-outer-20261004/INVOCATION.json",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "outer/INVOCATION.json",
+      "sha256": "1439b3d91aec0af58320e890118f73c5b7e25440ed3e1b2bbbd1a17a49214472"
+    },
+    {
+      "bytes": 160,
+      "origin": "/private/tmp/libration-act0-support-future-outer-20261004/stdout.bin",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "outer/stdout.bin",
+      "sha256": "774d8a0b618f955166ffbd1d27c5bd04e54dc0b56f24ebf699f8bd58c5fcbd21"
+    },
+    {
+      "bytes": 0,
+      "origin": "/private/tmp/libration-act0-support-future-outer-20261004/stderr.bin",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "outer/stderr.bin",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 130434,
+      "origin": "/private/tmp/libration-act0-support-future-outer-20261004/RESULT.json",
+      "origin_gid": 0,
+      "origin_mode": "0o600",
+      "origin_uid": 501,
+      "path": "outer/RESULT.json",
+      "sha256": "b78a5f4ca2bf6ee89d6fd27aa0d1dee7fcc2af05cc4911de174c1e4b0225cd70"
+    }
+  ],
+  "no_original_mutation": true,
+  "raw_bytes": 447330,
+  "receipt": {
+    "bytes": 16873,
+    "path": "investigations/CODEX-ACT0-SUPPORT-26-UNIT-A1-RUN-RECEIPT-2026-10-04.md",
+    "sha256": "aaae065ddfdde4a62d9b568604bc5fe62b9ee83e02d6957211dfb9e64c9d3ef3"
+  },
+  "schema_version": 1,
+  "scope": "Unmodified byte backup of one ACT0 support A1 pure26 candidate run; native exit1, not source acceptance.",
+  "source_checkpoint": "72eaa3432f6ad59248d6dad42cb2616ee66e11a8"
+}

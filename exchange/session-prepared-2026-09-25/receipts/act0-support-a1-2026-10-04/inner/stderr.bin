@@ -1,0 +1,97 @@
+test_O01_absent_vs_malformed_selection (act0_support_future_unit.FutureOwner.test_O01_absent_vs_malformed_selection) ... ok
+test_O02_closed_schema_and_full_source_pin (act0_support_future_unit.FutureOwner.test_O02_closed_schema_and_full_source_pin) ... ok
+test_O03_collision_no_predelete (act0_support_future_unit.FutureOwner.test_O03_collision_no_predelete) ... ok
+test_O04_immutable_transport_and_storage_positive (act0_support_future_unit.FutureOwner.test_O04_immutable_transport_and_storage_positive) ... ok
+test_O12_native_image_and_container_inspection_guards (act0_support_future_unit.FutureOwner.test_O12_native_image_and_container_inspection_guards) ... ok
+test_O13_native_collision_error_and_malformed_absence (act0_support_future_unit.FutureOwner.test_O13_native_collision_error_and_malformed_absence) ... ok
+test_O14_final_absence_and_removal_ack_custody (act0_support_future_unit.FutureOwner.test_O14_final_absence_and_removal_ack_custody) ... ok
+test_O05_reject_tag_host_scope_worker_storage (act0_support_future_unit.FutureOwner.test_O05_reject_tag_host_scope_worker_storage) ... ok
+test_O06_complete_install_and_failure_stop (act0_support_future_unit.FutureOwner.test_O06_complete_install_and_failure_stop) ... ok
+test_O07_timeout_retains_partial_and_unknown_creation (act0_support_future_unit.FutureOwner.test_O07_timeout_retains_partial_and_unknown_creation) ... ok
+test_O08_exact_id_retirement_and_repeated_stop (act0_support_future_unit.FutureOwner.test_O08_exact_id_retirement_and_repeated_stop) ... ok
+test_O09_generation_and_live_owner_quarantine (act0_support_future_unit.FutureOwner.test_O09_generation_and_live_owner_quarantine) ... ok
+test_O10_sequential_generation_and_removal_failure (act0_support_future_unit.FutureOwner.test_O10_sequential_generation_and_removal_failure) ... ok
+test_C01_exact_registry_lifecycle_and_original_bytes_positive (act0_support_future_unit.FutureCapture.test_C01_exact_registry_lifecycle_and_original_bytes_positive) ... ok
+test_C02_wrong_id_phase_label_and_inactive (act0_support_future_unit.FutureCapture.test_C02_wrong_id_phase_label_and_inactive) ... ok
+test_C03_changed_operand_CA_head_argv_source (act0_support_future_unit.FutureCapture.test_C03_changed_operand_CA_head_argv_source) ... ok
+test_C04_duplicate_missing_start_result_and_success_capture_gap (act0_support_future_unit.FutureCapture.test_C04_duplicate_missing_start_result_and_success_capture_gap) ... ok
+test_C05_native_failure_and_early_semantic_vs_setup (act0_support_future_unit.FutureCapture.test_C05_native_failure_and_early_semantic_vs_setup) ... ok
+test_C06_subtest_cleanup_and_IO_failure_not_success (act0_support_future_unit.FutureCapture.test_C06_subtest_cleanup_and_IO_failure_not_success) ... ok
+test_C07_clean_success_missing_capture_phases (act0_support_future_unit.FutureCapture.test_C07_clean_success_missing_capture_phases) ... ok
+test_C08_ordinary_cleanup_error_and_failure_preserve_evidence (act0_support_future_unit.FutureCapture.test_C08_ordinary_cleanup_error_and_failure_preserve_evidence) ... ok
+test_C09_owned_blob_corruption_final_audit (act0_support_future_unit.FutureCapture.test_C09_owned_blob_corruption_final_audit) ... ok
+test_O11_actual_public_malformed_opt_in_no_fallback (act0_support_future_unit.FuturePublic.test_O11_actual_public_malformed_opt_in_no_fallback) ... ok
+test_O15_actual_public_valid_preimport_DSN (act0_support_future_unit.FuturePublic.test_O15_actual_public_valid_preimport_DSN) ... ok
+test_R1_uncertain_removal_reentry_never_replays (act0_support_corrections_unit.SupportCorrections.test_R1_uncertain_removal_reentry_never_replays) ... ok
+test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) ... 
+  test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) (case='setup-assertion') ... FAIL
+  test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) (case='cleanup-assertion') ... FAIL
+  test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) (case='teardown-assertion') ... FAIL
+
+======================================================================
+FAIL: test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) (case='setup-assertion')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py", line 295, in test_R2_real_unittest_subtest_assertion_and_error
+    self.assertEqual((diagnostic['kind'], diagnostic['test_id'], diagnostic['exception_type'], diagnostic['phase']),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     ('addSubTest', self.fixture.E2, exception.__name__, phase))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('add[83 chars]er_actual_selection_refuses_commit', 'AssertionError', 'body') != ('add[83 chars]er_actual_selection_refuses_commit', 'AssertionError', 'setup')
+
+First differing element 3:
+'body'
+'setup'
+
+  ('addSubTest',
+   'test_activation_enclosure.ActivationEnclosure.test_E2_committed_flip_after_actual_selection_refuses_commit',
+   'AssertionError',
+-  'body')
++  'setup')
+
+======================================================================
+FAIL: test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) (case='cleanup-assertion')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py", line 295, in test_R2_real_unittest_subtest_assertion_and_error
+    self.assertEqual((diagnostic['kind'], diagnostic['test_id'], diagnostic['exception_type'], diagnostic['phase']),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     ('addSubTest', self.fixture.E2, exception.__name__, phase))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('add[85 chars]_actual_selection_refuses_commit', 'AssertionError', 'body') != ('add[85 chars]_actual_selection_refuses_commit', 'AssertionError', 'cleanup')
+
+First differing element 3:
+'body'
+'cleanup'
+
+  ('addSubTest',
+   'test_activation_enclosure.ActivationEnclosure.test_E2_committed_flip_after_actual_selection_refuses_commit',
+   'AssertionError',
+-  'body')
++  'cleanup')
+
+======================================================================
+FAIL: test_R2_real_unittest_subtest_assertion_and_error (act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error) (case='teardown-assertion')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py", line 295, in test_R2_real_unittest_subtest_assertion_and_error
+    self.assertEqual((diagnostic['kind'], diagnostic['test_id'], diagnostic['exception_type'], diagnostic['phase']),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     ('addSubTest', self.fixture.E2, exception.__name__, phase))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('add[85 chars]_actual_selection_refuses_commit', 'AssertionError', 'body') != ('add[85 chars]_actual_selection_refuses_commit', 'AssertionError', 'cleanup')
+
+First differing element 3:
+'body'
+'cleanup'
+
+  ('addSubTest',
+   'test_activation_enclosure.ActivationEnclosure.test_E2_committed_flip_after_actual_selection_refuses_commit',
+   'AssertionError',
+-  'body')
++  'cleanup')
+
+----------------------------------------------------------------------
+Ran 26 tests in 1.490s
+
+FAILED (failures=3)
