@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/02-settlement.profile.json",
+  "profile_sha256": "d45038e7262413ec59e2e3eebac4c34d914ea2c0db66bbdc1d604416cadd1f4c",
+  "source_sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc",
+  "destination_path": "exchange/SETTLEMENT-2026-10-01.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "B_l12_independent"
+}

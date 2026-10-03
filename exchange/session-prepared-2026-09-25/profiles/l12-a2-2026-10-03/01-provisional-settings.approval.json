@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/01-provisional-settings.profile.json",
+  "profile_sha256": "69fe4fb1ecf19e9dfdb41a5dbb7ca15e9e8f4d3521d1173432d5902e747a4972",
+  "source_sha256": "04714312aae1a99abbf612a4223e967cda55afa9bc0a66fe40da8ddb5f6b7351",
+  "destination_path": "exchange/PROVISIONAL_SETTINGS.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "B_l12_independent"
+}

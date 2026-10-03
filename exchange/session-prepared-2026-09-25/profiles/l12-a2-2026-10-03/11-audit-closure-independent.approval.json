@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/11-audit-closure-independent.profile.json",
+  "profile_sha256": "f4d887fd88c71081c47121996b57a608e44865d36d9cdf57f9930da815d56f14",
+  "source_sha256": "1613ae6b0843f9eaf4a272ab2756cfcee51e083c10a5d89fd12712ef140df969",
+  "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-INDEPENDENT-VERDICT-2026-10-02.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "B_l12_independent"
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/13-c33-status.profile.json",
+  "profile_sha256": "12d86dcdf0bd0b7a6f61ba8f260789eff9be0916634062b44260e901f0e851e6",
+  "source_sha256": "db6195758151af422601b82344a6de72feeed4081e5211dfbd1cda2a9888b705",
+  "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-C33-CLOSED-STATUS-RECONCILIATION-2026-10-02.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "B_l12_independent"
+}

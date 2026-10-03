@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/10-audit-closure-proposal.profile.json",
+  "profile_sha256": "3232177ed5b6b1768c7c9f9964bd56a0b5324cc60294c80f2e5f5ca7ba534fee",
+  "source_sha256": "e9df96f11d19f139b4545becf8233153fa17c243638a28e3c1323f06e1da5608",
+  "destination_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-CLOSURE-AFTER-R232-PROPOSAL-2026-10-02.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "B_l12_independent"
+}
