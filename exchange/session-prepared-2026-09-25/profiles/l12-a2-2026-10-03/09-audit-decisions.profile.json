@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "source_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md",
+  "source_sha256": "1e8f8bdcf6b3abd05daf8f4e63b6b327b6a9fb0ee373f5adbc5ddf4fcd750fb1",
+  "destination_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 9
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 118,
+      "start_byte": 30,
+      "end_byte": 50
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 119,
+      "start_byte": 34,
+      "end_byte": 54
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 120,
+      "start_byte": 25,
+      "end_byte": 45
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 121,
+      "start_byte": 26,
+      "end_byte": 46
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 122,
+      "start_byte": 43,
+      "end_byte": 63
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 123,
+      "start_byte": 20,
+      "end_byte": 40
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 124,
+      "start_byte": 50,
+      "end_byte": 70
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 125,
+      "start_byte": 41,
+      "end_byte": 61
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 126,
+      "start_byte": 51,
+      "end_byte": 71
+    }
+  ],
+  "machine_numbers": [],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": null,
+    "disclosures": []
+  }
+}

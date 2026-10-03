@@ -1,0 +1,715 @@
+{
+  "version": 1,
+  "maker": "F",
+  "task_tier": "T0/off cliff",
+  "requested_model": "GPT-6.1 Sol High",
+  "served_telemetry": null,
+  "status": "AUTHOR_ONLY_UNAPPROVED_UNCOPIED",
+  "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+  "source_tree": "43b479a3d433fba137c6f11f8ebf6cd2d01f35c7",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "original_allowlist_manifest_sha256": "ae52521a28aa813c48f968f9b4b55a2cfa767ee7e79135ba4d661adc89a16c28",
+  "source_count": 13,
+  "source_bytes": 394613,
+  "guard": {
+    "path": "packages/spine/pii.py",
+    "bytes": 12848,
+    "sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+    "empty_initializers": [
+      "packages/__init__.py",
+      "packages/spine/__init__.py"
+    ],
+    "execution_scope": "Authenticated pinned guard only, private namespace and public diagnostic filename; standard-library re; no helper/package import or discovery"
+  },
+  "cofounder_comparator": {
+    "source_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "path": "evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md",
+    "bytes": 28335,
+    "sha256": "71bb6a5b391f977c3b32358fb6a07202ae163440844383b24007a8416d6f4a24",
+    "line": 148,
+    "equal_capture_intervals": [
+      [
+        73,
+        79
+      ],
+      [
+        237,
+        243
+      ]
+    ],
+    "matching": "case-insensitive whole-word on original bytes",
+    "token_printed_saved_or_separately_hashed": false
+  },
+  "total_account_spans": 14,
+  "total_cofounder_spans": 0,
+  "registered_email_hits": 0,
+  "unregistered_email_hits": 0,
+  "unallowed_phone_hits": 0,
+  "machine_exceptions": 0,
+  "digest_annotations": 0,
+  "a1_changed_path_check": {
+    "commit": "385642f02f11d86aee8dc2d3e37b772f0260616a",
+    "parent": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "changed_paths": [
+      "exchange/FOUNDER-RELEASES-Q33-Q35-Q38-2026-10-03.md",
+      "exchange/PRESUMED_RULINGS.md",
+      "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.json",
+      "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.md",
+      "exchange/RETRIEVABLE-2026-10-03-L12-A1.md",
+      "exchange/RULINGS_2026-09-30.md",
+      "session/HANDOFF_LOG.md"
+    ],
+    "overlap": []
+  },
+  "history": "All13 fixed-main destinations positively absent; no existing main blob or disclosure to change. Entire selected source remains input; profile describes only explicit original-coordinate transformations. Historical statuses are not rewritten.",
+  "pending_permissions_at_dispatch": [
+    "Q39",
+    "Q40",
+    "Q41"
+  ],
+  "missing_supporting_reports": "After future reviewed A2 carry, four of the finite nine selected reports remain assigned L12-B; no complete repository census.",
+  "raw37_preservation": "Still rejected/held; no payload saved here or elsewhere.",
+  "output_sha256": null,
+  "copy_helper_executed": false,
+  "candidate_created_or_changed": false,
+  "actual_review_size": null,
+  "rows": [
+    {
+      "id": 1,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/PROVISIONAL_SETTINGS.md",
+      "source_bytes": 42315,
+      "source_sha256": "04714312aae1a99abbf612a4223e967cda55afa9bc0a66fe40da8ddb5f6b7351",
+      "source_lf": 193,
+      "destination_path": "exchange/PROVISIONAL_SETTINGS.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/01-provisional-settings.profile.json",
+      "profile_bytes": 666,
+      "profile_sha256": "69fe4fb1ecf19e9dfdb41a5dbb7ca15e9e8f4d3521d1173432d5902e747a4972",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "PROVISIONAL_SETTINGS.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "PROVISIONAL_SETTINGS.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/SETTLEMENT-2026-10-01.md",
+      "source_bytes": 35207,
+      "source_sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc",
+      "source_lf": 243,
+      "destination_path": "exchange/SETTLEMENT-2026-10-01.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/02-settlement.profile.json",
+      "profile_bytes": 668,
+      "profile_sha256": "d45038e7262413ec59e2e3eebac4c34d914ea2c0db66bbdc1d604416cadd1f4c",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "SETTLEMENT-2026-10-01.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "SETTLEMENT-2026-10-01.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/SETTLEMENT-REGISTER-2026-10-01.md",
+      "source_bytes": 102982,
+      "source_sha256": "20b7dc20dfbcb22e072cd970d82f4b6ad8c673bfd53cae3eab98d3ebaf1e7a61",
+      "source_lf": 1384,
+      "destination_path": "exchange/SETTLEMENT-REGISTER-2026-10-01.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/03-settlement-register.profile.json",
+      "profile_bytes": 686,
+      "profile_sha256": "cdd9164464878a82edd2cfe8099de084b13cdaf8e9f554adb74d0e170fb34d0a",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "SETTLEMENT-REGISTER-2026-10-01.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "SETTLEMENT-REGISTER-2026-10-01.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-RESERVED-2026-10-01.md",
+      "source_bytes": 39567,
+      "source_sha256": "dbc5aadc93253e25fa2542b6253dea534f25249ccfad487bb51849d978b8687f",
+      "source_lf": 117,
+      "destination_path": "exchange/QUESTIONS-RESERVED-2026-10-01.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/04-questions-reserved.profile.json",
+      "profile_bytes": 684,
+      "profile_sha256": "a5fa3f7223a90105d18af0bcf12feab751d837f64df6d65b246bea1e63d84f97",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "QUESTIONS-RESERVED-2026-10-01.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "QUESTIONS-RESERVED-2026-10-01.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-SETTLEMENT-2026-10-01.md",
+      "source_bytes": 77965,
+      "source_sha256": "6679a071784e9b76aa9feb7dc5468c6037cee05ee4223435c325f98300a6ef36",
+      "source_lf": 598,
+      "destination_path": "exchange/QUESTIONS-SETTLEMENT-2026-10-01.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/05-questions-settlement.profile.json",
+      "profile_bytes": 828,
+      "profile_sha256": "ccac6e0d698c05c9848918db8843b8b015b2dc83a6913a23caa429dc56b623dd",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 1,
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 483,
+          "start_byte": 63,
+          "end_byte": 83
+        }
+      ],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "QUESTIONS-SETTLEMENT-2026-10-01.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "QUESTIONS-SETTLEMENT-2026-10-01.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-QG1-DELEGATED-RECORD-2026-10-02.md",
+      "source_bytes": 3671,
+      "source_sha256": "975a0f23652252d6827fd27271b9c25f32205ef5dbc4327da52276b482ffc94e",
+      "source_lf": 33,
+      "destination_path": "exchange/QUESTIONS-QG1-DELEGATED-RECORD-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/06-questions-qg1.profile.json",
+      "profile_bytes": 847,
+      "profile_sha256": "3a70ce57a70ae38cd9484fed3d352280849a6433f84a0a5cea4a5ceb43f54184",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 1,
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 11,
+          "start_byte": 35,
+          "end_byte": 55
+        }
+      ],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "QUESTIONS-QG1-DELEGATED-RECORD-2026-10-02.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "QUESTIONS-QG1-DELEGATED-RECORD-2026-10-02.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-GS1-EXACT-BUILD-RETRY-2026-10-02.md",
+      "source_bytes": 3189,
+      "source_sha256": "c1c4a76bee5569042e39372fca17e493427396b98e90a360e1acb4282a94ed10",
+      "source_lf": 21,
+      "destination_path": "exchange/QUESTIONS-GS1-EXACT-BUILD-RETRY-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/07-questions-gs1.profile.json",
+      "profile_bytes": 848,
+      "profile_sha256": "e06d817a084619fab15317c7d0b7ef669825e6f715575fe5178fd1bc7aa8029b",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 1,
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 8,
+          "start_byte": 53,
+          "end_byte": 73
+        }
+      ],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "QUESTIONS-GS1-EXACT-BUILD-RETRY-2026-10-02.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "QUESTIONS-GS1-EXACT-BUILD-RETRY-2026-10-02.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md",
+      "source_bytes": 3440,
+      "source_sha256": "d4bcc59d60d86dc491d95b601cceb0efe673c3ec69dd2eb56febdec1abad045b",
+      "source_lf": 13,
+      "destination_path": "exchange/QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/08-questions-integration.profile.json",
+      "profile_bytes": 860,
+      "profile_sha256": "12911d862d071cfa33a9c1120aae62a822a6c4986a3feda58d4477b0eeed5b90",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 1,
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 7,
+          "start_byte": 24,
+          "end_byte": 44
+        }
+      ],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md"
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md",
+      "source_bytes": 57506,
+      "source_sha256": "1e8f8bdcf6b3abd05daf8f4e63b6b327b6a9fb0ee373f5adbc5ddf4fcd750fb1",
+      "source_lf": 230,
+      "destination_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/09-audit-decisions.profile.json",
+      "profile_bytes": 2058,
+      "profile_sha256": "801a62db9266a880a5cb75df81af6200b1d3459db65d0f6ee217bb4e6040952a",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 9,
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 118,
+          "start_byte": 30,
+          "end_byte": 50
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 119,
+          "start_byte": 34,
+          "end_byte": 54
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 120,
+          "start_byte": 25,
+          "end_byte": 45
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 121,
+          "start_byte": 26,
+          "end_byte": 46
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 122,
+          "start_byte": 43,
+          "end_byte": 63
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 123,
+          "start_byte": 20,
+          "end_byte": 40
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 124,
+          "start_byte": 50,
+          "end_byte": 70
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 125,
+          "start_byte": 41,
+          "end_byte": 61
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 126,
+          "start_byte": 51,
+          "end_byte": 71
+        }
+      ],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "session-prepared-2026-09-25"
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-CLOSURE-AFTER-R232-PROPOSAL-2026-10-02.md",
+      "source_bytes": 17481,
+      "source_sha256": "e9df96f11d19f139b4545becf8233153fa17c243638a28e3c1323f06e1da5608",
+      "source_lf": 112,
+      "destination_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-CLOSURE-AFTER-R232-PROPOSAL-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/10-audit-closure-proposal.profile.json",
+      "profile_bytes": 950,
+      "profile_sha256": "3232177ed5b6b1768c7c9f9964bd56a0b5324cc60294c80f2e5f5ca7ba534fee",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 1,
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 87,
+          "start_byte": 2,
+          "end_byte": 22
+        }
+      ],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "session-prepared-2026-09-25"
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-INDEPENDENT-VERDICT-2026-10-02.md",
+      "source_bytes": 4537,
+      "source_sha256": "1613ae6b0843f9eaf4a272ab2756cfcee51e083c10a5d89fd12712ef140df969",
+      "source_lf": 41,
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-INDEPENDENT-VERDICT-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/11-audit-closure-independent.profile.json",
+      "profile_bytes": 816,
+      "profile_sha256": "f4d887fd88c71081c47121996b57a608e44865d36d9cdf57f9930da815d56f14",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "session-prepared-2026-09-25"
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-ROOT-ADJUDICATION-2026-10-02.md",
+      "source_bytes": 4267,
+      "source_sha256": "4d312bf59c32bf6831b0e713c44b782d58bd6cad15f501e17a3360351575f57f",
+      "source_lf": 21,
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-ROOT-ADJUDICATION-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/12-audit-closure-root.profile.json",
+      "profile_bytes": 812,
+      "profile_sha256": "4fc42ca75e748b354d7d756006fe6c3e7d287669c8ca611bfd81bc173f93f485",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "session-prepared-2026-09-25"
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-C33-CLOSED-STATUS-RECONCILIATION-2026-10-02.md",
+      "source_bytes": 2486,
+      "source_sha256": "db6195758151af422601b82344a6de72feeed4081e5211dfbd1cda2a9888b705",
+      "source_lf": 17,
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-C33-CLOSED-STATUS-RECONCILIATION-2026-10-02.md",
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a2-2026-10-03/13-c33-status.profile.json",
+      "profile_bytes": 792,
+      "profile_sha256": "12d86dcdf0bd0b7a6f61ba8f260789eff9be0916634062b44260e901f0e851e6",
+      "status": "MAKER_READY_FOR_DIFFERENT_REVIEW_UNAPPROVED_UNCOPIED",
+      "account_prefix_candidates": 0,
+      "account_spans": [],
+      "cofounder_matches": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_hits": 0,
+      "unallowed_phone_hits": 0,
+      "machine_exceptions": [],
+      "digest_annotations": [],
+      "main_absence": {
+        "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+        "status": "ABSENT_FROM_AVAILABLE_ANCESTOR_TREE",
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestors": [
+          {
+            "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+            "raw_bytes": 2030,
+            "raw_sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96",
+            "selected_component": "exchange"
+          },
+          {
+            "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+            "raw_bytes": 4467,
+            "raw_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41",
+            "selected_component": "session-prepared-2026-09-25"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "source_path": "exchange/QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md",
+  "source_sha256": "d4bcc59d60d86dc491d95b601cceb0efe673c3ec69dd2eb56febdec1abad045b",
+  "destination_path": "exchange/QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 1
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 7,
+      "start_byte": 24,
+      "end_byte": 44
+    }
+  ],
+  "machine_numbers": [],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": null,
+    "disclosures": []
+  }
+}

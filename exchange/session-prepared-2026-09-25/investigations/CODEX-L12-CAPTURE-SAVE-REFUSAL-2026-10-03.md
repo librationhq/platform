@@ -1,0 +1,8 @@
+# L12 raw-capture preservation — automatic review refusal
+F reported the following native refusal before process creation on the exact37-file preservation charge. Root records F's verbatim supplied tool error; root did not independently rerun the refused command. No destination, manifest or preservation handback was created, and no alternate save or retry is armed.
+
+```text
+CreateProcess { message: "Rejected(\"This action was rejected due to unacceptable risk.\nReason: The action copies 37 raw capture and accounting files—including admitted literal local account coordinates and other potentially sensitive evidence—into a repository with a public-cloud remote; the user did not specifically authorize that payload’s disclosure to this destination.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\")" }
+```
+
+Source charge: briefs/CODEX-L12-A1-CAPTURE-PRESERVATION-2026-10-03.md2692/a1b7cfcc05eae717169549339b461d7b2ae475714b03c6b9ac3090b510dd5b0d. The exact task-local sources remain where the successful native copy left them. Q41 requests a new explicit custody disposition; its recommendation supplies no answer. Root has told the founder the action, reason and stopped status. U4 public-source contract work continues independently. Existing Q39 and new Q40 are different scope decisions; the five earlier approvals remain answered.
