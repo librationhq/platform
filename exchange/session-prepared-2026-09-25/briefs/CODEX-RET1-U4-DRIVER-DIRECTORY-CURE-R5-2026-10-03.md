@@ -1,0 +1,13 @@
+# RET1/U4 — exact native-projection directory cure
+
+D maker, GPT-6.1 Sol High. B and root check the new source; D does not accept it. T3 support source, off the execution cliff. One finite filesystem correction, no new import or native run.
+
+The actual R4 load passed its real3.3.4/binary/private-metadata guard, but one intermediate directory is0755. Source legacy_seed_runner_r4.py172 uses dst.parent.mkdir(mode=0700,parents=True,exist_ok=True); Python's intermediate parents do not inherit the requested leaf mode. Root, F and B independently observed INNER/driver/psycopg_binary0755, enclosed by0700 roots; all18 files are0600. Original captures remain unchanged, and no disclosure is observed. This qualifies the universal0700 claim, not the observed import.
+
+Prepare a separate H/legacy_seed_runner_r5.py from exact R4 runner28853/65338d9d5e38404b5b5c5db45bc03e51945a8259ac3c74449effd984a1023b07. Change only native-projection directory creation and the minimal explanatory text needed. Create every required relative ancestor explicitly under the new private driver root at0700; validate existing intermediates are canonical, non-symlink, owned by this process and actually0700. Never repair an unexpected existing directory by chmod/adoption. Keep source buffers, metadata, finder, version guard, main, seed/allocator, and the prior evidence unchanged. Do not refactor or remove the dormant R4 load-only helper; no new load-only entry or repeat is requested.
+
+Keep all R4 files exact. Write H/DIRECTORY-CURE-R5.md and H/DIRECTORY-MANIFEST-R5.json with old/new source identities, complete small diff, inherited original/R4 dependency-manifest binding, concrete directory rule and changed-callable comparison. The report should be concise and distinguish unrun R5 from measured R4 import. No replication of all supplier descriptions is needed; bind their already pinned manifest.
+
+Only inert parsing/diff/hash checks. Do not execute the helper, create any probe/output home, import subject/dependencies, run Docker/SQL/DB/full installation, change invocation/config/admission files, touch old captures or chmod anything. R5 will need B/root source review and a coherent separately reviewed full-install invocation before actual qualification. An unchanged load algorithm in R5 is source evidence; do not claim a native R5 PASS.
+
+Write only those three new ordinary H files. No Git/product/canon/sealed/held/private/secret/transcript/provider/paid/Q39-Q42/stopped action. Guard refusal stops that exact step verbatim, without workaround. Freeze and stop for different review. F is separately curing the product plan; do not edit its plan or product sources.
