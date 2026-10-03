@@ -1,0 +1,91 @@
+{
+  "capture_bytes": 19114,
+  "capture_files": 8,
+  "copies": [
+    {
+      "bytes": 11269,
+      "copy": "outer/INVOCATION.json",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "a145b1918a8f3ee04d7dceda0037f1435d9adcdc42780d11b6ca39b0cf67f6ac",
+      "source": "/private/tmp/libration-act0-q01-outer-20261003/INVOCATION.json"
+    },
+    {
+      "bytes": 635,
+      "copy": "outer/RESULT.json",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "6afec8366042beacf16dfd811c60583a9717dfae4287239a33719e5191aabb91",
+      "source": "/private/tmp/libration-act0-q01-outer-20261003/RESULT.json"
+    },
+    {
+      "bytes": 150,
+      "copy": "outer/stdout.bin",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "6b6bcfd93d4f3165e07a684f275bcbc8e49811012f2b3aae9a202052c9784110",
+      "source": "/private/tmp/libration-act0-q01-outer-20261003/stdout.bin"
+    },
+    {
+      "bytes": 0,
+      "copy": "outer/stderr.bin",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "/private/tmp/libration-act0-q01-outer-20261003/stderr.bin"
+    },
+    {
+      "bytes": 5300,
+      "copy": "inner/INVOCATION.json",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "fbd3aed44c4b13957f205ccd1717085efdb87b59b569295f235bb205b45aa7c9",
+      "source": "/private/tmp/libration-act0-q01-run-20261003/INVOCATION.json"
+    },
+    {
+      "bytes": 948,
+      "copy": "inner/RESULT.json",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "ebcf78c69c5c1d9bb0e727206e2c655be8cf04d46ba1400526d858a41a173b20",
+      "source": "/private/tmp/libration-act0-q01-run-20261003/RESULT.json"
+    },
+    {
+      "bytes": 540,
+      "copy": "inner/stdout.bin",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "cbaf0cc00a5aa12f645fb6eb9141a83ee12f4e743f8a2ba62d87a101c9e3a883",
+      "source": "/private/tmp/libration-act0-q01-run-20261003/stdout.bin"
+    },
+    {
+      "bytes": 272,
+      "copy": "inner/stderr.bin",
+      "observed_source_gid": 0,
+      "observed_source_mode": "0600",
+      "observed_source_uid": 501,
+      "sha256": "f8bc9796dd4100edf49447615001716c02d838ff953507b18d842fc17155fbe1",
+      "source": "/private/tmp/libration-act0-q01-run-20261003/stderr.bin"
+    }
+  ],
+  "independent_door": {
+    "bytes": 8618,
+    "path": "../../doors/CODEX-ACT0-Q01-RUN-EVIDENCE-INDEPENDENT-DOOR-2026-10-04.md",
+    "sha256": "c0dfdb11c9cda33d6a37994b162d3112850b6d8eaf64df171e31bb424e0ac8f2"
+  },
+  "performer_receipt": {
+    "bytes": 21058,
+    "path": "../../investigations/CODEX-ACT0-Q01-PURE-RUN-RECEIPT-2026-10-04.md",
+    "sha256": "5b6e73c57bf10da0efc226f8b595b0fcaaeac890c6c6b775de0d17506f50e6c8"
+  },
+  "purpose": "Byte-identical ordinary backup of the eight verified captures of the single ACT0 pure Q01 operation; no replay or broader capability claim.",
+  "root_clock_observation_utc": "2026-10-03 19:17:13 UTC",
+  "schema_version": 1
+}

@@ -52,3 +52,42 @@ The proposed15-second child wall and2/2-second retirement graces remain provisio
 With both requirements cured and a separate exact dispatch, a genuine pass can establish only Q01's pure refusal-before-apparatus-entry, three isolated ownership states, probe-handle preservation and the recorded one-method execution/custody. It cannot establish actual native thread cancellation, quarantined-DB retirement, E1–E4/P01–P03/C1–C4, the instrument, proof/capture, ACT admission/activation, a floor or landing. All U1–U7 limits remain where relevant. No observed result exists now; the whole candidate remains UNRUN.
 
 No subject import, tests, driver, filesystem capture allocation, SQL, DB, Docker, network, Git mutation, source fix, private/vault/transcript/client-state/held-consumer/raw37 access or Q39–Q43 retry occurred. The ACT held-scope proposal is separate and was not read. No actual guard refusal occurred. The sole write is this ordinary door. **STOP — return the two finite requirements to root; no execution armed.**
+
+## A1 — independent successor-support recheck
+
+**READY FOR EXACT DISPATCH at source/operation qualification scope. QP-F1 and QP-F2 are closed. No execution is authorized or observed by this report.** The original 9,161-byte NOT READY verdict remains intact and records the first subject's defects. D checked B's successor; D authored neither support literal nor the witness. T3, off the execution cliff; requested Sol High, served telemetry unobserved.
+
+### Actual identity and scope
+
+The complete amended charge is 6,837 bytes / SHA256 `1ae34a42b5960f8e38c2aba0a92293fdc25ae92d121deabd52d0db7577cb9b29`. The complete proposal is 49,850 / `df0d46a17e856fd782446b6b648be3d7bdc96b3919d5c227eed9ae2289979036`; its unchanged original 23,881-byte prefix is `d05371e08cdefbaaa7ea54ea1e335804899a41d3388d4480842ee06d4c8c21da`, and the fully read 25,969-byte appendix is `33736a71827fb7bbe78115c29cda47a936225d63e1e1d6165b336ed65cab7820`.
+
+I independently extracted and inertly AST-parsed the actual successor literals from the authenticated UTF-8 bytes:
+
+| Literal | Half-open byte span | Bytes | SHA256 |
+|---|---|---:|---|
+| Sole prospective parent | [28332,38862) | 10,530 | `1732b588e20c78d39fb3984276119e0f157ec22ba2c5cba8f38f147fb9ab6a12` |
+| Sole prospective outer operation | [39144,44964) | 5,820 | `188bdfc0a2f96ac15df3fde3042e321fe461a1371eeb8702492106d0e9fbfc10` |
+
+The parent's sole embedded CHILD is exactly the unchanged 4,645-byte child / `d7e19e72a531e463b6504dc9920b677971134499937707e8ddf6ca59782c6ae9`. Exact comparison against the historical parent gives only the four-line supervisor-error branch insertion. The outer's literal span, parent digest, child digest, binary digest and environment match the actual buffers and approved operation. I also raw-hash checked all five frozen witness files against the proposal's unchanged table: enclosure25,999/32163f19…, inventory65,941/8cd1da0e…, CASE-MAP18,646/813976e1…, HANDOFF19,534/db9d897d…, MANIFEST23,889/8e1ac180…. Their complete prior review is retained; this is no repeated witness audit or new interpreter observation.
+
+### QP-F1 — closed
+
+Parent literal lines68–71 test the presence of `parent_exception_type` before the line72 success branch and force `SUPERVISOR_SETUP_FAILURE`, exit2. Thus even a subsequently reaped child with native exit0 and valid raw JSON cannot turn a recorded supervisor exception into PASSED. Retirement failure has the earlier distinct exit3 branch. Native child exit, raw captures and available child JSON remain independently retained. The unchanged child/positive predicate is preserved rather than replaced with inferred success.
+
+### QP-F2 — closed
+
+The new complete outer operation supplies the previously absent custody owner. It verifies the fixed binary identity and actual parent/child buffers, refuses an existing inner home, exclusively creates its own requested0700 home and O_EXCL0600 files, and retains INVOCATION, native parent exit/PID/reaping state, complete or explicitly partial raw parent streams, elapsed time and RESULT. Parent launch uses the fixed binary with `-I -S -B`, explicit `{'LC_ALL':'C'}`, cwd `/private/tmp`, DEVNULL stdin and a new session. No third support script is improvised.
+
+Outer literal lines62–80 keep a live parent, timeout, outer exception, nonzero parent exit, malformed/missing result or failed identity join nonpositive. The positive path checks the exact parent announcement against the actual inner RESULT identity, its PASSED/native-exit/reaped/no-timeout/no-retirement-error/no-supervisor-error fields, actual child raw-stream identities and child PASSED record. The retained parent already enforces the complete one-method/three-subtest oracle. Neither supervisor layer promotes a native failure.
+
+The 30-second outer wait is an observation bound with no signals or termination. A still-live parent leaves its PID, partial capture status and explicit executing-hand/root responsibility; it does not claim complete immutable captures or reaped ownership. The parent's unchanged 15-second child bound and2/2-second TERM/KILL-reap handling remain its responsibility. This is custody of the two created processes, not hostile-host containment or arbitrary-descendant retirement.
+
+The appended native-operation specification now fixes the exact shell-backed launch: verified outer bytes only, mechanically POSIX-single-quoted, `/usr/bin/env -i LC_ALL=C`, the fixed binary and `-I -S -B -c`, closed stdin; `/bin/zsh`, login=false, tty=false, workdir `/private/tmp`. The executor retains the tool's actual native exit/streams/session/elapsed receipt, including failure before outer home acquisition. It must wait for a running operation without adding termination, reconstructing a receipt, adopting another home or selecting an alternate runner. The final whole proposal identity must be pinned externally before extraction; the outer then checks its retained parent span. This is a concrete reviewed native operation, not permission to construct support at firing.
+
+### Remaining boundary and stop
+
+Before one exact dispatch, root must register the proposed15/2/2/30-second values under R209 and issue the separate run charge binding the complete proposal/literals, existing fixed interpreter and native-tool custody. These are provisional infrastructure bounds, not measured durations or production floors. Actual startup, permissions/modes, native exits, subtest outcomes and reaping remain unobserved. Failure to allocate or write a receipt is an actual native setup failure, never a recreated positive. No capture home was created here.
+
+A future genuine pass can establish only pure Q01 refusal before apparatus entry, the three isolated ownership states, probe preservation and the one-method execution/custody. All U1–U7 obligations remain, including unimplemented ACT instruments/serializers, native apparatus and held closure, admission/ceremony/provenance, clock/clone/capture/shard evidence and unobserved broader witnesses. Stage-two regeneration is still no admission or activation. Q39–Q44 remain unanswered; this scope releases none of them.
+
+No subject import, test/literal execution, interpreter observation, source fix, capture allocation, SQL/DB/Docker/network/provider/paid action, Git operation, held/private/vault/transcript/client-state/raw37 access or stopped-step retry occurred. Inert hash/AST/comparison checks only; no guard refusal occurred. The sole write is this appended independent report. **STOP — source/operation READY; actual firing and evidence judgment belong to separate root-authorized acts.**
