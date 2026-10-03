@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "bytes": 28835,
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "7277122858e50518504d3a3637fbd8c84b229b71d323badcb026e97d564a4818"
+    },
+    {
+      "bytes": 26505,
+      "path": "packages/spine/tests/act0_capture.py",
+      "sha256": "4d07a1eb97fd315a7fe5b2715426d4e9080cbac35f6fc74c960ec7d14a47ee36"
+    },
+    {
+      "bytes": 12935,
+      "path": "act0_runner.py",
+      "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+    }
+  ],
+  "root": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04",
+  "schema_version": 1
+}
