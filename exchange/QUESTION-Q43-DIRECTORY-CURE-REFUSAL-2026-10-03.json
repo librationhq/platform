@@ -1,0 +1,21 @@
+{
+  "record": "Pending Q43; R243 reserved, no answer or authority inferred",
+  "recorded_at": "2026-10-03 13:52:21 UTC",
+  "tier": "T1 ordinary question/refusal record; off execution cliff",
+  "source_tier": "T3 support source; no execution",
+  "state": "STOPPED_BEFORE_PROCESS_CREATION",
+  "refusal_verbatim": "CreateProcess { message: \"Rejected(\\\"This action was rejected due to unacceptable risk.\\nReason: This writes a new R5 source file and related artifacts under the source fixture, outside the explicitly permitted exchange/ reporting area; the broad user approval does not authorize this exact persistent source mutation.\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\\\")\" }",
+  "question": {
+    "title": "Q43 — May maker D retry the exact three-file directory-permission fix?\n\nThe completed R4 import passed its version and driver checks. Its saved evidence also shows one intermediate directory at 0755 inside private 0700 parent directories. No disclosure was observed. Future installations should create and verify every ancestor at 0700; the original evidence stays unchanged.\n\nFIRST RECOMMENDATION — authorize this bounded retry. Maker D may save only legacy_seed_runner_r5.py, DIRECTORY-CURE-R5.md and DIRECTORY-MANIFEST-R5.json under exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/ in the continuation record. The source change is limited to creating each native-library directory ancestor explicitly and refusing unexpected existing paths, owners or modes. B and I review the saved bytes independently. This permission does not authorize a run or a commit by D. The unsaved runner is 29,450 bytes, SHA256 0e59152038619530c0fe879283b3b871ab668d4e0cfd1b4760248e82e7d3fad6; it is not yet independently accepted.\n\nWhy first / most ambitious credible road: finish this concrete containment correction and then proceed toward the real product witnesses. Person consequence: future local evidence is consistently private; unexpected paths stop installation and require diagnosis. It adds a small source review, without changing anyone's platform promise or initiating paid work.\n\nSECOND RECOMMENDATION — retain the write hold and leave the fix for your own hand. Product-plan work continues, but this corrected installation path remains stopped. Person consequence: no existing evidence changes; you inherit the mechanical edit and the runtime proof is delayed.\n\nEvidence: the R4 result door and the exact R5 brief are already saved in the record. Automatic approval review rejected the write before execution, with this reason: “This writes a new R5 source file and related artifacts under the source fixture, outside the explicitly permitted exchange/ reporting area; the broad user approval does not authorize this exact persistent source mutation.” The named paths are beneath exchange/, but your standing rule requires an explicit release after this refusal. No R5 files were written. All other holds remain.",
+    "options": [
+      "Authorize the exact three-file R5 retry (Recommended)",
+      "Keep this write stopped"
+    ]
+  },
+  "brief": "exchange/session-prepared-2026-09-25/briefs/CODEX-RET1-U4-DRIVER-DIRECTORY-CURE-R5-2026-10-03.md",
+  "brief_sha256": "dec1b03d12573fa149f9ecd3dfeebd1910205b06a444e060922613c77b9acc23",
+  "actual_result_door": "exchange/session-prepared-2026-09-25/doors/CODEX-RET1-U4-DRIVER-LOAD-ONLY-R4-RESULT-DOOR-2026-10-03.md",
+  "actual_result_door_sha256": "57717686550b6da643dfa03543bf06105868293728098ab97ec27b5984df8ec6",
+  "unsaved_source": "Maker-reported identities; not independently accepted. No source saved elsewhere.",
+  "holds": "No retry, proxy, alternate destination, source import, runtime or evidence modification until exact permission. Independent plan correction continues."
+}
