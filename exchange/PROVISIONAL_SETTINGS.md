@@ -228,3 +228,15 @@ T1 ordinary registration under founderR209, read directly at RULINGS_2026-09-30.
 | PS-113 |2-second report-content policy for only the future owned fictional RET1/RX2/U4 expiry fixture; derived prose inherits it | Exercise real nonzero expiry through the actual database-clock producer, with no mocked ELIGIBLE/EXPIRED flag. It must be a separately named/versioned exercise policy that cannot replace the30-day fictional-campus policy. Exact fixture/install/role/source identity and bounded waits must be qualified and bound before runtime; none is supplied by this row |
 
 Maintained home will be packages/spine/retention/fictional_schedule.json; imported immutable DB rows are execution receipts of its exact version, not a second editable schedule. Current sources retain their version unless an attributed lawful correction selects them. Lawful interval-union tolling, exhaustion precedence, hold-purpose limits, no resurrection and append-only corrections follow the accepted composed plan. Other classes keep existing ratified values or explicit UNBOUND obligations; no all-class RET/RX closure. R209 permits the founder to strike these numbers at any time. Values remain PROVISIONAL and UNMEASURED.
+
+
+## RET1/U4 one native-library probe bounds — 2026-10-03T10:46:52.534525+00:00
+T0/off cliff ordinary root registration under PR298/R209. PROVISIONAL, UNMEASURED infrastructure supervision for exactly the independently reviewed probe; no person deadline, paid authority or product claim.
+
+| ID | Exact value and scope | Purpose and failure/revision rule |
+|---|---|---|
+| PS-114 | Each ordinary Docker image/listing/label/create/state call30seconds | Bound local owned-probe supervision. Preserve actual status/partial streams; timeout is failure, never success or permission to retry |
+| PS-115 | Attached initialization/start/SQL/shutdown120seconds total; native pg_ctl startup20 and shutdown15 within it | Measure actual embedded libraries in one fresh owned server. No silent increase or alternate attempt; retain primary and shutdown results separately |
+| PS-116 | One failure-log recovery15seconds; exact owned-container removal15seconds; ownership/absence checks retain PS114 | Retain failed cleanup/custody rather than claim clean. No broad deletion, foreign resource adoption or hard OS guarantee |
+
+The exact one-shot brief binds actual sources, immutable image, externally measured complete volume set, clean configuration and exercise scope. Only that dispatch arms runtime. A concrete native failure may justify a separately reviewed correction; these values do not block unrelated authorized work.
