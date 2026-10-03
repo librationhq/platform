@@ -1,0 +1,426 @@
+{
+  "base_alias": "P",
+  "baseline_proposal_included": false,
+  "baseline_rebound": false,
+  "checks_performed": [
+    "inert AST parse",
+    "inert compile (not exec)",
+    "raw byte/hash preservation"
+  ],
+  "classes": [
+    "BaselinePlanning",
+    "FutureOwner",
+    "FutureCapture",
+    "FuturePublic"
+  ],
+  "excluded_class": "BaselinePlanning",
+  "fixed_public_main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "future_method_count": 24,
+  "future_selection_classes": [
+    "FutureOwner",
+    "FutureCapture",
+    "FuturePublic"
+  ],
+  "holds": "Q39-Q44 unchanged",
+  "inputs": [
+    {
+      "bytes": 13742,
+      "path": "witnesses/act0-owned-support-2026-10-04/CONTRACT.md",
+      "sha256": "731ca58168bc4b0ac35ef5733eedd09398d8228c2f49ba490e3bd6af7c1a1e76"
+    },
+    {
+      "bytes": 35348,
+      "path": "witnesses/act0-owned-support-2026-10-04/test_act0_owned_support.py",
+      "sha256": "59d9582c4df452bd93716710741dac32bba3db790b338519e98f997952d550c3"
+    },
+    {
+      "bytes": 26931,
+      "path": "witnesses/act0-owned-support-2026-10-04/BASELINE-RUN-PROPOSAL.md",
+      "sha256": "c2ee42426dd693cc52ee359c05daf0d99dcd0cf7565c9cf6f52d804b26b3965c"
+    },
+    {
+      "bytes": 4191,
+      "path": "witnesses/act0-owned-support-2026-10-04/MANIFEST.json",
+      "sha256": "d929ca8834cf9559094c788255fb2f0447da944c6af7f7d67994e32b5a2d6c1f"
+    },
+    {
+      "bytes": 6223,
+      "path": "witnesses/act0-owned-support-2026-10-04/HANDOFF.md",
+      "sha256": "6143f633635ef7975e73252d09c8cccaae88e18652e1c4f696c18e7df7a8d917"
+    },
+    {
+      "bytes": 8659,
+      "path": "briefs/CODEX-ACT0-OWNED-SUPPORT-ORACLE-FINITE-CORRECTIONS-2026-10-04.md",
+      "sha256": "005fba966e042ba78552233714f6d82c064824435925ee3a22d97ae73619f656"
+    },
+    {
+      "bytes": 21040,
+      "path": "doors/CODEX-ACT0-OWNED-SUPPORT-ORACLE-AND-BASELINE-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "f473c3dd8c0a27cbe355e34e76b4ed9ed2a68c713705f5a0c2305f3db8c823e6"
+    },
+    {
+      "bytes": 9949,
+      "path": "briefs/CODEX-ACT0-OWNED-SUPPORT-INDEPENDENT-WITNESSES-2026-10-04.md",
+      "sha256": "4b4e9a805a99b7e9d2e4c11cb0f7c4a135f11fcf4206f164ab8a2046e19782c7"
+    },
+    {
+      "bytes": 21407,
+      "path": "investigations/CODEX-ACT0-OWNED-APPARATUS-PREPARATION-2026-10-04.md",
+      "sha256": "d6b78e17877674e23f8cfb7ddccf3c1ca9abd3e863c3107f51b4ca2738c34d1c"
+    },
+    {
+      "bytes": 16319,
+      "path": "doors/CODEX-ACT0-OWNED-APPARATUS-PLAN-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "fe7ec939454f2fccc020b415429ee52cc369af26b2a9ff70937437db2804b101"
+    }
+  ],
+  "method_count": 26,
+  "methods": [
+    {
+      "class": "BaselinePlanning",
+      "first_line": 107,
+      "last_line": 111,
+      "name": "test_B01_unselected_incumbent_planning_positive"
+    },
+    {
+      "class": "BaselinePlanning",
+      "first_line": 112,
+      "last_line": 114,
+      "name": "test_B02_explicit_partial_ACT_must_not_acquire"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 201,
+      "last_line": 212,
+      "name": "test_O01_absent_vs_malformed_selection"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 213,
+      "last_line": 229,
+      "name": "test_O02_closed_schema_and_full_source_pin"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 230,
+      "last_line": 234,
+      "name": "test_O03_collision_no_predelete"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 278,
+      "last_line": 279,
+      "name": "test_O04_immutable_transport_and_storage_positive"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 280,
+      "last_line": 325,
+      "name": "test_O12_native_image_and_container_inspection_guards"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 326,
+      "last_line": 340,
+      "name": "test_O13_native_collision_error_and_malformed_absence"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 341,
+      "last_line": 360,
+      "name": "test_O14_final_absence_and_removal_ack_custody"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 361,
+      "last_line": 370,
+      "name": "test_O05_reject_tag_host_scope_worker_storage"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 371,
+      "last_line": 381,
+      "name": "test_O06_complete_install_and_failure_stop"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 382,
+      "last_line": 390,
+      "name": "test_O07_timeout_retains_partial_and_unknown_creation"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 391,
+      "last_line": 398,
+      "name": "test_O08_exact_id_retirement_and_repeated_stop"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 399,
+      "last_line": 405,
+      "name": "test_O09_generation_and_live_owner_quarantine"
+    },
+    {
+      "class": "FutureOwner",
+      "first_line": 406,
+      "last_line": 411,
+      "name": "test_O10_sequential_generation_and_removal_failure"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 446,
+      "last_line": 458,
+      "name": "test_C01_exact_registry_lifecycle_and_original_bytes_positive"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 474,
+      "last_line": 489,
+      "name": "test_C02_wrong_id_phase_label_and_inactive"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 490,
+      "last_line": 508,
+      "name": "test_C03_changed_operand_CA_head_argv_source"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 509,
+      "last_line": 522,
+      "name": "test_C04_duplicate_missing_start_result_and_success_capture_gap"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 523,
+      "last_line": 535,
+      "name": "test_C05_native_failure_and_early_semantic_vs_setup"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 536,
+      "last_line": 549,
+      "name": "test_C06_subtest_cleanup_and_IO_failure_not_success"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 551,
+      "last_line": 567,
+      "name": "test_C07_clean_success_missing_capture_phases"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 568,
+      "last_line": 580,
+      "name": "test_C08_ordinary_cleanup_error_and_failure_preserve_evidence"
+    },
+    {
+      "class": "FutureCapture",
+      "first_line": 581,
+      "last_line": 591,
+      "name": "test_C09_owned_blob_corruption_final_audit"
+    },
+    {
+      "class": "FuturePublic",
+      "first_line": 594,
+      "last_line": 610,
+      "name": "test_O11_actual_public_malformed_opt_in_no_fallback"
+    },
+    {
+      "class": "FuturePublic",
+      "first_line": 612,
+      "last_line": 656,
+      "name": "test_O15_actual_public_valid_preimport_DSN"
+    }
+  ],
+  "native_qualification": "UNBOUND",
+  "new_refined_vectors": {
+    "C02": {
+      "count": 4,
+      "vectors": [
+        "inactive",
+        "wrong-current",
+        "unknown-id",
+        "wrong-label"
+      ]
+    },
+    "C07": {
+      "count": 3,
+      "vectors": [
+        "response-and-dependent-start-result-missing",
+        "start-and-dependent-result-missing",
+        "result-missing"
+      ]
+    },
+    "C08": {
+      "count": 2,
+      "vectors": [
+        "cleanup-addError",
+        "cleanup-addFailure"
+      ]
+    },
+    "C09": {
+      "count": 1,
+      "vectors": [
+        "owned-retained-blob-corruption"
+      ]
+    },
+    "O12": {
+      "container": [
+        "id",
+        "image",
+        "run-label",
+        "generation-label",
+        "network-name",
+        "network-id",
+        "loopback",
+        "port",
+        "running",
+        "mount-type",
+        "mount-destination",
+        "extra-mount"
+      ],
+      "count": 17,
+      "image": [
+        "id",
+        "os",
+        "architecture",
+        "extra-volume",
+        "missing-volume"
+      ]
+    },
+    "O13": {
+      "count": 9,
+      "operations": [
+        "container_absence",
+        "network_absence",
+        "port_probe"
+      ],
+      "variants": [
+        "collision",
+        "native-error",
+        "malformed"
+      ]
+    },
+    "O14": {
+      "absence_operations": [
+        "container_id_absence",
+        "network_id_absence"
+      ],
+      "absence_variants": [
+        "still-present",
+        "native-error",
+        "malformed"
+      ],
+      "count": 10,
+      "removal_operations": [
+        "container_remove",
+        "network_remove"
+      ],
+      "removal_variants": [
+        "native-error",
+        "malformed-ack"
+      ]
+    },
+    "O15": {
+      "count": 1,
+      "vectors": [
+        "valid-actual-public-preimport-DSN"
+      ]
+    }
+  },
+  "outputs": [
+    {
+      "bytes": 19314,
+      "path": "CONTRACT.md",
+      "sha256": "29b6fea0adefd8924050fd935a112e87b3bf730b262ac30bd451be3c01e28e6c"
+    },
+    {
+      "bytes": 6767,
+      "path": "CORRECTIONS.md",
+      "sha256": "b60bd8ceb3b92b87a0b2cbd2a1e08412abfdebc54232256c8c000980cd1b572b"
+    },
+    {
+      "bytes": 4729,
+      "path": "HANDOFF.md",
+      "sha256": "0a292f95531a8bf568b5bde3f51636b57d9714c1256c8e89180c39ff6e3becfd"
+    },
+    {
+      "bytes": 54887,
+      "path": "test_act0_owned_support.py",
+      "sha256": "976ed9f35fdaac48cb3f22eae6a67edc3ac19e20885c923dba39a1e7b6496565"
+    }
+  ],
+  "preserved": {
+    "BASELINE_SOURCE": {
+      "boundary": "complete evaluated original public helper string UTF-8",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    "BaselinePlanning": {
+      "boundary": "first AST line through final AST line, internal LF retained, final LF excluded",
+      "bytes": 3462,
+      "sha256": "2158291c5e03da2b408d3ae2e1cdebfa3d9e53e6a300d74fa9b4a7fe6e89821a"
+    },
+    "full_module": {
+      "boundary": "first AST line through final AST line, internal LF retained, final LF excluded",
+      "bytes": 366,
+      "sha256": "e02fd02d2eca7def407e7a526a6a0f5d78dfc85d9beae549af19aaa464b48c91"
+    },
+    "prefix_through_configuration": {
+      "boundary": "byte0 through byte before class ScriptedNative",
+      "bytes": 12635,
+      "sha256": "5de817aa829abdd23096fb8d1b40d0bd061f895b47dc5fb00934532c0b6a0816"
+    }
+  },
+  "public_inputs_retained": [
+    {
+      "bytes": 3843,
+      "path": "packages/spine/tests/db_util.py",
+      "semantic_read": "complete",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "bytes": 2220,
+      "path": "packages/spine/tests/local_tsa.py",
+      "semantic_read": "complete",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457"
+    },
+    {
+      "bytes": 28317,
+      "path": "packages/spine/tests/stranger_capture.py",
+      "semantic_read": "complete",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+    },
+    {
+      "bytes": 160961,
+      "path": "packages/spine/tests/test_living_loop.py",
+      "semantic_read": "only2597-2634",
+      "sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6"
+    }
+  ],
+  "real_runner_observer": "UNBOUND",
+  "role": "D oracle maker; F implementation; B/root different checker",
+  "schema_version": 1,
+  "status": "FROZEN_UNRUN_DIFFERENT_REVIEW_REQUIRED",
+  "subject_execution": false,
+  "unchanged_original_methods": [
+    "BaselinePlanning.test_B01_unselected_incumbent_planning_positive",
+    "BaselinePlanning.test_B02_explicit_partial_ACT_must_not_acquire",
+    "FutureOwner.test_O01_absent_vs_malformed_selection",
+    "FutureOwner.test_O02_closed_schema_and_full_source_pin",
+    "FutureOwner.test_O03_collision_no_predelete",
+    "FutureOwner.test_O05_reject_tag_host_scope_worker_storage",
+    "FutureOwner.test_O06_complete_install_and_failure_stop",
+    "FutureOwner.test_O07_timeout_retains_partial_and_unknown_creation",
+    "FutureOwner.test_O08_exact_id_retirement_and_repeated_stop",
+    "FutureOwner.test_O09_generation_and_live_owner_quarantine",
+    "FutureOwner.test_O10_sequential_generation_and_removal_failure",
+    "FutureCapture.test_C01_exact_registry_lifecycle_and_original_bytes_positive",
+    "FutureCapture.test_C03_changed_operand_CA_head_argv_source",
+    "FutureCapture.test_C04_duplicate_missing_start_result_and_success_capture_gap",
+    "FutureCapture.test_C05_native_failure_and_early_semantic_vs_setup",
+    "FutureCapture.test_C06_subtest_cleanup_and_IO_failure_not_success",
+    "FuturePublic.test_O11_actual_public_malformed_opt_in_no_fallback"
+  ]
+}
