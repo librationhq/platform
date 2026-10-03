@@ -254,3 +254,13 @@ T0/off cliff ordinary root registration under PR298/R209. PROVISIONAL infrastruc
 | PS-121 | Exercise worker41 maps only to host127.0.0.1 port5542 through5501+worker; isolated server max_connections150 | New exclusive UUID names/labels, internal network and exact owned volume. Port conflict fails without adopting or altering its occupant; no real-campus capacity claim |
 
 A later exact source/config/launcher review and root dispatch is still required. include_public_u3=false selects the original twenty-method allocation and does not execute those tests. Whole product/fixture/ACL/deferred behavior remains separately owed. No automatic paid/provider/held-source/main/CI or sealed grant follows.
+
+## ACT0 native lock-observation poll — PS-122, PR-219
+
+T0 ordinary registration under founder ruling209 (RULINGS_2026-09-30.md:488). PROVISIONAL and UNMEASURED, for the fictional ACT0 E3 exercise only. This is an observation interval inside the already proposed bounded lock-wait check, not a person's deadline, activation permission, runtime qualification or performance floor.
+
+| ID | Selected value and consumer | Reason and failure/revision rule |
+|---|---|---|
+| PS-122 | Nominal0.02-second pause between native backend-lock observations in ActivationEnclosure.test_E3_actual_tenant_lock_orders_close_before_flip | Permit repeated observation of the actual second connection waiting on the terminal owner without a tight Python spin. The enclosing monotonic deadline remains binding; a delayed observation cannot restart it or prove an unobserved lock. This value guarantees neither scheduling precision nor SQL-call duration. Native statement/outer supervision, owned fixture retirement and actual run capture still require separate qualification. Revise on measured fixture behavior with an attributed register entry; no silent increase or real-campus inheritance |
+
+The source candidate and its independent door are still under review. Registering this finite proposed setting closes only the missing-number-record obligation; it does not resolve any source finding or U3/U4 runtime hold. Existing retained _room, standalone, join and module bounds remain their actual reviewed proposals/authorities, with measurement and dispatch separately owed. The founder may strike this number at any time.
