@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "status": "INCOMPLETE_IMPLEMENTATION_DRAFT_UNRUN",
+  "independent_acceptance": false,
+  "frozen_backend_pair_only": true,
+  "files": [
+    {
+      "path": "ret1_owned_backend.py",
+      "bytes": 11847,
+      "sha256": "214c05aad6c9730766484fba3efd734c15eb63d7b188ff7307f6ce37c36ec2ba",
+      "static": "AST_SYNTAX_ONLY"
+    },
+    {
+      "path": "proposed/packages/spine/tests/db_util.py",
+      "bytes": 5272,
+      "sha256": "8b63181d271b01cf9a96e846cb9a699e13b6c21768be49863cabfd71ad27705b",
+      "static": "AST_SYNTAX_ONLY"
+    },
+    {
+      "path": "query_observer.py",
+      "bytes": 16317,
+      "sha256": "3d73d29105efd805e86132dd7f02c148b22f6b8943049ab9a3551531cc176726",
+      "static": "AST_SYNTAX_ONLY"
+    },
+    {
+      "path": "driver_observer.py",
+      "bytes": 6309,
+      "sha256": "2aad7eb117dc2545a3f1df249e073afc71900e9116a38d4c2ddb928d311f207e",
+      "static": "AST_SYNTAX_ONLY"
+    },
+    {
+      "path": "fixture_adapter.py",
+      "bytes": 20442,
+      "sha256": "82f4525430962e684843d957d97c3bb23c4dc13f071bd3ccc370bb2388395ef4",
+      "static": "AST_SYNTAX_ONLY"
+    },
+    {
+      "path": "BINDINGS.md",
+      "bytes": 8605,
+      "sha256": "b441d7d4106d1668929712377a2bf3cba4b59a4e4527a0bdd4a9aa145b8021f7",
+      "static": "NOT_PYTHON"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 1340,
+      "sha256": "ba8658553fde21f58660e7ccfb46652a7b6fe222c861480343bee41e4d407125",
+      "static": "NOT_PYTHON"
+    }
+  ],
+  "report_methods": 20,
+  "report_cases": 71,
+  "ov_methods_unchanged": 50,
+  "unbound_commands": [
+    "negative",
+    "receipt_wait",
+    "interrupt",
+    "race",
+    "transaction",
+    "privacy",
+    "refusing_member",
+    "act_details",
+    "outcome_binding"
+  ],
+  "no_product_or_witness_edits": true,
+  "sql_r2_binding": "UNREVIEWED",
+  "runtime": "UNRUN"
+}

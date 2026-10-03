@@ -64,3 +64,37 @@ The seven predeclared physical A19/P3/E5/R11/S1 positional interfaces remain unc
 Every PL/pgSQL operation has a fixed diagnostic projection preserving actual SQLSTATE, neutral closed primary, empty detail/hint, including explicit cancellation/assertion. Native resource/programming faults remain failures; they are not WITHHELD or poison positives. The Python wrapper must still project outside the driver handler without cause/context.
 
 The installer creates two distinct NOLOGIN/non-superuser/non-bypass private owners, assigns every new function explicitly, revokes PUBLIC/default runtime execution and direct private table reach, and grants only the named public entries. Trigger checks do not rely on a user-set GUC for authorization. Existing view projection/RLS/owner/settings and actual prior read ACL are preserved across the JSON type change. Backend/source/stdlib, all installer prerequisites, actual grants, consumer compatibility and real driver behavior remain UNRUN and require independent qualification.
+
+## R2 implementation corrections and native historical lineage
+
+This append preserves all 10,478 prior bytes. SQL-CURES-R2.md binds the successor migration. All public positional signatures, the sixteen-key p_run input and U3 result remain unchanged. This is maker coordination, not source acceptance or executed evidence.
+
+### Actual ancestry and ordinary birth
+
+The shared private ancestry reader uses the actual Python uuid.UUID implementation for report references, ignores non-report/malformed references, and resolves distinct actual tenant-visible card/person slices. One slice can contain several reports; without a unique report and authoritative source clock, the operation retains structured run/event and returns WITHHELD. It creates no prose, key or commitment. The protected/ordinary entry still validates the resolved source-card origin. Both the store and deferred checker use the same private reader.
+
+Fresh ordinary registration now requires a native ordinary_births row written by the real report AFTER INSERT trigger, paired once by the actual report.received AFTER INSERT trigger. The captured receipt, report, exact stage, native xid/backend/SESSION_USER login, ordinary origin, channel/tier/provenance/actor and content commitment must correspond. The registration and deferred birth boundary both check this fact. A new receipt or arbitrary later stage cannot attach a historical unregistered report. Protected registration continues to use the original queued receipt. No backfill API or new public birth argument exists.
+
+### Immutable per-run query contract
+
+retention_private.report_prose_lineage is keyed by (tenant_id,run_id), with globally unique run_id. Every STORED run creates its own native row in the existing shared U4 owner transaction. The exact row is:
+
+- tenant_id, run_id, report_id: uuid;
+- source_version, source_revision: positive bigint;
+- receipt_id, source_dek_id, prose_dek_id, policy_id, clock_id, source_resolution_id: uuid;
+- source_projection_at, source_deadline: timestamptz, copied from the locked retained source projection actually used;
+- evaluated_at, deadline_at_evaluation: timestamptz, and clock_state_at_evaluation: RUNNING or PAUSED_LAWFULLY, captured from the same native eligibility evaluation.
+
+The row contains no narrative, salt or content digest. WITHHELD creates no row. Deferred validation cross-checks actual run/prose/salted commitment, source/version/revision/resolution, original receipt, immutable policy and clock, retained source P/deadline, and the exact native evaluation outcome. A second native evaluation at the deferred boundary also rejects expired/unobservable storage. The same constraint checks both prose birth and lineage birth. UPDATE/DELETE/TRUNCATE of lineage refuses; erasure preserves this wordless history while clearing governed content/keys.
+
+An authorized future fixture reader must enumerate every actual lineage row for the selected source, joining receipt by its retained receipt_id and policy by its retained policy_id; it must not substitute the mutable source head's latest version, policy or projection. The historical source_version/source_revision, clock_id, source_projection_at/source_deadline, source_resolution_id and original receipt remain the row's facts after correction. source_deadline is the retained source projection deadline, not a new descendant lifetime; the separate evaluated deadline records interval accrual through native T. No historical prose lacking this row is silently relabeled or backfilled. An old-history comparison which assumes all historical policies equal the current policy still needs independent fixture adjudication.
+
+### Expanded private closure and retained boundaries
+
+Six additional private functions: ordinary_birth_binding(uuid,uuid,uuid,uuid), ordinary_report_birth(), ordinary_received_birth(), ordinary_birth_guard(), report_ancestry_ids(jsonb), prose_ancestry(uuid,jsonb). The first four belong to spine_retention_owner and have all execution revoked from PUBLIC, spine_app and spine_ov1b_owner; their native trigger/registration use is owner-only. The two ancestry helpers belong to spine_retention_owner, have PUBLIC/spine_app execution revoked, and are callable only by the two named private owners. Every declaration fixes search_path=pg_catalog. ordinary_birth_binding is VOLATILE so the native stage trigger validates its actual new-row/update visibility.
+
+Two new private tables: ordinary_births and report_prose_lineage. Both have forced RLS and private ownership. Ordinary births grant no runtime or other private-owner direct access. Lineage grants only SELECT/INSERT to the existing private prose producer spine_ov1b_owner under its tenant policy; no runtime table grant or public lineage writer/reader is added. Seven new ENABLE ALWAYS triggers bind/guard ordinary birth and deferred/immutable lineage.
+
+The migration now declares 68 functions (28 public, 40 private), 14 tables (12 private), 39 triggers and five PLPython bodies. Each function has explicit owner assignment and PUBLIC/runtime execution revocation. The fifth PLPython body imports actual stdlib uuid in addition to json: selected embedded Python, uuid and its directly reached import/optional native extension closure must be independently qualified. Source AST parsing does not establish that backend capability. No new installer or runtime permission is implied.
+
+Dead-letter staging retains the existing spine.intake_overflow source marker; reconciliation admits only the actual reconciled_reason field with the other retained narrow reconciliation fields. Manual retention.shredded actor type is human; READY automation remains system_job. Existing owner/ACL, neutral diagnostics, wordless metadata schedule/retirement duties, held consumer and broader data-class obligations remain. No new duration, prune supplier or history recovery is selected. SQL-CURES-R2.md supplies the frozen source identity and future discriminating controls.

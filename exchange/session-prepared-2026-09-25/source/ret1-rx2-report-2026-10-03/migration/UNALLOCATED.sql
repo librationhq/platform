@@ -49,6 +49,20 @@ CREATE TABLE retention_private.receipts (
  capture_xid xid8 NOT NULL DEFAULT pg_current_xact_id(),capture_backend integer NOT NULL DEFAULT pg_backend_pid(),
  capturing_login oid NOT NULL,report_id uuid,overflow_id uuid,
  PRIMARY KEY(tenant_id,receipt_id),UNIQUE(tenant_id,report_id),UNIQUE(tenant_id,overflow_id));
+-- Native ordinary receipt/report/stage birth facts; no historical backfill.
+-- The received staging ID is a birth reference, not a pruning FK.
+CREATE TABLE retention_private.ordinary_births (
+ tenant_id uuid NOT NULL,report_id uuid NOT NULL,card_id uuid NOT NULL,
+ receipt_id uuid NOT NULL,received_staging_id uuid,
+ birth_xid xid8 NOT NULL,birth_backend integer NOT NULL,birth_login oid NOT NULL,
+ PRIMARY KEY(tenant_id,report_id),UNIQUE(tenant_id,receipt_id),UNIQUE(tenant_id,received_staging_id),
+ FOREIGN KEY(tenant_id,report_id) REFERENCES spine.reports(tenant_id,report_id),
+ FOREIGN KEY(tenant_id,receipt_id) REFERENCES retention_private.receipts(tenant_id,receipt_id));
+ALTER TABLE retention_private.ordinary_births OWNER TO spine_retention_owner;
+ALTER TABLE retention_private.ordinary_births ENABLE ROW LEVEL SECURITY;
+ALTER TABLE retention_private.ordinary_births FORCE ROW LEVEL SECURITY;
+CREATE POLICY private_owner ON retention_private.ordinary_births TO spine_retention_owner USING(true) WITH CHECK(true);
+REVOKE ALL ON retention_private.ordinary_births FROM PUBLIC,spine_app,spine_ov1b_owner;
 CREATE TABLE retention_private.acts (
  tenant_id uuid NOT NULL,act_id uuid NOT NULL DEFAULT gen_random_uuid(),report_id uuid NOT NULL,
  source_version bigint NOT NULL CHECK(source_version>0),operation text NOT NULL
@@ -445,8 +459,8 @@ BEGIN
   ELSIF TG_TABLE_NAME='event_staging' THEN
    IF (n-'folded') IS DISTINCT FROM (o-'folded') THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
   ELSIF TG_TABLE_NAME='staging_quarantine' THEN
-   IF (n-ARRAY['paged_at','reconciled_at','reconciled_by','reconciliation_reason']) IS DISTINCT FROM
-      (o-ARRAY['paged_at','reconciled_at','reconciled_by','reconciliation_reason']) THEN
+   IF (n-ARRAY['paged_at','reconciled_at','reconciled_by','reconciled_reason']) IS DISTINCT FROM
+      (o-ARRAY['paged_at','reconciled_at','reconciled_by','reconciled_reason']) THEN
     RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
   ELSIF TG_TABLE_NAME='reports' THEN
    IF (n-ARRAY['shield_level','content_text']) IS DISTINCT FROM (o-ARRAY['shield_level','content_text']) OR
@@ -703,7 +717,7 @@ BEGIN
  WHEN p_code='OV_INPUT_REQUIRED_FIELD' THEN 'undrainable intake_overflow row: KeyError'
  ELSE 'undrainable intake_overflow row: ValueError' END;
  INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason,overflow_claim_id,overflow_binding_version)
- VALUES(v_tr.tenant_id,jsonb_build_object('overflow_id',v_q.overflow_id,'payload',v_q.payload),v_reason,p_claim,2) RETURNING quarantine_id INTO v_id;
+ VALUES(v_tr.tenant_id,jsonb_build_object('source','spine.intake_overflow','overflow_id',v_q.overflow_id,'payload',v_q.payload),v_reason,p_claim,2) RETURNING quarantine_id INTO v_id;
  UPDATE spine.overflow_transfers SET state='FINISHED_DEAD_LETTER',quarantine_id=v_id WHERE tenant_id=v_tr.tenant_id AND overflow_transfers.claim_id=p_claim;
  UPDATE spine.intake_overflow SET payload='{}'::jsonb,drained_at=clock_timestamp(),completed_claim_id=p_claim
  WHERE tenant_id=v_tr.tenant_id AND overflow_id=v_tr.overflow_id;
@@ -854,6 +868,111 @@ EXCEPTION WHEN query_canceled OR assert_failure OR OTHERS THEN
  IF v_primary NOT IN ('FINAL','RET_TENANT_REFUSED','RET_ACT_REFUSED','RET_STATE_INVALID','OV_TENANT_REFUSED','OV_BINDING_REFUSED','OV_STATE_INVALID','OV_CANONICAL_INVALID','OV_VIEW_ACL_UNQUALIFIED') THEN v_primary:='RET_DATABASE_FAILURE';END IF;
  RAISE EXCEPTION USING ERRCODE=v_sqlstate,MESSAGE=v_primary,DETAIL='',HINT='';
 END; $f$;
+-- Authenticate native capture -> ordinary report INSERT -> exact received
+-- INSERT -> registration within one owning transaction. Existing row/stage
+-- presence and current login alone can never establish original receipt A.
+CREATE FUNCTION retention_private.ordinary_birth_binding(p_tenant uuid,p_report uuid,p_stage uuid,p_receipt uuid) RETURNS boolean
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $f$
+ SELECT EXISTS(
+  SELECT 1 FROM retention_private.ordinary_births b
+  JOIN retention_private.receipts rc ON rc.tenant_id=b.tenant_id AND rc.receipt_id=b.receipt_id
+  JOIN spine.reports r ON r.tenant_id=b.tenant_id AND r.report_id=b.report_id
+  JOIN spine.event_staging e ON e.tenant_id=b.tenant_id AND e.staging_id=b.received_staging_id
+  LEFT JOIN spine.dek_registry k ON k.tenant_id=r.tenant_id AND k.card_id=r.card_id
+      AND k.person_ref=coalesce(r.reporter_ref,'anonymous') AND k.data_class='report_content'
+  WHERE p_tenant=spine.current_tenant() AND b.tenant_id=p_tenant AND b.report_id=p_report
+    AND b.receipt_id=p_receipt AND b.received_staging_id=p_stage AND b.card_id=r.card_id
+    AND b.birth_xid=pg_current_xact_id() AND b.birth_backend=pg_backend_pid()
+    AND b.birth_login=(SELECT oid FROM pg_roles WHERE rolname=SESSION_USER)
+    AND rc.capture_xid=b.birth_xid AND rc.capture_backend=b.birth_backend AND rc.capturing_login=b.birth_login
+    AND rc.overflow_id IS NULL AND (rc.report_id IS NULL OR rc.report_id=p_report)
+    AND r.overflow_claim_id IS NULL AND e.overflow_claim_id IS NULL
+    AND e.card_id=r.card_id AND e.literal='report.received'
+    AND e.payload->>'channel' IS NOT DISTINCT FROM r.source_channel
+    AND e.payload->>'tier' IS NOT DISTINCT FROM r.verification_tier
+    AND e.payload->'provenance' IS NOT DISTINCT FROM r.provenance
+    AND e.payload->'_actor'=jsonb_build_object('type','human','ref',coalesce(r.reporter_ref,'anonymous'))
+    AND ((coalesce(r.content_text,'')='' AND NOT(e.payload ? 'content_commitment')) OR
+         (coalesce(r.content_text,'')<>'' AND k.dek_id IS NOT NULL AND k.shredded_at IS NULL
+          AND octet_length(k.wrapped_dek)=32 AND k.salt_commitment=public.digest(k.wrapped_dek,'sha256')
+          AND e.payload->'content_commitment'=jsonb_build_object('alg','sha256-salted-v1',
+              'hex',encode(public.digest(k.wrapped_dek||convert_to(r.content_text,'UTF8'),'sha256'),'hex'),'dek_ref',k.dek_id))))
+$f$;
+CREATE FUNCTION retention_private.ordinary_report_birth() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $f$
+#variable_conflict use_column
+DECLARE v_sqlstate text;v_primary text;v_login oid;v_count bigint;v_receipt uuid;
+BEGIN
+ IF NEW.overflow_claim_id IS NOT NULL THEN RETURN NULL;END IF;
+ PERFORM retention_private.ingress_auth(NEW.tenant_id);
+ SELECT oid INTO v_login FROM pg_roles WHERE rolname=SESSION_USER;
+ SELECT count(*),min(rc.receipt_id::text)::uuid INTO v_count,v_receipt
+ FROM retention_private.receipts rc
+ WHERE rc.tenant_id=NEW.tenant_id AND rc.report_id IS NULL AND rc.overflow_id IS NULL
+   AND rc.capture_xid=pg_current_xact_id() AND rc.capture_backend=pg_backend_pid()
+   AND rc.capturing_login=v_login AND NOT EXISTS(
+    SELECT 1 FROM retention_private.ordinary_births b WHERE b.tenant_id=rc.tenant_id AND b.receipt_id=rc.receipt_id);
+ IF v_count<>1 THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='RET_STATE_INVALID';END IF;
+ INSERT INTO retention_private.ordinary_births(tenant_id,report_id,card_id,receipt_id,birth_xid,birth_backend,birth_login)
+ VALUES(NEW.tenant_id,NEW.report_id,NEW.card_id,v_receipt,pg_current_xact_id(),pg_backend_pid(),v_login);
+ RETURN NULL;
+EXCEPTION WHEN query_canceled OR assert_failure OR OTHERS THEN
+ GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE,v_primary=MESSAGE_TEXT;
+ IF v_primary NOT IN ('FINAL','RET_TENANT_REFUSED','RET_ACT_REFUSED','RET_STATE_INVALID','OV_TENANT_REFUSED','OV_BINDING_REFUSED','OV_STATE_INVALID','OV_CANONICAL_INVALID','OV_VIEW_ACL_UNQUALIFIED') THEN v_primary:='RET_DATABASE_FAILURE';END IF;
+ RAISE EXCEPTION USING ERRCODE=v_sqlstate,MESSAGE=v_primary,DETAIL='',HINT='';
+END; $f$;
+CREATE FUNCTION retention_private.ordinary_received_birth() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $f$
+#variable_conflict use_column
+DECLARE v_sqlstate text;v_primary text;v_login oid;v_count bigint;b retention_private.ordinary_births;
+BEGIN
+ IF NEW.literal<>'report.received' OR NEW.overflow_claim_id IS NOT NULL THEN RETURN NULL;END IF;
+ SELECT oid INTO v_login FROM pg_roles WHERE rolname=SESSION_USER;
+ SELECT count(*) INTO v_count FROM retention_private.ordinary_births x
+ WHERE x.tenant_id=NEW.tenant_id AND x.card_id=NEW.card_id AND x.received_staging_id IS NULL
+   AND x.birth_xid=pg_current_xact_id() AND x.birth_backend=pg_backend_pid() AND x.birth_login=v_login;
+ -- Historical/replayed stage insertion cannot mint a native report birth.
+ IF v_count=0 THEN RETURN NULL;END IF;
+ IF v_count<>1 THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='RET_STATE_INVALID';END IF;
+ PERFORM retention_private.ingress_auth(NEW.tenant_id);
+ SELECT * INTO STRICT b FROM retention_private.ordinary_births x
+ WHERE x.tenant_id=NEW.tenant_id AND x.card_id=NEW.card_id AND x.received_staging_id IS NULL
+   AND x.birth_xid=pg_current_xact_id() AND x.birth_backend=pg_backend_pid() AND x.birth_login=v_login FOR UPDATE;
+ UPDATE retention_private.ordinary_births SET received_staging_id=NEW.staging_id
+ WHERE tenant_id=b.tenant_id AND report_id=b.report_id;
+ IF NOT retention_private.ordinary_birth_binding(b.tenant_id,b.report_id,NEW.staging_id,b.receipt_id) THEN
+  RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='RET_STATE_INVALID';END IF;
+ RETURN NULL;
+EXCEPTION WHEN query_canceled OR assert_failure OR OTHERS THEN
+ GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE,v_primary=MESSAGE_TEXT;
+ IF v_primary NOT IN ('FINAL','RET_TENANT_REFUSED','RET_ACT_REFUSED','RET_STATE_INVALID','OV_TENANT_REFUSED','OV_BINDING_REFUSED','OV_STATE_INVALID','OV_CANONICAL_INVALID','OV_VIEW_ACL_UNQUALIFIED') THEN v_primary:='RET_DATABASE_FAILURE';END IF;
+ RAISE EXCEPTION USING ERRCODE=v_sqlstate,MESSAGE=v_primary,DETAIL='',HINT='';
+END; $f$;
+CREATE FUNCTION retention_private.ordinary_birth_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $f$
+#variable_conflict use_column
+DECLARE v_sqlstate text;v_primary text;
+BEGIN
+ IF TG_OP IN ('DELETE','TRUNCATE') THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='FINAL';END IF;
+ IF current_user<>'spine_retention_owner' OR OLD.received_staging_id IS NOT NULL OR NEW.received_staging_id IS NULL
+   OR (to_jsonb(NEW)-'received_staging_id') IS DISTINCT FROM (to_jsonb(OLD)-'received_staging_id')
+   OR OLD.birth_xid<>pg_current_xact_id() OR OLD.birth_backend<>pg_backend_pid()
+   OR OLD.birth_login<>(SELECT oid FROM pg_roles WHERE rolname=SESSION_USER) THEN
+  RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='RET_STATE_INVALID';END IF;
+ RETURN NEW;
+EXCEPTION WHEN query_canceled OR assert_failure OR OTHERS THEN
+ GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE,v_primary=MESSAGE_TEXT;
+ IF v_primary NOT IN ('FINAL','RET_TENANT_REFUSED','RET_ACT_REFUSED','RET_STATE_INVALID','OV_TENANT_REFUSED','OV_BINDING_REFUSED','OV_STATE_INVALID','OV_CANONICAL_INVALID','OV_VIEW_ACL_UNQUALIFIED') THEN v_primary:='RET_DATABASE_FAILURE';END IF;
+ RAISE EXCEPTION USING ERRCODE=v_sqlstate,MESSAGE=v_primary,DETAIL='',HINT='';
+END; $f$;
+CREATE TRIGGER ret_ordinary_report_birth AFTER INSERT ON spine.reports FOR EACH ROW EXECUTE FUNCTION retention_private.ordinary_report_birth();
+ALTER TABLE spine.reports ENABLE ALWAYS TRIGGER ret_ordinary_report_birth;
+CREATE TRIGGER ret_ordinary_received_birth AFTER INSERT ON spine.event_staging FOR EACH ROW EXECUTE FUNCTION retention_private.ordinary_received_birth();
+ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER ret_ordinary_received_birth;
+CREATE TRIGGER ret_ordinary_birth_guard BEFORE UPDATE OR DELETE ON retention_private.ordinary_births FOR EACH ROW EXECUTE FUNCTION retention_private.ordinary_birth_guard();
+ALTER TABLE retention_private.ordinary_births ENABLE ALWAYS TRIGGER ret_ordinary_birth_guard;
+CREATE TRIGGER ret_ordinary_birth_truncate BEFORE TRUNCATE ON retention_private.ordinary_births FOR EACH STATEMENT EXECUTE FUNCTION retention_private.ordinary_birth_guard();
+ALTER TABLE retention_private.ordinary_births ENABLE ALWAYS TRIGGER ret_ordinary_birth_truncate;
 CREATE FUNCTION retention_private.register_source(p_tenant uuid,p_report uuid,p_stage uuid,p_receipt uuid,p_claim uuid)
 RETURNS TABLE(status text,receipt_id uuid,report_id uuid,source_version bigint,resolution_id uuid)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $f$
@@ -871,7 +990,7 @@ BEGIN
  PERFORM 1 FROM spine.cards WHERE tenant_id=p_tenant AND card_id=r.card_id FOR UPDATE;
  SELECT * INTO rc FROM retention_private.receipts WHERE tenant_id=p_tenant AND receipts.receipt_id=p_receipt FOR UPDATE;
  IF rc.receipt_id IS NULL OR rc.report_id IS NOT NULL OR
- (p_claim IS NULL AND (rc.capture_xid<>pg_current_xact_id() OR rc.capture_backend<>pg_backend_pid() OR rc.capturing_login<>(SELECT oid FROM pg_roles WHERE rolname=SESSION_USER) OR rc.overflow_id IS NOT NULL)) OR
+ (p_claim IS NULL AND NOT retention_private.ordinary_birth_binding(p_tenant,p_report,p_stage,p_receipt)) OR
  (p_claim IS NOT NULL AND NOT EXISTS(SELECT 1 FROM spine.intake_overflow WHERE tenant_id=p_tenant AND overflow_id=tr.overflow_id AND source_receipt_id=p_receipt AND enqueued_at=rc.first_received_at)) OR
  NOT EXISTS(SELECT 1 FROM spine.event_staging WHERE tenant_id=p_tenant AND staging_id=p_stage AND card_id=r.card_id AND literal='report.received') THEN
  RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='RET_STATE_INVALID';END IF;
@@ -1217,7 +1336,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id=p_tenant AND r.card_id=s.card_id AND coalesce(r.reporter_ref,'anonymous')=coalesce(s.person_ref,'anonymous') AND NOT EXISTS(SELECT 1 FROM retention_private.sources x WHERE x.tenant_id=r.tenant_id AND x.report_id=r.report_id)) THEN
  RETURN QUERY SELECT 'UNOBSERVABLE'::text,NULL::uuid,NULL::uuid,s.source_version,s.revision,NULL::uuid;RETURN;END IF;
  PERFORM retention_private.scrub_slice(p_tenant,s.card_id,s.person_ref);
- INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(p_tenant,s.card_id,'retention.shredded',jsonb_build_object('report_id',p_report,'source_version',s.source_version,'act_id',p_act,'_actor',jsonb_build_object('type',CASE WHEN at.status='READY' THEN 'system_job' ELSE 'human_ref' END,'ref',v_actor))) RETURNING event_staging.staging_id INTO v_stage;
+ INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(p_tenant,s.card_id,'retention.shredded',jsonb_build_object('report_id',p_report,'source_version',s.source_version,'act_id',p_act,'_actor',jsonb_build_object('type',CASE WHEN at.status='READY' THEN 'system_job' ELSE 'human' END,'ref',v_actor))) RETURNING event_staging.staging_id INTO v_stage;
  INSERT INTO retention_private.resolutions(tenant_id,report_id,source_version,revision,operation,act_id,receipt_id,policy_id,prior_resolution_id,staging_id,actor_ref)
  VALUES(p_tenant,p_report,s.source_version,s.revision+1,'ERASE',p_act,s.receipt_id,s.policy_id,s.resolution_id,v_stage,v_actor) RETURNING resolutions.resolution_id INTO v_res;
  v_target_res:=v_res;
@@ -1282,6 +1401,33 @@ END; $f$;
 CREATE CONSTRAINT TRIGGER report_attempt_commit AFTER INSERT OR UPDATE ON retention_private.attempts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION retention_private.attempt_commit();
 ALTER TABLE retention_private.attempts ENABLE ALWAYS TRIGGER report_attempt_commit;
 
+-- Native per-run wordless lineage. An old prose row is never retroactively
+-- paired to a current head. P/deadline below are the exact retained SOURCE
+-- projection used for eligibility, not a new descendant lifetime or clock.
+CREATE TABLE retention_private.report_prose_lineage (
+ tenant_id uuid NOT NULL,run_id uuid NOT NULL,report_id uuid NOT NULL,
+ source_version bigint NOT NULL CHECK(source_version>0),source_revision bigint NOT NULL CHECK(source_revision>0),
+ receipt_id uuid NOT NULL,source_dek_id uuid NOT NULL,prose_dek_id uuid NOT NULL,
+ policy_id uuid NOT NULL,clock_id uuid NOT NULL,source_resolution_id uuid NOT NULL,
+ source_projection_at timestamptz NOT NULL,source_deadline timestamptz NOT NULL,
+ evaluated_at timestamptz NOT NULL,deadline_at_evaluation timestamptz NOT NULL,
+ clock_state_at_evaluation text NOT NULL CHECK(clock_state_at_evaluation IN ('RUNNING','PAUSED_LAWFULLY')),
+ PRIMARY KEY(tenant_id,run_id),UNIQUE(run_id),
+ FOREIGN KEY(run_id) REFERENCES spine.ai_runs(run_id),
+ FOREIGN KEY(tenant_id,report_id,source_version) REFERENCES retention_private.versions(tenant_id,report_id,source_version),
+ FOREIGN KEY(tenant_id,receipt_id) REFERENCES retention_private.receipts(tenant_id,receipt_id),
+ FOREIGN KEY(tenant_id,policy_id) REFERENCES retention_private.policies(tenant_id,policy_id),
+ FOREIGN KEY(tenant_id,clock_id) REFERENCES spine.retention_clocks(tenant_id,clock_id),
+ FOREIGN KEY(tenant_id,source_resolution_id) REFERENCES retention_private.resolutions(tenant_id,resolution_id));
+ALTER TABLE retention_private.report_prose_lineage OWNER TO spine_retention_owner;
+ALTER TABLE retention_private.report_prose_lineage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE retention_private.report_prose_lineage FORCE ROW LEVEL SECURITY;
+CREATE POLICY private_owner ON retention_private.report_prose_lineage TO spine_retention_owner USING(true) WITH CHECK(true);
+CREATE POLICY native_prose_birth ON retention_private.report_prose_lineage TO spine_ov1b_owner
+ USING(tenant_id=spine.current_tenant()) WITH CHECK(tenant_id=spine.current_tenant());
+REVOKE ALL ON retention_private.report_prose_lineage FROM PUBLIC,spine_app;
+GRANT SELECT,INSERT ON retention_private.report_prose_lineage TO spine_ov1b_owner;
+
 -- Preserve the sole prose store; old JSONB values gain no reconstructed hash
 -- or invented source history. Recreate the existing view with its exact public
 -- definition and ACLs below before installation completes.
@@ -1289,7 +1435,7 @@ CREATE TEMP TABLE ret_view_acl ON COMMIT DROP AS SELECT relacl,relowner FROM pg_
 DROP VIEW console.card_evidence;
 ALTER TABLE spine.ai_prose ALTER COLUMN prose TYPE json USING prose::json;
 CREATE FUNCTION retention_private.house_prose_canonical(p_text text) RETURNS text
-LANGUAGE plpython3u IMMUTABLE SECURITY INVOKER AS $py$
+LANGUAGE plpython3u IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $py$
 import json
 
 def pairs(items):
@@ -1322,7 +1468,7 @@ if invalid:
 return canonical
 $py$;
 CREATE FUNCTION retention_private.run_valid(p_run jsonb) RETURNS boolean
-LANGUAGE plpython3u IMMUTABLE SECURITY INVOKER AS $py$
+LANGUAGE plpython3u IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $py$
 import json
 v = json.loads(p_run)
 keys = {'step','model_id','model_version','prompt_hash','input_refs','body',
@@ -1356,12 +1502,47 @@ if valid:
        and nullable_text(v['cause']) and ((v['cause'] is not None) == v['abstained']))
 return valid
 $py$;
+-- Exact incumbent _prose_slice parsing uses the actual UUID implementation,
+-- not PostgreSQL's different UUID grammar. The extra private stdlib imports
+-- remain subject to the selected backend's actual import/producer pairing.
+CREATE FUNCTION retention_private.report_ancestry_ids(p_refs jsonb) RETURNS uuid[]
+LANGUAGE plpython3u IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $py$
+import json
+import uuid
+refs = json.loads(p_refs)
+if type(refs) is not list or any(type(ref) is not str for ref in refs):
+    plpy.error('OV_BINDING_REFUSED', sqlstate='23514')
+ids = set()
+for ref in refs:
+    if not ref.startswith('report:'):
+        continue
+    try:
+        ids.add(str(uuid.UUID(ref[len('report:'):])))
+    except ValueError:
+        continue
+return sorted(ids)
+$py$;
+CREATE FUNCTION retention_private.prose_ancestry(p_tenant uuid,p_refs jsonb)
+RETURNS TABLE(card_id uuid,person_ref text,report_id uuid)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $f$
+ WITH matches AS (
+  SELECT r.report_id,r.card_id,r.reporter_ref FROM spine.reports r
+  WHERE p_tenant=spine.current_tenant() AND r.tenant_id=p_tenant
+    AND r.report_id=ANY(retention_private.report_ancestry_ids(p_refs))),
+ slices AS (
+  SELECT r.card_id,r.reporter_ref,count(*) AS report_count,
+         min(r.report_id::text)::uuid AS unique_report
+  FROM matches r GROUP BY r.card_id,r.reporter_ref)
+ SELECT s.card_id,s.reporter_ref,
+        CASE WHEN s.report_count=1 THEN s.unique_report ELSE NULL::uuid END
+ FROM slices s WHERE (SELECT count(*) FROM slices)=1
+$f$;
 CREATE FUNCTION retention_private.prose_core(p_tenant uuid,p_card uuid,p_run jsonb,p_canonical text,p_protected boolean)
 RETURNS TABLE(status text,run_id uuid,prose_dek_id uuid)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $f$
 #variable_conflict use_column
-DECLARE v_sqlstate text;v_primary text; s retention_private.sources;r spine.reports;c spine.cards;tr spine.overflow_transfers;k spine.dek_registry;e record;
- v_report uuid;v_ref text;v_body jsonb;v_run uuid;v_dek uuid;v_salt bytea;v_stage uuid;v_store boolean;v_t timestamptz;v_canon text;
+DECLARE v_sqlstate text;v_primary text; s retention_private.sources;r spine.reports;c spine.cards;src spine.cards;tr spine.overflow_transfers;k spine.dek_registry;e record;a record;
+ v_report uuid;v_body jsonb;v_run uuid;v_dek uuid;v_salt bytea;v_stage uuid;v_store boolean;v_t timestamptz;v_canon text;
 BEGIN
  PERFORM retention_private.ingress_auth(p_tenant);
  IF p_run IS NULL OR NOT retention_private.run_valid(p_run) THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
@@ -1369,30 +1550,33 @@ BEGIN
  -- incompatibility is a refusal, never an accepted WITHHELD positive.
  v_canon:=retention_private.house_prose_canonical(p_canonical);
  IF NOT pg_input_is_valid(v_canon,'pg_catalog.jsonb') THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_CANONICAL_INVALID';END IF;
- FOR v_ref IN SELECT jsonb_array_elements_text(p_run->'source_refs') LOOP
-  IF v_ref !~ '^report:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
-   v_report:=NULL;EXIT;END IF;
-  IF v_report IS NOT NULL AND v_report<>(substring(v_ref from 8))::uuid THEN v_report:=NULL;EXIT;END IF;
-  v_report:=(substring(v_ref from 8))::uuid;
- END LOOP;
+ SELECT * INTO a FROM retention_private.prose_ancestry(p_tenant,p_run->'source_refs');
+ -- One actual slice need not have one actual report/clock. Ambiguous clock
+ -- custody retains structured run/event only, with truthful WITHHELD.
+ v_report:=a.report_id;
  IF v_report IS NOT NULL THEN
   SELECT * INTO r FROM spine.reports WHERE tenant_id=p_tenant AND report_id=v_report;
  END IF;
  -- A run can live on another card. Lock both actual parent transfers and
  -- cards in UUID order before the source head/key, avoiding opposite-card
  -- writer cycles while keeping the accepted transfer-before-card order.
- PERFORM 1 FROM spine.overflow_transfers tr0 WHERE tr0.tenant_id=p_tenant AND tr0.card_id IN (p_card,r.card_id) ORDER BY tr0.claim_id FOR UPDATE;
- PERFORM 1 FROM spine.cards c0 WHERE c0.tenant_id=p_tenant AND c0.card_id IN (p_card,r.card_id) ORDER BY c0.card_id FOR UPDATE;
+ PERFORM 1 FROM spine.overflow_transfers tr0 WHERE tr0.tenant_id=p_tenant AND tr0.card_id IN (p_card,a.card_id) ORDER BY tr0.claim_id FOR UPDATE;
+ PERFORM 1 FROM spine.cards c0 WHERE c0.tenant_id=p_tenant AND c0.card_id IN (p_card,a.card_id) ORDER BY c0.card_id FOR UPDATE;
  IF r.report_id IS NOT NULL THEN s:=retention_private.lock_source(p_tenant,v_report);END IF;
  SELECT * INTO c FROM spine.cards WHERE tenant_id=p_tenant AND card_id=p_card;
  IF c.card_id IS NULL THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
- IF r.report_id IS NOT NULL AND p_protected IS DISTINCT FROM (r.overflow_claim_id IS NOT NULL) THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
- IF p_protected THEN
-  SELECT * INTO tr FROM spine.overflow_transfers WHERE tenant_id=p_tenant AND claim_id=r.overflow_claim_id;
-  IF tr.state IS DISTINCT FROM 'FINISHED_REPORT' OR tr.card_id IS DISTINCT FROM r.card_id OR tr.report_id IS DISTINCT FROM r.report_id OR r.overflow_claim_id IS DISTINCT FROM tr.claim_id THEN
-  RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
- ELSE
-  IF r.overflow_claim_id IS NOT NULL THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
+ IF a.card_id IS NOT NULL THEN
+  SELECT * INTO src FROM spine.cards WHERE tenant_id=p_tenant AND card_id=a.card_id;
+  IF src.card_id IS NULL OR p_protected IS DISTINCT FROM (src.overflow_claim_id IS NOT NULL) THEN
+   RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
+  IF p_protected THEN
+   SELECT * INTO tr FROM spine.overflow_transfers WHERE tenant_id=p_tenant AND claim_id=src.overflow_claim_id;
+   IF tr.state IS DISTINCT FROM 'FINISHED_REPORT' OR tr.card_id IS DISTINCT FROM src.card_id OR
+     (r.report_id IS NOT NULL AND (tr.report_id IS DISTINCT FROM r.report_id OR r.overflow_claim_id IS DISTINCT FROM tr.claim_id)) THEN
+    RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
+  ELSIF r.overflow_claim_id IS NOT NULL THEN
+   RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';
+  END IF;
  END IF;
  v_t:=clock_timestamp();v_store:=false;
  IF s.report_id IS NOT NULL AND s.card_id=r.card_id AND s.source_version=1 AND s.authority_state='QUALIFIED' AND s.erasure_state='LIVE' AND s.source_dek_id IS NOT NULL THEN
@@ -1417,6 +1601,8 @@ BEGIN
  IF v_store THEN
  INSERT INTO spine.ai_prose(run_id,tenant_id,card_id,person_ref,prose,overflow_claim_id,overflow_binding_version)
  VALUES(v_run,p_tenant,s.card_id,s.person_ref,v_canon::json,CASE WHEN p_protected THEN tr.claim_id END,CASE WHEN p_protected THEN 2 END);
+  INSERT INTO retention_private.report_prose_lineage(tenant_id,run_id,report_id,source_version,source_revision,receipt_id,source_dek_id,prose_dek_id,policy_id,clock_id,source_resolution_id,source_projection_at,source_deadline,evaluated_at,deadline_at_evaluation,clock_state_at_evaluation)
+  VALUES(p_tenant,v_run,s.report_id,s.source_version,s.revision,s.receipt_id,s.source_dek_id,v_dek,s.policy_id,s.clock_id,s.resolution_id,s.projection_at,s.projected_deadline,v_t,e.deadline,e.clock_state);
  END IF;
  INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload)
  VALUES(p_tenant,p_card,CASE WHEN (p_run->>'abstained')::boolean THEN 'understand.abstained' ELSE 'understand.step_completed' END,
@@ -1474,21 +1660,40 @@ END $acl$;
 CREATE FUNCTION retention_private.prose_commit() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $f$
 #variable_conflict use_column
-DECLARE v_sqlstate text;v_primary text; p spine.ai_prose;r spine.ai_runs;k spine.dek_registry;s retention_private.sources;v_ref text;v_report uuid;v_found uuid;v_count integer:=0;
+DECLARE v_sqlstate text;v_primary text; p spine.ai_prose;r spine.ai_runs;k spine.dek_registry;s retention_private.sources;a record;l retention_private.report_prose_lineage;rc retention_private.receipts;pol retention_private.policies;cl spine.retention_clocks;z retention_private.resolutions;e record;e_birth record;v_t timestamptz;
 BEGIN
  SELECT * INTO p FROM spine.ai_prose WHERE tenant_id=NEW.tenant_id AND run_id=NEW.run_id;
  SELECT * INTO r FROM spine.ai_runs WHERE tenant_id=NEW.tenant_id AND run_id=NEW.run_id;
  IF p.run_id IS NULL OR r.run_id IS NULL OR jsonb_typeof(r.source_refs)<>'array' THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
- FOR v_ref IN SELECT jsonb_array_elements_text(r.source_refs) LOOP
-  IF v_ref !~ '^report:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
-  v_report:=(substring(v_ref from 8))::uuid;
-  IF v_found IS NOT NULL AND v_found<>v_report THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
-  v_found:=v_report;v_count:=v_count+1;
- END LOOP;
- SELECT * INTO s FROM retention_private.sources WHERE tenant_id=p.tenant_id AND report_id=v_found;
+ SELECT * INTO a FROM retention_private.prose_ancestry(p.tenant_id,r.source_refs);
+ SELECT * INTO s FROM retention_private.sources WHERE tenant_id=p.tenant_id AND report_id=a.report_id;
+ SELECT * INTO l FROM retention_private.report_prose_lineage WHERE tenant_id=p.tenant_id AND run_id=p.run_id;
+ IF l.run_id IS NULL OR s.report_id IS NULL THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;
+ SELECT * INTO e_birth FROM retention_private.evaluate(p.tenant_id,s.report_id,l.evaluated_at);
+ SELECT * INTO rc FROM retention_private.receipts WHERE tenant_id=p.tenant_id AND receipt_id=l.receipt_id;
+ SELECT * INTO pol FROM retention_private.policies WHERE tenant_id=p.tenant_id AND policy_id=l.policy_id;
+ SELECT * INTO cl FROM spine.retention_clocks WHERE tenant_id=p.tenant_id AND clock_id=l.clock_id;
+ SELECT * INTO z FROM retention_private.resolutions WHERE tenant_id=p.tenant_id AND resolution_id=l.source_resolution_id;
+ v_t:=clock_timestamp();
+ SELECT * INTO e FROM retention_private.evaluate(p.tenant_id,s.report_id,v_t);
  SELECT * INTO k FROM spine.dek_registry WHERE tenant_id=p.tenant_id AND card_id=p.card_id AND person_ref=coalesce(p.person_ref,'anonymous') AND data_class='ai_prose';
- IF v_count=0 OR s.report_id IS NULL OR s.card_id<>p.card_id OR coalesce(s.person_ref,'anonymous')<>coalesce(p.person_ref,'anonymous') OR s.source_version<>1 OR s.erasure_state<>'LIVE' OR
- k.dek_id IS NULL OR k.shredded_at IS NOT NULL OR octet_length(k.wrapped_dek)<>32 OR k.salt_commitment IS DISTINCT FROM public.digest(k.wrapped_dek,'sha256') OR
+ IF a.card_id IS NULL OR a.report_id IS NULL OR a.card_id<>p.card_id OR a.person_ref IS DISTINCT FROM p.person_ref OR s.report_id IS NULL OR s.card_id<>p.card_id
+ OR l.run_id IS NULL OR l.report_id IS DISTINCT FROM s.report_id OR l.source_version IS DISTINCT FROM s.source_version
+ OR l.source_revision IS DISTINCT FROM s.revision OR l.receipt_id IS DISTINCT FROM s.receipt_id
+ OR l.source_dek_id IS DISTINCT FROM s.source_dek_id OR l.policy_id IS DISTINCT FROM s.policy_id
+ OR l.clock_id IS DISTINCT FROM s.clock_id OR l.source_resolution_id IS DISTINCT FROM s.resolution_id
+ OR l.source_projection_at IS DISTINCT FROM s.projection_at OR l.source_deadline IS DISTINCT FROM s.projected_deadline
+ OR rc.receipt_id IS NULL OR rc.report_id IS DISTINCT FROM s.report_id OR pol.policy_id IS NULL OR cl.clock_id IS NULL
+ OR cl.subject_ref IS DISTINCT FROM 'report:'||s.report_id::text OR cl.policy_ref IS DISTINCT FROM pol.policy_ref
+ OR cl.expires_at IS DISTINCT FROM l.source_deadline OR z.resolution_id IS NULL
+ OR z.report_id IS DISTINCT FROM s.report_id OR z.source_version IS DISTINCT FROM l.source_version
+ OR z.revision IS DISTINCT FROM l.source_revision OR z.receipt_id IS DISTINCT FROM l.receipt_id OR z.policy_id IS DISTINCT FROM l.policy_id
+ OR l.evaluated_at<rc.first_received_at OR l.evaluated_at<l.source_projection_at OR l.evaluated_at>v_t
+ OR l.clock_state_at_evaluation NOT IN ('RUNNING','PAUSED_LAWFULLY')
+ OR e_birth.deadline IS DISTINCT FROM l.deadline_at_evaluation OR e_birth.clock_state IS DISTINCT FROM l.clock_state_at_evaluation
+ OR e.clock_state IS NULL OR e.clock_state NOT IN ('RUNNING','PAUSED_LAWFULLY')
+ OR NOT EXISTS(SELECT 1 FROM retention_private.versions v WHERE v.tenant_id=l.tenant_id AND v.report_id=l.report_id AND v.source_version=l.source_version AND v.receipt_id=l.receipt_id AND v.source_dek_id IS NOT DISTINCT FROM l.source_dek_id) OR coalesce(s.person_ref,'anonymous')<>coalesce(p.person_ref,'anonymous') OR s.source_version<>1 OR s.erasure_state<>'LIVE' OR
+ k.dek_id IS NULL OR l.prose_dek_id IS DISTINCT FROM k.dek_id OR k.shredded_at IS NOT NULL OR octet_length(k.wrapped_dek)<>32 OR k.salt_commitment IS DISTINCT FROM public.digest(k.wrapped_dek,'sha256') OR
  r.output->'_prose_commitment' IS DISTINCT FROM jsonb_build_object('alg','sha256-salted-v1','hex',encode(public.digest(k.wrapped_dek||convert_to(p.prose::text,'UTF8'),'sha256'),'hex'),'dek_ref',k.dek_id) OR
  NOT EXISTS(SELECT 1 FROM spine.event_staging WHERE tenant_id=r.tenant_id AND card_id=r.card_id AND literal IN ('understand.step_completed','understand.abstained') AND payload->>'ai_run_id'=r.run_id::text) THEN
  RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='OV_BINDING_REFUSED';END IF;RETURN NULL;
@@ -1499,6 +1704,12 @@ EXCEPTION WHEN query_canceled OR assert_failure OR OTHERS THEN
 END; $f$;
 CREATE CONSTRAINT TRIGGER report_prose_commit AFTER INSERT ON spine.ai_prose DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION retention_private.prose_commit();
 ALTER TABLE spine.ai_prose ENABLE ALWAYS TRIGGER report_prose_commit;
+CREATE CONSTRAINT TRIGGER report_lineage_commit AFTER INSERT ON retention_private.report_prose_lineage DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION retention_private.prose_commit();
+ALTER TABLE retention_private.report_prose_lineage ENABLE ALWAYS TRIGGER report_lineage_commit;
+CREATE TRIGGER report_lineage_immutable BEFORE UPDATE OR DELETE ON retention_private.report_prose_lineage FOR EACH ROW EXECUTE FUNCTION retention_private.immutable();
+ALTER TABLE retention_private.report_prose_lineage ENABLE ALWAYS TRIGGER report_lineage_immutable;
+CREATE TRIGGER report_lineage_truncate BEFORE TRUNCATE ON retention_private.report_prose_lineage FOR EACH STATEMENT EXECUTE FUNCTION retention_private.immutable();
+ALTER TABLE retention_private.report_prose_lineage ENABLE ALWAYS TRIGGER report_lineage_truncate;
 CREATE FUNCTION retention_private.commitment_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $f$
 #variable_conflict use_column
 DECLARE v_sqlstate text;v_primary text;
@@ -1566,6 +1777,7 @@ BEGIN
  SELECT * INTO k FROM spine.dek_registry WHERE tenant_id=s.tenant_id AND dek_id=s.source_dek_id;
  IF s.report_id IS NULL OR rc.report_id IS DISTINCT FROM r.report_id OR s.card_id<>r.card_id OR
  coalesce(s.person_ref,'anonymous')<>coalesce(r.reporter_ref,'anonymous') OR s.source_version<>1 OR
+ (r.overflow_claim_id IS NULL AND NOT retention_private.ordinary_birth_binding(r.tenant_id,r.report_id,(SELECT b.received_staging_id FROM retention_private.ordinary_births b WHERE b.tenant_id=r.tenant_id AND b.report_id=r.report_id),s.receipt_id)) OR
  (r.content_text<>'' AND (k.dek_id IS NULL OR k.card_id<>r.card_id OR k.person_ref<>coalesce(r.reporter_ref,'anonymous') OR k.data_class<>'report_content' OR k.shredded_at IS NOT NULL)) OR
  NOT EXISTS(SELECT 1 FROM spine.event_staging e WHERE e.tenant_id=r.tenant_id AND e.card_id=r.card_id AND e.literal='report.received' AND
  e.payload->>'channel'=r.source_channel AND e.payload->>'tier'=r.verification_tier AND e.payload->'provenance'=r.provenance AND
@@ -1873,6 +2085,14 @@ GRANT EXECUTE ON FUNCTION retention_private.project(uuid,uuid,timestamptz) TO sp
 ALTER FUNCTION spine.apply_report_content_eligibility(uuid,uuid,uuid) OWNER TO spine_retention_owner;
 REVOKE ALL ON FUNCTION spine.apply_report_content_eligibility(uuid,uuid,uuid) FROM PUBLIC,spine_app;
 GRANT EXECUTE ON FUNCTION spine.apply_report_content_eligibility(uuid,uuid,uuid) TO spine_retention_owner;
+ALTER FUNCTION retention_private.ordinary_birth_binding(uuid,uuid,uuid,uuid) OWNER TO spine_retention_owner;
+REVOKE ALL ON FUNCTION retention_private.ordinary_birth_binding(uuid,uuid,uuid,uuid) FROM PUBLIC,spine_app,spine_ov1b_owner;
+ALTER FUNCTION retention_private.ordinary_report_birth() OWNER TO spine_retention_owner;
+REVOKE ALL ON FUNCTION retention_private.ordinary_report_birth() FROM PUBLIC,spine_app,spine_ov1b_owner;
+ALTER FUNCTION retention_private.ordinary_received_birth() OWNER TO spine_retention_owner;
+REVOKE ALL ON FUNCTION retention_private.ordinary_received_birth() FROM PUBLIC,spine_app,spine_ov1b_owner;
+ALTER FUNCTION retention_private.ordinary_birth_guard() OWNER TO spine_retention_owner;
+REVOKE ALL ON FUNCTION retention_private.ordinary_birth_guard() FROM PUBLIC,spine_app,spine_ov1b_owner;
 ALTER FUNCTION retention_private.register_source(uuid,uuid,uuid,uuid,uuid) OWNER TO spine_retention_owner;
 REVOKE ALL ON FUNCTION retention_private.register_source(uuid,uuid,uuid,uuid,uuid) FROM PUBLIC,spine_app;
 GRANT EXECUTE ON FUNCTION retention_private.register_source(uuid,uuid,uuid,uuid,uuid) TO spine_retention_owner,spine_ov1b_owner;
@@ -1930,6 +2150,12 @@ GRANT EXECUTE ON FUNCTION retention_private.house_prose_canonical(text) TO spine
 ALTER FUNCTION retention_private.run_valid(jsonb) OWNER TO spine_retention_owner;
 REVOKE ALL ON FUNCTION retention_private.run_valid(jsonb) FROM PUBLIC,spine_app;
 GRANT EXECUTE ON FUNCTION retention_private.run_valid(jsonb) TO spine_retention_owner,spine_ov1b_owner;
+ALTER FUNCTION retention_private.report_ancestry_ids(jsonb) OWNER TO spine_retention_owner;
+REVOKE ALL ON FUNCTION retention_private.report_ancestry_ids(jsonb) FROM PUBLIC,spine_app;
+GRANT EXECUTE ON FUNCTION retention_private.report_ancestry_ids(jsonb) TO spine_retention_owner,spine_ov1b_owner;
+ALTER FUNCTION retention_private.prose_ancestry(uuid,jsonb) OWNER TO spine_retention_owner;
+REVOKE ALL ON FUNCTION retention_private.prose_ancestry(uuid,jsonb) FROM PUBLIC,spine_app;
+GRANT EXECUTE ON FUNCTION retention_private.prose_ancestry(uuid,jsonb) TO spine_retention_owner,spine_ov1b_owner;
 ALTER FUNCTION retention_private.prose_core(uuid,uuid,jsonb,text,boolean) OWNER TO spine_ov1b_owner;
 REVOKE ALL ON FUNCTION retention_private.prose_core(uuid,uuid,jsonb,text,boolean) FROM PUBLIC,spine_app;
 GRANT EXECUTE ON FUNCTION retention_private.prose_core(uuid,uuid,jsonb,text,boolean) TO spine_retention_owner,spine_ov1b_owner;
