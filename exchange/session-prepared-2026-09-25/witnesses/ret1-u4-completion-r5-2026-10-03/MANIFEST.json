@@ -1,0 +1,327 @@
+{
+  "version": 1,
+  "status": "SOURCE_FREEZE_WITH_EXPLICIT_BINDING_DEBTS",
+  "owner": "B_INDEPENDENT_WITNESS_MAKER",
+  "different_reviewers": [
+    "D",
+    "root"
+  ],
+  "product_maker": "F",
+  "requested_model": "GPT-6.1 Sol",
+  "requested_effort": "High",
+  "served_telemetry": "UNOBSERVED",
+  "cliff": "T3_SOURCE_ONLY_OFF_RUNTIME",
+  "runtime": "UNRUN",
+  "source_acceptance": "NOT_SELF_ACCEPTED",
+  "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "files": [
+    {
+      "path": "test_retention_completion.py",
+      "bytes": 9142,
+      "sha256": "288c6d409bd5e5e6e078cf5c15c7d586184aaeb354bf3aca04bc4ceae2706e79"
+    },
+    {
+      "path": "completion_contract.py",
+      "bytes": 11645,
+      "sha256": "2bd8fc95a235691802412a0667573d96c2f48758d10ca71fdd2ed857997842bb"
+    },
+    {
+      "path": "baseline_bindings.py",
+      "bytes": 11947,
+      "sha256": "da3f6c5fe9c7c4f93027517ee58e3a8cbef9b4bb909f3c9f523bc50c2e36c361"
+    },
+    {
+      "path": "CASE-MAP.md",
+      "bytes": 20782,
+      "sha256": "6f683357b53b949ff88ff69f66c8d4b3242e100fbe765783b82b3a2756023dbd"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 7242,
+      "sha256": "cc055dd2ebc2a4a7ac094e3259ac8bcb3504f08dba53b6cb12336173232ed65a"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "briefs/CODEX-RET1-U4-COMPLETION-INDEPENDENT-WITNESSES-2026-10-03.md",
+      "bytes": 7059,
+      "sha256": "06a00409c90ada844577fbd051a00f7d78954042abb0af46b340c8b0b39874d1",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "plans/CODEX-RET1-U4-DUE-AND-FRESHNESS-COMPLETION-PLAN-2026-10-03.md",
+      "bytes": 63993,
+      "sha256": "b381613fbbe9fb26dd1e23bf88831c71ada6099b6d7c13a5fd3d7d6c27b4d4b1",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "doors/CODEX-RET1-U4-DUE-AND-FRESHNESS-COMPLETION-PLAN-INDEPENDENT-DOOR-2026-10-03.md",
+      "bytes": 25421,
+      "sha256": "a13f938a2042494d72520bc1ecdce6ac0ce8f7aeb463cfecb58ab34fa029851b",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-rx2-report-2026-10-03/MANIFEST.json",
+      "bytes": 14285,
+      "sha256": "74c459df8b93dfaf3c8c8f45873f504c533232bdf30c9034eb37e19cf4f1f6b4",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-rx2-report-2026-10-03/migration/UNALLOCATED.sql",
+      "bytes": 206470,
+      "sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-rx2-report-2026-10-03/tree/packages/spine/retention/authority.py",
+      "bytes": 7550,
+      "sha256": "b84990cdc191e962c5ec3c662b6500ca43c8d50ad53004b775cd6822483f8a03",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-rx2-report-2026-10-03/tree/packages/spine/retention/lifecycle.py",
+      "bytes": 8735,
+      "sha256": "0476fafbb904322b750bc31ae7f46ef138b01ee4b29492c681252cdde6820c6f",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-rx2-report-2026-10-03/tree/packages/spine/store/envelope.py",
+      "bytes": 23853,
+      "sha256": "6f528856c75c07ff4c12d207bc631abcaccfa80e3d083970d43419a78bd5a6ba",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-rx2-report-2026-10-03/tree/packages/spine/understand/runs.py",
+      "bytes": 38404,
+      "sha256": "3059f4311e613f02fa60c087b3860b4f95123f9c8a83a6767e54cc5c84d9d8a0",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-u4-fixture-2026-10-03/fixture_adapter.py",
+      "bytes": 81691,
+      "sha256": "074ecee81b02901f2de49983eeeb0cbad60f533c01fc2d745ba961cb9d44bf94",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-u4-fixture-2026-10-03/query_observer.py",
+      "bytes": 26813,
+      "sha256": "f7943427481288f2124ab12e81dc57236fe07fdb822a381267e9bf0afdce43b1",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-u4-fixture-2026-10-03/BINDINGS.md",
+      "bytes": 28938,
+      "sha256": "1c7dbd29f4173de71affd3382133cd1a1de572fc945c0e984539682efc587e7a",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-u4-fixture-2026-10-03/PROPOSED-R4-BINDING.patch",
+      "bytes": 4833,
+      "sha256": "c71e6d66e378c4a3eaa4cc88d1681952e207ac4f8833c4133305215c75fd4a02",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "source/ret1-u4-fixture-2026-10-03/PROPOSED-R4-BINDING-R2.patch",
+      "bytes": 16239,
+      "sha256": "590c14d532bfacbdc0239ba8ba714d0ef13b91fbdd5a5d093f8013b5dac9fd6b",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/lifecycle_fixture_contract.py",
+      "bytes": 27465,
+      "sha256": "06d123d5fc04073198135b633f975953b54a238cd677f2c0aaff5af0c63cdf1c",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ov1b-complete-binding-r2-2026-10-03/test_overflow_binding.py",
+      "bytes": 103903,
+      "sha256": "03aa583b33c904fde96963a88f443e14b8a21be8a9fcf05b7069fc9a79a693c8",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/test_retention_authority.py",
+      "bytes": 6982,
+      "sha256": "a379c59cb7c4a43e88294c89870fad8f446405c48400ed050790230a9fe7b8bd",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/test_retention_lifecycle.py",
+      "bytes": 20748,
+      "sha256": "3ff4856f730dc046f3d7e8c644788a770f49a0294e40ea998f2e4c79d4948efe",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/CASE-MAP.md",
+      "bytes": 12770,
+      "sha256": "0f23bd93e56aa95c8882f5c1fd12fa9f8781ad447cfd71b33017ea3b66b67f24",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/AUTHOR.md",
+      "bytes": 1560,
+      "sha256": "2e76a2330f1601e391ae56c93d33af29daaafc049f7616111195868bc11a77b8",
+      "kind": "retained_source_identity"
+    },
+    {
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/MANIFEST.json",
+      "bytes": 13559,
+      "sha256": "b5a4b08f53568b5e59c90a98ffef3c288984a6fbc2873b0cad075eb929fae79b",
+      "kind": "retained_source_identity"
+    }
+  ],
+  "new_test_methods": [
+    "test_late_keeps_native_owner_no_clock_reset",
+    "test_initial_repeat_scope_and_same_act_identity",
+    "test_applied_control_history_and_erase_reader_refusal",
+    "test_absent_exact_attempt_is_unknown_and_read_only",
+    "test_expired_words_do_not_reach_actual_u1_prompt",
+    "test_missing_policy_words_do_not_reach_actual_u1_prompt",
+    "test_pending_scope_keeps_input_and_withholds_prose"
+  ],
+  "method_count": 7,
+  "baseline_scenario_membership": {
+    "B01": [
+      "hold",
+      "discovery",
+      "restore",
+      "exit"
+    ],
+    "B02": [
+      "initial-repeat-same-SCOPE"
+    ],
+    "B03": [
+      "APPLIED-history-and-erase-refusal"
+    ],
+    "B04": [
+      "missing-exact-attempt"
+    ],
+    "B05": [
+      "expired-real-u1-prompt"
+    ],
+    "B06": [
+      "missing-policy-real-u1-prompt"
+    ],
+    "B07": [
+      "pending-initial-input-no-prose"
+    ]
+  },
+  "baseline_source_scenarios": 10,
+  "possible_old_source_red_candidates": [
+    "B05",
+    "B06"
+  ],
+  "observed_old_source_reds": [],
+  "preservation_observations": [
+    "B01",
+    "B02",
+    "B03",
+    "B04",
+    "B07"
+  ],
+  "future_obligation_groups": [
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "I01",
+    "I02",
+    "I03",
+    "I04",
+    "I05",
+    "I06",
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05",
+    "W01",
+    "W02",
+    "W03",
+    "W04",
+    "W05",
+    "W06",
+    "W07",
+    "W08",
+    "W09"
+  ],
+  "future_control_binding": "EXPLICITLY_UNBOUND_PER_CASE_MAP",
+  "complete_runnable_coverage": false,
+  "preserved_report_methods": 20,
+  "preserved_report_cases": 71,
+  "preserved_ov_methods": 50,
+  "existing_patches_applied": false,
+  "existing_product_witness_backend_changed": false,
+  "runtime_setup_selected": false,
+  "execution_permission": false,
+  "guard_refusal": false,
+  "pending_stopped_scopes": [
+    "Q39",
+    "Q40",
+    "Q41",
+    "Q42",
+    "Q43"
+  ],
+  "manifest_self_hash": "DETACHED_IN_FINAL",
+  "fixed_main_source_receipts": [
+    {
+      "path": "packages/spine/walk.py",
+      "bytes": 13401,
+      "sha256": "a3a2302da83f292abb816ac387052947c411ad8bf14c87c1bfdd5e9430fbc9f3",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    },
+    {
+      "path": "packages/spine/route/apply.py",
+      "bytes": 33883,
+      "sha256": "0bfd1c908fae178e3af9e1a977634e22ffd0cccd02e83b8fb3cbf3858480eb3f",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "bytes": 17207,
+      "sha256": "1414913a3e0b7c754ca476a5be6f4fc038cd8358fee0d4567b6cbd2a04ea4ff1",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "bytes": 53354,
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "bytes": 68081,
+      "sha256": "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    },
+    {
+      "path": "packages/spine/understand/prompts.py",
+      "bytes": 41007,
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    },
+    {
+      "path": "packages/spine/understand/pipeline.py",
+      "bytes": 116075,
+      "sha256": "cd2045df7ef0b831c20ea4651ed35927bf3f1d9a1cad854e4932bbc1ac633ef2",
+      "ref": "origin/main",
+      "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+      "semantic_read": "applicable spans; whole identity distinct"
+    }
+  ]
+}
