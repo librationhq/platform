@@ -21,3 +21,15 @@ Required independent challenges:
 Output only doors/CODEX-ACT0-WITNESS-SOURCE-INDEPENDENT-DOOR-2026-10-03.md. Include actual authenticated/read subjects, precise findings with source spans and consequence, per-control coverage gaps, finite readiness verdict and required next action. If refused, name the smallest concrete correction for the existing author. If ready, state exactly which source is ready and every unearned runtime/product/admission claim. No source fix by D and no acceptance invented from the author's manifest.
 
 Q39-Q43 and every specific held source/raw archive/receipt/checkpoint/R5 refusal remain. Do not borrow the held RET runtime apparatus. All paid/provider/real-person/activation/deploy/sealed/main holds survive. Stop and retain any new guard refusal verbatim; no workaround. Report bytes/hash and stop for root's byte review.
+
+
+## A1 — preliminary exact-source binding; complete-package acceptance withheld
+
+Root observed the two authored Python files on disk while B completes the case map, handback and manifest. This append permits D to front-load a read-only first pass on these exact bytes. B has not declared the package complete or frozen. This is not a delivered whole-package subject or a readiness verdict. No copy, rewrite, runtime or acceptance is authorized.
+
+- test_activation_enclosure.py: 20653 bytes / d874ed0397486c90e17778ffd5b1442045651beb79adde4e343ec2eef4eed4ba.
+- test_activation_inventory.py: 38971 bytes / 5fd50008964de387978b06c676457d81d3301c077263095a63595338691a54e0.
+
+Bind and read each whole file from one byte snapshot; stop and report a hash mismatch rather than reading a moving target. Send concrete early findings to B/root so B can finish the coherent package. Do not demand a premature author freeze. Record the exact reviewed identity and require an explicit final comparison/recheck if B changes any byte. The final whole-package review and its door output remain withheld until root binds the actual complete CASE-MAP/HANDOFF/MANIFEST and final Python identities.
+
+The independently authored fixture map is available now: investigations/CODEX-ACT0-FIXTURE-ENTRY-MAP-2026-10-03.md,17774bytes/2a3484cec37e36dcf7101ec21057db5e12b2591d276da46c949496d75cc08fa1. The public tenant-check source supplement is briefs/CODEX-ACT0-WITNESS-TENANCY-SOURCE-ADMISSION-2026-10-03.md,1621/ec9df2c777b27c0582297db71e0fffc4569d91b5f02dba92a74b79d78fc6cfbf. They are included for the bounded review; no additional source or held/runtime authority follows. All original challenge requirements and holds survive.
