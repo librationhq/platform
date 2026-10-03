@@ -1,0 +1,21 @@
+# ACT-0 — finite fixture-entry qualification while independent witnesses are written
+
+F is the investigator for this bounded source-only task; B independently authors the actual witnesses. No product or test implementation is assigned to F. T3 source investigation, off the execution cliff. Root coordinates; a different door reviews any future execution proposal. Do not repeat the completed plan review.
+
+Read root's CODEX-ACT0-INDEPENDENT-WITNESS-SOURCE-2026-10-03.md charge in this briefs directory:10483bytes/e27fc3cb84c5ffd4d1750e1761c570097e5e91138bc4e64862affcd4bc4ef0c9. Reuse your completed plan restoration. The current whole erratum3 is51994/3b0977db1863cf20ecb7f4e6209c95026f2b36882606536ddeb27807ec9e932c and D's latest composed door is19002/7b25ec57d023f55e874f1c71e4759b990ea0544d3ff250334503487e228763de. Root accepted plan scope only. No implementation may precede meaningful observed reds.
+
+The immediate uncertainty is how the planned fresh ACT0 terminal fixture enters the existing test harness and where held source/runtime boundaries occur. Produce a short exact map that will let root prepare a concrete later qualification instead of discovering held consumers by executing them. This is a finite entry map, not a claim that every transitive runtime dependency has been read or qualified.
+
+Use only git -C the continuation record show origin/main:<path>, verifying main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b. The continuation checkout product is stale. Statically inspect the ten source paths and exact helper spans allotted in B's charge. In particular, read complete db_util fixture start/stop/allocation/migration entry bodies and the complete setup/delegate helpers that determine database, client, authority and teardown. Enumerate imports and explicit calls from those bodies; do not follow unlisted edges. Standard-library AST/hash operations only, no subject import. Do not display or copy incumbent contact-shaped values; report shapes/names/source spans and use no real data.
+
+Report:
+
+1. Exact identities and actual semantically read spans, distinguishing edge enumeration from a read of a dependency.
+2. The concrete native/runtime mechanisms reached by start_db, application-client initialization, worker invocation, local authority creation, capture and standalone verification. Identify whether the entry implicitly installs all migrations, requires a container/socket, or can reach a provider from the named control; source absence of a call is never a proof of whole-process isolation.
+3. Immediate edges to packages/spine/api/app.py, understand/router.py, proof/verify.py, verifier/verify_libration_export.py, tools/archmap.py or any held input. Name those edges without opening the held target. Q37's exact DL1 scope and pending Q40's A1-only proposal do not authorize ACT0 reads/runs. Keep source-read permission, witness execution, CI/landing and provider/paid authorization separate.
+4. The smallest honest next qualification once B's concrete source exists: exact remaining source/support inputs and actual execution operations that require review, including imported TestCase discovery/capture risks. No unmeasured timeout/shard result, successful cleanup, accepted apparatus or behavioral red may be inferred.
+5. Any exact source contract mismatch that would make B's independent witness impossible or misleading; message B/root promptly with the source evidence. Do not silently cure it in product or rewrite the accepted plan.
+
+Sole new output: investigations/CODEX-ACT0-FIXTURE-ENTRY-MAP-2026-10-03.md beneath the same exchange/session-prepared directory. Write a concise evidence map and exact remaining facts, not another general design chain. No other write, test/helper implementation, subject import, SQL/Docker, network, provider/paid run, actual socket, filesystem runtime fixture, worktree, Git mutation or command execution by a subject. No held/private/vault/secret/transcript source; no held44 readers/raw37/receipt-checkpoint action or Q43 proxy. Preserve every specific hold and stop any guard refusal verbatim.
+
+All controls remain UNRUN. Send progress after inspecting the finite entries, save the report, state its bytes/hash and stop. This source map alone cannot authorize a run or product implementation.
