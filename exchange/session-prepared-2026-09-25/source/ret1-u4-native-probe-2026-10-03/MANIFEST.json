@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "state": "PREPARED_UNRUN",
+  "runtime_armed": false,
+  "maker": "F",
+  "different_reviewers": [
+    "D",
+    "root"
+  ],
+  "tier": "T2",
+  "selected_image": "sha256:be00fbbf7442f37197c6ae60ac62ba55782987850b884fc4190c2af98be030bd",
+  "files": {
+    "probe.sql": {
+      "bytes": 5035,
+      "sha256": "2373d7e0f06fa86506a55110f6397853ef1dc08da4826329fb89cb2c88285b1d"
+    },
+    "probe.py": {
+      "bytes": 9920,
+      "sha256": "f4634fb02721c1ea72c52d2decaed840c2ffe9abaa7e93c39ff824898223700a"
+    },
+    "README.md": {
+      "bytes": 4309,
+      "sha256": "29b7310146eaf6962ab33eddfaec6390cc0bd9f6b99864c80a4f7088d31c69a0"
+    }
+  },
+  "shell_sha256": "fc71e12d78bae795248cdb00ae7b25855477047eb9555641a28189c942231ba8",
+  "future_argv": [
+    "BOUND_ISOLATED_INTERPRETER",
+    "-I",
+    "-S",
+    "-B",
+    "BOUND_SOURCE/probe.py"
+  ],
+  "future_task": "/private/tmp/libration-ret1-u4-native-probe-20261003",
+  "docker_environment_keys": [
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "DOCKER_CONFIG"
+  ],
+  "bounds_seconds": {
+    "docker_individual": 30,
+    "attached_process": 120,
+    "pg_ctl_start": 20,
+    "pg_ctl_stop": 15,
+    "log_recovery": 15,
+    "container_rm": 15
+  },
+  "product_fixture_acceptance": false,
+  "guard_refusal": null
+}
