@@ -2,10 +2,10 @@
 SOURCE ONLY. Actual future imports/connections require different review.
 """
 from __future__ import annotations
+import json
 from contextlib import contextmanager
 from datetime import datetime,timedelta
 import hashlib
-import json
 from uuid import UUID
 from psycopg import rows
 from psycopg.pq import TransactionStatus
@@ -54,6 +54,24 @@ def union_duration(intervals,origin,instant):
         elif a<=end:end=max(end,b)
         else:total+=end-start;start,end=a,b
     return total+(end-start if start is not None else timedelta())
+
+def controlled_adverse(subject,head,tenant):
+    proof=subject.adverse_provenance
+    if proof is None:return False
+    required={'kind','tenant_id','report_id','column','before_head','after_head','restored','construction'}
+    if type(proof) is not dict or set(proof)!=required:raise FixtureReadiness('RET1_ADVERSE_PROVENANCE_SCHEMA')
+    if proof['restored']:return False
+    if proof['tenant_id']!=str(tenant) or proof['report_id']!=subject.report_id or proof['after_head']!=head:
+        raise FixtureReadiness('RET1_ADVERSE_PROVENANCE_IDENTITY')
+    prior=proof['before_head'];expected=dict(prior)
+    if proof['kind']=='projection' and proof['column']=='projected_deadline':
+        expected['projected_deadline']=prior['projected_deadline']+timedelta(microseconds=1)
+    elif proof['kind']=='revision' and proof['column']=='revision':expected['revision']=prior['revision']+1
+    elif proof['kind']=='interval_authority' and proof['column']=='scope_act_id' and prior['scope_act_id'] is not None:expected['scope_act_id']=None
+    elif proof['kind']=='missing_scope' and proof['column']=='scope_act_id' and proof['construction']=='native_birth_without_scope' and prior['scope_act_id'] is None:pass
+    else:raise FixtureReadiness('RET1_ADVERSE_PROVENANCE_SELECTOR')
+    if expected!=head:raise FixtureReadiness('RET1_ADVERSE_PROVENANCE_MUTATION')
+    return True
 
 class QueryObserver:
     def __init__(self,*,case):self.case=case
@@ -143,7 +161,8 @@ class QueryObserver:
                    'projection_at':head['projection_at'],'intervals_at_projection_revision':toll,
                    'projection_revision':bridge['revision'],'bridge_deadline_at_projection':bridge['effective_deadline'],
                    'retained_source_versions':tuple((v['report_id'],v['source_version']) for v in versions),
-                   'intentionally_mismatched':(head['revision']!=bridge['revision'] or head['projected_deadline']!=bridge['effective_deadline'] or head['scope_act_id'] is None),
+                   'intentionally_mismatched':controlled_adverse(subject,head,self.case.tenant),
+                    'adverse_provenance':subject.adverse_provenance,
                    'raw_clock':c,'raw_head':head,'raw_intervals':tuple(intervals),'raw_bridge':bridge}
         return {'reports':rmap,'prose':pmap,'keys':kmap,'clock':clock,
                 'history':self._history(conn,card,person),
@@ -221,3 +240,61 @@ def retained_tenant(conn,tenant):
             rs=all_rows(conn,'SELECT row_to_json(x)::text AS raw FROM spine.'+name+' x WHERE tenant_id=%s ORDER BY row_to_json(x)::text',(tenant,))
             out['spine.'+name]=tuple(r['raw'].encode() for r in rs)
         return out
+
+
+def ack_effects(before,after,*,tenant,report,card,person,result,committed):
+    """Independent complete retained comparison; result IDs cannot hide extras."""
+    if set(before)!=set(after):raise FixtureReadiness('RET1_ACK_TABLE_SET_DRIFT')
+    if not committed:
+        if before!=after:raise FixtureReadiness('RET1_ACK_ABORT_RETAINED_DRIFT')
+        return {'replay_count':len(set(after['private.attempts'])-set(before['private.attempts'])),
+                'new_origin_count':sum(len(set(after[f])-set(before[f])) for f in ('private.receipts','private.ordinary_births','spine.retention_clocks')),
+                'added':{},'changed':{}}
+    added={};changed={}
+    additions={'private.acts':'act_id','private.attempts':'attempt_id','private.resolutions':'resolution_id','spine.event_staging':'staging_id'}
+    mutable={'private.sources':{'revision','resolution_id','erasure_resolution_id','erasure_state'},
+        'spine.report_content_eligibility':{'revision','resolution_id','erasure_resolution_id','erasure_state','clock_state'},
+        'spine.reports':{'content_text'},'spine.ai_prose':{'prose'},'spine.dek_registry':{'wrapped_dek','shredded_at'}}
+    ids={'private.sources':'report_id','spine.report_content_eligibility':'report_id','spine.reports':'report_id',
+         'spine.ai_prose':'run_id','spine.dek_registry':'dek_id',**additions}
+    for family in before:
+        old=[json.loads(x) for x in before[family]];new=[json.loads(x) for x in after[family]]
+        if family not in additions and family not in mutable:
+            if old!=new:raise FixtureReadiness('RET1_ACK_UNPERMITTED_RETAINED_CHANGE')
+            continue
+        key=ids[family];a={r[key]:r for r in old};b={r[key]:r for r in new}
+        if len(a)!=len(old) or len(b)!=len(new) or not set(a)<=set(b):raise FixtureReadiness('RET1_ACK_MEMBER_LOSS_OR_DUPLICATE')
+        extra=set(b)-set(a)
+        if family in additions:
+            if len(extra)!=1:raise FixtureReadiness('RET1_ACK_EXTRA_OPERATION_ID')
+            if any(a[k]!=b[k] for k in a):raise FixtureReadiness('RET1_ACK_OLD_HISTORY_MUTATED')
+            added[family]=tuple(b[k] for k in sorted(extra))
+        elif extra:raise FixtureReadiness('RET1_ACK_NEW_MEMBER_OR_ORIGIN')
+        deltas=[]
+        for k in a:
+            if a[k]==b[k]:continue
+            if family not in mutable:raise FixtureReadiness('RET1_ACK_HISTORY_REPLACEMENT')
+            x,y=a[k],b[k]
+            if x.get('tenant_id')!=str(tenant) or (family!='spine.report_content_eligibility' and x.get('card_id')!=str(card)):raise FixtureReadiness('RET1_ACK_FOREIGN_MUTATION')
+            if family in ('private.sources','spine.report_content_eligibility'):
+                if x['report_id']!=str(report) or y['revision']!=x['revision']+1 or y['resolution_id']!=result['resolution_id'] or y['erasure_resolution_id']!=result['resolution_id'] or y['erasure_state']!='LAWFULLY_CLOCK_ERASED':raise FixtureReadiness('RET1_ACK_HEAD_ERASURE_IDENTITY')
+                if family=='spine.report_content_eligibility' and y['clock_state']!='EXPIRED':raise FixtureReadiness('RET1_ACK_BRIDGE_CLOCK')
+            elif family=='spine.reports':
+                if x['report_id']!=str(report) or not x['content_text'] or y['content_text']!='':raise FixtureReadiness('RET1_ACK_REPORT_SCRUB')
+            elif family=='spine.ai_prose':
+                if x.get('person_ref')!=person or not x['prose'] or y['prose']!={}:raise FixtureReadiness('RET1_ACK_PROSE_SCRUB')
+            else:
+                if x.get('person_ref')!=(person or 'anonymous') or x['data_class'] not in ('report_content','ai_prose') or not x['wrapped_dek'] or y['wrapped_dek']!='\\x' or y['shredded_at'] is None:raise FixtureReadiness('RET1_ACK_KEY_SCRUB')
+            stable=set(x)-mutable[family]
+            if set(x)!=set(y) or any(x[z]!=y[z] for z in stable):raise FixtureReadiness('RET1_ACK_UNPERMITTED_FIELD_CHANGE')
+            deltas.append((k,x,y))
+        if family in mutable:
+            if not deltas:raise FixtureReadiness('RET1_ACK_REQUIRED_EFFECT_ABSENT')
+            changed[family]=tuple(deltas)
+    a=added['private.acts'][0];attempt=added['private.attempts'][0];res=added['private.resolutions'][0];event=added['spine.event_staging'][0]
+    if attempt['attempt_id']!=result['attempt_id'] or attempt['resolution_id']!=result['resolution_id'] or attempt['staging_id']!=result['staging_id'] or attempt['status']!='PREPARED' or attempt['source_version']!=result['source_version'] or attempt['revision']!=result['revision']:raise FixtureReadiness('RET1_ACK_ATTEMPT_IDENTITY')
+    if attempt['act_id']!=a['act_id'] or a['operation']!='ERASE' or a['report_id']!=str(report) or a['source_version']!=result['source_version']:raise FixtureReadiness('RET1_ACK_ACT_IDENTITY')
+    if res['resolution_id']!=result['resolution_id'] or res['report_id']!=str(report) or res['act_id']!=a['act_id'] or res['operation']!='ERASE' or res['staging_id']!=result['staging_id']:raise FixtureReadiness('RET1_ACK_RESOLUTION_IDENTITY')
+    if event['staging_id']!=result['staging_id'] or event['card_id']!=str(card) or event['literal']!='retention.shredded' or event['payload']['report_id']!=str(report) or event['payload']['act_id']!=a['act_id']:raise FixtureReadiness('RET1_ACK_EVENT_IDENTITY')
+    origins=sum(len(set(after[f])-set(before[f])) for f in ('private.receipts','private.ordinary_births','spine.retention_clocks'))
+    return {'replay_count':len(added['private.attempts'])-1,'new_origin_count':origins,'added':added,'changed':changed}

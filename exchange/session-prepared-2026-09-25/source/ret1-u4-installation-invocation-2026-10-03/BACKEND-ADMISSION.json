@@ -1,0 +1,11 @@
+{
+  "image_id": "sha256:be00fbbf7442f37197c6ae60ac62ba55782987850b884fc4190c2af98be030bd",
+  "kind": "BACKEND_ADMISSION",
+  "review_ref": {
+    "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/doors/CODEX-RET1-U4-INSTALLER-R3-INDEPENDENT-DOOR-2026-10-03.md",
+    "sha256": "e1a34b06921a4c6a6cf2f7d02cba4641d6ba4479f49f90845a4f663b1a6c7343"
+  },
+  "source_sha256": "98f793dca1bca587a26d41a018fdcff3c964d4c1b55e344b4199236aa566c229",
+  "verdict": "SOURCE_READY_FOR_NATIVE_QUALIFICATION",
+  "version": 1
+}

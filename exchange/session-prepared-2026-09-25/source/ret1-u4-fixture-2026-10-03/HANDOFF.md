@@ -44,3 +44,9 @@ small library probe is attributed root evidence only, full install unrun.
 The preceding draft handoff remains history. Current MANIFEST hashes this whole
 append-only handoff and BINDINGS, every B source/proposal/history file, and current
 separately F-owned backend pair without claiming B made or accepted it.
+
+## R2 handback — 2026-10-03 12:07:02 UTC
+
+Current bounded fixture increment is mapped in FIXTURE-CURES-R2.md and FIXTURE-MANIFEST-R2.json. Only fixture_adapter.py/query_observer.py changed, plus the new complete unapplied PROPOSED-R4-BINDING-R2.patch and ordinary binding/handback records. The original proposal/manifest, selected seed, allocator, driver/proxy, F-owned sources and frozen witnesses remain preserved.
+
+CF-F2/CF-F3/CF-F4 source remedies and five actual native/typed controls are implemented for different source review, UNRUN. CF-F1 late-keep/delayed-COMMIT responsibility and F's correction freshness remain explicit product-owned UNBOUND obligations. See the exact map; no source or runtime acceptance is asserted. Static AST/compile and full nine-hunk in-memory reconstruction only; no imports or subject execution. Stop for D/root review.

@@ -1,0 +1,253 @@
+--- r4/lifecycle_fixture_contract.py
++++ proposed-successor/lifecycle_fixture_contract.py
+@@ -206,7 +206,8 @@
+                'primary':'OV_DATABASE_FAILURE','boundary':'protected_sql'},
+  'cancellation':{'type':'QueryCanceled','sqlstate':'57014',
+                  'primary':'OV_DATABASE_FAILURE','boundary':'protected_sql'},
+- 'clock_mismatch':None, 'foreign_tenant':None,
++ 'clock_mismatch':None, # typed result; never an invented exception
++ 'foreign_tenant':{'type':'CheckViolation','sqlstate':'23514','primary':'RET_TENANT_REFUSED','boundary':'retention_sql'},
+ }
+ 
+ def exposed_error_text(error):
+@@ -237,17 +238,20 @@
+     path=os.environ.get(path_key); pin=os.environ.get(hash_key)
+     if not path or not pin or len(pin)!=64:
+         raise SetupNotQualified('RET1_READINESS: exact fixture source binding absent')
+-    b=Path(path).read_bytes()
++    p=Path(path)
++    if not p.is_absolute() or p.resolve(strict=True)!=p or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file():
++        raise SetupNotQualified('RET1_READINESS: canonical source required')
++    b=p.read_bytes()
+     if hashlib.sha256(b).hexdigest()!=pin or (expected and pin!=expected):
+         raise SetupNotQualified('RET1_READINESS: fixture source identity mismatch')
+-    spec=importlib.util.spec_from_file_location('_ret1_'+path_key, path)
+-    if spec is None or spec.loader is None:
+-        raise SetupNotQualified('RET1_READINESS: fixture module unavailable')
+-    module=importlib.util.module_from_spec(spec)
+-    # FUTURE authorized runtime only. This file was never imported to author it.
+-    import sys
+-    sys.modules[spec.name]=module
+-    spec.loader.exec_module(module)
++    import types,sys,uuid
++    name='_ret1_'+path_key+'_'+uuid.uuid4().hex
++    module=types.ModuleType(name);module.__file__=str(p);module.__package__=''
++    sys.modules[name]=module
++    try:exec(compile(b,str(p),'exec'),module.__dict__)
++    except BaseException:
++        if sys.modules.get(name) is module:sys.modules.pop(name)
++        raise
+     return module
+ 
+ # A future dedicated selector loads only these two new test modules. The
+@@ -275,7 +279,13 @@
+         self.addCleanup(method_cleanup,self.db)
+         # unittest preserves the original setup error and reports cleanup
+         # failures separately; our registered cleanup covers partial setup.
+-        self.db.setUp()
++        allocation=_load('RET1_CASE_ALLOCATION_SOURCE','RET1_CASE_ALLOCATION_SHA256')
++        path=os.environ.get('RET1_CASE_ALLOCATION_DATA')
++        digest=os.environ.get('RET1_CASE_ALLOCATION_DATA_SHA256')
++        if not path or not digest:
++            raise SetupNotQualified('RET1_READINESS: preinstalled same-case allocation absent')
++        allocation.adopt_case(case=self.db,method_name=self._testMethodName,
++            allocation_path=path,allocation_sha256=digest)
+         self._selections={}
+         self._required_authority=set()
+         self.fx=self.adapter_module.make_fixture(case=self.db)
+@@ -333,7 +343,12 @@
+                 running=row['as_of']-clock['receipt_at']-toll
+                 self.assertEqual(row['running'],running)
+                 self.assertEqual(row['remaining'],max(duration-running,timedelta()))
+-                self.assertEqual(row['deadline'],clock['receipt_at']+duration+toll)
++                if clock['intentionally_mismatched']:
++                    self.assert_controlled_adverse(clock,subject)
++                if clock['intentionally_mismatched'] and row['deadline'] is None:
++                    self.assertEqual(row['eligibility'],'UNOBSERVABLE')
++                else:
++                    self.assertEqual(row['deadline'],clock['receipt_at']+duration+toll)
+                 projected=clock['receipt_at']+duration+union_duration(
+                     clock['intervals_at_projection_revision'],clock['receipt_at'],clock['projection_at'])
+                 self.assertEqual(row['projection_at'],clock['projection_at'])
+@@ -375,6 +390,30 @@
+         self.assertTrue(row['clock_id']);self.assertEqual(row['source_version'],1)
+         self.assertTrue(row['scope_act_id']);self.assertEqual(row['scope'],'SINGLE_SEGMENT')
+         return subject
++
++    def assert_controlled_adverse(self,clock,subject):
++        proof=clock['adverse_provenance']
++        self.assertEqual(set(proof),{'kind','tenant_id','report_id','column','before_head','after_head','restored','construction'})
++        self.assertIs(proof['restored'],False)
++        self.assertEqual(proof['tenant_id'],self.db.tenant)
++        self.assertEqual(proof['report_id'],clock['raw_head']['report_id'])
++        self.assertEqual(proof['report_id'],subject.report_id)
++        self.assertEqual(proof['after_head'],clock['raw_head'])
++        prior=proof['before_head'];expected=dict(prior)
++        if proof['kind']=='projection':
++            self.assertEqual(proof['column'],'projected_deadline')
++            expected['projected_deadline']=prior['projected_deadline']+timedelta(microseconds=1)
++            self.assertEqual(proof['construction'],'owned_single_column_update')
++        elif proof['kind']=='revision':
++            self.assertEqual(proof['column'],'revision');expected['revision']=prior['revision']+1
++            self.assertEqual(proof['construction'],'owned_single_column_update')
++        elif proof['kind']=='interval_authority':
++            self.assertEqual(proof['column'],'scope_act_id');self.assertIsNotNone(prior['scope_act_id']);expected['scope_act_id']=None
++            self.assertEqual(proof['construction'],'owned_single_column_update')
++        else:
++            self.assertEqual(proof['kind'],'missing_scope');self.assertEqual(proof['column'],'scope_act_id')
++            self.assertEqual(proof['construction'],'native_birth_without_scope');self.assertIsNone(prior['scope_act_id'])
++        self.assertEqual(expected,clock['raw_head'])
+ 
+     def populated(self):
+         subject=self.live()
+--- r4/test_retention_authority.py
++++ proposed-successor/test_retention_authority.py
+@@ -1,5 +1,6 @@
+ """RET1 source authority controls. All methods SOURCE ONLY / UNRUN."""
+ from lifecycle_fixture_contract import LifecycleCase
++from datetime import timedelta
+ 
+ class ReportAuthorityWitness(LifecycleCase):
+     def test_real_birth_installed_policy_scope_and_prose(self):
+@@ -27,12 +28,47 @@
+         for kind in ('legacy_receipt','foreign_receipt','foreign_policy','missing_version'):
+             with self.subTest(kind=kind):
+                 s=self.birth_subject(policy='campus',scope='authorized',path='legacy')
+-                self.fx.negative(s,kind=kind)
++                facts=self.fx.negative(s,kind=kind)
++                if facts is not None:self.assert_native_legacy_control(facts,kind=kind)
+                 before=self.observation(s)
+                 self.assertEqual(before['eligibility'],'UNOBSERVABLE')
+                 self.assertTrue(before['source_text']);self.assertTrue(before['responsibility'])
+                 self.fx.store(s,marker='Fictional derived access observation A.')
+                 self.no_new_prose(s,before)
++
++    def assert_native_legacy_control(self,facts,*,kind):
++        self.assertEqual(facts['kind'],kind)
++        self.assertEqual(facts['legacy_absent'],{'sources':(),'versions':()})
++        expected={'foreign_receipt':(('23514','RET_STATE_INVALID'),('23514','RET_STATE_INVALID')),
++                  'foreign_policy':(('23503',None),),
++                  'missing_version':(('23514','RET_ACT_REFUSED'),('23514','RET_STATE_INVALID'))}[kind]
++        self.assertEqual(len(facts['attempts']),len(expected))
++        for observed,(state,primary) in zip(facts['attempts'],expected):
++            error=observed['error'];self.assertEqual(error.sqlstate,state)
++            self.assertEqual(type(error).__name__,'ForeignKeyViolation' if state=='23503' else 'CheckViolation')
++            self.assertEqual(observed['before'],observed['after'])
++            if primary is not None:
++                self.assertEqual(error.diag.message_primary,primary)
++                self.assertIn(error.diag.message_detail,(None,''));self.assertIn(error.diag.message_hint,(None,''))
++            else:
++                # Owner-only FK integrity diagnostic, not public noecho.
++                self.assertEqual(observed['boundary'],'owner_only_compound_policy_fk')
++                self.assertTrue(error.diag.constraint_name)
++        positive=facts['positive'];head=positive['head']
++        self.assertEqual(head['tenant_id'],self.db.tenant);self.assertEqual(head['source_version'],1)
++        self.assertTrue(head['policy_id']);self.assertTrue(head['scope_act_id'])
++        if kind=='foreign_receipt':
++            self.assertEqual(positive['birth']['receipt_id'],head['receipt_id'])
++            self.assertEqual(positive['receipt']['receipt_id'],head['receipt_id'])
++            self.assertEqual(positive['birth']['birth_xid'],positive['receipt']['capture_xid'])
++            self.assertEqual(positive['birth']['birth_backend'],positive['receipt']['capture_backend'])
++            self.assertEqual(positive['birth']['birth_login'],positive['receipt']['capturing_login'])
++            self.assertIsNotNone(facts['attempts'][1]['capture'])
++        elif kind=='foreign_policy':
++            self.assertNotEqual(head['policy_id'],positive['foreign_policy_id'])
++            self.assertGreater(len(positive['after']['prose']),len(positive['before']['prose']))
++        else:
++            self.assertEqual(tuple(v['source_version'] for v in positive['versions']),(1,))
+ 
+     def test_receipt_precedes_actual_admission_wait(self):
+         for path in ('immediate','protected'):
+@@ -103,13 +139,65 @@
+         from lifecycle_fixture_contract import ERROR_BINDINGS,SetupNotQualified
+         for kind in ('permission','clock_mismatch','cancellation','foreign_tenant'):
+             with self.subTest(kind=kind):
++                s=self.live();r=self.fx.privacy(s,kind=kind)
++                if kind=='clock_mismatch':
++                    self.assertEqual(r['boundary'],'prepare_due_report_act_typed')
++                    self.assertTrue(r['real_consumer_reached'])
++                    self.assertEqual(r['result'],{'status':'UNOBSERVABLE','erasure_act_id':None,'attempt_id':None})
++                    self.assertEqual(r['before'],r['after'])
++                    self.assertEqual(r['restored_head'],r['prior_head'])
++                    expected=dict(r['prior_head']);expected['projected_deadline']+=timedelta(microseconds=1)
++                    self.assertEqual(r['mutated_head'],expected)
++                    self.assertIs(r['adverse_provenance']['restored'],True)
++                    self.assertEqual(r['positive'],{'status':'WAITING','erasure_act_id':None,'attempt_id':None})
++                    self.observation(s) # independent restored positive arithmetic
++                    continue
+                 if ERROR_BINDINGS[kind] is None:
+                     raise SetupNotQualified('RET1_READINESS: specific error mapping absent')
+-                s=self.live();r=self.fx.privacy(s,kind=kind)
+                 self.assertTrue(r['real_consumer_reached'])
+                 self.assertEqual(r['boundary'],ERROR_BINDINGS[kind]['boundary'])
+                 self.assertFalse(r['poison'])
+                 self.assert_refusal(r['error'],binding=kind,
+                     forbidden=(r['source_marker'],r['prose_marker']))
+                 self.assertEqual(r['projection_person_fields'],())
+-
++                if kind=='foreign_tenant':
++                    self.assertEqual(r['before'],r['after'])
++                    self.assertEqual(r['authenticated_tenant'],self.db.tenant)
++                    self.assertNotEqual(r['requested_tenant'],self.db.tenant)
++                    self.assertTrue(r['positive'])
++                    self.assertTrue(set(x['report_id'] for x in r['positive'])<=set(r['local_report_ids']))
++                    self.assertIsNone(r['error'].__cause__);self.assertIsNone(r['error'].__context__)
++
++
++    def test_public_u3_projection_has_no_native_object_or_echo(self):
++        from lifecycle_fixture_contract import exposed_error_text
++        for kind,state in (('permission','42501'),('cancellation','57014')):
++            with self.subTest(kind=kind):
++                subject=self.live()
++                facts=self.fx.public_u3_projection(subject,kind=kind)
++                self.assertTrue(facts['real_consumer_reached'])
++                self.assertEqual(facts['boundary'],'public_u3_projection')
++                self.assertFalse(facts['poison'])
++                error=facts['error']
++                self.assertEqual(type(error).__name__,'OverflowDatabaseError')
++                self.assertEqual(error.code,'OV_DATABASE_FAILURE')
++                self.assertEqual(error.sqlstate,state)
++                self.assertIsNone(error.__cause__);self.assertIsNone(error.__context__)
++                for attribute in ('diag','pgresult','cursor'):
++                    self.assertIsNone(getattr(error,attribute,None))
++                text=exposed_error_text(error)
++                for marker in (facts['source_marker'],facts['prose_marker']):
++                    self.assertNotIn(marker,text)
++                surface=facts['projection_surface']
++                self.assertEqual(set(surface),{'instance','public','args'})
++                self.assertEqual(surface['instance'],vars(error))
++                self.assertEqual(set(vars(error)),{'code','sqlstate','world_failure'})
++                self.assertEqual(set(surface['public']),{'code','sqlstate','world_failure'})
++                self.assertEqual(surface['public'],vars(error))
++                self.assertEqual(error.args,('OV_DATABASE_FAILURE',))
++                self.assertEqual(surface['args'],error.args)
++                self.assertIs(type(error.world_failure),bool)
++                self.assertIs(error.world_failure,kind=='cancellation')
++                actual_names=set(vars(error))|{x for x in dir(error) if not x.startswith('_') and x not in set(dir(RuntimeError()))}
++                self.assertEqual(actual_names,{'code','sqlstate','world_failure'})
++                self.assertEqual(facts['projection_person_fields'],())
+--- r4/test_retention_lifecycle.py
++++ proposed-successor/test_retention_lifecycle.py
+@@ -257,6 +257,22 @@
+                     self.assertFalse(r['claimed_commit_before_expiry'])
+                     self.assertTrue(r['overdue_duty_recorded'])
+                 else:
++                    self.assertEqual(r['operation_trace'],('prepare_due_report_act','erase_report_slice'))
++                    self.assertEqual(r['recovery_trace'],('report_retained_attempt',))
++                    self.assertEqual(r['retained_after_recovery'],r['retained_after_erase'])
++                    self.assertEqual(set(r['retained_before']),set(r['retained_after_erase']))
++                    if kind=='lost_ack_missing_result':
++                        self.assertEqual(r['retained_before'],r['retained_after_erase'])
++                        self.assertEqual(r['actual_effects']['added'],{})
++                    else:
++                        added=r['actual_effects']['added']
++                        self.assertEqual(set(added),{'private.acts','private.attempts','private.resolutions','spine.event_staging'})
++                        self.assertTrue(all(len(rows)==1 for rows in added.values()))
++                        self.assertEqual(added['private.attempts'][0]['attempt_id'],r['original_attempt_id'])
++                        self.assertEqual(added['private.resolutions'][0]['resolution_id'],r['original_exact_result']['resolution_id'])
++                        self.assertEqual(added['spine.event_staging'][0]['staging_id'],r['original_exact_result']['staging_id'])
++                    for family in ('private.receipts','private.ordinary_births','private.versions','spine.retention_clocks','private.report_prose_lineage'):
++                        self.assertEqual(r['retained_before'][family],r['retained_after_erase'][family])
+                     self.assertEqual(r['reported_outcome'],'UNKNOWN_COMMIT')
+                     self.assertEqual(r['reconciled_attempt_id'],r['original_attempt_id'])
+                     self.assertTrue(r['fresh_authorized_read'])

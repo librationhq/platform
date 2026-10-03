@@ -1,0 +1,95 @@
+{
+  "argv": [
+    "/opt/homebrew/bin/python3",
+    "-I",
+    "-S",
+    "-B",
+    "-c",
+    "import hashlib,pathlib,sys\np=pathlib.Path(sys.argv[1])\nif not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file() or p.resolve(strict=True)!=p:raise SystemExit('RET1_INSTALL_LAUNCHER_PATH')\nb=p.read_bytes()\nif hashlib.sha256(b).hexdigest()!=sys.argv[2]:raise SystemExit('RET1_INSTALL_LAUNCHER_DRIFT')\nn={'__name__':'_ret1_install_launcher_private','__file__':str(p),'__package__':''}\nexec(compile(b,str(p),'exec',dont_inherit=True),n)\nraise SystemExit(n['main']())\n",
+    "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/launch.py",
+    "149817d1ec9f9720f6e7c1fea5ce3fde7e2acfc8fa545f2fc1d011cae2542dd8"
+  ],
+  "cwd": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03",
+  "different_checker": "D",
+  "environment": {
+    "LANG": "C",
+    "LC_ALL": "C",
+    "PATH": "/usr/bin:/bin"
+  },
+  "expected_capture_paths": [
+    "numbered native intent/result/stdout/stderr",
+    "NATIVE.json",
+    "PREINSTALL-REQUEST.json",
+    "preinstall/LEGACY-SEED.json",
+    "preinstall/CASE-ALLOCATION.json",
+    "preinstall/RECEIPT.json",
+    "POSTINSTALL.sql",
+    "INSTALLATION-RESULT.json"
+  ],
+  "files": [
+    {
+      "bytes": 585,
+      "mode": "0600",
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/BACKEND-ADMISSION.json",
+      "sha256": "53df6cf6c2a1c47d92caac255ad7cda33646dbafa4bbbd81a4fba22087bc76bc"
+    },
+    {
+      "bytes": 51651,
+      "mode": "0600",
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/INSTALLER-ADMISSION.json",
+      "sha256": "63f6e3c87d01db4b54e07db2fa26378240ae24756695a137357ce91d955030b0"
+    },
+    {
+      "bytes": 51498,
+      "mode": "0600",
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/CONFIG.json",
+      "sha256": "538e07b24c8b606ef10de301cbda3289b10cf18df74aca5dc1032498345ba74c"
+    },
+    {
+      "bytes": 11842,
+      "mode": "0600",
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/launch.py",
+      "sha256": "149817d1ec9f9720f6e7c1fea5ce3fde7e2acfc8fa545f2fc1d011cae2542dd8"
+    },
+    {
+      "bytes": 5421,
+      "mode": "0600",
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/README.md",
+      "sha256": "b7e4aa26ac99be718864098a01177f03ec9bd4158ccb400db5c858959551982e"
+    }
+  ],
+  "inputs": {
+    "bytes": 158036,
+    "path": "/private/tmp/libration-ret1-u4-full-install-inputs-20261003/INPUTS.json",
+    "sha256": "425d5c2dc1f837cdbcea8864fcf348d98c83a0f95cb3737cc1253c77ce470683"
+  },
+  "instance_id": "ee5849d2-3c1e-42a3-b4d3-418c4874cd99",
+  "maker": "F",
+  "outer_capture_binding": "UNBOUND_NO_RUNTIME",
+  "output_dir": "/private/tmp/libration-ret1-u4-full-install-output-20261003",
+  "port": 5542,
+  "registered_settings": [
+    "PS-117",
+    "PS-118",
+    "PS-119",
+    "PS-120",
+    "PS-121"
+  ],
+  "runtime_armed": false,
+  "scope": "ONE_FIXED_INSTALLATION_QUALIFICATION_PENDING_DISPATCH",
+  "source_admissions_scope": "EXTERNALLY_RECORDED_SOURCE_READINESS_ONLY",
+  "source_checks": "AST_COMPILE_ONLY_NO_EXECUTION",
+  "source_decision": {
+    "brief": "briefs/CODEX-RET1-U4-INSTALLATION-INVOCATION-PREPARATION-2026-10-03.md",
+    "bytes": 6298,
+    "review_ref": {
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/doors/CODEX-RET1-U4-INSTALLER-R3-INDEPENDENT-DOOR-2026-10-03.md",
+      "sha256": "e1a34b06921a4c6a6cf2f7d02cba4641d6ba4479f49f90845a4f663b1a6c7343"
+    },
+    "root_record": "PR298 at2026-10-03T11:50:38UTC",
+    "sha256": "eb527ec1e461efd247fd22ddd9d90ff70d1a41e9755a46274f9c4acd89f92eaf"
+  },
+  "status": "SOURCE_PREPARATION_ONLY",
+  "version": 1,
+  "worker": 41
+}

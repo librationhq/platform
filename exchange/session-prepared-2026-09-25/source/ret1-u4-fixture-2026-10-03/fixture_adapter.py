@@ -41,6 +41,7 @@ class Subject:
     negative_kind:str|None=None
     last_result:dict|None=None
     legacy_stage_id:str|None=None
+    adverse_provenance:dict|None=None
 
 
 def _pairs(pairs):
@@ -97,6 +98,7 @@ class ReportFixture:
         self.ack=_support(config['ack_source'],'_ret1_ack_'+unique);self.support_modules.append(self.ack)
         self.observer=self.query.QueryObserver(case=case)
         self.selection=None;self.acts={};self.legacy_rows=[];self.c27=None;self.last_erase=None;self.transfer_traces={}
+        self.auxiliary_tenants=[]
         seed_ref=getattr(case,'ret1_legacy_seed_ref',config['legacy_seed'])
         if seed_ref is not None:
             seed=json.loads(_pin(seed_ref),object_pairs_hook=_pairs)
@@ -227,6 +229,10 @@ class ReportFixture:
         subject=Subject(str(out['report_id']),str(out['card_id']),path,marker)
         self.subjects.append(subject)
         if scope=='authorized':self._scope(subject,operation='SCOPE',expected_version=1)
+        else:
+            h=self._head(subject)
+            subject.adverse_provenance={'kind':'missing_scope','tenant_id':str(self.case.tenant),'report_id':subject.report_id,
+                'column':'scope_act_id','before_head':dict(h),'after_head':dict(h),'restored':False,'construction':'native_birth_without_scope'}
         return subject
 
     def _head(self,subject):
@@ -277,6 +283,8 @@ class ReportFixture:
         head=self._head(subject)
         if action=='start':
             prior=self.query.one(self.case.owner,'SELECT * FROM retention_private.evaluate(%s::uuid,%s::uuid,clock_timestamp())',(self.case.tenant,subject.report_id))
+            if prior['clock_state']=='EXPIRED':
+                raise AdapterReadiness('RET1_OVERDUE_RESPONSIBILITY_PRODUCT_BINDING_UNBOUND')
             token=self._act(subject,'HOLD_PLACE' if cause=='hold' else 'PAUSE',cause=cause,two=cause=='hold')
             with self.op1.transaction():
                 if cause=='hold':
@@ -384,24 +392,32 @@ class ReportFixture:
 
     def negative(self,subject,*,kind):
         if subject.path=='legacy':
-            if kind=='legacy_receipt':
-                if self.query.all_rows(self.case.owner,'SELECT * FROM retention_private.sources WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,subject.report_id)):
-                    raise AdapterReadiness('RET1_LEGACY_UNEXPECTED_REGISTERED_HEAD')
-                subject.negative_kind=kind;return
-            # Compound tenant FKs and immutable version/receipt guards forbid
-            # seating these facts on an old unregistered report. No FK/trigger
-            # disable or fabricated positive head is permitted.
-            raise AdapterReadiness('RET1_LEGACY_'+kind.upper()+'_NATIVE_CONSTRUCTOR_UNBOUND')
+            if self.query.all_rows(self.case.owner,'SELECT * FROM retention_private.sources WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,subject.report_id)):
+                raise AdapterReadiness('RET1_LEGACY_UNEXPECTED_REGISTERED_HEAD')
+            if kind=='legacy_receipt':subject.negative_kind=kind;return None
+            if kind not in ('foreign_receipt','foreign_policy','missing_version'):raise AdapterReadiness('RET1_NEGATIVE_SELECTOR')
+            return self._legacy_authority_control(subject,kind=kind)
         head=self._head(subject)
         column,value={'projection':('projected_deadline',head['projected_deadline']+timedelta(microseconds=1)),
                       'revision':('revision',head['revision']+1),
                       'interval_authority':('scope_act_id',None)}.get(kind,(None,None))
         if column is None:raise AdapterReadiness('RET1_NEGATIVE_SELECTOR')
+        if head[column] is None:raise AdapterReadiness('RET1_ADVERSE_PRIOR_FACT_ABSENT')
         statement=sql.SQL('UPDATE retention_private.sources SET {}=%s WHERE tenant_id=%s AND report_id=%s').format(sql.Identifier(column))
-        # Only negative fixture owner mutation. Native guards stay active.
         self.case.owner.execute(statement,(value,self.case.tenant,subject.report_id))
-        def restore():self.case.owner.execute(statement,(head[column],self.case.tenant,subject.report_id))
+        after=self._head(subject)
+        expected=dict(head);expected[column]=value
+        if after!=expected:raise AdapterReadiness('RET1_ADVERSE_MUTATION_NOT_EXACT')
+        proof={'kind':kind,'tenant_id':str(self.case.tenant),'report_id':subject.report_id,'column':column,
+               'before_head':dict(head),'after_head':dict(after),'restored':False,'construction':'owned_single_column_update'}
+        subject.adverse_provenance=proof
+        def restore():
+            if self._head(subject)!=proof['after_head']:raise AdapterReadiness('RET1_ADVERSE_RESTORATION_CUSTODY')
+            self.case.owner.execute(statement,(head[column],self.case.tenant,subject.report_id))
+            if self._head(subject)!=proof['before_head']:raise AdapterReadiness('RET1_ADVERSE_RESTORATION_NOT_EXACT')
+            proof['restored']=True
         self.restorations.append(restore);subject.negative_kind=kind
+        return restore
 
     def receipt_wait(self,*,path):
         if path not in ('immediate','protected'):raise AdapterReadiness('RET1_RECEIPT_PATH')
@@ -498,8 +514,8 @@ class ReportFixture:
         return damper.drain_overflow(conn,tenant_id=self.case.tenant,source_channel='web',limit=1)
 
     def privacy(self,subject,*,kind):
-        if kind in ('clock_mismatch','foreign_tenant'):
-            raise AdapterReadiness('RET1_'+kind.upper()+'_EXACT_NATIVE_ERROR_BINDING_UNBOUND')
+        if kind=='clock_mismatch':return self._clock_refusal(subject)
+        if kind=='foreign_tenant':return self._foreign_tenant_refusal(subject)
         if kind not in ('permission','cancellation'):raise AdapterReadiness('RET1_PRIVACY_SELECTOR')
         return self._direct_protected_fault(subject,kind=kind)
 
@@ -608,7 +624,9 @@ class ReportFixture:
         except BaseException as caught:error=caught
         if error is None or not reached:raise AdapterReadiness('RET1_NATIVE_PRIVACY_ERROR_NOT_REACHED')
         return {'real_consumer_reached':bool(reached),'boundary':'public_u3_projection','poison':False,'error':error,
-            'source_marker':subject.source_marker,'prose_marker':marker,'projection_person_fields':()}
+            'source_marker':subject.source_marker,'prose_marker':marker,
+            'projection_surface':self._public_error_surface(error),
+            'projection_person_fields':tuple(sorted(set(vars(error))-{'code','sqlstate','world_failure'}))}
 
     def refusing_member(self,subject):
         members=self.enumerate_members(subject)
@@ -642,23 +660,116 @@ class ReportFixture:
         return {'nonzero_later_member':bool(row['body']),'lawful_birth_proved':bool(row['native_lineage']),
                 'selected_run_id':run_id,'selected_report_id':subject.report_id,'fixture_trigger_oid':oid}
 
+    def _public_error_surface(self,error):
+        # Actual instance and non-BaseException public class descriptors; no
+        # canned empty surface. Independent witness checks the closed schema.
+        inherited=set(dir(RuntimeError()))
+        names=set(vars(error))|{x for x in dir(error) if not x.startswith('_') and x not in inherited}
+        return {'instance':dict(vars(error)),'public':{x:getattr(error,x) for x in sorted(names)},'args':error.args}
+
+    def _pair_retained(self,other):
+        with self.query.snapshot(self.case.owner) as c:
+            return {str(t):self.query.retained_tenant(c,t) for t in (self.case.tenant,other)}
+
+    def _auxiliary(self):
+        # New fictional auxiliary only; parent owned backend is its cleanup
+        # boundary. Never delete immutable source/receipt rows to clean a test.
+        t=str(uuid4());slug='ret1-native-aux-'+uuid4().hex
+        self.case.owner.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,'Fictional RET1 native control',true)",(t,slug))
+        self.auxiliary_tenants.append((t,slug))
+        self.query.one(self.case.owner,'SELECT spine.install_report_policy(%s::uuid,%s::text,%s::text) AS id',(t,self.schedule.decode(),'FICTIONAL_CAMPUS'))
+        for purpose in ('INGRESS','WORKER'):
+            self.query.one(self.case.owner,'SELECT spine.provision_retention_principal(%s::uuid,%s::name,%s::text,%s::text) AS id',
+                           (t,self.case.runtime_login,'fictional-aux-runtime-'+t,purpose))
+        c=self._runtime();c.execute("SELECT set_config('app.tenant_id',%s,false)",(t,))
+        result=damper.submit_report(c,tenant_id=t,source_channel='web',reporter_ref='fictional-aux-'+t,
+            verification_tier='unverified',content_text='Fictional auxiliary original birth',provenance={'source':'web','chain':['fictional native control']})
+        if result['disposition']!='admitted':raise AdapterReadiness('RET1_AUXILIARY_NOT_GENUINELY_BORN')
+        head=self.query.one(self.case.owner,'SELECT * FROM retention_private.sources WHERE tenant_id=%s AND report_id=%s',(t,result['report_id']))
+        return t,c,head
+
+    def _native_error(self,conn,statement,args):
+        error=None
+        try:
+            with conn.transaction():conn.execute(statement,args)
+        except psycopg.Error as caught:error=caught
+        return error
+
+    def _legacy_authority_control(self,subject,*,kind):
+        native=[];positive={};other=None
+        if kind in ('foreign_receipt','foreign_policy'):
+            other,aux,foreign=self._auxiliary()
+        if kind=='foreign_receipt':
+            before=self._pair_retained(other)
+            error=self._native_error(self.case.app,'SELECT spine.register_report_source(%s::uuid,%s::uuid,%s::uuid,%s::uuid)',
+                (self.case.tenant,subject.report_id,foreign['receipt_id'],subject.legacy_stage_id))
+            native.append({'boundary':'register_report_source','error':error,'before':before,'after':self._pair_retained(other)})
+            before=self._pair_retained(other);error=None;captured=None
+            try:
+                with self.case.app.transaction():
+                    captured=authority.capture_receipt(self.case.app,tenant_id=self.case.tenant)
+                    self.case.app.execute('SELECT spine.register_report_source(%s::uuid,%s::uuid,%s::uuid,%s::uuid)',
+                        (self.case.tenant,subject.report_id,captured['receipt_id'],subject.legacy_stage_id))
+            except psycopg.Error as caught:error=caught
+            native.append({'boundary':'register_report_source_local_new','error':error,'before':before,'after':self._pair_retained(other),'capture':captured})
+            fresh=self.birth(policy='campus',scope='authorized');h=self._head(fresh)
+            positive={'head':h,'birth':self.query.one(self.case.owner,'SELECT * FROM retention_private.ordinary_births WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,fresh.report_id)),
+                'receipt':self.query.one(self.case.owner,'SELECT * FROM retention_private.receipts WHERE tenant_id=%s AND receipt_id=%s',(self.case.tenant,h['receipt_id']))}
+        elif kind=='foreign_policy':
+            fresh=self.birth(policy='campus',scope='authorized');before=self._pair_retained(other)
+            error=self._native_error(self.case.owner,'UPDATE retention_private.sources SET policy_id=%s WHERE tenant_id=%s AND report_id=%s',
+                (foreign['policy_id'],self.case.tenant,fresh.report_id))
+            native.append({'boundary':'owner_only_compound_policy_fk','error':error,'before':before,'after':self._pair_retained(other)})
+            pre=self.enumerate_members(fresh);self.store(fresh,marker='Fictional local-policy positive prose');post=self.enumerate_members(fresh)
+            positive={'head':self._head(fresh),'before':pre,'after':post,'foreign_policy_id':foreign['policy_id']}
+        else:
+            before=self.retained(subject)
+            person=self.query.one(self.case.owner,'SELECT reporter_ref FROM spine.reports WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,subject.report_id))['reporter_ref']
+            error=self._native_error(self.op1,'SELECT spine.propose_report_act(%s::uuid,%s::uuid,1::bigint,\'SCOPE\'::text,\'SINGLE_SEGMENT\'::text,%s::text,NULL::text)',(self.case.tenant,subject.report_id,person))
+            native.append({'boundary':'propose_report_act_absent_version','error':error,'before':before,'after':self.retained(subject)})
+            fresh=self.birth(policy='campus',scope='authorized');h=self._head(fresh);before=self.retained(fresh)
+            error=self._native_error(self.case.owner,'DELETE FROM retention_private.versions WHERE tenant_id=%s AND report_id=%s AND source_version=%s',(self.case.tenant,fresh.report_id,h['source_version']))
+            native.append({'boundary':'immutable_version_delete','error':error,'before':before,'after':self.retained(fresh)})
+            positive={'head':h,'versions':self.query.all_rows(self.case.owner,'SELECT * FROM retention_private.versions WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,fresh.report_id))}
+        absent={x:tuple(self.query.all_rows(self.case.owner,'SELECT * FROM retention_private.'+x+' WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,subject.report_id))) for x in ('sources','versions')}
+        subject.negative_kind=kind
+        return {'kind':kind,'attempts':tuple(native),'positive':positive,'legacy_absent':absent,'auxiliary_tenant':other}
+
+    def _clock_refusal(self,subject):
+        before=self._head(subject)
+        restore=self.negative(subject,kind='projection');mutated=self._head(subject)
+        retained=self.retained(subject);result=None;restored=None
+        try:
+            with self.case.app.transaction():
+                result=self.query.one(self.case.app,'SELECT * FROM spine.prepare_due_report_act(%s::uuid,%s::uuid,%s::bigint,%s::bigint)',
+                    (self.case.tenant,subject.report_id,mutated['source_version'],mutated['revision']))
+            after=self.retained(subject)
+        finally:
+            restore();self.restorations.remove(restore);restored=self._head(subject)
+        with self.case.app.transaction():
+            positive=self.query.one(self.case.app,'SELECT * FROM spine.prepare_due_report_act(%s::uuid,%s::uuid,%s::bigint,%s::bigint)',
+                (self.case.tenant,subject.report_id,restored['source_version'],restored['revision']))
+        return {'real_consumer_reached':result is not None,'boundary':'prepare_due_report_act_typed','result':result,
+            'before':retained,'after':after,'prior_head':before,'mutated_head':mutated,'restored_head':restored,
+            'positive':positive,'adverse_provenance':subject.adverse_provenance}
+
+    def _foreign_tenant_refusal(self,subject):
+        other,aux,foreign=self._auxiliary();before=self._pair_retained(other)
+        c=self._runtime();error=self._native_error(c,'SELECT * FROM spine.report_retention_work(%s::uuid)',(other,))
+        after=self._pair_retained(other)
+        positive=self.query.all_rows(c,'SELECT * FROM spine.report_retention_work(%s::uuid)',(self.case.tenant,))
+        diag=None if error is None else error.diag
+        fields=() if diag is not None and diag.message_detail in (None,'') and diag.message_hint in (None,'') else ('NONNEUTRAL_NATIVE_DIAGNOSTICS',)
+        return {'real_consumer_reached':error is not None,'boundary':'retention_sql','poison':False,'error':error,
+            'source_marker':subject.source_marker,'prose_marker':'Fictional foreign tenant control','projection_person_fields':fields,
+            'before':before,'after':after,'positive':tuple(positive),
+            'local_report_ids':tuple(r['report_id'] for r in self.query.all_rows(self.case.owner,'SELECT report_id FROM retention_private.sources WHERE tenant_id=%s',(self.case.tenant,))),
+            'requested_tenant':other,'authenticated_tenant':str(self.case.tenant)}
+
     def act_details(self,subject,*,act):
-        if act not in self.acts or self.acts[act]['subject'] is not subject:raise AdapterReadiness('RET1_ACT_UNKNOWN')
-        original=self.acts[act]
-        if original['prior_clock_state']!='EXPIRED':raise AdapterReadiness('RET1_ACT_NOT_ORIGINAL_OVERDUE')
-        row=self.query.one(self.case.owner,'SELECT i.*,a.actor_login,a.actor_ref,a.second_login,a.second_actor_ref FROM retention_private.intervals i JOIN retention_private.acts a USING(tenant_id,act_id) WHERE i.tenant_id=%s AND i.report_id=%s AND i.act_id=%s',(self.case.tenant,subject.report_id,act))
-        principal=self.query.one(self.case.owner,"SELECT provision_id FROM retention_private.principals WHERE tenant_id=%s AND login_oid=%s AND purpose='OPERATOR'",(self.case.tenant,row['actor_login']))
-        responsibility=self.query.one(self.case.owner,'SELECT * FROM retention_private.resolutions WHERE tenant_id=%s AND report_id=%s AND resolution_id=%s',(self.case.tenant,subject.report_id,original['prior_resolution_id']))
-        now=self.query.one(self.case.owner,'SELECT * FROM retention_private.evaluate(%s::uuid,%s::uuid,clock_timestamp())',(self.case.tenant,subject.report_id))
-        # Proposed exact overdue-duty binding: original retained resolution,
-        # not a fabricated new duty row or a relabeled current resolution.
-        return {'report_id':subject.report_id,'source_version':responsibility['source_version'],'cause':row['cause'],
-            'verified_actor_id':row['actor_login'],'authorized_purpose_id':principal['provision_id'],
-            'keep_id':row['hold_id'] or row['pause_id'],'keep_status':'ACTIVE' if row['ended_at'] is None else 'LIFTED',
-            'clock_tolling_intervals':() if not row['tolling'] else ((row['started_at'],row['ended_at']),),
-            'overdue_deadline':original['prior_deadline'],'overdue_duty_id':responsibility['resolution_id'],
-            'approval_actor_ids':tuple(x for x in (row['actor_login'],row['second_login']) if x is not None),
-            'duty_exposed':row['ended_at'] is not None and now['clock_state']=='EXPIRED' and not now['keep_active']}
+        # Generic source/SCOPE resolutions are not an overdue owned duty.
+        # Neither control nor delayed-COMMIT currently establishes that producer.
+        raise AdapterReadiness('RET1_OVERDUE_RESPONSIBILITY_PRODUCT_BINDING_UNBOUND')
 
     def outcome_binding(self,kind):
         if kind not in ('post_erasure_pause','post_erasure_resume','post_erasure_hold_lift','post_erasure_source_correction','post_erasure_policy_correction'):
@@ -721,19 +832,7 @@ class ReportFixture:
         if kind in ('lost_ack_reconcile','lost_ack_missing_result'):
             return self._lost_ack(kind)
         if kind=='deadline_before_outer_commit':
-            subject=self.birth(policy='exercise');before=self.retained(subject);conn=self._runtime();probe=self.driver.ConnectionProbe(conn);run=None;error=None
-            try:
-                with probe.transaction():
-                    run=self._record(subject,marker='Fictional prose before genuine delayed commit',conn=probe)
-                    conn.execute('SELECT pg_sleep(2)')
-            except BaseException as caught:error=caught
-            head=self._head(subject)
-            duty=self.query.one(self.case.owner,'SELECT resolution_id FROM retention_private.resolutions WHERE tenant_id=%s AND report_id=%s AND resolution_id=%s',(self.case.tenant,subject.report_id,head['resolution_id']))
-            state=self.query.one(self.case.owner,'SELECT * FROM retention_private.evaluate(%s::uuid,%s::uuid,clock_timestamp())',(self.case.tenant,subject.report_id))
-            return {'boundary_reached':run is not None,'prepared_claimed_committed':False,'replay_count':0,'new_origin_count':0,
-                'claimed_commit_before_expiry':any(x['kind']=='OWNER_COMMIT_ACK' for x in probe.trace.entries),
-                'overdue_duty_recorded':state['clock_state']=='EXPIRED' and duty['resolution_id']==head['resolution_id'],
-                'actual_error':error,'native_trace':tuple(probe.trace.entries),'before':before,'after':self.retained(subject)}
+            raise AdapterReadiness('RET1_DELAYED_COMMIT_FOLLOWUP_PRODUCT_BINDING_UNBOUND')
         if kind in ('clock','schema','cancellation'):
             subject=self.birth(policy='campus')
             facts=self._direct_protected_fault(subject,kind=kind)
@@ -776,6 +875,12 @@ class ReportFixture:
         from packages.spine.store.envelope import owner_transaction,OverflowCommitUnknown
         subject=self.birth(policy='exercise');self.store(subject,marker='Fictional native ACK-cut prose')
         self.wait(subject,boundary='expired')
+        before=self.retained(subject)
+        report=self.query.one(self.case.owner,'SELECT reporter_ref FROM spine.reports WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,subject.report_id))
+        operation_trace=[]
+        def erase_trace(probe,query):
+            for name in ('prepare_due_report_act','erase_report_slice'):
+                if name in str(query):operation_trace.append(name)
         params=conninfo_to_dict(self.case.runtime_dsn)
         if params.get('host')!='127.0.0.1' or not params.get('port','').isdigit():
             raise AdapterReadiness('RET1_ACK_OWNED_LOOPBACK_DSN_UNBOUND')
@@ -792,7 +897,7 @@ class ReportFixture:
             self.case.assert_runtime_principal(conn);pid=conn.info.backend_pid
             try:
                 with owner_transaction(conn):
-                    result=self.erase(subject,conn=conn)
+                    result=self.erase(subject,conn=self.driver.ConnectionProbe(conn,before=erase_trace))
                     if result['status']!='PREPARED':raise AdapterReadiness('RET1_ACK_PREPARED_NOT_REACHED')
                     cut.arm()
             except OverflowCommitUnknown as error:unknown=error
@@ -811,15 +916,26 @@ class ReportFixture:
         while self.query.all_rows(self.case.owner,'SELECT pid FROM pg_stat_activity WHERE pid=%s',(pid,)):
             if time.monotonic()>=limit:raise AdapterReadiness('RET1_ACK_UPSTREAM_OWNER_EXIT_UNOBSERVED')
             time.sleep(0.01)
-        fresh=[]
+        after_erase=self.retained(subject)
+        fresh=[];recovery_trace=[]
+        def read_trace(probe,query):
+            text=str(query)
+            if 'report_retained_attempt' in text:recovery_trace.append('report_retained_attempt')
+            elif any(x in text.upper() for x in ('INSERT','UPDATE','DELETE','ERASE_REPORT_SLICE','PREPARE_DUE_REPORT_ACT')):recovery_trace.append('FORBIDDEN_RECOVERY_WRITE')
         def open_read():
-            c=self._runtime();fresh.append(c.info.backend_pid);return c
+            c=self._runtime();fresh.append(c.info.backend_pid);return self.driver.ConnectionProbe(c,before=read_trace)
         recovered=lifecycle.retained_attempt(open_read,tenant_id=self.case.tenant,attempt_id=result['attempt_id'],closed_attempt=conn)
         attempts=self.query.all_rows(self.case.owner,'SELECT * FROM retention_private.attempts WHERE tenant_id=%s AND attempt_id=%s',(self.case.tenant,result['attempt_id']))
         staging=self.query.all_rows(self.case.owner,'SELECT * FROM spine.event_staging WHERE tenant_id=%s AND staging_id=%s',(self.case.tenant,result['staging_id']))
         expected=0 if receipt==('COMMIT_NOT_FORWARDED',) else 1
+        after_recovery=self.retained(subject)
+        if after_recovery!=after_erase:raise AdapterReadiness('RET1_ACK_RECOVERY_RETAINED_MUTATION')
+        if operation_trace!=['prepare_due_report_act','erase_report_slice'] or recovery_trace!=['report_retained_attempt']:raise AdapterReadiness('RET1_ACK_OPERATION_TRACE')
+        effects=self.query.ack_effects(before,after_erase,tenant=self.case.tenant,report=subject.report_id,card=subject.card_id,person=report['reporter_ref'],result=result,committed=bool(expected))
         identity=lambda r:None if r is None else tuple(r[k] for k in ('attempt_id','resolution_id','source_version','revision','staging_id'))
-        return {'boundary_reached':unknown is not None,'prepared_claimed_committed':False,'replay_count':0,'new_origin_count':0,
+        return {'boundary_reached':unknown is not None,'prepared_claimed_committed':False,'replay_count':effects['replay_count'],'new_origin_count':effects['new_origin_count'],
+            'retained_before':before,'retained_after_erase':after_erase,'retained_after_recovery':after_recovery,'actual_effects':effects,
+            'operation_trace':tuple(operation_trace),'recovery_trace':tuple(recovery_trace),
             'reported_outcome':'UNKNOWN_COMMIT','reconciled_attempt_id':recovered['attempt_id'],'original_attempt_id':result['attempt_id'],
             'fresh_authorized_read':len(fresh)==1 and fresh[0]!=pid,'lookup_attempt_id':result['attempt_id'],
             'erasure_result_count':len(attempts),'retention_staging_count':len(staging),'expected_retained_count':expected,
