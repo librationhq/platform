@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+  "source_sha256": "929a8ee9254dbb304dedc645de66ea14a9a9135e71450bab5c14045e6698527c",
+  "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 1
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 55,
+      "start_byte": 5,
+      "end_byte": 25
+    }
+  ],
+  "machine_numbers": [],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": null,
+    "disclosures": []
+  }
+}

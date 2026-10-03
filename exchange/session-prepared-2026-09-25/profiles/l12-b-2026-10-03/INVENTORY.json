@@ -1,0 +1,610 @@
+{
+  "version": 1,
+  "status": "MAKER_PREPARATION_UNAPPROVED_UNCOPIED",
+  "maker": "B",
+  "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+  "source_tree": "43b479a3d433fba137c6f11f8ebf6cd2d01f35c7",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "input_manifest_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-L12-FROZEN-AUTHORITY-CUT-2026-10-03.manifest.json",
+  "input_manifest_bytes": 19415,
+  "input_manifest_sha256": "ae52521a28aa813c48f968f9b4b55a2cfa767ee7e79135ba4d661adc89a16c28",
+  "rows": [
+    {
+      "id": 1,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+      "source_bytes": 26374,
+      "source_sha256": "8f5f60e2d064f8fb468f77767bd5b22c4a851ad95d6f428230a9d8d907c07f26",
+      "source_lines": 281,
+      "raw_added_copy_bytes": 26374,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/01-stage8.profile.json",
+      "profile_bytes": 788,
+      "profile_sha256": "915931d512b03cd14cf1519005abc746d3c4296337635d237a01fa1191f1a90e",
+      "account_spans": [],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [],
+      "unallowed_phone_extents": [],
+      "digest_lines": [],
+      "main_receipt": {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+        "present": false,
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestor_oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+        "ancestor_bytes": 4467,
+        "ancestor_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+      },
+      "row_failures": []
+    },
+    {
+      "id": 2,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART01-DOOR-2026-10-01.md",
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART01-DOOR-2026-10-01.md",
+      "source_bytes": 23319,
+      "source_sha256": "bdcea4df4734468ef229077890cd57de438ba1d64e4bb3022228c815574a9e41",
+      "source_lines": 242,
+      "raw_added_copy_bytes": 23319,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/02-composite-part01.profile.json",
+      "profile_bytes": 788,
+      "profile_sha256": "9b5383906d5344e095e34efa234dd9948ffeafe16a81e5f317b587ab86fee129",
+      "account_spans": [],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [],
+      "unallowed_phone_extents": [],
+      "digest_lines": [],
+      "main_receipt": {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART01-DOOR-2026-10-01.md",
+        "present": false,
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestor_oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+        "ancestor_bytes": 4467,
+        "ancestor_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+      },
+      "row_failures": []
+    },
+    {
+      "id": 3,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART02-DOOR-2026-10-01.md",
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART02-DOOR-2026-10-01.md",
+      "source_bytes": 39153,
+      "source_sha256": "278e1dfc408fb4c7d5ce153d56068ee10453e928d7098fa452a64732ed83ecaa",
+      "source_lines": 335,
+      "raw_added_copy_bytes": 39153,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/03-composite-part02.profile.json",
+      "profile_bytes": 926,
+      "profile_sha256": "d45d9bd5146cd404b733d584b8c1d04dcbb6dc9030e5fadff3994a9f0ac56afb",
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 69,
+          "start_byte": 5,
+          "end_byte": 25
+        }
+      ],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [],
+      "unallowed_phone_extents": [],
+      "digest_lines": [],
+      "main_receipt": {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART02-DOOR-2026-10-01.md",
+        "present": false,
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestor_oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+        "ancestor_bytes": 4467,
+        "ancestor_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+      },
+      "row_failures": []
+    },
+    {
+      "id": 4,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+      "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+      "source_bytes": 39920,
+      "source_sha256": "929a8ee9254dbb304dedc645de66ea14a9a9135e71450bab5c14045e6698527c",
+      "source_lines": 313,
+      "raw_added_copy_bytes": 39920,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/04-composite-part03.profile.json",
+      "profile_bytes": 926,
+      "profile_sha256": "9a2627639bf27d2e1631367caa2312b9d552871b11295bad3bbb6ac98f05b62b",
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 55,
+          "start_byte": 5,
+          "end_byte": 25
+        }
+      ],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [],
+      "unallowed_phone_extents": [],
+      "digest_lines": [],
+      "main_receipt": {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+        "present": false,
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestor_oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+        "ancestor_bytes": 4467,
+        "ancestor_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+      },
+      "row_failures": []
+    },
+    {
+      "id": 5,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/DOCKET-2026-09-26.md",
+      "destination_path": "exchange/DOCKET-2026-09-26.md",
+      "source_bytes": 1159512,
+      "source_sha256": "3afc96ca7cf3e358eed18ec8da0d50158e29d380c8749b7c0eab6204b2d798fd",
+      "source_lines": 2297,
+      "raw_added_copy_bytes": 324854,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/05-docket.profile.json",
+      "profile_bytes": 3060,
+      "profile_sha256": "c1f6d38c83645b9af4e99db8ccb22eafc34d20ad9c3699806aa1f8901a788f39",
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "scratch_prefix",
+          "line": 284,
+          "start_byte": 1379,
+          "end_byte": 1399
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 1259,
+          "start_byte": 377,
+          "end_byte": 397
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 1293,
+          "start_byte": 211,
+          "end_byte": 231
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 1476,
+          "start_byte": 101,
+          "end_byte": 121
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 1779,
+          "start_byte": 53,
+          "end_byte": 73
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 2031,
+          "start_byte": 313,
+          "end_byte": 333
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 2170,
+          "start_byte": 33,
+          "end_byte": 53
+        }
+      ],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [
+        {
+          "line": 843,
+          "start_byte": 116,
+          "end_byte": 137,
+          "registered": false
+        }
+      ],
+      "unallowed_phone_extents": [
+        {
+          "line": 1014,
+          "start_byte": 445,
+          "end_byte": 455,
+          "run_sha256": "72716a4eb2a9dfbdc5dfbe47fee92b1e85c27f6a6bdf459e094a12e7566bc1ac",
+          "kinds": []
+        },
+        {
+          "line": 1029,
+          "start_byte": 1334,
+          "end_byte": 1344,
+          "run_sha256": "f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60",
+          "kinds": []
+        },
+        {
+          "line": 1127,
+          "start_byte": 368,
+          "end_byte": 378,
+          "run_sha256": "6f6661bb300c9a2ee389c741addccac5ab72e6a90bc9ae0bac6ee87e17c6ffda",
+          "kinds": []
+        }
+      ],
+      "digest_lines": [],
+      "main_receipt": {
+        "path": "exchange/DOCKET-2026-09-26.md",
+        "present": true,
+        "blob_oid": "909163b2e047ef71155777497918999baea9d2d2",
+        "blob_bytes": 835473,
+        "blob_sha256": "d167833ef08f3b7ec9f03044874b674df111373518ae5f53371fcc7dd4c76b68"
+      },
+      "row_failures": []
+    },
+    {
+      "id": 6,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+      "destination_path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+      "source_bytes": 202493,
+      "source_sha256": "e9224418f6ba77749d08668cfd072ce45d715da6eff6ed9bc41cfc7952361760",
+      "source_lines": 947,
+      "raw_added_copy_bytes": 202493,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/06-usage-handoff.profile.json",
+      "profile_bytes": 2156,
+      "profile_sha256": "aad9bb62d5ce53f34c3b2e58b780313330abe50f272b7457abc618b4125dd091",
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 41,
+          "start_byte": 82,
+          "end_byte": 102
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 43,
+          "start_byte": 22,
+          "end_byte": 42
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 144,
+          "start_byte": 43,
+          "end_byte": 63
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 303,
+          "start_byte": 47,
+          "end_byte": 67
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 332,
+          "start_byte": 268,
+          "end_byte": 288
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 369,
+          "start_byte": 53,
+          "end_byte": 73
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 620,
+          "start_byte": 313,
+          "end_byte": 333
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 800,
+          "start_byte": 33,
+          "end_byte": 53
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 927,
+          "start_byte": 55,
+          "end_byte": 75
+        }
+      ],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [],
+      "unallowed_phone_extents": [],
+      "digest_lines": [
+        {
+          "source_sha256": "e9224418f6ba77749d08668cfd072ce45d715da6eff6ed9bc41cfc7952361760",
+          "line": 319,
+          "line_sha256": "baa6779773bde86042b48938bf3ccf6dcbee5e7e74276c4ca074fd6c0f1235c4"
+        }
+      ],
+      "main_receipt": {
+        "path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+        "present": false,
+        "absent_component": "HANDOFF-2026-10-01-usage-limit-stop.md",
+        "ancestor_oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+        "ancestor_bytes": 4467,
+        "ancestor_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+      },
+      "row_failures": []
+    },
+    {
+      "id": 7,
+      "status": "PROPOSED_UNAPPROVED_UNCOPIED",
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-INTEGRATION-FIRST-BOUNDED-INVENTORY-2026-10-02.md",
+      "destination_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-INTEGRATION-FIRST-BOUNDED-INVENTORY-2026-10-02.md",
+      "source_bytes": 9831,
+      "source_sha256": "6732ea7368cdbecfd4f3da878c1b00aae40e8839e23ee6fb2a6c506a79e242d4",
+      "source_lines": 122,
+      "raw_added_copy_bytes": 9831,
+      "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/07-integration-inventory.profile.json",
+      "profile_bytes": 954,
+      "profile_sha256": "a2fd82915b5f12edf1368d30569d34dce05a49b05cc6eefda7fd0f3db9f61471",
+      "account_spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 9,
+          "start_byte": 19,
+          "end_byte": 39
+        }
+      ],
+      "covered_cofounder_hits": 0,
+      "registered_email_hits": 0,
+      "unregistered_email_extents": [],
+      "unallowed_phone_extents": [],
+      "digest_lines": [],
+      "main_receipt": {
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-INTEGRATION-FIRST-BOUNDED-INVENTORY-2026-10-02.md",
+        "present": false,
+        "absent_component": "session-prepared-2026-09-25",
+        "ancestor_oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+        "ancestor_bytes": 4467,
+        "ancestor_sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+      },
+      "row_failures": []
+    }
+  ],
+  "totals": {
+    "rows": 7,
+    "profiles_authored": 7,
+    "row_failures": 0,
+    "whole_source_bytes": 1500602,
+    "raw_added_copy_bytes": 665944,
+    "home_prefix_spans": 18,
+    "scratch_prefix_spans": 1,
+    "covered_cofounder_hits": 0,
+    "registered_email_hits": 0,
+    "unregistered_email_hits": 1,
+    "machine_number_exceptions": 3,
+    "digest_lines": 1,
+    "main_absent_rows": 6,
+    "main_existing_rows": 1
+  },
+  "machine_origins": [
+    {
+      "source_line": 1014,
+      "start_byte": 445,
+      "end_byte": 455,
+      "kind": "identifier",
+      "origin_label": "github-review-id-approved",
+      "run_sha256": "72716a4eb2a9dfbdc5dfbe47fee92b1e85c27f6a6bdf459e094a12e7566bc1ac",
+      "source_line_sha256": "8a3a31edd56d4fc658ee6cab357b490cb680a1dd27ef84175654db2fda673166",
+      "origin_proved_in_same_source": true
+    },
+    {
+      "source_line": 1029,
+      "start_byte": 1334,
+      "end_byte": 1344,
+      "kind": "identifier",
+      "origin_label": "bitmask-0xffffffff",
+      "run_sha256": "f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60",
+      "source_line_sha256": "b586b1e7545d7a70726f528172df811b1285e516b1df0fae2dad0608e10531b8",
+      "origin_proved_in_same_source": true
+    },
+    {
+      "source_line": 1127,
+      "start_byte": 368,
+      "end_byte": 378,
+      "kind": "identifier",
+      "origin_label": "github-review-id-commented",
+      "run_sha256": "6f6661bb300c9a2ee389c741addccac5ab72e6a90bc9ae0bac6ee87e17c6ffda",
+      "source_line_sha256": "b5ec846faf2b9ab70573ed932e26870b5fef52d15ad9a25a9f84929eec9e1dfa",
+      "origin_proved_in_same_source": true
+    }
+  ],
+  "docket_alignment": {
+    "main_bytes": 835473,
+    "main_sha256": "d167833ef08f3b7ec9f03044874b674df111373518ae5f53371fcc7dd4c76b68",
+    "disclosures": [
+      {
+        "start_byte": 250013,
+        "end_byte": 250267,
+        "sha256": "e026e37ada5823cfe4fb6071f40cfd8b9729741e266aca6b3abd07fa87b39d1f",
+        "main_line": 282
+      },
+      {
+        "start_byte": 250267,
+        "end_byte": 250455,
+        "sha256": "07d6d7889c5541f71004799c17468120f2227da588d017ce8526e0bd64134542",
+        "main_line": 284
+      },
+      {
+        "start_byte": 752012,
+        "end_byte": 752344,
+        "sha256": "ff7632708280dbd9126f9f0ccc883f95c2d5b8f8d1066ddf9adc5b95135635d8",
+        "main_line": 965
+      }
+    ],
+    "main_lines": 1051,
+    "non_disclosure_main_lines": 1045,
+    "source_boundary": 834658,
+    "expected_join": 834658,
+    "matched_line_count": 1045,
+    "mismatches": [],
+    "last_line_bytes": 927,
+    "last_line_sha256": "e5f7b933724409ed97ab659c0592a3c11d80afd4db3d6cc7405e95de06d4af80",
+    "last_line_occurrences": 1,
+    "unique_last_end": 834658
+  },
+  "available_tree_receipts": {
+    "root": {
+      "oid": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+      "bytes": 2030,
+      "sha256": "b8da7cb4e08c6a6c41228ba9b469a316f23e0c65e0623576b882fb969894db96"
+    },
+    "exchange": {
+      "oid": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+      "bytes": 4467,
+      "sha256": "4503e74ce6455e4fd742d22d23c43befb66b4dc3bfe7ea29bcbc4d48d9820c41"
+    }
+  },
+  "a1_commit": "385642f02f11d86aee8dc2d3e37b772f0260616a",
+  "a1_paths": [
+    "exchange/FOUNDER-RELEASES-Q33-Q35-Q38-2026-10-03.md",
+    "exchange/PRESUMED_RULINGS.md",
+    "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.json",
+    "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.md",
+    "exchange/RETRIEVABLE-2026-10-03-L12-A1.md",
+    "exchange/RULINGS_2026-09-30.md",
+    "session/HANDOFF_LOG.md"
+  ],
+  "a1_overlap": [],
+  "a2_paths": [
+    "exchange/PROVISIONAL_SETTINGS.md",
+    "exchange/SETTLEMENT-2026-10-01.md",
+    "exchange/SETTLEMENT-REGISTER-2026-10-01.md",
+    "exchange/QUESTIONS-RESERVED-2026-10-01.md",
+    "exchange/QUESTIONS-SETTLEMENT-2026-10-01.md",
+    "exchange/QUESTIONS-QG1-DELEGATED-RECORD-2026-10-02.md",
+    "exchange/QUESTIONS-GS1-EXACT-BUILD-RETRY-2026-10-02.md",
+    "exchange/QUESTIONS-INTEGRATION-SYNCHRONIZATION-2026-10-02.md",
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md",
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-CLOSURE-AFTER-R232-PROPOSAL-2026-10-02.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-INDEPENDENT-VERDICT-2026-10-02.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-ROOT-ADJUDICATION-2026-10-02.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-C33-CLOSED-STATUS-RECONCILIATION-2026-10-02.md"
+  ],
+  "a2_overlap": [],
+  "whole_predicate_coordinate_checks": [
+    {
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+      "whole_phone_extents": [],
+      "whole_email_extents": [],
+      "whole_digest_lines": [],
+      "whole_name_count": 0
+    },
+    {
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART01-DOOR-2026-10-01.md",
+      "whole_phone_extents": [],
+      "whole_email_extents": [],
+      "whole_digest_lines": [],
+      "whole_name_count": 0
+    },
+    {
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART02-DOOR-2026-10-01.md",
+      "whole_phone_extents": [],
+      "whole_email_extents": [],
+      "whole_digest_lines": [],
+      "whole_name_count": 0
+    },
+    {
+      "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+      "whole_phone_extents": [],
+      "whole_email_extents": [],
+      "whole_digest_lines": [],
+      "whole_name_count": 0
+    },
+    {
+      "source_path": "exchange/DOCKET-2026-09-26.md",
+      "whole_phone_extents": [
+        [
+          1014,
+          445,
+          455
+        ],
+        [
+          1029,
+          1334,
+          1344
+        ],
+        [
+          1127,
+          368,
+          378
+        ]
+      ],
+      "whole_email_extents": [
+        [
+          843,
+          116,
+          137,
+          false
+        ]
+      ],
+      "whole_digest_lines": [],
+      "whole_name_count": 0
+    },
+    {
+      "source_path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+      "whole_phone_extents": [],
+      "whole_email_extents": [],
+      "whole_digest_lines": [
+        319
+      ],
+      "whole_name_count": 0
+    },
+    {
+      "source_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-INTEGRATION-FIRST-BOUNDED-INVENTORY-2026-10-02.md",
+      "whole_phone_extents": [],
+      "whole_email_extents": [],
+      "whole_digest_lines": [],
+      "whole_name_count": 0
+    }
+  ],
+  "comparator": {
+    "ref": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "path": "evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md",
+    "bytes": 28335,
+    "sha256": "71bb6a5b391f977c3b32358fb6a07202ae163440844383b24007a8416d6f4a24",
+    "line": 148,
+    "extents": [
+      [
+        73,
+        79
+      ],
+      [
+        237,
+        243
+      ]
+    ],
+    "value_saved": false
+  },
+  "independent_approval": "NOT_AUTHORED",
+  "actual_output_sha256": null,
+  "actual_review_footprint": null,
+  "helper_invoked": false,
+  "copy_performed": false,
+  "candidate_changed": false,
+  "row_failures": []
+}

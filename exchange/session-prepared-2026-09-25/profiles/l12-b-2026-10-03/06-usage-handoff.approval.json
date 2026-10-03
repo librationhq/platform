@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/06-usage-handoff.profile.json",
+  "profile_sha256": "aad9bb62d5ce53f34c3b2e58b780313330abe50f272b7457abc618b4125dd091",
+  "source_sha256": "e9224418f6ba77749d08668cfd072ce45d715da6eff6ed9bc41cfc7952361760",
+  "destination_path": "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "D_l12_b_independent"
+}

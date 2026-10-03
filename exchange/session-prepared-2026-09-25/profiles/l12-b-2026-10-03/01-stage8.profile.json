@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "source_path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+  "source_sha256": "8f5f60e2d064f8fb468f77767bd5b22c4a851ad95d6f428230a9d8d907c07f26",
+  "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [],
+  "machine_numbers": [],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": null,
+    "disclosures": []
+  }
+}

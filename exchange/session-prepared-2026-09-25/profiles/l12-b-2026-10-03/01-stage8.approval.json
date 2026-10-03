@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/01-stage8.profile.json",
+  "profile_sha256": "915931d512b03cd14cf1519005abc746d3c4296337635d237a01fa1191f1a90e",
+  "source_sha256": "8f5f60e2d064f8fb468f77767bd5b22c4a851ad95d6f428230a9d8d907c07f26",
+  "destination_path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "D_l12_b_independent"
+}

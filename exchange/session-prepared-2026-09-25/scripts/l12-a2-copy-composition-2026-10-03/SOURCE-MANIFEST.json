@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scope": "UNRUN_SOURCE_PREPARATION_ONLY",
+  "files": [
+    {
+      "path": "compose_a2.py",
+      "bytes": 28602,
+      "sha256": "999a55b54a48c54a25c9bcfbbe5a43a03319c36a00ffcf8481c967c1beeb76f0"
+    },
+    {
+      "path": "capture_a2.py",
+      "bytes": 9293,
+      "sha256": "563e830bc6311a62bb1873e00b9039185f83497e2581a25907ea9dec07b64979"
+    },
+    {
+      "path": "INPUTS-TEMPLATE.json",
+      "bytes": 13739,
+      "sha256": "708f0f2b2577778edf76f9126375618293aeca9bc3016fa2282fade867653f02"
+    },
+    {
+      "path": "PROVENANCE-TEMPLATE.md",
+      "bytes": 1262,
+      "sha256": "1edcb8656e4123ea09744d1915f29842f88a6d46312aed0a974e6ecbeccf5f77"
+    },
+    {
+      "path": "CONTRACT.md",
+      "bytes": 9428,
+      "sha256": "39f860856a9ea4c426c0c76f1f77b9c19cf4673d5f497eebfe3afa453a976ce0"
+    }
+  ]
+}

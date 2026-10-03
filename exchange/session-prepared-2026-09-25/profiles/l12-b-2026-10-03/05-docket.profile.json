@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "source_path": "exchange/DOCKET-2026-09-26.md",
+  "source_sha256": "3afc96ca7cf3e358eed18ec8da0d50158e29d380c8749b7c0eab6204b2d798fd",
+  "destination_path": "exchange/DOCKET-2026-09-26.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 7
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [
+    {
+      "class": "build_account",
+      "form": "scratch_prefix",
+      "line": 284,
+      "start_byte": 1379,
+      "end_byte": 1399
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 1259,
+      "start_byte": 377,
+      "end_byte": 397
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 1293,
+      "start_byte": 211,
+      "end_byte": 231
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 1476,
+      "start_byte": 101,
+      "end_byte": 121
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 1779,
+      "start_byte": 53,
+      "end_byte": 73
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 2031,
+      "start_byte": 313,
+      "end_byte": 333
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 2170,
+      "start_byte": 33,
+      "end_byte": 53
+    }
+  ],
+  "machine_numbers": [
+    {
+      "source_sha256": "3afc96ca7cf3e358eed18ec8da0d50158e29d380c8749b7c0eab6204b2d798fd",
+      "line": 1014,
+      "start_byte": 445,
+      "end_byte": 455,
+      "run_sha256": "72716a4eb2a9dfbdc5dfbe47fee92b1e85c27f6a6bdf459e094a12e7566bc1ac",
+      "kind": "identifier"
+    },
+    {
+      "source_sha256": "3afc96ca7cf3e358eed18ec8da0d50158e29d380c8749b7c0eab6204b2d798fd",
+      "line": 1029,
+      "start_byte": 1334,
+      "end_byte": 1344,
+      "run_sha256": "f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60",
+      "kind": "identifier"
+    },
+    {
+      "source_sha256": "3afc96ca7cf3e358eed18ec8da0d50158e29d380c8749b7c0eab6204b2d798fd",
+      "line": 1127,
+      "start_byte": 368,
+      "end_byte": 378,
+      "run_sha256": "6f6661bb300c9a2ee389c741addccac5ab72e6a90bc9ae0bac6ee87e17c6ffda",
+      "kind": "identifier"
+    }
+  ],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": "d167833ef08f3b7ec9f03044874b674df111373518ae5f53371fcc7dd4c76b68",
+    "disclosures": [
+      {
+        "start_byte": 250013,
+        "end_byte": 250267,
+        "sha256": "e026e37ada5823cfe4fb6071f40cfd8b9729741e266aca6b3abd07fa87b39d1f"
+      },
+      {
+        "start_byte": 250267,
+        "end_byte": 250455,
+        "sha256": "07d6d7889c5541f71004799c17468120f2227da588d017ce8526e0bd64134542"
+      },
+      {
+        "start_byte": 752012,
+        "end_byte": 752344,
+        "sha256": "ff7632708280dbd9126f9f0ccc883f95c2d5b8f8d1066ddf9adc5b95135635d8"
+      }
+    ]
+  }
+}

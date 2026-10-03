@@ -1,0 +1,9 @@
+# B — independent finite A2 r2 source cure door
+
+T0/off cliff. F made the successor; B checks and root adjudicates. Root has read the whole5661-byte maker handback08c6bde63eadc270c77ba429cfedece00b98e44f97d2838ab25314aa2f81a4a5 and every literal original-to-r2 six-file delta. Preserve your whole18156-byte original source door; no repeated thirteen-profile or helper-control audit.
+
+Read P/scripts/l12-a2-copy-composition-r2-2026-10-03/ and P/makers/CODEX-L12-A2-TWO-SOURCE-CURES-2026-10-03.md. Manifest837/d0695bb8a64d8fad1ae34a123b3afdfcb645753c50a27c3ff6101b87515c98f8 binds source28913/004ac9e1937dc03c1b48ca2a3d03bc18fdb520bd3a70a809ba025d99651f0c5b and capture9702/dd54080e1c69cc86c1013394ecfd6236fd027d37c0d4aa3b4f62c2456303784c. Exact maker brief3198/222edd982c420b4951496c77d3b0fbf67e69fb2fe022a0fac7efb2ebf7c804a6 supplies the cure scope.
+
+Judge AS-F1 pre-filesystem-import -I/-S/-B checks in both sources, actual child argv and coherent template/documentation; judge AS-F2 immediately saved native receipts then exact command-specific0/2 and0/1/2/3 admission, with primary Git grounding and fatal/signal stop before accounting. Inspect remaining actual control flow, immutable subjects/profiles/paths/history/helper and null firing values are conserved. No runtime/error injection/import/render/copy/candidate/projection/Git/DB action. Do not expand to speculative generic launcher design. A distinct candidate from local unlanded A1 is a permitted later preparation, still subject to exact content/history/custody predicates; it changes no landing/gate scope.
+
+Save whole P/doors/CODEX-L12-A2-R2-SOURCE-CURE-DOOR-2026-10-03.md with exact verdict and limits. READY, if earned, covers source and the finite next preparation only; it does not arm actual copy, complete cap/privacy output acceptance, gate/CI/landing or archival custody. Q39/Q40/Q41 and raw37 untouched. Any automatic refusal stops verbatim without workaround. Return full size/hash and stop.

@@ -1644,3 +1644,10 @@ DL1 retains cleanc9a and observed49 methods/two source checks. PR301 chooses a n
 ## 2026-10-03 02:32:50 UTC — A2 profiles qualified; final integration preparation active
 
 Root accepted B's exact13 A2 profile/approval bindings. F prepares the next copy composition, B authors the separate final seven L12-B profiles, and D reviews F's two U4 corrections including the new backend dependency. Full restore detail and all exact hashes are at the latest Active integration continuation in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. A1 is locally committed only; Q39/Q40/Q41 remain unanswered, raw37 custody unchanged, main remains freshf05. All five original approvals stay settled; audit closed/cost parked. No product/gate/CI/landing or Phase1 claim.
+
+
+### 2026-10-03 03:11:39 UTC — active integration record backup
+Complete current state is appended to exchange/HANDOFF-2026-10-01-usage-limit-stop.md and the docket. All25 L12 coverage/history profiles qualified; A2 r2 source cure under independent B review, actual copy unarmed. PR298 conditional U4 contract selected, actual lifecycle plan assigned D for different review. Q39/Q40/Q41 unanswered, original five settled. No full gates/CI/merge/Phase1 claim; raw37 excluded. Continue the recorded next firing.
+
+
+Checkpoint native diagnostic supplement: staged git diff --check returned2, exactly the original and r2 scripts/l12-a2-copy-composition*/PROVENANCE-TEMPLATE.md line10 new blank line at EOF. Both1262-byte frozen templates remain byte-identical at1edcb8656e4123ea09744d1915f29842f88a6d46312aed0a974e6ecbeccf5f77. Retain literal source bytes and diagnostics; do not trim, claim whitespace-green or bypass hooks. This is a normal Git diagnostic, not an automatic approval refusal. Backup custody does not constitute gate/CI/landing acceptance.

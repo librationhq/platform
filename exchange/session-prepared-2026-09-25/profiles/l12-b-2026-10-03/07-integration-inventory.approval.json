@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/07-integration-inventory.profile.json",
+  "profile_sha256": "a2fd82915b5f12edf1368d30569d34dce05a49b05cc6eefda7fd0f3db9f61471",
+  "source_sha256": "6732ea7368cdbecfd4f3da878c1b00aae40e8839e23ee6fb2a6c506a79e242d4",
+  "destination_path": "exchange/session-prepared-2026-09-25/investigations/CODEX-INTEGRATION-FIRST-BOUNDED-INVENTORY-2026-10-02.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": null,
+  "checker": "D_l12_b_independent"
+}

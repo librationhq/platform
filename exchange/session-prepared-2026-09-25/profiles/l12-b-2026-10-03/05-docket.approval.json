@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-b-2026-10-03/05-docket.profile.json",
+  "profile_sha256": "c1f6d38c83645b9af4e99db8ccb22eafc34d20ad9c3699806aa1f8901a788f39",
+  "source_sha256": "3afc96ca7cf3e358eed18ec8da0d50158e29d380c8749b7c0eab6204b2d798fd",
+  "destination_path": "exchange/DOCKET-2026-09-26.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": "d167833ef08f3b7ec9f03044874b674df111373518ae5f53371fcc7dd4c76b68",
+  "checker": "D_l12_b_independent"
+}
