@@ -149,3 +149,50 @@ No baseline proposal is present in r2. The old five files/proposal/source identi
 ```
 
 The complete input/output identities, source preservation boundaries and unchanged method names are in MANIFEST.json. No macro or mirrored ownership/collector algorithm substitutes for future source. Inert AST/compile/hash checks only; all source units UNRUN.
+
+
+## A1 — R2-F1/F2/F3 actual assertion correction
+
+Pre-correction R2 plus B's complete 15,848-byte door are preserved in651dc7f182632226d8059c525beff96522ea0110. Only FutureOwner.positive_owner and FutureCapture.test_C02_wrong_id_phase_label_and_inactive change; all other top-level/class function bodies and26/24 membership are identical.
+
+- R2-F1: removal retains raw final acknowledged ID; final absence binds exactly one id=<ownedID> filter using the existing operand parser. Name/foreign/extra filters fail this unit positive. No native grammar claim.
+- R2-F2: positive argv now rejects -v and --volume-prefixed forms (including inheritance/driver options) before exact permitted tmpfs destination checks. No fake response is altered.
+- R2-F3: wrong-label uses the valid before object from capture_response; only label changes. Body/status/test/CA/head/story/tenant remain identical.
+
+Exact three-hunk source delta follows. Every later source line range is updated in MANIFEST; prior line inventory remains history.
+
+```diff
+--- R2-pre-correction/test_act0_owned_support.py
++++ R2-A1/test_act0_owned_support.py
+@@ -258,6 +258,8 @@
+         self.assertIn('--pull=never',created);self.assertIn(cfg['image'],created)
+         self.assertEqual(operands(created,'--network'),[g['network']])
+         self.assertEqual(operands(created,'-p')+operands(created,'--publish'),['127.0.0.1:5534:5432'])
++        self.assertFalse(any(v.startswith('-v') or v.startswith('--volume') for v in created),
++                         'additional volume/inheritance/driver operands are not permitted')
+         tmpfs=[v.split(':',1)[0] for v in operands(created,'--tmpfs')]
+         for spec in operands(created,'--mount'):
+             fields=dict(item.split('=',1) for item in spec.split(',') if '=' in item)
+@@ -273,7 +275,9 @@
+         for op,native_id in [('container_remove','container-native-1'),('network_remove','network-native-1'),
+                              ('container_id_absence','container-native-1'),('network_id_absence','network-native-1')]:
+             rows=[r for r in native.calls if r['operation']==op]
+-            self.assertEqual(len(rows),1);self.assertEqual(rows[0]['argv'][-1],native_id)
++            self.assertEqual(len(rows),1)
++            if op.endswith('_remove'):self.assertEqual(rows[0]['argv'][-1],native_id)
++            else:self.assertEqual(operands(rows[0]['argv'],'--filter'),['id='+native_id])
+         return snap
+     def test_O04_immutable_transport_and_storage_positive(self):
+         self.positive_owner()
+@@ -484,7 +488,7 @@
+                     if vector=='inactive':cap.check_story(self.test)
+                     elif vector=='wrong-current':cap.check_story(FakeTest(E2))
+                     elif vector=='unknown-id':cap.check_story(FakeTest('fictional.invalid.C01'))
+-                    else:cap.retain_response(self.test,'secondary',types.SimpleNamespace(content=self.body,status_code=200),'/fixture/ca.pem',{'story':E1,'tenant':'t','head':self.head})
++                    else:cap.retain_response(self.test,'secondary',types.SimpleNamespace(content=self.body,status_code=200),'/fixture/ca.pem',{'story':E1,'tenant':'00000000-0000-4000-8000-000000000001','head':self.head})
+                 self.assertTrue(cap.snapshot()['errors']);self.assertEqual(cap.finish()['decision'],'INSTRUMENT_FAILURE')
+                 self.capture_positive('C02-'+vector+'-restored')
+     def test_C03_changed_operand_CA_head_argv_source(self):
+```
+
+Inert AST/compile/hash/body-preservation checks only. No execution, import, native activity, old baseline change/read/replay, or implementation. The prior full companion prefixes and old five files remain byte-identical.

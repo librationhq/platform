@@ -23,3 +23,14 @@ Actual future three-source admission/API is UNBOUND: missing source/import/API i
 No new operation literal/framework is authored. Root owns later exact source selection/registration/dispatch. No runtime or output/capture home was acquired. Inert AST/compile/hash/preservation checks succeeded. The first inert authoring command had a non-ASCII bytes-literal SyntaxError before any file/directory creation; it was corrected within this same source task, with no guard refusal or subject execution. A mistyped read-only original-manifest locator returned not-found, then the exact admitted path was read; no other source was opened.
 
 Only the five authorized r2 files were written. No subject imports/collection/tests/native/socket/SQL/Docker/runner/provider/paid/network/Git/canon/sealed/private/held actions. Stop for B/root's different source review.
+
+
+## A1 freeze — finite three-assertion successor
+
+FROZEN FOR B/root DIFFERENT RECHECK; all successor controls remain UNRUN. No self-acceptance. The complete prior4,729-byte handback is preserved.
+
+The source has exactly three diff hunks, restricted to positive_owner (two assertion sites) and C02 wrong-label (one operand). Exact-ID absence uses one id=<ownedID> --filter value, direct removal still binds raw ID; added -v/--volume/inheritance/driver options are rejected; wrong-label changes only primary to secondary against the valid before object. No new methods, helper, native operation, support implementation or run proposal. All other function bodies,26 method identities/24 future-only selection, original baseline prefix/full_module/class/literal and all original five files remain identical.
+
+CONTRACT/CORRECTIONS/HANDOFF preserve their entire pre-correction prefixes; MANIFEST binds those original five R2 identities, backup651dc7f182632226d8059c525beff96522ea0110, B's complete door and the new correction brief, actual outputs/updated ranges. Exact source diff is in CORRECTIONS. Old output identities in preceding history are historical; latest MANIFEST is operative.
+
+Inert AST/compile/hash/diff/preservation checks passed. No imports/tests/native resources/runtime/subject execution, baseline capture read/replay, source implementation/Git/canon/held/private/provider/paid action. Actual native serialization, future import/source admission and real runner/observer/ACT U1–U7 remain owed. Q39–Q44 and every specific hold remain. Stop for different source review.

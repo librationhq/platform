@@ -64,3 +64,12 @@ C09 changes one real owned retained blob after complete capture and re-audits at
 ### Retained limits
 
 These controls qualify support units only after a later separately authorized source-bound run. Actual runner/superclass/class/_FailedTest/trace/process/cleanup transport, native Docker formats/image/volumes/worker/port absence, import closure/outbound deny/full baseline/proof/authority/Q44 and all ACT U1–U7 remain separate source/evidence duties. C1–C4/Q01 remain outside this initial registry. No support implementation, operation, resource or acceptance is authorized by this append.
+
+
+## A1 — three finite assertion cures (2026-10-04)
+
+This append preserves the preceding 19,314-byte R2 contract. R2-F1 separates direct removal ID from final exact-ID enumeration: *_id_absence requests have exactly one --filter operand id=<acknowledged native ID>, either --filter VALUE or --filter=VALUE. A raw final ID is not required for absence. Direct removal retains its exact acknowledged ID operand. The explicit client/config/Unix-host prefix and checked native outcome/absence custody remain. This selects a unit semantic operand binding only; actual Docker grammar/reply serialization remains unqualified.
+
+R2-F2 makes the same positive container-create argv reject all -v forms (bare/joined/equals) and every --volume-prefixed option, including volume inheritance and driver forms. Declared --tmpfs and --mount type=tmpfs alternatives and exact destination/inspected volume coverage remain. No fake inspection is changed to cover up request operands.
+
+R2-F3 supplies C02 wrong-label with exactly capture_response's valid canonical fictional tenant/story/head, the same body/status/test/public CA, and changes only primary to secondary. The fresh positive/negative/restored collector and prior clean error state remain. No tenant rule is relaxed. Methods remain26/24 future-only, all UNRUN. No native bridge, runtime or real observer acceptance follows.

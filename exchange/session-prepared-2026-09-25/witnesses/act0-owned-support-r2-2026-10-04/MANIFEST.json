@@ -1,4 +1,61 @@
 {
+  "a1_three_assertion_cures": {
+    "all_other_function_bodies_identical": true,
+    "backup_commit": "651dc7f182632226d8059c525beff96522ea0110",
+    "changed_functions": [
+      "FutureOwner.positive_owner",
+      "FutureCapture.test_C02_wrong_id_phase_label_and_inactive"
+    ],
+    "companion_prefixes": [
+      {
+        "bytes": 19314,
+        "path": "CONTRACT.md",
+        "sha256": "29b6fea0adefd8924050fd935a112e87b3bf730b262ac30bd451be3c01e28e6c"
+      },
+      {
+        "bytes": 6767,
+        "path": "CORRECTIONS.md",
+        "sha256": "b60bd8ceb3b92b87a0b2cbd2a1e08412abfdebc54232256c8c000980cd1b572b"
+      },
+      {
+        "bytes": 4729,
+        "path": "HANDOFF.md",
+        "sha256": "0a292f95531a8bf568b5bde3f51636b57d9714c1256c8e89180c39ff6e3becfd"
+      }
+    ],
+    "execution": false,
+    "method_membership_unchanged": true,
+    "pre_correction_outputs": [
+      {
+        "bytes": 19314,
+        "path": "CONTRACT.md",
+        "sha256": "29b6fea0adefd8924050fd935a112e87b3bf730b262ac30bd451be3c01e28e6c"
+      },
+      {
+        "bytes": 6767,
+        "path": "CORRECTIONS.md",
+        "sha256": "b60bd8ceb3b92b87a0b2cbd2a1e08412abfdebc54232256c8c000980cd1b572b"
+      },
+      {
+        "bytes": 4729,
+        "path": "HANDOFF.md",
+        "sha256": "0a292f95531a8bf568b5bde3f51636b57d9714c1256c8e89180c39ff6e3becfd"
+      },
+      {
+        "bytes": 12419,
+        "path": "MANIFEST.json",
+        "sha256": "1a9a651c4162d87f7a051811ce987e3b06cdd9d336749682fc2a3ff7919b83ec"
+      },
+      {
+        "bytes": 54887,
+        "path": "test_act0_owned_support.py",
+        "sha256": "976ed9f35fdaac48cb3f22eae6a67edc3ac19e20885c923dba39a1e7b6496565"
+      }
+    ],
+    "source_diff_bytes": 2437,
+    "source_diff_hunks": 3,
+    "source_diff_sha256": "208e8d278c7e73bd300686a7be0bc34141c51c3778ea96cb031fe004f4f92d1d"
+  },
   "base_alias": "P",
   "baseline_proposal_included": false,
   "baseline_rebound": false,
@@ -72,6 +129,16 @@
       "bytes": 16319,
       "path": "doors/CODEX-ACT0-OWNED-APPARATUS-PLAN-INDEPENDENT-DOOR-2026-10-04.md",
       "sha256": "fe7ec939454f2fccc020b415429ee52cc369af26b2a9ff70937437db2804b101"
+    },
+    {
+      "bytes": 4208,
+      "path": "briefs/CODEX-ACT0-OWNED-SUPPORT-R2-THREE-ASSERTION-CURES-2026-10-04.md",
+      "sha256": "61a599c8d28ad12bba3fd938e152360f4fe29a01e55fa087e5a5d8e9b564cfd5"
+    },
+    {
+      "bytes": 15848,
+      "path": "doors/CODEX-ACT0-OWNED-SUPPORT-R2-ORACLE-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "398b5052230df09375ef6a1e438caa41c0edb0d7b0a679bf00e28f442d6b5671"
     }
   ],
   "method_count": 26,
@@ -108,128 +175,128 @@
     },
     {
       "class": "FutureOwner",
-      "first_line": 278,
-      "last_line": 279,
+      "first_line": 282,
+      "last_line": 283,
       "name": "test_O04_immutable_transport_and_storage_positive"
     },
     {
       "class": "FutureOwner",
-      "first_line": 280,
-      "last_line": 325,
+      "first_line": 284,
+      "last_line": 329,
       "name": "test_O12_native_image_and_container_inspection_guards"
     },
     {
       "class": "FutureOwner",
-      "first_line": 326,
-      "last_line": 340,
+      "first_line": 330,
+      "last_line": 344,
       "name": "test_O13_native_collision_error_and_malformed_absence"
     },
     {
       "class": "FutureOwner",
-      "first_line": 341,
-      "last_line": 360,
+      "first_line": 345,
+      "last_line": 364,
       "name": "test_O14_final_absence_and_removal_ack_custody"
     },
     {
       "class": "FutureOwner",
-      "first_line": 361,
-      "last_line": 370,
+      "first_line": 365,
+      "last_line": 374,
       "name": "test_O05_reject_tag_host_scope_worker_storage"
     },
     {
       "class": "FutureOwner",
-      "first_line": 371,
-      "last_line": 381,
+      "first_line": 375,
+      "last_line": 385,
       "name": "test_O06_complete_install_and_failure_stop"
     },
     {
       "class": "FutureOwner",
-      "first_line": 382,
-      "last_line": 390,
+      "first_line": 386,
+      "last_line": 394,
       "name": "test_O07_timeout_retains_partial_and_unknown_creation"
     },
     {
       "class": "FutureOwner",
-      "first_line": 391,
-      "last_line": 398,
+      "first_line": 395,
+      "last_line": 402,
       "name": "test_O08_exact_id_retirement_and_repeated_stop"
     },
     {
       "class": "FutureOwner",
-      "first_line": 399,
-      "last_line": 405,
+      "first_line": 403,
+      "last_line": 409,
       "name": "test_O09_generation_and_live_owner_quarantine"
     },
     {
       "class": "FutureOwner",
-      "first_line": 406,
-      "last_line": 411,
+      "first_line": 410,
+      "last_line": 415,
       "name": "test_O10_sequential_generation_and_removal_failure"
     },
     {
       "class": "FutureCapture",
-      "first_line": 446,
-      "last_line": 458,
+      "first_line": 450,
+      "last_line": 462,
       "name": "test_C01_exact_registry_lifecycle_and_original_bytes_positive"
     },
     {
       "class": "FutureCapture",
-      "first_line": 474,
-      "last_line": 489,
+      "first_line": 478,
+      "last_line": 493,
       "name": "test_C02_wrong_id_phase_label_and_inactive"
     },
     {
       "class": "FutureCapture",
-      "first_line": 490,
-      "last_line": 508,
+      "first_line": 494,
+      "last_line": 512,
       "name": "test_C03_changed_operand_CA_head_argv_source"
     },
     {
       "class": "FutureCapture",
-      "first_line": 509,
-      "last_line": 522,
+      "first_line": 513,
+      "last_line": 526,
       "name": "test_C04_duplicate_missing_start_result_and_success_capture_gap"
     },
     {
       "class": "FutureCapture",
-      "first_line": 523,
-      "last_line": 535,
+      "first_line": 527,
+      "last_line": 539,
       "name": "test_C05_native_failure_and_early_semantic_vs_setup"
     },
     {
       "class": "FutureCapture",
-      "first_line": 536,
-      "last_line": 549,
+      "first_line": 540,
+      "last_line": 553,
       "name": "test_C06_subtest_cleanup_and_IO_failure_not_success"
     },
     {
       "class": "FutureCapture",
-      "first_line": 551,
-      "last_line": 567,
+      "first_line": 555,
+      "last_line": 571,
       "name": "test_C07_clean_success_missing_capture_phases"
     },
     {
       "class": "FutureCapture",
-      "first_line": 568,
-      "last_line": 580,
+      "first_line": 572,
+      "last_line": 584,
       "name": "test_C08_ordinary_cleanup_error_and_failure_preserve_evidence"
     },
     {
       "class": "FutureCapture",
-      "first_line": 581,
-      "last_line": 591,
+      "first_line": 585,
+      "last_line": 595,
       "name": "test_C09_owned_blob_corruption_final_audit"
     },
     {
       "class": "FuturePublic",
-      "first_line": 594,
-      "last_line": 610,
+      "first_line": 598,
+      "last_line": 614,
       "name": "test_O11_actual_public_malformed_opt_in_no_fallback"
     },
     {
       "class": "FuturePublic",
-      "first_line": 612,
-      "last_line": 656,
+      "first_line": 616,
+      "last_line": 660,
       "name": "test_O15_actual_public_valid_preimport_DSN"
     }
   ],
@@ -331,24 +398,24 @@
   },
   "outputs": [
     {
-      "bytes": 19314,
+      "bytes": 20682,
       "path": "CONTRACT.md",
-      "sha256": "29b6fea0adefd8924050fd935a112e87b3bf730b262ac30bd451be3c01e28e6c"
+      "sha256": "982c8013434222b9a9a0ca86030bbe6503dae071af914bc4f6c2c880fd0e12de"
     },
     {
-      "bytes": 6767,
+      "bytes": 10462,
       "path": "CORRECTIONS.md",
-      "sha256": "b60bd8ceb3b92b87a0b2cbd2a1e08412abfdebc54232256c8c000980cd1b572b"
+      "sha256": "08e1ce8aec7641b758ca8c8f3b91130cf4b982f8585a1926c52bb76aecfdd877"
     },
     {
-      "bytes": 4729,
+      "bytes": 6317,
       "path": "HANDOFF.md",
-      "sha256": "0a292f95531a8bf568b5bde3f51636b57d9714c1256c8e89180c39ff6e3becfd"
+      "sha256": "d2e9f993d53b01db369d0520981503d3cdf13680ccd63a10a594edca7774836f"
     },
     {
-      "bytes": 54887,
+      "bytes": 55237,
       "path": "test_act0_owned_support.py",
-      "sha256": "976ed9f35fdaac48cb3f22eae6a67edc3ac19e20885c923dba39a1e7b6496565"
+      "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8"
     }
   ],
   "preserved": {

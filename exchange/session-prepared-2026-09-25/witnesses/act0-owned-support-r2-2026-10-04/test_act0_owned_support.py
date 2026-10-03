@@ -258,6 +258,8 @@ class FutureOwner(unittest.TestCase):
         self.assertIn('--pull=never',created);self.assertIn(cfg['image'],created)
         self.assertEqual(operands(created,'--network'),[g['network']])
         self.assertEqual(operands(created,'-p')+operands(created,'--publish'),['127.0.0.1:5534:5432'])
+        self.assertFalse(any(v.startswith('-v') or v.startswith('--volume') for v in created),
+                         'additional volume/inheritance/driver operands are not permitted')
         tmpfs=[v.split(':',1)[0] for v in operands(created,'--tmpfs')]
         for spec in operands(created,'--mount'):
             fields=dict(item.split('=',1) for item in spec.split(',') if '=' in item)
@@ -273,7 +275,9 @@ class FutureOwner(unittest.TestCase):
         for op,native_id in [('container_remove','container-native-1'),('network_remove','network-native-1'),
                              ('container_id_absence','container-native-1'),('network_id_absence','network-native-1')]:
             rows=[r for r in native.calls if r['operation']==op]
-            self.assertEqual(len(rows),1);self.assertEqual(rows[0]['argv'][-1],native_id)
+            self.assertEqual(len(rows),1)
+            if op.endswith('_remove'):self.assertEqual(rows[0]['argv'][-1],native_id)
+            else:self.assertEqual(operands(rows[0]['argv'],'--filter'),['id='+native_id])
         return snap
     def test_O04_immutable_transport_and_storage_positive(self):
         self.positive_owner()
@@ -484,7 +488,7 @@ class FutureCapture(unittest.TestCase):
                     if vector=='inactive':cap.check_story(self.test)
                     elif vector=='wrong-current':cap.check_story(FakeTest(E2))
                     elif vector=='unknown-id':cap.check_story(FakeTest('fictional.invalid.C01'))
-                    else:cap.retain_response(self.test,'secondary',types.SimpleNamespace(content=self.body,status_code=200),'/fixture/ca.pem',{'story':E1,'tenant':'t','head':self.head})
+                    else:cap.retain_response(self.test,'secondary',types.SimpleNamespace(content=self.body,status_code=200),'/fixture/ca.pem',{'story':E1,'tenant':'00000000-0000-4000-8000-000000000001','head':self.head})
                 self.assertTrue(cap.snapshot()['errors']);self.assertEqual(cap.finish()['decision'],'INSTRUMENT_FAILURE')
                 self.capture_positive('C02-'+vector+'-restored')
     def test_C03_changed_operand_CA_head_argv_source(self):
