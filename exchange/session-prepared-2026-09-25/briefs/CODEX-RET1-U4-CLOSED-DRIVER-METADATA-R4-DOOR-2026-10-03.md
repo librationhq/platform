@@ -1,0 +1,20 @@
+# RET1/U4 — independent R4 driver-loader source door
+
+B, GPT-6.1 Sol High, is the checker. D made this R4 successor; F's original R3 remains preserved. Root checks load-bearing bytes. T3 support source, off the native-execution cliff. This finite review precedes exactly one separately armed driver-load-only check; it does not authorize that check.
+
+Read the four frozen files under source/ret1-u4-fixture-2026-10-03: legacy_seed_runner_r4.py, driver_load_only_r4.py, DRIVER-METADATA-CURE-R4.md and DRIVER-METADATA-MANIFEST-R4.json. Root supplies exact identities in dispatch. Read the source and handback whole, with bounded output. Authenticate every manifest subject. Compare the successor to original legacy_seed_runner.py19548/f661bed74a27bc95b9a4c66f5da1dcd3450daeed7e1ea279ecaac5d545b3a9a0; do not edit either.
+
+Reuse the actual first-install failed result and D's frozen diagnosis (13292/c889a3ac02c37232bd727acd9399a896b80fa601a46d1b7198f04ca45f46894d). Actual historical driver operands remain unobserved. The known source defect is authenticated distribution metadata being discarded while the private finder cannot resolve its distributions. No rerun of the old loader is required to fabricate a historical value.
+
+Check these concrete claims against code:
+- The real retained buffers remain authenticated and the exact two METADATA buffers are exposed by a closed private distribution finder; no ambient site, .pth, distribution/version fallback, package installation, version monkeypatch or weakened 3.3.4/binary guard appears.
+- Named and enumeration distribution discovery cannot silently select an ambient third distribution. Normal stdlib and required package module lookup remains compatible. Metadata names/versions bind their admitted content; malformed, duplicate or missing metadata refuses.
+- Full installation and load-only use the same actual loader and operand guard. Neutral actual version, binary-version, implementation and metadata lookup facts are captured before a guard refusal, with bounded invalid/unavailable representations. Do not let a diagnostic string expose arbitrary paths or environment values.
+- The load-only entry and request cannot invoke connect, seed, allocation, Docker, SQL, network or main fallthrough. Source reading uses the same authenticated retained bytes; no later unchecked reload. The exact connection-free request excludes every seed/DSN/allocator field.
+- Preserve all original complete main behavior after the shared successful guard, including source, receipt, owner transactions, allocation and unknown-commit meanings. Original files and original installation evidence remain unchanged.
+- The proposed single invocation uses the qualified interpreter, -I -S -B, closed minimal environment and the existing 120-second guard. Its one new output home must remain absent until root separately arms it. Define exact capture files, modes, native result and cleanup behavior; no partial-success wording.
+- Challenge any reliance on PR298 if the cure changes authority or disguises a failed check. Distinguish source readiness from an observed driver import or product result.
+
+Only inert AST/diff/hash/JSON checks are allowed now. Do not import the new or old source, create the future output directory, execute loader/dependencies, run Docker/DB/provider/model, repeat the 128 baseline, rebuild/extract inputs or touch old native output. No old client configuration, held private/raw/secret/transcript, Q39-Q42 or stopped receipt/checkpoint action. No Git/main/canon/sealed/paid operation.
+
+Write only doors/CODEX-RET1-U4-CLOSED-DRIVER-METADATA-R4-INDEPENDENT-DOOR-2026-10-03.md. Give precise identity, finite changed-callable review, blockers/counterexamples or SOURCE_READY_FOR_ONE_LOAD_ONLY_CHECK, and exact limits. A cosmetic issue is not an implementation blocker. Freeze size/SHA and send root. A later root charge is required for native execution. On any automatic approval rejection, stop its exact step, retain the reason verbatim and report without workaround.
