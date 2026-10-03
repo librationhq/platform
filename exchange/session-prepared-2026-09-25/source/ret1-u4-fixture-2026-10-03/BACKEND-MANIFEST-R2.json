@@ -1,0 +1,74 @@
+{
+  "format_version": 1,
+  "scope": "FOUR_CURES_SOURCE_ONLY_UNRUN",
+  "maker": "F",
+  "different_checker": "D/root",
+  "requested_model": "GPT-6.1 Sol High",
+  "observed_serving_metadata": null,
+  "files": {
+    "ret1_owned_backend.py": {
+      "bytes": 22413,
+      "sha256": "c585e7e9e2f7c887273dd583e3280f99c483be209ee3345021a3c2dbdf240c41"
+    },
+    "proposed/packages/spine/tests/db_util.py": {
+      "bytes": 6953,
+      "sha256": "9ecdc68f13dd0709c9eb0b72c0712a0907a693e8ef67618efdb2083d83197442"
+    },
+    "BACKEND-CURES-R2.md": {
+      "bytes": 9688,
+      "sha256": "1c4448692f1f0cdca8321b699d644731a9444cde8b737143bf7ef8f9094dd5d8"
+    }
+  },
+  "preserved_original_commit": "72d67e0ebd58bdae8c19a1b08cd7911ab8afefdc",
+  "original_sources": {
+    "ret1_owned_backend.py": {
+      "bytes": 11847,
+      "sha256": "214c05aad6c9730766484fba3efd734c15eb63d7b188ff7307f6ce37c36ec2ba"
+    },
+    "proposed/packages/spine/tests/db_util.py": {
+      "bytes": 5272,
+      "sha256": "8b63181d271b01cf9a96e846cb9a699e13b6c21768be49863cabfd71ad27705b"
+    }
+  },
+  "fixed_main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_db_util": {
+    "bytes": 3843,
+    "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+  },
+  "inert_checks": {
+    "ast_parse_both": true,
+    "legacy_start_body_exact": true,
+    "legacy_stop_body_exact": true,
+    "prefix_before_start_db_exact": true
+  },
+  "selected_image_id": "sha256:be00fbbf7442f37197c6ae60ac62ba55782987850b884fc4190c2af98be030bd",
+  "root_reported_source_bindings": {
+    "baseline_json": {
+      "bytes": 36819,
+      "sha256": "ddb88213c582ab115743c82b82dec6d626c2c63a0a2f2c37d21fe59bd876706b"
+    },
+    "baseline_report": {
+      "bytes": 11599,
+      "sha256": "ca3817ca9790cad0d50cbac57cbe62577b3d7f6b997c97640d6b2c7bbc1eb591"
+    },
+    "successor_sql": {
+      "bytes": 206470,
+      "sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432"
+    },
+    "successor_interface": {
+      "bytes": 16456,
+      "sha256": "4484db9f2cca63910b3453a8646f1037fc23b52e70fd3a7886a806dffe2452fd"
+    }
+  },
+  "unbound": {
+    "selected_preinstall_python_source": null,
+    "preinstall_stage_interface": null,
+    "backend_admission": null,
+    "installer_admission": null,
+    "native_backend_qualification": null,
+    "native_installer_qualification": null
+  },
+  "runtime_armed": false,
+  "subject_imported": false,
+  "guard_refusal": null
+}

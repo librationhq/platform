@@ -50,8 +50,14 @@ _RM = ("docker", "rm", "-f", "-v")
 
 
 def start_db() -> None:
-    if os.environ.get("RET1_OWNED_BACKEND_BINDING"):
-        return _owned_backend().start_owned(worker=WORKER)
+    global _RET1_OWNER
+    if _ret1_mode()=="owned":
+        if _RET1_OWNER is not None:raise RuntimeError("RET1_BACKEND_ALREADY_OWNED")
+        module=_owned_backend()
+        _RET1_OWNER=module.OwnedBackend(config_path=_RET1_SETTINGS[0],
+                                      config_sha256=_RET1_SETTINGS[1],worker=WORKER,
+                                      source_sha256=_RET1_SETTINGS[3])
+        return _RET1_OWNER.start()
     _run(*_RM, CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call
     # (the pass-1 door's F6).
@@ -81,35 +87,71 @@ def start_db() -> None:
 
 
 def stop_db() -> None:
-    if os.environ.get("RET1_OWNED_BACKEND_BINDING"):
-        return _owned_backend().stop_owned()
+    global _RET1_OWNER
+    if _ret1_mode()=="owned":
+        if _RET1_OWNER is None:raise RuntimeError("RET1_BACKEND_NOT_CREATED")
+        _RET1_OWNER.stop()
+        _RET1_OWNER=None
+        return None
     _run(*_RM, CONTAINER)
 
 
+# Once selected, teardown cannot consult a changed environment or switch owner.
+_RET1_MODE=None
+_RET1_SETTINGS=None
+_RET1_MODULE=None
+_RET1_OWNER=None
+_RET1_KEYS=("RET1_OWNED_BACKEND_BINDING","RET1_OWNED_BACKEND_SHA256",
+            "RET1_OWNED_BACKEND_SOURCE","RET1_OWNED_BACKEND_SOURCE_SHA256")
+
+
+def _ret1_mode():
+    global _RET1_MODE,_RET1_SETTINGS
+    if _RET1_MODE=="refused":raise RuntimeError("RET1_BACKEND_SETTINGS_REFUSED")
+    if _RET1_MODE is not None:return _RET1_MODE
+    present=[key in os.environ for key in _RET1_KEYS]
+    if not any(present):
+        _RET1_MODE="legacy"
+        return _RET1_MODE
+    _RET1_MODE="refused"
+    import re
+    if not all(present):raise RuntimeError("RET1_BACKEND_SETTINGS_INCOMPLETE")
+    values=tuple(os.environ[key] for key in _RET1_KEYS)
+    if any(not value for value in values):raise RuntimeError("RET1_BACKEND_SETTINGS_EMPTY")
+    if any(re.fullmatch("[0-9a-f]{64}",values[index]) is None for index in (1,3)):
+        raise RuntimeError("RET1_BACKEND_SETTINGS_INVALID")
+    for index in (0,2):
+        path=Path(values[index])
+        if not path.is_absolute() or path.is_symlink() or not path.is_file() or str(path.resolve(strict=True))!=values[index]:
+            raise RuntimeError("RET1_BACKEND_SOURCE_TYPE")
+    if WORKER<1 or PORT>65535:raise RuntimeError("RET1_BACKEND_WORKER")
+    _RET1_SETTINGS=values
+    _RET1_MODE="owned"
+    return _RET1_MODE
+
+
 def _owned_backend():
-    # Explicit prospective extension, not monkeypatching. The actual source
-    # file/hash and opt-in config must be frozen by the separate source door.
+    global _RET1_MODULE
+    if _ret1_mode()!="owned":raise RuntimeError("RET1_BACKEND_NOT_SELECTED")
+    if _RET1_MODULE is not None:return _RET1_MODULE
     import hashlib
-    import importlib.util
-    import sys
-    path=os.environ.get("RET1_OWNED_BACKEND_SOURCE")
-    digest=os.environ.get("RET1_OWNED_BACKEND_SOURCE_SHA256")
-    if not path or not digest or hashlib.sha256(Path(path).read_bytes()).hexdigest()!=digest:
-        raise RuntimeError("RET1_BACKEND_SOURCE_UNBOUND")
-    name="_ret1_owned_backend_qualified"
-    existing=sys.modules.get(name)
-    if existing is not None:
-        if getattr(existing,"__file__",None)!=path or getattr(existing,"__ret1_digest__",None)!=digest:
-            raise RuntimeError("RET1_BACKEND_SOURCE_IDENTITY_CHANGED")
-        return existing
-    spec=importlib.util.spec_from_file_location(name,path)
-    if spec is None or spec.loader is None:raise RuntimeError("RET1_BACKEND_SOURCE_UNBOUND")
-    module=importlib.util.module_from_spec(spec)
-    sys.modules[name]=module
+    import types
+    path=Path(_RET1_SETTINGS[2])
+    # Read once, compile this same retained buffer. No path loader/pycache,
+    # sys.path mutation, sys.modules borrowing, or mutable digest stamp.
+    failed=False
     try:
-        spec.loader.exec_module(module)
-        module.__ret1_digest__=digest
+        if path.is_symlink() or not path.is_file() or str(path.resolve(strict=True))!=str(path):
+            raise ValueError("source type")
+        data=path.read_bytes()
+        if hashlib.sha256(data).hexdigest()!=_RET1_SETTINGS[3]:raise ValueError("source pin")
+        module=types.ModuleType("_ret1_owned_backend_private")
+        module.__file__=str(path)
+        module.__package__=""
+        code=compile(data,str(path),"exec",dont_inherit=True)
+        exec(code,module.__dict__)
     except BaseException:
-        sys.modules.pop(name,None)
-        raise
+        failed=True
+    if failed:raise RuntimeError("RET1_BACKEND_SOURCE_UNBOUND")
+    _RET1_MODULE=module
     return module

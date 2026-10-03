@@ -1,0 +1,21 @@
+# Root: UUID archive source and legacy fixture scope
+
+Ordinary source facts under PR298; no runtime or acceptance result. Clock read2026-10-03 10:04:36 UTC. Root is not the product/fixture maker.
+
+## Exact public UUID source
+
+Read the existing construction LOCK.json and authenticated existing public archive /private/tmp/libration-ret1-u4-backend-construction-20261003/public/apk/python3-3.14.8-r0.apk:8302633 bytes, SHA256fb5cc51e45afd7cc78b3189d8019a554e48c6751f0ccbe1aa551d6d94453db5c. Read its complete usr/lib/python3.14/uuid.py in contiguous0:30000 and30000:38315 spans, bound to38315 bytes/SHA25683529261c33ec06057420d8142fa9f8d35a50232bc011ff33d9f442d056cbd9e. No package member was imported or installed. No filesystem extraction, network or Docker invocation occurred.
+
+This archive's entire regular uuid-named member inventory contains only that uuid.py; no optional _uuid shared member was present in that inventory. This does not establish the running interpreter's builtin/loaded modules. The actual Linux top-level module imports os/sys/time/enum and tries _uuid with explicit ImportError fallback. UUID(string) and str(UUID) use string/integer conversion; getnode and the socket/subprocess-bearing generation helpers are not invoked by the selected parser. Do not add another dependency merely to manufacture optional _uuid presence. Future native qualification must report the actual loaded module identity and optional extension presence/absence, as well as actual UUID variants/array conversion, without invoking host-identity generation helpers. The successful image construction did not yet prove these facts.
+
+## Legacy fixture must preserve the actual case tenant
+
+Root read actual frozen r4 test_retention_authority.py1–68 and lifecycle_fixture_contract.py230–335,395–448. The legacy/foreign test constructs four distinct legacy subjects, and the common observation expressly checks both returned tenant and exhaustive scope tenant against self.db.tenant. A report from the global seeded tenant cannot be passed off as a subject in a freshly created case tenant. Keep both assertions.
+
+Select prospective per-method preallocated fictional tenant custody: the relevant real legacy reports exist before the successor, and the actual test case adopts that same owned tenant under an independently reviewed exact setup/selector binding. Preserve the original baseline intake behavior and genuine native report/card/stage/key facts. No post-successor relocation, receipt/backdated clock fabrication, UUID/result mock or weaker tenant comparison. B's early preinstall_seed.py2526/0f5d5cd85fe367245d1885986fed0c6a07d5c529de19c4659717577d2f01db6a was explicitly identified as an unaccepted superseded draft when this crossed message arrived; it is not selected installer input. B must preserve it and propose the concrete same-tenant successor.
+
+The same frozen fixture's _load hashes bytes and then reopens through an import loader. Require same-retained-byte execution in the minimal prospective binding/setup successor, together with the actual already-required error/outcome mappings. All r4 predicates and prior source remain frozen until a different source review accepts that exact successor. This is a finite engineering correction, not a new founder policy question or a runtime vulnerability claim.
+
+Root separately reread current SQL correct_report_source1093–1178 and prose_commit1655–1717. Initial SCOPE on a null prior scope act leaves source_version1; later actual corrections increment it. Thus the first authorized positive fixture does not itself enter the separately recorded version>1 response-freshness debt. Actual calls/transactions remain unrun. No product source was edited.
+
+A first root search used a nonexistent shell-expanded test_report*.py locator and returned native zsh no matches/exit1. It read no source and was replaced by the exact directory rg search; this was not a guard refusal or test outcome. The first attempt to save this note had a relative instead of absolute workdir and failed before process creation with os error2; no file changed and the corrected absolute-directory command saved it. This was a process-creation error, not an automatic risk-review refusal. All held boundaries/Q39–Q42 stay unchanged.
