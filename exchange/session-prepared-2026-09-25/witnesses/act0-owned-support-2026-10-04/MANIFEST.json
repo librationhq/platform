@@ -1,0 +1,125 @@
+{
+  "baseline_operation": "COMPLETE_LITERAL_SOURCE_PROPOSAL_UNRUN_UNARMED",
+  "literals": {
+    "child": {
+      "bytes": 4537,
+      "sha256": "549542c358d8bf1f6f26c0530955e297b385e88009393eb18e5860249d307db6"
+    },
+    "outer": {
+      "bytes": 5898,
+      "sha256": "f314a7e01fb2622909db2c31aa7f43fdb83a4d65befbeb5ff5c86b529a7efb72",
+      "span": [
+        18131,
+        24029
+      ]
+    },
+    "parent": {
+      "bytes": 10927,
+      "sha256": "fbdf68d38757cebe4688507abe72dd98dd778525c4de283f08eb307f93ae569f",
+      "span": [
+        7158,
+        18085
+      ]
+    }
+  },
+  "method_count": 19,
+  "methods": {
+    "BaselinePlanning": [
+      "test_B01_unselected_incumbent_planning_positive",
+      "test_B02_explicit_partial_ACT_must_not_acquire"
+    ],
+    "FutureCapture": [
+      "test_C01_exact_registry_lifecycle_and_original_bytes_positive",
+      "test_C02_wrong_id_phase_label_and_inactive",
+      "test_C03_changed_operand_CA_head_argv_source",
+      "test_C04_duplicate_missing_start_result_and_success_capture_gap",
+      "test_C05_native_failure_and_early_semantic_vs_setup",
+      "test_C06_subtest_cleanup_and_IO_failure_not_success"
+    ],
+    "FutureOwner": [
+      "test_O01_absent_vs_malformed_selection",
+      "test_O02_closed_schema_and_full_source_pin",
+      "test_O03_collision_no_predelete",
+      "test_O04_immutable_transport_and_storage_positive",
+      "test_O05_reject_tag_host_scope_worker_storage",
+      "test_O06_complete_install_and_failure_stop",
+      "test_O07_timeout_retains_partial_and_unknown_creation",
+      "test_O08_exact_id_retirement_and_repeated_stop",
+      "test_O09_generation_and_live_owner_quarantine",
+      "test_O10_sequential_generation_and_removal_failure"
+    ],
+    "FuturePublic": [
+      "test_O11_actual_public_malformed_opt_in_no_fallback"
+    ]
+  },
+  "outputs": [
+    {
+      "bytes": 26931,
+      "path": "BASELINE-RUN-PROPOSAL.md",
+      "sha256": "c2ee42426dd693cc52ee359c05daf0d99dcd0cf7565c9cf6f52d804b26b3965c"
+    },
+    {
+      "bytes": 13742,
+      "path": "CONTRACT.md",
+      "sha256": "731ca58168bc4b0ac35ef5733eedd09398d8228c2f49ba490e3bd6af7c1a1e76"
+    },
+    {
+      "bytes": 6223,
+      "path": "HANDOFF.md",
+      "sha256": "6143f633635ef7975e73252d09c8cccaae88e18652e1c4f696c18e7df7a8d917"
+    },
+    {
+      "bytes": 35348,
+      "path": "test_act0_owned_support.py",
+      "sha256": "59d9582c4df452bd93716710741dac32bba3db790b338519e98f997952d550c3"
+    }
+  ],
+  "public_inputs": [
+    {
+      "bytes": 3843,
+      "path": "packages/spine/tests/db_util.py",
+      "semantic_read": "complete",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "bytes": 2220,
+      "path": "packages/spine/tests/local_tsa.py",
+      "semantic_read": "complete",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457"
+    },
+    {
+      "bytes": 28317,
+      "path": "packages/spine/tests/stranger_capture.py",
+      "semantic_read": "complete",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+    },
+    {
+      "bytes": 160961,
+      "path": "packages/spine/tests/test_living_loop.py",
+      "semantic_read": "only2597-2634",
+      "sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6"
+    }
+  ],
+  "read_inputs": [
+    {
+      "bytes": 9949,
+      "path": "briefs/CODEX-ACT0-OWNED-SUPPORT-INDEPENDENT-WITNESSES-2026-10-04.md",
+      "sha256": "4b4e9a805a99b7e9d2e4c11cb0f7c4a135f11fcf4206f164ab8a2046e19782c7"
+    },
+    {
+      "bytes": 21407,
+      "path": "investigations/CODEX-ACT0-OWNED-APPARATUS-PREPARATION-2026-10-04.md",
+      "sha256": "d6b78e17877674e23f8cfb7ddccf3c1ca9abd3e863c3107f51b4ca2738c34d1c"
+    },
+    {
+      "bytes": 16319,
+      "path": "doors/CODEX-ACT0-OWNED-APPARATUS-PLAN-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "fe7ec939454f2fccc020b415429ee52cc369af26b2a9ff70937437db2804b101"
+    }
+  ],
+  "role": "D independent witness maker; F implementation; B/root checker",
+  "schema_version": 1,
+  "status": "SOURCE_AUTHORED_UNRUN",
+  "subject_runtime": "UNBOUND",
+  "unchanged_original_witness": "act0-first-source-2026-10-03; no edits"
+}
