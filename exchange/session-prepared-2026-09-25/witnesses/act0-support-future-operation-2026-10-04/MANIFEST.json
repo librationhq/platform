@@ -1,0 +1,249 @@
+{
+  "excluded": [
+    "BaselinePlanning",
+    "ACT E/P module",
+    "C1-C4",
+    "Q01",
+    "discovery"
+  ],
+  "future_inputs": {
+    "actual_three_subject_identities": null,
+    "admission_path": null,
+    "admission_sha256": null,
+    "registered_numeric_settings": null,
+    "root_qualification_and_final_command": null
+  },
+  "holds": "Q39-Q44 and all specific holds unchanged",
+  "homes_created_or_probed": false,
+  "inputs": [
+    {
+      "bytes": 8779,
+      "path": "briefs/CODEX-ACT0-SUPPORT-FUTURE-UNIT-OPERATION-PREPARATION-2026-10-04.md",
+      "sha256": "0cd8852f5e189dc74fc43b22c94234a37f8a341281b7136c7b49ce8826a7a3bf"
+    },
+    {
+      "bytes": 13618,
+      "path": "briefs/CODEX-ACT0-OWNED-SUPPORT-SOURCE-MAKER-2026-10-04.md",
+      "sha256": "b7d666dd93744cc60912aaefc9a705b6242b28cb9c15e38a54733c6b29a4187d"
+    },
+    {
+      "bytes": 22822,
+      "path": "doors/CODEX-ACT0-OWNED-SUPPORT-R2-ORACLE-INDEPENDENT-DOOR-2026-10-04.md",
+      "sha256": "9101ffe8bc929025d5fb51ca1d6e4cbfe0624d84c9ab2f4f567f36bb6b306294"
+    },
+    {
+      "bytes": 26931,
+      "path": "witnesses/act0-owned-support-2026-10-04/BASELINE-RUN-PROPOSAL.md",
+      "sha256": "c2ee42426dd693cc52ee359c05daf0d99dcd0cf7565c9cf6f52d804b26b3965c"
+    },
+    {
+      "bytes": 20682,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/CONTRACT.md",
+      "sha256": "982c8013434222b9a9a0ca86030bbe6503dae071af914bc4f6c2c880fd0e12de"
+    },
+    {
+      "bytes": 10462,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/CORRECTIONS.md",
+      "sha256": "08e1ce8aec7641b758ca8c8f3b91130cf4b982f8585a1926c52bb76aecfdd877"
+    },
+    {
+      "bytes": 6317,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/HANDOFF.md",
+      "sha256": "d2e9f993d53b01db369d0520981503d3cdf13680ccd63a10a594edca7774836f"
+    },
+    {
+      "bytes": 14680,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/MANIFEST.json",
+      "sha256": "ce72c6c2e025f01019efe71a02592038ea444d8d5a617fbdb4aa09b1752c68d6"
+    },
+    {
+      "bytes": 55237,
+      "path": "witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py",
+      "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8"
+    }
+  ],
+  "interpreter": {
+    "bytes": 52448,
+    "identity_basis": "existing admitted observation; not reprobed during authorship",
+    "path": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "literals": {
+    "child": {
+      "bytes": 11563,
+      "sha256": "6125d3d96187da00f51be3b76707704c310c158ea6d72c49b870af26433f5f72",
+      "span": [
+        4461,
+        16024
+      ]
+    },
+    "controller": {
+      "bytes": 22057,
+      "sha256": "d6676f9aa48f930b466a712e3db20b915853c68a9ab1f4a0799850df27856d6d",
+      "span": [
+        16070,
+        38127
+      ]
+    },
+    "outer": {
+      "bytes": 11015,
+      "sha256": "da74d213c881f93a13e18e482451ed53634f647a83655ba1571b67fb4dfeb84d",
+      "span": [
+        38184,
+        49199
+      ]
+    }
+  },
+  "outputs": [
+    {
+      "bytes": 53248,
+      "path": "RUN-PROPOSAL.md",
+      "sha256": "6185a8cc9c14f910b6a06d01dde6e5b93aac257706e2ba11cf14acbaad985eff"
+    }
+  ],
+  "permitted_checks_performed": [
+    "inert AST",
+    "compile without exec",
+    "literal/source/hash equality",
+    "24 explicit selector equality"
+  ],
+  "proposed_settings": {
+    "child_wait_seconds": 60,
+    "kill_grace_seconds": 2,
+    "outer_nonterminating_wait_seconds": 90,
+    "term_grace_seconds": 2
+  },
+  "prospective_output_homes": [
+    "/private/tmp/libration-act0-support-future-run-20261004",
+    "/private/tmp/libration-act0-support-future-outer-20261004"
+  ],
+  "role": "D operation maker; F subject maker; B/root different checkers",
+  "runtime_or_ACT_acceptance": false,
+  "schema_version": 1,
+  "selected_count": 24,
+  "selection": [
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O01_absent_vs_malformed_selection",
+      "method": "test_O01_absent_vs_malformed_selection"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O02_closed_schema_and_full_source_pin",
+      "method": "test_O02_closed_schema_and_full_source_pin"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O03_collision_no_predelete",
+      "method": "test_O03_collision_no_predelete"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O04_immutable_transport_and_storage_positive",
+      "method": "test_O04_immutable_transport_and_storage_positive"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O12_native_image_and_container_inspection_guards",
+      "method": "test_O12_native_image_and_container_inspection_guards"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O13_native_collision_error_and_malformed_absence",
+      "method": "test_O13_native_collision_error_and_malformed_absence"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O14_final_absence_and_removal_ack_custody",
+      "method": "test_O14_final_absence_and_removal_ack_custody"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O05_reject_tag_host_scope_worker_storage",
+      "method": "test_O05_reject_tag_host_scope_worker_storage"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O06_complete_install_and_failure_stop",
+      "method": "test_O06_complete_install_and_failure_stop"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O07_timeout_retains_partial_and_unknown_creation",
+      "method": "test_O07_timeout_retains_partial_and_unknown_creation"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O08_exact_id_retirement_and_repeated_stop",
+      "method": "test_O08_exact_id_retirement_and_repeated_stop"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O09_generation_and_live_owner_quarantine",
+      "method": "test_O09_generation_and_live_owner_quarantine"
+    },
+    {
+      "class": "FutureOwner",
+      "id": "act0_support_future_unit.FutureOwner.test_O10_sequential_generation_and_removal_failure",
+      "method": "test_O10_sequential_generation_and_removal_failure"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C01_exact_registry_lifecycle_and_original_bytes_positive",
+      "method": "test_C01_exact_registry_lifecycle_and_original_bytes_positive"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C02_wrong_id_phase_label_and_inactive",
+      "method": "test_C02_wrong_id_phase_label_and_inactive"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C03_changed_operand_CA_head_argv_source",
+      "method": "test_C03_changed_operand_CA_head_argv_source"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C04_duplicate_missing_start_result_and_success_capture_gap",
+      "method": "test_C04_duplicate_missing_start_result_and_success_capture_gap"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C05_native_failure_and_early_semantic_vs_setup",
+      "method": "test_C05_native_failure_and_early_semantic_vs_setup"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C06_subtest_cleanup_and_IO_failure_not_success",
+      "method": "test_C06_subtest_cleanup_and_IO_failure_not_success"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C07_clean_success_missing_capture_phases",
+      "method": "test_C07_clean_success_missing_capture_phases"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C08_ordinary_cleanup_error_and_failure_preserve_evidence",
+      "method": "test_C08_ordinary_cleanup_error_and_failure_preserve_evidence"
+    },
+    {
+      "class": "FutureCapture",
+      "id": "act0_support_future_unit.FutureCapture.test_C09_owned_blob_corruption_final_audit",
+      "method": "test_C09_owned_blob_corruption_final_audit"
+    },
+    {
+      "class": "FuturePublic",
+      "id": "act0_support_future_unit.FuturePublic.test_O11_actual_public_malformed_opt_in_no_fallback",
+      "method": "test_O11_actual_public_malformed_opt_in_no_fallback"
+    },
+    {
+      "class": "FuturePublic",
+      "id": "act0_support_future_unit.FuturePublic.test_O15_actual_public_valid_preimport_DSN",
+      "method": "test_O15_actual_public_valid_preimport_DSN"
+    }
+  ],
+  "status": "SOURCE_PREPARED_UNRUN_UNARMED_NOT_DISPATCH_READY",
+  "subject_execution": false,
+  "subject_source_read": false
+}
