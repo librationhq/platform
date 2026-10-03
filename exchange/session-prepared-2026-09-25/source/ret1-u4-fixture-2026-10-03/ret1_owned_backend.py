@@ -27,7 +27,7 @@ def _read_pin(path, digest):
     if not isinstance(path,str) or not re.fullmatch('[0-9a-f]{64}',digest or ''):
         raise BackendReadiness('RET1_BACKEND_PIN_UNBOUND')
     p=Path(path)
-    if p.is_symlink() or not p.is_file():raise BackendReadiness('RET1_BACKEND_SOURCE_TYPE')
+    if not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file() or p.resolve(strict=True)!=p:raise BackendReadiness('RET1_BACKEND_SOURCE_TYPE')
     data=p.read_bytes()
     if hashlib.sha256(data).hexdigest()!=digest:raise BackendReadiness('RET1_BACKEND_PIN_MISMATCH')
     return data
@@ -39,13 +39,24 @@ class OwnedBackend:
     acceptance. This module has no default image, mutable pull or adoption.
     """
     def __init__(self, *, config_path, config_sha256, worker, source_sha256):
+        failure=None
+        try:
+            self._initialize(config_path=config_path,config_sha256=config_sha256,
+                             worker=worker,source_sha256=source_sha256)
+        except BackendReadiness as error:
+            failure=str(error)
+        except BaseException:
+            failure='RET1_BACKEND_CONFIGURATION_FAILURE'
+        if failure is not None:raise BackendReadiness(failure)
+
+    def _initialize(self, *, config_path, config_sha256, worker, source_sha256):
         if type(source_sha256) is not str or re.fullmatch('[0-9a-f]{64}',source_sha256) is None:
             raise BackendReadiness('RET1_BACKEND_SOURCE_UNBOUND')
         raw=_read_pin(config_path,config_sha256)
         c=json.loads(raw,object_pairs_hook=_object)
         keys={'version','worker','image_id','instance_id','docker_path','docker_host',
-              'output_dir','sql_files','backend_qualification','installer_qualification'}
-        if type(c) is not dict or set(c)!=keys or type(c['version']) is not int or c['version']!=1:
+              'output_dir','sql_files','preinstall','backend_qualification','installer_qualification'}
+        if type(c) is not dict or set(c)!=keys or type(c['version']) is not int or c['version']!=2:
             raise BackendReadiness('RET1_BACKEND_CONFIG')
         if type(worker) is not int or worker<1 or type(c['worker']) is not int or c['worker']!=worker:
             raise BackendReadiness('RET1_BACKEND_WORKER')
@@ -62,7 +73,7 @@ class OwnedBackend:
             expected=({'version','kind','verdict','source_sha256','image_id','review_ref'}
                       if name=='backend_qualification' else
                       {'version','kind','verdict','baseline_manifest','preinstall_source',
-                       'preinstall_kind','successor_sha256','ordered_sql','review_ref'})
+                       'preinstall_kind','preinstall','successor_sha256','ordered_sql','review_ref'})
             if type(admission) is not dict or set(admission)!=expected or type(admission['version']) is not int or admission['version']!=1:
                 raise BackendReadiness('RET1_BACKEND_QUALIFICATION_SCHEMA')
             if admission['verdict']!='SOURCE_READY_FOR_NATIVE_QUALIFICATION':
@@ -77,29 +88,70 @@ class OwnedBackend:
         backend=admissions['backend_qualification'];installer=admissions['installer_qualification']
         if backend['kind']!='BACKEND_ADMISSION' or backend['source_sha256']!=source_sha256 or backend['image_id']!=c['image_id']:
             raise BackendReadiness('RET1_BACKEND_QUALIFICATION_BINDING')
-        if installer['kind']!='INSTALLER_ADMISSION' or installer['preinstall_kind']!='SQL':
+        if installer['kind']!='INSTALLER_ADMISSION' or installer['preinstall_kind']!='PYTHON':
             raise BackendReadiness('RET1_BACKEND_PREINSTALL_EXECUTOR_UNBOUND')
-        # These are source-admission records, not proof of native ABI/import,
-        # initialization, installer success, or authority. External dispatch
-        # must authenticate the independent review and its exact input pins.
-        if type(c['sql_files']) is not list or not c['sql_files']:raise BackendReadiness('RET1_BACKEND_INSTALLER_UNBOUND')
-        self.sql=[]
-        for ref in c['sql_files']:
-            if type(ref) is not dict or set(ref)!={'path','sha256','phase'} or ref['phase'] not in ('base','legacy_fixture','successor'):
-                raise BackendReadiness('RET1_BACKEND_INSTALLER_SCHEMA')
-            if ref['sha256']=='5403b7b9d7bea4a8c612c72623b13c8d018cf77536128434ce1c24b2a1638190':
-                raise BackendReadiness('RET1_BACKEND_REFUSED_SUCCESSOR')
-            self.sql.append((ref['phase'],_read_pin(ref['path'],ref['sha256'])))
-        phases=[p for p,_ in self.sql]
-        if phases!=sorted(phases,key={'base':0,'legacy_fixture':1,'successor':2}.get) or phases.count('successor')!=1 or 'base' not in phases or 'legacy_fixture' not in phases:
+        # Admission bytes bind the independent source review only. No JSON
+        # verdict establishes native installation or grants execution.
+        base_ref=installer['baseline_manifest']
+        if base_ref['sha256']!='ddb88213c582ab115743c82b82dec6d626c2c63a0a2f2c37d21fe59bd876706b':
+            raise BackendReadiness('RET1_BACKEND_BASELINE_UNBOUND')
+        baseline=json.loads(_read_pin(base_ref['path'],base_ref['sha256']),object_pairs_hook=_object)
+        if baseline['main_commit']!='f05c1bc6be77437b03643cf3e9b7aac83a8eb36b' or baseline['count']!=128 or baseline['total_source_bytes']!=973880:
+            raise BackendReadiness('RET1_BACKEND_BASELINE_BINDING')
+        if type(c['sql_files']) is not list or len(c['sql_files'])!=129:
             raise BackendReadiness('RET1_BACKEND_INSTALLER_ORDER')
+        self.sql=[]
+        for index,ref in enumerate(c['sql_files']):
+            if type(ref) is not dict or set(ref)!={'path','sha256','phase','source_path','bytes'}:
+                raise BackendReadiness('RET1_BACKEND_INSTALLER_SCHEMA')
+            if type(ref['bytes']) is not int or ref['bytes']<0:
+                raise BackendReadiness('RET1_BACKEND_INSTALLER_SIZE')
+            if index<128:
+                expected=baseline['files'][index]
+                if ref['phase']!='base' or (ref['source_path'],ref['sha256'],ref['bytes'])!=(expected['path'],expected['sha256'],expected['bytes']):
+                    raise BackendReadiness('RET1_BACKEND_BASELINE_ORDER')
+            elif ref['phase']!='successor' or ref['sha256']!='9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432' or ref['bytes']!=206470 or ref['source_path']!='migration/UNALLOCATED.sql':
+                raise BackendReadiness('RET1_BACKEND_SUCCESSOR_UNBOUND')
+            data=_read_pin(ref['path'],ref['sha256'])
+            if len(data)!=ref['bytes']:raise BackendReadiness('RET1_BACKEND_INSTALLER_SIZE')
+            self.sql.append((ref['phase'],data))
         if installer['ordered_sql']!=c['sql_files'] or installer['successor_sha256']!=c['sql_files'][-1]['sha256']:
             raise BackendReadiness('RET1_BACKEND_INSTALLER_BINDING')
-        if installer['successor_sha256']!='9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432':
-            raise BackendReadiness('RET1_BACKEND_SUCCESSOR_UNBOUND')
-        legacy=[ref for ref in c['sql_files'] if ref['phase']=='legacy_fixture']
-        if len(legacy)!=1 or {k:legacy[0][k] for k in ('path','sha256')}!=installer['preinstall_source']:
+        pre=c['preinstall']
+        if type(pre) is not dict or set(pre)!={'kind','runner','seed','allocator','project_modules','dependency_manifest','include_public_u3','timeout_seconds'} or pre['kind']!='PYTHON' or type(pre['include_public_u3']) is not bool or type(pre['timeout_seconds']) is not int or pre['timeout_seconds']!=120:
+            raise BackendReadiness('RET1_BACKEND_PYTHON_PHASE')
+        if installer['preinstall']!=pre or installer['preinstall_source']!=pre['seed']:
             raise BackendReadiness('RET1_BACKEND_PREINSTALL_BINDING')
+        for name in ('runner','seed','allocator','dependency_manifest'):
+            ref=pre[name]
+            if type(ref) is not dict or set(ref)!={'path','sha256'}:raise BackendReadiness('RET1_BACKEND_PREINSTALL_REF')
+            _read_pin(ref['path'],ref['sha256'])
+        if pre['seed']['sha256']!='0b63417159389878986e96d2a04153fc51bbdcf8cceb282ae2cd3b6c5eabcf22' or pre['allocator']['sha256']!='41053e0311632b40d48941fb80774ae1736c3b37a4e9d77e5ee996b92e4ccc63':
+            raise BackendReadiness('RET1_BACKEND_SUPPLIER_UNBOUND')
+        dependency=json.loads(_read_pin(pre['dependency_manifest']['path'],pre['dependency_manifest']['sha256']),object_pairs_hook=_object)
+        expected_project={r['source_path']:(r['bytes'],r['sha256']) for r in dependency['original_project_modules']}
+        if len(expected_project)!=9 or type(pre['project_modules']) is not list or len(pre['project_modules'])!=9:
+            raise BackendReadiness('RET1_BACKEND_PROJECT_CLOSURE')
+        seen=set()
+        for ref in pre['project_modules']:
+            if type(ref) is not dict or set(ref)!={'source_path','path','sha256','bytes'} or ref['source_path'] in seen or expected_project.get(ref['source_path'])!=(ref['bytes'],ref['sha256']):raise BackendReadiness('RET1_BACKEND_PROJECT_BINDING')
+            seen.add(ref['source_path']);data=_read_pin(ref['path'],ref['sha256'])
+            if len(data)!=ref['bytes']:raise BackendReadiness('RET1_BACKEND_PROJECT_SIZE')
+        if seen!=set(expected_project):raise BackendReadiness('RET1_BACKEND_PROJECT_CLOSURE')
+        driver=dependency['driver']
+        if (driver['site'],driver['version'],driver['implementation'])!=('/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages','3.3.4','binary'):
+            raise BackendReadiness('RET1_BACKEND_DRIVER_UNBOUND')
+        driver_seen=set()
+        for row in driver['files']+driver['metadata']:
+            if type(row) is not dict or set(row)!={'relative_path','bytes','sha256'}:raise BackendReadiness('RET1_BACKEND_DRIVER_SCHEMA')
+            rel=Path(row['relative_path'])
+            if rel.is_absolute() or '..' in rel.parts or row['relative_path'] in driver_seen or rel.parts[0] not in ('psycopg','psycopg_binary','psycopg-3.3.4.dist-info','psycopg_binary-3.3.4.dist-info'):raise BackendReadiness('RET1_BACKEND_DRIVER_PATH')
+            driver_seen.add(row['relative_path']);data=_read_pin(str(Path(driver['site'])/rel),row['sha256'])
+            if len(data)!=row['bytes']:raise BackendReadiness('RET1_BACKEND_DRIVER_SIZE')
+        if len(driver['files'])!=105 or len(driver['metadata'])!=2:
+            raise BackendReadiness('RET1_BACKEND_DRIVER_CLOSURE')
+        self.preinstall=pre;self.case_allocation_ref=None;self.preinstall_receipt_ref=None
+        self.installation_phase='NOT_STARTED'
         self.config=c;self.worker=worker;self.port=5501+worker
         if self.port>65535:raise BackendReadiness('RET1_BACKEND_PORT')
         self.token=c['instance_id'];suffix=self.token.replace('-','')
@@ -108,6 +160,7 @@ class OwnedBackend:
         self.resources=[];self.native=[];self.started=False
         self.creation_intents=[];self.failure_history=[];self.capture_buffers={}
         self.output=Path(c['output_dir'])
+        if not self.output.is_absolute() or any(x.is_symlink() for x in (self.output,*self.output.parents)) or self.output.parent.resolve(strict=True)!=self.output.parent:raise BackendReadiness('RET1_BACKEND_CAPTURE_PATH')
         if self.output.exists():raise BackendReadiness('RET1_BACKEND_CAPTURE_EXISTS')
         self.output.mkdir(mode=0o700,parents=False)
         self.client_config=self.output/'docker-config'
@@ -139,18 +192,21 @@ class OwnedBackend:
         self._write_new(temporary,data)
         os.replace(temporary,self.output/'NATIVE.json')
 
-    def _run(self,*args,input=None,timeout=30,allowed=(0,),creation=None):
+    def _run(self,*args,input=None,timeout=30,allowed=(0,),creation=None,child_argv=None,child_env=None,phase='DOCKER'):
         """One actual command; retained bytes survive fallible disk reporting.
 
         A timeout has partial streams and no known native exit. Creation intent
         is durable before firing; received IDs enter custody before reporting.
         No native diagnostic is promoted to a success or outward exception.
         """
-        sequence=len(self.native);argv=self.prefix+args
-        row={'sequence':sequence,'argv':list(argv),'utc_start':self._utc(),
+        sequence=len(self.native);argv=self.prefix+args if child_argv is None else tuple(child_argv)
+        environment=self.environment if child_env is None else child_env
+        row={'sequence':sequence,'phase':phase,'argv':list(argv),'environment':dict(environment),'utc_start':self._utc(),
              'utc_end':None,'duration_seconds':None,'timeout_seconds':timeout,
              'returncode':None,'outcome':'NOT_STARTED','capture_outcome':'PENDING',
-             'stdout_complete':False,'stderr_complete':False}
+             'stdout_complete':False,'stderr_complete':False,
+             'stdin_bytes':len(input) if input is not None else 0,
+             'stdin_sha256':hashlib.sha256(input).hexdigest() if input is not None else None}
         intent=None
         if creation is not None:
             kind,name=creation
@@ -167,7 +223,7 @@ class OwnedBackend:
         if intent is not None:intent['state']='UNRESOLVED'
         try:
             result=subprocess.run(argv,input=input,capture_output=True,timeout=timeout,
-                                  env=dict(self.environment))
+                                  env=dict(environment))
             stdout=result.stdout;stderr=result.stderr
             row.update(returncode=result.returncode,outcome='EXITED',
                        stdout_complete=True,stderr_complete=True)
@@ -275,6 +331,7 @@ class OwnedBackend:
 
     def start(self):
         try:
+            self.installation_phase='INITIALIZATION'
             init_name=self.name+'-init'
             for kind,name in [('container',self.name),('container',init_name),
                               ('volume',self.volume),('network',self.network)]:self._absent(kind,name)
@@ -323,15 +380,25 @@ printf '%s\n' 'local all all trust' 'host all all 0.0.0.0/0 scram-sha-256' 'host
                     raise BackendFailure('RET1_BACKEND_READY_LATE')
                 if r.returncode==0:break
                 time.sleep(min(1,max(0,deadline-time.monotonic())))
-            for phase,data in self.sql:
+            for index,(phase,data) in enumerate(self.sql[:-1]):
+                self.installation_phase='BASELINE_'+str(index+1)
                 self._run('exec','-i',cid,'/usr/local/bin/psql','-X','-U','postgres','-d','postgres',
-                          '-v','ON_ERROR_STOP=1','-q',input=data,timeout=120)
+                          '-v','ON_ERROR_STOP=1','-q',input=data,timeout=120,phase='BASELINE_'+str(index+1))
+            self.installation_phase='PYTHON_PREINSTALL'
+            self._preinstall()
+            # A nonzero/timeout/capture/native verification/owner-close failure
+            # above stops here. No R2 continuation, automatic repair, or replay.
+            self.installation_phase='SUCCESSOR'
+            self._run('exec','-i',cid,'/usr/local/bin/psql','-X','-U','postgres','-d','postgres',
+                      '-v','ON_ERROR_STOP=1','-q',input=self.sql[-1][1],timeout=120,phase='SUCCESSOR')
             self.started=True
+            self.installation_phase='INSTALLATION_EXITED_ZERO'
         except BaseException as primary:
             primary_code=(str(primary) if isinstance(primary,(BackendReadiness,BackendFailure))
                           else 'RET1_BACKEND_SETUP_FAILURE')
             self.failure_history.append({'phase':'START','failure_type':type(primary).__name__,
-                                         'code':primary_code})
+                                         'code':primary_code,'installation_phase':self.installation_phase,
+                                         'seed_commit_state':('UNKNOWN' if self.installation_phase.startswith('PYTHON_') else ('OBSERVED_COMPLETED_SEED' if self.case_allocation_ref is not None else 'NOT_COMPLETED'))})
             try:self.stop()
             except BaseException as cleanup:
                 self.failure_history.append({'phase':'CLEANUP','failure_type':type(cleanup).__name__,
@@ -342,6 +409,67 @@ printf '%s\n' 'local all all trust' 'host all all 0.0.0.0/0 scram-sha-256' 'host
         # Primary and cleanup facts remain together on the owner and in the
         # index when writable. No native/factory diagnostic escapes this handler.
         raise BackendFailure(primary_code)
+
+    def _preinstall(self):
+        # The child authenticates its retained runner buffer before execution.
+        # It has no site/PYTHONPATH/candidate path or original-module cache from
+        # the later witness process. Fixed binary driver selection has no
+        # ctypes/c implementation fallback.
+        bootstrap = """import hashlib,json,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+if not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file() or p.resolve(strict=True)!=p:raise SystemExit('RET1_PREINSTALL_RUNNER_PATH')
+b=p.read_bytes()
+if hashlib.sha256(b).hexdigest()!=sys.argv[2]:raise SystemExit('RET1_PREINSTALL_RUNNER_DRIFT')
+n={'__name__':'_ret1_seed_runner_private','__file__':str(p),'__package__':''}
+exec(compile(b,str(p),'exec',dont_inherit=True),n)
+r=json.loads(sys.stdin.buffer.read(),object_pairs_hook=n['pairs'])
+raise SystemExit(n['main'](r))
+"""
+        ref=self.preinstall['runner']
+        argv=('/opt/homebrew/bin/python3','-I','-S','-B','-c',bootstrap,ref['path'],ref['sha256'])
+        env={'PATH':'/usr/bin:/bin','LANG':'C','LC_ALL':'C','PSYCOPG_IMPL':'binary'}
+        request={'version':1,'worker':self.worker,'port':self.port,'output_dir':str(self.output),'preinstall':self.preinstall}
+        request_bytes=json.dumps(request,allow_nan=False,sort_keys=True).encode()+b'\n'
+        self._write_new(self.output/'PREINSTALL-REQUEST.json',request_bytes)
+        r=self._run(input=request_bytes,timeout=self.preinstall['timeout_seconds'],
+                    child_argv=argv,child_env=env,phase='PYTHON_PREINSTALL')
+        self.installation_phase='PYTHON_PREINSTALL_VERIFY'
+        out=json.loads(r.stdout,object_pairs_hook=_object)
+        if type(out) is not dict or set(out)!={'version','status','case_allocation_ref','receipt_ref'} or type(out['version']) is not int or out['version']!=1 or out['status']!='PREINSTALL_COMPLETE':
+            raise BackendFailure('RET1_BACKEND_PREINSTALL_FAILED')
+        values={}
+        for field,filename in (('case_allocation_ref','CASE-ALLOCATION.json'),('receipt_ref','RECEIPT.json')):
+            ref=out[field]
+            if type(ref) is not dict or set(ref)!={'path','sha256'} or ref['path']!=str(self.output/'preinstall'/filename):raise BackendFailure('RET1_BACKEND_PREINSTALL_RECEIPT')
+            values[field]=json.loads(_read_pin(ref['path'],ref['sha256']),object_pairs_hook=_object)
+        facts=values['receipt_ref'];allocation=values['case_allocation_ref']
+        if facts.get('status')!='PREINSTALL_COMPLETE' or facts.get('owner_cleanup')!='CLOSED' or facts.get('case_allocation_ref')!=out['case_allocation_ref'] or facts.get('source_pins')!=self.preinstall or facts.get('failures')!=[]:
+            raise BackendFailure('RET1_BACKEND_PREINSTALL_NATIVE_STATE')
+        if type(allocation) is not dict or set(allocation)!={'version','main_commit','baseline_manifest_sha256','sql_successor_sha256','allocations'} or type(allocation['version']) is not int or allocation['version']!=1 or (allocation['main_commit'],allocation['baseline_manifest_sha256'],allocation['sql_successor_sha256'])!=('f05c1bc6be77437b03643cf3e9b7aac83a8eb36b','ddb88213c582ab115743c82b82dec6d626c2c63a0a2f2c37d21fe59bd876706b','9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432'):
+            raise BackendFailure('RET1_BACKEND_PREINSTALL_MAP')
+        # The separately checked supplier supplies exact method membership.
+        # Read its literal constant through AST only; never execute it here.
+        import ast
+        code=ast.parse(_read_pin(self.preinstall['allocator']['path'],self.preinstall['allocator']['sha256']))
+        constants={}
+        for node in code.body:
+            if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name) and node.targets[0].id in ('METHODS','PUBLIC_U3'):
+                constants[node.targets[0].id]=ast.literal_eval(node.value)
+        expected=list(constants['METHODS'])+([constants['PUBLIC_U3']] if self.preinstall['include_public_u3'] else [])
+        rows=allocation['allocations'];tenants=[]
+        if type(rows) is not list or len(rows)!=len(expected):raise BackendFailure('RET1_BACKEND_PREINSTALL_MEMBERSHIP')
+        for method,row in zip(expected,rows):
+            if type(row) is not dict or set(row)!={'method_name','tenant_id','slug','seed_required','seed_ref'} or row['method_name']!=method or type(row['seed_required']) is not bool or str(uuid.UUID(row['tenant_id']))!=row['tenant_id'] or row['slug']!='ret1-pre-'+row['tenant_id'] or row['seed_required']!=(method=='test_legacy_and_foreign_authority_have_no_positive_default'):
+                raise BackendFailure('RET1_BACKEND_PREINSTALL_ROW')
+            tenants.append(row['tenant_id'])
+            if row['seed_required']:
+                ref=row['seed_ref']
+                if type(ref) is not dict or set(ref)!={'path','sha256'} or ref['path']!=str(self.output/'preinstall'/'LEGACY-SEED.json'):raise BackendFailure('RET1_BACKEND_PREINSTALL_SEED')
+                seed=json.loads(_read_pin(ref['path'],ref['sha256']),object_pairs_hook=_object)
+                if seed.get('tenant_id')!=row['tenant_id'] or seed.get('basis')!='fixed-main-before-successor':raise BackendFailure('RET1_BACKEND_PREINSTALL_SEED')
+            elif row['seed_ref'] is not None:raise BackendFailure('RET1_BACKEND_PREINSTALL_SEED')
+        if len(tenants)!=len(set(tenants)):raise BackendFailure('RET1_BACKEND_PREINSTALL_DUPLICATE_TENANT')
+        self.case_allocation_ref=dict(out['case_allocation_ref']);self.preinstall_receipt_ref=dict(out['receipt_ref'])
 
     def stop(self):
         failures=[]

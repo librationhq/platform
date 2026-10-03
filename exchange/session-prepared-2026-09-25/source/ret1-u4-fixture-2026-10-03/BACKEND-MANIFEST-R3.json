@@ -1,0 +1,710 @@
+{
+  "baseline_manifest": {
+    "bytes": 36819,
+    "record": "investigations/CODEX-RET1-U4-BASELINE-INSTALLER-INVENTORY-2026-10-03.json",
+    "sha256": "ddb88213c582ab115743c82b82dec6d626c2c63a0a2f2c37d21fe59bd876706b",
+    "sql_bytes": 973880,
+    "sql_count": 128
+  },
+  "bounds": {
+    "host_connect_seconds": 5,
+    "python_preinstall_seconds": 120,
+    "retained_existing_bounds": "DOCKER child30/init120/SQL120/readiness60 unchanged",
+    "status": "PROPOSED_FOR_ROOT_REGISTRATION_NOT_RUNTIME_AUTHORITY"
+  },
+  "different_checker": "D",
+  "driver": {
+    "files": [
+      {
+        "bytes": 3423,
+        "relative_path": "psycopg/__init__.py",
+        "sha256": "5f1607a193cb63e60a0c5687209d2bd0e3029760b9559e9968f31d6b5d82c778"
+      },
+      {
+        "bytes": 2238,
+        "relative_path": "psycopg/_acompat.py",
+        "sha256": "68e10b300b9182d2ee8cb9634e249efd0555c7784e2daafb4151b214ca38951e"
+      },
+      {
+        "bytes": 11007,
+        "relative_path": "psycopg/_adapters_map.py",
+        "sha256": "d0e206962da1729e95c21b152222a6525b7e309cc35245ce5a7a99248e4f6ed4"
+      },
+      {
+        "bytes": 5387,
+        "relative_path": "psycopg/_capabilities.py",
+        "sha256": "00dc9a63cc9ac76a20494f95f478b69c6aa775728b195574358bc634b7cb70c5"
+      },
+      {
+        "bytes": 872,
+        "relative_path": "psycopg/_cmodule.py",
+        "sha256": "d7bb5516799ff9ace28653ae3b4ff51dd3c3b578d435fedbf56a27cda7b40011"
+      },
+      {
+        "bytes": 3004,
+        "relative_path": "psycopg/_column.py",
+        "sha256": "9ba6a71e0b2bc220a1b7cc594b136d3d65a8024f03687839337632ca26c71571"
+      },
+      {
+        "bytes": 1398,
+        "relative_path": "psycopg/_compat.py",
+        "sha256": "69dd27b744a96c908a50e23934c0d3f6737c4f50ac7ec8c1a37a11cb2d3dedca"
+      },
+      {
+        "bytes": 24130,
+        "relative_path": "psycopg/_connection_base.py",
+        "sha256": "7add2044e037e5042f582c2a1436fbb5d00d41db2cea20980d6f270e5469d5e0"
+      },
+      {
+        "bytes": 6680,
+        "relative_path": "psycopg/_connection_info.py",
+        "sha256": "40bfda115d97ffaff560c8a0ce5426447f8b525f9bd241459c93cc2797546b83"
+      },
+      {
+        "bytes": 3501,
+        "relative_path": "psycopg/_conninfo_attempts.py",
+        "sha256": "9e081d1fe49a639f4cf0f2d54bce359ac6b7524acc2ed9b170cc0dd004fec7d3"
+      },
+      {
+        "bytes": 3590,
+        "relative_path": "psycopg/_conninfo_attempts_async.py",
+        "sha256": "7fe10d9b648df37f6f89689c7389cda6abac077eac5cfc58e5320c0c8002eb54"
+      },
+      {
+        "bytes": 3164,
+        "relative_path": "psycopg/_conninfo_utils.py",
+        "sha256": "008bda02cdd0a7c7b029fcfced01ba9fdbbd67da0e862f1089306c799b013575"
+      },
+      {
+        "bytes": 9735,
+        "relative_path": "psycopg/_copy.py",
+        "sha256": "63d3768d0b84fcc2b933e9ee9c9ed9ad1dc6a4b7ce9d49ff2d10b2637e2f70e2"
+      },
+      {
+        "bytes": 9974,
+        "relative_path": "psycopg/_copy_async.py",
+        "sha256": "8cbdbf6f70a00eacefd1691695db72a087be0241b0a1c00f335f179b502b34ae"
+      },
+      {
+        "bytes": 13879,
+        "relative_path": "psycopg/_copy_base.py",
+        "sha256": "20b3dec8f11cb98fb29f388874f1a6440c4ddbeac0e321de28e45895e11bc7fb"
+      },
+      {
+        "bytes": 23103,
+        "relative_path": "psycopg/_cursor_base.py",
+        "sha256": "6aa7e17b57fe37f343809ead45ebba3764666afebfee1517fe930a9ea74186e7"
+      },
+      {
+        "bytes": 7852,
+        "relative_path": "psycopg/_dns.py",
+        "sha256": "cb875217ac94b534ce620630150cae25872851f0625d94a419e691ab07464625"
+      },
+      {
+        "bytes": 4074,
+        "relative_path": "psycopg/_encodings.py",
+        "sha256": "3078ce9bfef5b9b06f50cf00a78585d5d4d37383ca46f85014874806e260c449"
+      },
+      {
+        "bytes": 1691,
+        "relative_path": "psycopg/_enums.py",
+        "sha256": "e6009e7ffb187bd51d684e27fd198359e1784df40ec1015e8a48eb933f588af2"
+      },
+      {
+        "bytes": 1875,
+        "relative_path": "psycopg/_oids.py",
+        "sha256": "98923c1db46b4ec6cad0b2209e71b9c4f1fede1c4d51c968b6a52eae6ca8dacd"
+      },
+      {
+        "bytes": 2165,
+        "relative_path": "psycopg/_pipeline.py",
+        "sha256": "1448864658cefa7aee20a61bb7255f6fc49b832c1c377b520789e46cb70e9f1a"
+      },
+      {
+        "bytes": 2108,
+        "relative_path": "psycopg/_pipeline_async.py",
+        "sha256": "af9c9a8670382419329b1f5352ac1af75994959ca7c0b32a5385fdfa5037c25f"
+      },
+      {
+        "bytes": 6669,
+        "relative_path": "psycopg/_pipeline_base.py",
+        "sha256": "29130f212fd29dbe20271f9f5aab031c21c0af3cb3d82c93e54d8dc86e1e4d48"
+      },
+      {
+        "bytes": 6282,
+        "relative_path": "psycopg/_preparing.py",
+        "sha256": "d71fba3416f3b95fc1d35a3e6cab454be6e98067c2f16801d91dd06b441c404a"
+      },
+      {
+        "bytes": 11903,
+        "relative_path": "psycopg/_py_transformer.py",
+        "sha256": "1c4c15a30262578fd6ebfbee782d08089103a79d73359d1e1e27d7c719772b78"
+      },
+      {
+        "bytes": 15724,
+        "relative_path": "psycopg/_queries.py",
+        "sha256": "c217b09decc0c1ca1e6577847f029e8b96a99a5ac4315a81ba026121d4886410"
+      },
+      {
+        "bytes": 4662,
+        "relative_path": "psycopg/_server_cursor.py",
+        "sha256": "d755e04f921482e123a25012c49df4d5d3ba3581d0b7f85307b6ea51aacfb82b"
+      },
+      {
+        "bytes": 4711,
+        "relative_path": "psycopg/_server_cursor_async.py",
+        "sha256": "00aa44fa3b06443373730acefa3a43311babdd5c0858f36db11691fd864e3c24"
+      },
+      {
+        "bytes": 7537,
+        "relative_path": "psycopg/_server_cursor_base.py",
+        "sha256": "6514d1e38e8899aaf52353949c8db2a43dccb0445d885986433d5ba0dce19cde"
+      },
+      {
+        "bytes": 2000,
+        "relative_path": "psycopg/_struct.py",
+        "sha256": "c9adfa9064ebd2e1e55f2b53a3b427ff4732d0f951d89f8157ed27a8c51732b7"
+      },
+      {
+        "bytes": 3529,
+        "relative_path": "psycopg/_tpc.py",
+        "sha256": "34b89f229756a6121bc1a04fbcb3d2699ffe0e8b5eebbc94ebb7bd53402891e4"
+      },
+      {
+        "bytes": 451,
+        "relative_path": "psycopg/_transformer.py",
+        "sha256": "9839012ee4b16d70c6d537243e0232649c74d329f951753c0e5b8e1a61d68c06"
+      },
+      {
+        "bytes": 5597,
+        "relative_path": "psycopg/_tstrings.py",
+        "sha256": "006deaea53336af81fee9d11a090b54b51c277c3d9c8085a57d55f51e9bd6402"
+      },
+      {
+        "bytes": 10643,
+        "relative_path": "psycopg/_typeinfo.py",
+        "sha256": "561535866953c59f90f809054dbf427f5a8f127231e74867b2b83e76e40e076c"
+      },
+      {
+        "bytes": 2498,
+        "relative_path": "psycopg/_typemod.py",
+        "sha256": "519c0715f9d66d7ab167d508541ac9877eb9f7da686406998fae6ff04b1b209b"
+      },
+      {
+        "bytes": 1186,
+        "relative_path": "psycopg/_tz.py",
+        "sha256": "ffe5b4233b3ce1462b6c06372350a2706524d2783e6e808c668e47e61d23f6e8"
+      },
+      {
+        "bytes": 3126,
+        "relative_path": "psycopg/_wrappers.py",
+        "sha256": "c0a66dfdaafc42e46010a0bab6ec1a9985c2c01d4fec8650b268187553a50215"
+      },
+      {
+        "bytes": 7694,
+        "relative_path": "psycopg/abc.py",
+        "sha256": "f12a65c660a801eac16d39c0d9d7ef8a94f0ea68add91b4361636a7e78d77e66"
+      },
+      {
+        "bytes": 5195,
+        "relative_path": "psycopg/adapt.py",
+        "sha256": "7d957b9c6a6a57650ac22c4bbb9d24d5f6ffb20d2e9ba4ae575ac21959f5dfa3"
+      },
+      {
+        "bytes": 2681,
+        "relative_path": "psycopg/client_cursor.py",
+        "sha256": "9d1a376dc91c2a3de764601c5f3aec3cfe3984431f6b195e8159def7031d6b3f"
+      },
+      {
+        "bytes": 19666,
+        "relative_path": "psycopg/connection.py",
+        "sha256": "5dfacd2ef35f748c5a60c07c8bf5d6e6a2fa25438ee1794591b4a4e4e70afd7e"
+      },
+      {
+        "bytes": 21914,
+        "relative_path": "psycopg/connection_async.py",
+        "sha256": "24c8119d6f1b1dce6cfdf24d304760d3d798d9faffade3f379a2ba88ed44ae5d"
+      },
+      {
+        "bytes": 4471,
+        "relative_path": "psycopg/conninfo.py",
+        "sha256": "bcaab336f7f44e19efe3bdbbf875032a0a771358c34dd8bee9209262ee7f12ec"
+      },
+      {
+        "bytes": 806,
+        "relative_path": "psycopg/copy.py",
+        "sha256": "fd5ef68e9d835ebd931ecaa8f52e9c6a1bde328d10b819777e78a0b74ac699b7"
+      },
+      {
+        "bytes": 439,
+        "relative_path": "psycopg/crdb/__init__.py",
+        "sha256": "674c11bec482fc2a5a38159f5828a5c0fd2c37a037f88561403e5c95d826fdd1"
+      },
+      {
+        "bytes": 7270,
+        "relative_path": "psycopg/crdb/_types.py",
+        "sha256": "113a0c8556624f6e8ade6d46552e6bd0510c3bcf2d0cb8c0ad94421b2382577a"
+      },
+      {
+        "bytes": 2758,
+        "relative_path": "psycopg/crdb/connection.py",
+        "sha256": "32cfafe6e10e7d23962af75c671edddd54d75df8b9a13cbf1a14c22350a0d704"
+      },
+      {
+        "bytes": 11116,
+        "relative_path": "psycopg/cursor.py",
+        "sha256": "9fedba5e8322628df838d749a7f48a7b9082601ab3b4d552ce594c5487f13e0f"
+      },
+      {
+        "bytes": 11426,
+        "relative_path": "psycopg/cursor_async.py",
+        "sha256": "871ee328c590531f6247031d5db0aa6080b0778c76bfe0665ee4816eebf9a300"
+      },
+      {
+        "bytes": 3309,
+        "relative_path": "psycopg/dbapi20.py",
+        "sha256": "650c28c7130ee0e1eeb8b674ea9d7d556809b6615b2d7e58b8b1dbca3345d982"
+      },
+      {
+        "bytes": 46355,
+        "relative_path": "psycopg/errors.py",
+        "sha256": "1ffb960395cc66eb6e5f4702fbaf8f58f48db8c6a84b810c6577a8de1489f2bb"
+      },
+      {
+        "bytes": 12702,
+        "relative_path": "psycopg/generators.py",
+        "sha256": "6edac492cd964b7ffa01220d78ede036b9f2b7715935857b0b06f2602da31c75"
+      },
+      {
+        "bytes": 6413,
+        "relative_path": "psycopg/postgres.py",
+        "sha256": "133982b2b02c0dfc6e0b28f6d28f870d8c39d6de7707fcce96439ca46c0a9137"
+      },
+      {
+        "bytes": 3976,
+        "relative_path": "psycopg/pq/__init__.py",
+        "sha256": "6d3f05b1b5a02896fb0a4fb690c8ae810928f459c355d70426ec1be7448f50e5"
+      },
+      {
+        "bytes": 3099,
+        "relative_path": "psycopg/pq/_debug.py",
+        "sha256": "348ac8fbb809d8efba4a2b71518d07ab5c6ea63c8f248b2a1946e5ce1581586c"
+      },
+      {
+        "bytes": 6004,
+        "relative_path": "psycopg/pq/_enums.py",
+        "sha256": "fa1a16d893690911b3dfc89a2fd0f44eb740b541c869fb96170252b264722216"
+      },
+      {
+        "bytes": 22497,
+        "relative_path": "psycopg/pq/_pq_ctypes.py",
+        "sha256": "4d69fb3e81431671a930e8193522b32c22fd8ea597da83961e577dbb7701f12f"
+      },
+      {
+        "bytes": 10320,
+        "relative_path": "psycopg/pq/_pq_ctypes.pyi",
+        "sha256": "491623e63ab6804dedc2baabda09ec38bce0a1e92e0349a848a68356395e3baf"
+      },
+      {
+        "bytes": 8095,
+        "relative_path": "psycopg/pq/abc.py",
+        "sha256": "55d9619e21dbc7d550f352290326633c38a6cd278f5c68c35022a2f2e979939b"
+      },
+      {
+        "bytes": 6727,
+        "relative_path": "psycopg/pq/misc.py",
+        "sha256": "429e8247e5b9400b203373b926052b6580cd82fa596c5ca582e94d4a58a365e9"
+      },
+      {
+        "bytes": 42415,
+        "relative_path": "psycopg/pq/pq_ctypes.py",
+        "sha256": "c0698c4e9298fb8a5bc5eb340d6a061457d01fe657a63b1be4b67eb52de3ea72"
+      },
+      {
+        "bytes": 0,
+        "relative_path": "psycopg/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "bytes": 1159,
+        "relative_path": "psycopg/raw_cursor.py",
+        "sha256": "b647435931002abf5374de517078483dd01d62c9e0b39a199a642dfb6850c264"
+      },
+      {
+        "bytes": 7841,
+        "relative_path": "psycopg/rows.py",
+        "sha256": "17169a44f5064eacbdebbb528161850f30cac9a7d13b3efb6618eccbed188222"
+      },
+      {
+        "bytes": 19109,
+        "relative_path": "psycopg/sql.py",
+        "sha256": "bc8899d917741f75680957f87091a7bbbbbd31688c9e4451bc346ca5c0794486"
+      },
+      {
+        "bytes": 10060,
+        "relative_path": "psycopg/transaction.py",
+        "sha256": "f89cce45506110593f930bc6d5111bced43b122b70266b6b4eb279bba014c8b4"
+      },
+      {
+        "bytes": 181,
+        "relative_path": "psycopg/types/__init__.py",
+        "sha256": "24f02457811f917c1db2befafd4d43b10575f5cf1a40d481ea482e7786e15de3"
+      },
+      {
+        "bytes": 15331,
+        "relative_path": "psycopg/types/array.py",
+        "sha256": "782f02632086aaf86fdb8b4344a8e4d00a415b896fcb33c564e0526707a13acd"
+      },
+      {
+        "bytes": 1163,
+        "relative_path": "psycopg/types/bool.py",
+        "sha256": "d062501be0a6e4fe4d807f137cb363f67fdee5c930e365e7b110629d7d24e39c"
+      },
+      {
+        "bytes": 18316,
+        "relative_path": "psycopg/types/composite.py",
+        "sha256": "30baa7be61267ef6999efb70bb33a894bfc3cc3b205225de7a95583a37d3a496"
+      },
+      {
+        "bytes": 25475,
+        "relative_path": "psycopg/types/datetime.py",
+        "sha256": "995763ea19337c146a6260d83317f1b91cedd250e8357b4a657fa5fde101c78b"
+      },
+      {
+        "bytes": 7479,
+        "relative_path": "psycopg/types/enum.py",
+        "sha256": "8886f50774cc27175ba6da9a46fcdbf764b9214e5247463c76f54e922c2ca2e4"
+      },
+      {
+        "bytes": 7076,
+        "relative_path": "psycopg/types/hstore.py",
+        "sha256": "0ad1386aafc27396d5ce3411387ecd1d5e433b12bcf675d3559a253e646b2fb1"
+      },
+      {
+        "bytes": 9711,
+        "relative_path": "psycopg/types/json.py",
+        "sha256": "c7d429e702d634ba472246f9e510364276e940d7b9579d4ce641dafe82a78daa"
+      },
+      {
+        "bytes": 17607,
+        "relative_path": "psycopg/types/multirange.py",
+        "sha256": "68f454985649bcd358ad6a3c425976403aa7461c729634816e8c451f86a15cdf"
+      },
+      {
+        "bytes": 6856,
+        "relative_path": "psycopg/types/net.py",
+        "sha256": "5e47c666650afd023a9f9afe2b7c9bc5bd4305d78b08a29248b99cf04272f8e4"
+      },
+      {
+        "bytes": 666,
+        "relative_path": "psycopg/types/none.py",
+        "sha256": "832fce26a13562c949d91222c7412adf1d01f083dfa07f8671cdac40c20ed12c"
+      },
+      {
+        "bytes": 15490,
+        "relative_path": "psycopg/types/numeric.py",
+        "sha256": "7c22180b0eda4b6cc1e6b64e757a9d85126d5472b20eeb18179b5a61787df9fe"
+      },
+      {
+        "bytes": 3273,
+        "relative_path": "psycopg/types/numpy.py",
+        "sha256": "34f2d46c31723632af3533fa761a14bb5abcd2ddde41d1ebae77ad28083c95b8"
+      },
+      {
+        "bytes": 21447,
+        "relative_path": "psycopg/types/range.py",
+        "sha256": "9f393c0e2e8b61340594134fa2cb6cad9707ecc5ab6440dd2379031b35e47bdd"
+      },
+      {
+        "bytes": 2594,
+        "relative_path": "psycopg/types/shapely.py",
+        "sha256": "9efde4ecd69211befd6937417d788d55195bae0a65721ba1b2100bd270a59d29"
+      },
+      {
+        "bytes": 7629,
+        "relative_path": "psycopg/types/string.py",
+        "sha256": "911acad422939a9e2574720ca638e897fda4b1801bfa9c0cbdc6fafd9677fc00"
+      },
+      {
+        "bytes": 1635,
+        "relative_path": "psycopg/types/uuid.py",
+        "sha256": "64e5e3d1bfe2ef25e9f90121dc324b058cd124db2ee33866513064ba551024c2"
+      },
+      {
+        "bytes": 232,
+        "relative_path": "psycopg/version.py",
+        "sha256": "24b5a8a6b22c0b91d5725ca19fb2f355f56936d65853e5282d0c0018c1019587"
+      },
+      {
+        "bytes": 13978,
+        "relative_path": "psycopg/waiting.py",
+        "sha256": "a674db1c59f05f48f3865b7dfb51a34ee9e5f595e3011fba1ba1ed4063bbe748"
+      },
+      {
+        "bytes": 73488,
+        "relative_path": "psycopg_binary/.dylibs/libcom_err.3.0.dylib",
+        "sha256": "5e733d1a6967ce9b6d76f20ccfb20ce752d2d8f3fb5e6fbac1b019efa131e1ac"
+      },
+      {
+        "bytes": 5001952,
+        "relative_path": "psycopg_binary/.dylibs/libcrypto.3.dylib",
+        "sha256": "e61c4182357cdec6798ed300a73b36ab88237a33dcfda1f283e278573433ecb2"
+      },
+      {
+        "bytes": 397696,
+        "relative_path": "psycopg_binary/.dylibs/libgssapi_krb5.2.2.dylib",
+        "sha256": "abae12cc0cf53b98bc5685450ebb76708ff0a01fdc051e24e0c0ef1ee8ec026a"
+      },
+      {
+        "bytes": 232464,
+        "relative_path": "psycopg_binary/.dylibs/libk5crypto.3.1.dylib",
+        "sha256": "1265193a8551ab47e4dd48b29b8cd003f6a0c37abbd8ef900b638a1cde3c72cc"
+      },
+      {
+        "bytes": 983888,
+        "relative_path": "psycopg_binary/.dylibs/libkrb5.3.3.dylib",
+        "sha256": "5c60a3a9167273b09caf53688675214f9042ea140e097276c979ea95480b64df"
+      },
+      {
+        "bytes": 110448,
+        "relative_path": "psycopg_binary/.dylibs/libkrb5support.1.1.dylib",
+        "sha256": "81d838c5df155d9ddd0c479350e85ca49122b613efc921519cfef06ff2b7427b"
+      },
+      {
+        "bytes": 137424,
+        "relative_path": "psycopg_binary/.dylibs/liblber.2.dylib",
+        "sha256": "54b2bc91ba2c5b729a8bb2e3687f55bdc36c4be566c3ecf8cd2b505462864acf"
+      },
+      {
+        "bytes": 478928,
+        "relative_path": "psycopg_binary/.dylibs/libldap.2.dylib",
+        "sha256": "13d57a864c5a40ca60715332a3ef3c6aa859cb8eb0cd2572b75c5210794c6c4f"
+      },
+      {
+        "bytes": 373024,
+        "relative_path": "psycopg_binary/.dylibs/libpq.5.dylib",
+        "sha256": "35ca2a464c021278a8c8b4c884d8af5146798b7cb24b7e3bf5438bba9216e4eb"
+      },
+      {
+        "bytes": 1036912,
+        "relative_path": "psycopg_binary/.dylibs/libssl.3.dylib",
+        "sha256": "ccc3785218dec826c81c15181838fbbca89a4a3f1641292f39225f1f0893fab5"
+      },
+      {
+        "bytes": 402,
+        "relative_path": "psycopg_binary/__init__.py",
+        "sha256": "e64c70f50767f2e6c88b88a4f769b164eb23af950ed2fc2ae53e52d018425868"
+      },
+      {
+        "bytes": 4794849,
+        "relative_path": "psycopg_binary/_psycopg.c",
+        "sha256": "1f0e9a45188c212e57f3482eee08547e051584dc7d38ae949560ddf637133808"
+      },
+      {
+        "bytes": 800032,
+        "relative_path": "psycopg_binary/_psycopg.cpython-314-darwin.so",
+        "sha256": "cb5261fea370cc5d50945f336406e8f454094b98c3e8fd6846abd20e481ab29d"
+      },
+      {
+        "bytes": 3191,
+        "relative_path": "psycopg_binary/_psycopg.pyi",
+        "sha256": "a73de7979c9a0df2221adfd7d678e146faa497bb6b5f9b8256a08517e23c2b97"
+      },
+      {
+        "bytes": 798,
+        "relative_path": "psycopg_binary/_uuid.py",
+        "sha256": "617c42f49d21719156bc163962925fffb5a9b2d326950db574a320c065bdd5b5"
+      },
+      {
+        "bytes": 1933157,
+        "relative_path": "psycopg_binary/pq.c",
+        "sha256": "c567fbdcee6af22db4d7756ded5857b2844d72b22db214f7a859913a90ff2600"
+      },
+      {
+        "bytes": 384080,
+        "relative_path": "psycopg_binary/pq.cpython-314-darwin.so",
+        "sha256": "748136bc205593e405e21311d1728ca98377c1c09340cf5ebb29b689453c08d7"
+      },
+      {
+        "bytes": 0,
+        "relative_path": "psycopg_binary/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "bytes": 6034,
+        "relative_path": "psycopg_binary/types/numutils.c",
+        "sha256": "29649e3489fd46dd585e1d1bd36b394211385f34e000c1b1f991b1f4012d43e2"
+      },
+      {
+        "bytes": 246,
+        "relative_path": "psycopg_binary/version.py",
+        "sha256": "01c85c2d67e86b2f74da6acfde3d50cb79d0d85e503b3348bfc632d0d77016b7"
+      }
+    ],
+    "implementation": "binary",
+    "metadata": [
+      {
+        "bytes": 4313,
+        "relative_path": "psycopg-3.3.4.dist-info/METADATA",
+        "sha256": "daef30765d48b6c646bffb62457da8e1e969f0ff3bacf563c14da60f185c253d"
+      },
+      {
+        "bytes": 2658,
+        "relative_path": "psycopg_binary-3.3.4.dist-info/METADATA",
+        "sha256": "aa15ed5714933c326b24ccf796938f174968e2cb1d35d59656adee697657d437"
+      }
+    ],
+    "site": "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages",
+    "version": "3.3.4"
+  },
+  "driver_inspection": {
+    "excludes": [
+      "__pycache__"
+    ],
+    "file_bytes": 17462037,
+    "file_count": 105,
+    "kind": "SCOPED_METADATA_AND_HASH_ONLY_NO_IMPORT",
+    "native_abi_import": "UNQUALIFIED",
+    "package_roots": [
+      "psycopg",
+      "psycopg_binary"
+    ]
+  },
+  "future_order": [
+    "128_PINNED_BASELINE_SQL",
+    "ONE_ISOLATED_PYTHON_PREINSTALL",
+    "VERIFIED_COMPLETE_MAP_AND_CLOSED_REAL_OWNER",
+    "ONE_PINNED_R2_SQL"
+  ],
+  "inert_checks": [
+    "three Python AST/compile only",
+    "exact 6953-byte prior db_util prefix",
+    "closed105 driver rows/17462037 bytes and two distribution metadata pins"
+  ],
+  "kind": "RET1_U4_PYTHON_SEED_INSTALLER_SOURCE",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "maker": "F",
+  "original_project_modules": [
+    {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_path": "packages/__init__.py"
+    },
+    {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_path": "packages/spine/__init__.py"
+    },
+    {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_path": "packages/spine/intake/__init__.py"
+    },
+    {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_path": "packages/spine/store/__init__.py"
+    },
+    {
+      "bytes": 9666,
+      "git_blob": "4d3b223a92b7107c2289d67cb97b1ed76f2fbad1",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "source_path": "packages/spine/intake/intake.py"
+    },
+    {
+      "bytes": 17517,
+      "git_blob": "f748e8076dbb21ee532e5c257ce7ba17f7541e2d",
+      "sha256": "6343f1e52ebc8e9929973ddd06a50111f3615b2be0357fa5c11640433e38eac8",
+      "source_path": "packages/spine/intake/tripwire.py"
+    },
+    {
+      "bytes": 5974,
+      "git_blob": "292f82ec868508114062118727cedac3b6e9915e",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+      "source_path": "packages/spine/reasons.py"
+    },
+    {
+      "bytes": 10417,
+      "git_blob": "08dbc2f1007e73a24f6ea8549e84bd359337a637",
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382",
+      "source_path": "packages/spine/store/envelope.py"
+    },
+    {
+      "bytes": 8226,
+      "git_blob": "1b97189cef7980d7d1cb00163adf6ed4d9b91767",
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+      "source_path": "packages/spine/tenancy.py"
+    }
+  ],
+  "owned_sources": [
+    {
+      "bytes": 33934,
+      "inert_check": "AST_AND_COMPILE_ONLY_NO_EXECUTION",
+      "path": "ret1_owned_backend.py",
+      "sha256": "98f793dca1bca587a26d41a018fdcff3c964d4c1b55e344b4199236aa566c229"
+    },
+    {
+      "bytes": 19548,
+      "inert_check": "AST_AND_COMPILE_ONLY_NO_EXECUTION",
+      "path": "legacy_seed_runner.py",
+      "sha256": "f661bed74a27bc95b9a4c66f5da1dcd3450daeed7e1ea279ecaac5d545b3a9a0"
+    },
+    {
+      "bytes": 7473,
+      "inert_check": "AST_AND_COMPILE_ONLY_NO_EXECUTION",
+      "path": "proposed/packages/spine/tests/db_util.py",
+      "sha256": "965f2a310c6be1e69a831523c56a0a5112b8d66877f16cd536dcef70df22c513"
+    }
+  ],
+  "predecessor_commit": "4ec1f61850030389de62c7f7276356b935e5eb74",
+  "preserved_db_util_prefix": {
+    "bytes": 6953,
+    "sha256": "9ecdc68f13dd0709c9eb0b72c0712a0907a693e8ef67618efdb2083d83197442"
+  },
+  "selected_seed_source_door": {
+    "bytes": 9757,
+    "record": "doors/CODEX-RET1-U4-LEGACY-SEED-SOURCE-DOOR-2026-10-03.md",
+    "scope": "SOURCE_ONLY",
+    "sha256": "8fbfa6ae50b0e22f8807265c35aef2ebc9c3e8912e7084007227bf2a33392b6c"
+  },
+  "source_read_deviation": "One guessed original intake locator returned Git128 and no bytes; corrected to the exact admitted intake path. No guard refusal or held access.",
+  "status": "SOURCE_ONLY_UNRUN_NOT_SELF_ACCEPTED",
+  "successor": {
+    "bytes": 206470,
+    "record": "source/ret1-rx2-report-2026-10-03/migration/UNALLOCATED.sql",
+    "scope": "SOURCE_ONLY_UNRUN",
+    "sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432"
+  },
+  "suppliers": [
+    {
+      "bytes": 2774,
+      "maker": "B",
+      "path": "preinstall_seed.py",
+      "runtime": "UNRUN",
+      "sha256": "0b63417159389878986e96d2a04153fc51bbdcf8cceb282ae2cd3b6c5eabcf22"
+    },
+    {
+      "bytes": 6890,
+      "maker": "B",
+      "path": "case_allocation.py",
+      "runtime": "UNRUN",
+      "sha256": "41053e0311632b40d48941fb80774ae1736c3b37a4e9d77e5ee996b92e4ccc63"
+    }
+  ],
+  "unbound": [
+    "independent R3 source approval",
+    "concrete config and external admission refs",
+    "original nine-file projection paths",
+    "complete128 SQL projection paths",
+    "actual current interpreter/native driver import",
+    "SCRAM loopback ownership",
+    "allocator native facts and full installation",
+    "post-R2 fixture source/process/runtime qualification",
+    "exact runtime dispatch"
+  ],
+  "version": 3
+}

@@ -155,3 +155,14 @@ def _owned_backend():
     if failed:raise RuntimeError("RET1_BACKEND_SOURCE_UNBOUND")
     _RET1_MODULE=module
     return module
+
+
+def owned_case_allocation():
+    """Return the actual preinstalled map pin; no legacy/default tenant fallback.
+
+    A separately reviewed setup supplier adopts this map. Hashes prove custody,
+    not authority. No map is handed out before successful R2 installation.
+    """
+    if _ret1_mode()!="owned" or _RET1_OWNER is None or not _RET1_OWNER.started or _RET1_OWNER.case_allocation_ref is None:
+        raise RuntimeError("RET1_BACKEND_CASE_ALLOCATION_UNAVAILABLE")
+    return dict(_RET1_OWNER.case_allocation_ref)
