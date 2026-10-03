@@ -240,3 +240,17 @@ T0/off cliff ordinary root registration under PR298/R209. PROVISIONAL, UNMEASURE
 | PS-116 | One failure-log recovery15seconds; exact owned-container removal15seconds; ownership/absence checks retain PS114 | Retain failed cleanup/custody rather than claim clean. No broad deletion, foreign resource adoption or hard OS guarantee |
 
 The exact one-shot brief binds actual sources, immutable image, externally measured complete volume set, clean configuration and exercise scope. Only that dispatch arms runtime. A concrete native failure may justify a separately reviewed correction; these values do not block unrelated authorized work.
+
+
+## RET1/U4 complete native installation bounds — 2026-10-03T11:50:38.744136+00:00
+T0/off cliff ordinary root registration under PR298/R209. PROVISIONAL infrastructure values for the independently reviewed R3 baseline/Python-seed/R2 installer; no person's deadline, paid-run authority or acceptance floor. These explicitly extend the relevant supervision values to this separate complete-installer exercise; PS114–116 were limited to the already finished small probe.
+
+| ID | Exact value and consumer | Failure/revision rule |
+|---|---|---|
+| PS-117 | Each ordinary Docker metadata/create/start/custody/cleanup call30seconds | Preserve native outcome, partial streams and actual ownership. Failure/timeout is not success or automatic permission to retry; no foreign adoption/removal |
+| PS-118 | Attached initialization120seconds; each of the exact128 baseline SQL submissions and one successor SQL submission120seconds | Stop sequence on failed/partial capture or nonzero/unknown result. No omission, replay, continuation after failed seed or silent bound increase |
+| PS-119 | Total readiness60seconds, each check at most min(30seconds, remaining), retry interval at most1second | A late check cannot exceed the total and then claim readiness; retain actual times and stop on expiry |
+| PS-120 | One isolated Python preinstall child120seconds; its literal host-connect timeout5seconds | Partial committed seeds remain actual/UNKNOWN; no reconnect or producer replay to create a cleaner outcome |
+| PS-121 | Exercise worker41 maps only to host127.0.0.1 port5542 through5501+worker; isolated server max_connections150 | New exclusive UUID names/labels, internal network and exact owned volume. Port conflict fails without adopting or altering its occupant; no real-campus capacity claim |
+
+A later exact source/config/launcher review and root dispatch is still required. include_public_u3=false selects the original twenty-method allocation and does not execute those tests. Whole product/fixture/ACL/deferred behavior remains separately owed. No automatic paid/provider/held-source/main/CI or sealed grant follows.
