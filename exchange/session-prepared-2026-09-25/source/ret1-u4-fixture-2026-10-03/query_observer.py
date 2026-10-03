@@ -62,6 +62,7 @@ class QueryObserver:
         report=one(conn,'SELECT r.*,r.provenance::text AS provenance_lexical FROM spine.reports r WHERE tenant_id=%s AND report_id=%s',(self.case.tenant,subject.report_id))
         heads=all_rows(conn,'SELECT s.* FROM retention_private.sources s WHERE s.tenant_id=%s AND s.card_id=%s AND coalesce(s.person_ref,\'anonymous\')=coalesce(%s,\'anonymous\') ORDER BY s.report_id',(self.case.tenant,report['card_id'],report['reporter_ref']))
         selected=[r for r in heads if r['report_id']==report['report_id']]
+        if not selected and subject.path=='legacy':return report,None,heads,None,None,None
         if len(selected)!=1:raise FixtureReadiness('RET1_NATIVE_SOURCE_UNAVAILABLE')
         head=selected[0]
         receipt=one(conn,'SELECT * FROM retention_private.receipts WHERE tenant_id=%s AND receipt_id=%s',(self.case.tenant,head['receipt_id']))
@@ -88,6 +89,7 @@ class QueryObserver:
 
     def members(self,conn,subject):
         report,head,heads,receipt,policy,act=self.source_rows(conn,subject)
+        if head is None:return self.legacy_members(conn,subject,report)
         tenant=self.case.tenant;card=report['card_id'];person=report['reporter_ref']
         if act is None or act['scope_person']!=person or act['scope_kind']!='SINGLE_SEGMENT':
             # Missing scope is not a fabricated SINGLE_SEGMENT positive. Raw
@@ -127,7 +129,7 @@ class QueryObserver:
                 'origin':old['first_received_at'],'policy_ref':old['policy_ref'],
                 'policy_version':old['policy_version'],'source_receipt_id':old['receipt_id'],
                 'source_version':old['source_version'],'source_projection_at':old['source_projection_at'],
-                'source_deadline':old['source_deadline'],'native_lineage':old}
+                'source_deadline':old['source_deadline'],'native_lineage':old,'report_id':old['report_id']}
         intervals=all_rows(conn,'SELECT i.*,a.actor_login,a.actor_ref,a.second_login,a.second_actor_ref,a.operation AS act_operation FROM retention_private.intervals i JOIN retention_private.acts a ON a.tenant_id=i.tenant_id AND a.act_id=i.act_id WHERE i.tenant_id=%s AND i.report_id=%s ORDER BY i.started_at,i.pause_id',(tenant,subject.report_id))
         toll=tuple((x['started_at'],x['ended_at']) for x in intervals if x['tolling'])
         versions=all_rows(conn,'SELECT v.* FROM retention_private.versions v JOIN spine.reports r ON r.tenant_id=v.tenant_id AND r.report_id=v.report_id WHERE r.tenant_id=%s AND r.card_id=%s AND coalesce(r.reporter_ref,\'anonymous\')=coalesce(%s,\'anonymous\') ORDER BY v.report_id,v.source_version',(tenant,card,person))
@@ -141,7 +143,7 @@ class QueryObserver:
                    'projection_at':head['projection_at'],'intervals_at_projection_revision':toll,
                    'projection_revision':bridge['revision'],'bridge_deadline_at_projection':bridge['effective_deadline'],
                    'retained_source_versions':tuple((v['report_id'],v['source_version']) for v in versions),
-                   'intentionally_mismatched':subject.negative_kind in ('projection','revision','interval_authority'),
+                   'intentionally_mismatched':(head['revision']!=bridge['revision'] or head['projected_deadline']!=bridge['effective_deadline'] or head['scope_act_id'] is None),
                    'raw_clock':c,'raw_head':head,'raw_intervals':tuple(intervals),'raw_bridge':bridge}
         return {'reports':rmap,'prose':pmap,'keys':kmap,'clock':clock,
                 'history':self._history(conn,card,person),
@@ -149,6 +151,7 @@ class QueryObserver:
 
     def observation(self,conn,subject):
         report,head,heads,receipt,policy,act=self.source_rows(conn,subject)
+        if head is None:return self.legacy_observation(conn,subject,report)
         m=self.members(conn,subject)
         instant=one(conn,'SELECT clock_timestamp() AS instant')['instant']
         e=one(conn,'SELECT * FROM retention_private.evaluate(%s::uuid,%s::uuid,%s::timestamptz)',(self.case.tenant,subject.report_id,instant))
@@ -167,7 +170,7 @@ class QueryObserver:
           'clock_id':head['clock_id'],'origin':receipt['first_received_at'],'as_of':instant,'projection_at':head['projection_at'],
           'stored_deadline':head['projected_deadline'],'deadline':e['deadline'],'running':running,'remaining':remaining,
           'intervals':() if clock is None else clock['authorized_intervals'],'revision':head['revision'],
-          'eligibility':'UNOBSERVABLE' if e['clock_state']=='UNOBSERVABLE' else 'WITHHELD' if e['clock_state']=='EXPIRED' or head['erasure_state']!='LIVE' else 'ELIGIBLE',
+          'eligibility':'UNOBSERVABLE' if e['clock_state']=='UNOBSERVABLE' or (clock is not None and clock['raw_head']['revision']!=clock['raw_bridge']['revision']) else 'WITHHELD' if e['clock_state']=='EXPIRED' or head['erasure_state']!='LIVE' else 'ELIGIBLE',
           'hold':'ACTIVE' if any(x['cause']=='hold' and x['ended_at'] is None for x in (() if clock is None else clock['raw_intervals'])) else 'NONE',
           'source_text':report['content_text'],'prose':tuple(m['prose'][k]['body'] for k in sorted(m['prose'])),
           'keys':tuple((k,m['keys'][k]['wrapped']) for k in sorted(m['keys'])),
@@ -177,13 +180,44 @@ class QueryObserver:
           'policy_scope':None if policy is None else policy['scope'],'scope_act_id':head['scope_act_id'],'duration':duration,
           'erasure_resolution_id':head['erasure_resolution_id']}
 
+    def legacy_members(self,conn,subject,report):
+        tenant=self.case.tenant;card=report['card_id'];person=report['reporter_ref']
+        event=one(conn,"SELECT * FROM spine.event_staging WHERE tenant_id=%s AND staging_id=%s AND card_id=%s AND literal='report.received'",(tenant,subject.legacy_stage_id,card))
+        if event['payload']['_actor']!={'type':'human','ref':person} or event['payload']['provenance']!=report['provenance']:
+            raise FixtureReadiness('RET1_LEGACY_NATIVE_STAGE_BINDING')
+        commitment=event['payload'].get('content_commitment')
+        if commitment is None:raise FixtureReadiness('RET1_LEGACY_COMMITMENT_ABSENT')
+        reports=all_rows(conn,"SELECT r.*,r.provenance::text AS provenance_lexical FROM spine.reports r WHERE tenant_id=%s AND card_id=%s AND coalesce(reporter_ref,'anonymous')=coalesce(%s,'anonymous') ORDER BY report_id",(tenant,card,person))
+        if len(reports)!=1 or reports[0]['report_id']!=subject.report_id:raise FixtureReadiness('RET1_LEGACY_SCOPE_MEMBERSHIP')
+        keys=all_rows(conn,"SELECT * FROM spine.dek_registry WHERE tenant_id=%s AND card_id=%s AND coalesce(person_ref,'anonymous')=coalesce(%s,'anonymous') ORDER BY dek_id",(tenant,card,person))
+        prose=all_rows(conn,"SELECT * FROM spine.ai_prose WHERE tenant_id=%s AND card_id=%s AND coalesce(person_ref,'anonymous')=coalesce(%s,'anonymous')",(tenant,card,person))
+        if prose:raise FixtureReadiness('RET1_LEGACY_PROSE_VINTAGE_UNBOUND')
+        return {'reports':{subject.report_id:{**reports[0],'body':report['content_text'],'commitment':commitment,'received_staging_id':subject.legacy_stage_id}},
+            'prose':{},'keys':{k['dek_id']:{**k,'wrapped':bytes(k['wrapped_dek'])} for k in keys},'clock':None,
+            'history':self._history(conn,card,person),'scope':{'tenant_id':tenant,'card_ids':(card,),'person_ref':person,'scope_act_id':None,'scope_kind':None}}
+
+    def legacy_observation(self,conn,subject,report):
+        m=self.legacy_members(conn,subject,report);instant=one(conn,'SELECT clock_timestamp() AS t')['t']
+        return {'tenant_id':self.case.tenant,'card_id':report['card_id'],'report_id':subject.report_id,
+            'source_dek_id':m['reports'][subject.report_id]['commitment']['dek_ref'],'receipt_id':None,
+            'received_staging_id':subject.legacy_stage_id,'source_version':None,'policy_ref':None,'policy_version':None,
+            'scope':None,'clock_id':None,'origin':None,'as_of':instant,'projection_at':None,'stored_deadline':None,
+            'deadline':None,'running':None,'remaining':None,'intervals':(),'revision':None,'eligibility':'UNOBSERVABLE',
+            'hold':'NONE','source_text':report['content_text'],'prose':(),'keys':tuple((k,m['keys'][k]['wrapped']) for k in sorted(m['keys'])),
+            'source_commitment':m['reports'][subject.report_id]['commitment'],'history':m['history'],
+            'responsibility':bool(subject.legacy_stage_id),'sealed_event_id':None,'prose_ids':(),'registry_ids':tuple(sorted(m['keys'])),
+            'policy_artifact_sha256':None,'policy_scope':None,'scope_act_id':None,'duration':None,'erasure_resolution_id':None}
+
     def retained(self,conn,subject):
-        # No row projection hides partial mutations from rollback assertions.
+        return retained_tenant(conn,self.case.tenant)
+
+def retained_tenant(conn,tenant):
+        # Full tenant rows, independent of producer result IDs.
         out={}
         for name in ('principals','policies','receipts','ordinary_births','acts','resolutions','sources','versions','intervals','attempts','report_prose_lineage'):
-            rs=all_rows(conn,'SELECT row_to_json(x)::text AS raw FROM retention_private.'+name+' x WHERE tenant_id=%s ORDER BY row_to_json(x)::text',(self.case.tenant,))
+            rs=all_rows(conn,'SELECT row_to_json(x)::text AS raw FROM retention_private.'+name+' x WHERE tenant_id=%s ORDER BY row_to_json(x)::text',(tenant,))
             out['private.'+name]=tuple(r['raw'].encode() for r in rs)
         for name in ('cards','reports','dek_registry','ai_runs','ai_prose','event_staging','intake_overflow','overflow_transfers','report_content_eligibility','retention_clocks','retention_pauses','legal_holds'):
-            rs=all_rows(conn,'SELECT row_to_json(x)::text AS raw FROM spine.'+name+' x WHERE tenant_id=%s ORDER BY row_to_json(x)::text',(self.case.tenant,))
+            rs=all_rows(conn,'SELECT row_to_json(x)::text AS raw FROM spine.'+name+' x WHERE tenant_id=%s ORDER BY row_to_json(x)::text',(tenant,))
             out['spine.'+name]=tuple(r['raw'].encode() for r in rs)
         return out

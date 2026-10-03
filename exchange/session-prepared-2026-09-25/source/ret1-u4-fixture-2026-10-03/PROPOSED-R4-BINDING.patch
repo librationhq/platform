@@ -1,0 +1,86 @@
+--- r4/lifecycle_fixture_contract.py
++++ proposed-successor/lifecycle_fixture_contract.py
+@@ -237,17 +237,20 @@
+     path=os.environ.get(path_key); pin=os.environ.get(hash_key)
+     if not path or not pin or len(pin)!=64:
+         raise SetupNotQualified('RET1_READINESS: exact fixture source binding absent')
+-    b=Path(path).read_bytes()
++    p=Path(path)
++    if not p.is_absolute() or p.resolve(strict=True)!=p or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file():
++        raise SetupNotQualified('RET1_READINESS: canonical source required')
++    b=p.read_bytes()
+     if hashlib.sha256(b).hexdigest()!=pin or (expected and pin!=expected):
+         raise SetupNotQualified('RET1_READINESS: fixture source identity mismatch')
+-    spec=importlib.util.spec_from_file_location('_ret1_'+path_key, path)
+-    if spec is None or spec.loader is None:
+-        raise SetupNotQualified('RET1_READINESS: fixture module unavailable')
+-    module=importlib.util.module_from_spec(spec)
+-    # FUTURE authorized runtime only. This file was never imported to author it.
+-    import sys
+-    sys.modules[spec.name]=module
+-    spec.loader.exec_module(module)
++    import types,sys,uuid
++    name='_ret1_'+path_key+'_'+uuid.uuid4().hex
++    module=types.ModuleType(name);module.__file__=str(p);module.__package__=''
++    sys.modules[name]=module
++    try:exec(compile(b,str(p),'exec'),module.__dict__)
++    except BaseException:
++        if sys.modules.get(name) is module:sys.modules.pop(name)
++        raise
+     return module
+ 
+ # A future dedicated selector loads only these two new test modules. The
+@@ -275,7 +280,13 @@
+         self.addCleanup(method_cleanup,self.db)
+         # unittest preserves the original setup error and reports cleanup
+         # failures separately; our registered cleanup covers partial setup.
+-        self.db.setUp()
++        allocation=_load('RET1_CASE_ALLOCATION_SOURCE','RET1_CASE_ALLOCATION_SHA256')
++        path=os.environ.get('RET1_CASE_ALLOCATION_DATA')
++        digest=os.environ.get('RET1_CASE_ALLOCATION_DATA_SHA256')
++        if not path or not digest:
++            raise SetupNotQualified('RET1_READINESS: preinstalled same-case allocation absent')
++        allocation.adopt_case(case=self.db,method_name=self._testMethodName,
++            allocation_path=path,allocation_sha256=digest)
+         self._selections={}
+         self._required_authority=set()
+         self.fx=self.adapter_module.make_fixture(case=self.db)
+@@ -333,7 +344,10 @@
+                 running=row['as_of']-clock['receipt_at']-toll
+                 self.assertEqual(row['running'],running)
+                 self.assertEqual(row['remaining'],max(duration-running,timedelta()))
+-                self.assertEqual(row['deadline'],clock['receipt_at']+duration+toll)
++                if clock['intentionally_mismatched'] and row['deadline'] is None:
++                    self.assertEqual(row['eligibility'],'UNOBSERVABLE')
++                else:
++                    self.assertEqual(row['deadline'],clock['receipt_at']+duration+toll)
+                 projected=clock['receipt_at']+duration+union_duration(
+                     clock['intervals_at_projection_revision'],clock['receipt_at'],clock['projection_at'])
+                 self.assertEqual(row['projection_at'],clock['projection_at'])
+--- r4/test_retention_authority.py
++++ proposed-successor/test_retention_authority.py
+@@ -113,3 +113,24 @@
+                     forbidden=(r['source_marker'],r['prose_marker']))
+                 self.assertEqual(r['projection_person_fields'],())
+ 
++
++    def test_public_u3_projection_has_no_native_object_or_echo(self):
++        from lifecycle_fixture_contract import exposed_error_text
++        for kind,state in (('permission','42501'),('cancellation','57014')):
++            with self.subTest(kind=kind):
++                subject=self.live()
++                facts=self.fx.public_u3_projection(subject,kind=kind)
++                self.assertTrue(facts['real_consumer_reached'])
++                self.assertEqual(facts['boundary'],'public_u3_projection')
++                self.assertFalse(facts['poison'])
++                error=facts['error']
++                self.assertEqual(type(error).__name__,'OverflowDatabaseError')
++                self.assertEqual(error.code,'OV_DATABASE_FAILURE')
++                self.assertEqual(error.sqlstate,state)
++                self.assertIsNone(error.__cause__);self.assertIsNone(error.__context__)
++                for attribute in ('diag','pgresult','cursor'):
++                    self.assertIsNone(getattr(error,attribute,None))
++                text=exposed_error_text(error)
++                for marker in (facts['source_marker'],facts['prose_marker']):
++                    self.assertNotIn(marker,text)
++                self.assertEqual(facts['projection_person_fields'],())

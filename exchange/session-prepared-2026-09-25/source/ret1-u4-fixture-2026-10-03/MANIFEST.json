@@ -1,67 +1,137 @@
 {
-  "version": 1,
-  "status": "INCOMPLETE_IMPLEMENTATION_DRAFT_UNRUN",
+  "version": 2,
+  "status": "CONCRETE_SUPPORTED_SUBSET_FROZEN_FOR_DIFFERENT_REVIEW",
   "independent_acceptance": false,
-  "frozen_backend_pair_only": true,
+  "runtime": "UNRUN",
   "files": [
     {
-      "path": "ret1_owned_backend.py",
-      "bytes": 11847,
-      "sha256": "214c05aad6c9730766484fba3efd734c15eb63d7b188ff7307f6ce37c36ec2ba",
-      "static": "AST_SYNTAX_ONLY"
-    },
-    {
-      "path": "proposed/packages/spine/tests/db_util.py",
-      "bytes": 5272,
-      "sha256": "8b63181d271b01cf9a96e846cb9a699e13b6c21768be49863cabfd71ad27705b",
-      "static": "AST_SYNTAX_ONLY"
+      "path": "fixture_adapter.py",
+      "bytes": 72864,
+      "sha256": "9bd6f6dac298a2060feac2d4eb447392322fda950a478109d3eda8b8cd66a12c",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
     },
     {
       "path": "query_observer.py",
-      "bytes": 16317,
-      "sha256": "3d73d29105efd805e86132dd7f02c148b22f6b8943049ab9a3551531cc176726",
-      "static": "AST_SYNTAX_ONLY"
+      "bytes": 19946,
+      "sha256": "0155ebd2945ef3ed24a8f448e438295b7c7ecfb71fe72b51e54d9cd03fef7aa7",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
     },
     {
       "path": "driver_observer.py",
-      "bytes": 6309,
-      "sha256": "2aad7eb117dc2545a3f1df249e073afc71900e9116a38d4c2ddb928d311f207e",
-      "static": "AST_SYNTAX_ONLY"
+      "bytes": 8279,
+      "sha256": "b2ebd50e95cef467a5409a89477746e2b0e1bc35a018ce73bec07bfca9c51651",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
     },
     {
-      "path": "fixture_adapter.py",
-      "bytes": 20442,
-      "sha256": "82f4525430962e684843d957d97c3bb23c4dc13f071bd3ccc370bb2388395ef4",
-      "static": "AST_SYNTAX_ONLY"
+      "path": "preinstall_seed.py",
+      "bytes": 2774,
+      "sha256": "0b63417159389878986e96d2a04153fc51bbdcf8cceb282ae2cd3b6c5eabcf22",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
+    },
+    {
+      "path": "preinstall_seed-initial.py",
+      "bytes": 2526,
+      "sha256": "0f5d5cd85fe367245d1885986fed0c6a07d5c529de19c4659717577d2f01db6a",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": false
+    },
+    {
+      "path": "preinstall_seed-per-method-first.py",
+      "bytes": 2767,
+      "sha256": "cbd0162aad84a683664a007c7b26abbec103a8b82bd6ca8712988d277b4be280",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": false
+    },
+    {
+      "path": "case_allocation.py",
+      "bytes": 6890,
+      "sha256": "41053e0311632b40d48941fb80774ae1736c3b37a4e9d77e5ee996b92e4ccc63",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
+    },
+    {
+      "path": "commit_ack_cut.py",
+      "bytes": 6242,
+      "sha256": "97f274f64c638e2cf2bfd44f1b00e115760aa9e94817e51df480b3eb248af842",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
+    },
+    {
+      "path": "PROPOSED-R4-BINDING.patch",
+      "bytes": 4833,
+      "sha256": "c71e6d66e378c4a3eaa4cc88d1681952e207ac4f8833c4133305215c75fd4a02",
+      "static": "RAW_BYTES_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
     },
     {
       "path": "BINDINGS.md",
-      "bytes": 8605,
-      "sha256": "b441d7d4106d1668929712377a2bf3cba4b59a4e4527a0bdd4a9aa145b8021f7",
-      "static": "NOT_PYTHON"
+      "bytes": 25598,
+      "sha256": "1dcd176de081349bbb268440f1595dba1daf108ad4ab9aa570f09a3924c013b9",
+      "static": "RAW_BYTES_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
     },
     {
       "path": "HANDOFF.md",
-      "bytes": 1340,
-      "sha256": "ba8658553fde21f58660e7ccfb46652a7b6fe222c861480343bee41e4d407125",
-      "static": "NOT_PYTHON"
+      "bytes": 2896,
+      "sha256": "f3249b73e41fe23fcfe71548c13a9e8d5f57388075b52e2aa633b61712aace4a",
+      "static": "RAW_BYTES_ONLY",
+      "owner": "B_WITNESS_ADAPTER_MAKER",
+      "selected": true
+    },
+    {
+      "path": "ret1_owned_backend.py",
+      "bytes": 22413,
+      "sha256": "c585e7e9e2f7c887273dd583e3280f99c483be209ee3345021a3c2dbdf240c41",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "F_BACKEND_MAKER",
+      "selected": true
+    },
+    {
+      "path": "proposed/packages/spine/tests/db_util.py",
+      "bytes": 6953,
+      "sha256": "9ecdc68f13dd0709c9eb0b72c0712a0907a693e8ef67618efdb2083d83197442",
+      "static": "AST_SYNTAX_ONLY",
+      "owner": "F_BACKEND_MAKER",
+      "selected": true
     }
   ],
-  "report_methods": 20,
-  "report_cases": 71,
-  "ov_methods_unchanged": 50,
-  "unbound_commands": [
-    "negative",
-    "receipt_wait",
-    "interrupt",
-    "race",
-    "transaction",
-    "privacy",
-    "refusing_member",
-    "act_details",
-    "outcome_binding"
+  "report_methods_preserved": 20,
+  "report_cases_preserved": 71,
+  "ov_methods_preserved": 50,
+  "proposed_successor_methods": 21,
+  "proposed_successor_cases": 73,
+  "proposal_applied": false,
+  "unbound_branches": [
+    "negative:foreign_receipt",
+    "negative:foreign_policy",
+    "negative:missing_version",
+    "race:correction_stale_version:winner_first",
+    "privacy:clock_mismatch",
+    "privacy:foreign_tenant"
   ],
-  "no_product_or_witness_edits": true,
-  "sql_r2_binding": "UNREVIEWED",
-  "runtime": "UNRUN"
+  "complete_numeric_runnable_coverage_claim": false,
+  "baseline_manifest": {
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-RET1-U4-BASELINE-INSTALLER-INVENTORY-2026-10-03.json",
+    "bytes": 36819,
+    "sha256": "ddb88213c582ab115743c82b82dec6d626c2c63a0a2f2c37d21fe59bd876706b",
+    "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "count": 128,
+    "total_source_bytes": 973880
+  },
+  "sql_r2_sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432",
+  "no_frozen_witness_product_backend_edits_by_B": true
 }

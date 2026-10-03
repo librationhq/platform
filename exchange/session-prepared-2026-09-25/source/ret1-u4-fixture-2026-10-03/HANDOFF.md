@@ -19,3 +19,28 @@ used actual length, no prohibited source accessed. A Python string quoting
 error in the new adapter was found statically and repaired before preservation.
 BINDINGS marks all incomplete implementation honestly; no numerical complete
 case coverage, acceptance or unit closure is claimed. Different review is owed.
+
+
+## Concrete increment freeze — 2026-10-03 11:04:21 UTC
+
+Source is frozen for different review, not all-case ready. Nine families have
+actual supported branch implementations; six named branches still lack lawful
+constructors/actual error or version-fenced caller bindings. They remain active
+work, neither accepted deferrals nor intended reds. BINDINGS has the complete
+20-method support index, exact native mechanisms, specific next work and all
+custody/runtime prerequisites. No numerical complete runnable coverage claim.
+
+Selected corrected original member_web preinstall seed and same-case allocation
+source are handed to F's separate isolated baseline runner. Actual128-migration
+manifest is bound, not a partial glob. Old seed cuts preserved. The un-applied
+r4 proposal retains all20/71 and adds only distinct public-U3 1method/2cases,
+proposed21/73; same-tenant setup, same-byte load, negative-only NULL deadline.
+All native SQL privacy controls remain separate and unchanged. No product,
+backend-owned pair, frozen witness, canon or Git edits. No source import, socket,
+SQL, Docker, DB, test, collection, provider, CI or runtime. Requested Sol High;
+no served telemetry claim. Review must judge actual source and proposed bindings;
+small library probe is attributed root evidence only, full install unrun.
+
+The preceding draft handoff remains history. Current MANIFEST hashes this whole
+append-only handoff and BINDINGS, every B source/proposal/history file, and current
+separately F-owned backend pair without claiming B made or accepted it.
