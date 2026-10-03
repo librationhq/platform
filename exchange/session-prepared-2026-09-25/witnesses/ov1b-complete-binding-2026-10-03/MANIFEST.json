@@ -1,0 +1,1068 @@
+{
+  "format_version": 1,
+  "status": "SOURCE_FROZEN_FOR_INDEPENDENT_REVIEW",
+  "runtime_status": "UNRUN",
+  "complete_ov1b_acceptance": false,
+  "complete_integration_witness_coverage": false,
+  "requested_model": "GPT-6.1 Sol High",
+  "served_model_telemetry": "NOT_AVAILABLE",
+  "maker": "B",
+  "product_maker": "F",
+  "independent_reviewers": [
+    "D",
+    "root"
+  ],
+  "tier": "T3",
+  "cliff": "queued-word-loss",
+  "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "historical_behavioral_comparison": "985fec6261d7caeb23a35f2f5d65fd6588fa0039",
+  "files": [
+    {
+      "path": "test_overflow_binding.py",
+      "bytes": 100112,
+      "sha256": "a3578fe7faacef6da1bca5e8c4a53a0b98dfcb6dc92f28ab92292496ffe00bca"
+    },
+    {
+      "path": "CASE-MAP.md",
+      "bytes": 27493,
+      "sha256": "53d53bfeff0066b173bf0fea52532926d5b84f5458778dab0e8af2eaee6c496e"
+    }
+  ],
+  "manifest_identity_rule": "Exact raw bytes identified by detached AUTHOR.md/final; no self-hash.",
+  "subjects": [
+    {
+      "path": "briefs/CODEX-OV1B-COMPLETE-BINDING-WITNESS-SOURCE-2026-10-03.md",
+      "bytes": 10190,
+      "sha256": "a837714c96899cd1dc7c8bc3007f61a9be1151904f87e6a7a9fa34139e7cdc17"
+    },
+    {
+      "path": "investigations/CODEX-OV1B-COMPLETE-BINDING-PLAN-2026-10-03.md",
+      "bytes": 36314,
+      "sha256": "ceb3be0371216fa6ec447a7c498b721e62f27a0e5c46474e70f6204ba75a5aee"
+    },
+    {
+      "path": "doors/CODEX-OV1B-COMPLETE-BINDING-PLAN-DOOR-2026-10-03.md",
+      "bytes": 19416,
+      "sha256": "e2fb37afa2106448a4a3d78de891481138321722316e90cf668a02698c0ec0a9"
+    },
+    {
+      "path": "investigations/CODEX-OV1B-SIX-CONTRACT-CURES-2026-10-03.md",
+      "bytes": 27986,
+      "sha256": "badcd415eb91bf47abf7373f469b6ec5673355464768f1a2d4bdf6a3c2322312"
+    },
+    {
+      "path": "doors/CODEX-OV1B-SIX-CONTRACT-CURES-RECHECK-2026-10-03.md",
+      "bytes": 9473,
+      "sha256": "e3b7564c844a164486e878c41939f7884e16b6ac54515d62fc2116e629977ad0"
+    },
+    {
+      "path": "investigations/CODEX-OV1B-PHYSICAL-TRANSPORT-ADDENDUM-2026-10-03.md",
+      "bytes": 38275,
+      "sha256": "094b8773a955bd6c59cfe37c073c88200a8e56ca6061649aa411c82f4b231457"
+    },
+    {
+      "path": "doors/CODEX-OV1B-PHYSICAL-TRANSPORT-DOOR-2026-10-03.md",
+      "bytes": 17492,
+      "sha256": "efbee3f1bae0a5ddb94c961eecad480cc589e495cd72e2500905ac03b0e2115b"
+    }
+  ],
+  "method_count": 51,
+  "method_counts": {
+    "OverflowBindingWitness": 14,
+    "OverflowContractWitness": 34,
+    "OverflowTransportWitness": 3
+  },
+  "membership_serialization": "id TAB class TAB method TAB evidence_kind TAB UNRUN; ordered LF; no final LF",
+  "membership_sha256": "b7766f871016259c669aea82aa6d435ca709584f26eb510ba048a040375f61ac",
+  "cases": [
+    {
+      "id": "B01",
+      "class": "OverflowBindingWitness",
+      "method": "test_real_report_words_normalization_salt_and_neighbor",
+      "line": 215,
+      "end_line": 258,
+      "families": [
+        1,
+        9
+      ],
+      "evidence_kind": "PRESERVATION",
+      "status": "UNRUN",
+      "observable": "Real capped transfer; normalized reporter; independent salted UTF-8 digest; exact stored report/envelope/receipt; deferred neighbor unchanged.",
+      "literal_subcase_inventory": "one actual overflow; actual CAP fill; 75-second maximum / 1-second polling",
+      "subtest_sites": []
+    },
+    {
+      "id": "B02",
+      "class": "OverflowBindingWitness",
+      "method": "test_active_input_mutation_refused_with_original_intact",
+      "line": 260,
+      "end_line": 280,
+      "families": [
+        7
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED",
+      "status": "UNRUN",
+      "observable": "Runtime replacement of active input retains all original fields.",
+      "literal_subcase_inventory": "payload; priority; enqueued_at; not_before; overflow_id; tenant_id with a real foreign FK target",
+      "subtest_sites": [
+        275
+      ]
+    },
+    {
+      "id": "B03",
+      "class": "OverflowBindingWitness",
+      "method": "test_poison_transfer_and_both_final_guards",
+      "line": 282,
+      "end_line": 309,
+      "families": [
+        3,
+        7
+      ],
+      "evidence_kind": "PRESERVATION_AND_RED",
+      "status": "UNRUN",
+      "observable": "Actual malformed provenance becomes one raw DL; no report; reportless FINAL and runtime DELETE/TRUNCATE refusal.",
+      "literal_subcase_inventory": "two UPDATE assignments; DELETE; TRUNCATE",
+      "subtest_sites": [
+        298
+      ]
+    },
+    {
+      "id": "B04",
+      "class": "OverflowBindingWitness",
+      "method": "test_null_channel_ignores_deferral_and_priority",
+      "line": 311,
+      "end_line": 334,
+      "families": [
+        3,
+        4
+      ],
+      "evidence_kind": "PRESERVATION",
+      "status": "UNRUN",
+      "observable": "Actual earliest NULL-channel row wins despite future deferral and later priority; once-only sweep.",
+      "literal_subcase_inventory": "deferred normal first; later tripwire second; exhausted third call",
+      "subtest_sites": []
+    },
+    {
+      "id": "B05",
+      "class": "OverflowBindingWitness",
+      "method": "test_quarantine_insert_failure_is_atomic",
+      "line": 336,
+      "end_line": 359,
+      "families": [
+        3,
+        5
+      ],
+      "evidence_kind": "PRESERVATION",
+      "status": "UNRUN",
+      "observable": "Actual quarantine INSERT is faulted by an isolated fixture trigger; source and counts retain; restored real sweep succeeds.",
+      "literal_subcase_inventory": "one actual INSERT fault; restored positive",
+      "subtest_sites": []
+    },
+    {
+      "id": "B06",
+      "class": "OverflowBindingWitness",
+      "method": "test_standalone_page_marker_refused_then_real_three_writes",
+      "line": 361,
+      "end_line": 393,
+      "families": [
+        3,
+        8
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED_AND_POSITIVE",
+      "status": "UNRUN",
+      "observable": "Standalone marker refuses; real pager supplies actual page, page.sent and paged_at; repeat returns zero.",
+      "literal_subcase_inventory": "marker-only; actual three-write positive; repeat",
+      "subtest_sites": []
+    },
+    {
+      "id": "B07",
+      "class": "OverflowBindingWitness",
+      "method": "test_wrong_same_tenant_report_cannot_finish_queue",
+      "line": 395,
+      "end_line": 408,
+      "families": [
+        2,
+        7
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED",
+      "status": "UNRUN",
+      "observable": "An unrelated real same-tenant report cannot scrub an active queue through direct runtime SQL.",
+      "literal_subcase_inventory": "one unrelated-report assignment",
+      "subtest_sites": []
+    },
+    {
+      "id": "B08",
+      "class": "OverflowBindingWitness",
+      "method": "test_born_finished_report_row_cannot_claim_an_existing_report",
+      "line": 410,
+      "end_line": 421,
+      "families": [
+        7
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED",
+      "status": "UNRUN",
+      "observable": "Runtime born-finished INSERT cannot adopt an existing real report.",
+      "literal_subcase_inventory": "one born-finished INSERT",
+      "subtest_sites": []
+    },
+    {
+      "id": "B09",
+      "class": "OverflowBindingWitness",
+      "method": "test_bound_dead_letter_source_and_reason_cannot_change",
+      "line": 423,
+      "end_line": 439,
+      "families": [
+        3,
+        7,
+        8
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED",
+      "status": "UNRUN",
+      "observable": "Real bound DL source, reason and identity cannot be changed by runtime.",
+      "literal_subcase_inventory": "reason; staging_row; quarantine_id",
+      "subtest_sites": [
+        434
+      ]
+    },
+    {
+      "id": "B10",
+      "class": "OverflowBindingWitness",
+      "method": "test_real_slice_shred_then_repeat_records_operation_time",
+      "line": 441,
+      "end_line": 469,
+      "families": [
+        8
+      ],
+      "evidence_kind": "PRESERVATION",
+      "status": "UNRUN",
+      "observable": "Actual ordinary report shred erases words/salt; repeat assigns that operation timestamp; receipt identity retained.",
+      "literal_subcase_inventory": "first shred; repeated shred",
+      "subtest_sites": []
+    },
+    {
+      "id": "B11",
+      "class": "OverflowBindingWitness",
+      "method": "test_nonqueued_envelope_reuse_falsy_content_and_cardless_refusal",
+      "line": 471,
+      "end_line": 494,
+      "families": [
+        1,
+        8
+      ],
+      "evidence_kind": "PRESERVATION",
+      "status": "UNRUN",
+      "observable": "Ordinary envelope reuse, falsy ordinary intake and cardless refusal retain incumbent behavior.",
+      "literal_subcase_inventory": "ordinary reuse; falsy None content; cardless refusal",
+      "subtest_sites": []
+    },
+    {
+      "id": "B12",
+      "class": "OverflowBindingWitness",
+      "method": "test_two_real_drains_then_next_admission_keep_neighbor",
+      "line": 497,
+      "end_line": 521,
+      "families": [
+        9
+      ],
+      "evidence_kind": "PRESERVATION",
+      "status": "UNRUN",
+      "observable": "Real CAP, real wait, exactly two real drains, exhausted drain, next admission and deferred neighbor.",
+      "literal_subcase_inventory": "two queued rows; two drains; exhausted drain; next admitted report",
+      "subtest_sites": []
+    },
+    {
+      "id": "B13",
+      "class": "OverflowBindingWitness",
+      "method": "test_other_queue_report_and_foreign_report_cannot_finish_active_words",
+      "line": 523,
+      "end_line": 557,
+      "families": [
+        2,
+        7
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED_AND_POSITIVE",
+      "status": "UNRUN",
+      "observable": "Same-campus unrelated and foreign report refusal; real target transfer; actual other queue cannot adopt that report.",
+      "literal_subcase_inventory": "two report scopes; actual drain; other-queue assignment",
+      "subtest_sites": [
+        541
+      ]
+    },
+    {
+      "id": "B14",
+      "class": "OverflowBindingWitness",
+      "method": "test_unrelated_programming_error_never_becomes_poison",
+      "line": 560,
+      "end_line": 570,
+      "families": [
+        3,
+        5
+      ],
+      "evidence_kind": "INTENDED_BEHAVIORAL_RED",
+      "status": "UNRUN",
+      "observable": "Actual unrelated reporter normalization programming failure propagates and cannot cause destructive DL.",
+      "literal_subcase_inventory": "integer reporter_ref; actual AttributeError; no quarantine",
+      "subtest_sites": []
+    },
+    {
+      "id": "C01",
+      "class": "OverflowContractWitness",
+      "method": "test_exact_claim_deferral_tuple_and_channel_negative_privacy",
+      "line": 757,
+      "end_line": 777,
+      "families": [
+        1,
+        3,
+        4
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Exact A shape, eight-field claim, native UUID/times, nullable deferral and NO_ELIGIBLE privacy.",
+      "literal_subcase_inventory": "NULL deferral; past non-NULL deferral",
+      "subtest_sites": [
+        759
+      ]
+    },
+    {
+      "id": "C02",
+      "class": "OverflowContractWitness",
+      "method": "test_once_only_creators_all_pending_states_and_terminal_repeat",
+      "line": 779,
+      "end_line": 815,
+      "families": [
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Each pending state preserves exact artifact cardinality; repeated prior creators and early finish refuse; terminal finish repeat refuses.",
+      "literal_subcase_inventory": "five pending states; prior creator repeats; early finish at first four; terminal repeat",
+      "subtest_sites": [
+        782
+      ]
+    },
+    {
+      "id": "C03",
+      "class": "OverflowContractWitness",
+      "method": "test_pending_commit_refused_at_each_creator_boundary",
+      "line": 817,
+      "end_line": 831,
+      "families": [
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Actual outer transaction COMMIT of any pending state refuses; source and all output counts roll back.",
+      "literal_subcase_inventory": "CLAIMED; CARD_READY; ENVELOPE_READY; REPORT_READY; RECEIVED_READY",
+      "subtest_sites": [
+        820
+      ]
+    },
+    {
+      "id": "C04",
+      "class": "OverflowContractWitness",
+      "method": "test_wrong_claim_and_backend_then_cross_transaction_refuse",
+      "line": 833,
+      "end_line": 848,
+      "families": [
+        2,
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Real second backend, rolled-back transaction and guessed claim cannot create a card.",
+      "literal_subcase_inventory": "second backend; expired claim; random claim",
+      "subtest_sites": []
+    },
+    {
+      "id": "C05",
+      "class": "OverflowContractWitness",
+      "method": "test_report_mapping_mismatches_preserve_input_and_envelope",
+      "line": 850,
+      "end_line": 870,
+      "families": [
+        1,
+        2
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Real report mapping mismatches refuse without source/output changes.",
+      "literal_subcase_inventory": "reporter_ref; provenance time; occurred_at; priority",
+      "subtest_sites": [
+        853
+      ]
+    },
+    {
+      "id": "C06",
+      "class": "OverflowContractWitness",
+      "method": "test_receipt_salt_dek_and_source_mismatches_refuse",
+      "line": 872,
+      "end_line": 891,
+      "families": [
+        1,
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Real receipt mismatches refuse with REPORT_READY retained.",
+      "literal_subcase_inventory": "salted hex; dek_ref; accepted different channel; actor; provenance chain",
+      "subtest_sites": [
+        874
+      ]
+    },
+    {
+      "id": "C07",
+      "class": "OverflowContractWitness",
+      "method": "test_bound_envelope_scope_mismatch_and_queued_repeat",
+      "line": 893,
+      "end_line": 911,
+      "families": [
+        1,
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Queued ensure validates ref/class/card; actual creation returns salt once; queued repeat refuses.",
+      "literal_subcase_inventory": "person_ref; data_class; card_id; positive; repeat",
+      "subtest_sites": [
+        902
+      ]
+    },
+    {
+      "id": "C08",
+      "class": "OverflowContractWitness",
+      "method": "test_owned_outputs_deny_origin_reassignment_and_runtime_transfer_forge",
+      "line": 913,
+      "end_line": 931,
+      "families": [
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Runtime cannot reassign actual artifact origins or forge transfer state; exact outcome remains.",
+      "literal_subcase_inventory": "four actual artifact tables x two origin columns; transfer UPDATE; transfer DELETE",
+      "subtest_sites": [
+        919
+      ]
+    },
+    {
+      "id": "C09",
+      "class": "OverflowContractWitness",
+      "method": "test_claimed_envelope_birth_and_mutations_are_not_runtime_authority",
+      "line": 933,
+      "end_line": 966,
+      "families": [
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Runtime cannot birth another envelope for protected card or change its eight protected fields; delete refuses.",
+      "literal_subcase_inventory": "actual ai_prose envelope birth; eight field updates; delete",
+      "subtest_sites": [
+        954
+      ]
+    },
+    {
+      "id": "C10",
+      "class": "OverflowContractWitness",
+      "method": "test_fresh_recovery_completed_active_absent_and_foreign_shapes",
+      "line": 968,
+      "end_line": 984,
+      "families": [
+        2,
+        6
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Real factory-owned RR lookup returns exact complete/ACTIVE/absent/foreign shapes and closes its new connection.",
+      "literal_subcase_inventory": "completed; active; absent; foreign overflow under current tenant",
+      "subtest_sites": []
+    },
+    {
+      "id": "C11",
+      "class": "OverflowContractWitness",
+      "method": "test_ack_lost_after_actual_commit_recovers_once_without_replay",
+      "line": 986,
+      "end_line": 1013,
+      "families": [
+        6
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Real protected commit followed by caller acknowledgement loss; fresh lookup returns exact identity with no replay.",
+      "literal_subcase_inventory": "actual commit; synthetic post-commit acknowledgement loss; completed retry",
+      "subtest_sites": []
+    },
+    {
+      "id": "C12",
+      "class": "OverflowContractWitness",
+      "method": "test_competing_lock_reclaim_busy_and_null_claim_skips",
+      "line": 1015,
+      "end_line": 1032,
+      "families": [
+        3,
+        4
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "A owns first NULL row; B observes actual BUSY and skips to the later row under actual locks.",
+      "literal_subcase_inventory": "first lock; BUSY reclaim; later NULL claim",
+      "subtest_sites": []
+    },
+    {
+      "id": "C13",
+      "class": "OverflowContractWitness",
+      "method": "test_bound_slice_shred_preserves_transfer_and_received_identity",
+      "line": 1034,
+      "end_line": 1051,
+      "families": [
+        8
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Existing shred entry reaches actual bound slice; words/salt erase while transfer and received identity remain.",
+      "literal_subcase_inventory": "actual bound shred",
+      "subtest_sites": []
+    },
+    {
+      "id": "C14",
+      "class": "OverflowContractWitness",
+      "method": "test_runtime_cannot_select_private_owner_or_replica_escape",
+      "line": 1053,
+      "end_line": 1064,
+      "families": [
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Effective runtime cannot select postgres owner or replication escape; DELETE/TRUNCATE privileges absent.",
+      "literal_subcase_inventory": "session_replication_role; SET ROLE postgres; two privilege checks",
+      "subtest_sites": []
+    },
+    {
+      "id": "C15",
+      "class": "OverflowContractWitness",
+      "method": "test_matching_dead_letter_codes_wrong_code_and_both_arm_switches",
+      "line": 1069,
+      "end_line": 1114,
+      "families": [
+        3,
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Matching real poison/DL codes copy raw input and scrub; NULL/unknown/wrong codes refuse; finished DL cannot change arm.",
+      "literal_subcase_inventory": "empty content; missing provenance source; unchanneled; three wrong-code checks per vector; three terminal switches per vector",
+      "subtest_sites": [
+        1076,
+        1081
+      ]
+    },
+    {
+      "id": "C16",
+      "class": "OverflowContractWitness",
+      "method": "test_report_arm_cannot_switch_to_dead_letter_at_any_pending_state",
+      "line": 1116,
+      "end_line": 1128,
+      "families": [
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Each report-arm pending state refuses switch to DL without alteration.",
+      "literal_subcase_inventory": "CARD_READY; ENVELOPE_READY; REPORT_READY; RECEIVED_READY",
+      "subtest_sites": [
+        1118
+      ]
+    },
+    {
+      "id": "C17",
+      "class": "OverflowContractWitness",
+      "method": "test_json_null_is_real_unchanneled_input_not_no_eligible",
+      "line": 1130,
+      "end_line": 1145,
+      "families": [
+        3
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Real JSON-null queue follows generated NULL channel and OV_UNCHANNELED, never fabricated payload-object arm.",
+      "literal_subcase_inventory": "actual JSON null; actual unchanneled claim/finish",
+      "subtest_sites": []
+    },
+    {
+      "id": "C18",
+      "class": "OverflowContractWitness",
+      "method": "test_real_producer_interruptions_rollback_all_actual_created_rows",
+      "line": 1147,
+      "end_line": 1172,
+      "families": [
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Observer calls each real creator then injects interruption; actual drain must roll back all prior real writes, then restored producer succeeds.",
+      "literal_subcase_inventory": "card; envelope; report; received; finish; restored positive per seam",
+      "subtest_sites": [
+        1154
+      ]
+    },
+    {
+      "id": "C19",
+      "class": "OverflowContractWitness",
+      "method": "test_rollback_before_each_boundary_reports_active_without_claim_replay",
+      "line": 1174,
+      "end_line": 1194,
+      "families": [
+        6
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Actual rollback before/after each boundary yields ACTIVE, no durable claim; fresh real transfer uses new claim and completes once.",
+      "literal_subcase_inventory": "six boundaries 0 through 5",
+      "subtest_sites": [
+        1176
+      ]
+    },
+    {
+      "id": "C20",
+      "class": "OverflowContractWitness",
+      "method": "test_deterministic_two_workers_have_one_report_outcome",
+      "line": 1196,
+      "end_line": 1218,
+      "families": [
+        4
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Deterministic A lock/B skip/A complete/B exact completed retry; no fake fair scheduler.",
+      "literal_subcase_inventory": "A owned claim; B NO_ELIGIBLE; A commit; B ALREADY_FINISHED",
+      "subtest_sites": []
+    },
+    {
+      "id": "C21",
+      "class": "OverflowContractWitness",
+      "method": "test_invalid_human_reentry_refuses_without_reopening_finish",
+      "line": 1220,
+      "end_line": 1243,
+      "families": [
+        8
+      ],
+      "evidence_kind": "FUTURE_INTERFACE_PARTIAL_INTEGRATION",
+      "status": "UNRUN",
+      "observable": "Real invalid human-reentry attempts refuse and preserve old queue/DL/transfer. This is not positive CAS or QR1 acceptance.",
+      "literal_subcase_inventory": "invalid provenance reentry; NULL-channel reentry",
+      "subtest_sites": []
+    },
+    {
+      "id": "C22",
+      "class": "OverflowContractWitness",
+      "method": "test_finished_backlog_uses_lawful_transfers_not_owner_birth",
+      "line": 1248,
+      "end_line": 1262,
+      "families": [
+        9
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "CAP finished backlog uses lawful real v2 completions; real wait/headroom/tick/next admission, exact retained outcomes.",
+      "literal_subcase_inventory": "actual CAP completions; real wait; zero work tick; next admission",
+      "subtest_sites": []
+    },
+    {
+      "id": "C23",
+      "class": "OverflowContractWitness",
+      "method": "test_runtime_finished_removal_refuses_and_outcome_stays_immutable",
+      "line": 1264,
+      "end_line": 1272,
+      "families": [
+        6,
+        10
+      ],
+      "evidence_kind": "FUTURE_INTERFACE_PARTIAL_INTEGRATION",
+      "status": "UNRUN",
+      "observable": "Runtime removal of finished queue refuses; actual retained outcome remains. This is not the lawful OV3 maintenance positive.",
+      "literal_subcase_inventory": "ordinary DELETE refusal",
+      "subtest_sites": []
+    },
+    {
+      "id": "C24",
+      "class": "OverflowContractWitness",
+      "method": "test_post_rollback_reclaim_rechecks_all_inputs_without_echo",
+      "line": 1302,
+      "end_line": 1338,
+      "families": [
+        4
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "After actual rollback a named privileged negative fixture changes one authoritative input; actual reclaim yields INPUT_CHANGED/no echo; current reclaim is fresh.",
+      "literal_subcase_inventory": "payload; priority; enqueued_at; NULL-to-value deferral; value-to-NULL deferral; value-to-other deferral",
+      "subtest_sites": [
+        1306
+      ]
+    },
+    {
+      "id": "C25",
+      "class": "OverflowContractWitness",
+      "method": "test_unobservable_corruption_and_legacy_never_authorize_replay",
+      "line": 1340,
+      "end_line": 1366,
+      "families": [
+        6,
+        10
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Contradictory current queue linkage yields UNOBSERVABLE; restoration recovers. Owner negative legacy ambiguity yields LEGACY_UNVERIFIED without fake history/replay.",
+      "literal_subcase_inventory": "missing completion link; restored link; erased legacy; legacy retry",
+      "subtest_sites": []
+    },
+    {
+      "id": "C26",
+      "class": "OverflowContractWitness",
+      "method": "test_lookup_permission_failure_is_not_not_found_or_active",
+      "line": 1368,
+      "end_line": 1388,
+      "families": [
+        6,
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "PUBLIC execute must be absent; revoked app execute causes real permission error, closes new factory connection; restored positive recovers.",
+      "literal_subcase_inventory": "effective PUBLIC ACL; revoke; actual error; restore",
+      "subtest_sites": []
+    },
+    {
+      "id": "C27",
+      "class": "OverflowContractWitness",
+      "method": "test_bound_shred_unknown_class_and_zero_member_rollback_whole_slice",
+      "line": 1390,
+      "end_line": 1412,
+      "families": [
+        8
+      ],
+      "evidence_kind": "FUTURE_INTERFACE_PARTIAL_INTEGRATION",
+      "status": "UNRUN",
+      "observable": "Unknown-class or no-prose scrub sibling makes real bound slice roll back words/salts/outcome. No successful prose scrub is claimed.",
+      "literal_subcase_inventory": "unregistered_class sibling; ai_prose sibling with zero scrub rows",
+      "subtest_sites": [
+        1392
+      ]
+    },
+    {
+      "id": "C28",
+      "class": "OverflowContractWitness",
+      "method": "test_real_driver_sql_null_claimed_refuses_without_echo",
+      "line": 1414,
+      "end_line": 1432,
+      "families": [
+        3,
+        6
+      ],
+      "evidence_kind": "REAL_DRIVER_TRANSPORT",
+      "status": "UNRUN",
+      "observable": "Actual psycopg SQL-NULL CLAIMED row is rejected by actual adapter without echo. This is not a genuine DB-issued claim.",
+      "literal_subcase_inventory": "one real driver SQL NULL row",
+      "subtest_sites": []
+    },
+    {
+      "id": "C29",
+      "class": "OverflowContractWitness",
+      "method": "test_real_wrapper_preserves_nested_null_and_exact_fraction",
+      "line": 1434,
+      "end_line": 1455,
+      "families": [
+        1,
+        4
+      ],
+      "evidence_kind": "FUTURE_INTERFACE_REAL_DRIVER",
+      "status": "UNRUN",
+      "observable": "Actual claim/reclaim wrappers preserve nested null and an exact high-precision Decimal through real JSONB driver transport.",
+      "literal_subcase_inventory": "nested null; exact fraction; real reclaim round-trip",
+      "subtest_sites": []
+    },
+    {
+      "id": "C30",
+      "class": "OverflowContractWitness",
+      "method": "test_actual_page_stage_failure_rolls_back_page_and_marker",
+      "line": 1457,
+      "end_line": 1483,
+      "families": [
+        3,
+        8
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Actual page.sent INSERT fault after real page creation rolls back page/marker/stage; restored actual pager succeeds once.",
+      "literal_subcase_inventory": "real stage fault; rollback; restored page; repeat zero",
+      "subtest_sites": []
+    },
+    {
+      "id": "C31",
+      "class": "OverflowContractWitness",
+      "method": "test_effective_function_owners_public_grants_and_origin_rights",
+      "line": 1485,
+      "end_line": 1513,
+      "families": [
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Actual owners/roles/PUBLIC ACL/effective origin rights checked; runtime owner selection denied. Catalog checks supplement effective attempts.",
+      "literal_subcase_inventory": "eleven function signatures; four transfer privileges; five origin tables x two protected columns",
+      "subtest_sites": [
+        1494,
+        1511
+      ]
+    },
+    {
+      "id": "C32",
+      "class": "OverflowContractWitness",
+      "method": "test_valid_input_cannot_be_destroyed_by_any_dead_letter_code",
+      "line": 1515,
+      "end_line": 1529,
+      "families": [
+        3,
+        5
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "All13 code strings on valid locked words refuse, retain current claim/input/counts.",
+      "literal_subcase_inventory": "all13 exact registered internal reason codes",
+      "subtest_sites": [
+        1524
+      ]
+    },
+    {
+      "id": "C33",
+      "class": "OverflowContractWitness",
+      "method": "test_skipped_creators_and_runtime_id_replacement_refuse",
+      "line": 1532,
+      "end_line": 1556,
+      "families": [
+        5,
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Skipped creators refuse; five transfer artifact-ID assignments cannot be made through runtime.",
+      "literal_subcase_inventory": "three skipped boundaries; five ID assignments at each",
+      "subtest_sites": [
+        1534,
+        1548
+      ]
+    },
+    {
+      "id": "C34",
+      "class": "OverflowContractWitness",
+      "method": "test_runtime_cannot_forge_transfer_or_adopt_other_queue_origin",
+      "line": 1558,
+      "end_line": 1574,
+      "families": [
+        2,
+        7
+      ],
+      "evidence_kind": "FUTURE_INTERFACE",
+      "status": "UNRUN",
+      "observable": "Two actual queue completions retain distinct origins; runtime transfer INSERT and cross-queue report/received reassignment denied.",
+      "literal_subcase_inventory": "transfer INSERT; report reassignment; received reassignment; two exact outcomes",
+      "subtest_sites": []
+    },
+    {
+      "id": "T01",
+      "class": "OverflowTransportWitness",
+      "method": "test_sql_null_refuses_while_json_null_and_nested_null_are_distinct",
+      "line": 1615,
+      "end_line": 1629,
+      "families": [
+        3,
+        6
+      ],
+      "evidence_kind": "PURE_ADAPTER_SUPPLEMENT",
+      "status": "UNRUN",
+      "observable": "Actual shared adapter distinguishes SQL NULL/sentinel/nested null and refuses negative sentinel; fabricated tuples are codec controls only.",
+      "literal_subcase_inventory": "SQL NULL; private sentinel; nested null/Decimal; negative sentinel",
+      "subtest_sites": []
+    },
+    {
+      "id": "T02",
+      "class": "OverflowTransportWitness",
+      "method": "test_wrong_metadata_row_count_types_and_negative_echo_refuse",
+      "line": 1631,
+      "end_line": 1644,
+      "families": [
+        1,
+        6
+      ],
+      "evidence_kind": "PURE_ADAPTER_SUPPLEMENT",
+      "status": "UNRUN",
+      "observable": "Actual shared adapter rejects row cardinality, metadata, UUID/time/tag and negative echo defects.",
+      "literal_subcase_inventory": "zero rows; two rows; wrong name; wrong OID; string UUID; naive time; EMPTY; negative payload echo",
+      "subtest_sites": [
+        1640
+      ]
+    },
+    {
+      "id": "T03",
+      "class": "OverflowTransportWitness",
+      "method": "test_envelope_hex_memoryview_or_wrong_salt_length_refuse",
+      "line": 1646,
+      "end_line": 1654,
+      "families": [
+        1,
+        5
+      ],
+      "evidence_kind": "PURE_ADAPTER_SUPPLEMENT",
+      "status": "UNRUN",
+      "observable": "Actual E adapter requires raw32-byte salt; no hex, memoryview or wrong length bridge.",
+      "literal_subcase_inventory": "good raw salt; string hex; memoryview; 31-byte salt",
+      "subtest_sites": [
+        1653
+      ]
+    }
+  ],
+  "remaining_bindings": [
+    {
+      "id": "U1",
+      "families": [
+        8,
+        9
+      ],
+      "binding": "Actual authenticated operator/session and lawful queue HTTP consumer",
+      "needed": "Admit/qualify the current QG/operator fixture and true existing route/role/session interface before an independent end-to-end witness. Held app/router sources are not read or imitated.",
+      "owner": "Root assigns lawful composition scope; independent witness maker extends a successor source.",
+      "trigger": "Before claiming operator-facing queue/reentry acceptance."
+    },
+    {
+      "id": "U2",
+      "families": [
+        8
+      ],
+      "binding": "Positive lawful named-human reentry/CAS loser/cap-induced new queue/eventual report plus actual QR1 scrub/read/export",
+      "needed": "One genuine governed DL with lawful positive reentry semantics; exact existing producer/CAS and QR1 transaction/reader fixture. Protected raw DL cannot be rewritten to invent a valid input; string by does not authenticate.",
+      "owner": "QR1/QG composition maker and independent witness maker, assigned by root.",
+      "trigger": "Before asserting complete human reconciliation and reader protection."
+    },
+    {
+      "id": "U3",
+      "families": [
+        6,
+        10
+      ],
+      "binding": "R172 actual aged wordless finished-only removal and retained exact outcome",
+      "needed": "Exact lawful OV3 maintenance caller/grant/age predicate and accepted retention/fold phase. Fixture-owner DELETE cannot be labelled lawful maintenance; runtime denial C23 is separate.",
+      "owner": "OV3 maintenance composition maker and independent witness maker.",
+      "trigger": "Before retention/removal acceptance; no deletion executed now."
+    },
+    {
+      "id": "U4",
+      "families": [
+        8
+      ],
+      "binding": "Successful report+nonzero ai_prose scrub and failing nonzero slice-member rollback",
+      "needed": "Admitted exact ai_prose schema/real prose writer fixture and actual fixed scrub member seam. C27 deliberately has no prose row and tests zero-row refusal; it does not prove successful prose erasure or a failing nonzero scrub member.",
+      "owner": "Envelope/real prose composition maker; independent witness maker.",
+      "trigger": "Before whole report/prose slice acceptance."
+    },
+    {
+      "id": "U5",
+      "families": [
+        10
+      ],
+      "binding": "Reviewed actual upgrade/preflight and matched old writer/worker rejection",
+      "needed": "Real allocated migration/version preflight and exact old-worker invocation/source capture with intact active legacy fixture; distinguish unproved erased legacy. No installed migration, API/schema absence or owner-assigned plausible IDs is a behavioral red.",
+      "owner": "Root migration/source allocation; F maker; independent witness maker.",
+      "trigger": "Before mixed-version/upgrade acceptance."
+    },
+    {
+      "id": "U6",
+      "families": [
+        4,
+        5,
+        7
+      ],
+      "binding": "Remaining exact adversarial lifecycle instruments",
+      "needed": "Separate real two-poison/report-vs-poison winning interleave; preexisting wrong open-quarantine linkage; late/deferred artifact-origin tamper and completed-report outer-COMMIT failure instrument. Existing deterministic lock, pending COMMIT, protected privilege and after-write interruption cases are narrower. No fake protected implementation or copied transaction oracle may fill these.",
+      "owner": "Independent witness maker under exact reviewed source seam, D/root checks.",
+      "trigger": "Before complete adversarial OV1b acceptance; do not infer coverage from method counts."
+    }
+  ],
+  "fixture_sources": [
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "ref": "main",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "qualification": "inert source only; exact later allocation and dependency/run scope required"
+    },
+    {
+      "path": "packages/spine/tests/test_drain_worker.py",
+      "ref": "historical",
+      "bytes": 42968,
+      "sha256": "c7baabc13a5f37158a9622fc5c3a6dac01a178ecba55ac7b8667eb33f1926657",
+      "qualification": "historical source reading; original21 methods unchanged; not imported/copied"
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "ref": "main",
+      "bytes": 9666,
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "ref": "main",
+      "bytes": 10417,
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    },
+    {
+      "path": "packages/spine/intake/worker.py",
+      "ref": "main",
+      "bytes": 13178,
+      "sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c"
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "ref": "main",
+      "bytes": 78102,
+      "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a"
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "ref": "historical",
+      "bytes": 82622,
+      "sha256": "1d932d7914268b1ca9543e63082c52e33be49deb28270239eaa850f2934e04ea"
+    },
+    {
+      "path": "packages/spine/paging.py",
+      "ref": "main",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95"
+    }
+  ],
+  "static_operations": [
+    "stdlib AST parse only",
+    "literal method/subtest-site inventory",
+    "stdlib JSON serialization of manifest",
+    "raw byte SHA256"
+  ],
+  "forbidden_operations_performed": [],
+  "original_draft_identities": [
+    {
+      "bytes": 25244,
+      "sha256": "c61dbcb6144046e208af0e2e88b395f17ae3ca5cd9e8b180a778bb46ced891ec"
+    },
+    {
+      "bytes": 54687,
+      "sha256": "08786ee0c49fdd424d17cb5f7d95b0a3c9349f27439e961fa43c5a4cdfca8201"
+    },
+    {
+      "bytes": 67571,
+      "sha256": "b52fb223c0c13ccb9ebfd7f2a0bbbe8d8a25af010d60be0c7dd0d81da02f4549"
+    },
+    {
+      "bytes": 81416,
+      "sha256": "8d518e07fa6f5c79357a5aceacac07c2c39dc527622d64112e2d0392ef7f2dfa"
+    }
+  ]
+}

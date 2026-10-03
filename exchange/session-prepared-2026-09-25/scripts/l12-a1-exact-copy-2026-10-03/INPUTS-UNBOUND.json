@@ -1,0 +1,350 @@
+{
+  "bindings": {
+    "custody": "UNBOUND",
+    "invocation": {
+      "candidate_root": "UNBOUND",
+      "projection_root": "UNBOUND"
+    },
+    "projection_sha256": "UNBOUND",
+    "script_sha256": "37b67f29067dc7ced7c35779515b385be5b25c7e8963375cf4beda996aeb1d6d"
+  },
+  "immutable": {
+    "cap": 800000,
+    "guard": {
+      "bytes": 12848,
+      "path": "packages/spine/pii.py",
+      "sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e"
+    },
+    "helper": {
+      "bytes": 24646,
+      "path": "qualified/copy_public_report.py",
+      "sha256": "846893eeb8c92af755d907565d67f74082e673bcbac1b56168cb66761625426b"
+    },
+    "initializers": [
+      "packages/__init__.py",
+      "packages/spine/__init__.py"
+    ],
+    "interface": {
+      "bytes": 9559,
+      "path": "qualified/INTERFACE.md",
+      "sha256": "ad8ed448300027f11ad9353506eeb411f7c1b7d7854da17718e2cab7cbafcf0c"
+    },
+    "log": {
+      "bytes": 129698,
+      "path": "session/HANDOFF_LOG.md",
+      "sha256": "4ea645e01ed5819e58cac0707f68c4d0984733d6056ffa4077149404743e6813"
+    },
+    "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "provenance": "exchange/RETRIEVABLE-2026-10-03-L12-A1.md",
+    "remaining_support": [
+      {
+        "bytes": 57506,
+        "part": "L12-A2",
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-DECISIONS-AND-REMAINING-ACTS-2026-10-02.md",
+        "sha256": "1e8f8bdcf6b3abd05daf8f4e63b6b327b6a9fb0ee373f5adbc5ddf4fcd750fb1"
+      },
+      {
+        "bytes": 17481,
+        "part": "L12-A2",
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-AUDIT-CLOSURE-AFTER-R232-PROPOSAL-2026-10-02.md",
+        "sha256": "e9df96f11d19f139b4545becf8233153fa17c243638a28e3c1323f06e1da5608"
+      },
+      {
+        "bytes": 4537,
+        "part": "L12-A2",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-INDEPENDENT-VERDICT-2026-10-02.md",
+        "sha256": "1613ae6b0843f9eaf4a272ab2756cfcee51e083c10a5d89fd12712ef140df969"
+      },
+      {
+        "bytes": 4267,
+        "part": "L12-A2",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-AUDIT-CLOSURE-AFTER-R232-ROOT-ADJUDICATION-2026-10-02.md",
+        "sha256": "4d312bf59c32bf6831b0e713c44b782d58bd6cad15f501e17a3360351575f57f"
+      },
+      {
+        "bytes": 2486,
+        "part": "L12-A2",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-C33-CLOSED-STATUS-RECONCILIATION-2026-10-02.md",
+        "sha256": "db6195758151af422601b82344a6de72feeed4081e5211dfbd1cda2a9888b705"
+      },
+      {
+        "bytes": 26374,
+        "part": "L12-B",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-SETTLEMENT-CLOSURE-STAGE8-DOOR-2026-10-01.md",
+        "sha256": "8f5f60e2d064f8fb468f77767bd5b22c4a851ad95d6f428230a9d8d907c07f26"
+      },
+      {
+        "bytes": 23319,
+        "part": "L12-B",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART01-DOOR-2026-10-01.md",
+        "sha256": "bdcea4df4734468ef229077890cd57de438ba1d64e4bb3022228c815574a9e41"
+      },
+      {
+        "bytes": 39153,
+        "part": "L12-B",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART02-DOOR-2026-10-01.md",
+        "sha256": "278e1dfc408fb4c7d5ce153d56068ee10453e928d7098fa452a64732ed83ecaa"
+      },
+      {
+        "bytes": 39920,
+        "part": "L12-B",
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-COMPOSITE-SEMANTIC-PART03-DOOR-2026-10-01.md",
+        "sha256": "929a8ee9254dbb304dedc645de66ea14a9a9135e71450bab5c14045e6698527c"
+      }
+    ],
+    "rows": [
+      {
+        "approval": {
+          "bytes": 655,
+          "path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/01-rulings.approval.json",
+          "sha256": "b70101fc73ffe7a91213d5a602e7d2623ce0547018aa32e4d15bb976eaab14c8"
+        },
+        "history": {
+          "all_required_transformations_in_history": 0,
+          "consumed_lines": 296,
+          "disclosures": [],
+          "main_bytes": 57391,
+          "main_sha256": "89b225a1b88407889b047dada3bd0825b9ec3356f72bb7777a074cf909c02b07",
+          "render_called": false,
+          "source_boundary_bytes": 57391,
+          "unique_alignment_completions": 1
+        },
+        "id": 1,
+        "main": {
+          "absent": false,
+          "blob_sha256": "89b225a1b88407889b047dada3bd0825b9ec3356f72bb7777a074cf909c02b07",
+          "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "profile": {
+          "bytes": 1417,
+          "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/01-rulings.profile.json",
+          "sha256": "ce32cc734e6cb2ec24a0d7e43f1097a6ecd269d48417936fc3f5860be2a06aa5"
+        },
+        "source_bytes": 190091,
+        "source_path": "exchange/RULINGS_2026-09-30.md",
+        "source_sha256": "b708095c4fe0670c4556560246f85c9536dfed9644454461205bb5d1d3d79524",
+        "spans": [
+          {
+            "class": "build_account",
+            "end_byte": 72,
+            "form": "home_prefix",
+            "line": 591,
+            "start_byte": 52
+          },
+          {
+            "class": "build_account",
+            "end_byte": 72,
+            "form": "home_prefix",
+            "line": 616,
+            "start_byte": 52
+          },
+          {
+            "class": "build_account",
+            "end_byte": 72,
+            "form": "home_prefix",
+            "line": 641,
+            "start_byte": 52
+          },
+          {
+            "class": "build_account",
+            "end_byte": 83,
+            "form": "home_prefix",
+            "line": 861,
+            "start_byte": 63
+          },
+          {
+            "class": "build_account",
+            "end_byte": 55,
+            "form": "home_prefix",
+            "line": 1014,
+            "start_byte": 35
+          }
+        ]
+      },
+      {
+        "approval": {
+          "bytes": 654,
+          "path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/02-presumed.approval.json",
+          "sha256": "7800e520b8cc0b785253aad301951dec5222f1a801a73f2051356c9b54250ba6"
+        },
+        "history": {
+          "all_required_transformations_in_history": 0,
+          "consumed_lines": 1921,
+          "disclosures": [
+            {
+              "end_byte": 98951,
+              "sha256": "1974d4a2be09b6d3ed39b0471858b4d1b81e582fdec57fb78a17ace8d6bacb7d",
+              "start_byte": 98573
+            }
+          ],
+          "main_bytes": 533149,
+          "main_sha256": "b357b7f2246492cc4d7065d28ecb73fcc82bb61dca539cff6bd9512764df559e",
+          "render_called": false,
+          "source_boundary_bytes": 533149,
+          "unique_alignment_completions": 1
+        },
+        "id": 2,
+        "main": {
+          "absent": false,
+          "blob_sha256": "b357b7f2246492cc4d7065d28ecb73fcc82bb61dca539cff6bd9512764df559e",
+          "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "profile": {
+          "bytes": 1023,
+          "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/02-presumed.profile.json",
+          "sha256": "88ad02726c7f7f02e0aadf1ed8ce4bc81be778a695eb92df81ccb537e1aef03d"
+        },
+        "source_bytes": 802646,
+        "source_path": "exchange/PRESUMED_RULINGS.md",
+        "source_sha256": "490526552f063df59d51f2d30386baecd5dbf13d75fcc75389c65e849695bddb",
+        "spans": [
+          {
+            "class": "build_account",
+            "end_byte": 73,
+            "form": "home_prefix",
+            "line": 2693,
+            "start_byte": 53
+          }
+        ]
+      },
+      {
+        "approval": {
+          "bytes": 615,
+          "path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/03-releases.approval.json",
+          "sha256": "1662b9418e8c655633b29269a91c8058dd76b99c1e98731953a79f05b25fc877"
+        },
+        "history": null,
+        "id": 3,
+        "main": {
+          "absent": true,
+          "blob_sha256": null,
+          "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "profile": {
+          "bytes": 1669,
+          "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/03-releases.profile.json",
+          "sha256": "085a7ef2825940de909c280ad7b86286be5a8772fba21c6ab204b44bb7688a34"
+        },
+        "source_bytes": 19599,
+        "source_path": "exchange/FOUNDER-RELEASES-Q33-Q35-Q38-2026-10-03.md",
+        "source_sha256": "6ca67f92ee3532b89c527cb74c055088a0062a2d5e48a411e77eca0bfe76314c",
+        "spans": [
+          {
+            "class": "build_account",
+            "end_byte": 42,
+            "form": "home_prefix",
+            "line": 41,
+            "start_byte": 22
+          },
+          {
+            "class": "build_account",
+            "end_byte": 230,
+            "form": "home_prefix",
+            "line": 71,
+            "start_byte": 210
+          },
+          {
+            "class": "build_account",
+            "end_byte": 55,
+            "form": "home_prefix",
+            "line": 75,
+            "start_byte": 35
+          },
+          {
+            "class": "build_account",
+            "end_byte": 73,
+            "form": "home_prefix",
+            "line": 90,
+            "start_byte": 53
+          },
+          {
+            "class": "build_account",
+            "end_byte": 41,
+            "form": "home_prefix",
+            "line": 102,
+            "start_byte": 21
+          },
+          {
+            "class": "build_account",
+            "end_byte": 20,
+            "form": "home_prefix",
+            "line": 120,
+            "start_byte": 0
+          },
+          {
+            "class": "build_account",
+            "end_byte": 39,
+            "form": "home_prefix",
+            "line": 133,
+            "start_byte": 19
+          }
+        ]
+      },
+      {
+        "approval": {
+          "bytes": 623,
+          "path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/04-q39-markdown.approval.json",
+          "sha256": "15609ab1969761839b5f1f86df04e6ac1d9def35757f75ee045b6afb17852741"
+        },
+        "history": null,
+        "id": 4,
+        "main": {
+          "absent": true,
+          "blob_sha256": null,
+          "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "profile": {
+          "bytes": 851,
+          "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/04-q39-markdown.profile.json",
+          "sha256": "d3056b9bd91c9a275cd54cb0a031527d5cdf008816cfc087c8ddd355491ca42a"
+        },
+        "source_bytes": 3494,
+        "source_path": "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.md",
+        "source_sha256": "d5b22d4f84a291505812b38f3a042bafd341d5c6ad79f21caf97afa0ab260227",
+        "spans": [
+          {
+            "class": "build_account",
+            "end_byte": 62,
+            "form": "home_prefix",
+            "line": 11,
+            "start_byte": 42
+          }
+        ]
+      },
+      {
+        "approval": {
+          "bytes": 621,
+          "path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/05-q39-json.approval.json",
+          "sha256": "3e9092adb595cb7726eb62feb0fc36633906c15dc78a6d9d1a86f0d513799053"
+        },
+        "history": null,
+        "id": 5,
+        "main": {
+          "absent": true,
+          "blob_sha256": null,
+          "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        },
+        "profile": {
+          "bytes": 856,
+          "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/05-q39-json.profile.json",
+          "sha256": "29b3b5747f48d9fb62fc3a9f701ac678eafb04203880fa1fd3f813488c1c4ace"
+        },
+        "source_bytes": 3473,
+        "source_path": "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.json",
+        "source_sha256": "dc5feb59322371d8ce99f31cfda37e4fd6bd65436ba6e2b61724c62d20da2d7c",
+        "spans": [
+          {
+            "class": "build_account",
+            "end_byte": 777,
+            "form": "home_prefix",
+            "line": 4,
+            "start_byte": 757
+          }
+        ]
+      }
+    ],
+    "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+    "source_tree": "43b479a3d433fba137c6f11f8ebf6cd2d01f35c7",
+    "version": 1
+  }
+}

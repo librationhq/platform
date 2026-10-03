@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "status": "FOUR_READY_FOR_DIFFERENT_PROFILE_APPROVAL_ONE_HELD",
+  "scope": "five ordinary A1 sources only; no source copy/render/publish",
+  "source_commit": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+  "source_tree": "43b479a3d433fba137c6f11f8ebf6cd2d01f35c7",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "guard_bytes": 12848,
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "initializers": {
+    "packages/__init__.py": "empty",
+    "packages/spine/__init__.py": "empty"
+  },
+  "qualified_helper_bytes": 24646,
+  "qualified_helper_sha256": "846893eeb8c92af755d907565d67f74082e673bcbac1b56168cb66761625426b",
+  "qualified_interface_bytes": 9559,
+  "qualified_interface_sha256": "ad8ed448300027f11ad9353506eeb411f7c1b7d7854da17718e2cab7cbafcf0c",
+  "comparator": {
+    "public_source_path": "evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md",
+    "ref": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "source_bytes": 28335,
+    "source_sha256": "71bb6a5b391f977c3b32358fb6a07202ae163440844383b24007a8416d6f4a24",
+    "line": 148,
+    "captures": [
+      [
+        73,
+        79
+      ],
+      [
+        237,
+        243
+      ]
+    ],
+    "capture_byte_equality": true,
+    "ascii_letters_per_capture": 6,
+    "word_boundaries": "hyphen bounded; case-insensitive bytes whole-word predicate; also zero unbounded substring hits",
+    "token_printed_saved_or_separately_hashed": false,
+    "private_pointer_followed": false
+  },
+  "new_destination_absence_receipt": {
+    "authenticated_commit_bytes": 16273,
+    "root_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+    "authenticated_root_tree_bytes": 2030,
+    "exchange_tree": "b9bcbacaa13bd3f7ec99edfa4279d0a67523b896",
+    "authenticated_exchange_tree_bytes": 4467,
+    "method": "raw Git commit/root/exchange objects read and SHA1 type-length-content authenticated; selected names absent in available exchange parent",
+    "unrelated_tree_or_file_contents_read": false
+  },
+  "rows": [
+    {
+      "id": 1,
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/RULINGS_2026-09-30.md",
+      "source_bytes": 190091,
+      "source_sha256": "b708095c4fe0670c4556560246f85c9536dfed9644454461205bb5d1d3d79524",
+      "source_lines": 1037,
+      "profile": {
+        "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/01-rulings.profile.json",
+        "bytes": 1417,
+        "sha256": "ce32cc734e6cb2ec24a0d7e43f1097a6ecd269d48417936fc3f5860be2a06aa5"
+      },
+      "profile_review_status": "READY_FOR_DIFFERENT_APPROVAL",
+      "main": {
+        "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "blob_sha256": "89b225a1b88407889b047dada3bd0825b9ec3356f72bb7777a074cf909c02b07",
+        "absent": false
+      },
+      "coverage": {
+        "build_account": 5,
+        "cofounder_name": 0,
+        "email_guard_hits": 0,
+        "phone_guard_hits": 0,
+        "permitted_fiction_email_hits": 0,
+        "permitted_fiction_phone_hits": 0,
+        "machine_exceptions": 0,
+        "digest_annotations": 0,
+        "cofounder_case_insensitive_substring_hits": 0
+      },
+      "spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 591,
+          "start_byte": 52,
+          "end_byte": 72
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 616,
+          "start_byte": 52,
+          "end_byte": 72
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 641,
+          "start_byte": 52,
+          "end_byte": 72
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 861,
+          "start_byte": 63,
+          "end_byte": 83
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 1014,
+          "start_byte": 35,
+          "end_byte": 55
+        }
+      ],
+      "history": {
+        "consumed_lines": 296,
+        "source_boundary_bytes": 57391,
+        "main_bytes": 57391,
+        "main_sha256": "89b225a1b88407889b047dada3bd0825b9ec3356f72bb7777a074cf909c02b07",
+        "unique_alignment_completions": 1,
+        "all_required_transformations_in_history": 0,
+        "disclosures": [],
+        "render_called": false
+      },
+      "format_finding": null
+    },
+    {
+      "id": 2,
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/PRESUMED_RULINGS.md",
+      "source_bytes": 802646,
+      "source_sha256": "490526552f063df59d51f2d30386baecd5dbf13d75fcc75389c65e849695bddb",
+      "source_lines": 3019,
+      "profile": {
+        "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/02-presumed.profile.json",
+        "bytes": 1023,
+        "sha256": "88ad02726c7f7f02e0aadf1ed8ce4bc81be778a695eb92df81ccb537e1aef03d"
+      },
+      "profile_review_status": "READY_FOR_DIFFERENT_APPROVAL",
+      "main": {
+        "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "blob_sha256": "b357b7f2246492cc4d7065d28ecb73fcc82bb61dca539cff6bd9512764df559e",
+        "absent": false
+      },
+      "coverage": {
+        "build_account": 1,
+        "cofounder_name": 0,
+        "email_guard_hits": 0,
+        "phone_guard_hits": 0,
+        "permitted_fiction_email_hits": 0,
+        "permitted_fiction_phone_hits": 0,
+        "machine_exceptions": 0,
+        "digest_annotations": 0,
+        "cofounder_case_insensitive_substring_hits": 0
+      },
+      "spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 2693,
+          "start_byte": 53,
+          "end_byte": 73
+        }
+      ],
+      "history": {
+        "consumed_lines": 1921,
+        "source_boundary_bytes": 533149,
+        "main_bytes": 533149,
+        "main_sha256": "b357b7f2246492cc4d7065d28ecb73fcc82bb61dca539cff6bd9512764df559e",
+        "unique_alignment_completions": 1,
+        "all_required_transformations_in_history": 0,
+        "disclosures": [
+          {
+            "start_byte": 98573,
+            "end_byte": 98951,
+            "sha256": "1974d4a2be09b6d3ed39b0471858b4d1b81e582fdec57fb78a17ace8d6bacb7d"
+          }
+        ],
+        "render_called": false
+      },
+      "format_finding": null
+    },
+    {
+      "id": 3,
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/FOUNDER-RELEASES-Q33-Q35-Q38-2026-10-03.md",
+      "source_bytes": 19599,
+      "source_sha256": "6ca67f92ee3532b89c527cb74c055088a0062a2d5e48a411e77eca0bfe76314c",
+      "source_lines": 166,
+      "profile": {
+        "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/03-releases.profile.json",
+        "bytes": 1669,
+        "sha256": "085a7ef2825940de909c280ad7b86286be5a8772fba21c6ab204b44bb7688a34"
+      },
+      "profile_review_status": "READY_FOR_DIFFERENT_APPROVAL",
+      "main": {
+        "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "blob_sha256": null,
+        "absent": true
+      },
+      "coverage": {
+        "build_account": 7,
+        "cofounder_name": 0,
+        "email_guard_hits": 0,
+        "phone_guard_hits": 0,
+        "permitted_fiction_email_hits": 0,
+        "permitted_fiction_phone_hits": 0,
+        "machine_exceptions": 0,
+        "digest_annotations": 0,
+        "cofounder_case_insensitive_substring_hits": 0
+      },
+      "spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 41,
+          "start_byte": 22,
+          "end_byte": 42
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 71,
+          "start_byte": 210,
+          "end_byte": 230
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 75,
+          "start_byte": 35,
+          "end_byte": 55
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 90,
+          "start_byte": 53,
+          "end_byte": 73
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 102,
+          "start_byte": 21,
+          "end_byte": 41
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 120,
+          "start_byte": 0,
+          "end_byte": 20
+        },
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 133,
+          "start_byte": 19,
+          "end_byte": 39
+        }
+      ],
+      "history": null,
+      "format_finding": null
+    },
+    {
+      "id": 4,
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.md",
+      "source_bytes": 3494,
+      "source_sha256": "d5b22d4f84a291505812b38f3a042bafd341d5c6ad79f21caf97afa0ab260227",
+      "source_lines": 26,
+      "profile": {
+        "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/04-q39-markdown.profile.json",
+        "bytes": 851,
+        "sha256": "d3056b9bd91c9a275cd54cb0a031527d5cdf008816cfc087c8ddd355491ca42a"
+      },
+      "profile_review_status": "READY_FOR_DIFFERENT_APPROVAL",
+      "main": {
+        "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "blob_sha256": null,
+        "absent": true
+      },
+      "coverage": {
+        "build_account": 1,
+        "cofounder_name": 0,
+        "email_guard_hits": 0,
+        "phone_guard_hits": 0,
+        "permitted_fiction_email_hits": 0,
+        "permitted_fiction_phone_hits": 0,
+        "machine_exceptions": 0,
+        "digest_annotations": 0,
+        "cofounder_case_insensitive_substring_hits": 0
+      },
+      "spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 11,
+          "start_byte": 42,
+          "end_byte": 62
+        }
+      ],
+      "history": null,
+      "format_finding": null
+    },
+    {
+      "id": 5,
+      "source_ref": "97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca",
+      "source_path": "exchange/QUESTIONS-DL1-HELD-CHECKER-READS-2026-10-03.json",
+      "source_bytes": 3473,
+      "source_sha256": "dc5feb59322371d8ce99f31cfda37e4fd6bd65436ba6e2b61724c62d20da2d7c",
+      "source_lines": 11,
+      "profile": {
+        "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/05-q39-json.profile.json",
+        "bytes": 856,
+        "sha256": "29b3b5747f48d9fb62fc3a9f701ac678eafb04203880fa1fd3f813488c1c4ace"
+      },
+      "profile_review_status": "HOLD_JSON_FORMAT",
+      "main": {
+        "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+        "blob_sha256": null,
+        "absent": true
+      },
+      "coverage": {
+        "build_account": 1,
+        "cofounder_name": 0,
+        "email_guard_hits": 0,
+        "phone_guard_hits": 0,
+        "permitted_fiction_email_hits": 0,
+        "permitted_fiction_phone_hits": 0,
+        "machine_exceptions": 0,
+        "digest_annotations": 0,
+        "cofounder_case_insensitive_substring_hits": 0
+      },
+      "spans": [
+        {
+          "class": "build_account",
+          "form": "home_prefix",
+          "line": 4,
+          "start_byte": 757,
+          "end_byte": 777
+        }
+      ],
+      "history": null,
+      "format_finding": {
+        "code": "JSON_FRESH_MARKDOWN_DISCLOSURE",
+        "source_coordinate": {
+          "line": 4,
+          "start_byte": 757,
+          "end_byte": 777
+        },
+        "required_account_replacements": 1,
+        "qualified_helper_source_lines": [
+          196,
+          203,
+          332,
+          334
+        ],
+        "consequence": "fresh Markdown disclosure precedes transformed JSON body, so whole destination is not valid JSON",
+        "observed_runtime": false,
+        "action": "keep exact profile/destination/span; no approval/copy until root different disposition"
+      }
+    }
+  ],
+  "total_account_spans": 15,
+  "other_transformations": 0,
+  "guard_hits_inventory": [],
+  "machine_origin_inventory": [],
+  "raw_A1_added_copy_bytes": 428763,
+  "review_cap_bytes": 800000,
+  "actual_output_candidate_review_size": null,
+  "detached_approvals_authored": false,
+  "render_or_copy_executed": false,
+  "repository_scanner_executed": false,
+  "code_runtime_scope": "only explicitly authorized pinned guard compilation/predicates plus stdlib metadata/history analysis",
+  "pending": "different actual profile review; JSON format disposition; separately armed copier/candidate/gates; Q39 not widened"
+}

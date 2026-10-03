@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "decision": "APPROVE",
+  "profile_path": "exchange/session-prepared-2026-09-25/profiles/l12-a1-2026-10-03/01-rulings.profile.json",
+  "profile_sha256": "ce32cc734e6cb2ec24a0d7e43f1097a6ecd269d48417936fc3f5860be2a06aa5",
+  "source_sha256": "b708095c4fe0670c4556560246f85c9536dfed9644454461205bb5d1d3d79524",
+  "destination_path": "exchange/RULINGS_2026-09-30.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "main_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_blob_sha256": "89b225a1b88407889b047dada3bd0825b9ec3356f72bb7777a074cf909c02b07",
+  "checker": "B_l12_independent"
+}

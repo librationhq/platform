@@ -1,0 +1,17 @@
+# L12-A1 — exact seven-path command source door
+
+Root to D, GPT-6.1 Sol High. T0/off cliff, ordinary record composition. F authored this command; B approved the five coverage profiles, and D separately reviewed the JSON/provenance contract. Root has read the whole command and maker handback. You are the different command checker. This task is inert source/metadata review only.
+
+P is exchange/session-prepared-2026-09-25 in the existing C continuation record. Exact subjects:
+- P/scripts/l12-a1-exact-copy-2026-10-03/compose_a1.py:23926 bytes,37b67f29067dc7ced7c35779515b385be5b25c7e8963375cf4beda996aeb1d6d.
+- Same directory INPUTS-UNBOUND.json:12348,3afebbc0512d2faaac0a330d9e4ce08ea950c3c94f5a3e0e9fd4c341d4642a90.
+- Same directory INVOCATION.md:4924,3c49ceaa187de6e51a25636a3c758045d911f0ffd64fe05fd65a495a7d71313a.
+- P/makers/CODEX-L12-A1-EXACT-COPY-SOURCE-2026-10-03.md:4729,d50e106e3aae873c93663d48cf220c6c965366c762ff1083c2c1d16ebeedfa6b.
+
+Read all four whole; authenticate raw bytes. Reuse prior complete profile/contract/helper readings where unchanged. Root's maker brief6939/8d05a6188d6affe7226feae5aee88b042177f338d63bdde74b0a025fde4478b2 and your accepted composition door8134/5861b7cad47c118a5655e60ebe756c9c479aa6c5ba5bf6d8b0e6848a8074fb43 control. B profile door15183/dd89d9a83f29be18940f61aa2aa3604220e4ab897250895cdb31a8ca9c63f281 and five exact detached approvals are now fixed; verify actual bindings. Main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b; sourceS2 97eb8baaa0a65d4dc6892099b3e38e79ea8b8dca. No moving C fallback.
+
+Judge actual call compatibility with the unchanged qualified helper24646/846893eeb8c92af755d907565d67f74082e673bcbac1b56168cb66761625426b, exact source/profile/approval/main/guard/empty-initializer bindings, immutable projection and clean single-writer candidate requirements, isolated local interpreter and finite stdlib/Git effects. Check no network-capable child, held reader, recursive source discovery, ambient package or alternate output. No helper reimplementation or repeated30 tests.
+
+Specifically challenge full prepublication validation; four unchanged qualified Markdown results and main prefixes; JSON source+one-approved-span=T and result=H+T; exact one-string semantic change without serialization; complete H and provenance association; generated metadata/privacy; all seven expected destination states; finite review-size calculation versus later actual Git footprint; publication/report failure and partial-pair handling. Distinguish enforcement in source from custody supplied by a future dispatch. Do not invent cross-file atomicity or claim actual outputs. Preserve the template's unbound values as unbound. Report any real correctness blocker with exact call/line and consequence, not speculative framework hardening.
+
+No render/import/compile execution, test collection/run, projection or worktree creation, publication, DB/container, held/private/transcript/provider/config/paid read, Git mutation or candidate fix. No question to founder. Save only P/doors/CODEX-L12-A1-EXACT-COPY-SOURCE-DOOR-2026-10-03.md with the whole verdict, specific findings, verified identities and exact remaining invocation obligations. This is a finite source door; no mirrored implementation tests or broader tool project. Stop for root adjudication. Any actual automatic-review rejection stops the exact step and is returned verbatim without another route.

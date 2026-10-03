@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "source_path": "exchange/FOUNDER-RELEASES-Q33-Q35-Q38-2026-10-03.md",
+  "source_sha256": "6ca67f92ee3532b89c527cb74c055088a0062a2d5e48a411e77eca0bfe76314c",
+  "destination_path": "exchange/FOUNDER-RELEASES-Q33-Q35-Q38-2026-10-03.md",
+  "guard_sha256": "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e",
+  "coverage": {
+    "build_account": {
+      "status": "REVIEWED",
+      "hit_count": 7
+    },
+    "cofounder_name": {
+      "status": "REVIEWED",
+      "hit_count": 0
+    }
+  },
+  "spans": [
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 41,
+      "start_byte": 22,
+      "end_byte": 42
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 71,
+      "start_byte": 210,
+      "end_byte": 230
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 75,
+      "start_byte": 35,
+      "end_byte": 55
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 90,
+      "start_byte": 53,
+      "end_byte": 73
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 102,
+      "start_byte": 21,
+      "end_byte": 41
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 120,
+      "start_byte": 0,
+      "end_byte": 20
+    },
+    {
+      "class": "build_account",
+      "form": "home_prefix",
+      "line": 133,
+      "start_byte": 19,
+      "end_byte": 39
+    }
+  ],
+  "machine_numbers": [],
+  "digest_lines": [],
+  "main": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "blob_sha256": null,
+    "disclosures": []
+  }
+}

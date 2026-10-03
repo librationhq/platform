@@ -1,0 +1,19 @@
+# L12-A1: finite gate and held-reader scope delta
+
+Root to D, GPT-6.1 Sol High. T0, off cliff, read-only qualification and one ordinary report. F prepares five A1 copy profiles; B completes independent OV1b source. You do not make those profiles or accept copied output. This is the already owed actual gate/CI qualification for a concrete records cut, not a new audit or capability program.
+
+## Fixed prepared scope
+
+Use main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b, L12 frozen plan19701/f557e6e5cdf34cab950fe90c24f33d8272207cf9cb48b0ee97fdf679bdae2dc0, manifest19415/ae52521a28aa813c48f968f9b4b55a2cfa767ee7e79135ba4d661adc89a16c28 and your completed10959-byte plan door6b84b40ede8b33e8a80b8d4d78047f6f77881063367578fcc508f4f66a5de612. Exact candidate does not yet exist. Source-only planned changes are the five A1 ordinary record destinations plus its exact new provenance file exchange/RETRIEVABLE-2026-10-03-L12-A1.md and a later separately armed append to session/HANDOFF_LOG.md. No executable, workflow, product, schema or sealed change is proposed. Treat unknown output/candidate identities as unknown.
+
+## Reuse and finite question
+
+Reuse the completed DL1 current-main gate/source qualification and the whole10509-byte held-reader metadata annex d904f4d8de5dd549ff3c582fec8f03970db438d76df57b9ec8b3c4871792ce27. Q39 remains pending and is explicitly DL1-only. Establish only the concrete L12 applicability delta: does an ordinary-record PR still invoke the unchanged combined fictional-register/PII and public CI reader path, with exactly those44 held named inputs? Does any additional held input or publication boundary arise from the planned seven paths? Do not rerun the154-module import analysis,30 copier tests, historical audit, source sweep or immutable gate qualification. Cite and bind already known source identities, read only changed/needed complete gate functions or exact workflow call sites from origin/main. Never consult C's stale product checkout.
+
+Return the exact commands/checks that remain required and what current source establishes about this records-only difference. Check conditional paths filters and diagnostic publication, not assumptions that documents bypass gates or that a previous pass substitutes for a new candidate. Preserve the distinction between required full checks and optional selected local observations. If output-sensitive facts need final candidate bytes, list that finite check for then; do not invent a pass. No promised sanitizer exists unless actual code establishes one.
+
+If the same44 held-read permission is required, state its complete bounded effects, current exact cause and difference from Q39 so root can prepare one honest, concrete request after the candidate is reviewable. This charge does not itself ask, decide or infer that permission. Do not expand it to unrelated verifier/external-landing, PR63/76, token/DB maintenance, proof/status/register promotion, real provider/person/account, paid run or deployment. Existing ordinary PR integration authorization does not waive a specific source hold.
+
+Only named public gate/workflow/metadata sources already admitted for qualification, five planned ordinary path metadata and the existing reports may be used. No44held contents/hashes, held recordSQL, original bypass lines, private vault or transcript. Do not run scanner, tests, repository imports, Docker/DB, check_landing, CI, network, copier, candidate/worktree mutation or Git writes. Do not narrow selectors, remove tracked files or suggest skipping a gate. Any actual guard refusal stops verbatim without another route.
+
+Save P/doors/CODEX-L12-A1-GATE-SCOPE-DELTA-2026-10-03.md with exact observations, exclusions, unresolved final-candidate facts and next finite action. Stop for root. No new policy question or broader plan is commissioned.
