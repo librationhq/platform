@@ -169,3 +169,55 @@ Stage A: no remaining source blocker established for the corrected frozen acquis
 Stage B: no remaining source blocker established by this bounded controller/caller review after F5. It remains a separate later root disposition, contingent on the completed matching A receipt and exact B scope. Container/image/native identity, actual ownership, complete migration application/ledger, connections, two-selector results, evidence and retirement are all unqualified until an expressly authorized operation measures them. The prior actual output-limit precision and abrupt-loss/uncertainty limits remain unchanged. A permission cannot authorize B.
 
 This closes only F4/F5 and updated receipts. All held readers/actions, Q39-Q45, RET/ACT0 exclusions and frozen incumbent witness/source-closure boundaries remain. No import/download/install/SQL/Docker/Git mutation, test or promotion occurred. No actual refusal occurred. Only this ordinary door appendix is written; all acquisition/native/database/test behavior remains UNRUN.
+
+## A4 - Actual B1 apparatus failure and B2 source correction, 2026-10-04
+
+T2 independent bounded review; root owns acceptance/dispatch. This appendix preserves the preceding28535-byte door / SHA256 711dd70f62398ad8c391f41d80e76fb0fd5dae9b60899cc6f393f687b3a26b61. It corrects the earlier no-remaining-source-blocker disposition where actual B1 falsified it. No B2 execution occurred.
+
+### Actual owned evidence: acquisition completed, B1 stopped before its first subprocess
+
+Root reported Stage A exit0 and independently rehashed all seven wheels, all1153 installed files totaling35291661 bytes, native/source pins and intent. I read the complete owned acquisition receipt and intent bytes and independently verified:
+- acquired.json174090 / 506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544, stage=A/complete=true, seven wheel entries and1153 installed-file entries totaling35291661.
+- acquisition-intent.json286 / 2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c, matching the receipt's intent hash and original owner01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9/caller604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750.
+- Receipt native entries match the prior pinned interpreter/framework/bundled installer. My corroboration here reads receipt/intent identity and contents; the full installed-wheel/file rehash is root's observed verification, not a new operation by this checker.
+
+Root separately dispatched B1 and reported exit2. I read these exact owned nonsecret artifacts:
+- operation-intent.json389 / 12a6f1e94985310492245590ae0ad2c2faec8dd4eae5c35b0a09f35c6854082d.
+- operation-result.json342 / a3a919b6038d5f4b7275f9cf9fbf6452109af4a6098629cf40a4c72bc67e45af: stage=B, overall=apparatus_failure, commands=[], builtins.FileExistsError naming R/raw-1.stdout.
+- retirement.json71 / 6cbd7673753baed3b6ff2fdaebb16686b01e106602c34010c1339edae760d72d: ownership=unestablished, retired=false, errors=[].
+- Public original RESULT.json324 / 43b6e8e7dc7f8918a499fcdb90176b5aae417520bc5b05dd60906b59d6fa5bd6 retains the same apparatus exception/retirement outcome.
+
+F6 - P1 actual apparatus defect: the original controller resets SEQ=0 at each dispatch and opens R/raw-1.stdout exclusively before Popen. Stage A already retained that name. B1's first command, exact-name container inspection, therefore fails its output-file open before spawning a subprocess. The source and captured exception/empty commands agree. The earlier static review missed this cross-stage collision.
+
+No container ownership or retirement success follows from unestablished/retired=false. Root reported no CID/product/migration/case files; no case behavior was reached. This is apparatus failure, never safety red, refusal or incumbent acceptance. Stage A completion does not qualify the unexecuted native/product/DB/case behavior.
+
+### Complete finite B2 diff and receipts
+
+Read the complete diff against f23254d03, whose old owner48596 / 01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9 and old caller12588 / 604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750 reproduce the previously reviewed bytes. All changed source spans were read; unchanged source remains covered by the retained whole readings.
+
+New frozen payloads:
+- operate.py49849 / 9f52895a8494f414eaf00c87e76a9f4e202f12f95e4b322ae97c470b4e6bd8b8.
+- case_caller.py12637 / 4f4e7e51588fee826add34a60b89387f37982aaf67c664554e855b678e1a1c3d.
+
+AST parse and compile-only succeeded for both strings, without importing/executing either.
+
+Read the complete new handback/proposal appendices and verified preserved prefixes:
+- Source HANDOFF.md11866 / 5285614fa6a3306bbb499f3e9a7688f5b21bf6a6f8fb3d28d20e9482f25f1517 preserves9305 / db4f76debd78b912a8f6359e8b8a0af55815f16c3d984950078e801a80806689; appended2561 / 8e2ebb7ee375b5e58fd4991db8c3c02aa8c55500f355be1785f2368ba81b21b6.
+- Native proposal22965 / 1fbedfbd30c937d7aea33e5237b1a1971ed3b1b96cf6d5aeffc5bc9d7ddc0311 preserves21499 / 0e2db2b72816fc1999e6c0aaf1caa7c8604f330d8dce13dc0bc160a6361b08a4; appended1466 / 0f1c7518991bb0d056a808dcfa69ab38c735738512d7fa2ee0228d0b633a4e36.
+
+### B2 correction disposition
+
+F6 is addressed in source:
+- Before any B2 subprocess, ATTEMPT.mkdir(mode=0700) exclusively creates R/attempt-b2. Collision refuses. WORK changes only after that fresh directory exists; all B captures, subprocess cwd, Docker configuration, source/migrations/witness/caller, CID, case outputs and retirement/result/publication-failure metadata use WORK.
+- New public output is the separate attempt-b2/RESULT.json beneath the prior evidence directory. Exclusive creation preserves the original public RESULT.json. No A or B1 raw capture/result/intent is overwritten, removed or resumed.
+- Original R is read for acquired venv/wheels/site/receipt/intent only during B2. Exact receipt/intent byte pins, original A producer/caller identities, receipt native entries, every site file, every wheel and all native payload pins remain checked. This is reuse of the actual completed immutable acquisition; it is not a rewritten receipt or a fresh acquisition.
+- New intent separately records B2, fresh nonce, current controller/caller source identities, immutable acquisition pins/original producer, work/public paths and unchanged image/name/port/database bindings. It does not adopt the old B1 intent or any resource.
+- Caller edits only split ACQUIRED package roots from the fresh attempt's product/witness/result roots and update the native module-path check accordingly. Exact manifest158 entries, runtime versions, native configuration, fixture/witness, selectors, final assertion origin and semantic result classifier are unchanged.
+- Docker ownership/uncertain-create/retirement logic and numeric limits remain unchanged. The fixed SSL/GSS/passfile settings, base venv -S and final TCP readiness corrections remain present.
+- The B dispatch literal is explicitly ACT1-TWO-CASES-B2-20261004; the handback command uses env -i, fixed PATH/LC_ALL, pinned Python -I -S -B and the corrected owner path. The Stage A branch is not part of B2 dispatch; no reacquisition is proposed or inferred.
+
+B2 scoped source disposition: no additional blocking source finding established in this complete finite correction review. The correction is ready for root's separate B2 disposition under the exact frozen identities. This checker grants no execution permission and claims no B2/native/connection/SQL/test result. The original acquisition is preserved as actual completed evidence; actual B1 remains a stopped apparatus failure.
+
+All prior actual evidence-limit precision, abrupt-loss/uncertainty boundaries and held/Q39-Q45/RET/ACT0 exclusions remain. No product-source closure or D3 cure/authorized-positive acceptance is reopened. The incumbent witness pair remains frozen.
+
+Only this ordinary door appendix is written. No Docker/process/native/import/test/network action, download/install/reacquisition, SQL/DB/Git mutation, prior-resource adoption or runtime retry occurred in this review. No actual refusal occurred. B2 and the incumbent cases remain UNRUN; root owns acceptance and the next dispatch.
