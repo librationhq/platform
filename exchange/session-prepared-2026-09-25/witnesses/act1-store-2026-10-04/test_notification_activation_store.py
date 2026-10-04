@@ -67,6 +67,7 @@ class SourceVariants:
     template_id: str                  # legal alternative in current release
     template_slots: dict              # legal different slots, source-owned
     addition_token_id: UUID           # actual issue_token addition_policy row
+    other_operator_id: UUID           # different active same-tenant fixture seat
     global_policy_rows: dict          # exact independently captured original rows
 
 
@@ -342,9 +343,35 @@ class NotificationActivationStore(unittest.TestCase):
     def test_cross_tenant_tables_and_function_refuse(self):
         f = self.f
         self.live()
+        # Dedicated B observer is a real app principal under independently seated
+        # trusted B context; foreign UUID labels alone establish no stored row.
+        if self.one(f.observer,"SELECT current_user,spine.current_tenant()") != (
+                "spine_app",f.foreign_tenant_id):
+            raise UnqualifiedSetup("dedicated trusted foreign app observer required")
+        self.assertEqual(self.one(f.observer,"SELECT rolsuper,rolbypassrls FROM "
+            "pg_catalog.pg_roles WHERE rolname=current_user"),(False,False))
+        foreign = self.one(f.observer,"SELECT b.bundle_id,r.act_id,a.act_id,c.authority_revision "
+            "FROM activation.notice_bundles b JOIN activation.notice_acts r "
+            "ON r.tenant_id=b.tenant_id AND r.bundle_id=b.bundle_id AND r.act_kind='ratify' "
+            "JOIN activation.notice_acts a ON a.tenant_id=r.tenant_id AND a.prior_act_id=r.act_id "
+            "AND a.bundle_id=b.bundle_id AND a.act_kind='authorize' "
+            "JOIN activation.campus_control c ON c.tenant_id=b.tenant_id "
+            "AND c.last_act_id=a.act_id AND c.authority_revision=a.revision "
+            "WHERE b.tenant_id=%s AND b.notice_id=%s AND b.approval_id=%s "
+            "AND b.actor_operator_id=%s",(f.foreign_tenant_id,f.foreign_notice_id,
+                f.foreign_approval_id,f.foreign_operator_id))
+        self.assertGreaterEqual(foreign[3],2)
         for table in TABLES[1:]:
-            self.assertEqual(self.rows(f.app, "SELECT tenant_id FROM activation." + table +
-                " WHERE tenant_id=%s", (f.foreign_tenant_id,)), [])
+            existing=self.rows(f.observer,"SELECT tenant_id FROM activation."+table+
+                " WHERE tenant_id=%s",(f.foreign_tenant_id,))
+            self.assertTrue(existing,"foreign table positive must be nonempty")
+            self.assertTrue(all(row==(f.foreign_tenant_id,) for row in existing))
+            self.assertEqual(self.rows(f.app,"SELECT tenant_id FROM activation."+table+
+                " WHERE tenant_id=%s",(f.foreign_tenant_id,)),[])
+        bdecision=self.one(f.observer,"SELECT * FROM activation.read_notice_authority_v1(%s,%s,%s)",
+            (f.foreign_tenant_id,f.foreign_notice_id,f.foreign_approval_id))
+        self.assertEqual(bdecision[:2],(True,None))
+        self.assertEqual(bdecision[5:8],(foreign[0],foreign[2],foreign[3]))
         row = self.one(f.app, "SELECT * FROM activation.read_notice_authority_v1(%s,%s,%s)",
             (f.foreign_tenant_id,f.foreign_notice_id,f.foreign_approval_id))
         self.assertEqual(row[:2], (False,"CONTEXT_INVALID"))
@@ -577,13 +604,16 @@ class NotificationActivationStore(unittest.TestCase):
           JOIN spine.send_policy g ON g.policy_key='global_send_freeze'
           JOIN spine.send_policy c ON c.policy_key='blast_radius_cap'
           WHERE t.tenant_id=%s AND o.operator_id=%s AND n.notice_id=%s"""
-        # Re-serialize the independently derived SQL value in PostgreSQL, never Python JSON.
-        values = self.one(f.registrar,sql,(f.tenant_id,f.actor_operator_id,f.notice_id))
-        members = ("tenant_clock","actor_seat","notice_words","signed_approval",
-                   "send_policy","case_token_set")
-        expected = tuple(self.one(f.registrar,"SELECT sha256(convert_to(%s,'UTF8') || "
-            "convert_to(%s::jsonb::text,'UTF8'))",("ACT1/source/v1/"+member+"\n",
-                json.dumps(value)))[0] for member,value in zip(members,values))
+        # Return exact PostgreSQL text of the independent arrays. No JSON driver
+        # decoding or Python JSON re-encoding lies on the expected-byte path.
+        sql="WITH independent("+",".join(DIGESTS)+") AS ("+sql+") SELECT "+ ",".join(
+            name+"::text" for name in DIGESTS)+" FROM independent"
+        texts=self.one(f.registrar,sql,(f.tenant_id,f.actor_operator_id,f.notice_id))
+        self.assertTrue(all(type(value) is str for value in texts))
+        members=("tenant_clock","actor_seat","notice_words","signed_approval",
+                 "send_policy","case_token_set")
+        expected=tuple(sha256(("ACT1/source/v1/"+member+"\n").encode("utf8")+
+            value.encode("utf8")).digest() for member,value in zip(members,texts))
         self.assertEqual(self.one(f.registrar,"SELECT "+",".join(DIGESTS)+
             " FROM activation.notice_bundles WHERE tenant_id=%s AND bundle_id=%s",
             (f.tenant_id,b.bundle_id)),expected)
@@ -680,6 +710,9 @@ class NotificationActivationStore(unittest.TestCase):
         raise UnqualifiedSetup("bounded actual lock barrier not reached; no race result")
 
     def mixed_writer_case(self, mode):
+        # Explicitly STAGED cycle: the witness supplies the app global prelock.
+        # This tests abort/survivor behavior; the separate production guard-order
+        # case proves that the actual reader acquires its own guards.
         # Exactly two finite worker threads, four supplied connections. The owner
         # supplies a database whose deadlock detector fires within the 10s bound.
         # No timeout is accepted as 40P01; no automatic replay/retry is performed.
@@ -1203,3 +1236,332 @@ class NotificationActivationStore(unittest.TestCase):
                     worker.join(5)
                 if worker.is_alive():
                     raise UnqualifiedSetup("revoke workers not quiescent; owner recovery required")
+
+    def wait_exact_blocker(self, waiting, expected):
+        deadline=time.monotonic()+5
+        while time.monotonic()<deadline:
+            blockers=self.one(self.f.observer,"SELECT pg_blocking_pids(%s)",
+                              (waiting.info.backend_pid,))[0]
+            if blockers:
+                self.assertEqual(set(blockers),{expected.info.backend_pid},
+                                 "production operation blocked on the wrong guard")
+                return
+            time.sleep(0.01)
+        raise UnqualifiedSetup("actual production guard barrier not reached")
+
+    def test_production_reader_owns_global_tenant_control_order(self):
+        from threading import Event,Thread
+        _,bundle,_,auth=self.live()
+        f=self.f
+        done=Event()
+        results,failures=[],[]
+        # Independent blockers only. App enters the actual reader without a
+        # witness lock or SELECT, so omitted/reversed product guards are visible.
+        self.rows(f.observer,"BEGIN")
+        self.one(f.observer,"SELECT epoch FROM activation.global_source_epoch "
+                 "WHERE singleton=1 FOR UPDATE")
+        self.rows(f.registrar,"BEGIN")
+        self.one(f.registrar,"SELECT tenant_id FROM spine.tenants "
+                 "WHERE tenant_id=%s FOR UPDATE",(f.tenant_id,))
+        self.rows(f.writer,"BEGIN")
+        self.one(f.writer,"SELECT tenant_id FROM activation.campus_control "
+                 "WHERE tenant_id=%s FOR UPDATE",(f.tenant_id,))
+
+        def reader():
+            try:
+                self.rows(f.app,"BEGIN")
+                with f.app.cursor() as cur:
+                    results.append(f.authority.require_notice_authority(cur,
+                        f.authority.WitnessedTenantV1(tenant_id=f.tenant_id),
+                        f.notice_id,f.approval_id))
+                f.app.commit()
+            except Exception as exc:
+                f.app.rollback()
+                failures.append(exc)
+            finally:
+                done.set()
+
+        worker=Thread(target=reader)
+        try:
+            worker.start()
+            self.wait_exact_blocker(f.app,f.observer)
+            f.observer.rollback()
+            self.wait_exact_blocker(f.app,f.registrar)
+            f.registrar.rollback()
+            self.wait_exact_blocker(f.app,f.writer)
+            f.writer.rollback()
+            if not done.wait(5):
+                raise UnqualifiedSetup("production reader did not finish after guards released")
+            if failures:
+                raise failures[0]
+            self.assertEqual(len(results),1)
+            self.assertIsInstance(results[0],f.authority.FixtureDecisionV1)
+            self.assertEqual((results[0].bundle_id,results[0].authorize_act_id,
+                              results[0].authority_revision),(bundle.bundle_id,auth.act_id,2))
+        finally:
+            f.observer.rollback()
+            f.registrar.rollback()
+            f.writer.rollback()
+            if worker.is_alive():
+                f.app.cancel()
+            if worker.ident is not None:
+                worker.join(5)
+            if worker.is_alive():
+                raise UnqualifiedSetup("production reader not quiescent; owner recovery required")
+
+    def test_exact_sql_nested_numeric_text_vector(self):
+        # A finite SQL-text preservation vector, not broad JSONB/serializer proof.
+        raw='[1.000, 9007199254740993.125, ["fixture\\ntext", "é", true, null, []]]'
+        exact=self.one(self.f.registrar,"SELECT %s::jsonb::text",(raw,))[0]
+        self.assertEqual(exact,raw)
+        header=b"ACT1/source/v1/notice_words\n"
+        expected=sha256(header+raw.encode("utf8")).digest()
+        actual=self.one(self.f.registrar,"SELECT sha256(convert_to(%s,'UTF8') || "
+            "convert_to(%s::jsonb::text,'UTF8'))",(header.decode("utf8"),raw))[0]
+        self.assertEqual(bytes(actual),expected)
+
+    def actual_service_mixed_cycle(self, operation):
+        from threading import Event,Thread
+        f,a=self.f,self.f.authority
+        bundle_id=uuid4()
+        if operation=="act":
+            _,existing=self.bundle()
+            bundle_id=existing.bundle_id
+            request=a.ActRequestV1(tenant_id=f.tenant_id,request_id=uuid4(),act_id=uuid4(),
+                bundle_id=bundle_id,act_kind="ratify",actor_operator_id=f.actor_operator_id,
+                expected_revision=0)
+        elif operation=="bundle":
+            request=a.build_bundle_request(context=self.context,bundle_id=bundle_id,
+                                           notice_id=f.notice_id,approval_id=f.approval_id)
+        else:
+            raise ValueError("finite service operation required")
+        before=self.one(f.app,"SELECT t.timezone,c.source_epoch,g.epoch,p.version,"
+            "c.authority_revision,c.last_act_id,c.last_act_digest FROM spine.tenants t "
+            "JOIN activation.campus_control c USING(tenant_id) "
+            "CROSS JOIN activation.global_source_epoch g CROSS JOIN spine.send_policy p "
+            "WHERE t.tenant_id=%s AND p.policy_key='global_send_freeze'",(f.tenant_id,))
+        self.assertEqual(before[4:],(0,None,None))
+        written,seek_global=Event(),Event()
+        outcomes,failures={},[]
+
+        def writer():
+            try:
+                self.rows(f.writer,"BEGIN")
+                self.rows(f.writer,"UPDATE spine.tenants SET timezone='Etc/UTC' WHERE tenant_id=%s",
+                          (f.tenant_id,))
+                written.set()
+                if not seek_global.wait(5):
+                    raise UnqualifiedSetup("owned service cycle writer barrier not reached")
+                self.rows(f.writer,"UPDATE spine.send_policy SET version=version+1 "
+                          "WHERE policy_key='global_send_freeze'")
+                f.writer.commit()
+                outcomes["writer"]="committed"
+            except Exception as exc:
+                f.writer.rollback()
+                if getattr(exc,"sqlstate",None)=="40P01":
+                    if type(exc).__name__!="DeadlockDetected":
+                        failures.append(AssertionError("writer must expose original native DeadlockDetected"))
+                    else:
+                        outcomes["writer"]="40P01"
+                else:
+                    failures.append(exc)
+                written.set()
+
+        def service():
+            try:
+                # The exact production service owns its transaction and guards.
+                # No registrar prelock, proxy connection, failpoint or fake API.
+                if operation=="bundle":
+                    result=a.record_fixture_bundle(f.registrar,self.context,request)
+                else:
+                    result=a.apply_fixture_act(f.registrar,self.context,request)
+                outcomes["receipt"]=result
+                outcomes["service"]="committed"
+            except Exception as exc:
+                if getattr(exc,"sqlstate",None)=="40P01":
+                    if isinstance(exc,a.ActivationRefusal) or type(exc).__name__!="DeadlockDetected":
+                        failures.append(AssertionError("service must expose original native DeadlockDetected"))
+                    else:
+                        # Original native class/state; withhold raw diagnostics.
+                        outcomes["service"]="40P01"
+                else:
+                    failures.append(exc)
+
+        w,s=Thread(target=writer),Thread(target=service)
+        try:
+            w.start()
+            if not written.wait(5):
+                raise UnqualifiedSetup("service cycle earlier source/control writes not reached")
+            if failures:
+                raise failures[0]
+            s.start()
+            self.wait_exact_blocker(f.registrar,f.writer)
+            seek_global.set()
+            w.join(10)
+            s.join(10)
+            if w.is_alive() or s.is_alive():
+                raise UnqualifiedSetup("service native cycle lifecycle exceeded; no victim result")
+        finally:
+            seek_global.set()
+            for worker,conn in ((w,f.writer),(s,f.registrar)):
+                if worker.is_alive():
+                    conn.cancel()
+                if worker.ident is not None:
+                    worker.join(5)
+                if worker.is_alive():
+                    raise UnqualifiedSetup("service cycle workers not quiescent; owner recovery required")
+        if failures:
+            raise failures[0]
+        self.assertEqual(sum(outcomes.get(k)=="40P01" for k in ("writer","service")),1,
+                         "one original deadlock error must escape; hidden retry is forbidden")
+        victim="service" if outcomes["service"]=="40P01" else "writer"
+        print("ACT1",operation,"actual 40P01 victim:",victim)
+        self.assertEqual(f.registrar.info.transaction_status,0,"service must restore IDLE")
+        self.assertEqual(self.one(f.registrar,"SELECT current_user,spine.current_tenant()"),
+                         ("spine_activation_registrar",f.tenant_id))
+        state=self.one(f.app,"SELECT t.timezone,c.source_epoch,g.epoch,p.version,"
+            "c.authority_revision,c.last_act_id,c.last_act_digest FROM spine.tenants t "
+            "JOIN activation.campus_control c USING(tenant_id) "
+            "CROSS JOIN activation.global_source_epoch g CROSS JOIN spine.send_policy p "
+            "WHERE t.tenant_id=%s AND p.policy_key='global_send_freeze'",(f.tenant_id,))
+        if victim=="service":
+            self.assertNotIn("receipt",outcomes)
+            self.assertEqual(state,("Etc/UTC",before[1]+1,before[2]+1,before[3]+1,0,None,None))
+            if operation=="bundle":
+                self.assertEqual(self.rows(f.app,"SELECT bundle_id FROM activation.notice_bundles "
+                    "WHERE tenant_id=%s AND bundle_id=%s",(f.tenant_id,bundle_id)),[])
+            else:
+                self.assertEqual(self.rows(f.app,"SELECT request_id FROM activation.notice_acts "
+                    "WHERE tenant_id=%s AND (request_id=%s OR act_id=%s)",
+                    (f.tenant_id,request.request_id,request.act_id)),[])
+                # Explicit subsequent evaluation retains request/revision identity;
+                # the committed writer has staled its pre-existing source pin.
+                self.service_refusal("STALE_SOURCE",a.apply_fixture_act,
+                                     f.registrar,self.context,request)
+        else:
+            self.assertEqual(state[:4],before[:4])
+            receipt=outcomes["receipt"]
+            if operation=="bundle":
+                self.assertIsInstance(receipt,a.BundleReceiptV1)
+                self.assertEqual(state[4:],before[4:])
+                self.assertEqual((receipt.bundle_id,receipt.source_epoch,receipt.global_source_epoch),
+                                 (bundle_id,before[1],before[2]))
+                self.assertEqual(self.one(f.app,"SELECT bundle_digest FROM activation.notice_bundles "
+                    "WHERE tenant_id=%s AND bundle_id=%s",(f.tenant_id,bundle_id)),
+                    (receipt.bundle_digest,))
+            else:
+                self.assertIsInstance(receipt,a.ActReceiptV1)
+                self.assertEqual((receipt.request_id,receipt.act_id,receipt.revision),
+                                 (request.request_id,request.act_id,1))
+                self.assertEqual(state[4:],(1,receipt.act_id,receipt.act_digest))
+                self.assertEqual(self.one(f.app,"SELECT count(*) FROM activation.notice_acts "
+                    "WHERE tenant_id=%s AND request_id=%s",(f.tenant_id,request.request_id)),(1,))
+        # Every source/authority outcome is checked before teardown rollback.
+        # This run earns only the recorded actual victim; the other branch stays
+        # unobserved unless a later independent native capture actually obtains it.
+
+    def test_record_fixture_bundle_actual_mixed_cycle(self):
+        self.actual_service_mixed_cycle("bundle")
+
+    def test_apply_fixture_act_actual_mixed_cycle(self):
+        self.actual_service_mixed_cycle("act")
+
+    def test_same_tenant_actor_prior_bundle_binding_negatives(self):
+        f=self.f
+        variants=f.source_variants
+        if not isinstance(variants,SourceVariants) or type(variants.other_operator_id) is not UUID:
+            raise UnqualifiedSetup("dedicated active same-tenant other actor fixture required")
+        other=variants.other_operator_id
+        self.assertNotEqual(other,f.actor_operator_id)
+        actor=self.one(f.app,"SELECT tenant_id,active,display_name FROM spine.operators "
+                       "WHERE tenant_id=%s AND operator_id=%s",(f.tenant_id,other))
+        self.assertEqual(actor[:2],(f.tenant_id,True))
+        self.assertTrue(actor[2].strip())
+        _,b1=self.bundle()
+        _,r1=self.act(b1.bundle_id,"ratify",0)
+        _,b2=self.bundle(predecessor=b1.bundle_id)
+        _,r2=self.act(b2.bundle_id,"ratify",1)
+        sql=("INSERT INTO activation.notice_acts (tenant_id,request_id,act_id,bundle_id,"
+             "act_kind,actor_operator_id,expected_revision,prior_act_id) "
+             "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)")
+        for label,bundle,prior,operator in (
+            ("actor",b1.bundle_id,r1.act_id,other),
+            ("prior",b1.bundle_id,r2.act_id,f.actor_operator_id),
+            ("bundle",b2.bundle_id,r1.act_id,f.actor_operator_id)):
+            with self.subTest(binding=label):
+                self.sql_error(f.registrar,sql,(f.tenant_id,uuid4(),uuid4(),bundle,
+                    "authorize",operator,2,prior),"P0001")
+        self.assertEqual(self.one(f.app,"SELECT authority_revision FROM activation.campus_control "
+                                 "WHERE tenant_id=%s",(f.tenant_id,)),(2,))
+        self.read("UNAUTHORIZED")
+
+    def test_fresh_ratify_authorize_after_elapsed_and_frozen_readiness(self):
+        f,a=self.f,self.f.authority
+        original=self.one(f.app,"SELECT expiry FROM spine.notices WHERE tenant_id=%s "
+                          "AND notice_id=%s",(f.tenant_id,f.notice_id))[0]
+        self.rows(f.writer,"UPDATE spine.notices SET expiry=clock_timestamp()+interval '2 seconds' "
+                  "WHERE tenant_id=%s AND notice_id=%s",(f.tenant_id,f.notice_id))
+        _,expired=self.bundle()
+        _,ratified=self.act(expired.bundle_id,"ratify",0)
+        expiry=self.one(f.app,"SELECT expiry FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s",(f.tenant_id,f.notice_id))[0]
+        remaining=(expiry-self.one(f.app,"SELECT clock_timestamp()")[0]).total_seconds()
+        if not 0<remaining<=2:
+            raise UnqualifiedSetup("short-expiry fresh-act positive timing not reached")
+        time.sleep(remaining+0.05)
+        for kind,prior in (("ratify",None),("authorize",ratified.act_id)):
+            req=a.ActRequestV1(tenant_id=f.tenant_id,request_id=uuid4(),act_id=uuid4(),
+                bundle_id=expired.bundle_id,act_kind=kind,actor_operator_id=f.actor_operator_id,
+                expected_revision=1,prior_act_id=prior)
+            self.service_refusal("EXPIRED",a.apply_fixture_act,f.registrar,self.context,req)
+        self.rows(f.writer,"UPDATE spine.notices SET expiry=%s WHERE tenant_id=%s AND notice_id=%s",
+                  (original,f.tenant_id,f.notice_id))
+        _,current=self.bundle(predecessor=expired.bundle_id)
+        _,r2=self.act(current.bundle_id,"ratify",1)
+        self.rows(f.writer,"UPDATE spine.send_policy SET value=%s::jsonb,version=version+1 "
+                  "WHERE policy_key='global_send_freeze'",(json.dumps({"frozen":True}),))
+        # Freeze also changes the global source pin; the contract selects no
+        # universal precedence between these two actually applicable refusals.
+        for kind,prior in (("ratify",None),("authorize",r2.act_id)):
+            req=a.ActRequestV1(tenant_id=f.tenant_id,request_id=uuid4(),act_id=uuid4(),
+                bundle_id=current.bundle_id,act_kind=kind,actor_operator_id=f.actor_operator_id,
+                expected_revision=2,prior_act_id=prior)
+            with self.assertRaises(a.ActivationRefusal) as caught:
+                a.apply_fixture_act(f.registrar,self.context,req)
+            self.assertIn(caught.exception.code,{"FROZEN","STALE_SOURCE"})
+        self.assertEqual(self.one(f.app,"SELECT authority_revision FROM activation.campus_control "
+                                 "WHERE tenant_id=%s",(f.tenant_id,)),(2,))
+        self.assertEqual(self.one(f.app,"SELECT count(*) FROM activation.notice_acts "
+            "WHERE tenant_id=%s AND act_kind='authorize'",(f.tenant_id,)),(0,))
+
+    def test_actual_app_and_registrar_cannot_set_role_invalidator(self):
+        f=self.f
+        for conn in (f.app,f.registrar):
+            auth=self.one(conn,"SELECT r.rolsuper,pg_has_role(session_user,"
+                "'spine_activation_invalidator','MEMBER') FROM pg_catalog.pg_roles r "
+                "WHERE r.rolname=session_user")
+            if auth!=(False,False):
+                raise UnqualifiedSetup("SET ROLE control requires nonprivileged authenticated fixture custody")
+            self.sql_error(conn,"SET ROLE spine_activation_invalidator",(),"42501")
+
+    def test_registrar_grant_attempt_leaves_forbidden_effective_acl_unchanged(self):
+        f=self.f
+        check="SELECT has_table_privilege('spine_app','activation.notice_acts','INSERT')"
+        self.assertEqual(self.one(f.registrar,check),(False,))
+        self.rows(f.registrar,"BEGIN")
+        try:
+            try:
+                self.rows(f.registrar,"GRANT INSERT ON activation.notice_acts TO spine_app")
+            except Exception as exc:
+                if getattr(exc,"sqlstate",None)!="42501":
+                    raise
+                f.registrar.rollback()
+            # GRANT may warn and grant nothing. Its effective result is the
+            # negative; no assumption that it must raise is made.
+            self.assertEqual(self.one(f.registrar,check),(False,))
+        finally:
+            f.registrar.rollback()
+        self.sql_error(f.app,"INSERT INTO activation.notice_acts "
+            "(tenant_id,request_id,act_id,bundle_id,act_kind,actor_operator_id,expected_revision) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",(f.tenant_id,uuid4(),uuid4(),uuid4(),"ratify",
+                                          f.actor_operator_id,0),"42501")

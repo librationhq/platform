@@ -51,3 +51,33 @@ The count is test-method AST definitions only; it does not count helper methods 
 All held44/five-consumer, worker/verifier/external, raw37/raw47/Reading52, private/vault/secrets/client/session/transcript, RET-R5 and rejected checkpoint/proof/status/pin exclusions remain; Q39–Q45 remain unanswered. Startup/per-delivery/resume/deferred consumer wiring, typed delivery pins, SEC7b and guard-to-adapter handshake, proof-event/export continuity, runtime fake isolation and every real gate/custody/human act remain separate owed domain work. Store source and fixture mechanics earn none of those verdicts.
 
 **STOP:** two outputs frozen for independent source review and root judgment. Native preparation/execution and product implementation require their own bounded authorization.
+
+
+## W1–W4 correction for independent recheck — 2026-10-04
+
+T2 static source preparation, same report-only role and exclusions. Root accepted the whole independent store door14103/SHA256 `ceb5db160f309a120a2de7e66f86edf907b8d67434230544aa85a4a0abd5a68b`; I read it whole and observed its hash. This append preserves the original10104-byte handback prefix exactly. The working test source alone is revised; its earlier frozen version is retained on continuation335d91880 by root.
+
+Revised test source: **91473 bytes / SHA256 `5d74d65afe9b8e6b8f819ad8b7bf4d83f2b80dba2e44fbc7a6ee1c105fdc07fd`**. The contract/interface basis remains63185/`84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391`.
+
+- **W1:** a new production-reader case places independent global, tenant and control blockers on observer/registrar/writer. App invokes the actual reader without a witness prelock. Actual pg_blocking_pids must show observer first, registrar second, writer third; wrong nonempty blockers fail, missing timing barriers remain setup errors. The existing mixed cycle is expressly labelled staged and proves its narrower victim/rollback behavior.
+- **W2:** the dedicated foreign observer must actually be nonprivileged spine_app under trusted foreign tenant context. A coherent existing foreign bundle→ratify→authorize/control chain and nonempty rows in all three foreign tenant tables are positively observed before appA table negatives. Foreign reader success is also paired with appA CONTEXT_INVALID. UUID labels alone no longer qualify existence. Owner supplies that chain and context; no test provisions it.
+- **W3:** independent six positional arrays return exact PostgreSQL ::text; expected commitment hashing consumes their UTF8 text directly. Driver JSON decoding and Python JSON roundtrip are removed from this expected path. The old prefix's claim about avoiding Python JSON is superseded. One finite nested decimal/text SQL-text preservation vector is present; no broad JSONB fidelity claim is made and no product helper constructs expected bytes.
+- **W4:** finite actual cycles invoke record_fixture_bundle and apply_fixture_act on registrar with their own transaction/guards and no witness prelock. Original native DeadlockDetected/40P01 must escape exactly once, with no receipt/hidden retry for a service victim, absent requested rows and unchanged authority chain, and IDLE/trusted-context recovery. Writer-victim outcomes require lawful coherent receipts and exact rolled-back sources/epochs. A committed writer change must stale the pre-existing act bundle on explicit subsequent evaluation. Each case prints only the actual observed victim; every other victim branch remains unobserved until captured. The prior owned-service40P01 source deferral is superseded by these implemented, still-UNRUN cases.
+
+The door's compact additions are implemented: same-tenant bound actor/prior/bundle negatives with a positively observed different active seat; fresh ratify/authorize after elapsed expiry and a committed freeze mutation; actual app/registrar SET ROLE invalidator denial; registrar GRANT attempt with effective forbidden INSERT privilege unchanged even when PostgreSQL only warns. Freeze mutation also stales its global pin, so only the two actually applicable FROZEN/STALE_SOURCE reasons are accepted; no universal priority is invented.
+
+Fixture additions are bounded: SourceVariants supplies other_operator_id for the binding-negative case. The cross-campus observer is independently seated in B. SET ROLE tests require non-superuser authenticated session custody with no invalidator membership; a superuser session merely SET ROLE'd to app is unqualified for that control. Later owner creation, connection/import/custody qualification, exact source variants and all native barriers remain prerequisites. Tests connect/provision/close nothing.
+
+Observed final static result, using python3 -S -B with ast.parse and compile of that AST only:
+
+```
+AST_PARSE_OK; COMPILE_ONLY_OK; no module import/execution
+test method definitions: 53
+bytes: 91473
+```
+
+The count is AST test-method definitions only: prior45 plus8 new methods; helpers and parameterized cases are excluded. All native assertions remain UNRUN. No source module import/collection/test/SQL/DB/Docker/socket/provider/paid/person action, Git mutation, gate/CI/PR/merge/deploy or held-source access occurred. Only these two authorized outputs were written with require_escalated; no refusal or alternate route occurred.
+
+**Still owed:** exact product nested-helper closure, isolated deferred-chain and malicious attachment/search_path sabotage, bound-file/per-hunk mutants, actual apply/default creator/custody/roles/imports, all native source/lock/victim/error captures, and the separate consumer/SEC7b/proof/fake-runtime/real-use obligations already listed above. Source correction claims none of their results.
+
+**STOP:** this single coherent correction is frozen for the same independent checker and root judgment. No additional permutations, generic harness or product implementation is authorized here.
