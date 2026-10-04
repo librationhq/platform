@@ -1546,3 +1546,11 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-10-03: L12-A1 prepared ordinary copies
 
 Five pinned S2 ordinary records were prepared with reviewed privacy profiles; both existing main prefixes remain exact. Q39 JSON stays valid with its complete original qualified disclosure preserved in exchange/RETRIEVABLE-2026-10-03-L12-A1.md. A2/B and nine supporting report copies remain. This note grants no unit/floor/clone, held-reader, CI, landing or paid acceptance. The seven-path composition still requires complete independent output and custody review.
+
+## 2026-10-03: L12-A2 prepared ordinary history copies
+
+Thirteen pinned S2 Markdown records were prepared with separately reviewed privacy profiles and detached approvals. A1 record blobs and the complete existing session-note prefix remain exact. Historical pending labels remain history; four selected support reports remain in L12-B. This preparation grants no unit/act/floor/clone, held-reader, paid, gate, CI or landing acceptance. Exact provenance is exchange/RETRIEVABLE-2026-10-03-L12-A2.md; independent outputs, actual complete review size and later permissions remain owed.
+
+## 2026-10-05: L12-A2 current-main source composition
+
+The exact reviewed A2 records are composed with current main under founder Q53 FIRST/R253. All main A1 bytes and the original A2 handoff append remain exact. Only the log and A2 retrievability record gain this integration provenance. No local gates, CI, push, PR or landing have run on this composition; different source review and complete qualified R253 programme remain pending.

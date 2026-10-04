@@ -1,0 +1,21 @@
+# Root adjudication — decision audit closed; full-vision build resumes
+
+2026-10-02T09:38:45.346994+00:00; T0/off cliff. B made the17481-byte proposal SHA256e9df96f11d19f139b4545becf8233153fa17c243638a28e3c1323f06e1da5608; its1264-byte whole final is saved. Different F's complete4537-byte PASS SHA2561613ae6b0843f9eaf4a272ab2756cfcee51e083c10a5d89fd12712ef140df969 is preserved alongside this root review. Root authored neither proposal nor checker verdict.
+
+Root read the whole candidate and controlling Q22/R233 corrections, complete different verdict, the existing consolidated package and both prior consolidation reviews. Root directly checked the current index's original family/earlier-map/act obligations and controlling corrections; an initially truncated combined display was repaired with the exact omitted68–104 span. Root read originalQ22 whole and preserved founder232/233 verbatim from the live user messages. The proposal's exact bytes remain unchanged. No underlying sweep or product investigation is repeated by this adjudication.
+
+## Decision
+
+CLOSE the consequential-decision audit at disposition, authority and complete-obligation-assignment scope. Adopt the complete controlling index and qualified dispositions, including every exception, contrary-evidence limitation, owner, promise and P1/EXAM/ACT trigger. The membership1378, subtotal237 and4836 identifier/40-block receipt are not acceptance by count. Earlier navigation reviews alone did not close the audit; this is the explicit different/root adjudication of the complete qualified dispositions under the founder's changed authority.
+
+R232 removes cost as an audit/build prerequisite and explicitly pauses its unfinished chain. R233 withdraws all founder-imposed spending ceilings on this work; no weaker scope/architecture/quality/completeness is selected. PR270 correctly retires originalQ22; no total-plus-ten-percent replacement is imposed. Separate paid-run approval, applicable command/evidence and every specific safety/privacy/governance/real-use hold remain. Campus/product consent, rate, validity and safety limits retain their distinct authority. This is no paid act or sealed amendment.
+
+No concrete unresolved pre-build normative delta is established in these records. Q21/Q23–Q32,4836/PR216,REC1/PR217 andC33/PR231 remain settled. Q33 remains unanswered and holds only its exact refused LED save; no proxy, retry or reconstruction. Reading52 remains excluded and historically unknown; reliance is withdrawn and current-public L8 review is owed before new reliance, without historical equivalence. Unknown composite labels are not invented. Dependency currentness, full copy/authority/loading consumers and all fourteen actual founder acts remain unfulfilled at their exact triggers. No reserved act is made ready merely by this closure.
+
+## Execution
+
+Resume QG-first under the already accepted unit ceremony. The cleanQG checkpoint9af00f68464b22a6a066f31b8e5426199b9acdbc and witness predecessor438d4acfd2364fcbd132190d2e2e5a16bafa74b3 have been restored through saved evidence and fresh read-only Git checks. D's complete5827-byte restore map SHA2568d19418da3e250cbcfbe8b626f0481498352d5578c8d1420c4af9dd3f13123a0 is saved. Its next ordinary task is the missing unit records, followed by different ordinary/bypass/design checks and existing actual binding/CI/clone/landing gates. Do not redo unchanged implementation/witness work without evidence that requires it.
+
+The ordinary maker's source homes must be exact; registration and paired ledger/ID work must preserve existing prefixes and all holds. Missing E*202 membership cannot be replaced by its headline count. Worker219 inspection, two stale journey bindings and the exact LED save remain held. No current Docker or runtime fact is inferred from historical results.
+
+This audit closure proves no implementation, runtime, floor, Phase1 GREEN, complete witness/stranger clone, examination readiness, sealed enactment or real activation. Those claims remain to be earned by actual product and independent evidence. Root's full-platform goal is active. No new founder question is ready from this closure; future concrete reserved choices are presented at their actual triggers while independent work continues.
