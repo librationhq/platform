@@ -6,6 +6,7 @@ occurs here. Compose only named helpers from the frozen first witness. Neither
 its four test methods nor a second sender engine is inherited or invoked.
 """
 from dataclasses import dataclass
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -248,6 +249,36 @@ class NotificationActivationOrigin(unittest.TestCase):
         self.assertEqual(payload['provenance_class'],'fixture_declared')
         self.assertEqual(len(after['admissions']),len(before['admissions'])+1)
 
+    def _detail_only_delta(self, before, after, delivery, detail):
+        """Complete SQL-row delta: this actual delivery's detail only.
+
+        PostgreSQL JSON numbers are decoded with arbitrary-precision Decimal
+        for fractional values and Python's exact integers, never binary floats.
+        Unchanged rows and every other relation retain their original SQL text.
+        """
+        self.assertEqual(before.keys(),after.keys())
+        for key in before.keys()-{'deliveries'}:
+            self.assertEqual(after[key],before[key],key)
+        keyed=[]
+        for snapshot in (before,after):
+            rows={}
+            for raw in snapshot['deliveries']:
+                row=json.loads(raw,parse_float=Decimal)
+                key=(row['tenant_id'],row['delivery_id'])
+                self.assertNotIn(key,rows,'duplicate actual delivery identity')
+                rows[key]=(raw,row)
+            keyed.append(rows)
+        old,new=keyed
+        self.assertEqual(old.keys(),new.keys(),'delivery rows appeared or disappeared')
+        target=(str(self.f.tenant_id),str(delivery))
+        self.assertIn(target,old,'missing actual control delivery')
+        for key in old.keys()-{target}:
+            self.assertEqual(new[key][0],old[key][0],key)
+        expected=dict(old[target][1])
+        expected['detail']=detail
+        self.assertEqual(new[target][1]['detail'],detail,'intended detail was not stored')
+        self.assertEqual(new[target][1],expected,'another delivery column changed')
+
     def _scope_fixture(self):
         """Additional actual source preflight; missing setup is an apparatus error."""
         f=self.f
@@ -384,7 +415,7 @@ class NotificationActivationOrigin(unittest.TestCase):
             self.assertIsNone(self._delivery(f.data,delivery)[2])
             self._refuses('old sending after real detail write',*self._admit_sql(delivery),code='MISSING_BINDING')
         after=self._snapshot(f.observer)
-        for key in before.keys()-{'deliveries'}: self.assertEqual(after[key],before[key],key)
+        self._detail_only_delta(before,after,delivery,'fictional same-state detail')
         self.assertEqual(self._delivery(f.observer,delivery),(delivery,'sending',None)+self.origin+(f.outbox_id,))
         self._finish()
 
@@ -451,6 +482,8 @@ class NotificationActivationOrigin(unittest.TestCase):
             self.assertEqual(self._delivery(f.data,delivery)[2],second)
             self._refuses('same-value marker and detail do not prepare',*self._admit_sql(delivery),code='MISSING_BINDING')
             self._refuses('later marker value change','UPDATE spine.delivery_projections SET preparation_transaction_id=pg_current_xact_id() WHERE tenant_id=%s AND delivery_id=%s',(f.tenant_id,delivery))
+        after=self._snapshot(f.observer)
+        self._detail_only_delta(unadmitted,after,delivery,'fictional later bookkeeping')
         self.assertEqual(self._delivery(f.observer,delivery),(delivery,'sending',second)+self.origin+(f.outbox_id,))
         self.assertEqual(self._snapshot(f.observer)['admissions'],before['admissions'])
         self._finish()
