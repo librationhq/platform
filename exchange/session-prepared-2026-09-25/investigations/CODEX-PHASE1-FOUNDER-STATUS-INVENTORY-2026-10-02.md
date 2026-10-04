@@ -320,3 +320,8 @@ R255 exact20 backup46686004 and six-file FD1c backup d622f77d are remotely verif
 ## Delivery delta — 2026-10-04 22:17:06 UTC
 
 A2 source and five-command invocation independently qualified; root dispatched A under R253, with N checking actual results. Execution is not yet claimed successful. B combined source plan is ready for the actual post-A2 main, using its existing worktree and exact original records. DL1 awaits Q57's bounded integrated-tree resource decision. The new three-record recovery checkpoint awaits Q58 after root's sandboxed write-tree/index-lock refusal; its publication review passed, but no commit/push occurred. The earlier two approved backups remain remotely verified. All earlier acceptance and private-custody limits stand.
+
+
+## Delivery delta — 2026-10-04 22:48:56 UTC
+
+A2 first reader refused an old attribution; remaining four commands UNRUN and bounded retirement complete. PR303 repaired the commit graph without changing the reviewed tree:03063335437566524d7dd43fa2c48894ba9ddd3c, independently source-qualified by N/root; R2 full gates next. A owns integration, N checks. D froze the unchanged ACT26 private command/admission; N/root qualify before any execution. D also resolves the finite FD1c baseline binding/authority uncertainty. Main remains71fde, prior two backups verified. Q57/Q58 and D1 public-export holds unchanged. No additional capability/floor/runtime-clone acceptance.

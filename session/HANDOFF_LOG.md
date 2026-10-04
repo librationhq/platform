@@ -1759,3 +1759,8 @@ Two bounded backups remotely verified; exact private proposals saved. A2 bb2fcfb
 ### 2026-10-04 22:17:06 UTC — active A2 gate dispatch
 
 A2 source and invocation qualified; A dispatched once under R253 and N checks results. B awaits actual post-A2 main. New Q57/Q58 are pending; the independent recovery-checkpoint filesystem retry and publication remain stopped. Prior two remote backups stand. Goal incomplete; no new main landing or runtime pass is claimed yet.
+
+
+### 2026-10-04 22:48:56 UTC — active source repair checkpoint
+
+A2 R1 gate failed on historical attribution and is closed with bounded retirement. PR303 candidate030633 preserves reviewed treef838 and original branches; N/root source review passed. A qualifies R2 full programme. ACT26 private binding frozen, independent final qualification underway. Main71fde and prior remote backups unchanged; Q57/Q58 pending. Latest active handoff and existing delivery map carry exact source, evidence and next firing. Goal remains incomplete; no pause.
