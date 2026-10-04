@@ -148,7 +148,7 @@ RETURNS TABLE(tenant_digest bytea,actor_digest bytea,notice_digest bytea,approva
     policy_digest bytea,case_tokens_digest bytea,source_epoch bigint,global_source_epoch bigint)
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE t record; o record; n record; a record; g record; c record; tf record;
-    v_tenant uuid; v_source bigint; v_global bigint; tokens jsonb; freeze jsonb;
+    v_tenant uuid; v_source bigint; v_global bigint; tokens jsonb; v_tenant_freeze jsonb;
 BEGIN
     BEGIN v_tenant := spine.current_tenant();
     EXCEPTION WHEN invalid_text_representation THEN
@@ -205,8 +205,8 @@ BEGIN
     IF FOUND THEN
       IF tf.frozen IS NULL OR tf.version IS NULL THEN
         RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MALFORMED_SOURCE'; END IF;
-      freeze:=jsonb_build_array(tf.tenant_id,tf.frozen,tf.version);
-    ELSE freeze:=jsonb_build_array('absent'::text); END IF;
+      v_tenant_freeze:=jsonb_build_array(tf.tenant_id,tf.frozen,tf.version);
+    ELSE v_tenant_freeze:=jsonb_build_array('absent'::text); END IF;
     IF EXISTS(SELECT 1 FROM spine.approval_tokens k WHERE k.tenant_id=p_tenant_id
       AND k.approval_id=p_approval_id AND k.kind='case' AND octet_length(k.digest) IS DISTINCT FROM 32) THEN
       RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MALFORMED_SOURCE'; END IF;
@@ -218,7 +218,7 @@ BEGIN
       sha256(convert_to(E'ACT1/source/v1/actor_seat\n','UTF8') || convert_to(jsonb_build_array(o.tenant_id,o.operator_id,o.active,o.display_name)::text,'UTF8')),
       sha256(convert_to(E'ACT1/source/v1/notice_words\n','UTF8') || convert_to(jsonb_build_array(n.tenant_id,n.notice_id,n.card_id,n.approval_id,n.template_release,n.template_id,n.template_slots,n.instruction,n.urgency,n.safety_adjacent,n.harm_correction,(extract(epoch FROM n.expiry)*1000000)::bigint::text)::text,'UTF8')),
       sha256(convert_to(E'ACT1/source/v1/signed_approval\n','UTF8') || convert_to(jsonb_build_array(a.tenant_id,a.approval_id,a.card_id,encode(a.rendering_hash,'hex'),a.artifact)::text,'UTF8')),
-      sha256(convert_to(E'ACT1/source/v1/send_policy\n','UTF8') || convert_to(jsonb_build_array(jsonb_build_array(g.policy_key,g.value,g.version),jsonb_build_array(c.policy_key,c.value,c.version),freeze)::text,'UTF8')),
+      sha256(convert_to(E'ACT1/source/v1/send_policy\n','UTF8') || convert_to(jsonb_build_array(jsonb_build_array(g.policy_key,g.value,g.version),jsonb_build_array(c.policy_key,c.value,c.version),v_tenant_freeze)::text,'UTF8')),
       sha256(convert_to(E'ACT1/source/v1/case_token_set\n','UTF8') || convert_to(tokens::text,'UTF8')),v_source,v_global;
 END $$;
 

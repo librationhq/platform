@@ -64,3 +64,34 @@ Verified corrected controller52896/SHA256 b062ba15b5d6fa6d5c79b98ffedbf9e3699349
 Read complete handback append; full7825/SHA2563836a84d244f8d9e372eeb664fa318e5cccc65811570b350132ef0b27efd57dc and original6381-byte prefix SHA2567c8e5734f30db2b92a5ab41100f4a40fad6d4a6ea0c25ad7b93bc5f28f4fa93f match. Its bounded correction and UNRUN claims agree with the actual change.
 
 **Scoped source qualification:** no remaining concrete blocking runner source defect was found after this exact correction. Root may judge this finite source qualification and arrange a separate runtime dispatch. Actual parser/apply/import/constructor/role/ACL/lock/deadlock/cleanup/publication results and all53 tests remain UNRUN; all prior source and acceptance limits persist. This recheck arms no execution. Sole write is this append using require_escalated upfront; no other file, Git or runtime action occurred.
+
+## Actual first operation evidence qualification — 2026-10-04
+
+T2 independent read-only qualification of the task-owned native packet after root's separate dispatch. No rerun, native import, SQL, Docker, source edit or Git action occurred during this check. This append preserves the complete prior11403-byte source door. Earlier UNRUN statements remain accurate for their time; the following records the subsequent actual operation.
+
+**Observed disposition: apparatus_error before unittest execution.** One case was attempted: test_positive_chain_and_actual_reader_role. Its child returned2 and supplemental apply failed before case.run. No unittest result key exists. Therefore **zero tests ran; all53 behavioral propositions remain unproved**. The parent's52 unrun names are precisely the remaining selector list; that list must not be read as saying the first test executed or failed behaviorally. Root reports operation exec60441 exit2; packet classification agrees. No safety red, store pass or ACT1 acceptance follows from this result.
+
+### N2 — P1 product SQL parse/apply defect
+
+The actual psycopg.errors.SyntaxError retains SQLSTATE42601, message `syntax error at or near "freeze"`, PostgreSQL statement position15064 and scanner_yyerror diagnostics. The traceback reaches case_caller.py:216 at the exact unchanged supplemental execute. It identifies product SQL line208:
+
+    freeze:=jsonb_build_array(tf.tenant_id,tf.frozen,tf.version);
+
+The inspected frozen product source matches that location; the adjacent ELSE also assigns the same identifier at line209. The apply receipt identifies55987 input bytes, input and applied SHA256 a2e569cedc3686e925d3e059da223e7b244b54317f0d36c1506e3a5ab2ff0cef, actual database act1_store_20261004 and creator act1_store_creator, complete:false. There is no supplemental-result completion file or post-apply catalog/test result. This is an actual native parse failure in the product migration, blocking apply and the build. It supersedes the earlier source-only syntax uncertainty; the prior source qualification was never native apply proof. Different product maker/root own its finite correction and separate qualification. The checker made no source change or retry.
+
+### Identity and finite apparatus evidence
+
+Verified all named packet bytes:
+
+| Actual evidence | Bytes | SHA256 |
+|---|---:|---|
+| Public RESULT.json | 257793 | 4e3321c98792b1fcf55cec1b3ae2f23cbeab9bf6d83e52cb80b96013a53076b3 |
+| Owned RESULT.private.json | 257793 | 4e3321c98792b1fcf55cec1b3ae2f23cbeab9bf6d83e52cb80b96013a53076b3 |
+| Case01 operation-result.json | 134506 | 9e46e5897bbf57c8a0d0830c0650d53283e572a42da7527de1d01c43e719dd63 |
+| Case01 case-result.json | 42716 | cc46616d47a75b986171244e64c35d0f4e15e33c879d9fa840ed2781fa1d6f42 |
+
+Public/private bytes are identical. Public embedded case equals the actual saved case; embedded child equals its actual saved child and declared byte identity. Controller identity matches corrected b062ba15...; caller matches unchanged f668b03e.... Materialized/input literals agree with the reviewed frozen controller. The actual incumbent ledger contains exactly the expected128 distinct versions and hashes. All160 materialization command stdout/stderr hashes, all147 case command hashes and all294 corresponding capture byte/hash identities verify. The152 recorded loaded_before file identities match their actual task-owned product/acquired files. Recorded native versions are CPython3.14.3, psycopg3.3.4 binary/libpq180000, pydantic2.13.5/core2.46.5 and PostgreSQL18.6/pgcrypto1.4. Actual typed PreparedSources preparation completed with exact operation-clock UTC expiry plus one day; runtime role seating and make_fixture were not reached.
+
+Case intent and saved CID share the nonce/image identity. Owned CID49bfdb5f07826c27e02d1581a998b56b7ea9e057899bd985273da75108e19a0d has proved ownership, stopped:true, removed:true, retired:true and empty errors. Capture observations show the owned CID/image/labels before stop/remove, successful stop and removal, then exact-name No such container. Actual NOLOGIN observation is spine_app|f; spine_activation_registrar is absent and recorded absent. Child close and parent cleanup error arrays are empty. N1's corrected projection therefore produced its intended actual observation on this failure path. No registrar role was invented to hide the failed apply.
+
+**Finite qualification:** this packet supports a genuine product SQL parse/apply failure with complete declared retirement evidence. It supports no runtime authority, RLS/ACL/trigger/currentness/lock/deadlock or positive-chain verdict. No live resource probe was performed by this checker; qualification uses the preserved actual owned captures. Product correction, subsequent apparatus qualification and all53 behavioral tests remain owed. All prior broader ACT1/real-gate/send-path/held-source limits persist. Sole write is this authorized append using require_escalated upfront. No execution is armed by this report.

@@ -49,3 +49,13 @@ All held/private/refusal/provider/person/paid/sealed/main/CI restrictions and Q3
 STOP: literal source frozen and returned for independent review; no self-acceptance or runtime dispatch.
 
 Root disposition, 2026-10-04: the frozen §6/§11 explicit interfaces control this first store/reader slice. Do not add an invented inspect_real_readiness API or fixed-return stub. Actual real-gate inspection remains an unimplemented broader ACT1 capability requiring its gate-owner evidence/interface; a constant tuple would not inspect readiness. This resolves the slice boundary above and completes none of PG1, VC1, PO1, KY1, LG1, AV1, EX2, SEC7, ACT0, ACT1, PRES1 or JC1. Fixture-only semantics and MISSING_BINDING for real/non-synthetic evidence remain. No product source changed for this disposition.
+
+## Native apply identifier correction — 2026-10-04
+
+Root supplied the first actual PostgreSQL18.6 supplemental apply failure: SQLSTATE42601, syntax error at or near "freeze", at source line208. No store tests ran; resources were retired without retry. Public result identity supplied by root: evidence/act1-store-native-2026-10-04/RESULT.json257793/SHA2564e3321c98792b1fcf55cec1b3ae2f23cbeab9bf6d83e52cb80b96013a53076b3. I inspected only the prospective SQL declaration/assignment/commitment span145–224 and its four literal identifier occurrences; no native result or SQL execution was performed here.
+
+The bare local identifier freeze is the finite syntax defect identified by that actual failure. Renamed it to v_tenant_freeze in its declaration, present-row assignment, absent-row assignment and policy commitment expression. All four changes are the same identifier rename; reverse substitution exactly reproduces the prior55987-byte/a2e569cedc3686e925d3e059da223e7b244b54317f0d36c1506e3a5ab2ff0cef migration. No source array/order/value, SQL type, predicate, grant, policy or authority semantics changed.
+
+Corrected migration: 56023 bytes/SHA256 02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb. Static checks: exact old identities matched; each of four replacements occurred once; reverse substitutions reproduced the old migration exactly. This is source comparison, not a PostgreSQL parse or behavior result. Python, fixtures, tests, native support/evidence and contract were untouched. The original6956-byte handback prefix is preserved exactly. Only the dispatched SQL and this append were written with require_escalated; no guard refusal, imports/tests/native parsing/DB/install/Git actions occurred.
+
+STOP: corrected source frozen for a different checker and root review. Native re-execution requires its own preparation and dispatch; no passed runtime or acceptance claim follows.
