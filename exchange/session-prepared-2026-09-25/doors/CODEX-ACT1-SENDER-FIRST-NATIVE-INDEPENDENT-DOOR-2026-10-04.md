@@ -129,3 +129,55 @@ The finite initial-four support source is ready for a separately authorized once
 
 This source qualification neither requires future unimplemented S/D1 races before these initial four nor credits those four with later sender race, forgery, subtransaction, RI, rollback, loss or recovery obligations. The prior door's remaining-work list and the withdrawn C1 enum concern stay as recorded. It grants no full sender, native gate, held consumer or full-platform acceptance. All Q39–Q46, sealed/private, real/provider/paid/activation and other existing holds persist. Q46's rejected store contrast execution remains stopped; this independent sender source correction is not a retry or a route around that refusal. Sender runtime has not been dispatched.
 
+## R1 observed evidence review — 2026-10-04
+
+### Disposition
+
+**R1 is an apparatus failure before the first witness body. No sender behavioral pass or failure was observed; the other three selectors are UNRUN. Source cure is required before a separately dispatched new native attempt.** The preceding source qualification remains the historical judgment of those saved bytes; it is not promoted to native acceptance. The R1 evidence now demonstrates an additional concrete fixture defect, P1-N2 below.
+
+This is an independent read-only review of the accepted runner's recorded R1 results and admitted controller-generated captures. I performed no retry, native command, database query, Docker inspection, source edit, import or Git operation. The existing 22,699-byte door prefix remains exact, SHA256 `7eb949d46e7bf862fc52b3e255f4c2c558bb0f95a235ee1fc3d8aa7da4918150`. Root owns acceptance, repair dispatch and any later execution. The reported runner session 68400 exit code 2 is consistent with the recorded apparatus disposition; this review did not reattach to that session.
+
+### Exact result and raw custody
+
+The public `evidence/act1-sender-first-2026-10-04/attempt-r1/RESULT.json` under the named exchange root and private `/private/tmp/libration-act1-sender-first-20261004-r1/RESULT.private.json` are byte-identical: **263,165 bytes / SHA256 `5c0714755fb739c10abf2b464753c918f36f5932363441a61a85337f71f2347b`**. Both were independently read, hashed and parsed. Their overall and effective first-case disposition is `apparatus_error`. Exactly one case exists, ordinal 1, selector `test_positive_fixed_local_full_send`; the selected remaining three methods are explicitly UNRUN.
+
+The specifically admitted private `case-01/case-result.json` reproduces **46,537 bytes / SHA256 `a94a922f114d08fac4684124cdc0027c78db7d1e790cd21376ea12bc31d74205`**. Its identity equals the controller's child-result identity, and its parsed contents equal the embedded complete child result. The child exit code is 2, with empty command stdout/stderr. Its original structured database error and full traceback are retained; the parent's later `ValueError: child apparatus failure or incomplete close` does not replace that original cause.
+
+All **294** declared case raw stdout/stderr captures were read at their literal inventory names and independently checked against their byte counts and SHA256 values: no drift. All 147 command records are sequential and match the corresponding raw stdout/stderr inventory hashes. This review did not enumerate or read unrelated private locations, acquisition files, or held sources.
+
+The recorded controller binding is the independently qualified N1 controller SHA256 `582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a`; caller binding is `b6c2f06cbbb3a3fd84a498bba09cddac62be5423612d851523fc8eb243decc25`; fixture input remains 17,158 bytes / `0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7`. Product six-file and frozen first-witness input identities remain the previously qualified pins recorded above. The result records the same ordinary main basis `f05c1bc6be77437b03643cf3e9b7aac83a8eb36b`, 158 incumbent inputs, 33 effective Python modules, 128 migrations and nine overlays.
+
+The actual raw incumbent ledger at `raw-137.stdout` has 128 entries and equals both the embedded observed ledger and all expected migration pins derived from the recorded incumbent input map. Every one of the 33 effective module names has the recorded attempt-product path and exact bytes/hash in `loaded_before`; no module binding drift was found. The child records 160 loaded-before identities in total and native CPython 3.14.3, psycopg 3.3.4 binary/libpq 180000, pydantic 2.13.5/core 2.46.5. These are observed result/capture bindings; this review did not import those modules or hash files outside the admitted attempt captures. `raw-138.stdout` and `raw-139.stdout` record PostgreSQL/psql 18.6 and pgcrypto 1.4.
+
+### P1-N2 — bare freeze insertion blocks fixture preparation
+
+**Claim:** the selected first case cannot reach either activation supplement or its behavioral witness because the fixture attempts an anonymous freeze-row mutation that incumbent enforcement refuses.
+
+**Exact evidence:** the child original exception is `psycopg.errors.RaiseException`, SQLSTATE `P0001`, from `spine.a_freeze_names_its_human()` at its RAISE. The retained primary diagnostic requires `app.freeze_actor` and `app.freeze_reason` and points to the existing freeze module's transaction-local handling. Its full traceback runs from `case_caller.py:226` through `fixture.prepare_sources:202`, `fixture._campus:156`, `_execute:61`, then psycopg execute. The failed source line is the bare statement `INSERT INTO spine.tenant_send_freeze(tenant_id,frozen) VALUES (%s,false)`.
+
+This is apparatus construction, before seating the witness fixture and before the selected unittest body. The child result has no test observations, supplement apply evidence, seated/after module inventory, combined catalog or durable before/after capture. No synthetic/grant refusal, transport refusal, local receipt, origin/admission preparation or three-seal assertion ran. The failure therefore earns no sender positive or negative behavioral verdict, no installed combined-store/sender catalog qualification, and no consent/race closure. The three later selectors were correctly withheld rather than counted as passes.
+
+**Finite remedy:** root has selected use of the actual pinned `freeze.set_freeze` named throw/lift interface during ordinary fixture construction, before store/grants, to establish the frozen witness's real open freeze-row prerequisite. The maker must preserve the existing human attribution, freeze enforcement and witness/product bytes. This review does not implement or qualify that future source correction; its exact frozen bytes need separate independent re-review. Disabling the guard or treating the setup error as an expected sender refusal would not cure the observed defect.
+
+Severity is P1 because the defect blocks the committed finite native witness plan. No person-risk P0 is demonstrated by these fictional setup observations. The incumbent refusal itself is evidence of the attribution guard acting, not a sender regression.
+
+### Recorded ownership and retirement
+
+The N1 label mismatch did not recur. Early raw create/inspect outputs name the same exact CID `a3ae3bbd3860facc3b77f6cc0e390eb7890af822b6ccca72b7babf3ce97cd434`, cached image `sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2`, sender owner label `act1-sender-first-20261004`, and first-case nonce. Readiness is recorded before the incumbent ledger and child invocation.
+
+The retirement record reports ownership proved, all existing runtime roles restored NOLOGIN, stop/remove completed, retired true, and no cleanup errors. The actual raw retirement chain independently supports that record:
+
+- `raw-141.stdout`, `raw-143.stdout` and `raw-145.stdout` retain the same CID/image/sender-label/nonce inspection tuple before the relevant owned operations.
+- `raw-142.stdout` is `spine_app|f`; the record correctly identifies `spine_activation_registrar` as absent. This is restoration of the existing role, not a claim that the unapplied store registrar was installed.
+- `raw-144.stdout` records stop of the same CID; its deprecated `--time` notice is not a cleanup failure.
+- `raw-146.stdout` records removal of that CID.
+- `raw-147.stderr` records the daemon's `No such container: act1-sender-first-20261004-01` after removal, with the corresponding allowed absent-inspect return code 1.
+
+No controller or child cleanup error is present. These retained outputs support recorded ownership-safe retirement for this attempt. This review performed no fresh inspection of the daemon and makes no broader claim about unrelated resources.
+
+### Boundaries and next step
+
+R1 remains a complete recorded failed apparatus attempt, with one setup failure and three UNRUN selectors. It must remain append-only evidence. The next finite work is the maker's source-only N2 fixture cure and exact independent re-review, followed only if separately authorized by a distinct new native dispatch. This report grants no automatic retry and does not reuse R1's dispatch as continuing permission.
+
+Later S/D1 races, xid8/forgery/subtransaction/rollback witnesses, mint/RI cases, loss/recovery, full sender/native gate and full-platform acceptance remain separate obligations. All existing sealed/private, real/provider/paid/activation and Q39–Q46 holds persist. The rejected Q46 store contrast execution remains stopped; reviewing this independently accepted sender R1 is not a retry or a route around that refusal.
+
