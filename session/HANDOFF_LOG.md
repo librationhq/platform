@@ -1764,3 +1764,13 @@ A2 source and invocation qualified; A dispatched once under R253 and N checks re
 ### 2026-10-04 22:48:56 UTC — active source repair checkpoint
 
 A2 R1 gate failed on historical attribution and is closed with bounded retirement. PR303 candidate030633 preserves reviewed treef838 and original branches; N/root source review passed. A qualifies R2 full programme. ACT26 private binding frozen, independent final qualification underway. Main71fde and prior remote backups unchanged; Q57/Q58 pending. Latest active handoff and existing delivery map carry exact source, evidence and next firing. Goal remains incomplete; no pause.
+
+
+### 2026-10-04 23:31:39 UTC — active evidence and integration checkpoint
+
+ACT support26 passed independent review; FD1 incumbent form baseline reached its meaningful red with qualified source/retirement. A2 full oracle returned0/GREEN with two waivers; private custody/cleanliness correction and independent final acceptance remain before normal PR/CI/landing. Exact evidence and owners are in the newest active handoff and existing delivery map. Q57/Q58 remain pending, prior backups verified, goal active and incomplete. No pause, new merge or full capability/floor acceptance.
+
+
+### 2026-10-04 23:36:52 UTC — approvals and custody update
+
+Q57 FIRST/R257 and Q58 FIRST/R258 are recorded in exchange/FOUNDER-RELEASES-Q57-Q58-2026-10-05.json; no prepared founder question remains pending. A2 bounded custody correction passed distinct/root review, with original failures preserved and source/index/working agreement clean. A completes final local-result and attestation work; required PR/CI/landing remain. D prioritizes the exact Q58 backup check and DL1 combined-gate qualification; ACT runtime facts and FD1 maker basis are retained for their next ready slot. Full restoration is the latest active handoff; no new main merge or platform acceptance.

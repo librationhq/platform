@@ -1,0 +1,22 @@
+{
+  "status": "FOUNDER_SELECTED_FIRST_FOR_BOTH",
+  "recorded_utc": "2026-10-04 23:36:00 UTC",
+  "recording_time_only": true,
+  "selections": [
+    {
+      "question": "Q57",
+      "ruling": "R257",
+      "question_record": "exchange/QUESTIONS-Q57-DL1-INTEGRATED-GATES-2026-10-05.json",
+      "sha256": "2f38c124f5ff47c0c47575f398e952adbb90ae91cce1a629d9def28a10f3d27c",
+      "exact_answer": "Authorize the bounded DL1 integration extension (Recommended)"
+    },
+    {
+      "question": "Q58",
+      "ruling": "R258",
+      "question_record": "exchange/QUESTIONS-Q58-RECOVERY-VERIFICATION-RETRY-2026-10-05.json",
+      "sha256": "72e4ef6e588f3e276a282da626953cce259706c139af7853e475eceb8fa616a4",
+      "exact_answer": "Authorize the exact correction, verification retry and backup (Recommended)"
+    }
+  ],
+  "scope": "Direct founder answers to the displayed questions. Existing referenced packets retain their scopes and history. This reference-only record copies no private proposal, invocation, account coordinates or raw evidence. R257 covers only the bounded DL1 extension; R258 releases only the specific three-record recovery correction, once-only verification retry and normal backup. Other refusals and holds remain. Permission is not successful execution or acceptance."
+}

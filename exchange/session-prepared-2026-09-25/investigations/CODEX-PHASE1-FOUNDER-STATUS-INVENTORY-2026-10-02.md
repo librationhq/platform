@@ -325,3 +325,22 @@ A2 source and five-command invocation independently qualified; root dispatched A
 ## Delivery delta — 2026-10-04 22:48:56 UTC
 
 A2 first reader refused an old attribution; remaining four commands UNRUN and bounded retirement complete. PR303 repaired the commit graph without changing the reviewed tree:03063335437566524d7dd43fa2c48894ba9ddd3c, independently source-qualified by N/root; R2 full gates next. A owns integration, N checks. D froze the unchanged ACT26 private command/admission; N/root qualify before any execution. D also resolves the finite FD1c baseline binding/authority uncertainty. Main remains71fde, prior two backups verified. Q57/Q58 and D1 public-export holds unchanged. No additional capability/floor/runtime-clone acceptance.
+
+
+## Delivery map — 2026-10-04 23:31:39 UTC
+
+| Capability / person benefit | Actual state and evidence | Owner / checker; next action |
+| --- | --- | --- |
+| Shared authority records prevent inconsistent builds | A1 COMPLETE on main71fde. A2 five commands returned0; outer oracle GREEN with two waivers, web371 tests/build passed. Acceptance UNDERWAY: actual source/index match, local custody/cleanliness defects retained. | A / N, root qualification; one opaque custody and permissions correction, independent final result, truthful attestation, normal PR/CI/landing. Then B together from actual main. |
+| Reporting usable without JavaScript | Meaningful incumbent form failure independently VERIFIED: one GET200/pinned964-byte body, one genuine form failure, no setup error; source and exact listener retirement accepted. Product remains unimplemented. | D coherent product assignment from accepted R2 plan; different checker N. Door CODEX-FD1C-INCUMBENT-NATIVE-FORM-INDEPENDENT-RESULT-2026-10-05.md, SHA256 a7bb6f92270f89e01ecd2223a713cb845aec65660500c3fbefd03124e1580401. |
+| Fictional-only activation boundary | Support26 VERIFIED within unit scope; actual E1–E4 product baseline UNRUN. | D binds existing runtime/runner/fixture; N checks, root dispatches. Door CODEX-ACT0-A2-26-RESULT-INDEPENDENT-DOOR-2026-10-05.md, SHA256 654d926e05e0ef1625c4749e953232772de638d8cfde09ef61d031f56bbc79e8. |
+| Honest delivery receipts | Reviewed implementation and old-tree gates retained; combined candidate38504 still BLOCKED on Q57. | A / N; exact granted combined gates and normal landing after answer. No automatic permission expansion. |
+| Consent governs recovery | D1 source and private invocation preserved;10 selectors/47 contexts UNRUN. | Runtime qualification/execution and broader integration remain; excluded source export hold retained. |
+| Recovery from another computer | Two exact unfinished-work backups remotely verified; main source clone matched/fsck passed. Operational reproduction NOT COMPLETE. | Q58 blocks exact three-record recovery retry; original rejected push stays stopped. No raw/private export. |
+
+No new main merge, ledger GREEN promotion, measured floor or completed platform journey is claimed. The existing active handoff carries exact restoration and limits. Q57/Q58 remain pending; all earlier selections retained. Cost stays parked.
+
+
+### 2026-10-04 23:36:52 UTC — approvals and custody update
+
+Q57 FIRST/R257 and Q58 FIRST/R258 are recorded in exchange/FOUNDER-RELEASES-Q57-Q58-2026-10-05.json; no prepared founder question remains pending. A2 bounded custody correction passed distinct/root review, with original failures preserved and source/index/working agreement clean. A completes final local-result and attestation work; required PR/CI/landing remain. D prioritizes the exact Q58 backup check and DL1 combined-gate qualification; ACT runtime facts and FD1 maker basis are retained for their next ready slot. Full restoration is the latest active handoff; no new main merge or platform acceptance.
