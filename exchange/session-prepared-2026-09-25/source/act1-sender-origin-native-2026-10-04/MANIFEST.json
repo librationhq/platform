@@ -585,10 +585,10 @@
   },
   "identity": {
     "creation_and_owner_label": "act1-sender-origin-20261004",
-    "dispatch": "ACT1-SENDER-ORIGIN-8-R1-20261004",
+    "dispatch": "ACT1-SENDER-ORIGIN-8-R2-20261004",
     "port": 55443,
-    "private": "/private/tmp/libration-act1-sender-origin-20261004-r1",
-    "public": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-origin-2026-10-04/attempt-r1"
+    "private": "/private/tmp/libration-act1-sender-origin-20261004-r2",
+    "public": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-origin-2026-10-04/attempt-r2"
   },
   "inherited_target_pins_not_new_measurements": {
     "acquisition": {
@@ -835,7 +835,7 @@
     "checker_required": "different independent door and root",
     "native_verdict": "none",
     "remaining": "all eight native methods, installed/catalog/ledger/positive and full sender/platform obligations",
-    "runtime": "UNARMED/UNRUN"
+    "runtime": "R1 pre-case source-identity stop preserved; R2 UNARMED/UNRUN"
   },
   "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
   "main_manifest": {
@@ -1611,12 +1611,12 @@
   },
   "outputs": {
     "HANDOFF.md": [
-      8708,
-      "9ab01f3b3a76f4c41961af6783dc48a293f337d2568cbdf2103ff164569e3f23"
+      11125,
+      "ef5126ca1547d30b387035e86ae13837343356ec2e7d427337c6739677d163c5"
     ],
     "case_caller.py": [
       55383,
-      "b6e3e1c454016a35b90caa3734e4189ccfb576176910ce44c4bb4e6847b8a955"
+      "f6e9b169c95211a70856a9d3f2970eeb47e5bea5cd662b01bd08d36a98a83d5d"
     ],
     "fixture.py": [
       26689,
@@ -1624,7 +1624,7 @@
     ],
     "operate.py": [
       54351,
-      "df11083a614638f14b61e0286b253fbbcf67ad5a0af5a73f4300f8888e85a256"
+      "3e7e73770a7efbba7c28e66c08ba62976a066db2e08dd1b0b1fd8f1f9576b640"
     ]
   },
   "overlays": {
@@ -1638,6 +1638,219 @@
     "sql": "db/migrations/01NN_notification_activation_store.sql",
     "tenancy": "packages/spine/tenancy.py"
   },
+  "r2_pin_container_repair": {
+    "all_function_class_spans_unchanged": {
+      "case_caller.py": 22,
+      "operate.py": 25
+    },
+    "authority_brief": {
+      "path": "briefs/CODEX-ACT1-ORIGIN-PIN-R2-MAKER-2026-10-04.md",
+      "pin": [
+        2791,
+        "39fafb8410d41da0445bfeba734d59aac1e33e1d4559b6eba54d543edb663e61"
+      ]
+    },
+    "checked_callsite_inventory": {
+      "case_caller.py": [
+        {
+          "expression": "checked(target,(n,h))",
+          "line": 62,
+          "pin_expression": "(n,h)"
+        },
+        {
+          "expression": "checked(target,(n,h))",
+          "line": 67,
+          "pin_expression": "(n,h)"
+        },
+        {
+          "expression": "checked(path,(n,h))",
+          "line": 105,
+          "pin_expression": "(n,h)"
+        },
+        {
+          "expression": "checked(Path(sys.executable).resolve(),(52448,\"cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43\"))",
+          "line": 232,
+          "pin_expression": "(52448,\"cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43\")"
+        },
+        {
+          "expression": "checked(path,manifest[key])",
+          "line": 92,
+          "pin_expression": "manifest[key]"
+        },
+        {
+          "expression": "checked(R/\"acquired.json\",(174090,\"506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544\"))",
+          "line": 231,
+          "pin_expression": "(174090,\"506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544\")"
+        },
+        {
+          "expression": "checked(product/OVERLAYS[label],INPUTS[label][1:])",
+          "line": 298,
+          "pin_expression": "INPUTS[label][1:]"
+        },
+        {
+          "expression": "checked(path,installed[key])",
+          "line": 96,
+          "pin_expression": "installed[key]"
+        }
+      ],
+      "operate.py": [
+        {
+          "expression": "checked(R/\"acquired.json\",A_RECEIPT_PIN)",
+          "line": 428,
+          "pin_expression": "A_RECEIPT_PIN"
+        },
+        {
+          "expression": "checked(R/\"acquisition-intent.json\",A_INTENT_PIN)",
+          "line": 429,
+          "pin_expression": "A_INTENT_PIN"
+        },
+        {
+          "expression": "checked(path,pin)",
+          "line": 437,
+          "pin_expression": "pin"
+        },
+        {
+          "expression": "checked(R/\"wheels\"/name,[size,digest])",
+          "line": 438,
+          "pin_expression": "[size,digest]"
+        },
+        {
+          "expression": "checked(P/origin,[n,h])",
+          "line": 465,
+          "pin_expression": "[n,h]"
+        },
+        {
+          "expression": "checked(SOURCE/\"case_caller.py\",CALLER_PIN)",
+          "line": 425,
+          "pin_expression": "CALLER_PIN"
+        },
+        {
+          "expression": "checked(SOURCE/\"case_caller.py\",CALLER_PIN)",
+          "line": 595,
+          "pin_expression": "CALLER_PIN"
+        },
+        {
+          "expression": "checked(P/path,[n,h])",
+          "line": 635,
+          "pin_expression": "[n,h]"
+        }
+      ]
+    },
+    "checks": {
+      "fixture": "exact R1 byte equality",
+      "handoff_prefix": {
+        "pin": [
+          8708,
+          "9ab01f3b3a76f4c41961af6783dc48a293f337d2568cbdf2103ff164569e3f23"
+        ],
+        "unchanged": true
+      },
+      "inputs": {
+        "count": 32,
+        "drift": []
+      },
+      "maps_selectors": "exact R1 equality",
+      "python": "AST/compile-in-memory only; no compiled execution",
+      "r2_destinations_absent": [
+        "/private/tmp/libration-act1-sender-origin-20261004-r2",
+        "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-origin-2026-10-04/attempt-r2"
+      ]
+    },
+    "concrete_comparisons": {
+      "acquisition_native": "actual receipt dict with list pins equals exact expected dict",
+      "acquisition_site": "actual JSON 1,153 rows are lists; unchanged site_identity builds list rows; no new installed-file measurement",
+      "acquisition_source": "actual receipt and intent dicts equal expected dict",
+      "acquisition_wheels": "actual receipt list of lists equals expected list comprehension",
+      "caller_calls": "unchanged checked() uses list(pin); literal tuples, input slices, installed tuples and manifest lists",
+      "controller_new_list_identity_vs_list_CALLER_PIN": "equal, direct native Python list equality; no normalization",
+      "controller_old_list_identity_vs_tuple_CALLER_PIN": "unequal; bytes/hash equal after value-only conversion",
+      "controller_other_calls": "receipt/intent/native/main list pins and explicit overlay/input/wheel list constructors"
+    },
+    "constant_deltas": {
+      "case_caller.py": {
+        "Name(id='ATTEMPT', ctx=Store())": {
+          "after": "ATTEMPT=Path(\"/private/tmp/libration-act1-sender-origin-20261004-r2\")",
+          "before": "ATTEMPT=Path(\"/private/tmp/libration-act1-sender-origin-20261004-r1\")"
+        },
+        "Name(id='DISPATCH', ctx=Store())": {
+          "after": "DISPATCH=\"ACT1-SENDER-ORIGIN-8-R2-20261004\"",
+          "before": "DISPATCH=\"ACT1-SENDER-ORIGIN-8-R1-20261004\""
+        }
+      },
+      "operate.py": {
+        "Name(id='ATTEMPT', ctx=Store())": {
+          "after": "ATTEMPT=Path(\"/private/tmp/libration-act1-sender-origin-20261004-r2\")",
+          "before": "ATTEMPT=Path(\"/private/tmp/libration-act1-sender-origin-20261004-r1\")"
+        },
+        "Name(id='CALLER_PIN', ctx=Store())": {
+          "after": "CALLER_PIN = [55383, 'f6e9b169c95211a70856a9d3f2970eeb47e5bea5cd662b01bd08d36a98a83d5d']",
+          "before": "CALLER_PIN = (55383, 'b6e3e1c454016a35b90caa3734e4189ccfb576176910ce44c4bb4e6847b8a955')"
+        },
+        "Name(id='DISPATCH', ctx=Store())": {
+          "after": "DISPATCH=\"ACT1-SENDER-ORIGIN-8-R2-20261004\"",
+          "before": "DISPATCH=\"ACT1-SENDER-ORIGIN-8-R1-20261004\""
+        },
+        "Name(id='PUBLIC', ctx=Store())": {
+          "after": "PUBLIC=P/\"evidence/act1-sender-origin-2026-10-04/attempt-r2\"",
+          "before": "PUBLIC=P/\"evidence/act1-sender-origin-2026-10-04/attempt-r1\""
+        }
+      }
+    },
+    "diff_identities_vs_R1": {
+      "case_caller.py": [
+        21638,
+        "f30d0166bc7a6cb1cc694fed11e7008f0f0a093621af8566fb589180d11038e5"
+      ],
+      "operate.py": [
+        6876,
+        "eddfcbe3efdf33b4f33b72988a3a01688b69844f7e2f2eacc6f31ab60b8ac4fc"
+      ]
+    },
+    "historical_fields": "original checks, assignment/diff comparisons and inventories outside this repair object describe the R1 source freeze; function spans remain current because every body is unchanged",
+    "observed_runner_stop": {
+      "path": "evidence/act1-sender-origin-2026-10-04/R1-RUNNER-STOP.md",
+      "pin": [
+        7162,
+        "6f07bc0af4fbd81ee7b84a46563698dc274b2e88cf045ba2df8c5a68cc115308"
+      ]
+    },
+    "original_source_door": {
+      "path": "doors/CODEX-ACT1-SENDER-ORIGIN-NATIVE-INDEPENDENT-DOOR-2026-10-04.md",
+      "pin": [
+        12198,
+        "ef2eff128356c22b14ddde65efbe7a835af99afbc39ccbcbb4609b3c1f3264b6"
+      ]
+    },
+    "prior_commit": "c113ab3d8",
+    "prior_file_pins": {
+      "HANDOFF.md": [
+        8708,
+        "9ab01f3b3a76f4c41961af6783dc48a293f337d2568cbdf2103ff164569e3f23"
+      ],
+      "MANIFEST.json": [
+        63865,
+        "3b3383cfaf42479bf421d045c9abeeeafe2bbe15d22db22c754fd4b4cf004582"
+      ],
+      "case_caller.py": [
+        55383,
+        "b6e3e1c454016a35b90caa3734e4189ccfb576176910ce44c4bb4e6847b8a955"
+      ],
+      "fixture.py": [
+        26689,
+        "3a12d6371a4c66441618d4b055eb0e72041f705abb5bc012f231ba231be79dc3"
+      ],
+      "operate.py": [
+        54351,
+        "df11083a614638f14b61e0286b253fbbcf67ad5a0af5a73f4300f8888e85a256"
+      ]
+    },
+    "runtime": "R1 stopped before cases/no result files; R2 UNARMED/UNRUN; no retry authorized",
+    "self_acceptance": false,
+    "top_level_function_class_spans_unchanged": {
+      "case_caller.py": 15,
+      "operate.py": 25
+    }
+  },
   "schema": "ACT1-SENDER-ORIGIN-NATIVE-SOURCE-v1",
   "selectors": [
     "test_direct_claim_derives_origin_and_refuses_existing_wrong_scopes",
@@ -1650,7 +1863,7 @@
     "test_real_savepoint_rollback_release_and_full_top_level_xid8"
   ],
   "self_acceptance": false,
-  "status": "SOURCE_FROZEN_FOR_INDEPENDENT_DOOR; UNARMED; EIGHT_UNRUN",
+  "status": "R2_SOURCE_FROZEN_FOR_INDEPENDENT_DOOR; UNARMED; EIGHT_UNRUN; R1_PRECASE_PIN_SHAPE_STOP_PRESERVED",
   "tier": "T2 source-only; no cliff act",
   "unchanged_custody_functions": {
     "acquisition_identity": [
