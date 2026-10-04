@@ -1,0 +1,39 @@
+{
+  "recorded_at": "2026-10-04 21:33:12 UTC",
+  "recording_time_only": true,
+  "source": "Direct founder replies to request_user_input_async call_lXItS3esTvxKlwZBmGLEZHBo.",
+  "replies": [
+    {
+      "question_id": "Q53",
+      "ruling": "R253",
+      "form_index": 0,
+      "answer": "Authorize all three cuts’ qualified local gates, CI and normal landing (Recommended)",
+      "question_ref": "exchange/QUESTIONS-Q53-L12-REMAINING-GATES-R2-2026-10-04.json",
+      "sha256": "4d944cdbd29dee54dff16ab529a28331642e82c7c46ced151348ffb985adfc75"
+    },
+    {
+      "question_id": "Q54",
+      "ruling": "R254",
+      "form_index": 2,
+      "answer": "Authorize exact private preservation and limited public record (Recommended)",
+      "question_ref": "exchange/QUESTIONS-Q54-D1-PRIVATE-INVOCATION-2026-10-04.json",
+      "sha256": "00e16d2b396fb8a0d8401a480246577ac1e9511eae4f2b751c9f39962292e8bc"
+    },
+    {
+      "question_id": "Q55",
+      "ruling": "R255",
+      "form_index": 1,
+      "answer": "Authorize the exact 20-record public backup (Recommended)",
+      "question_ref": "exchange/QUESTIONS-Q55-PUBLIC-RECORD-BACKUP-R2-2026-10-04.json",
+      "sha256": "5ae5a17dba96be399953899e8f9cbca87ff50f51a152d368e8b16d61ac0f8359"
+    },
+    {
+      "question_id": "Q56",
+      "ruling": "R256",
+      "form_index": 3,
+      "answer": "Authorize exact private save and additive correction (Recommended)",
+      "question_ref": "exchange/QUESTIONS-Q56-ADDITIVE-CORRECTION-2026-10-05.json"
+    }
+  ],
+  "scope": "Exact displayed selections. R253 is only the specified L12 gates/CI/landing; R254 and R256 grant preservation, not execution; R255 covers only the frozen twenty-record backup. Original rejected pushes/public saves and all unrelated holds remain stopped."
+}
