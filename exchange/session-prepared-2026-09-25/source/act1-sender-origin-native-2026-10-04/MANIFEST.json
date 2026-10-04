@@ -1,0 +1,1877 @@
+{
+  "catalog_body_expected_sets": {
+    "after_sender_and_combined": [
+      "spine.delivery_moves_are_lawful()",
+      "activation.notice_delivery_origin_v1()"
+    ],
+    "after_store": [
+      "spine.delivery_moves_are_lawful()"
+    ]
+  },
+  "changed_top_level_assignments": {
+    "case_caller.py": {
+      "Name(id='ATTEMPT', ctx=Store())": {
+        "after": [
+          69,
+          "b5ab94baddeb9fe1014ff4f3deb93ecd104cf6b9c7193d3a18ec5f20b60d382b"
+        ],
+        "before": [
+          68,
+          "cd74ab8407afd1264bb3f20d381c37e208bb4f9dc4fa295f06bc44f8a8e2d2b4"
+        ]
+      },
+      "Name(id='CREATOR', ctx=Store())": {
+        "after": [
+          36,
+          "5fe76b921f141e33736ee02cb9a1019902d1abe827732cade2d0ca2cbff7150f"
+        ],
+        "before": [
+          29,
+          "7d8941002cb1a53b6dc1a598e4c6718d28d22938e15ec625beeb23527ac1836b"
+        ]
+      },
+      "Name(id='DB', ctx=Store())": {
+        "after": [
+          32,
+          "8babf6859ae3e69825bfdc2bc2feeb7db8792eafd6c1d70eaa4ab01ed728a5c3"
+        ],
+        "before": [
+          31,
+          "ddf3885785a49a55cdb7805c996f148ac4205cac4cd2555f572a930bcbdea520"
+        ]
+      },
+      "Name(id='DISPATCH', ctx=Store())": {
+        "after": [
+          43,
+          "77d51831d89ad1cde40b47ed72ecff6214abcda1ee0484d6215e4196fc60637a"
+        ],
+        "before": [
+          42,
+          "407caf2049eb8f13cbe7899eaca61cfe3d78d25f2f55b6414822df745ec5df60"
+        ]
+      },
+      "Name(id='INPUTS', ctx=Store())": {
+        "after": [
+          4978,
+          "a1ce8fa3f4943e5f4794c556cbc59b1de6bba9e235bbe721450137a5319cff4a"
+        ],
+        "before": [
+          3967,
+          "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
+        ]
+      },
+      "Name(id='PORT', ctx=Store())": {
+        "after": [
+          10,
+          "32a8360b7d6140c3e1fda56adc780ef55cff7d7fa43695d298c8bf8537eb7138"
+        ],
+        "before": [
+          10,
+          "92796465d10ae1b9cf5d591b73b204071e53e07781fa9871a65e8b013e82ab56"
+        ]
+      },
+      "Name(id='SELECTORS', ctx=Store())": {
+        "after": [
+          533,
+          "56e1cb8bf0bab96cd0b8fae45b2854f9f3327a041b54fd977172bf586735996c"
+        ],
+        "before": [
+          230,
+          "e40f2545590627c18b69d5b232a5f90b6b995ea504affeb8e33d189302747294"
+        ]
+      },
+      "Name(id='WITNESS_SELECTORS', ctx=Store())": {
+        "after": [
+          541,
+          "a8010c081209a6b4790ce463785f6d10743e0487b381082ccefb20a1023f7d9b"
+        ],
+        "before": [
+          238,
+          "7518bd4bd5fa2ea3b33a0c77b64088c1084dc59fba0d80b26de051b94fa5220b"
+        ]
+      }
+    },
+    "fixture.py": {
+      "Name(id='FIRST_WITNESS', ctx=Store())": {
+        "after": [
+          223,
+          "468e089e8f294c9c19d43a9c72f408f5e50409b83b05129358dd2d7c5a78ac98"
+        ],
+        "before": null
+      },
+      "Name(id='FIRST_WITNESS_SHA', ctx=Store())": {
+        "after": [
+          86,
+          "26314d382ab55dc71c2bc8103b1689a9caa57e78ce5750730906fb4a2a510d8c"
+        ],
+        "before": null
+      },
+      "Name(id='SELECTORS', ctx=Store())": {
+        "after": [
+          533,
+          "56e1cb8bf0bab96cd0b8fae45b2854f9f3327a041b54fd977172bf586735996c"
+        ],
+        "before": [
+          230,
+          "e40f2545590627c18b69d5b232a5f90b6b995ea504affeb8e33d189302747294"
+        ]
+      }
+    },
+    "operate.py": {
+      "Name(id='ATTEMPT', ctx=Store())": {
+        "after": [
+          69,
+          "b5ab94baddeb9fe1014ff4f3deb93ecd104cf6b9c7193d3a18ec5f20b60d382b"
+        ],
+        "before": [
+          68,
+          "cd74ab8407afd1264bb3f20d381c37e208bb4f9dc4fa295f06bc44f8a8e2d2b4"
+        ]
+      },
+      "Name(id='CALLER_PIN', ctx=Store())": {
+        "after": [
+          88,
+          "054d0256893b5bdb63531207885065db6aaac9a610d690d94bb984b954601092"
+        ],
+        "before": [
+          88,
+          "c27f99b887047283032f6097fd07228e30b7c95c585631ba113db5202208d070"
+        ]
+      },
+      "Name(id='CREATOR', ctx=Store())": {
+        "after": [
+          36,
+          "5fe76b921f141e33736ee02cb9a1019902d1abe827732cade2d0ca2cbff7150f"
+        ],
+        "before": [
+          29,
+          "7d8941002cb1a53b6dc1a598e4c6718d28d22938e15ec625beeb23527ac1836b"
+        ]
+      },
+      "Name(id='DB', ctx=Store())": {
+        "after": [
+          32,
+          "8babf6859ae3e69825bfdc2bc2feeb7db8792eafd6c1d70eaa4ab01ed728a5c3"
+        ],
+        "before": [
+          31,
+          "ddf3885785a49a55cdb7805c996f148ac4205cac4cd2555f572a930bcbdea520"
+        ]
+      },
+      "Name(id='DISPATCH', ctx=Store())": {
+        "after": [
+          43,
+          "77d51831d89ad1cde40b47ed72ecff6214abcda1ee0484d6215e4196fc60637a"
+        ],
+        "before": [
+          42,
+          "407caf2049eb8f13cbe7899eaca61cfe3d78d25f2f55b6414822df745ec5df60"
+        ]
+      },
+      "Name(id='INPUTS', ctx=Store())": {
+        "after": [
+          4978,
+          "a1ce8fa3f4943e5f4794c556cbc59b1de6bba9e235bbe721450137a5319cff4a"
+        ],
+        "before": [
+          3967,
+          "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
+        ]
+      },
+      "Name(id='PORT', ctx=Store())": {
+        "after": [
+          10,
+          "32a8360b7d6140c3e1fda56adc780ef55cff7d7fa43695d298c8bf8537eb7138"
+        ],
+        "before": [
+          10,
+          "92796465d10ae1b9cf5d591b73b204071e53e07781fa9871a65e8b013e82ab56"
+        ]
+      },
+      "Name(id='PUBLIC', ctx=Store())": {
+        "after": [
+          60,
+          "812e59533df41d83365808de4a72e05f32e63eb94262eff1cfffca1fc12c8961"
+        ],
+        "before": [
+          59,
+          "d87d5b6b74067a806e74b81568ee2a74ac7d6f893e61d923c78da0114dc2e7cd"
+        ]
+      },
+      "Name(id='SELECTORS', ctx=Store())": {
+        "after": [
+          533,
+          "56e1cb8bf0bab96cd0b8fae45b2854f9f3327a041b54fd977172bf586735996c"
+        ],
+        "before": [
+          230,
+          "e40f2545590627c18b69d5b232a5f90b6b995ea504affeb8e33d189302747294"
+        ]
+      },
+      "Name(id='SOURCE', ctx=Store())": {
+        "after": [
+          54,
+          "7beaabe9011911b959c2fe01cd8ac57381e7406872336b5d543075aa18af0768"
+        ],
+        "before": [
+          47,
+          "7b4277939ada4e5776abccd55011b384ec4d5e4de4f3d62ea1c8524a7b6cb9de"
+        ]
+      }
+    }
+  },
+  "changes": {
+    "case_caller.py": {
+      "added": [],
+      "changed": [
+        "modules",
+        "catalog",
+        "Result",
+        "main"
+      ],
+      "deleted": []
+    },
+    "fixture.py": {
+      "added": [
+        "_freeze_campus",
+        "_grant",
+        "_resource_stamps",
+        "_seat_campus"
+      ],
+      "changed": [
+        "PreparedSources",
+        "_campus",
+        "prepare_sources",
+        "provision_control",
+        "make_fixture"
+      ],
+      "deleted": []
+    },
+    "operate.py": {
+      "added": [],
+      "changed": [
+        "owned",
+        "run_case",
+        "run",
+        "main"
+      ],
+      "deleted": []
+    }
+  },
+  "checks": {
+    "caller_pin_matches": true,
+    "custody_spans_identical": 12,
+    "destinations_absent": [
+      "/private/tmp/libration-act1-sender-origin-20261004-r1",
+      "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-origin-2026-10-04/attempt-r1"
+    ],
+    "main_manifest": {
+      "count": 158,
+      "drift": [],
+      "migrations": 128,
+      "read_mechanism": "exact admitted git show origin/main:path"
+    },
+    "ordinary_runtime_inputs": {
+      "count": 32,
+      "drift": []
+    },
+    "python": "AST parse and compile-in-memory PASS; zero compiled execution/import",
+    "selectors_match": true,
+    "source_files_only": [
+      "fixture.py",
+      "case_caller.py",
+      "operate.py",
+      "HANDOFF.md",
+      "MANIFEST.json"
+    ]
+  },
+  "classification": {
+    "catalog_persistence_lifecycle": "apparatus_error; stop",
+    "later_test_native": "semantic_failure; original diagnostics; no pass",
+    "outer_native_observer": "semantic_failure with actual counters and native_observation_failed; exact interrupted remains apparatus; stop",
+    "priority": [
+      "exact child interrupted",
+      "exact first/origin _fixture and origin _scope_fixture",
+      "exact witness/unittest lifecycle",
+      "exact origin selected-method frame",
+      "incomplete execution"
+    ]
+  },
+  "composition_aliases": {
+    "first_witness": "act1_sender_first_witness",
+    "fixture": "act1_sender_origin_owned_factory",
+    "origin_witness": "act1_sender_origin_witness"
+  },
+  "diff_identities": {
+    "case_caller.py": [
+      49527,
+      "9269680c2d9478af3563f786133a2e8ae0eb705812147a16fffa7e90e450f229"
+    ],
+    "fixture.py": [
+      27421,
+      "2af270032e2d108be9236f59101e8c41bdf08bd5937205eae0c6a45e520ea9fe"
+    ],
+    "operate.py": [
+      15852,
+      "c306ede16af37e69ea2980925e10a976fd5563e14f59b1779bf8c76f92352402"
+    ]
+  },
+  "function_pins": {
+    "case_caller.py": {
+      "Result": [
+        2061,
+        "8d46751fed06e66f40c08df98c1fd10d594c2419bf936e6f3d53c5bf6fe4caf1"
+      ],
+      "capture_inventory": [
+        391,
+        "f843031499a32834bae49c57362af3daa5112e67f35832efdeff8cf433b11201"
+      ],
+      "catalog": [
+        4351,
+        "feb9e118f1af66ff89307db62ba7005f7a6fe5c0b5862cd13894d60d0cda4217"
+      ],
+      "checked": [
+        157,
+        "8b3445355e8e2c0a8fc1c42517c95ccc603e3c95797d3bc8387690e784a5cfe5"
+      ],
+      "encode": [
+        256,
+        "2cd08ef3d7653ccc295f39360a773a76f5ff2f47c716a2c6eaf92ebee89268a5"
+      ],
+      "exception_info": [
+        851,
+        "ed6937234cec9e02175bf08c8c0c3db3834d2a4651f3725a85261f584af82bd4"
+      ],
+      "interrupted": [
+        87,
+        "d05c34256a9824608919da2a01a89b2496a419ef12b61cd47b6909ae263c651d"
+      ],
+      "load_exact": [
+        505,
+        "fa2fc90085b8c37c8191055e2ca3868fd949d2886b39c50835e8efd20fe86504"
+      ],
+      "main": [
+        15609,
+        "7593261f1f214df972c236b560513a0002c4a42bb49fd61e0258a4e99d4a3e6e"
+      ],
+      "modules": [
+        2090,
+        "00ccc67bbe8a48e98cc42b5120c702ee245c1539fa6ae808d4ceb13d7dee1b98"
+      ],
+      "one": [
+        143,
+        "16d734aab39f4687904394a69a120272837158461eebed2c7a42ef5c4aaa14e5"
+      ],
+      "result_record": [
+        595,
+        "5fec8f3eae98414652b63ef46a4ed4d9992cb51f327690421633a18a10bd0fe1"
+      ],
+      "rows": [
+        161,
+        "edb242b21574bb6761cd8e737b16eb67fa61d2a50da769106020f920d88da2b5"
+      ],
+      "sha": [
+        52,
+        "fc34e9bc84813da0380222e9d74c60094d9779ffec78356a51ae065833b3b3d0"
+      ],
+      "write": [
+        117,
+        "3655ff9d4a2752c9f2ae6f987fb989281e1ca918fdede78cfad7c2e7af54f986"
+      ]
+    },
+    "fixture.py": {
+      "CampusSources": [
+        263,
+        "76d330205b1a94c7f26147a29b7fe63ccd553c174bab001b3a53d0606ed635da"
+      ],
+      "PreparedSources": [
+        310,
+        "79569c14717fc809af583f538aed63309d00e8a1e5b75e8dc094d79bfd3871f0"
+      ],
+      "_campus": [
+        4224,
+        "80e91c54672dbfa2da93f3b219862a57c963d2e0a1cd6e3b6eab280297d18110"
+      ],
+      "_context": [
+        105,
+        "941e24b5a031f757c74d0c8d202e7969610e23e971565f781ac0768d2fe41c3e"
+      ],
+      "_execute": [
+        99,
+        "b1d0c9455538ce5d0aefa92521449fff05f0d1ffbbcfae593cd717d59d7bd320"
+      ],
+      "_freeze_campus": [
+        1919,
+        "41dd09c4fdec1fe18ddcf158e431f42efb4fc515954593921882e4fc8f9e8f01"
+      ],
+      "_grant": [
+        1222,
+        "f2e679f9b64cef07e64ced33614085fa22f7324f56e1ebc864939db8b35f723e"
+      ],
+      "_idle": [
+        367,
+        "6ac7848c91fc3f613708aa1c79079c36c5e8b1d02d16bc124b46b50079314091"
+      ],
+      "_module": [
+        156,
+        "d3a216b42ab8e560ded1e503befea6f13ed2c539fb52f61381d4cfafdb58461e"
+      ],
+      "_one": [
+        235,
+        "d32a225e91f1b8f1090839c1ea8d9756ab19f6c1a4fa387995b01c84d5570c1e"
+      ],
+      "_owner": [
+        385,
+        "740d5a5582098d983d8fedf46f8a8eccbe066962e005cad22eba0ee258f237f6"
+      ],
+      "_resource_stamps": [
+        1469,
+        "08f7090c764e90a9fc5f3070f92185d3a70280a30efa589b7aa556f5f5ad4782"
+      ],
+      "_runtime": [
+        1088,
+        "15a9f71448f7bcd8b93295586d1d4108321c26eb4cd3d457dcde4d19910aa9bb"
+      ],
+      "_seat": [
+        298,
+        "3aa7644521ca3cae03d79606b6d4058d2a8ac867bf1b477ede1d85271306c124"
+      ],
+      "_seat_campus": [
+        1150,
+        "37df1307608cb6b03a66575bd3036fd8b0a727011a480c40832f7e4b8f714fe6"
+      ],
+      "make_fixture": [
+        6257,
+        "b99d3c0cb7c858b9ab69ac365d97f8a631c0750072ea10b9df32c72d6d051709"
+      ],
+      "prepare_sources": [
+        4170,
+        "8b0d1cc48ed8f5e074f042b133eae70e7e3f1a504a8aa6ce94ff86d8aa0a4638"
+      ],
+      "provision_control": [
+        1090,
+        "f8f5d619782b740694fca31916172ee71cc48a1b6c61a4c140d214065da7a9b4"
+      ]
+    },
+    "operate.py": {
+      "acquisition_identity": [
+        983,
+        "3b79acfe7834e696a20ade71121fd06560a66c65a81b3d646e16741a0bcfe01a"
+      ],
+      "basis": [
+        192,
+        "3d7baa5158c2ed6d62b74573e70b719adac22185a39207bc37506548c5a322f0"
+      ],
+      "captured_files": [
+        167,
+        "23c5e5b7d1a470617bc31efa7a44498c483df7c1c36b672d8763aa39e34c9206"
+      ],
+      "checked": [
+        160,
+        "ef7b9fd5077b843121b2a7bf12423f4ca3ea8cfe95e6cdebf46b44dcabc58617"
+      ],
+      "command": [
+        1465,
+        "b7f9a1320c28d1f324994087d2fc1f904f0c1a07c7dec82c6240a234dcbf168b"
+      ],
+      "docker": [
+        167,
+        "ecd55b2729ae91300c20e565e629afee630a6f8ce10f1d287842e8a7204e613f"
+      ],
+      "ensure_owned": [
+        166,
+        "11d0322e8231d011476087123989dcbd2b9cc0310bcff0337970821e3d85e51a"
+      ],
+      "inspect": [
+        761,
+        "f72c73d7c03fe0c7808c48d533e608794899024a88f31dd3ebc1abd689c275fd"
+      ],
+      "interrupted": [
+        316,
+        "51db65671c438fedf6b40c2e654ca5cf371c990f93a2c8c942f2a2471da8b378"
+      ],
+      "main": [
+        741,
+        "a1ea3996b204734777d82fbdbb7dc1a32484a2a03b2f6c6519179e65d9587b31"
+      ],
+      "materialize": [
+        1402,
+        "9ea3433c6e64a326585ecdc14a537c853662adae111dc37ec26403c94168b6c2"
+      ],
+      "owned": [
+        326,
+        "eca3ec3373988089dc693905aa1777866caa0e27340f7862fb47cde1fdabacd4"
+      ],
+      "problem": [
+        411,
+        "599fb6016cfc9c4e67cf62b528375661542b0f149eee6f4c1c95dda75782bd77"
+      ],
+      "psql": [
+        210,
+        "ed13fac3ffe86a0f5417cb5aed9c0d200bbbf101cb98b34582726251764da459"
+      ],
+      "read_child": [
+        436,
+        "42ff71dd19d39b632742c7eb7786c345483fb1844f23c2acaa5f0dfd9124462b"
+      ],
+      "redacted": [
+        452,
+        "76bb8fb6d05c96f63a597919426d1bf61cfd824b1f65e51feef2a57f1196804d"
+      ],
+      "remaining": [
+        158,
+        "11d81fff7da8bfc46cf4834fbdd1e626231b05fadbc85bd46c4b2d7a70bfde90"
+      ],
+      "retire": [
+        2616,
+        "837fbced843b22e93389117daeede79763fbc9a64a048a0cefc1880c2de0eca3"
+      ],
+      "run": [
+        2637,
+        "a82c92e7b3752f049623549e19f6b15398277672a23d35f80116d70ccf43016e"
+      ],
+      "run_case": [
+        7017,
+        "299f6e214ebd0ad16319eddc9a6f244142ddcce7ced5c1b7aaf6ed1d265eabbb"
+      ],
+      "save": [
+        457,
+        "0e10d7f8ae199ebd926bbacd86b72342d73eeb4b32aada04956dca755ac1949d"
+      ],
+      "sha": [
+        52,
+        "fc34e9bc84813da0380222e9d74c60094d9779ffec78356a51ae065833b3b3d0"
+      ],
+      "site_identity": [
+        574,
+        "f48a96a37e784d080230238a8bbe30758219b603326a4c8eefab40bdb72b2ccc"
+      ],
+      "source_identity": [
+        141,
+        "2e6a608e783acdaf9bf757f31328ff1323184d8c7a74e67fb788bd9f4facd503"
+      ],
+      "terminate": [
+        713,
+        "93238c3755fe9da4ce921f59eb68d5e94003eb7dd09128a61c898a9c45bf5710"
+      ]
+    }
+  },
+  "function_span_boundary": "ast.get_source_segment for top-level function/class; no trailing newline",
+  "historical_initial_four": {
+    "commit": "6223c5cd38e25d1fbc0f54e26d53478bcb218134",
+    "pins": {
+      "HANDOFF.md": [
+        12157,
+        "a6b087e75ceb32b3c8318aa6b11c1b22f4fe7afd9c4627b0672f21ac8dc5a8ab"
+      ],
+      "MANIFEST.json": [
+        82785,
+        "e5df45504b869b171f71014129e6d75692cc55e5293e9b54fdd16cc9c4190450"
+      ],
+      "case_caller.py": [
+        47008,
+        "0af994de2f9f42152876436c31cf970ed8d7ce1d25c5e7f7c50662b8c673b8a1"
+      ],
+      "fixture.py": [
+        19560,
+        "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+      ],
+      "operate.py": [
+        53074,
+        "6957be2ff7bf89fa805a77ac5b941f46568db2d167fad4ae36021a1e4d6bedca"
+      ]
+    },
+    "read_mechanism": "exact git show commit:path; provenance only, not new live runtime dependencies"
+  },
+  "identity": {
+    "creation_and_owner_label": "act1-sender-origin-20261004",
+    "dispatch": "ACT1-SENDER-ORIGIN-8-R1-20261004",
+    "port": 55443,
+    "private": "/private/tmp/libration-act1-sender-origin-20261004-r1",
+    "public": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-origin-2026-10-04/attempt-r1"
+  },
+  "inherited_target_pins_not_new_measurements": {
+    "acquisition": {
+      "A_INTENT_PIN": [
+        286,
+        "2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c"
+      ],
+      "A_PRODUCER": {
+        "case_caller": "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750",
+        "operate": "01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9"
+      },
+      "A_RECEIPT_PIN": [
+        174090,
+        "506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544"
+      ]
+    },
+    "native": {
+      "/Applications/Docker.app/Contents/Resources/bin/docker": [
+        42998560,
+        "1ab15b88db480318cc18a8b9def555e21b3c6afae1543bfa28191ec9b4fc8ce0"
+      ],
+      "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/Python": [
+        5438400,
+        "e5728c35bdc26dee85e45b3fb94780afc1c9f97ced6b0af64d54e4eab3422e0a"
+      ],
+      "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14": [
+        52448,
+        "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+      ],
+      "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ensurepip/_bundled/pip-26.0-py3-none-any.whl": [
+        1787564,
+        "1ab61ea65559aee4de1f1775468577d54c3e5850cf0ee1ccdef45510c9a6102a"
+      ]
+    },
+    "wheels": [
+      [
+        "psycopg-3.3.4-py3-none-any.whl",
+        213001,
+        "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a",
+        "https://files.pythonhosted.org/packages/5c/e0/7b3dee031daae7743609ce3c746565d4a3ed7c2c186479eb48e34e838c64/psycopg-3.3.4-py3-none-any.whl"
+      ],
+      [
+        "psycopg_binary-3.3.4-cp314-cp314-macosx_11_0_arm64.whl",
+        4687023,
+        "1fbaa292a3c8bb61b45df1ad3da1908ccee7cb889db9425e3557d9e34e2a4829",
+        "https://files.pythonhosted.org/packages/92/58/5b40dbc9d839045c9dae956960e4fb6d20bcabe6c59a2aa34fc3a371913f/psycopg_binary-3.3.4-cp314-cp314-macosx_11_0_arm64.whl"
+      ],
+      [
+        "pydantic-2.13.5-py3-none-any.whl",
+        472589,
+        "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73",
+        "https://files.pythonhosted.org/packages/eb/47/c95ffc2009878c7aac0c5e08528022dcb885933252a88b5f170058014464/pydantic-2.13.5-py3-none-any.whl"
+      ],
+      [
+        "pydantic_core-2.46.5-cp314-cp314-macosx_11_0_arm64.whl",
+        1920497,
+        "1a353f84de772f423b5ffb11d7ae352fbbef0f446f3c0b0af0f8236d7233606e",
+        "https://files.pythonhosted.org/packages/ae/d5/d8a4eb6d6c7f66b91dd37c576d76e9e60fba900caf5372c17bcf949febc2/pydantic_core-2.46.5-cp314-cp314-macosx_11_0_arm64.whl"
+      ],
+      [
+        "annotated_types-0.8.0-py3-none-any.whl",
+        13427,
+        "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+        "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl"
+      ],
+      [
+        "typing_inspection-0.4.4-py3-none-any.whl",
+        14750,
+        "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+        "https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl"
+      ],
+      [
+        "typing_extensions-4.16.0-py3-none-any.whl",
+        45571,
+        "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+        "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+      ]
+    ]
+  },
+  "inputs": {
+    "authority": [
+      "source/act1-store-2026-10-04/packages/spine/activation/authority.py",
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "custody_0": [
+      "briefs/CODEX-ACT1-SENDER-FIRST-NATIVE-MAKER-2026-10-04.md",
+      10127,
+      "9c7b0ec73a8d5c25da46489620479690d3ede690389262ac2d1eaee98f2df9d5"
+    ],
+    "custody_1": [
+      "doors/CODEX-ACT1-SENDER-FIRST-WITNESS-INDEPENDENT-DOOR-2026-10-04.md",
+      14752,
+      "f238d25e9afc947b0e25a002718b024c048158abdb5e589825117221adfb151c"
+    ],
+    "custody_10": [
+      "source/act1-store-runtime-2026-10-04/HANDOFF.md",
+      12668,
+      "7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8"
+    ],
+    "custody_11": [
+      "witnesses/act1-incumbent-authority-2026-10-04/test_activation_incumbent.py",
+      18307,
+      "f2e4c2582e6dc35848ce184d009ae7e6b93f113c0ffff48d1633d790c9e1b1b7"
+    ],
+    "custody_12": [
+      "source/act1-store-native-2026-10-04/operate.py",
+      50461,
+      "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+    ],
+    "custody_13": [
+      "source/act1-store-native-2026-10-04/case_caller.py",
+      43101,
+      "606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a"
+    ],
+    "custody_14": [
+      "source/act1-store-runtime-2026-10-04/fixture.py",
+      19004,
+      "b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd"
+    ],
+    "custody_2": [
+      "witnesses/act1-sender-first-2026-10-04/HANDOFF.md",
+      19104,
+      "6f6e878e6568ee76289bb10f5c6b8c6c30e3f4fdc5bcdfdb19c76b888738a659"
+    ],
+    "custody_3": [
+      "doors/CODEX-ACT1-SENDER-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md",
+      31859,
+      "11340fd91c06829e721bd7a99395c122845fce100db65e701f6eceafd63a52be"
+    ],
+    "custody_4": [
+      "source/act1-sender-2026-10-04/HANDOFF.md",
+      31594,
+      "e1734fc0f93dcc3f8b154135cded501c8acab01d2923117353448d4f4d606d36"
+    ],
+    "custody_5": [
+      "source/act1-sender-2026-10-04/MANIFEST.json",
+      15715,
+      "3443d586571d1ed606842bc415b9da96b1d2cacfa325956e54ac45b85a7e1fea"
+    ],
+    "custody_6": [
+      "investigations/CODEX-ACT1-SENDER-INTEGRATION-CONTRACT-2026-10-04.md",
+      69112,
+      "27c0e5dedb89ef6268289b62f21e3fe6755953cb126c5a77cbf600ac630077d4"
+    ],
+    "custody_7": [
+      "investigations/CODEX-ACT1-FIRST-SLICE-CONTRACT-2026-10-04.md",
+      63185,
+      "84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391"
+    ],
+    "custody_8": [
+      "source/act1-store-native-2026-10-04/HANDOFF.md",
+      21352,
+      "fd2faaee0e25c2f63bb4e932bfc5d3b000b33b5d4c9ff9484e2cda9fd802d232"
+    ],
+    "custody_9": [
+      "doors/CODEX-ACT1-STORE-NATIVE-INDEPENDENT-DOOR-2026-10-04.md",
+      75866,
+      "2105cc12b2f8a0aec7e93faa3a83030e55c121249c157c471a7e30b7a1adc7a0"
+    ],
+    "dispatch": [
+      "source/act1-sender-2026-10-04/packages/spine/notify/dispatch.py",
+      60904,
+      "d5b973457b092dc25c86cb47eaa3c37c3e2c75687a5f08fb7becc5c348c82b6c"
+    ],
+    "entry": [
+      "source/act1-sender-2026-10-04/packages/spine/notify/entry.py",
+      17380,
+      "896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1"
+    ],
+    "first_witness": [
+      "witnesses/act1-sender-first-2026-10-04/test_notification_activation_sender.py",
+      30098,
+      "95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188"
+    ],
+    "fixture": [
+      "source/act1-sender-origin-native-2026-10-04/fixture.py",
+      26689,
+      "3a12d6371a4c66441618d4b055eb0e72041f705abb5bc012f231ba231be79dc3"
+    ],
+    "init": [
+      "source/act1-store-2026-10-04/packages/spine/activation/__init__.py",
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "locking": [
+      "source/act1-sender-2026-10-04/packages/spine/notify/locking.py",
+      2530,
+      "a052e41999cbfea84386594ec1454c3a1a022ff3ac38b216c3ff025d675340b6"
+    ],
+    "origin_custody_0": [
+      "briefs/CODEX-ACT1-SENDER-ORIGIN-NATIVE-MAKER-2026-10-04.md",
+      10050,
+      "4742ac5a3c668919c2b55a71a77a93f0ca06debc612d910336ce81bf0116b46b"
+    ],
+    "origin_custody_1": [
+      "witnesses/act1-sender-origin-2026-10-04/HANDOFF.md",
+      22850,
+      "14e0c758e84f9cb5d013a88cabb7e9fe0fd55c55a2cb6ae22d7e073a341b8ac0"
+    ],
+    "origin_custody_2": [
+      "doors/CODEX-ACT1-SENDER-ORIGIN-WITNESS-INDEPENDENT-DOOR-2026-10-04.md",
+      34906,
+      "d1d18ec1213503b4b71fbfacbb7f688ebb916b6a09712e773e54eb7df56953dd"
+    ],
+    "origin_custody_3": [
+      "doors/CODEX-ACT1-SENDER-FIRST-NATIVE-INDEPENDENT-DOOR-2026-10-04.md",
+      42366,
+      "3413d707a6a9e557f3b77db24ba659a9438f54070bb23d26b74da0e76b5f1f41"
+    ],
+    "origin_r2_integration_door": [
+      "doors/CODEX-ACT1-SENDER-R2-INTEGRATION-INDEPENDENT-DOOR-2026-10-04.md",
+      38090,
+      "041f4685484aeba58a4efc3cdea42c4b6488fbaec650c1a971bb493684059160"
+    ],
+    "send": [
+      "source/act1-sender-2026-10-04/packages/spine/notify/send.py",
+      96444,
+      "d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f"
+    ],
+    "sender_sql": [
+      "source/act1-sender-2026-10-04/db/migrations/01NN_notification_activation_send_binding.sql",
+      40434,
+      "856ce968fd4b964c110c56c1fbb227f7da01b4ab5f6865e89f8d2d11fdcb1c69"
+    ],
+    "sql": [
+      "source/act1-store-2026-10-04/db/migrations/01NN_notification_activation_store.sql",
+      56023,
+      "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+    ],
+    "tenancy": [
+      "source/act1-sender-2026-10-04/packages/spine/tenancy.py",
+      8608,
+      "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
+    ],
+    "witness": [
+      "witnesses/act1-sender-origin-2026-10-04/test_notification_activation_origin.py",
+      32620,
+      "91042eba8917edc9962b3c4235dada35e6163c12007eee14b16bf8b38e17c8dd"
+    ]
+  },
+  "limits": {
+    "Q39_Q46": "held; refused store contrast remains stopped",
+    "checker_required": "different independent door and root",
+    "native_verdict": "none",
+    "remaining": "all eight native methods, installed/catalog/ledger/positive and full sender/platform obligations",
+    "runtime": "UNARMED/UNRUN"
+  },
+  "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "main_manifest": {
+    "db/migrations/0001_tenants_and_rls.sql": [
+      3540,
+      "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    ],
+    "db/migrations/0002_sealed_store.sql": [
+      12625,
+      "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    ],
+    "db/migrations/0003_cards_and_tuple.sql": [
+      7770,
+      "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    ],
+    "db/migrations/0004_intake_and_cures.sql": [
+      11447,
+      "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    ],
+    "db/migrations/0005_releases.sql": [
+      18024,
+      "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    ],
+    "db/migrations/0006_approvals_and_projections.sql": [
+      10667,
+      "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    ],
+    "db/migrations/0007_retention_and_residue.sql": [
+      11927,
+      "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    ],
+    "db/migrations/0008_intake_read_paths.sql": [
+      5493,
+      "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0"
+    ],
+    "db/migrations/0009_anchor_resolution.sql": [
+      2904,
+      "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096"
+    ],
+    "db/migrations/0010_overflow_channel.sql": [
+      5382,
+      "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b"
+    ],
+    "db/migrations/0011_content_keys.sql": [
+      5680,
+      "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f"
+    ],
+    "db/migrations/0012_burst_deferral.sql": [
+      3508,
+      "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e"
+    ],
+    "db/migrations/0013_triage_floor.sql": [
+      4070,
+      "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f"
+    ],
+    "db/migrations/0014_triage_read_paths.sql": [
+      3079,
+      "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663"
+    ],
+    "db/migrations/0015_console_read_path.sql": [
+      7495,
+      "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2"
+    ],
+    "db/migrations/0016_queue_is_cards.sql": [
+      4333,
+      "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153"
+    ],
+    "db/migrations/0017_console_definer_view.sql": [
+      6633,
+      "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072"
+    ],
+    "db/migrations/0018_one_triage_order.sql": [
+      9744,
+      "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93"
+    ],
+    "db/migrations/0019_queue_honesty.sql": [
+      4251,
+      "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360"
+    ],
+    "db/migrations/0020_overflow_is_visible.sql": [
+      2840,
+      "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356"
+    ],
+    "db/migrations/0021_shred_from_the_record.sql": [
+      5810,
+      "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7"
+    ],
+    "db/migrations/0022_no_phantom_cards.sql": [
+      3923,
+      "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3"
+    ],
+    "db/migrations/0023_backlog_says_deferred.sql": [
+      2854,
+      "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c"
+    ],
+    "db/migrations/0024_the_queue_filters_early.sql": [
+      4507,
+      "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d"
+    ],
+    "db/migrations/0025_raw_is_not_understood.sql": [
+      4849,
+      "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b"
+    ],
+    "db/migrations/0026_declined_is_not_understood.sql": [
+      4939,
+      "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e"
+    ],
+    "db/migrations/0027_the_comment_says_four_states.sql": [
+      2345,
+      "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd"
+    ],
+    "db/migrations/0028_the_evidence_and_its_read_time_shield.sql": [
+      8344,
+      "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb"
+    ],
+    "db/migrations/0029_the_shield_learns_about_shredding.sql": [
+      9262,
+      "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff"
+    ],
+    "db/migrations/0030_the_shred_follows_the_ancestry.sql": [
+      5550,
+      "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368"
+    ],
+    "db/migrations/0031_the_graph_release.sql": [
+      11411,
+      "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732"
+    ],
+    "db/migrations/0032_the_synthetic_campus_graph.sql": [
+      10582,
+      "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e"
+    ],
+    "db/migrations/0033_the_quarantine_follows_the_edges.sql": [
+      6387,
+      "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f"
+    ],
+    "db/migrations/0034_the_type_gate_survives_replica_mode.sql": [
+      2801,
+      "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166"
+    ],
+    "db/migrations/0035_the_ri_hardening_becomes_a_law.sql": [
+      5623,
+      "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5"
+    ],
+    "db/migrations/0036_the_class_gate_the_law_actually_names.sql": [
+      6970,
+      "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5"
+    ],
+    "db/migrations/0037_the_third_companion_and_a_real_confidence.sql": [
+      2646,
+      "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e"
+    ],
+    "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql": [
+      10483,
+      "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8"
+    ],
+    "db/migrations/0039_in_force_means_most_recently_ratified.sql": [
+      3201,
+      "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840"
+    ],
+    "db/migrations/0040_the_work_order_store.sql": [
+      5910,
+      "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2"
+    ],
+    "db/migrations/0041_the_coherence_law_walked_back_in.sql": [
+      3836,
+      "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478"
+    ],
+    "db/migrations/0042_an_abandoned_draft_never_crossed.sql": [
+      3282,
+      "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe"
+    ],
+    "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql": [
+      3830,
+      "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a"
+    ],
+    "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql": [
+      6083,
+      "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc"
+    ],
+    "db/migrations/0045_one_law_both_engines_read_the_same.sql": [
+      6812,
+      "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a"
+    ],
+    "db/migrations/0046_the_hardening_stops_naming_its_tables.sql": [
+      6004,
+      "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa"
+    ],
+    "db/migrations/0047_the_hardening_stops_naming_its_schema.sql": [
+      6099,
+      "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    ],
+    "db/migrations/0048_the_assignment_and_the_restraint.sql": [
+      10329,
+      "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73"
+    ],
+    "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql": [
+      10069,
+      "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c"
+    ],
+    "db/migrations/0050_the_memberships_mirror.sql": [
+      8782,
+      "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b"
+    ],
+    "db/migrations/0051_the_map_assembled_across_relations.sql": [
+      9075,
+      "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287"
+    ],
+    "db/migrations/0052_the_expansion_law_reaches_its_reader.sql": [
+      3471,
+      "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3"
+    ],
+    "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql": [
+      1683,
+      "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c"
+    ],
+    "db/migrations/0054_a_declaration_is_the_members_own.sql": [
+      5546,
+      "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431"
+    ],
+    "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql": [
+      5097,
+      "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b"
+    ],
+    "db/migrations/0056_one_live_declaration_per_thing.sql": [
+      2020,
+      "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b"
+    ],
+    "db/migrations/0057_the_snapshot_says_what_it_counts.sql": [
+      2690,
+      "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218"
+    ],
+    "db/migrations/0058_the_digest_binds_the_recipient_set.sql": [
+      2454,
+      "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e"
+    ],
+    "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql": [
+      4195,
+      "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad"
+    ],
+    "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql": [
+      3944,
+      "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2"
+    ],
+    "db/migrations/0061_the_quotation_is_the_whole_row.sql": [
+      3242,
+      "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8"
+    ],
+    "db/migrations/0062_the_content_law_is_total.sql": [
+      4347,
+      "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713"
+    ],
+    "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql": [
+      5219,
+      "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba"
+    ],
+    "db/migrations/0064_one_live_token_per_authorization.sql": [
+      2247,
+      "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030"
+    ],
+    "db/migrations/0065_the_token_inherits_postgres_rendering.sql": [
+      4137,
+      "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d"
+    ],
+    "db/migrations/0066_the_breaker_holds_state.sql": [
+      2136,
+      "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b"
+    ],
+    "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql": [
+      2400,
+      "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3"
+    ],
+    "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql": [
+      2490,
+      "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142"
+    ],
+    "db/migrations/0069_the_machine_can_finally_reach_a_person.sql": [
+      4012,
+      "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4"
+    ],
+    "db/migrations/0070_one_delivery_truth_with_its_guards.sql": [
+      6655,
+      "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace"
+    ],
+    "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql": [
+      4297,
+      "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7"
+    ],
+    "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql": [
+      4537,
+      "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27"
+    ],
+    "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql": [
+      6084,
+      "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19"
+    ],
+    "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql": [
+      5321,
+      "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b"
+    ],
+    "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql": [
+      11953,
+      "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a"
+    ],
+    "db/migrations/0076_the_rulings_become_rows.sql": [
+      5860,
+      "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b"
+    ],
+    "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql": [
+      5131,
+      "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b"
+    ],
+    "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql": [
+      1644,
+      "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9"
+    ],
+    "db/migrations/0079_the_refusal_gets_its_word.sql": [
+      1641,
+      "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb"
+    ],
+    "db/migrations/0080_the_model_spend_has_a_ceiling.sql": [
+      5213,
+      "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072"
+    ],
+    "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql": [
+      7046,
+      "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
+    ],
+    "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql": [
+      1508,
+      "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133"
+    ],
+    "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql": [
+      31272,
+      "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8"
+    ],
+    "db/migrations/0084_the_assignment_learns_its_words.sql": [
+      1574,
+      "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559"
+    ],
+    "db/migrations/0085_the_six_send_classes_are_named.sql": [
+      3046,
+      "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d"
+    ],
+    "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql": [
+      4954,
+      "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020"
+    ],
+    "db/migrations/0087_one_sealed_correction_is_confessed_once.sql": [
+      6120,
+      "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    ],
+    "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql": [
+      5863,
+      "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1"
+    ],
+    "db/migrations/0089_the_accept_moment_stops_moving.sql": [
+      8931,
+      "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+    ],
+    "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": [
+      3177,
+      "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7"
+    ],
+    "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql": [
+      12202,
+      "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299"
+    ],
+    "db/migrations/0092_the_seat_gets_a_witnessed_name.sql": [
+      5632,
+      "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    ],
+    "db/migrations/0093_the_tied_throws_learn_their_order.sql": [
+      4712,
+      "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937"
+    ],
+    "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql": [
+      7644,
+      "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36"
+    ],
+    "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql": [
+      8590,
+      "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527"
+    ],
+    "db/migrations/0096_the_staged_seals_learn_their_order.sql": [
+      6958,
+      "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157"
+    ],
+    "db/migrations/0097_one_rail_item_per_notice.sql": [
+      6981,
+      "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600"
+    ],
+    "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql": [
+      5474,
+      "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2"
+    ],
+    "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql": [
+      6678,
+      "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    ],
+    "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql": [
+      8508,
+      "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4"
+    ],
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql": [
+      8435,
+      "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107"
+    ],
+    "db/migrations/0102_the_re_admission_gets_its_word.sql": [
+      10454,
+      "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58"
+    ],
+    "db/migrations/0103_the_words_a_person_reads_have_a_release.sql": [
+      27895,
+      "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe"
+    ],
+    "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql": [
+      5930,
+      "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e"
+    ],
+    "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql": [
+      11004,
+      "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98"
+    ],
+    "db/migrations/0106_the_signed_words_cannot_move.sql": [
+      14101,
+      "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379"
+    ],
+    "db/migrations/0107_a_stated_line_must_be_visible.sql": [
+      15981,
+      "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2"
+    ],
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql": [
+      4039,
+      "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1"
+    ],
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql": [
+      9682,
+      "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25"
+    ],
+    "db/migrations/0110_one_dead_letter_per_destroyed_report.sql": [
+      5676,
+      "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728"
+    ],
+    "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql": [
+      8126,
+      "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161"
+    ],
+    "db/migrations/0112_the_appeal_cannot_be_removed.sql": [
+      5089,
+      "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    ],
+    "db/migrations/0113_card_deadline_floors_the_queue.sql": [
+      3881,
+      "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718"
+    ],
+    "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql": [
+      1834,
+      "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1"
+    ],
+    "db/migrations/0115_the_clock_over_waiting.sql": [
+      8159,
+      "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6"
+    ],
+    "db/migrations/0116_the_role_that_rls_binds.sql": [
+      4177,
+      "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    ],
+    "db/migrations/0117_the_meter_tells_the_truth.sql": [
+      3672,
+      "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790"
+    ],
+    "db/migrations/0118_the_window_hour.sql": [
+      2037,
+      "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699"
+    ],
+    "db/migrations/0119_the_campus_window.sql": [
+      5514,
+      "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea"
+    ],
+    "db/migrations/0120_the_page_lane.sql": [
+      14422,
+      "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639"
+    ],
+    "db/migrations/0121_the_high_need_arm.sql": [
+      3160,
+      "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c"
+    ],
+    "db/migrations/0122_the_assignment_grows_up.sql": [
+      8269,
+      "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca"
+    ],
+    "db/migrations/0123_the_second_ratification_names_the_first.sql": [
+      8252,
+      "77784553047889640c76c321754432958084be886f53de81dc4241c418958160"
+    ],
+    "db/migrations/0124_a_shreddable_home_for_ai_prose.sql": [
+      12653,
+      "05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb"
+    ],
+    "db/migrations/0125_the_return_reads_a_notices_seals_by_its_id.sql": [
+      2051,
+      "06b4ebe2bd4a570b3934e2991a3658744b28afda61cd9f1aac1f1f62eab05ae2"
+    ],
+    "db/migrations/0126_stored_terminal_holds.sql": [
+      9605,
+      "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6"
+    ],
+    "db/migrations/0127_governed_emergency_handoff.sql": [
+      150006,
+      "1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828"
+    ],
+    "db/migrations/0128_the_reporter_is_asked.sql": [
+      9230,
+      "48890f07a5a96c3112551b700680e89ff07d333d51b91bd3fa167dcf8c44338c"
+    ],
+    "packages/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/criteria/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/criteria/expand.py": [
+      27315,
+      "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    ],
+    "packages/spine/criteria/people.py": [
+      68081,
+      "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808"
+    ],
+    "packages/spine/notify/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/notify/cascade.py": [
+      10932,
+      "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962"
+    ],
+    "packages/spine/notify/compose.py": [
+      53354,
+      "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452"
+    ],
+    "packages/spine/notify/dispatch.py": [
+      62901,
+      "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c"
+    ],
+    "packages/spine/notify/freeze.py": [
+      9932,
+      "68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e"
+    ],
+    "packages/spine/notify/locking.py": [
+      1901,
+      "47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133"
+    ],
+    "packages/spine/notify/provider.py": [
+      1411,
+      "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+    ],
+    "packages/spine/notify/send.py": [
+      100466,
+      "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec"
+    ],
+    "packages/spine/notify/sms.py": [
+      2506,
+      "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659"
+    ],
+    "packages/spine/notify/templates.py": [
+      31225,
+      "2254b2e52d83541f694661bed463c4f57bded80776b21298e6a7a556c8408c05"
+    ],
+    "packages/spine/notify/token.py": [
+      25480,
+      "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    ],
+    "packages/spine/pii.py": [
+      12848,
+      "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e"
+    ],
+    "packages/spine/reasons.py": [
+      5974,
+      "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    ],
+    "packages/spine/statespec/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/statespec/model.py": [
+      46475,
+      "19d68bf0446b69113df4d864eb8818ba3d354d514766190ed985a4c47a3abaf0"
+    ],
+    "packages/spine/store/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/store/envelope.py": [
+      10417,
+      "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    ],
+    "packages/spine/tenancy.py": [
+      8226,
+      "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    ],
+    "packages/spine/understand/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/understand/contracts.py": [
+      21827,
+      "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    ],
+    "packages/spine/understand/prompts.py": [
+      41007,
+      "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e"
+    ],
+    "packages/spine/understand/runs.py": [
+      38195,
+      "1f8f4f7a8801cc39ecd810e757a30d49d2c0b05f4e7758237876836520bc51ac"
+    ],
+    "packages/spine/understand/taxonomy.py": [
+      5412,
+      "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2"
+    ],
+    "packages/spine/workorder/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/workorder/contract.py": [
+      17950,
+      "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41"
+    ]
+  },
+  "manifest_self_identity": "reported externally after save; no recursive self hash",
+  "migration_count": 128,
+  "module_count": 33,
+  "module_inventory": {
+    "packages/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "packages/spine/criteria/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/criteria/expand.py": [
+      27315,
+      "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    ],
+    "packages/spine/criteria/people.py": [
+      68081,
+      "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808"
+    ],
+    "packages/spine/notify/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/notify/cascade.py": [
+      10932,
+      "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962"
+    ],
+    "packages/spine/notify/compose.py": [
+      53354,
+      "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452"
+    ],
+    "packages/spine/notify/dispatch.py": [
+      60904,
+      "d5b973457b092dc25c86cb47eaa3c37c3e2c75687a5f08fb7becc5c348c82b6c"
+    ],
+    "packages/spine/notify/entry.py": [
+      17380,
+      "896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1"
+    ],
+    "packages/spine/notify/freeze.py": [
+      9932,
+      "68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e"
+    ],
+    "packages/spine/notify/locking.py": [
+      2530,
+      "a052e41999cbfea84386594ec1454c3a1a022ff3ac38b216c3ff025d675340b6"
+    ],
+    "packages/spine/notify/provider.py": [
+      1411,
+      "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+    ],
+    "packages/spine/notify/send.py": [
+      96444,
+      "d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f"
+    ],
+    "packages/spine/notify/sms.py": [
+      2506,
+      "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659"
+    ],
+    "packages/spine/notify/templates.py": [
+      31225,
+      "2254b2e52d83541f694661bed463c4f57bded80776b21298e6a7a556c8408c05"
+    ],
+    "packages/spine/notify/token.py": [
+      25480,
+      "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    ],
+    "packages/spine/pii.py": [
+      12848,
+      "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e"
+    ],
+    "packages/spine/reasons.py": [
+      5974,
+      "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    ],
+    "packages/spine/statespec/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/statespec/model.py": [
+      46475,
+      "19d68bf0446b69113df4d864eb8818ba3d354d514766190ed985a4c47a3abaf0"
+    ],
+    "packages/spine/store/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/store/envelope.py": [
+      10417,
+      "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    ],
+    "packages/spine/tenancy.py": [
+      8608,
+      "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
+    ],
+    "packages/spine/understand/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/understand/contracts.py": [
+      21827,
+      "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    ],
+    "packages/spine/understand/prompts.py": [
+      41007,
+      "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e"
+    ],
+    "packages/spine/understand/runs.py": [
+      38195,
+      "1f8f4f7a8801cc39ecd810e757a30d49d2c0b05f4e7758237876836520bc51ac"
+    ],
+    "packages/spine/understand/taxonomy.py": [
+      5412,
+      "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2"
+    ],
+    "packages/spine/workorder/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/workorder/contract.py": [
+      17950,
+      "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41"
+    ]
+  },
+  "outputs": {
+    "HANDOFF.md": [
+      8708,
+      "9ab01f3b3a76f4c41961af6783dc48a293f337d2568cbdf2103ff164569e3f23"
+    ],
+    "case_caller.py": [
+      55383,
+      "b6e3e1c454016a35b90caa3734e4189ccfb576176910ce44c4bb4e6847b8a955"
+    ],
+    "fixture.py": [
+      26689,
+      "3a12d6371a4c66441618d4b055eb0e72041f705abb5bc012f231ba231be79dc3"
+    ],
+    "operate.py": [
+      54351,
+      "df11083a614638f14b61e0286b253fbbcf67ad5a0af5a73f4300f8888e85a256"
+    ]
+  },
+  "overlays": {
+    "authority": "packages/spine/activation/authority.py",
+    "dispatch": "packages/spine/notify/dispatch.py",
+    "entry": "packages/spine/notify/entry.py",
+    "init": "packages/spine/activation/__init__.py",
+    "locking": "packages/spine/notify/locking.py",
+    "send": "packages/spine/notify/send.py",
+    "sender_sql": "db/migrations/01NN_notification_activation_send_binding.sql",
+    "sql": "db/migrations/01NN_notification_activation_store.sql",
+    "tenancy": "packages/spine/tenancy.py"
+  },
+  "schema": "ACT1-SENDER-ORIGIN-NATIVE-SOURCE-v1",
+  "selectors": [
+    "test_direct_claim_derives_origin_and_refuses_existing_wrong_scopes",
+    "test_bound_outbox_id_and_all_origin_immutable_before_children",
+    "test_delivery_origin_copy_forgery_and_legacy_authority_refusal",
+    "test_marker_rejects_caller_values_and_only_real_transition_derives",
+    "test_initial_bound_sending_and_later_detail_cannot_prepare",
+    "test_one_preparation_duplicate_and_ordinary_acl_immutability",
+    "test_outer_rollback_then_real_edge_and_no_later_adoption",
+    "test_real_savepoint_rollback_release_and_full_top_level_xid8"
+  ],
+  "self_acceptance": false,
+  "status": "SOURCE_FROZEN_FOR_INDEPENDENT_DOOR; UNARMED; EIGHT_UNRUN",
+  "tier": "T2 source-only; no cliff act",
+  "unchanged_custody_functions": {
+    "acquisition_identity": [
+      983,
+      "3b79acfe7834e696a20ade71121fd06560a66c65a81b3d646e16741a0bcfe01a"
+    ],
+    "basis": [
+      192,
+      "3d7baa5158c2ed6d62b74573e70b719adac22185a39207bc37506548c5a322f0"
+    ],
+    "command": [
+      1465,
+      "b7f9a1320c28d1f324994087d2fc1f904f0c1a07c7dec82c6240a234dcbf168b"
+    ],
+    "docker": [
+      167,
+      "ecd55b2729ae91300c20e565e629afee630a6f8ce10f1d287842e8a7204e613f"
+    ],
+    "inspect": [
+      761,
+      "f72c73d7c03fe0c7808c48d533e608794899024a88f31dd3ebc1abd689c275fd"
+    ],
+    "psql": [
+      210,
+      "ed13fac3ffe86a0f5417cb5aed9c0d200bbbf101cb98b34582726251764da459"
+    ],
+    "redacted": [
+      452,
+      "76bb8fb6d05c96f63a597919426d1bf61cfd824b1f65e51feef2a57f1196804d"
+    ],
+    "remaining": [
+      158,
+      "11d81fff7da8bfc46cf4834fbdd1e626231b05fadbc85bd46c4b2d7a70bfde90"
+    ],
+    "retire": [
+      2616,
+      "837fbced843b22e93389117daeede79763fbc9a64a048a0cefc1880c2de0eca3"
+    ],
+    "save": [
+      457,
+      "0e10d7f8ae199ebd926bbacd86b72342d73eeb4b32aada04956dca755ac1949d"
+    ],
+    "site_identity": [
+      574,
+      "f48a96a37e784d080230238a8bbe30758219b603326a4c8eefab40bdb72b2ccc"
+    ],
+    "terminate": [
+      713,
+      "93238c3755fe9da4ce921f59eb68d5e94003eb7dd09128a61c898a9c45bf5710"
+    ]
+  },
+  "unchanged_functions_against_exact_R2": {
+    "case_caller.py": {
+      "capture_inventory": [
+        391,
+        "f843031499a32834bae49c57362af3daa5112e67f35832efdeff8cf433b11201"
+      ],
+      "checked": [
+        157,
+        "8b3445355e8e2c0a8fc1c42517c95ccc603e3c95797d3bc8387690e784a5cfe5"
+      ],
+      "encode": [
+        256,
+        "2cd08ef3d7653ccc295f39360a773a76f5ff2f47c716a2c6eaf92ebee89268a5"
+      ],
+      "exception_info": [
+        851,
+        "ed6937234cec9e02175bf08c8c0c3db3834d2a4651f3725a85261f584af82bd4"
+      ],
+      "interrupted": [
+        87,
+        "d05c34256a9824608919da2a01a89b2496a419ef12b61cd47b6909ae263c651d"
+      ],
+      "load_exact": [
+        505,
+        "fa2fc90085b8c37c8191055e2ca3868fd949d2886b39c50835e8efd20fe86504"
+      ],
+      "one": [
+        143,
+        "16d734aab39f4687904394a69a120272837158461eebed2c7a42ef5c4aaa14e5"
+      ],
+      "result_record": [
+        595,
+        "5fec8f3eae98414652b63ef46a4ed4d9992cb51f327690421633a18a10bd0fe1"
+      ],
+      "rows": [
+        161,
+        "edb242b21574bb6761cd8e737b16eb67fa61d2a50da769106020f920d88da2b5"
+      ],
+      "sha": [
+        52,
+        "fc34e9bc84813da0380222e9d74c60094d9779ffec78356a51ae065833b3b3d0"
+      ],
+      "write": [
+        117,
+        "3655ff9d4a2752c9f2ae6f987fb989281e1ca918fdede78cfad7c2e7af54f986"
+      ]
+    },
+    "fixture.py": {
+      "CampusSources": [
+        263,
+        "76d330205b1a94c7f26147a29b7fe63ccd553c174bab001b3a53d0606ed635da"
+      ],
+      "_context": [
+        105,
+        "941e24b5a031f757c74d0c8d202e7969610e23e971565f781ac0768d2fe41c3e"
+      ],
+      "_execute": [
+        99,
+        "b1d0c9455538ce5d0aefa92521449fff05f0d1ffbbcfae593cd717d59d7bd320"
+      ],
+      "_idle": [
+        367,
+        "6ac7848c91fc3f613708aa1c79079c36c5e8b1d02d16bc124b46b50079314091"
+      ],
+      "_module": [
+        156,
+        "d3a216b42ab8e560ded1e503befea6f13ed2c539fb52f61381d4cfafdb58461e"
+      ],
+      "_one": [
+        235,
+        "d32a225e91f1b8f1090839c1ea8d9756ab19f6c1a4fa387995b01c84d5570c1e"
+      ],
+      "_owner": [
+        385,
+        "740d5a5582098d983d8fedf46f8a8eccbe066962e005cad22eba0ee258f237f6"
+      ],
+      "_runtime": [
+        1088,
+        "15a9f71448f7bcd8b93295586d1d4108321c26eb4cd3d457dcde4d19910aa9bb"
+      ],
+      "_seat": [
+        298,
+        "3aa7644521ca3cae03d79606b6d4058d2a8ac867bf1b477ede1d85271306c124"
+      ]
+    },
+    "operate.py": {
+      "acquisition_identity": [
+        983,
+        "3b79acfe7834e696a20ade71121fd06560a66c65a81b3d646e16741a0bcfe01a"
+      ],
+      "basis": [
+        192,
+        "3d7baa5158c2ed6d62b74573e70b719adac22185a39207bc37506548c5a322f0"
+      ],
+      "captured_files": [
+        167,
+        "23c5e5b7d1a470617bc31efa7a44498c483df7c1c36b672d8763aa39e34c9206"
+      ],
+      "checked": [
+        160,
+        "ef7b9fd5077b843121b2a7bf12423f4ca3ea8cfe95e6cdebf46b44dcabc58617"
+      ],
+      "command": [
+        1465,
+        "b7f9a1320c28d1f324994087d2fc1f904f0c1a07c7dec82c6240a234dcbf168b"
+      ],
+      "docker": [
+        167,
+        "ecd55b2729ae91300c20e565e629afee630a6f8ce10f1d287842e8a7204e613f"
+      ],
+      "ensure_owned": [
+        166,
+        "11d0322e8231d011476087123989dcbd2b9cc0310bcff0337970821e3d85e51a"
+      ],
+      "inspect": [
+        761,
+        "f72c73d7c03fe0c7808c48d533e608794899024a88f31dd3ebc1abd689c275fd"
+      ],
+      "interrupted": [
+        316,
+        "51db65671c438fedf6b40c2e654ca5cf371c990f93a2c8c942f2a2471da8b378"
+      ],
+      "materialize": [
+        1402,
+        "9ea3433c6e64a326585ecdc14a537c853662adae111dc37ec26403c94168b6c2"
+      ],
+      "problem": [
+        411,
+        "599fb6016cfc9c4e67cf62b528375661542b0f149eee6f4c1c95dda75782bd77"
+      ],
+      "psql": [
+        210,
+        "ed13fac3ffe86a0f5417cb5aed9c0d200bbbf101cb98b34582726251764da459"
+      ],
+      "read_child": [
+        436,
+        "42ff71dd19d39b632742c7eb7786c345483fb1844f23c2acaa5f0dfd9124462b"
+      ],
+      "redacted": [
+        452,
+        "76bb8fb6d05c96f63a597919426d1bf61cfd824b1f65e51feef2a57f1196804d"
+      ],
+      "remaining": [
+        158,
+        "11d81fff7da8bfc46cf4834fbdd1e626231b05fadbc85bd46c4b2d7a70bfde90"
+      ],
+      "retire": [
+        2616,
+        "837fbced843b22e93389117daeede79763fbc9a64a048a0cefc1880c2de0eca3"
+      ],
+      "save": [
+        457,
+        "0e10d7f8ae199ebd926bbacd86b72342d73eeb4b32aada04956dca755ac1949d"
+      ],
+      "sha": [
+        52,
+        "fc34e9bc84813da0380222e9d74c60094d9779ffec78356a51ae065833b3b3d0"
+      ],
+      "site_identity": [
+        574,
+        "f48a96a37e784d080230238a8bbe30758219b603326a4c8eefab40bdb72b2ccc"
+      ],
+      "source_identity": [
+        141,
+        "2e6a608e783acdaf9bf757f31328ff1323184d8c7a74e67fb788bd9f4facd503"
+      ],
+      "terminate": [
+        713,
+        "93238c3755fe9da4ce921f59eb68d5e94003eb7dd09128a61c898a9c45bf5710"
+      ]
+    }
+  }
+}
