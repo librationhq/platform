@@ -45,3 +45,15 @@ Pinned3.14.3 AST/compile-only passed all three authored sources. Static checks b
 - fixture.py: 25878 / 6af34ce0c0561f699d6f514aaac007d47700a34038d46569ee73815c3f687664.
 - case_caller.py: 58728 / 202342f657b02d16a9e937a3c49ca6095e9f639575605d613710fe661b5981d2.
 - operate.py: 55081 / e1a933d752c3051120ca11d91546419d86b8df1be97b89d6ec2321afe1e2be7f.
+
+## 2026-10-04 — coordinated trace cure and R2 source binding
+
+The frozen R1 result and original handback remain historical evidence. Its apparatus failure was before the first mint worker; no ordering behavior was accepted. The witness handback records the exact structural comparator correction, compile-only regression and residual first-helper marshal limitation.
+
+Only top-level bindings changed in the three support Python files: witness/fixture/witness-handback identities, caller list pin and R2 dispatch/private/public constants. Every existing function body, 37-input key/path set, unchanged34 input facts, main158 map, native/acquisition/wheel/overlay identities, nine selectors, eleven schedules, fixture shape and all runtime/capture/retirement bounds remain unchanged. INPUTS values remain tuples; WITNESS_PIN and CALLER_PIN remain lists. Prospective changed pins were computed from the isolated checkout, preserving absolute C runtime paths. Root owns serial integration of this normal isolated source commit.
+
+R2 dispatch ACT1-SENDER-ORDERING-9-R2-20261004 names fresh /private/tmp/libration-act1-sender-ordering-20261004-r2 and evidence/act1-sender-ordering-2026-10-04/attempt-r2. Both remain absent during source preparation. No product/witness top-level import, native execution, acquisition or C mutation occurred. Different source review and root verification/integration must precede a separately explicit once-only dispatch. Machine-readable coordinated pins/regression output are in MANIFEST.json; its own final digest is handed back separately. No self-acceptance; all original holds persist.
+
+### Same-day second-occurrence completion
+
+Root authorized the evidenced identical _modules marshal predicate cure and exact slice constants. The final witness handback supersedes the prior residual-helper limitation. Regression exit0 now covers five retention contexts and34 negative controls, including changed slices. Both witness predicates share one structural helper; first-helper source, surrounding assertions and every support function remain frozen. Only the same three input identities and caller list pin were recoordinated. Final machine-readable identities/output are in MANIFEST; R2 remains UNRUN pending different source review and root integration.

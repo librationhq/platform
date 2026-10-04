@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from struct import pack
 from threading import Event, Lock, Thread, get_ident
 from time import monotonic
 from types import CodeType, ModuleType
@@ -209,6 +210,57 @@ def _find_code(code, qualname):
     return None
 
 
+def _same_constant(left, right):
+    """Compare supported compiled constants without cross-type equality."""
+    if type(left) is not type(right):
+        return False
+    kind = type(left)
+    if kind is CodeType:
+        return _same_code(left, right)
+    if left is None or left is Ellipsis:
+        return True
+    if kind in (bool, int, str, bytes):
+        return left == right
+    if kind is float:
+        return pack("!d", left) == pack("!d", right)
+    if kind is complex:
+        return pack("!dd", left.real, left.imag) == pack("!dd", right.real, right.imag)
+    if kind is slice:
+        return all(_same_constant(a, b) for a, b in
+                   zip((left.start, left.stop, left.step),
+                       (right.start, right.stop, right.step)))
+    if kind is tuple:
+        return len(left) == len(right) and all(
+            _same_constant(a, b) for a, b in zip(left, right))
+    if kind is frozenset:
+        unmatched = list(right)
+        for item in left:
+            for index, candidate in enumerate(unmatched):
+                if _same_constant(item, candidate):
+                    unmatched.pop(index)
+                    break
+            else:
+                return False
+        return not unmatched
+    return False
+
+
+def _same_code(left, right):
+    """Exact executable, constant and location identity; marshal is metadata."""
+    if type(left) is not CodeType or type(right) is not CodeType:
+        return False
+    fields = (
+        "co_argcount", "co_posonlyargcount", "co_kwonlyargcount", "co_nlocals",
+        "co_stacksize", "co_flags", "co_code", "co_consts", "co_names",
+        "co_varnames", "co_freevars", "co_cellvars", "co_filename", "co_name",
+        "co_qualname", "co_firstlineno", "co_linetable", "co_exceptiontable",
+    )
+    return (all(_same_constant(getattr(left, name), getattr(right, name))
+                for name in fields)
+            and _same_constant(tuple(left.co_lines()), tuple(right.co_lines()))
+            and _same_constant(tuple(left.co_positions()), tuple(right.co_positions())))
+
+
 class _Cut:
     def __init__(self):
         self.reached, self.release = Event(), Event()
@@ -237,7 +289,7 @@ class _Trace:
                 raise ApparatusFailure("trace filename does not name loaded module")
             compiled = compile(path.read_bytes(), str(path), "exec", optimize=sys.flags.optimize)
             expected = _find_code(compiled, code.co_qualname)
-            if expected is None or marshal.dumps(expected) != marshal.dumps(code):
+            if expected is None or not _same_code(expected, code):
                 raise ApparatusFailure("loaded trace code differs from exact source")
             starts = tuple(offset for offset, lineno in dis.findlinestarts(code) if lineno == line)
             if starts != TRACE_STARTS[name]:
@@ -512,8 +564,8 @@ class NotificationActivationSenderOrdering(unittest.TestCase):
             (30104, "1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce"))
         code = helper.NotificationActivationSender._grant.__code__
         compiled = compile(body, str(actual), "exec", optimize=sys.flags.optimize)
-        self.assertEqual(marshal.dumps(code),
-            marshal.dumps(_find_code(compiled, "NotificationActivationSender._grant")))
+        self.assertTrue(_same_code(code,
+            _find_code(compiled, "NotificationActivationSender._grant")))
         custody_path = Path(f.construction_custody_path)
         self.assertEqual(custody_path, custody_path.resolve())
         self.assertTrue(custody_path.is_relative_to(Path(f.product_root).resolve().parent))
