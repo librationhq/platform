@@ -19,7 +19,7 @@ SELECTORS = ('test_no_writer_resume_enters_two', 'test_writer_first_helper_stop'
 SUBCASES = (('control',), ('helper',), ('direct',), ('rollback',), ('revoke',), ('early', 'late'), ('early', 'late'), ('revoke',), ('loss',))
 HANDLES = ('mint_data', 'mint_guard', 'data', 'guard', 'recovery_data', 'recovery_guard', 'stop', 'registrar', 'blocker', 'observer')
 WITNESS = Path('/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-sender-ordering-core-2026-10-04/test_notification_activation_sender_ordering.py')
-WITNESS_PIN = [72049, '275a9e486d7490b665dfea4ef59c76b54769b4867a081f730e3ae75c93c1be9a']
+WITNESS_PIN = [72037, '9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec']
 FIRST_WITNESS = Path('/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py')
 FIRST_WITNESS_PIN = [30104, '1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce']
 

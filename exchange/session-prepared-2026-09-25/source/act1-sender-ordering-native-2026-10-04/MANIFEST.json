@@ -61,17 +61,17 @@
     "factory_keyword_APIs": true,
     "fixture_caller_dependent_pins": true,
     "local_call_bindings": 226,
-    "native": "R2_UNRUN_R1_apparatus_error_evidence_preserved",
+    "native": "R3_UNRUN_R2_two_passes_third_RED_six_UNRUN_R1_apparatus_preserved",
     "pinned_python": "3.14.3",
     "unchanged_native_acquisition_identity_ASTs": true,
     "unchanged_source_overlay_maps": true
   },
   "future": {
-    "dispatch": "ACT1-SENDER-ORDERING-9-R2-20261004",
+    "dispatch": "ACT1-SENDER-ORDERING-9-R3-20261004",
     "ownership_label": "act1-sender-ordering-20261004",
     "port": 55442,
-    "private": "/private/tmp/libration-act1-sender-ordering-20261004-r2",
-    "public": "evidence/act1-sender-ordering-2026-10-04/attempt-r2"
+    "private": "/private/tmp/libration-act1-sender-ordering-20261004-r3",
+    "public": "evidence/act1-sender-ordering-2026-10-04/attempt-r3"
   },
   "handles": [
     "mint_data",
@@ -238,7 +238,7 @@
     "fixture": [
       "source/act1-sender-ordering-native-2026-10-04/fixture.py",
       25878,
-      "d104e5c0c09218cc0be8ef5903cbe2a579903b893a6fc5eff82b7373e85b720b"
+      "886b518962d40ad02ab0fb19e674be3d117637ada7563d971747d7c79b4f4cb2"
     ],
     "init": [
       "source/act1-store-2026-10-04/packages/spine/activation/__init__.py",
@@ -277,8 +277,8 @@
     ],
     "ordering_witness_handoff": [
       "witnesses/act1-sender-ordering-core-2026-10-04/HANDOFF.md",
-      14927,
-      "ab397a5b550d4a668a3aec2b66a8af0b62bc5e296519535b500405daf1d35a36"
+      17425,
+      "03860a1d4605ea6ccb021fe89c36c76b2a00525018c070ba9f1c98f57c03726c"
     ],
     "origin_fixture": [
       "source/act1-sender-origin-native-2026-10-04/fixture.py",
@@ -322,8 +322,127 @@
     ],
     "witness": [
       "witnesses/act1-sender-ordering-core-2026-10-04/test_notification_activation_sender_ordering.py",
-      72049,
-      "275a9e486d7490b665dfea4ef59c76b54769b4867a081f730e3ae75c93c1be9a"
+      72037,
+      "9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec"
+    ]
+  },
+  "lawful_clock_r3": {
+    "R2_RED": "test_writer_first_direct_stop",
+    "R2_UNRUN": [
+      "test_helper_stop_rollback",
+      "test_writer_first_registrar_revoke",
+      "test_entry_first_helper_stop",
+      "test_entry_first_direct_stop",
+      "test_entry_first_registrar_revoke",
+      "test_prepared_data_loss_no_repeat"
+    ],
+    "accepted_R2_selectors": [
+      "test_no_writer_resume_enters_two",
+      "test_writer_first_helper_stop"
+    ],
+    "basis_commit": "cd8925497995866793622a98239d6fcd9a15c270",
+    "brief": [
+      "CODEX-ACT1-ORDERING-LAWFUL-CLOCK-TO-EVIDENCE-2026-10-04.md",
+      6210,
+      "4c0b769ba392fd910fba42eed2ecc7f2ed7b3478d1f2a3b1806a8412af8c1a61"
+    ],
+    "canonical_0081": [
+      7046,
+      "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
+    ],
+    "changed_inputs": [
+      "fixture",
+      "ordering_witness_handoff",
+      "witness"
+    ],
+    "preserved_R2_result": [
+      970101,
+      "7b90ffdfb98919971de742ed479da4cd1b652ac118e6108fb9166e5a815dffdd"
+    ],
+    "prior_source_pins": {
+      "source/act1-sender-ordering-native-2026-10-04/HANDOFF.md": [
+        11117,
+        "3bc726bde496b1704f09001d2d4ba70348eab1dbd31115d90af4e456bf790da7"
+      ],
+      "source/act1-sender-ordering-native-2026-10-04/MANIFEST.json": [
+        59187,
+        "2cb81a7cc05cb7f226bc643367dc1639c6da00d9385704ace67701d04db317d4"
+      ],
+      "source/act1-sender-ordering-native-2026-10-04/case_caller.py": [
+        58729,
+        "77939e42207eb7ba5b5669c5c5f2d7665f6ad0969a2345d25d6c19ac6bd84a0b"
+      ],
+      "source/act1-sender-ordering-native-2026-10-04/fixture.py": [
+        25878,
+        "d104e5c0c09218cc0be8ef5903cbe2a579903b893a6fc5eff82b7373e85b720b"
+      ],
+      "source/act1-sender-ordering-native-2026-10-04/operate.py": [
+        55082,
+        "e7ef5a856189cb93f0c8ea595c1f660792c3c32c492662bc9d2dcbe486a1ab86"
+      ],
+      "witnesses/act1-sender-ordering-core-2026-10-04/HANDOFF.md": [
+        14927,
+        "ab397a5b550d4a668a3aec2b66a8af0b62bc5e296519535b500405daf1d35a36"
+      ],
+      "witnesses/act1-sender-ordering-core-2026-10-04/test_notification_activation_sender_ordering.py": [
+        72049,
+        "275a9e486d7490b665dfea4ef59c76b54769b4867a081f730e3ae75c93c1be9a"
+      ]
+    },
+    "runtime": "R3_UNRUN_not_armed",
+    "source_delta": "One direct INSERT as_of: clock_timestamp() -> now(); all other witness bytes unchanged. Support changes are top-level literal bindings only.",
+    "static_checks": [
+      "pinned3.14.3 AST and inert compile",
+      "exact one-SQL-literal witness reversal",
+      "every support function span and AST unchanged",
+      "37 actual input pins with tuple/list contracts",
+      "append-only handback prefixes",
+      "R3 destinations absent",
+      "unchanged historical trace_cure_r2 and regression source"
+    ],
+    "unchanged_inputs": [
+      "authority",
+      "custody_0",
+      "custody_1",
+      "custody_10",
+      "custody_11",
+      "custody_12",
+      "custody_13",
+      "custody_14",
+      "custody_2",
+      "custody_3",
+      "custody_4",
+      "custody_5",
+      "custody_6",
+      "custody_7",
+      "custody_8",
+      "custody_9",
+      "dispatch",
+      "entry",
+      "first_witness",
+      "init",
+      "locking",
+      "ordering_brief",
+      "ordering_maker_brief",
+      "ordering_plan_door",
+      "ordering_reuse",
+      "ordering_source_door",
+      "origin_fixture",
+      "send",
+      "sender_sql",
+      "sql",
+      "starting_caller",
+      "starting_controller",
+      "starting_fixture",
+      "tenancy"
+    ],
+    "witness": [
+      72037,
+      "9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec"
+    ],
+    "witness_handoff": [
+      17425,
+      "03860a1d4605ea6ccb021fe89c36c76b2a00525018c070ba9f1c98f57c03726c"
     ]
   },
   "limits": {
@@ -1137,20 +1256,20 @@
   },
   "outputs": {
     "HANDOFF.md": [
-      11117,
-      "3bc726bde496b1704f09001d2d4ba70348eab1dbd31115d90af4e456bf790da7"
+      14047,
+      "b19da4c99796ed6ed1377c41fbb0ba18a9b38d1c80973e6e4b9c2bc3c46d4871"
     ],
     "case_caller.py": [
       58729,
-      "77939e42207eb7ba5b5669c5c5f2d7665f6ad0969a2345d25d6c19ac6bd84a0b"
+      "9247d12324e59b03842d309027936a80b654abcda7229eec4ef1d660bea3d97f"
     ],
     "fixture.py": [
       25878,
-      "d104e5c0c09218cc0be8ef5903cbe2a579903b893a6fc5eff82b7373e85b720b"
+      "886b518962d40ad02ab0fb19e674be3d117637ada7563d971747d7c79b4f4cb2"
     ],
     "operate.py": [
       55082,
-      "e7ef5a856189cb93f0c8ea595c1f660792c3c32c492662bc9d2dcbe486a1ab86"
+      "15b9e05f03b9c7d13db8667b2aba1361bd9862c8f686c16c0bad3b24dc7eb5a7"
     ]
   },
   "overlays": {
@@ -1264,7 +1383,7 @@
     "test_prepared_data_loss_no_repeat"
   ],
   "self_acceptance": false,
-  "status": "source_only_R2_UNRUN_R1_apparatus_preserved",
+  "status": "source_only_R3_UNRUN_R2_two_passes_third_RED_six_UNRUN_R1_preserved",
   "subcases": [
     [
       "control"

@@ -847,7 +847,7 @@ class NotificationActivationSenderOrdering(unittest.TestCase):
                     if direct:
                         cur.execute("INSERT INTO spine.channel_suppressions "
                             "(tenant_id,channel,endpoint,suppressed,source,as_of) "
-                            "VALUES (%s,'sms',%s,true,'fixture.ordering.direct',clock_timestamp())",
+                            "VALUES (%s,'sms',%s,true,'fixture.ordering.direct',now())",
                             (f.tenant_id, f.endpoint))
                     else:
                         f.send.record_endpoint_suppression(cur,

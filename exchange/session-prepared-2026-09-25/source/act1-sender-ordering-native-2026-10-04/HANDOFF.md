@@ -57,3 +57,22 @@ R2 dispatch ACT1-SENDER-ORDERING-9-R2-20261004 names fresh /private/tmp/libratio
 ### Same-day second-occurrence completion
 
 Root authorized the evidenced identical _modules marshal predicate cure and exact slice constants. The final witness handback supersedes the prior residual-helper limitation. Regression exit0 now covers five retention contexts and34 negative controls, including changed slices. Both witness predicates share one structural helper; first-helper source, surrounding assertions and every support function remain frozen. Only the same three input identities and caller list pin were recoordinated. Final machine-readable identities/output are in MANIFEST; R2 remains UNRUN pending different source review and root integration.
+
+## 2026-10-04 — coordinated lawful-clock R3 source proposal
+
+Authority: CODEX-ACT1-ORDERING-LAWFUL-CLOCK-TO-EVIDENCE-2026-10-04.md 6210 / 4c0b769ba392fd910fba42eed2ecc7f2ed7b3478d1f2a3b1806a8412af8c1a61. T2 preparation, no execution cliff. Isolated clean basis cd8925497995866793622a98239d6fcd9a15c270; normal local exact-seven-path commit is prepared for a different checker/root. No shared C writes/index, source import/runtime, database/container action, acquisition or push.
+
+The witness's one direct INSERT now uses lawful transaction-clock now() for as_of. Existing explicit transaction, spine_app, triggers, locks, assertions, all nine selectors/eleven schedules and source safeguards stay exact. Observation clocks, structural comparators and existing compile-only regression source are unchanged. The preceding R2 source state and all R1/R2 evidence remain historical; accepted R2 scope is exactly two passes, third native P0001 RED, six UNRUN. This correction makes no native outcome claim.
+
+Only top-level source bindings changed in fixture/caller/controller: witness, witness-handback and fixture input identities; caller list pin; R3 dispatch/private/public attempt constants. All 37 input paths/keys and 34 unaffected facts remain exact. INPUTS values stay tuples, WITNESS_PIN and CALLER_PIN lists. Every support function source span and AST remains unchanged. All maps, native/acquisition/cache/env facts, selectors/subcases, timeout/capture/retirement limits, first-nonpass BETWEEN methods and constructor custody remain unchanged.
+
+Current pins:
+- Witness: 72037 / 9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec.
+- Witness HANDOFF: 17425 / 03860a1d4605ea6ccb021fe89c36c76b2a00525018c070ba9f1c98f57c03726c.
+- fixture.py: 25878 / 886b518962d40ad02ab0fb19e674be3d117637ada7563d971747d7c79b4f4cb2.
+- case_caller.py: 58729 / 9247d12324e59b03842d309027936a80b654abcda7229eec4ef1d660bea3d97f.
+- operate.py: 55082 / 15b9e05f03b9c7d13db8667b2aba1361bd9862c8f686c16c0bad3b24dc7eb5a7.
+
+Pinned Python3.14.3 -I -S -B AST/inert compile, exact reverse-witness bytes, unchanged support spans/AST, actual 37-input closure and dependent pins, append-only prefixes and destination absence are source checks. No authored code was executed. MANIFEST retains prior trace_cure_r2 regression/history unchanged, coordinates current inputs/outputs and separately records this R3 proposal; its own pin is nonrecursive and returned in handback.
+
+Future dispatch ACT1-SENDER-ORDERING-9-R3-20261004; private /private/tmp/libration-act1-sender-ordering-20261004-r3; public C/P/evidence/act1-sender-ordering-2026-10-04/attempt-r3. Both remain absent. Different review/root byte acceptance, integration/backup, exclusive native-resource release and a separate explicit runtime charge are owed. R3 remains UNRUN. No self-acceptance, retry or new release follows. Native-failure extension is untouched. All brief holds remain.
