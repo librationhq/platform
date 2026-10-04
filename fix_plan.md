@@ -16,6 +16,20 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-04 · THE FIRST AUTHORITY RECORDS JOIN THE SHARED BUILD.**
+> This records-only cut preserves reviewed founder answers, presumed
+> engineering decisions, their provenance, and the exact earlier approvals
+> carried in the seven-file custody commit. Historical pending statements
+> retain their dates and are superseded only by applicable later decisions.
+> The retrievable-source record discloses its transformations and remaining
+> support work. Its mandatory disclosure and original EOF diagnostic remain.
+> The source maker, independent output review, and separate local-gate review
+> are identified in the landing message. Local tests on the custody tree are
+> evidence for that tree; final-tree gates and independent landing review
+> remain required. No product capability, acceptance floor, ledger status,
+> sealed source, real-world authority, or held operation changes here.
+> Later authority-record cuts and product landings retain their own gates.
+
 > **⟢ 2026-09-24 · A MODEL'S PARAPHRASE GETS A HOME A SHRED CAN REACH.** WHY.
 > `spine.ai_runs` is immutable at rest — migration `0007` R4 makes UPDATE and
 > DELETE both RAISE — so a model's retelling of a member's words had no
