@@ -31,3 +31,14 @@ Pins observed from tools: CARD_SHA256 = e6859954cfd6defc38cb2a1768b70a55060fa63f
 All Q39–Q45/held44/five-consumer/worker-verifier/Reading52/raw37/raw47/private/vault/secret/client-state/transcript/RET/rejected-apparatus/ACT0 holds survive. Only these three new support files were written, with require_escalated upfront. No product/fixture/test/old support/acquisition/evidence/canon/Git changes. No authored/native package import, collection/test/SQL/DB/Docker/socket/network/install/provider/person/paid/main/gate/CI/PR/landing action occurred.
 
 STOP: frozen for different checker/root source review. No execution armed.
+
+
+## N1 correction for independent recheck — 2026-10-04
+
+T2 source-only correction under root's finite dispatch. Complete independent door9539/SHA256 c306f82f5b642fe8fb46fda6d20ab25a37f83848579e97068fabbf554ac2c0fb was read and pin-checked. Root concurs with its sole P1, N1. Original support sources are preserved in commit70eda719b; this append preserves all original6381 handback bytes.
+
+Corrected operate.py: 52896 bytes / SHA256 b062ba15b5d6fa6d5c79b98ffedbf9e3699349af04f6504ceafab8d44c96be56. The sole source replacement is `rolname||'|'||rolcanlogin` → `rolname||'|'||CASE WHEN rolcanlogin THEN 't' ELSE 'f' END` in retirement's role observation SQL. The existing parser still requires actual rows ending in |f; actual observed rows remain retained. Conditional NOLOGIN restoration, absent-role evidence, CID/image/nonce checks, stop/remove sequence and container-absence requirement are unchanged.
+
+Both saved Python sources pass AST_PARSE_OK and COMPILE_ONLY_OK without import/execution. Caller remains42609/f668b03e14db21e035ef46ab75c2bcdf8a6013ff09d08acd3b788f48ca6fc409. Sole changes: operate.py and this append, using require_escalated upfront. No guard refusal, other input/Git change or runtime/import/test/SQL/DB/Docker/action occurred. All previous holds/limits persist. Native NOLOGIN observations and all53 tests remain UNRUN.
+
+STOP: exact N1 correction frozen for separate independent/root recheck. No execution armed.

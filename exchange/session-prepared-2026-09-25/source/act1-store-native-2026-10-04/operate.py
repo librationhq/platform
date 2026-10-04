@@ -494,7 +494,7 @@ def retire(cid,nonce,attempted,restore_roles):
             ensure_owned(cid,nonce)
             if r["ownership"]=="unestablished": r["ownership"]="proved"
             if restore_roles:
-                sql=b"DO $owned$ BEGIN IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='spine_app') THEN ALTER ROLE spine_app NOLOGIN; END IF; IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='spine_activation_registrar') THEN ALTER ROLE spine_activation_registrar NOLOGIN; END IF; END $owned$; SELECT rolname||'|'||rolcanlogin FROM pg_roles WHERE rolname IN ('spine_app','spine_activation_registrar') ORDER BY rolname;"
+                sql=b"DO $owned$ BEGIN IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='spine_app') THEN ALTER ROLE spine_app NOLOGIN; END IF; IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='spine_activation_registrar') THEN ALTER ROLE spine_activation_registrar NOLOGIN; END IF; END $owned$; SELECT rolname||'|'||CASE WHEN rolcanlogin THEN 't' ELSE 'f' END FROM pg_roles WHERE rolname IN ('spine_app','spine_activation_registrar') ORDER BY rolname;"
                 rc,out,err=psql(cid,sql,limit=10);actual=out.decode().splitlines()
                 r["nologin_actual"]=actual
                 r["absent_runtime_roles"]=sorted({"spine_app","spine_activation_registrar"}-{line.split("|")[0] for line in actual})
