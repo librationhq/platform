@@ -1,0 +1,83 @@
+# ACT1 first sender native support — independent source door
+
+## Verdict
+
+**SOURCE REPAIR REQUIRED.** One concrete P1 blocks qualification of this frozen support: its container creation owner label differs from the label required by its own ownership predicate. No other material source defect was demonstrated in this finite review. Root owns acceptance and repair dispatch; this checker makes no source change.
+
+The initial four-method support is source preparation, not a native result. No module import, SQL, driver, Docker, database, network or test execution occurred. The separately rejected store contrast execution and Q46 remain held; this sender review supplies no retry, alternate route or execution authorization. All Q39–Q46 and prior real/private/sealed/provider/paid/activation/consumer/proof/gate/landing holds persist.
+
+Cliff status: report-only T2 fictional source review, off execution and person-effect cliffs. Sole write is this new ordinary door via upfront require_escalated. I did not author the product, first witnesses or this native support. No product/witness/support/canon/Git/evidence changes were made by me.
+
+## Frozen reviewed identities
+
+P = /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25. S = P/source/act1-sender-native-2026-10-04.
+
+| File under S | Bytes | SHA256 |
+| --- | ---: | --- |
+| fixture.py | 17158 | 0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7 |
+| case_caller.py | 46814 | b6c2f06cbbb3a3fd84a498bba09cddac62be5423612d851523fc8eb243decc25 |
+| operate.py | 53067 | 852b44d4b45e3e11e2f50e01ba4f830d8da8e6a475b093d95c7aa24db5fcc84c |
+| HANDOFF.md | 5723 | a845fad89736184e05ad56eabc3f5c7d9e9b48479e6a1c8bb4c0e283b21002ef |
+| MANIFEST.json | 56506 | aba897f95db207319050d53711696b85ce374d1e1c3fafad0dcc9bcabcddc5db |
+
+All five actual pins reproduce. The maker brief reproduces 10127 / 9c7b0ec73a8d5c25da46489620479690d3ede690389262ac2d1eaee98f2df9d5. Binding first-witness module remains 30098 / 95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188, HANDOFF19104 / 6f6e878e6568ee76289bb10f5c6b8c6c30e3f4fdc5bcdfdb19c76b888738a659 and independent witness door14752 / f238d25e9afc947b0e25a002718b024c048158abdb5e589825117221adfb151c. Product source qualification remains the separate door31859 / 11340fd91c06829e721bd7a99395c122845fce100db65e701f6eceafd63a52be. Accepted C1/D1 contract69112 / 27c0e5dedb89ef6268289b62f21e3fe6755953cb126c5a77cbf600ac630077d4 remains controlling.
+
+I read the whole qualified G124 operate50461/cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b, caller43101/606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a and HANDOFF21352/fd2faaee0e25c2f63bb4e932bfc5d3b000b33b5d4c9ff9484e2cda9fd802d232. The whole qualified store fixture19004/b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd and handback12668/7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8 were read. The new actual fixture, caller executable bodies, complete controller changes and literal inventories, HANDOFF and manifest were reviewed against those complete originals; unchanged source bodies were reused only after exact comparison. A first combined caller diff output included an oversized unchanged manifest context and truncated; the actual caller function/class bodies were then read separately in full. That truncated output is not treated as a complete diff reading.
+
+The whole newly admitted B2 incumbent witness18307/f2e4c2582e6dc35848ce184d009ae7e6b93f113c0ffff48d1633d790c9e1b1b7 was read. Its lines177–180 ground the fictional pending outbox convention notice.dispatch with canonical notice_id. This is fixture construction precedent, not a new authority discriminator. There was no admission through imports or expansion to held consumers.
+
+## P1-N1 — creation and ownership verification disagree
+
+**Evidence:** operate.py line408 requires `(info[2] or {}).get('libration.act1.owner') == 'act1-sender-first-20261004'`. Its create command at line551 still passes `--label libration.act1.owner=act1-store-20261004`. The selected container name at line536 is sender-specific, and the intent nonce is fresh. The immutable image and CID checks remain, but the owner-label equality necessarily fails for the resource the command just created.
+
+**Concrete source counterexample:** assume the exact future dispatch reaches the first case and Docker create succeeds with its requested labels, returning a valid CID. The immediately following inspect/owned check rejects that CID's old store label. CID assignment occurs only after that check, so the normal successful create path never records cid. Recovery sees the same object but also refuses its ownership label. The exception is preserved as apparatus failure before any readiness, migration, fixture, child or witness can run.
+
+In finally, retire uses the same new-label predicate. With cid still NULL and attempted true, its exact-name recovery classifies the created object as mismatched and will not stop/remove it. It records incomplete retirement rather than adopting a resource that fails the selected ownership proof. Thus this is both a deterministic first-case setup blocker and a source path that can leave the newly created sender container unretired. No container was actually created by this review; this is a mental trace through the frozen code, not an observed incident.
+
+**Finite remedy:** change only the creation owner-label literal to the selected sender owner value, preserve nonce/image/CID/exact-name and collision checks, and freeze the consequent controller/HANDOFF/MANIFEST identities with original history retained. Independently compare actual create labels with owned(), uncertain-create recovery and retirement consumers. A normal once-created candidate should satisfy the same predicate used for subsequent owned checks; preexisting/wrong-owner/wrong-nonce/wrong-CID/wrong-image objects must still refuse. Do not weaken owned() or adopt an old store resource to make this pass. No native setup or retry is needed to establish the literal correction's source effect; execution remains separately unarmed.
+
+Twelve critical custody helper bodies are byte-identical to the qualified originals, including retire. That equality is true and does not cure N1: their caller-supplied creation label and ownership predicate must agree. The handback's claim that custody is preserved therefore needs this concrete correction before source qualification.
+
+## What the remaining finite source establishes
+
+### Minimal genuine source and four selected fixtures
+
+The new fixture builds one campus, card/audience, institutional membership and graph-backed sealed snapshot through actual dedupe/seal_assessment. It uses actual compose_notice, record_approval, issue_token and commitment functions. The contact is a current opted-in fictional555-0101 SMS leg, with no matching suppression. Future UTC expiry is set before approval. The notice keeps ordinary elevated/false/false class; admitted cascade places elevated in OVERRIDES_QUIET and first SMS offset0. No sealed words, clock, urgency, policy or template are rewritten to force the positive.
+
+It inserts exactly one canonical pending outbox and one open tenant freeze before both supplements. The method3 campus is nonsynthetic from initial creation; there is no protected label repair after source commitments. The old B campus, alternate card, additional operator, addition-policy token and future-object probes are absent. Translated graph/node stem retains the qualified bijective alphabet construction. The factory does not connect, apply SQL, discover, close or retry resources, and does not fabricate a decision, origin, admission, receipt or callback.
+
+After actual store apply it provisions only initial campus_control metadata through the qualified creator mechanism, before sender apply. Later protected source DML is not performed as owner setup. Actual registrar APIs create current bundle→ratify→authorize only for methods1/4; methods2/3 retain no bundles/acts. The fixture returns the exact frozen NativeSenderFixture, WitnessedTenantV1 and seven module-pin records; the witness checks its own semantic prerequisites outside assertRaises.
+
+### Materialization, applies and seating
+
+The 158-entry main manifest in controller, caller and manifest JSON equals the qualified original, and all158 actual admitted origin/main path byte/hash pins reproduce without drift. There are exactly128 migrations and30 original package files; frozen authority/init and new entry plus the repaired sender replacements yield33 materialized package files. Both SQL overlays are separately pinned and are not inserted into the incumbent ledger. Actual33-module map equals MANIFEST.json's module_inventory. Overlay maps agree across both callers and JSON; all26 exact ordinary INPUTS pins reproduce and all four output pins match actual files. Native, wheels and original acquisition identity literals equal the qualified controller. No package acquisition or version change is introduced.
+
+Controller materialization retains the single exact incumbent ledger-literal substitution with its source/applied hashes, basis checking before/after, and canonical overlays. The child imports the exact materialized graph and verifies loaded product/native/support origins before seating, seated and after the case. A loaded source outside that graph is an apparatus error. The old stale C worktree is not a product source substitute.
+
+The child applies store then sender unchanged BEGIN/COMMIT scripts on the same actual IDLE/autocommit creator. Each has a distinct exclusive intent/result receipt, original/applied identity, timestamps/status messages and ledger comparison. Owner control provisioning is between the two scripts. Each unchanged128-row ledger is checked; no allocated migration or ledger entry is invented.
+
+Data, guard and observer authenticate directly as spine_app, registrar as spine_activation_registrar. A separate creator handle owns setup. Actual roles/context/privilege flags and four distinct PIDs/one endpoint are checked by factory and witness; no SET ROLE stand-in is used. All sessions are seated READ COMMITTED and PostgreSQL TimeZone UTC. Actual session metadata includes UTC. This supplies the finite apparatus correction without a mixed-session-zone product claim.
+
+### Result classification and evidence retention
+
+Both independent literal selector lists and fixture selector list exactly equal the frozen four methods in declared order. The controller's positive-first stop rule and four-case inventory remain intact; the fourth contains the witness's six original transport subcases. There is no inherited store-suite discovery, extra contrast or mutant framework.
+
+Result.capture now classifies traces containing _fixture alongside setUp/tearDown as apparatus. All unexpected errors remain apparatus; skips, expected failures, unexpected successes, missing result, incomplete close or persistence also prevent a behavioral pass. A post-product _sessions failure without _fixture remains semantic. Full original errors, native diagnostics, failure/subtest traces and separate cleanup errors are retained. Constructor or setup refusal cannot pass an expected product refusal. The witness oracle is unchanged.
+
+Complete current combined catalog rows are written to distinct exclusive raw captures with byte equality readback, per-file1MiB limit and SHA256 references. Inventory includes spine/activation tables/columns/policies/functions, all relevant triggers including internal FK/RI enabled/timing data, and table constraints with validation/deferrability/referenced relation/definition, roles/memberships/defaults/ledger. It does not assert the obsolete store-only14-function/20-trigger combined namespace equality. Capturing declarations is not itself native FK race proof.
+
+Durable before/after snapshots are separate exact hashed raw captures of the unchanged witness snapshot helper's fixed relations. The test's actual local-call oracle runs unmodified; support does not intercept the adapter. The parent captures raw files and retains references in private/public result metadata while preserving existing child/command bounds. Capture absence, oversize or readback failure becomes apparatus. No outcome is prewritten.
+
+### Preserved custody and its limits
+
+Actual helper text pins for all12 declared unchanged custody functions reproduce: acquisition_identity, basis, command, docker, inspect, psql, redacted, remaining, retire, save, site_identity and terminate. Full changed-node inventories equal the manifest: controller materialize/owned/run/run_case; caller Result/capture_inventory/catalog/main/modules; fixture CampusSources/PreparedSources/_campus/_runtime/make_fixture/prepare_sources/provision_control. Native/wheel/acquisition literals, deadlines, command capture bounds and immutable cached image are unchanged.
+
+Apart from N1's broken label coupling, the source retains exclusive attempt/public collision refusal, isolated environment/config, pull-never, loopback55442, no host mount, bounded tmpfs, nonce/CID/image/exact-name validation, retirement-only handling of uncertain create, process reaping, original/cleanup error separation, conditional NOLOGIN restoration for existing roles and absence of removed exact name. Wrong ownership remains a stop. Generated fixture credentials are the only selected public redaction. All declared future attempt/public destinations were absent during this review and were not created.
+
+Native/helper/hash equality is evidence about saved source only. Installed modules/catalog/roles/apply, native process/socket behavior, actual timeout or cleanup outcomes and the four witness observations remain unrun. N1 must be corrected before even finite source qualification; its repair will not by itself earn native acceptance.
+
+## Verification and next step
+
+All three final Python files parse and compile in memory using stdlib AST only. No compiled code was executed, no authored/product/native module imported, no bytecode produced and no SQL parsed or run. Exact input/output/inventory/custody comparisons above are observed static checks. One oversized diff output was corrected with actual node-body reads; no omitted import closure is silently accepted.
+
+The next finite action is the maker's source-only N1 correction, then independent exact re-review. Any future first-four execution requires its own distinct once-only root dispatch after qualification and applicable holds. This report does not demand future unimplemented sender races as a prerequisite to running the selected initial four; it also does not credit those four with S2–S12/D1 A–I, preparation forgery/xid8/subtransactions/rollback, mint-gap enabled immediate composite FK/RI races, confession/post-mint/outbox rewrite, loss/no-repeat/recovery, full real gate/inspector/custody, held consumers/proof/export/restore or full platform. Those remain separately recorded work. Q46's rejected store execution remains stopped.
