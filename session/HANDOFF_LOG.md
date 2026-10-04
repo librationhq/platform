@@ -1699,3 +1699,8 @@ One concise live delivery map remains exchange/session-prepared-2026-09-25/inves
 Support81d0c3c9 integrated2acd36bcf, backed up66396a86b before once-only51607. Actual cancellation/guard-loss/sender-victim deadlock passed; different10532/b38bb103 result door and root native/state/42capture-retirement checks concur at fictional local scope. R1 and R2 raw/controller evidence remain local/untracked, excluded from ordinary backup. Q47/Q48/Q49 pending; latest full checkpoint appended in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. First_fire_cost_door owns the concrete next sender unit under4910/1a12e07f; no runtime armed. Main/floors/clone unproved; goalactive.
 
 - 2026-10-04T17:09:32.693616+00:00 — Active D1 complete-witness assignment and DL1 remaining-gate qualification; exact restore in latest Active delivery assignment. Q47/Q48/Q49 pending. No new runtime/main/floor acceptance; next firings are the live independent plan door and DL1 qualifier.
+
+
+## 2026-10-04 17:52:01 UTC — fresh main and next complete gates
+
+Active checkpoint in HANDOFF-2026-10-01-usage-limit-stop.md: fresh main remains f05c1bc6 and local main clean; no open PR, main CI success. DL1 exact-tree replay216690c9 accepted; R250 complete local programme awaiting different invocation door/root firing. D1 eight-file source package active; R249 FD1c complete-source brief ready. Q51 reference-only approval-record proposal awaits founder after new broader-copy refusal. No new main merge, floor or platform claim. Native controller/raw evidence excluded from backup.

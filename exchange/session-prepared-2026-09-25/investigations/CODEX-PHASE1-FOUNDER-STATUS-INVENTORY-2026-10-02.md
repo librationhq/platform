@@ -210,3 +210,16 @@ Q39–Q46 settled; Q47/Q48/Q49 pending. All16floors, completeGREENledger/integra
 | Shared main / script-independent reporting / evidence custody | A1 locally green; FD1c full source plan pending access; R1 custody held. | Q47/Q49/Q48 respectively; no duplicate forms. |
 
 Remote continuation equals65b074870; no new main merge. All16floors, completeGREENledger, integratedjourneys and strangerclone remain outstanding. Both native RESULT directories remain local/untracked and excluded from ordinary backup.
+
+
+## Delivery map — 2026-10-04 17:52:01 UTC
+
+| Capability / person benefit | Verified state and owner | Next dependency |
+|---|---|---|
+| Shared authority supports consistent implementation | A1 full local gates accepted at385642f0; fresh main f05c1bc6 unchanged, localmain clean, no openPR, mainCI success. Root integrates; first_fire_cost_door qualifies remaining ceremony. | Exact remaining banner/checks, independent records door, normalPR/CI/merge; A2 then B follow. |
+| Honest delivery receipts |49native methods/two source checks accepted. Same-tree attribution repair216690c9 independently accepted. R250 complete154module/eight-resource scope approved; five-command invocation frozen. | Different invocation door by act1_origin_native_maker, root firing, first_fire_cost_door complete native gates, independent actual evidence review. |
+| Consent and withdrawal govern notification recovery | Existing ordering9methods/11contexts and nativeR2 bounded results accepted. D1 source maker native_result_independent finalizes eight files;10selectors/47contexts remainUNRUN. | Different source/apparatus door, qualified actual invocation and native evidence; broader sender/pool/caller/gate obligations remain. |
+| Accessible reporting through script failure | Current component/browser evidence remains bounded. R249 exact API read granted; inert locator only completed. Complete source/plan brief ready. | Dispatch bounded semantic investigator, complete C17 implementation plan and independent review, separate maker and full witnesses. |
+| Evidence continuity | R1/R2 raw/controller evidence remains local. Original R1 runner confirmed; limited custody action queued. | Q51 only stops the new approval-record save; exact proposed reference-only record awaits founder. No raw public export. |
+
+No newmain merge or sixteen-floor/full-ledger/integratedclone acceptance. Costparked; genuine reserved acts and specificholds remain.

@@ -1,0 +1,35 @@
+{
+  "question_id": "Q51",
+  "reserved_ruling": "R251",
+  "status": "UNANSWERED",
+  "question": "Q51 — May I preserve your Q47/Q48 approvals in a small reference-only record?\n\nYou have already approved both actions. They can proceed: the Q47 fetch succeeded and main is unchanged. This question concerns only preserving your decisions.\n\nAutomatic approval review rejected the earlier save because it would duplicate the full Q48 question, including custody details, in a public approval record. No file was written. Your standing rule requires a fresh release of a refused save.\n\nFIRST RECOMMENDATION — authorize the exact reference-only payload and ruling append in exchange/QUESTIONS-Q51-REFERENCE-ONLY-APPROVAL-RECORD-2026-10-04.json, followed by normal continuation-branch backup. It records your whole approval sentence, the two selected option labels, R247/R248, and existing repository-relative question filenames and hashes. It copies no question body, private path, raw evidence or account information. This is the strongest prepared road: a durable, precise authority record with minimal disclosure. Person/maintainer cost: readers follow the existing references to recover the full scope.\n\nSECOND RECOMMENDATION — retain the save hold. Your approved actions and independent build work continue, but the new approval record remains absent and a later hand must recover your answer from this conversation.\n\nThe original broader-copy save stays stopped. This grants no new access, run, spending, activation or governance authority; any new refusal stops again.",
+  "options": [
+    "Authorize the exact reference-only record and backup (Recommended)",
+    "Keep this record save held"
+  ],
+  "proposed_record_destination": "exchange/FOUNDER-RELEASES-Q47-Q48-2026-10-04.json",
+  "proposed_record": {
+    "status": "FOUNDER_SELECTED_FIRST_FOR_BOTH",
+    "exact_founder_message": "I choose to go with the recommended options for both Q47 and Q48.",
+    "selections": [
+      {
+        "question": "Q47",
+        "ruling": "R247",
+        "question_record": "exchange/QUESTIONS-Q47-SYNCHRONIZATION-RETRY-2026-10-04.json",
+        "sha256": "2f6e58d4b6ff1b1b464d40b7d992cbc77063faa87f25a8e07303ed9a2b3546a1",
+        "selected_option": "Authorize the exact fetch retry and restore bounded Q36 synchronization (Recommended)"
+      },
+      {
+        "question": "Q48",
+        "ruling": "R248",
+        "question_record": "exchange/QUESTIONS-Q48-NATIVE-EVIDENCE-CUSTODY-2026-10-04.json",
+        "sha256": "cd90c7d1ade4834adfcde8aa5c97e3603a9a261abc1f2d6e626b75c8ab396af9",
+        "selected_option": "Authorize private inventory and limited public evidence records (Recommended)"
+      }
+    ],
+    "scope": "The existing exact question records define the approved scopes. This record copies no question body or private custody metadata."
+  },
+  "proposed_rulings_append": "\n\n## Founder selections Q47 and Q48 — reference-only record\n\nT1 ordinary authority record, off activation cliff. Exact founder message: I choose to go with the recommended options for both Q47 and Q48.\n\nR247 selects FIRST for Q47; R248 selects FIRST for Q48. The complete scopes and original question identities are referenced in exchange/FOUNDER-RELEASES-Q47-Q48-2026-10-04.json. Earlier unanswered statements remain historical. The direct approvals remain valid; the separately rejected broader-copy save remains stopped. No additional authority is implied.\n",
+  "original_refusal_verbatim": "exec_command failed: CreateProcess { message: \"Rejected(\\\"This action was rejected due to unacceptable risk.\\nReason: The command would copy the entire Q48 question, including private evidence paths and custody details, into a public exchange record; approval of the bounded private archive and limited reports does not authorize this broader payload export.\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\\\")\" }",
+  "execution_boundary": "This question prepares an exact alternative for founder review. It does not perform either refused save or proposed approval/ruling writes."
+}
