@@ -1,0 +1,31 @@
+{
+  "question_id": "Q58",
+  "reserved_ruling": "R258",
+  "status": "REVIEWED_PREPARED_NOT_YET_ASKED",
+  "recorded_at": "2026-10-04 22:08:07 UTC",
+  "recording_time_only": true,
+  "question": "Q58 — Release the stopped verification and backup of the three new recovery records?\n\nI mistakenly ran `git write-tree` without upfront sandbox escalation. Git tried to create its index lock and returned “Operation not permitted” (exit 128). This was a filesystem refusal, not an automatic approval-review rejection. No retry or alternate tree construction occurred; the dependent commit and push remain stopped under your standing rule.\n\nThe preceding checks succeeded. A different checker and I read the complete three files and verified their exact scope: your Q53–Q56 answer record, the approved Q56 additive correction, and a short recovery pointer. They contain no private proposal bodies, local account coordinates or raw captures. They are new records absent from the refused old checkpoint; that original publication hold remains intact.\n\n**First recommendation — authorize this exact correction, retry and backup (strongest prepared road).**\n\n1. The pointer’s author appends only this clarification, preserving its existing 3,736-byte prefix and both copied records unchanged:\n\n“Clone-scope clarification: the observed fresh remote clone and source-equality/fsck checks apply only to main 71fde761e0d4fc10600ab48fbc73613ab5d5b6b9. The FD1c backup was verified by its pushed commit and remote equality; no fresh clone or runtime test of that backup is claimed.”\n\n2. Stage that append and allow root to retry the stopped `git write-tree` once with the required sandbox approval. No alternative tree construction, lock removal or adoption is authorized.\n3. After a different checker and root verify the final three-file set, preserved history and explicit generic attribution, complete the normal local commit and push of `codex/recovery-checkpoint-20261005`. Verify the remote commit. Keep the original R255 backup branch unchanged.\n\n**Benefit:** another computer can recover your latest answers and accurate continuation pointers. **Cost:** a small public record and another verification step. Private evidence remains local; this does not prove product functionality or runtime reproduction.\n\n**Second recommendation — retain the hold.** Preserve the staged records and existing backups. A2 and other authorized work continue, but these latest recovery records stay local.\n\nEvidence: the release is 1,772 bytes / SHA256 `3e1889b273c650375b5673b21174e97bcf89e10eab3cca5d7a9159abb41389f6`; the Q56 correction is 5,544 / `f24a8c7601d4069b4049e4cf36c1e58188ad8fc7d50679f0a62b4d733c72d4d6`; the existing pointer is 3,736 / `3d23e0165c67fbbe5aac97008571174f97d371877a9ab19bad468303413f36e4`. The full error is retained in owner-only private evidence, 1,638 / `e557bdafce81b18c91bb8f02b8ddd1e15d2b8694d81b53cd7704e5d3b6ada292`.\n\nThis releases only this specific filesystem stop and the bounded three-record backup. It grants no product/test execution, extra payload, private-source access, paid/provider/person action, sealed change, main update, history rewrite or future-refusal override. Any new refusal stops again. Q57 remains a separate decision; A2 proceeds independently.",
+  "options": [
+    "Authorize the exact correction, verification retry and backup (Recommended)",
+    "Retain this recovery-checkpoint hold"
+  ],
+  "evidence": {
+    "root": "66c458",
+    "independent": [
+      "40bfe2",
+      "3e5596"
+    ],
+    "private_refusal": {
+      "basename": "REFUSAL.json",
+      "bytes": 1638,
+      "sha256": "e557bdafce81b18c91bb8f02b8ddd1e15d2b8694d81b53cd7704e5d3b6ada292",
+      "custody": "owner-only; transcribed visible tool error, not raw-stream byte equivalence"
+    },
+    "staged_diff": {
+      "bytes": 11897,
+      "sha256": "ba6bdde6e6952866d5ef4193e199d9ef70604d2b148542be9e8e99aae94e995b"
+    },
+    "parent": "46686004020c0b38f2a1b730406a0283583206cc"
+  },
+  "limits": "No raw private error, proposal body or concrete local coordinate included."
+}

@@ -1,0 +1,57 @@
+{
+  "question_id": "Q57",
+  "reserved_ruling": "R257",
+  "status": "SOURCE_REVIEWED_PREPARED_NOT_YET_ASKED",
+  "recorded_at": "2026-10-04 22:01:59 UTC",
+  "recording_time_only": true,
+  "question": "Q57 — Extend the approved delivery-receipt tests to the actual integrated revision?\n\nThe old full local programme passed. Q50/R250 explicitly limited its database permission to the old tree or a byte-identical attribution repair. The independently reviewed composition is now `38504ceb70eadc64dad2be0464b3f817af146bf4`, tree `1768eaff03bee765d03f11f8f9eee8f71c680d66`. It adds landed A1 records and integration provenance: nine ordinary record paths changed; product, tests, gates, workflows and the restricted reader inputs are unchanged. The old result cannot establish the new revision’s full gate result.\n\n**First recommendation — authorize this bounded integration extension (most ambitious credible road).**\n\nExtend the existing complete local programme to that exact composition or a verified identical-tree attribution successor. Also cover a later independently reviewed composition differing only by the exact prepared A2 and combined B1+B2 ordinary records already named in R253:\n- A2: `1d531603f1cb6c2fc0fc9098d662425b812b4de4`\n- B1: `b248c9a55f7da83200d427ea5928d8967fdbe63e`\n- B2: `08496c799cca10b16829c5824d8e22f0cac8b079`\n\nPreserve their reviewed contents and history; permit only necessary independently reviewed append-only log, provenance and integration records. This covers these named integrations, not arbitrary future-main changes. Run the complete programme when required for the actual selected composition; the three historical cuts do not require three separate DL1 runs.\n\nBefore preparation or execution, root and a different checker must bind the exact commit/tree, clean index/working agreement, allowed record deltas, unchanged product/test/gate/checker/workflow and held-input/consumer identities, and the complete private command proposal. A moved input or unlisted source change stops applicability.\n\nReuse the qualified R250/R252 apparatus, cached dependencies and clean environment: the deterministic landing reader, offline locked web installation, all web tests, web build and complete backend oracle. Keep all 154 modules in six groups, all wired checks, existing timeouts and two disclosed incumbent waivers. Preserve the accepted 49 targeted methods and two source checks at their original scope; do not repeat them merely for a fresh count.\n\nUse one local programme at a time and the same eight exclusively owned fictional fixtures: `spine-intake-test-pg-1` through `-6` (ports 5502–5507), `spine-scratch-pg` (no host port), and `spine-intake-test-pg-4805` (port 10306). Require fresh name/port absence, the qualified cached image, owner-private captures, successful inspected command-metadata saves before each dependent launch, original process handles and bounded retirement checks. Never adopt occupied resources. Missing cached inputs stop without acquisition. A new refusal stops; the old Q52 recovery is no permission to bypass another refusal. Unexpected incidental account state stops acceptance and remains unread, unhashed and undeleted pending its own qualified disposition.\n\n**Benefit to people:** independently tested receipt and failure evidence can reach shared main, helping prevent false claims that a person was contacted. **Cost:** local CPU/memory, existing CI resources and independent review. This proves fictional behavior only. Required unchanged PR/main CI and normal reviewed landing retain their existing R237/R239 authority; no gate or diagnostic exemption is added.\n\n**Second recommendation — retain the new-revision local-run hold.** Preserve the prepared composition and accepted old evidence while advancing L12 and other authorized work. This avoids the additional local run now, but leaves DL1’s combined local evidence and landing incomplete.\n\nBoth choices preserve every manual held-source, private/vault/transcript/secret, held SQL, sealed-governance, paid-run and real-person/provider/account/activation/deployment boundary. No fetch, acquisition, new apparatus, changed timeout, narrowed selection, automatic retry, direct-main/force/admin/auto merge or future-refusal override is granted. Cost work remains parked.\n\n**Evidence:** root and independent checks confirm the exact nine-path delta and unchanged remaining blobs. Existing public authority and results are referenced in the saved Q57 packet. This needs your decision solely because Q50 expressly bound its resource grant to the old tree. A2’s separately authorized gate work continues.",
+  "options": [
+    "Authorize the bounded DL1 integration extension (Recommended)",
+    "Retain the new-revision local-run hold"
+  ],
+  "evidence": {
+    "candidate": "38504ceb70eadc64dad2be0464b3f817af146bf4",
+    "tree": "1768eaff03bee765d03f11f8f9eee8f71c680d66",
+    "root_checks": [
+      "77cacc",
+      "91dce8",
+      "cd2427",
+      "96598e"
+    ],
+    "independent_check": "e8f42f",
+    "public_reference_commit": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+    "references": [
+      [
+        "exchange/FOUNDER-RELEASE-Q50-2026-10-04.json",
+        5009,
+        "b0ceefda0d79fba143998ee27bb62d9d3453963f0739c598a82398644634d990"
+      ],
+      [
+        "exchange/FOUNDER-RELEASE-Q52-2026-10-04.json",
+        3146,
+        "846d1d9910e4d0a3c4e6c7f87ad23f481a65cfdf37a5b4773979ff0d5a5b8105"
+      ],
+      [
+        "exchange/FOUNDER-RELEASES-Q39-Q41-Q46-2026-10-04.json",
+        8611,
+        "cf5bcd24038684cb44121e6f740cb4dbe818442ed70b4192b6f82a634a6d727e"
+      ],
+      [
+        "exchange/session-prepared-2026-09-25/makers/CODEX-DL1-R250-ACTUAL-INVOCATION-QUALIFICATION-2026-10-04.md",
+        25088,
+        "d6ba7293dad6495d4c1b98c9cbcb09684695299a1e5fcc0f8ad0a6622c047495"
+      ],
+      [
+        "exchange/session-prepared-2026-09-25/doors/CODEX-DL1-R252-FULL-LOCAL-GATE-INDEPENDENT-DOOR-2026-10-04.md",
+        11751,
+        "061564b6ea34ea52ec5ad6af672abf6e4be23ff3964b7e113ee8b4b6bfd040f5"
+      ]
+    ],
+    "named_l12_scope": [
+      "exchange/QUESTIONS-Q53-L12-REMAINING-GATES-R2-2026-10-04.json",
+      7295,
+      "4d944cdbd29dee54dff16ab529a28331642e82c7c46ced151348ffb985adfc75"
+    ]
+  },
+  "limits": "No private command, local account coordinate, raw capture or restricted source body is included. Permission and source comparison establish no passing result."
+}

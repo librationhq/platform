@@ -316,3 +316,7 @@ Existing census found35 non-remote-reachable local branch tips and14 dirty workt
 ## Delivery delta — 2026-10-04 21:53:00 UTC
 
 R255 exact20 backup46686004 and six-file FD1c backup d622f77d are remotely verified; source-only preservation complete for those exact sets. R254/R256 original-author private saves and root custody checks complete, execution unrun. A2 source bb2fcfb1 is under N/root composition review; A prepares the existing R253 complete gate programme. DL1 source38504ceb passed N composition review; D qualifies its actual combined-tree resource scope before any runtime. Main remains71fde, A1 complete. No additional capability, floor or operational-clone acceptance is claimed. The continuation's newer checkpoint and excluded D1 source remain local-only.
+
+## Delivery delta — 2026-10-04 22:17:06 UTC
+
+A2 source and five-command invocation independently qualified; root dispatched A under R253, with N checking actual results. Execution is not yet claimed successful. B combined source plan is ready for the actual post-A2 main, using its existing worktree and exact original records. DL1 awaits Q57's bounded integrated-tree resource decision. The new three-record recovery checkpoint awaits Q58 after root's sandboxed write-tree/index-lock refusal; its publication review passed, but no commit/push occurred. The earlier two approved backups remain remotely verified. All earlier acceptance and private-custody limits stand.
