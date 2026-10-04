@@ -1,0 +1,179 @@
+{
+  "checks": {
+    "SQL": "source-only; 9 invoker functions and 19 ENABLE ALWAYS attachments; no native parser/server",
+    "all_21_source_pins": "matched",
+    "frozen_store": "unchanged",
+    "incumbent_domain_ASTs": "identical",
+    "python": "AST parse and compile-only of five files; no imports/execution/pycache",
+    "scope": "exact eight files only",
+    "strong_executed_fence_SQL": "identical"
+  },
+  "destination": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-2026-10-04",
+  "inputs": {
+    "ordinary_exchange": {
+      "briefs/CODEX-ACT1-SENDER-PRODUCT-MAKER-2026-10-04.md": {
+        "bytes": 7610,
+        "sha256": "585b45095506ebdc2b734b6d51d24d0ddeda808b1f788fdb31265e56d87bc4b6"
+      },
+      "doors/CODEX-ACT1-SENDER-CONTRACT-INDEPENDENT-DOOR-2026-10-04.md": {
+        "bytes": 29201,
+        "sha256": "68bc8a4781993d632110a60af88df5b2155c2c11144d238a0e42f807c2a94e75"
+      },
+      "investigations/CODEX-ACT1-SENDER-INTEGRATION-CONTRACT-2026-10-04.md": {
+        "bytes": 69112,
+        "sha256": "27c0e5dedb89ef6268289b62f21e3fe6755953cb126c5a77cbf600ac630077d4"
+      },
+      "source/act1-store-2026-10-04/db/migrations/01NN_notification_activation_store.sql": {
+        "bytes": 56023,
+        "sha256": "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+      },
+      "source/act1-store-2026-10-04/packages/spine/activation/authority.py": {
+        "bytes": 16942,
+        "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      }
+    },
+    "origin_main": {
+      "db/migrations/0002_sealed_store.sql": {
+        "bytes": 12625,
+        "read_mechanism": "git show origin/main:db/migrations/0002_sealed_store.sql",
+        "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+      },
+      "db/migrations/0006_approvals_and_projections.sql": {
+        "bytes": 10667,
+        "read_mechanism": "git show origin/main:db/migrations/0006_approvals_and_projections.sql",
+        "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+      },
+      "db/migrations/0050_the_memberships_mirror.sql": {
+        "bytes": 8782,
+        "read_mechanism": "git show origin/main:db/migrations/0050_the_memberships_mirror.sql",
+        "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b"
+      },
+      "db/migrations/0051_the_map_assembled_across_relations.sql": {
+        "bytes": 9075,
+        "read_mechanism": "git show origin/main:db/migrations/0051_the_map_assembled_across_relations.sql",
+        "sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287"
+      },
+      "db/migrations/0054_a_declaration_is_the_members_own.sql": {
+        "bytes": 5546,
+        "read_mechanism": "git show origin/main:db/migrations/0054_a_declaration_is_the_members_own.sql",
+        "sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431"
+      },
+      "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql": {
+        "bytes": 5097,
+        "read_mechanism": "git show origin/main:db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+        "sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b"
+      },
+      "db/migrations/0056_one_live_declaration_per_thing.sql": {
+        "bytes": 2020,
+        "read_mechanism": "git show origin/main:db/migrations/0056_one_live_declaration_per_thing.sql",
+        "sha256": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b"
+      },
+      "db/migrations/0069_the_machine_can_finally_reach_a_person.sql": {
+        "bytes": 4012,
+        "read_mechanism": "git show origin/main:db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+        "sha256": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4"
+      },
+      "db/migrations/0070_one_delivery_truth_with_its_guards.sql": {
+        "bytes": 6655,
+        "read_mechanism": "git show origin/main:db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+        "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace"
+      },
+      "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql": {
+        "bytes": 4297,
+        "read_mechanism": "git show origin/main:db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+        "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7"
+      },
+      "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql": {
+        "bytes": 4537,
+        "read_mechanism": "git show origin/main:db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+        "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27"
+      },
+      "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql": {
+        "bytes": 7046,
+        "read_mechanism": "git show origin/main:db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+        "sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
+      },
+      "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": {
+        "bytes": 3177,
+        "read_mechanism": "git show origin/main:db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+        "sha256": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7"
+      },
+      "db/migrations/0116_the_role_that_rls_binds.sql": {
+        "bytes": 4177,
+        "read_mechanism": "git show origin/main:db/migrations/0116_the_role_that_rls_binds.sql",
+        "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+      },
+      "packages/spine/notify/dispatch.py": {
+        "bytes": 62901,
+        "read_mechanism": "git show origin/main:packages/spine/notify/dispatch.py",
+        "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c"
+      },
+      "packages/spine/notify/freeze.py": {
+        "bytes": 9932,
+        "read_mechanism": "git show origin/main:packages/spine/notify/freeze.py",
+        "sha256": "68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e"
+      },
+      "packages/spine/notify/locking.py": {
+        "bytes": 1901,
+        "read_mechanism": "git show origin/main:packages/spine/notify/locking.py",
+        "sha256": "47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133"
+      },
+      "packages/spine/notify/provider.py": {
+        "bytes": 1411,
+        "read_mechanism": "git show origin/main:packages/spine/notify/provider.py",
+        "sha256": "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+      },
+      "packages/spine/notify/send.py": {
+        "bytes": 100466,
+        "read_mechanism": "git show origin/main:packages/spine/notify/send.py",
+        "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec"
+      },
+      "packages/spine/notify/sms.py": {
+        "bytes": 2506,
+        "read_mechanism": "git show origin/main:packages/spine/notify/sms.py",
+        "sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659"
+      },
+      "packages/spine/tenancy.py": {
+        "bytes": 8226,
+        "read_mechanism": "git show origin/main:packages/spine/tenancy.py",
+        "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+      }
+    }
+  },
+  "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "manifest_self_identity": "Reported externally after save; no recursive self hash.",
+  "outputs": {
+    "HANDOFF.md": {
+      "bytes": 10861,
+      "sha256": "e947d5a21270da6c489b1b74a92715e7fe208a0405565d250b8266764cfcb37e"
+    },
+    "db/migrations/01NN_notification_activation_send_binding.sql": {
+      "bytes": 35257,
+      "sha256": "01ec26128e902531504b8655376a8f67d08aaa87fde3f4a1ab33ba150d4c6788"
+    },
+    "packages/spine/notify/dispatch.py": {
+      "bytes": 59787,
+      "sha256": "e7b872945a0571202fef9129e3f6ccefca305bf4ff9889c13fd597604f6e0b7d"
+    },
+    "packages/spine/notify/entry.py": {
+      "bytes": 17333,
+      "sha256": "2e3b4e89e389d7e1eab43fca3d3d0e3c7867ffc458f9d05a2166e32f20ea8a54"
+    },
+    "packages/spine/notify/locking.py": {
+      "bytes": 1915,
+      "sha256": "b89544b952b06632e3a691d60609596feb677761dcc0ed9aac63d4baac3db2b9"
+    },
+    "packages/spine/notify/send.py": {
+      "bytes": 96305,
+      "sha256": "32f3d58369df8a5fa6cb89f4c9e7ec045da1b37bd84f65c9b6501c4a08fcc8b1"
+    },
+    "packages/spine/tenancy.py": {
+      "bytes": 8608,
+      "sha256": "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
+    }
+  },
+  "runtime": "UNRUN",
+  "schema": "act1-sender-source-manifest-v1",
+  "self_acceptance": false,
+  "status": "frozen-maker-source-only-awaiting-independent-review"
+}
