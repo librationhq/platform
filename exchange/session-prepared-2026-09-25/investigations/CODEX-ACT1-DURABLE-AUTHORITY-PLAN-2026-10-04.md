@@ -289,3 +289,46 @@ The metadata annex's 44 held input paths were excluded from fresh reading, searc
 - **Next ready action:** different plan door/root judgment, then independent finite incumbent witness assignment. ACT0 stopped metadata and all existing holds retain their current state.
 
 The handback freezes this file's length and SHA-256 externally, avoiding a self-referential digest. The investigator does not sign its own plan acceptance.
+
+## 11. Append-only correction after independent door — 2026-10-04
+
+This append corrects §§6.2, 7.1–7.2 and 9.2 above. It preserves the original 51,160 bytes unchanged. Independent door `doors/CODEX-ACT1-DURABLE-AUTHORITY-INDEPENDENT-DOOR-2026-10-04.md` was read whole: 14,352 bytes / SHA-256 `c80a16b4510215e62bff7a133833adad3934dd65c350a8013451b57656ed0408`. Root authorizes this finite ordinary correction and the direction for separately bounded independent incumbent witness preparation. No witness, product, native or real-use acceptance follows from this append.
+
+### D1 resolved: B1 is a selected new-contract privilege witness
+
+The own-campus `activated_at` write is **B1, a new ACT1 application privilege/projection contract witness**. The original claim that every such write without a proposed authority act establishes an incumbent behavioral red is withdrawn. The proposed act tables do not exist on the incumbent; a historical-field write alone does not demonstrate an unlocked real capability or violation of a specifically proved existing activation constraint. Current source predicts broad application DML, but no native observation has been made here.
+
+Retain the same-campus actual non-owner application-role test after cure: direct application update of the protected projection, effective act DML and effective helper execution must refuse; the independently scoped fictional registrar control may perform its lawful projection. This verifies the newly chosen SQL boundary. N1/N2 remain new-contract controls. If a later witness claims incumbent activation-law harm, it must name an existing source constraint, demonstrate that constraint absent and prove the dependent consequence separately; this plan currently supplies no such additional baseline. **B2 is the plausible incumbent dependent-effect baseline**, subject to a reachable valid fake callback control.
+
+### D2 resolved: B2 has both startup and final-entry boundaries
+
+For the full `run_send` B2 slice, add an initial `require_current_authority` preflight **before `claim_for_send`, before any `proceed_to_wire` executed/release decision, and before notice transition or delivery minting**. An initial absence of campus authorization must raise a typed authority refusal and make zero fake callbacks. A final-entry-only guard cannot earn the initial no-mutation claim.
+
+The independently frozen fixture must capture the exact existing operation/outbox row and approved notice row before invocation, using their actual fixture-returned keys, plus the notice's delivery rows. Its initial no-authority assertion is: the operation/outbox row is byte/value-equivalent to the captured pending unclaimed row; the notice row remains equivalent to its captured approved row; no delivery row has been minted for that notice; no `queued → sending` move or associated delivery-state seal occurred; fake invocation count is zero. Freeze those actual columns, row keys and canonical comparison in the bounded fixture assignment before execution. The assertion concerns these workflow records, not a claim that no separate safe refusal log can exist. No arbitrary timestamps, inferred row identity or global database equality is substituted for those records.
+
+For the post-cure startup slice with otherwise complete declared fictional facts but no live matching authorization, expect `ActivationRefusal` with `UNAUTHORIZED`. A fixture with an unqualified required source binding instead expects its specific `MISSING_BINDING`/`INCOMPLETE` refusal and does not substitute for the exact absent-grant case. The incumbent does not have this new API; the meaningful baseline is the actual callback/state assertion against its existing reachable path. Missing API/import/setup failure is not its red.
+
+Startup preflight is insufficient for later entry. Retain a mandatory current-authority check at **every per-delivery entry before the sealed `queued → sending` move and adapter invocation**, and mandatory resume/deferred-entry checks before those paths can drive rows. The shared per-delivery check still executes on every row even after a resume/deferred head check. It re-derives current exact scope, sources, live grant and pinned revision alongside the existing notice/freeze/expiry/content obligations; it does not silently repin an old artifact. The lock/guard-to-adapter protocol and SEC-7b/dispatch reconciliation remain unearned as already stated.
+
+Distinguish three assertions:
+
+1. Authorization absent before initial `run_send`: the preflight refuses before claim/executed/mint; the captured initial workflow rows remain unchanged and there are zero callbacks.
+2. Revocation after earlier lawful admission: already committed claims, notice transitions, delivery entries and actual/ambiguous outcomes retain their history. The next entry refuses, its queued row remains unsent, and no new callback is made for it. This race does **not** promise to restore the initial pending outbox or approved notice.
+3. A separately declared pre-minted `_drive_queued` slice: compare that slice's queued delivery before/after refusal and zero callbacks. It earns only that entry boundary, not full `run_send` no-mutation coverage.
+
+The **incumbent reachable-fake control** proves that an otherwise valid current-source notice fixture reaches the fake seam. It is a source-targeted baseline control, not an expected send retained after cure. Once the cure exists, the same no-authority fixture must refuse. The **post-cure authorized positive** uses a separately ratified and authorized fictional bundle at its exact declared scope; only that positive may reach the fake. Keep their source versions, assertions and control roles distinct. Never expect a no-authority send after cure.
+
+### D3 retained: maker contract remains incomplete
+
+The direction is not a maker-ready authority contract. Before **product maker dispatch**, freeze one useful fictional capability/purpose from its owner, exact discriminated source kinds/keys/versions/scope, canonical byte encoding, required gate members and current-change writers. Decide candidate persistence for that slice. Define the registrar's exact direct grants and all mutation paths: state which transition, live-ratification, scope, membership, revision and seal invariants are enforced on every permitted SQL path, and which are explicit trusted-custody obligations. Add a direct-DML bypass control for enforceable invariants; service-only checks cannot be advertised as SQL invariants if direct registrar INSERT can bypass them. Real human provenance/credential custody remains separately owed.
+
+This compact first-slice contract is required before product implementation. It is **not** a prerequisite to the separately bounded incumbent B2 fixture/source preparation, and it does not require settling every real-campus gate owner now. No authority/schema decision or source access is acquired by this correction. Native fixture closure, actual creator/role, admitted imports and exact callback reachability remain obligations of that bounded witness assignment before execution.
+
+### D4 resolved: corrected source locators
+
+The hashes in §9.2 were correct; these two filenames were not. Use only these actual pinned public paths:
+
+- `db/migrations/0035_the_ri_hardening_becomes_a_law.sql`: 5,623 bytes / SHA-256 `ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5`, replacing the erroneous `0035_the_constraint_cannot_be_disarmed.sql` locator.
+- `db/migrations/0076_the_rulings_become_rows.sql`: 5,860 bytes / SHA-256 `8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b`, replacing the erroneous `0076_the_rulings_have_a_row.sql` locator.
+
+These corrected path/length/hash identities were independently verified by checker and root at the same pinned main commit. No new product investigation was performed for this append. D1, D2 and D4 are corrected as above; D3 remains an explicit pre-product obligation. All existing holds, acceptance limits and the original report-only work boundary remain in force. Root/different checker owns acceptance, never this author.
