@@ -1769,3 +1769,403 @@ class NotificationActivationStore(unittest.TestCase):
             "(tenant_id,request_id,act_id,bundle_id,act_kind,actor_operator_id,expected_revision) "
             "VALUES (%s,%s,%s,%s,%s,%s,%s)",(f.tenant_id,uuid4(),uuid4(),uuid4(),"ratify",
                                           f.actor_operator_id,0),"42501")
+
+
+    def test_installed_function_trigger_and_constraint_closure(self):
+        # G1: independent finite map; native catalogs are the observed side.
+        f = self.f
+        app, registrar, invalidator = (
+            "spine_app", "spine_activation_registrar", "spine_activation_invalidator")
+        if self.one(f.observer, "SELECT current_user,session_user") != (f.creator,f.creator):
+            raise UnqualifiedSetup("actual independently authenticated creator observer required")
+        self.assertEqual(self.one(f.observer, "SELECT nspowner::regrole::text FROM "
+            "pg_catalog.pg_namespace WHERE nspname='activation'"), (f.creator,))
+        functions = (
+            ("bundle_bytes_v1", ("activation.notice_bundles",), "bytea", (registrar,)),
+            ("request_bytes_v1", ("activation.notice_acts",), "bytea", (registrar,)),
+            ("act_bytes_v1", ("activation.notice_acts",), "bytea", (registrar,)),
+            ("source_commitments_v1", ("uuid",)*4, "record", (app, registrar)),
+            ("refuse_mutation", (), "trigger", (app, registrar, invalidator)),
+            ("control_before_insert", (), "trigger", ()),
+            ("global_epoch_before_update", (), "trigger", (invalidator,)),
+            ("control_before_update", (), "trigger", (registrar, invalidator)),
+            ("bundle_before_insert", (), "trigger", (registrar,)),
+            ("act_before_insert", (), "trigger", (registrar,)),
+            ("act_after_insert", (), "trigger", (registrar,)),
+            ("check_deferred_chain", (), "trigger", (registrar,)),
+            ("read_notice_authority_v1", ("uuid",)*3, "record", (app, registrar)),
+            ("invalidate_owned_source", (), "trigger", (invalidator,)),
+        )
+        outputs = {
+            "source_commitments_v1": tuple((n, "bytea") for n in (
+                "tenant_digest", "actor_digest", "notice_digest", "approval_digest",
+                "policy_digest", "case_tokens_digest")) + (
+                    ("source_epoch", "bigint"), ("global_source_epoch", "bigint")),
+            "read_notice_authority_v1": (
+                ("ok", "boolean"), ("reason", "text"), ("tenant_id", "uuid"),
+                ("notice_id", "uuid"), ("approval_id", "uuid"), ("bundle_id", "uuid"),
+                ("authorize_act_id", "uuid"), ("authority_revision", "bigint"),
+                ("source_epoch", "bigint"), ("global_source_epoch", "bigint"),
+                ("bundle_digest", "bytea"), ("provenance_class", "text"),
+                ("observed_at", "timestamp with time zone")),
+        }
+        type_oids = {}
+        for typename in {v for _, args, ret, _ in functions for v in args+(ret,)} | {
+                typ for fields in outputs.values() for _, typ in fields}:
+            type_oids[typename] = self.one(f.observer,
+                "SELECT %s::regtype::oid", (typename,))[0]
+        function_oids = {}
+        for name, arguments, returns, allowed in functions:
+            signature = "activation."+name+"("+",".join(arguments)+")"
+            with self.subTest(signature=signature):
+                row = self.one(f.observer, "SELECT p.oid,n.nspname,p.proname,"
+                    "p.proargtypes::oid[],p.prorettype,p.proretset,p.prokind,"
+                    "p.proowner::regrole::text,p.prosecdef,p.proconfig,l.lanname,"
+                    "p.proallargtypes,p.proargmodes,p.proargnames FROM pg_catalog.pg_proc p "
+                    "JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace "
+                    "JOIN pg_catalog.pg_language l ON l.oid=p.prolang "
+                    "WHERE p.oid=%s::regprocedure", (signature,))
+                oid = function_oids[name] = row[0]
+                owner = invalidator if name == "invalidate_owned_source" else f.creator
+                self.assertEqual(row[1:4], ("activation", name,
+                    [type_oids[t] for t in arguments]))
+                self.assertEqual(row[4:11], (type_oids[returns], name in outputs,
+                    "f", owner, name == "invalidate_owned_source",
+                    ["search_path=pg_catalog, pg_temp"],
+                    "sql" if name in ("bundle_bytes_v1","request_bytes_v1","act_bytes_v1")
+                          else "plpgsql"))
+                actual_outputs = tuple((n, typ) for n, typ, mode in
+                    zip(row[13] or (), row[11] or (), row[12] or ()) if mode == "t")
+                self.assertEqual(actual_outputs, tuple((n, type_oids[t])
+                    for n, t in outputs.get(name, ())))
+                self.assertEqual(self.one(f.observer, "SELECT count(*) FROM "
+                    "pg_catalog.pg_proc p,LATERAL pg_catalog.aclexplode("
+                    "coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a "
+                    "WHERE p.oid=%s AND a.privilege_type='EXECUTE' "
+                    "AND (a.grantee=0 OR a.is_grantable)", (oid,)), (0,))
+                for role in (app, registrar, invalidator):
+                    self.assertEqual(self.one(f.observer, "SELECT "
+                        "has_function_privilege(%s,%s,'EXECUTE'),"
+                        "has_function_privilege(%s,%s,'EXECUTE WITH GRANT OPTION')",
+                        (role, oid, role, oid)), (
+                            role in allowed, role == owner))
+        self.assertEqual(len(function_oids), 14)
+        # Exclude only these two independently declared harmless future probes.
+        probes = {self.one(f.observer, "SELECT to_regprocedure(%s)::oid", (sig,))[0]
+            for sig in ("activation.act1_future_function_probe()",
+                        "activation.act1_allowed_reader_probe()")}
+        probes.discard(None)
+        installed = {row[0] for row in self.rows(f.observer, "SELECT p.oid FROM "
+            "pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace "
+            "WHERE n.nspname='activation'")}
+        self.assertEqual(installed-probes, set(function_oids.values()))
+        for role in (app, registrar, invalidator):
+            self.assertEqual(self.one(f.observer, "SELECT has_function_privilege(%s,"
+                "'spine.current_tenant()','EXECUTE'),has_schema_privilege(%s,'spine','USAGE'),"
+                "has_schema_privilege(%s,'activation','USAGE')", (role,role,role)),
+                (True,True,True))  # external edge; no unread transitive body claim
+
+        # tgtype bits: ROW=1, BEFORE=2, INSERT=4, DELETE=8, UPDATE=16, TRUNCATE=32.
+        attachments = (
+            ("spine.tenants","activation_lock_guard_no_update","refuse_mutation",18,
+             ("activation_lock_guard",),False),
+            ("activation.global_source_epoch","activation_lock_guard_no_update",
+             "refuse_mutation",18,("activation_lock_guard",),False),
+            ("activation.campus_control","activation_lock_guard_no_update",
+             "refuse_mutation",18,("activation_lock_guard",),False),
+            ("activation.global_source_epoch","global_epoch_no_reprovision",
+             "refuse_mutation",46,(),False),
+            ("activation.global_source_epoch","global_epoch_before_update",
+             "global_epoch_before_update",19,(),False),
+            ("activation.campus_control","control_before_insert","control_before_insert",7,(),False),
+            ("activation.campus_control","control_no_delete","refuse_mutation",42,(),False),
+            ("activation.campus_control","control_before_update","control_before_update",19,(),False),
+            ("activation.notice_bundles","bundles_insert_only","refuse_mutation",58,(),False),
+            ("activation.notice_bundles","bundle_before_insert","bundle_before_insert",7,(),False),
+            ("activation.notice_acts","acts_insert_only","refuse_mutation",58,(),False),
+            ("activation.notice_acts","act_before_insert","act_before_insert",7,(),False),
+            ("activation.notice_acts","act_after_insert","act_after_insert",5,(),False),
+            ("activation.notice_acts","acts_deferred_chain","check_deferred_chain",5,(),True),
+            ("spine.tenants","activation_tenant_source","invalidate_owned_source",17,
+             ("synthetic","timezone"),False),
+            ("spine.operators","activation_operator_source","invalidate_owned_source",29,
+             ("tenant_id","operator_id","active","display_name"),False),
+            ("spine.notices","activation_notice_source","invalidate_owned_source",17,
+             ("approval_id","card_id","template_release","template_id","template_slots",
+              "instruction","urgency","safety_adjacent","harm_correction","expiry","state"),False),
+            ("spine.approval_tokens","activation_case_source","invalidate_owned_source",29,
+             ("tenant_id","token_id","approval_id","kind","digest","revoked_at"),False),
+            ("spine.tenant_send_freeze","activation_freeze_source","invalidate_owned_source",29,
+             ("tenant_id","frozen","version"),False),
+            ("spine.send_policy","activation_policy_source","invalidate_owned_source",29,
+             ("policy_key","value","version"),False),
+        )
+        relations = {name:self.one(f.observer,"SELECT %s::regclass::oid",(name,))[0]
+            for name in {v[0] for v in attachments} | {"spine.approvals"}}
+
+        def attributes(relation, names):
+            result = []
+            for name in names:
+                result.append(self.one(f.observer, "SELECT attnum FROM pg_catalog.pg_attribute "
+                    "WHERE attrelid=%s AND attname=%s AND NOT attisdropped AND attnum>0",
+                    (relations[relation],name))[0])
+            return tuple(result)
+
+        expected_triggers = set()
+        for relation, name, function, bits, columns, deferred in attachments:
+            expected_triggers.add((relations[relation],name,function_oids[function],bits,
+                "A",False,tuple(sorted(attributes(relation,columns))),deferred,deferred,
+                deferred,0,b"",None,None,None))
+        actual_triggers = {tuple(row[:6])+(tuple(sorted(row[6])),)+tuple(row[7:])
+            for row in self.rows(f.observer, "SELECT tgrelid,tgname,tgfoid,tgtype,tgenabled,"
+                "tgisinternal,tgattr::smallint[],tgdeferrable,tginitdeferred,tgconstraint<>0,"
+                "tgnargs,tgargs,tgqual::text,tgoldtable,tgnewtable FROM pg_catalog.pg_trigger "
+                "WHERE tgfoid=ANY(%s::oid[])", (list(function_oids.values()),))}
+        self.assertEqual(len(expected_triggers),20)
+        self.assertEqual(actual_triggers, expected_triggers,
+                         "no extra, missing, disabled or rebound ACT1 attachment")
+
+        foreign_keys = (
+            ("activation.campus_control",("tenant_id",),"spine.tenants",("tenant_id",),False),
+            ("activation.campus_control",("tenant_id","last_act_id"),"activation.notice_acts",
+             ("tenant_id","act_id"),True),
+            ("activation.notice_bundles",("tenant_id","notice_id"),"spine.notices",
+             ("tenant_id","notice_id"),False),
+            ("activation.notice_bundles",("tenant_id","approval_id"),"spine.approvals",
+             ("tenant_id","approval_id"),False),
+            ("activation.notice_bundles",("tenant_id","actor_operator_id"),"spine.operators",
+             ("tenant_id","operator_id"),False),
+            ("activation.notice_bundles",("tenant_id","supersedes_bundle_id"),
+             "activation.notice_bundles",("tenant_id","bundle_id"),False),
+            ("activation.notice_acts",("tenant_id","bundle_id"),"activation.notice_bundles",
+             ("tenant_id","bundle_id"),False),
+            ("activation.notice_acts",("tenant_id","prior_act_id"),"activation.notice_acts",
+             ("tenant_id","act_id"),False),
+            ("activation.notice_acts",("tenant_id","actor_operator_id"),"spine.operators",
+             ("tenant_id","operator_id"),False),
+        )
+        expected_fks = {(relations[rel],attributes(rel,cols),relations[target],
+            attributes(target,targetcols),"a","a","s",deferred,deferred,True)
+            for rel,cols,target,targetcols,deferred in foreign_keys}
+        actual_fks = {(row[0],tuple(row[1]),row[2],tuple(row[3]))+tuple(row[4:])
+            for row in self.rows(f.observer, "SELECT conrelid,conkey,confrelid,confkey,"
+                "confupdtype,confdeltype,confmatchtype,condeferrable,condeferred,convalidated "
+                "FROM pg_catalog.pg_constraint WHERE contype='f' "
+                "AND conrelid=ANY(%s::oid[])", ([relations["activation."+t] for t in TABLES],))}
+        self.assertEqual(len(expected_fks),9)
+        self.assertEqual(actual_fks,expected_fks)
+        unique = self.one(f.observer, "SELECT contype,conkey,condeferrable,condeferred,"
+            "convalidated FROM pg_catalog.pg_constraint WHERE conrelid=%s "
+            "AND conname='operators_activation_tenant_operator_unique'",
+            (relations["spine.operators"],))
+        self.assertEqual((unique[0],tuple(unique[1]))+unique[2:],
+            ("u",attributes("spine.operators",("tenant_id","operator_id")),False,False,True))
+        # Pair installed closure with the real registrar chain, app read and epoch hook.
+        self.source_change("UPDATE spine.tenants SET timezone='Etc/UTC' WHERE tenant_id=%s",
+                           (f.tenant_id,))
+
+    def test_ordinary_bypass_and_hostile_search_path_controls(self):
+        # G2: ordinary authenticated callers, never an owner attachment or extra grant.
+        f, a = self.f, self.f.authority
+        _, bundle, _, authorization = self.live()
+        metadata_sql = ("SELECT p.oid,p.proowner,p.prosecdef,p.proconfig,"
+            "pg_catalog.pg_get_functiondef(p.oid) FROM pg_catalog.pg_proc p "
+            "WHERE p.oid IN ('activation.invalidate_owned_source()'::regprocedure,"
+            "'activation.refuse_mutation()'::regprocedure) ORDER BY p.oid")
+        attachments_sql = ("SELECT oid,tgrelid,tgfoid,tgtype,tgenabled,tgattr::text,"
+            "tgdeferrable,tginitdeferred FROM pg_catalog.pg_trigger WHERE tgfoid IN "
+            "('activation.invalidate_owned_source()'::regprocedure,"
+            "'activation.refuse_mutation()'::regprocedure) ORDER BY oid")
+        state_sql = ("SELECT c.source_epoch,c.authority_revision,c.last_act_id,"
+            "c.last_act_digest,g.epoch,t.timezone,"
+            "(SELECT count(*) FROM activation.notice_bundles WHERE tenant_id=c.tenant_id),"
+            "(SELECT count(*) FROM activation.notice_acts WHERE tenant_id=c.tenant_id) "
+            "FROM activation.campus_control c JOIN spine.tenants t USING(tenant_id) "
+            "CROSS JOIN activation.global_source_epoch g WHERE c.tenant_id=%s")
+        metadata = self.rows(f.observer,metadata_sql)
+        attachments = self.rows(f.observer,attachments_sql)
+        before = self.one(f.app,state_sql,(f.tenant_id,))
+        decision = self.read()[:12]
+        replacement = ("CREATE OR REPLACE FUNCTION activation.refuse_mutation() RETURNS trigger "
+            "LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp "
+            "AS $$ BEGIN RETURN NEW; END $$")
+        trigger = ("CREATE TRIGGER act1_g2_forbidden_attachment AFTER UPDATE OF timezone "
+            "ON spine.tenants FOR EACH ROW EXECUTE FUNCTION activation.invalidate_owned_source()")
+        for conn,role in ((f.app,"spine_app"),(f.registrar,"spine_activation_registrar")):
+            self.assertEqual(self.one(conn,"SELECT current_user,session_user,spine.current_tenant()"),
+                             (role,role,f.tenant_id))
+            self.assertEqual(self.one(conn,"SELECT pg_has_role(session_user,"
+                "'spine_activation_invalidator','MEMBER')"),(False,))
+            self.assertEqual(self.one(conn,"SELECT has_function_privilege(current_user,"
+                "'activation.invalidate_owned_source()','EXECUTE')"),(False,))
+            for label,statement in (("definer","SELECT activation.invalidate_owned_source()"),
+                    ("replace",replacement),("attach",trigger),
+                    ("protected-role","SELECT pg_catalog.set_config("
+                     "'role','spine_activation_invalidator',true)")):
+                with self.subTest(role=role,bypass=label):
+                    self.sql_error(conn,statement,(),"42501")
+                    self.assertEqual(self.one(conn,"SELECT current_user,session_user,"
+                        "spine.current_tenant()"),(role,role,f.tenant_id))
+                    self.assertEqual(conn.info.transaction_status,0)
+                    self.assertEqual(self.rows(f.observer,metadata_sql),metadata)
+                    self.assertEqual(self.rows(f.observer,attachments_sql),attachments)
+                    self.assertEqual(self.one(f.app,state_sql,(f.tenant_id,)),before)
+                    self.assertEqual(self.read()[:12],decision)
+            original_actor = self.one(conn,"SELECT current_setting('app.actor',true)")
+            self.rows(conn,"BEGIN")
+            try:
+                self.rows(conn,"SELECT pg_catalog.set_config('app.actor',"
+                          "'spine_activation_invalidator',true)")
+                self.assertEqual(self.one(conn,"SELECT current_user,session_user,"
+                    "spine.current_tenant(),current_setting('app.actor')"),
+                    (role,role,f.tenant_id,"spine_activation_invalidator"))
+                try:
+                    self.rows(conn,"UPDATE activation.campus_control "
+                        "SET activation_lock_guard=true WHERE tenant_id=%s",(f.tenant_id,))
+                except Exception as exc:
+                    if getattr(exc,"sqlstate",None)!="P0001":
+                        raise
+                    self.assertEqual(exc.diag.message_primary,"ACT1 refusal")
+                    self.assertEqual(exc.diag.message_detail,"UNAUTHORIZED")
+                else:
+                    self.fail("custom actor GUC impersonated a protected role")
+            finally:
+                conn.rollback()
+            # An unset custom setting may become the empty string after local reset.
+            self.assertEqual(self.one(conn,"SELECT nullif(current_setting('app.actor',true),'')"),
+                             (original_actor[0] or None,))
+            self.assertEqual(self.one(conn,"SELECT current_user,session_user,spine.current_tenant()"),
+                             (role,role,f.tenant_id))
+            self.assertEqual(self.one(f.app,state_sql,(f.tenant_id,)),before)
+            self.assertEqual(self.rows(f.observer,metadata_sql),metadata)
+            self.assertEqual(self.rows(f.observer,attachments_sql),attachments)
+            self.assertEqual(self.read()[:12],decision)
+        # Granted trigger-returning helpers cannot be called as ordinary functions.
+        for conn,role,names,state in (
+            (f.registrar,"spine_activation_registrar",
+             ("bundle_before_insert","act_before_insert","act_after_insert",
+              "control_before_update","check_deferred_chain","refuse_mutation"),"0A000"),
+            (f.app,"spine_app",
+             ("bundle_before_insert","act_before_insert","act_after_insert",
+              "control_before_update","check_deferred_chain"),"42501")):
+            for name in names:
+                with self.subTest(role=role,trigger_only=name):
+                    self.sql_error(conn,"SELECT activation."+name+"()",(),state)
+                    self.assertEqual(self.one(f.app,state_sql,(f.tenant_id,)),before)
+                    self.assertEqual(self.read()[:12],decision)
+
+        paths = [(conn,self.one(conn,"SELECT current_setting('search_path')")[0])
+                 for conn in (f.app,f.registrar,f.writer)]
+        commitments_sql = "SELECT * FROM activation.source_commitments_v1(%s,%s,%s,%s)"
+        source_args = (f.tenant_id,f.notice_id,f.approval_id,f.actor_operator_id)
+        commitments = self.one(f.app,commitments_sql,source_args)
+        try:
+            for conn,_ in paths:
+                self.rows(conn,"SELECT pg_catalog.set_config("
+                          "'search_path','pg_temp,public,pg_catalog',false)")
+            observed = self.read()
+            self.assertEqual(observed[:12],decision)
+            self.assertEqual(self.one(f.app,commitments_sql,source_args),commitments)
+            self.assertEqual(self.one(f.app,state_sql,(f.tenant_id,)),before)
+            self.rows(f.writer,"UPDATE spine.tenants SET timezone='Etc/UTC' WHERE tenant_id=%s",
+                      (f.tenant_id,))
+            changed = self.one(f.app,state_sql,(f.tenant_id,))
+            self.assertEqual(changed,(before[0]+1,)+before[1:5]+("Etc/UTC",)+before[6:])
+            self.read("STALE_SOURCE")
+            _,revoked = self.act(bundle.bundle_id,"revoke",2,authorization.act_id)
+            _,fresh = self.bundle(predecessor=bundle.bundle_id)
+            _,ratify = self.act(fresh.bundle_id,"ratify",3)
+            _,authorized = self.act(fresh.bundle_id,"authorize",4,ratify.act_id)
+            lawful = self.read()
+            self.assertEqual(lawful[5:10],
+                             (fresh.bundle_id,authorized.act_id,5,before[0]+1,before[4]))
+            self.assertGreaterEqual(lawful[12],observed[12])
+            self.assertEqual(revoked.revision,3)
+            self.assertEqual(self.rows(f.observer,metadata_sql),metadata)
+            self.assertEqual(self.rows(f.observer,attachments_sql),attachments)
+            hostile_decision = lawful[:12]
+        finally:
+            for conn,path in paths:
+                conn.rollback()
+                self.rows(conn,"SELECT pg_catalog.set_config('search_path',%s,false)",(path,))
+        self.assertEqual(self.read()[:12],hostile_decision)
+        for conn,role in ((f.app,"spine_app"),(f.registrar,"spine_activation_registrar"),
+                          (f.writer,"spine_app")):
+            self.assertEqual(self.one(conn,"SELECT current_user,session_user,spine.current_tenant()"),
+                             (role,role,f.tenant_id))
+
+    def test_stored_foreign_and_self_bundle_predecessors_refuse(self):
+        # G4 requires the same genuine B-chain and actual B-app observer setup as
+        # the existing foreign-campus selector. No owner impersonation or fake ID.
+        f,a = self.f,self.f.authority
+        if self.one(f.observer,"SELECT current_user,session_user,spine.current_tenant()") != (
+                "spine_app","spine_app",f.foreign_tenant_id):
+            raise UnqualifiedSetup("genuine B-chain and actual trusted B app observer required")
+        self.assertEqual(self.one(f.observer,"SELECT rolsuper,rolbypassrls FROM "
+            "pg_catalog.pg_roles WHERE rolname=current_user"),(False,False))
+        foreign = self.one(f.observer,"SELECT b.bundle_id,r.act_id,a.act_id,c.authority_revision "
+            "FROM activation.notice_bundles b JOIN activation.notice_acts r "
+            "ON r.tenant_id=b.tenant_id AND r.bundle_id=b.bundle_id AND r.act_kind='ratify' "
+            "JOIN activation.notice_acts a ON a.tenant_id=r.tenant_id AND a.prior_act_id=r.act_id "
+            "AND a.bundle_id=b.bundle_id AND a.act_kind='authorize' "
+            "JOIN activation.campus_control c ON c.tenant_id=b.tenant_id "
+            "AND c.last_act_id=a.act_id AND c.authority_revision=a.revision "
+            "WHERE b.tenant_id=%s AND b.notice_id=%s AND b.approval_id=%s "
+            "AND b.actor_operator_id=%s",(f.foreign_tenant_id,f.foreign_notice_id,
+                f.foreign_approval_id,f.foreign_operator_id))
+        self.assertEqual(foreign[3],2)
+        foreign_decision = self.one(f.observer,
+            "SELECT * FROM activation.read_notice_authority_v1(%s,%s,%s)",
+            (f.foreign_tenant_id,f.foreign_notice_id,f.foreign_approval_id))[:12]
+        self.assertEqual(foreign_decision[:2],(True,None))
+        self.assertEqual(foreign_decision[5:8],(foreign[0],foreign[2],2))
+        _,base,_,_ = self.live()
+        decision = self.read()[:12]
+        control_sql = ("SELECT c.source_epoch,c.authority_revision,c.last_act_id,"
+            "c.last_act_digest,g.epoch FROM activation.campus_control c "
+            "CROSS JOIN activation.global_source_epoch g WHERE c.tenant_id=%s")
+        before = self.one(f.app,control_sql,(f.tenant_id,))
+        foreign_control = self.one(f.observer,control_sql,(f.foreign_tenant_id,))
+        sources_sql = "SELECT * FROM activation.source_commitments_v1(%s,%s,%s,%s)"
+        source_args = (f.tenant_id,f.notice_id,f.approval_id,f.actor_operator_id)
+        sources = self.one(f.app,sources_sql,source_args)
+        bundles_before = self.rows(f.app,"SELECT bundle_id,bundle_digest,supersedes_bundle_id "
+            "FROM activation.notice_bundles WHERE tenant_id=%s ORDER BY bundle_id",(f.tenant_id,))
+        self.assertEqual(self.rows(f.app,"SELECT bundle_id FROM activation.notice_bundles "
+            "WHERE tenant_id=%s AND bundle_id=%s",(f.foreign_tenant_id,foreign[0])),[])
+        insert = ("INSERT INTO activation.notice_bundles (tenant_id,bundle_id,notice_id,"
+            "approval_id,actor_operator_id,supersedes_bundle_id) VALUES (%s,%s,%s,%s,%s,%s)")
+        foreign_request = a.build_bundle_request(context=self.context,bundle_id=uuid4(),
+            notice_id=f.notice_id,approval_id=f.approval_id,supersedes_bundle_id=foreign[0])
+        self.assertIsInstance(foreign_request,a.BundleRequestV1)
+        self_id = uuid4()
+        for label,bundle_id,predecessor in (
+                ("stored-foreign",foreign_request.bundle_id,foreign[0]),
+                ("direct-self",self_id,self_id)):
+            with self.subTest(predecessor=label):
+                # Direct SQL intentionally reaches the store's self-reference guard,
+                # rather than BundleRequestV1's constructor validation.
+                self.sql_error(f.registrar,insert,(f.tenant_id,bundle_id,f.notice_id,
+                    f.approval_id,f.actor_operator_id,predecessor),
+                    "P0001","SCOPE_MISMATCH")
+                self.assertEqual(self.rows(f.app,"SELECT bundle_id FROM activation.notice_bundles "
+                    "WHERE tenant_id=%s AND bundle_id=%s",(f.tenant_id,bundle_id)),[])
+                self.assertEqual(self.one(f.app,control_sql,(f.tenant_id,)),before)
+                self.assertEqual(self.one(f.app,sources_sql,source_args),sources)
+                self.assertEqual(self.rows(f.app,"SELECT bundle_id,bundle_digest,supersedes_bundle_id "
+                    "FROM activation.notice_bundles WHERE tenant_id=%s ORDER BY bundle_id",
+                    (f.tenant_id,)),bundles_before)
+                self.assertEqual(self.read()[:12],decision)
+                self.assertEqual(self.one(f.observer,control_sql,(f.foreign_tenant_id,)),
+                                 foreign_control)
+                self.assertEqual(self.one(f.observer,
+                    "SELECT * FROM activation.read_notice_authority_v1(%s,%s,%s)",
+                    (f.foreign_tenant_id,f.foreign_notice_id,f.foreign_approval_id))[:12],
+                    foreign_decision)
+        _,lawful = self.bundle(predecessor=base.bundle_id)
+        self.assertEqual(self.one(f.app,"SELECT supersedes_bundle_id,bundle_digest "
+            "FROM activation.notice_bundles WHERE tenant_id=%s AND bundle_id=%s",
+            (f.tenant_id,lawful.bundle_id)),(base.bundle_id,lawful.bundle_digest))
+        self.assertEqual(self.one(f.app,control_sql,(f.tenant_id,)),before)
+        self.assertEqual(self.one(f.app,sources_sql,source_args),sources)
+        self.assertEqual(self.read()[:12],decision)

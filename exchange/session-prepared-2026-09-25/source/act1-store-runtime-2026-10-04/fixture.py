@@ -14,8 +14,8 @@ from types import ModuleType
 from uuid import UUID, uuid4
 
 WITNESS = Path("/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-store-2026-10-04/test_notification_activation_store.py")
-WITNESS_SHA = "fe2a1e290f513d2cb5bcf2e8b99465eda2475d2e5c87fbf796019ff6200b2ae5"
-FOREIGN_CASE = "test_cross_tenant_tables_and_function_refuse"
+WITNESS_SHA = "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+FOREIGN_CASES = ("test_cross_tenant_tables_and_function_refuse", "test_stored_foreign_and_self_bundle_predecessors_refuse")
 MISSING_CASE = "test_missing_owner_provisioned_control_refuses"
 FUNCTION_CASE = "test_helper_acl_closure_and_actual_creator_future_objects"
 SEQUENCE_CASE = "test_actual_creator_future_sequence_defaults"
@@ -248,8 +248,8 @@ def make_fixture(*, sources, selector, owner, app, registrar, writer, observer,
             or sha256(WITNESS.read_bytes()).hexdigest() != WITNESS_SHA):
         raise ValueError("exact frozen independent witness module required")
     selectors = {name for name in witness.NotificationActivationStore.__dict__ if name.startswith("test_")}
-    if len(selectors) != 53 or selector not in selectors:
-        raise ValueError("one of the exact 53 frozen selectors required")
+    if len(selectors) != 56 or selector not in selectors:
+        raise ValueError("one of the exact 56 frozen selectors required")
     if len({id(c) for c in (owner, app, registrar, writer, observer)}) != 5:
         raise ValueError("separate setup owner and four independent runtime connections required")
     if _owner(owner, driver, sources.creator) != sources.database:
@@ -258,7 +258,7 @@ def make_fixture(*, sources, selector, owner, app, registrar, writer, observer,
     for conn, role, tenant in ((app,"spine_app",a.tenant_id), (writer,"spine_app",a.tenant_id),
                               (registrar,"spine_activation_registrar",a.tenant_id)):
         _runtime(conn, driver, role, tenant, sources.database)
-    if selector == FOREIGN_CASE:
+    if selector in FOREIGN_CASES:
         _runtime(observer, driver, "spine_app", b.tenant_id, sources.database)
     else:
         if _owner(observer, driver, sources.creator) != sources.database:
@@ -283,7 +283,7 @@ def make_fixture(*, sources, selector, owner, app, registrar, writer, observer,
     if selector == SEQUENCE_CASE:
         _execute(owner, "CREATE SEQUENCE activation.act1_future_sequence_probe")
     # No REVOKE/default repair masks the actual creator's migration defaults.
-    if selector == FOREIGN_CASE:
+    if selector in FOREIGN_CASES:
         _context(registrar, b.tenant_id)
         try:
             context = authority.CallerContextV1(tenant_id=b.tenant_id, operator_id=b.actor_operator_id)

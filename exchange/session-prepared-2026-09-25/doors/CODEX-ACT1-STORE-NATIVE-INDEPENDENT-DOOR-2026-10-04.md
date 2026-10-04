@@ -299,3 +299,42 @@ All53 distinct actual CIDs agree with their case intent/CID receipts, image, non
 **Disposition: R5 completed frozen53-test native batch qualifies as passed.** Source/role/transaction/error/cleanup evidence is coherent; no material contrary defect found. This is the selected fictional store/reader witness result. The independently qualified remaining-witness plan's G1/G2/G4 work and isolated G3/M contrasts are still owed; recorded catalogs are not silently promoted to those new executable assertions. Incumbent-blocked freeze/TG_RELID body cases, unobserved service-victim branches and product-specific sabotage retain their precise limits. No complete store, send/startup/per-entry/resume/recovery, real-gate inspector/custody, proof/export/SEC7b or fullACT1 claim follows. All named broader owners and Q39–Q45/specific held/private/sealed/person/provider/main/gate/landing restrictions survive.
 
 Sole write: this authorized ordinary append using normal require_escalated upfront; no refusal or alternate route occurred. STOP: root owns concurrence and the next separately scoped work.
+
+
+## G124 four-case support: independent source qualification — 2026-10-04
+
+**Verdict: SOURCE-QUALIFIED for the exact four-case support; no actionable P0/P1 defect found.** This disposition is separate from the G124 witness verdict. It authorizes no runtime, dispatch, native import, SQL, container or retry. All three newly appended witness methods remain UNRUN. T2 ordinary append, off runtime/activation/person-effect cliffs; checker differs from the makers of product, witness and support.
+
+### Frozen evidence and exact preservation
+
+Read the complete support brief: 6,115 bytes / SHA256 `9428cf80c0e38b45f5006c58728ba8e7771f6ebdc7d6e46ff5f191ac5dc98e21`; reviewed the complete actual finite Python diffs and both whole new handback appends. Current five support identities independently match:
+
+| Relative path under this prepared session | Bytes | SHA256 |
+| --- | ---: | --- |
+| source/act1-store-runtime-2026-10-04/fixture.py | 19004 | b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd |
+| source/act1-store-runtime-2026-10-04/HANDOFF.md | 12668 | 7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8 |
+| source/act1-store-native-2026-10-04/operate.py | 50461 | cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b |
+| source/act1-store-native-2026-10-04/case_caller.py | 43101 | 606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a |
+| source/act1-store-native-2026-10-04/HANDOFF.md | 21352 | fd2faaee0e25c2f63bb4e932bfc5d3b000b33b5d4c9ff9484e2cda9fd802d232 |
+
+All three Python files AST-parse and compile-only successfully; none was imported or executed. Reversing exactly six fixture substitutions reconstructs R5's 18,940 bytes / `97f34a5102645af42663629a602cec2a77063f94e78c91bab7b2e36ad05a5061`. Reversing exactly eight caller substitutions reconstructs the actual R5 case-01 copied caller, independently hashed 42,616 / `e111d00e70528139a5ed36502066dd9e0560f49e03a214b53748169daf814598`. Reversing fourteen controller substitutions reconstructs 52,915 / `f538d3c5c75a540135aec3632545ce30f8b7f9d6c33e417a7d7c9eb82de3e693`. These are whole-byte identities, not assertions based only on matching changed lines. Controller's prior first docstring line was supplied by root; the independently reconstructed whole digest confirms it.
+
+Fixture HANDOFF preserves its full 10,666-byte prefix / `b4e9b368b46ad98ce3735914c53625c5edbbdf0093ba750044aa7c502ab8e480`; native HANDOFF preserves its full 17,535-byte prefix / `491fc54c84708c7139c32dfc4a2bbd9bf4a72a9493e0063303fb21cc1db61976`. Existing R1–R5 evidence is neither rewritten nor reclassified. The sole output here appends to the prior 58,234-byte native door / `1782d2f6d33d7d4d2e674108efa421f8bd2f339c84749e2712c18efd07404eac`.
+
+### Finite functional review
+
+Fixture lines17–18,251–252,261 and286 contain its six changes: witness digest, exact frozen count/message53→56, and the identical two-name foreign predicate at both existing branches. The new G4 selector receives the actual B-app observer validation (261–267), and existing B registrar context/build/store/ratify/authorize construction with A-context restoration (286–302). Existing trusted context, separate connections, fictional identifier encoding, source construction and grants are unchanged. No fake predecessor, owner impersonation or extra privilege is introduced.
+
+Caller lines23–25 distinguish four executed selectors from an independent literal 56-name WITNESS_SELECTORS inventory. Pure AST comparison verifies 56 unique actual test names equal that explicit inventory; its old53 plus the three appended names are exact. Lines155–156 accept only integer ordinals1–4 paired to their fixed selector, and185–186 demand whole imported witness inventory equality. Neither stdin nor a selected subset defines that expected inventory. The extended foreign predicate at237 seats the actual observer as spine_app/B through the existing authentication and session/context checks at238–249. Factory and caller use the exact same old/new-G4 pair.
+
+Controller/caller order is precisely positive chain, installed function/trigger/constraint closure, ordinary bypass/hostile search_path controls, stored foreign/self predecessor refusal. Controller lines630,646–648 and682 truthfully name fixture-only-store-G124-4, require four completed dispositions with no selected unrun cases, and return success only for all_4_pass with completed publication. Existing apparatus-error, strict native exception, positive-first stop, semantic-failure continuation and cleanup classifications are unchanged. A complete56 source inventory is not a56-unit execution claim.
+
+Every current INPUTS binding matches actual named file bytes/hash, including witness131778/4a59a428… and handback34203/9d78aa67…, fixture and handback, unchanged product SQL56023/02b461c2…, authority16942/150ba9b0…, init81/b2ae040e…, contract and existing source doors. Consequent caller pin equals actual43101/606c390a…. The two literal158-entry manifests agree exactly with the actual copied R5 caller; controller NATIVE, MANIFEST and WHEELS source expressions are byte-identical after reverse reconstruction. NATIVE contains named path references, so its source expression was compared without evaluation. All supplemental apply, creator transaction/ledger checks, import closure, deadlines, owned CID/nonce/collision checks, original error/no retry, role seating/NOLOGIN retirement, command capture, recursive redaction and publication code outside the declared changes reconstructs R5 exactly. No new acquisition route or sender overlay appears.
+
+At the independent static check, both `/private/tmp/libration-act1-store-native-20261004-g124-r1` and `evidence/act1-store-native-2026-10-04/attempt-g124-r1` were absent. Exact future dispatch is ACT1-STORE-G124-4-R1-20261004. This checker neither creates those destinations nor dispatches it. R5's separately qualified53/53 remains historical evidence for its exact original53 source; this preparation earns no additional native pass.
+
+### Acceptance boundary
+
+The separate G124 witness door is 9,530 bytes / `a13514cfae9d6a86db2ae7afb7d22d1294f774cce5ab17b2f480facd16201760`. Its genuine-B fixture prerequisite is now supplied by this qualified source diff, pending runtime. Its forged app.actor control still does not claim invalidator-body mutant discrimination. G1's exact namespace inventory applies to128 incumbent migrations plus the unchanged store supplemental only. Coupled sender work must extend the exact independently qualified installed inventory; it cannot inherit this fourteen-function map or weaken equality. This four-case support expressly excludes sender overlays, G3/deferred fault contrasts and M1–M7 mutation experiments. Send/real permits/provider effects/all twelve real-gate owner duties and full ACT1 completion remain outside this verdict.
+
+STOP: root's independent concurrence and a separate once-only runtime dispatch are required for actual execution. Source changes to any bound input require a new bounded disposition. No runtime proof, broader design approval or held-source admission is inferred. Normal require_escalated was requested upfront for this sole ordinary append; any actual refusal would stop without an alternate route.

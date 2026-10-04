@@ -1,4 +1,4 @@
-"""Finite 53-selector ACT1 store rehearsal; source preparation is static only.
+"""Finite four-control G124 ACT1 store rehearsal; source preparation is static only.
 No acquisition stage, downloader, install or old B operation is callable here.
 Separate exact dispatch is required. Every case gets one fresh owned cluster.
 """
@@ -17,12 +17,12 @@ C=Path("/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuat
 P=C/"exchange/session-prepared-2026-09-25"
 SOURCE=P/"source/act1-store-native-2026-10-04"
 R=Path("/private/tmp/libration-act1-f2-20261004")  # acquisition read-only
-ATTEMPT=Path("/private/tmp/libration-act1-store-native-20261004-r5")
-PUBLIC=P/"evidence/act1-store-native-2026-10-04/attempt-r5"
+ATTEMPT=Path("/private/tmp/libration-act1-store-native-20261004-g124-r1")
+PUBLIC=P/"evidence/act1-store-native-2026-10-04/attempt-g124-r1"
 DB="act1_store_20261004"
 CREATOR="act1_store_creator"
 PORT=55442
-DISPATCH="ACT1-STORE-NATIVE-53-R5-20261004"
+DISPATCH="ACT1-STORE-G124-4-R1-20261004"
 PY = "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14"
 FRAMEWORK = "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/Python"
 PIP = "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ensurepip/_bundled/pip-26.0-py3-none-any.whl"
@@ -243,9 +243,9 @@ A_RECEIPT_PIN = [174090, "506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48
 A_INTENT_PIN = [286, "2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c"]
 A_PRODUCER = {"operate": "01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9",
               "case_caller": "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"}
-SELECTORS=['test_positive_chain_and_actual_reader_role', 'test_actual_app_and_registrar_cannot_set_role_invalidator', 'test_actual_creator_future_sequence_defaults', 'test_actual_mixed_write_40P01_victim', 'test_application_dml_and_definer_call_denied', 'test_apply_fixture_act_actual_mixed_cycle', 'test_case_token_revocation_source_hook', 'test_complete_admitted_source_hook_matrix', 'test_constructor_and_trusted_context_errors', 'test_cross_tenant_tables_and_function_refuse', 'test_denied_signed_content_preserves_epoch_and_decision', 'test_deterministic_reader_rollback_survivor', 'test_deterministic_writer_rollback_survivor', 'test_exact_replay_and_changed_request_bytes', 'test_exact_sql_nested_numeric_text_vector', 'test_expiry_change_stales_and_expired_revoke_commits', 'test_fresh_ratify_authorize_after_elapsed_and_frozen_readiness', 'test_global_cap_version_source_hook', 'test_global_change_and_frozen_stop', 'test_grant_chain_error_rolls_back_and_explicit_same_request_retry', 'test_guard_update_zero_rows_and_self_assignment_refuse', 'test_helper_acl_closure_and_actual_creator_future_objects', 'test_immutable_history_and_registrar_source_ddl_denial', 'test_independent_request_and_act_canonical_vectors', 'test_independent_six_source_arrays', 'test_invalidator_has_no_authority_or_source_acl', 'test_lock_success_is_separate_from_guard_writes', 'test_missing_authorize_in_otherwise_eligible_fixture', 'test_missing_owner_provisioned_control_refuses', 'test_non_synthetic_gate_evidence_is_missing_binding', 'test_notice_safety_source_hook', 'test_notice_urgency_source_hook', 'test_null_expiry_cannot_persist_positive', 'test_operator_name_source_hook', 'test_per_call_time_advances_inside_one_transaction', 'test_production_reader_owns_global_tenant_control_order', 'test_published_fixed_bundle_vector_and_null_predecessor', 'test_record_fixture_bundle_actual_mixed_cycle', 'test_registrar_authorize_without_ratify_and_pointer_bypass', 'test_registrar_direct_chain_and_generated_input_acl', 'test_registrar_grant_attempt_leaves_forbidden_effective_acl_unchanged', 'test_revoke_after_ended_notice_and_source_restore', 'test_revoke_after_synthetic_flip', 'test_revoke_disabled_actor_and_nonrevival', 'test_revoke_exact_target_and_no_second_revoke', 'test_revoke_tenant_then_control_and_no_global_readiness_lock', 'test_revoke_when_global_policy_is_missing', 'test_role_membership_table_ownership_and_force_rls', 'test_same_tenant_actor_prior_bundle_binding_negatives', 'test_source_change_rollback_is_coherent', 'test_source_helper_return_shape_and_application_encoder_denial', 'test_stale_revision_and_competing_live_scope_refuse', 'test_state_only_bookkeeping_preserves_bundle']
-INPUTS={'fixture': ('source/act1-store-runtime-2026-10-04/fixture.py', 18940, '97f34a5102645af42663629a602cec2a77063f94e78c91bab7b2e36ad05a5061'), 'witness': ('witnesses/act1-store-2026-10-04/test_notification_activation_store.py', 104376, 'fe2a1e290f513d2cb5bcf2e8b99465eda2475d2e5c87fbf796019ff6200b2ae5'), 'sql': ('source/act1-store-2026-10-04/db/migrations/01NN_notification_activation_store.sql', 56023, '02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb'), 'authority': ('source/act1-store-2026-10-04/packages/spine/activation/authority.py', 16942, '150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2'), 'init': ('source/act1-store-2026-10-04/packages/spine/activation/__init__.py', 81, 'b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58'), 'product_handback': ('source/act1-store-2026-10-04/HANDOFF.md', 8872, 'd2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a'), 'fixture_handback': ('source/act1-store-runtime-2026-10-04/HANDOFF.md', 10666, 'b4e9b368b46ad98ce3735914c53625c5edbbdf0093ba750044aa7c502ab8e480'), 'witness_handback': ('witnesses/act1-store-2026-10-04/HANDOFF.md', 27915, '818b1bd3b56965deb82995cb4bd92c876292b7c15f3fe6008d2f948d3dd13498'), 'contract': ('investigations/CODEX-ACT1-FIRST-SLICE-CONTRACT-2026-10-04.md', 63185, '84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391'), 'product_door': ('doors/CODEX-ACT1-STORE-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md', 13174, 'ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4'), 'fixture_door': ('doors/CODEX-ACT1-STORE-FIXTURE-INDEPENDENT-DOOR-2026-10-04.md', 7701, '69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054')}
-CALLER_PIN=[42616, 'e111d00e70528139a5ed36502066dd9e0560f49e03a214b53748169daf814598']
+SELECTORS=['test_positive_chain_and_actual_reader_role', 'test_installed_function_trigger_and_constraint_closure', 'test_ordinary_bypass_and_hostile_search_path_controls', 'test_stored_foreign_and_self_bundle_predecessors_refuse']
+INPUTS={'fixture': ('source/act1-store-runtime-2026-10-04/fixture.py', 19004, 'b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd'), 'witness': ('witnesses/act1-store-2026-10-04/test_notification_activation_store.py', 131778, '4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba'), 'sql': ('source/act1-store-2026-10-04/db/migrations/01NN_notification_activation_store.sql', 56023, '02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb'), 'authority': ('source/act1-store-2026-10-04/packages/spine/activation/authority.py', 16942, '150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2'), 'init': ('source/act1-store-2026-10-04/packages/spine/activation/__init__.py', 81, 'b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58'), 'product_handback': ('source/act1-store-2026-10-04/HANDOFF.md', 8872, 'd2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a'), 'fixture_handback': ('source/act1-store-runtime-2026-10-04/HANDOFF.md', 12668, '7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8'), 'witness_handback': ('witnesses/act1-store-2026-10-04/HANDOFF.md', 34203, '9d78aa670ea7acb64c9539ccf9d9b08705655b1d41fe5c41183b600168451afe'), 'contract': ('investigations/CODEX-ACT1-FIRST-SLICE-CONTRACT-2026-10-04.md', 63185, '84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391'), 'product_door': ('doors/CODEX-ACT1-STORE-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md', 13174, 'ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4'), 'fixture_door': ('doors/CODEX-ACT1-STORE-FIXTURE-INDEPENDENT-DOOR-2026-10-04.md', 7701, '69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054')}
+CALLER_PIN=[43101, '606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a']
 
 WORK=ATTEMPT
 END=0.0
@@ -627,7 +627,7 @@ def run_case(ordinal,selector,materialized):
 
 def run():
     global WORK,END,CLEANING
-    r={"scope":"fixture-only-store-53","overall":"apparatus_error","cases":[],"unrun":list(SELECTORS)}
+    r={"scope":"fixture-only-store-G124-4","overall":"apparatus_error","cases":[],"unrun":list(SELECTORS)}
     attempt_owned=False
     try:
         r["acquisition"]=acquisition_identity()
@@ -643,8 +643,8 @@ def run():
             r["cases"].append(case);r["unrun"]=SELECTORS[ordinal:]
             if case["effective_disposition"]=="apparatus_error" or (ordinal==1 and case["effective_disposition"]!="pass"): break
         dispositions=[case["effective_disposition"] for case in r["cases"]]
-        if len(dispositions)==53 and not r["unrun"]:
-            r["overall"]="all_53_pass" if all(v=="pass" for v in dispositions) else (
+        if len(dispositions)==4 and not r["unrun"]:
+            r["overall"]="all_4_pass" if all(v=="pass" for v in dispositions) else (
                 "semantic_failures" if all(v in ("pass","semantic_failure") for v in dispositions) else "apparatus_error")
         elif dispositions and dispositions[0]=="semantic_failure":
             r["overall"]="positive_control_failed"
@@ -679,7 +679,7 @@ def main():
     OP_END=time.monotonic()+7200;END=OP_END;signal.alarm(7200)
     result=run()
     print(json.dumps(redacted({key:result[key] for key in ("overall","unrun","original_exception","publication_exception") if key in result})))
-    return 0 if result["overall"]=="all_53_pass" and result.get("public_complete") else 2
+    return 0 if result["overall"]=="all_4_pass" and result.get("public_complete") else 2
 
 if __name__=="__main__":
     sys.exit(main())
