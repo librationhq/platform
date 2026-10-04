@@ -13,8 +13,8 @@ from pathlib import Path
 from types import ModuleType
 from uuid import UUID, uuid4
 
-WITNESS = Path('/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-sender-first-2026-10-04/test_notification_activation_sender.py')
-WITNESS_SHA = '95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188'
+WITNESS = Path('/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py')
+WITNESS_SHA = '1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce'
 SELECTORS = ['test_positive_fixed_local_full_send', 'test_synthetic_without_grant_is_untouched_unauthorized', 'test_fictional_nonsynthetic_is_untouched_missing_binding', 'test_arbitrary_transport_properties_are_untouched_unbound']
 FICTIONAL_OPERATOR = "ACT1 Fixture Operator"
 FICTIONAL_CREDENTIAL = "act1-store-fictional-nonproduction"

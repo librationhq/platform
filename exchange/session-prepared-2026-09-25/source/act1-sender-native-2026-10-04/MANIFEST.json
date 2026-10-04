@@ -904,6 +904,106 @@
       }
     ]
   },
+  "fixture_uuid_binding_correction_R4": {
+    "authority_brief": [
+      "briefs/CODEX-ACT1-FIRST-UUID-FIXTURE-BINDING-MAKER-2026-10-04.md",
+      3469,
+      "dd01bfa90c1cc08b0a182518cb2dc9b38bee5d8e3f1d33be1d52d524a57070f7"
+    ],
+    "before_support_outputs": {
+      "HANDOFF.md": [
+        24001,
+        "2fcbf173d86fe1c96647aff4fdd8a5743de5b619cd19f3c707012bf00ef3254f"
+      ],
+      "MANIFEST.json": [
+        95922,
+        "61be8182c65c328b18e69b5d691e05b53aaf3e83cb8138b8e73d57bb23692b41"
+      ],
+      "case_caller.py": [
+        49946,
+        "78fb0be7edca9326ade8f84daaa64d4e86b27ce61754acfcaa0710b7a9cec812"
+      ],
+      "fixture.py": [
+        19560,
+        "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+      ],
+      "operate.py": [
+        53077,
+        "695101cc3ce57f9f77ac3526642bb37ea073c9ec0fcab9953e70fde49d6058fb"
+      ]
+    },
+    "caller_output": [
+      49946,
+      "1c28b33904fda6f789b40dcc14547eab2bc845b0cdac2aa62f605c3abce41e64"
+    ],
+    "finding": "first proposal froze fixture WITNESS/path/hash to original test and would refuse corrected sibling before unittest; no R4 runtime occurred",
+    "fixture_output": [
+      19565,
+      "b0ec6523a1301cf1a25d90f831f686fafb73ad8bbe7221c363dcb9c386e36491"
+    ],
+    "handoff_new_append": [
+      2672,
+      "14fcca5b59d627e2d81f2294e40c079a7c2b2b9d09e5653fa93431a89e0a1540"
+    ],
+    "handoff_prior_prefix": [
+      24001,
+      "2fcbf173d86fe1c96647aff4fdd8a5743de5b619cd19f3c707012bf00ef3254f"
+    ],
+    "identity_chain": {
+      "actual_caller_list_direct_equality": true,
+      "child_checked_contract": "unchanged explicit list(pin)",
+      "controller_CALLER_PIN_type": "list",
+      "controller_checked_contract": "unchanged direct list equality; callers supply lists",
+      "fixture_WITNESS": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py",
+      "fixture_WITNESS_SHA": "1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce",
+      "loader_witness": [
+        "witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py",
+        30104,
+        "1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce"
+      ],
+      "same_actual_path_hash": true
+    },
+    "independent_source_door": [
+      "doors/CODEX-ACT1-SENDER-FIRST-UUID-R4-SOURCE-INDEPENDENT-DOOR-2026-10-04.md",
+      9699,
+      "8dda4fb2906f42aad4e38c288ce99fb9c8afad10c8ea231750e75f6de6db5edc"
+    ],
+    "origin_disjoint": "both32-input maps exclude all five edited initial-support files; origin files and inputs unchanged",
+    "preserved": "all function/class spans; all other26 inputs/maps/dispatch/attempt/selectors/native/acquisition/limits/custody; both witness tests/handbacks; all original evidence and historical metadata",
+    "prior_proposal_preserved_commit": "cd9929c4f",
+    "runtime": "R4 UNARMED/UNRUN; independent door/root and separate dispatch required",
+    "selected_correction": "only fixture WITNESS/WITNESS_SHA constants, caller/controller fixture input size/hash and controller derived caller list pin",
+    "self_acceptance": false,
+    "static_checks": "AST/compile in memory only, exact reversible substitutions, actual loader-chain and pin-container equality, five-file readback; no authored imports/execution",
+    "support_comparison": {
+      "case_caller.py": {
+        "all_function_class_sources_byte_identical": true,
+        "changed_top_level_assignments": [
+          "INPUTS"
+        ],
+        "ordered_span_digest": "602f603975111b6d0113c0d4ba3312b56f47208a5c7ff59f5f60fdfc37563019",
+        "span_count": 22
+      },
+      "fixture.py": {
+        "all_function_class_sources_byte_identical": true,
+        "changed_top_level_assignments": [
+          "WITNESS",
+          "WITNESS_SHA"
+        ],
+        "ordered_span_digest": "d05f2817d7f90f5a6c4ffaf45a3932562c1a8a1920822aff9d4ff7b486400952",
+        "span_count": 14
+      },
+      "operate.py": {
+        "all_function_class_sources_byte_identical": true,
+        "changed_top_level_assignments": [
+          "INPUTS",
+          "CALLER_PIN"
+        ],
+        "ordered_span_digest": "4de4ee0ae6e05da259d88905074c16fc2ea320600963b7c02e19b08ca037f21f",
+        "span_count": 25
+      }
+    }
+  },
   "inputs": {
     "authority": [
       "source/act1-store-2026-10-04/packages/spine/activation/authority.py",
@@ -997,8 +1097,8 @@
     ],
     "fixture": [
       "source/act1-sender-native-2026-10-04/fixture.py",
-      19560,
-      "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+      19565,
+      "b0ec6523a1301cf1a25d90f831f686fafb73ad8bbe7221c363dcb9c386e36491"
     ],
     "init": [
       "source/act1-store-2026-10-04/packages/spine/activation/__init__.py",
@@ -1838,20 +1938,20 @@
   },
   "outputs": {
     "HANDOFF.md": [
-      24001,
-      "2fcbf173d86fe1c96647aff4fdd8a5743de5b619cd19f3c707012bf00ef3254f"
+      26673,
+      "18a60fe69203479d4222bd131faf99c0197fe2090b4d1c21c1efeb0658d72f4c"
     ],
     "case_caller.py": [
       49946,
-      "78fb0be7edca9326ade8f84daaa64d4e86b27ce61754acfcaa0710b7a9cec812"
+      "1c28b33904fda6f789b40dcc14547eab2bc845b0cdac2aa62f605c3abce41e64"
     ],
     "fixture.py": [
-      19560,
-      "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+      19565,
+      "b0ec6523a1301cf1a25d90f831f686fafb73ad8bbe7221c363dcb9c386e36491"
     ],
     "operate.py": [
       53077,
-      "695101cc3ce57f9f77ac3526642bb37ea073c9ec0fcab9953e70fde49d6058fb"
+      "4ad5e5c8be06b3c8b18eb2134b618df93ddba942b7bc0bdc7531ff12fe0fd095"
     ]
   },
   "overlays": {
@@ -2603,7 +2703,7 @@
     },
     "original_source_commit": "39159fa06"
   },
-  "status": "prepared-R4-source-only-UUID-witness-correction-unarmed-unrun-awaiting-independent-review",
+  "status": "prepared-R4-source-only-UUID-witness-and-fixture-binding-correction-unarmed-unrun-awaiting-independent-review",
   "unchanged_custody_functions": {
     "acquisition_identity": [
       983,
