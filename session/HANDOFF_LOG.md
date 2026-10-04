@@ -1697,3 +1697,5 @@ One concise live delivery map remains exchange/session-prepared-2026-09-25/inves
 ## 2026-10-04T16:50:38.188621+00:00 — bounded nativeR2 result accepted; Q49 prepared
 
 Support81d0c3c9 integrated2acd36bcf, backed up66396a86b before once-only51607. Actual cancellation/guard-loss/sender-victim deadlock passed; different10532/b38bb103 result door and root native/state/42capture-retirement checks concur at fictional local scope. R1 and R2 raw/controller evidence remain local/untracked, excluded from ordinary backup. Q47/Q48/Q49 pending; latest full checkpoint appended in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. First_fire_cost_door owns the concrete next sender unit under4910/1a12e07f; no runtime armed. Main/floors/clone unproved; goalactive.
+
+- 2026-10-04T17:09:32.693616+00:00 — Active D1 complete-witness assignment and DL1 remaining-gate qualification; exact restore in latest Active delivery assignment. Q47/Q48/Q49 pending. No new runtime/main/floor acceptance; next firings are the live independent plan door and DL1 qualifier.

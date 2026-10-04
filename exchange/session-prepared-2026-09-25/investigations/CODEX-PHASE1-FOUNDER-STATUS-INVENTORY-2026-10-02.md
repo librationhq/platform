@@ -199,3 +199,14 @@ Two prepared founder decisions pending:Q47sync andQ48evidence custody. No other 
 | Evidence preservation | Source/charge backed up66396a86b before nativeR2; bounded technical result report inspected. R1/R2 controller/raw evidence remain local/untracked. | Q48 exact originalR1 custody saves pending. Normal reviewed-record backup continues; no raw export. |
 
 Q39–Q46 settled; Q47/Q48/Q49 pending. All16floors, completeGREENledger/integratedjourneys/strangerclone remain unproved. No cost work or broader real-world authority added.
+
+
+## Delivery update 2026-10-04T17:09:32.693616+00:00
+
+| Capability / person benefit | Current scope and owner | Next dependency |
+|---|---|---|
+| Consent and withdrawal govern the next local notification | Existing implementation; D1 A/I partial evidence accepted. Complete eight-file witness/support assignment on isolated codex/act1-consent-completion-20261004. | Independent plan door act1_origin_native_maker, then independent witness maker native_result_independent; actual native evidence and different acceptance still owed. |
+| Delivery receipts describe actual observation | DL1c9a586b0 clean;49native methods/two source checks accepted. Qualifier first_fire_cost_door prepares remaining unchanged local gates. | Resolve exact one-container versus full-oracle scope and missing landing attribution; no new full-gate/landing pass. |
+| Shared main / script-independent reporting / evidence custody | A1 locally green; FD1c full source plan pending access; R1 custody held. | Q47/Q49/Q48 respectively; no duplicate forms. |
+
+Remote continuation equals65b074870; no new main merge. All16floors, completeGREENledger, integratedjourneys and strangerclone remain outstanding. Both native RESULT directories remain local/untracked and excluded from ordinary backup.
