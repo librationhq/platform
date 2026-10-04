@@ -1,0 +1,226 @@
+{
+  "schema": "ACT1-D1-consent-witness-source-v1",
+  "role": "delegated witness/support maker /root/native_result_independent",
+  "tier": "T2",
+  "cliff": "off activation",
+  "starting_commit": "65b074870585e1c530737c19867082daef80d693",
+  "product_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "status": "UNRUN",
+  "selectors": [
+    "test_routine_absent_suppression",
+    "test_live_suppression_replacement",
+    "test_contact_replacement",
+    "test_declaration_withdrawal",
+    "test_institutional_union",
+    "test_stop_classes",
+    "test_contact_optout_classes",
+    "test_direct_sql_guards",
+    "test_contention_scope",
+    "test_acknowledgement_loss_writer_commit"
+  ],
+  "subcases": [
+    [
+      "helper_writer",
+      "direct_writer",
+      "helper_entry",
+      "direct_entry"
+    ],
+    [
+      "writer",
+      "entry",
+      "update_entry",
+      "insert_entry"
+    ],
+    [
+      "writer",
+      "entry",
+      "update_entry",
+      "insert_entry",
+      "one_writer",
+      "one_entry"
+    ],
+    [
+      "routine_writer",
+      "routine_entry",
+      "elevated_writer",
+      "elevated_entry",
+      "urgent_writer",
+      "urgent_entry",
+      "critical_writer",
+      "critical_entry",
+      "safety_writer",
+      "safety_entry",
+      "harm_writer",
+      "harm_entry"
+    ],
+    [
+      "superseded",
+      "mixed",
+      "new_roster"
+    ],
+    [
+      "routine",
+      "elevated",
+      "urgent",
+      "critical",
+      "safety",
+      "harm"
+    ],
+    [
+      "routine",
+      "elevated",
+      "urgent",
+      "critical",
+      "safety",
+      "harm"
+    ],
+    [
+      "raw",
+      "foreign"
+    ],
+    [
+      "held",
+      "other"
+    ],
+    [
+      "data_loss",
+      "guard_loss"
+    ]
+  ],
+  "contexts": 47,
+  "handles": [
+    "mint_data",
+    "mint_guard",
+    "data",
+    "guard",
+    "recovery_data",
+    "recovery_guard",
+    "stop",
+    "registrar",
+    "blocker",
+    "observer"
+  ],
+  "product_pins": {
+    "packages.spine.activation.authority": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "packages.spine.notify.send": [
+      96444,
+      "d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f"
+    ],
+    "packages.spine.notify.entry": [
+      17380,
+      "896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1"
+    ],
+    "packages.spine.notify.dispatch": [
+      60904,
+      "d5b973457b092dc25c86cb47eaa3c37c3e2c75687a5f08fb7becc5c348c82b6c"
+    ],
+    "packages.spine.notify.locking": [
+      2530,
+      "a052e41999cbfea84386594ec1454c3a1a022ff3ac38b216c3ff025d675340b6"
+    ],
+    "packages.spine.tenancy": [
+      8608,
+      "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
+    ],
+    "packages.spine.notify.compose": [
+      53354,
+      "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452"
+    ],
+    "packages.spine.notify.token": [
+      25480,
+      "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    ],
+    "packages.spine.notify.cascade": [
+      10932,
+      "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962"
+    ]
+  },
+  "reuse": {
+    "ordering_result_door": {
+      "bytes": 13940,
+      "sha256": "63d3345fe93a0c3f73168e6281a9774293731cec396bb81cbee0ea5e594d88a0"
+    },
+    "native_r2_result_door": {
+      "bytes": 10532,
+      "sha256": "b38bb10378f4cf0943e33e2b6ca5dd54fc4d3527591849cf93dc9d6dafa8b1e7"
+    },
+    "ordering_witness": {
+      "bytes": 72037,
+      "sha256": "9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec"
+    },
+    "ordering_fixture": {
+      "bytes": 25878,
+      "sha256": "886b518962d40ad02ab0fb19e674be3d117637ada7563d971747d7c79b4f4cb2"
+    },
+    "ordering_caller": {
+      "bytes": 58729,
+      "sha256": "9247d12324e59b03842d309027936a80b654abcda7229eec4ef1d660bea3d97f"
+    },
+    "ordering_controller": {
+      "bytes": 55082,
+      "sha256": "15b9e05f03b9c7d13db8667b2aba1361bd9862c8f686c16c0bad3b24dc7eb5a7"
+    }
+  },
+  "D1_matrix": [
+    [
+      "A",
+      "Accepted elevated absent-row helper/direct writer-first and early/late entry-first ordering retained at its actual original scope.",
+      "New routine helper/direct writer-first and final-cut entry-first, four contexts."
+    ],
+    [
+      "B",
+      "No live replacement acceptance borrowed.",
+      "Live false suppression -> supersession plus STOP in one explicit app transaction, both orders; independent UPDATE-only and INSERT-only final-cut lock controls."
+    ],
+    [
+      "C",
+      "No contact replacement acceptance borrowed.",
+      "Both replacement orders; separate UPDATE/INSERT controls; single-member writer/entry controls with shared old endpoint. Exactly mapped contact IDs/member refs; minted endpoints never move."
+    ],
+    [
+      "D",
+      "No declaration-only/class acceptance borrowed.",
+      "Real presealed dep-only reasons, six class shapes x both orders; declaration_revoked wins; new dep IDs are absent from old signed resolution and cannot revive the old cohort."
+    ],
+    [
+      "E",
+      "Original institutional audience machinery reused, not a new union pass.",
+      "Superseded institution still resolves, mixed institutional/declaration union survives revoke, and unrelated roster insertion does not expand/reseat cohort or authority."
+    ],
+    [
+      "F",
+      "Original elevated nonharm absent STOP scope retained.",
+      "Six STOP class controls plus six contact-optout controls. Routine/elevated/harm refuse; ordinary urgent/critical/safety remain positive. Harm assessment and notice lineage are constructed before immutable signing."
+    ],
+    [
+      "G",
+      "Qualified nonowner role/context/source machinery reused.",
+      "Four independent raw INSERT lock probes and three lawful effect UPDATE probes; membership identity movement refuses and superseded_at-only is tested separately. All four direct INSERT/UPDATE paths, body/identity/context/isolation/principal/incumbent/ACL/RLS provenance."
+    ],
+    [
+      "H",
+      "No new campus-scope behavior borrowed.",
+      "Actual same-tenant unrelated STOP waits at final ack cut; existing other campus app writer commits under retained guard. Legal membership supersession commits under guard without claiming an additional effect-lock requirement."
+    ],
+    [
+      "I",
+      "Accepted writer rollback/prepared-data loss and native R2 cancellation/guard-loss/sender-victim evidence retained at exact earlier limits.",
+      "Post-final-read data loss and guard-close acknowledgement failure: source STOP commits after error; preparation/admission/stable row retained; explicit public recovery withholds only queued row and deferred road never repeats uncertainty."
+    ]
+  ],
+  "outputs": {
+    "witnesses/act1-sender-consent-completion-2026-10-04/test_notification_activation_consent.py": {
+      "bytes": 97150,
+      "sha256": "b3b4d5300dc17579d23bef392248aa139a596d26b592804a1fcd2ded1df26a19"
+    },
+    "witnesses/act1-sender-consent-completion-2026-10-04/HANDOFF.md": {
+      "bytes": 9981,
+      "sha256": "ccaf1fb0b82b2fe6a669c64e678d3c7c0b192c1298cf0f9465f9175c055a5595"
+    }
+  },
+  "self_hash": "returned externally, nonrecursive",
+  "holds": "All remaining scopes/holds remain; original R1 preservation is root-owned and absent here."
+}

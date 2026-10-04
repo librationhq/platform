@@ -276,3 +276,20 @@ No prepared founder decision is pending. Last verified main remains f05c1bc6; no
 - Landing overhead: root/N corrected the obsolete blanket banner requirement using current R89 and SettlementV. Keep actual integrated evidence and applicable independent product/CI requirements; add no unnecessary banner/regate cycle.
 
 No new main merge or accepted floor. Prepared founder questions remain answered; exact later A2/B and QG1 source/gate obligations remain visible rather than treated as covered by A1-only grants.
+
+
+## Delivery map — 2026-10-04 20:10:15 UTC
+
+| Capability and person benefit | Actual state and ownership | Next dependency |
+|---|---|---|
+| Common decisions prevent inconsistent implementation | A1 exact tested commitc2e67aa is PR320; different D/root source/results accepted. Deterministic checker/web CI passed; six shards and door running. | Terminal actual CI/combined-source review, normal merge and local fast-forward. Root lands; D checks. A2 then combinedB follows only actualQ53 authority. |
+| Honest delivery receipts | DL1 full local gates independently accepted at216690c9/treefd3765;49native methods/two source checks retained. | Required authority admission, actual integrated composition, CI and normal landing. No delivery/floor claim. |
+| Withdrawal governs recovering notifications | D1 capacity curecf4caefcd source-qualified by A/root; N installed eight exact files. PS149/150 bind capacity/topology. | A finalizes concrete invocation; different/root qualification, fresh resource slot and actual ten-selector/47-context execution. AllUNRUN. |
+| Reporting works without JavaScript or a reliable response | Complete FD1c R2 plan and different N/root review accepted for source preparation. | A authors complete13-family witnesses; N/root review; qualified meaningful baseline then distinct product maker. Real policy/serving remains separate. |
+
+Q53 is asked/unanswered; prior prepared questions remain answered. No newmain merge, measured floor, whole-ledgerGREEN, integratedjourney or stranger-clone acceptance. Cost stays parked; raw/private evidence excluded from public backup.
+
+
+### 2026-10-04 20:20:12 UTC — two exact pending decisions; PR records correction
+
+Actual PR320 records door REFUSED oldheadc2e67aa on historical/final evidence clarity and commit/PR text mismatch; landing stopped. Preserve full verdict. Next is a different-reviewed history-preserving same-tree metadata correction and normal new-head CI, without waiver or gate/source changes. D1 invocation public save was automatically rejected for local coordinates; no save/retry/run. Q54 exact private preservation is saved/reviewed/asked and unansweredR254, alongside Q53/R253. A retains16579/98a35558 draft in memory; no transcript reconstruction. FD1c witness authoring continues. Full restoration is the latest active handoff correction; goal unachieved.

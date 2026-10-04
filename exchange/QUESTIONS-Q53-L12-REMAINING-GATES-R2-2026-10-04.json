@@ -1,0 +1,56 @@
+{
+  "question_id": "Q53",
+  "reserved_ruling": "R253",
+  "status": "CORRECTED_FOR_FINITE_DIFFERENT_RECHECK_NOT_ASKED",
+  "source_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "question": "Q53 — Extend the already-approved test-reader scope to the three remaining prepared authority-record packages?\n\nQ40 authorized A1 only. A2, B1 and B2 are already copied, independently reviewed and locally committed; their full gates and main landing remain outstanding. They preserve the settled roadmap, audit closure, docket and supporting evidence so future builders can use the same record on main. This asks for the missing test/CI permission, not another audit or a change to your decisions.\n\nExact packages: A2 1d531603f1cb6c2fc0fc9098d662425b812b4de4 (15 paths); B1 b248c9a55f7da83200d427ea5928d8967fdbe63e (3 paths); B2 08496c799cca10b16829c5824d8e22f0cac8b079 (8 paths). The sets overlap at the append-only handoff log. Root compared Git tree metadata: all 44 held public reader inputs and the five public consumer files are identical to the already-qualified main f05c1bc6 versions in every package. No held contents were read or hashed for this comparison. Each cut remains below the existing 800,000-byte diff boundary; that is a review constraint, not a spending ceiling.\n\nFIRST RECOMMENDATION — Authorize the same exact 44 automated public-file reads and five consumer files already qualified for A1: packages/spine/api/app.py, packages/spine/understand/router.py, packages/spine/proof/verify.py, verifier/verify_libration_export.py and tools/archmap.py, for these three remaining ordinary-record cuts. Permit complete qualified local gates when required, full unmodified PR/main CI including the existing diagnostic behavior, and independently reviewed normal landing. Run one local programme at a time, reusing the qualified cached inputs and the same eight fresh, exclusively owned A1 fixture identities: spine-intake-test-pg, spine-intake-test-pg-1, spine-intake-test-pg-2, spine-intake-test-pg-3, spine-intake-test-pg-4, spine-intake-test-pg-5, spine-intake-test-pg-6, and spine-scratch-pg. The first seven bind host ports 5501–5507 respectively; scratch publishes no host port. These five files are used only by the unchanged qualified checks; this grants no manual semantic reading. Re-creation by the unchanged runner is allowed only after verified retirement of its own prior allocation. Unknown or occupied resources are never adopted or removed.\n\nKeep the selected sequence: after A1, integrate A2, then the preserved B1+B2 together in one B PR. Three original commits do not require three new gate/PR cycles. Each actual combined revision and its required local gates and CI must qualify on then-current main. The existing B2-versus-A2 range has ten paths and 688,032 diff bytes; a future PR must be measured again.\n\nThis is the most ambitious prepared road: integrate the complete settled records without weakening their checks. Person/maintainer benefit: fewer missed decisions and less duplicated or inconsistent implementation. Cost: local/CI resources and independent review; the checker processes restricted already-public material. Its normal failures hide matched values, but existing CI may publish unexpected failure tails or source-line context before review. Unexpected failure stops acceptance.\n\nBefore each run or landing, root and a different checker must bind the actual current main, exact record composition, full index/working agreement, unchanged held-input and consumer identities, complete command/environment, private captures, fresh resources and qualified cleanup. Preserve the original commits and all history. An ordinary integration may include the reviewed append-only log/provenance needed to retain those exact cuts; it may not change their settled meanings or add product, sealed, checker or workflow changes. A moved input or unqualified prerequisite stops the affected step. Permission is not a passing result.\n\nSECOND RECOMMENDATION — Authorize the same exact local checks and fictional fixtures with output reviewed before publication, while keeping public CI and landing held for these three cuts. Person/maintainer benefit: tighter disclosure control. Cost: the common main record remains incomplete, and integration needs a separately reviewed diagnostic solution or a later CI release. Other approved product work and A1/DL1 continue.\n\nBoth choices preserve manual held-content reading/copying restrictions; private, vault, transcript and secret boundaries; held SQL execution; rejected verifier/PR63/PR76 and maintenance steps; sealed governance; paid-run approval; and all real-person/provider/account/activation/deployment holds. No acquisition, new model/provider run, workflow change, narrowed selection, timeout change, automatic retry, main push, admin/auto/force merge or future-refusal override is granted. Existing unchanged configured CI-door authority remains at its established scope. Cost closure stays parked.\n\nThis is yours because the existing access grants name particular integration scopes. Q39/Q40 stay settled; neither silently releases A2/B. The evidence and exact metadata comparison are in this saved packet and the existing source/output doors. No new guard refusal occurred in preparing this question.",
+  "options": [
+    "Authorize all three cuts’ qualified local gates, CI and normal landing (Recommended)",
+    "Authorize exact local checks only; retain CI and landing holds"
+  ],
+  "reader_annex": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-DL1-HELD-READER-METADATA-ANNEX-2026-10-03.md",
+    "bytes": 10509,
+    "sha256": "d904f4d8de5dd549ff3c582fec8f03970db438d76df57b9ec8b3c4871792ce27"
+  },
+  "metadata_check": {
+    "tool_chunk": "43f390",
+    "held_inputs_compared_without_contents": 44,
+    "consumer_inputs_compared_without_contents": 5,
+    "all_equal_in_each_cut": true,
+    "ordinary_deltas": [
+      {
+        "name": "A2",
+        "commit": "1d531603f1cb6c2fc0fc9098d662425b812b4de4",
+        "changed_paths": 15,
+        "diff_bytes": 417567,
+        "diff_sha256": "eef028b6556de104af87bc61b25b95317e73ad23bcdf1b5d75d5c1197b4e7a64"
+      },
+      {
+        "name": "B1",
+        "commit": "b248c9a55f7da83200d427ea5928d8967fdbe63e",
+        "changed_paths": 3,
+        "diff_bytes": 333545,
+        "diff_sha256": "3ce914f96de4478e660e24ce1af0416276d3110a50dff48e136e1d604b42ee50"
+      },
+      {
+        "name": "B2",
+        "commit": "08496c799cca10b16829c5824d8e22f0cac8b079",
+        "changed_paths": 8,
+        "diff_bytes": 355282,
+        "diff_sha256": "fef049f9224848d43a25dcd0a41470a45d31d01c0b9d9bc6f5f78c1e7c40f9fe"
+      }
+    ]
+  },
+  "limits": "No held contents or raw/private custody included. This question does not establish source/runtime/landing acceptance.",
+  "supersedes_question_draft": {
+    "path": "exchange/QUESTIONS-Q53-L12-REMAINING-GATES-2026-10-04.json",
+    "bytes": 6008,
+    "sha256": "e60158c540a08cc0f6def718edcc1b025929abc6c6a1ac5e9f38e6ed73f9e146"
+  },
+  "question_door": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-Q53-L12-REMAINING-GATES-QUESTION-DOOR-2026-10-04.md",
+    "bytes": 8363,
+    "sha256": "5ee0c81b05e7612a5614b90889ba948f1bd49a9131f7b060379d6f9dd5b4329b"
+  }
+}
