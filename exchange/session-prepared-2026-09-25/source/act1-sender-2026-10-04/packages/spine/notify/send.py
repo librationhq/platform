@@ -127,13 +127,13 @@ from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch,
-    _current_epoch, _verify_hold_epoch, _notice_of)
+    _current_epoch, _verify_hold_epoch, _notice_of, _verify_mint_snapshot)
 from packages.spine.activation.authority import ActivationRefusal, WitnessedTenantV1
 from packages.spine.notify.entry import (
     EntryRefusal, LocalSmsReceiptV1, NoticeEntryV1, owned_phase, require_context,
     admit_transport, validate_pair, begin_guard, cleanup_guard,
     authority_for_notice, outbox_origin, delivery_origin, match_origin)
-from packages.spine.notify.locking import lock_notice_parent
+from packages.spine.notify.locking import lock_notice_parent, lock_notice_mint_parent
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant, assert_session_tenant_native
@@ -677,17 +677,18 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     claimant=claimant, witnessed_tenant=witnessed_tenant)
     with owned_phase(conn, tenant_id) as cur:
         decision = authority_for_notice(cur, witnessed_tenant, notice_id)
-        lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+        lock_notice_mint_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
         origin = outbox_origin(cur, tenant_id, outbox_id)
         match_origin(origin, decision)
         if origin.notice_id != uuid.UUID(str(notice_id)):
             raise ActivationRefusal('SCOPE_MISMATCH')
+        _verify_mint_snapshot(cur, tenant_id=tenant_id, notice_id=notice_id, outbox_id=outbox_id)
         _notice_content(cur, tenant_id=tenant_id, notice_id=notice_id)
         (card_id, signed_people, members, withdrawn, channels, plan, consent) = _mint_plan(
             cur, tenant_id=tenant_id, notice_id=notice_id)
         cur.execute(
             "UPDATE spine.notices SET state = 'dispatching' "
-                        "WHERE tenant_id = %s AND notice_id = %s "
+            "WHERE tenant_id = %s AND notice_id = %s "
             "AND state = 'approved' AND expiry > clock_timestamp() RETURNING expiry",
             (tenant_id, notice_id))
         moved = cur.fetchall()

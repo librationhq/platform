@@ -1,0 +1,573 @@
+{
+  "basis": {
+    "case_caller": [
+      43101,
+      "606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a"
+    ],
+    "fixture": [
+      19004,
+      "b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd"
+    ],
+    "main": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "operate": [
+      50461,
+      "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+    ],
+    "original_inputs": {
+      "authority": [
+        "source/act1-store-2026-10-04/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "contract": [
+        "investigations/CODEX-ACT1-FIRST-SLICE-CONTRACT-2026-10-04.md",
+        63185,
+        "84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391"
+      ],
+      "fixture": [
+        "source/act1-store-runtime-2026-10-04/fixture.py",
+        19004,
+        "b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd"
+      ],
+      "fixture_door": [
+        "doors/CODEX-ACT1-STORE-FIXTURE-INDEPENDENT-DOOR-2026-10-04.md",
+        7701,
+        "69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054"
+      ],
+      "fixture_handback": [
+        "source/act1-store-runtime-2026-10-04/HANDOFF.md",
+        12668,
+        "7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8"
+      ],
+      "init": [
+        "source/act1-store-2026-10-04/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "product_door": [
+        "doors/CODEX-ACT1-STORE-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md",
+        13174,
+        "ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4"
+      ],
+      "product_handback": [
+        "source/act1-store-2026-10-04/HANDOFF.md",
+        8872,
+        "d2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a"
+      ],
+      "sql": [
+        "source/act1-store-2026-10-04/db/migrations/01NN_notification_activation_store.sql",
+        56023,
+        "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+      ],
+      "witness": [
+        "witnesses/act1-store-2026-10-04/test_notification_activation_store.py",
+        131778,
+        "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+      ],
+      "witness_handback": [
+        "witnesses/act1-store-2026-10-04/HANDOFF.md",
+        34203,
+        "9d78aa670ea7acb64c9539ccf9d9b08705655b1d41fe5c41183b600168451afe"
+      ]
+    }
+  },
+  "classification": {
+    "clean_positive": "one successful clean assertion with completed prerequisites",
+    "deferred_backstop": "common fault succeeds at insertion and exact COMMIT refusal rolls back",
+    "non_discriminating": "M3 only: both probes deny both PUBLIC and runtime, successful assertion",
+    "setup_error": "native/setup/unittest error, skipped or incomplete case; never expected failure",
+    "targeted_negative": "one retained exact CONTRAST_TARGET AssertionError with target=true",
+    "unmatched_semantic_failure": "any other semantic assertion mismatch"
+  },
+  "comparator_diff_from_common_fault": "--- g3_common_fault/sql\n+++ g3_comparator/sql\n@@ -403,19 +403,7 @@\n SET search_path=pg_catalog,pg_temp AS $$ BEGIN\n  RETURN NEW; END $$;\n CREATE FUNCTION activation.check_deferred_chain() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\n-SET search_path=pg_catalog,pg_temp AS $$ DECLARE c activation.campus_control; a activation.notice_acts; v_count bigint;\n-BEGIN\n- SELECT x.* INTO c FROM activation.campus_control x WHERE x.tenant_id=NEW.tenant_id;\n- IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n- SELECT count(*) INTO v_count FROM activation.notice_acts x WHERE x.tenant_id=NEW.tenant_id;\n- SELECT x.* INTO a FROM activation.notice_acts x WHERE x.tenant_id=NEW.tenant_id AND x.revision=c.authority_revision;\n- IF NOT FOUND OR v_count<>c.authority_revision OR a.act_id IS DISTINCT FROM c.last_act_id OR a.act_digest IS DISTINCT FROM c.last_act_digest\n-   OR EXISTS(SELECT 1 FROM activation.notice_acts x LEFT JOIN activation.notice_acts p\n-     ON p.tenant_id=x.tenant_id AND p.revision=x.revision-1 WHERE x.tenant_id=NEW.tenant_id AND\n-     (x.expected_revision<>x.revision-1 OR x.previous_digest IS DISTINCT FROM CASE WHEN x.revision=1 THEN decode(repeat('00',32),'hex') ELSE p.act_digest END)) THEN\n-   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;\n- RETURN NEW;\n-END $$;\n+SET search_path=pg_catalog,pg_temp AS $$ BEGIN RETURN NEW; END $$;\n \n CREATE FUNCTION activation.read_notice_authority_v1(p_tenant_id uuid,p_notice_id uuid,p_approval_id uuid)\n RETURNS TABLE(ok boolean,reason text,tenant_id uuid,notice_id uuid,approval_id uuid,bundle_id uuid,\n",
+  "fixture_change": [
+    {
+      "new": "        _execute(owner, \"CREATE FUNCTION spine.act1_contrast_future_function_probe() RETURNS integer \"\n            \"LANGUAGE sql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS 'SELECT 1'\")\n        _execute(owner, \"CREATE FUNCTION activation.act1_allowed_reader_probe() RETURNS integer \"\n",
+      "old": "        _execute(owner, \"CREATE FUNCTION activation.act1_allowed_reader_probe() RETURNS integer \"\n"
+    }
+  ],
+  "future_identity": {
+    "dispatch": "ACT1-STORE-CONTRASTS-R1-20261004",
+    "private": "/private/tmp/libration-act1-store-contrasts-20261004-r1",
+    "public": "evidence/act1-store-contrasts-2026-10-04/attempt-r1"
+  },
+  "literal_product_hunks": {
+    "G3-common": [
+      {
+        "new": "",
+        "old": " UPDATE activation.campus_control SET authority_revision=NEW.revision,last_act_id=NEW.act_id,last_act_digest=NEW.act_digest\n   WHERE tenant_id=NEW.tenant_id;\n IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n"
+      }
+    ],
+    "G3-comparator": [
+      {
+        "new": "CREATE FUNCTION activation.check_deferred_chain() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\nSET search_path=pg_catalog,pg_temp AS $$ BEGIN RETURN NEW; END $$;",
+        "old": "CREATE FUNCTION activation.check_deferred_chain() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\nSET search_path=pg_catalog,pg_temp AS $$ DECLARE c activation.campus_control; a activation.notice_acts; v_count bigint;\nBEGIN\n SELECT x.* INTO c FROM activation.campus_control x WHERE x.tenant_id=NEW.tenant_id;\n IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n SELECT count(*) INTO v_count FROM activation.notice_acts x WHERE x.tenant_id=NEW.tenant_id;\n SELECT x.* INTO a FROM activation.notice_acts x WHERE x.tenant_id=NEW.tenant_id AND x.revision=c.authority_revision;\n IF NOT FOUND OR v_count<>c.authority_revision OR a.act_id IS DISTINCT FROM c.last_act_id OR a.act_digest IS DISTINCT FROM c.last_act_digest\n   OR EXISTS(SELECT 1 FROM activation.notice_acts x LEFT JOIN activation.notice_acts p\n     ON p.tenant_id=x.tenant_id AND p.revision=x.revision-1 WHERE x.tenant_id=NEW.tenant_id AND\n     (x.expected_revision<>x.revision-1 OR x.previous_digest IS DISTINCT FROM CASE WHEN x.revision=1 THEN decode(repeat('00',32),'hex') ELSE p.act_digest END)) THEN\n   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;\n RETURN NEW;\nEND $$;"
+      }
+    ],
+    "M1": [
+      {
+        "new": "CREATE TRIGGER activation_lock_guard_no_update BEFORE UPDATE OF activation_lock_guard ON spine.tenants\n FOR EACH ROW EXECUTE FUNCTION activation.refuse_mutation();",
+        "old": "CREATE TRIGGER activation_lock_guard_no_update BEFORE UPDATE OF activation_lock_guard ON spine.tenants\n FOR EACH STATEMENT EXECUTE FUNCTION activation.refuse_mutation();"
+      }
+    ],
+    "M2": [
+      {
+        "new": "GRANT EXECUTE ON FUNCTION activation.source_commitments_v1(uuid,uuid,uuid,uuid) TO spine_app,spine_activation_registrar;",
+        "old": "GRANT EXECUTE ON FUNCTION activation.source_commitments_v1(uuid,uuid,uuid,uuid),activation.read_notice_authority_v1(uuid,uuid,uuid) TO spine_app,spine_activation_registrar;"
+      }
+    ],
+    "M3": [
+      {
+        "new": "ALTER DEFAULT PRIVILEGES IN SCHEMA activation REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC,\n    spine_app, spine_activation_registrar, spine_activation_invalidator;",
+        "old": "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC,\n    spine_app, spine_activation_registrar, spine_activation_invalidator;"
+      }
+    ],
+    "M4": [
+      {
+        "new": "CREATE TRIGGER activation_notice_source AFTER UPDATE OF approval_id,card_id,template_release,template_id,template_slots,instruction,\n urgency,safety_adjacent,harm_correction,state ON spine.notices",
+        "old": "CREATE TRIGGER activation_notice_source AFTER UPDATE OF approval_id,card_id,template_release,template_id,template_slots,instruction,\n urgency,safety_adjacent,harm_correction,expiry,state ON spine.notices"
+      }
+    ],
+    "M6": [
+      {
+        "new": "",
+        "old": "                if not compare_digest(_database_bytes(existing[7]), requested_digest):\n                    raise ActivationRefusal('REPLAY_MISMATCH')\n"
+      }
+    ],
+    "M7": [
+      {
+        "new": "\n    v_observed_at:=transaction_timestamp();\n",
+        "old": "\n    v_observed_at:=clock_timestamp();\n"
+      }
+    ]
+  },
+  "matrix": [
+    {
+      "contrast": "M1",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m1_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "M1",
+      "expectation": "targeted_negative",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m1_altered",
+      "variant": "m1_guard_row"
+    },
+    {
+      "contrast": "M2",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m2_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "M2",
+      "expectation": "targeted_negative",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m2_altered",
+      "variant": "m2_missing_reader_exec"
+    },
+    {
+      "contrast": "M3",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_helper_acl_closure_and_actual_creator_future_objects",
+      "selector": "test_m3_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "M3",
+      "expectation": "conditional_negative",
+      "fixture_selector": "test_helper_acl_closure_and_actual_creator_future_objects",
+      "selector": "test_m3_altered",
+      "variant": "m3_schema_defaults"
+    },
+    {
+      "contrast": "M4",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m4_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "M4",
+      "expectation": "targeted_negative",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m4_altered",
+      "variant": "m4_without_expiry"
+    },
+    {
+      "contrast": "M6",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m6_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "M6",
+      "expectation": "targeted_negative",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m6_altered",
+      "variant": "m6_replay_no_compare"
+    },
+    {
+      "contrast": "M7",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m7_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "M7",
+      "expectation": "targeted_negative",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_m7_altered",
+      "variant": "m7_transaction_clock"
+    },
+    {
+      "contrast": "G3",
+      "expectation": "clean_positive",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_g3_clean",
+      "variant": "clean"
+    },
+    {
+      "contrast": "G3",
+      "expectation": "deferred_backstop",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_g3_common_fault",
+      "variant": "g3_common_fault"
+    },
+    {
+      "contrast": "G3",
+      "expectation": "targeted_negative",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "selector": "test_g3_comparator",
+      "variant": "g3_comparator"
+    }
+  ],
+  "prepared_file_pins": {
+    "contrast_witness.py": [
+      21778,
+      "3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83"
+    ],
+    "fixture.py": [
+      19201,
+      "2806cbc3a24f98536edc7311346a1609151715a1ad87e43c5ec4a047c5a83fa7"
+    ],
+    "variants/clean/db/migrations/01NN_notification_activation_store.sql": [
+      56023,
+      "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+    ],
+    "variants/clean/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/clean/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/g3_common_fault/db/migrations/01NN_notification_activation_store.sql": [
+      55751,
+      "fbe224862e11d00700fa1206cdce4d2e38bd610433b388d87ae33c9a91e6b66b"
+    ],
+    "variants/g3_common_fault/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/g3_common_fault/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/g3_comparator/db/migrations/01NN_notification_activation_store.sql": [
+      54677,
+      "8e91a5c29b4be5db6d00cce35fe6bde3a981e076487dac215e920e6c2ff08d90"
+    ],
+    "variants/g3_comparator/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/g3_comparator/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/m1_guard_row/db/migrations/01NN_notification_activation_store.sql": [
+      56017,
+      "13be5403512c2467d456c31e68d464774960462df4dd4a71c08b41f1fde6c7b1"
+    ],
+    "variants/m1_guard_row/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/m1_guard_row/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/m2_missing_reader_exec/db/migrations/01NN_notification_activation_store.sql": [
+      55971,
+      "cc3e03324ed0e0e1df50e41323aa4a6d8b70fb658f2a0877bb5bfa3c6c268e1b"
+    ],
+    "variants/m2_missing_reader_exec/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/m2_missing_reader_exec/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/m3_schema_defaults/db/migrations/01NN_notification_activation_store.sql": [
+      56044,
+      "9df69112c45c28f20d2833e4f588750c3327dd2231c7797a1d0d45a57e2bc2f3"
+    ],
+    "variants/m3_schema_defaults/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/m3_schema_defaults/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/m4_without_expiry/db/migrations/01NN_notification_activation_store.sql": [
+      56016,
+      "583b64d1c789a82bbdabcc1cb6f2dce65525541b19162ee261a7fa43f026b3a9"
+    ],
+    "variants/m4_without_expiry/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/m4_without_expiry/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ],
+    "variants/m6_replay_no_compare/db/migrations/01NN_notification_activation_store.sql": [
+      56023,
+      "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+    ],
+    "variants/m6_replay_no_compare/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/m6_replay_no_compare/packages/spine/activation/authority.py": [
+      16792,
+      "78ca5387a247223d775f2f3ae0685afc28561e4a17b51b85abaf41f83b4fa099"
+    ],
+    "variants/m7_transaction_clock/db/migrations/01NN_notification_activation_store.sql": [
+      56029,
+      "31358348bf85e3290dcda9a278ee5ad2f080420e16d8ba835042328ab013efa3"
+    ],
+    "variants/m7_transaction_clock/packages/spine/activation/__init__.py": [
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ],
+    "variants/m7_transaction_clock/packages/spine/activation/authority.py": [
+      16942,
+      "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+    ]
+  },
+  "runtime": "UNRUN; separate root dispatch required",
+  "scope": "finite G3/M1-M7 source preparation only",
+  "variant_diffs_from_clean": {
+    "clean": {
+      "authority": "",
+      "init": "",
+      "sql": ""
+    },
+    "g3_common_fault": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ g3_common_fault/sql\n@@ -401,9 +401,6 @@\n END $$;\n CREATE FUNCTION activation.act_after_insert() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\n SET search_path=pg_catalog,pg_temp AS $$ BEGIN\n- UPDATE activation.campus_control SET authority_revision=NEW.revision,last_act_id=NEW.act_id,last_act_digest=NEW.act_digest\n-   WHERE tenant_id=NEW.tenant_id;\n- IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n  RETURN NEW; END $$;\n CREATE FUNCTION activation.check_deferred_chain() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\n SET search_path=pg_catalog,pg_temp AS $$ DECLARE c activation.campus_control; a activation.notice_acts; v_count bigint;\n"
+    },
+    "g3_comparator": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ g3_comparator/sql\n@@ -401,24 +401,9 @@\n END $$;\n CREATE FUNCTION activation.act_after_insert() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\n SET search_path=pg_catalog,pg_temp AS $$ BEGIN\n- UPDATE activation.campus_control SET authority_revision=NEW.revision,last_act_id=NEW.act_id,last_act_digest=NEW.act_digest\n-   WHERE tenant_id=NEW.tenant_id;\n- IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n  RETURN NEW; END $$;\n CREATE FUNCTION activation.check_deferred_chain() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER\n-SET search_path=pg_catalog,pg_temp AS $$ DECLARE c activation.campus_control; a activation.notice_acts; v_count bigint;\n-BEGIN\n- SELECT x.* INTO c FROM activation.campus_control x WHERE x.tenant_id=NEW.tenant_id;\n- IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n- SELECT count(*) INTO v_count FROM activation.notice_acts x WHERE x.tenant_id=NEW.tenant_id;\n- SELECT x.* INTO a FROM activation.notice_acts x WHERE x.tenant_id=NEW.tenant_id AND x.revision=c.authority_revision;\n- IF NOT FOUND OR v_count<>c.authority_revision OR a.act_id IS DISTINCT FROM c.last_act_id OR a.act_digest IS DISTINCT FROM c.last_act_digest\n-   OR EXISTS(SELECT 1 FROM activation.notice_acts x LEFT JOIN activation.notice_acts p\n-     ON p.tenant_id=x.tenant_id AND p.revision=x.revision-1 WHERE x.tenant_id=NEW.tenant_id AND\n-     (x.expected_revision<>x.revision-1 OR x.previous_digest IS DISTINCT FROM CASE WHEN x.revision=1 THEN decode(repeat('00',32),'hex') ELSE p.act_digest END)) THEN\n-   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;\n- RETURN NEW;\n-END $$;\n+SET search_path=pg_catalog,pg_temp AS $$ BEGIN RETURN NEW; END $$;\n \n CREATE FUNCTION activation.read_notice_authority_v1(p_tenant_id uuid,p_notice_id uuid,p_approval_id uuid)\n RETURNS TABLE(ok boolean,reason text,tenant_id uuid,notice_id uuid,approval_id uuid,bundle_id uuid,\n"
+    },
+    "m1_guard_row": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ m1_guard_row/sql\n@@ -574,7 +574,7 @@\n END $$;\n \n CREATE TRIGGER activation_lock_guard_no_update BEFORE UPDATE OF activation_lock_guard ON spine.tenants\n- FOR EACH STATEMENT EXECUTE FUNCTION activation.refuse_mutation();\n+ FOR EACH ROW EXECUTE FUNCTION activation.refuse_mutation();\n ALTER TABLE spine.tenants ENABLE ALWAYS TRIGGER activation_lock_guard_no_update;\n CREATE TRIGGER activation_lock_guard_no_update BEFORE UPDATE OF activation_lock_guard ON activation.global_source_epoch\n  FOR EACH STATEMENT EXECUTE FUNCTION activation.refuse_mutation();\n"
+    },
+    "m2_missing_reader_exec": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ m2_missing_reader_exec/sql\n@@ -659,7 +659,7 @@\n GRANT SELECT(policy_key,value,version) ON spine.send_policy TO spine_activation_registrar;\n GRANT SELECT(tenant_id,frozen,version) ON spine.tenant_send_freeze TO spine_activation_registrar;\n GRANT SELECT(tenant_id,approval_id,token_id,kind,digest,revoked_at) ON spine.approval_tokens TO spine_activation_registrar;\n-GRANT EXECUTE ON FUNCTION activation.source_commitments_v1(uuid,uuid,uuid,uuid),activation.read_notice_authority_v1(uuid,uuid,uuid) TO spine_app,spine_activation_registrar;\n+GRANT EXECUTE ON FUNCTION activation.source_commitments_v1(uuid,uuid,uuid,uuid) TO spine_app,spine_activation_registrar;\n GRANT EXECUTE ON FUNCTION activation.bundle_bytes_v1(activation.notice_bundles),activation.request_bytes_v1(activation.notice_acts),activation.act_bytes_v1(activation.notice_acts),\n  activation.bundle_before_insert(),activation.act_before_insert(),activation.act_after_insert(),activation.control_before_update(),activation.check_deferred_chain(),activation.refuse_mutation() TO spine_activation_registrar;\n GRANT EXECUTE ON FUNCTION activation.control_before_update(),activation.global_epoch_before_update(),activation.refuse_mutation() TO spine_activation_invalidator;\n"
+    },
+    "m3_schema_defaults": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ m3_schema_defaults/sql\n@@ -10,7 +10,7 @@\n REVOKE ALL ON SCHEMA activation FROM PUBLIC, spine_app,\n     spine_activation_registrar, spine_activation_invalidator;\n -- CURRENT_USER is the actual creator, not an assumed deployment role name.\n-ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC,\n+ALTER DEFAULT PRIVILEGES IN SCHEMA activation REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC,\n     spine_app, spine_activation_registrar, spine_activation_invalidator;\n ALTER DEFAULT PRIVILEGES IN SCHEMA activation REVOKE ALL ON TABLES FROM PUBLIC,\n     spine_app, spine_activation_registrar, spine_activation_invalidator;\n"
+    },
+    "m4_without_expiry": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ m4_without_expiry/sql\n@@ -622,7 +622,7 @@\n  FOR EACH ROW EXECUTE FUNCTION activation.invalidate_owned_source();\n ALTER TABLE spine.operators ENABLE ALWAYS TRIGGER activation_operator_source;\n CREATE TRIGGER activation_notice_source AFTER UPDATE OF approval_id,card_id,template_release,template_id,template_slots,instruction,\n- urgency,safety_adjacent,harm_correction,expiry,state ON spine.notices\n+ urgency,safety_adjacent,harm_correction,state ON spine.notices\n  FOR EACH ROW EXECUTE FUNCTION activation.invalidate_owned_source();\n ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER activation_notice_source;\n CREATE TRIGGER activation_case_source AFTER INSERT OR DELETE OR UPDATE OF tenant_id,token_id,approval_id,kind,digest,revoked_at ON spine.approval_tokens\n"
+    },
+    "m6_replay_no_compare": {
+      "authority": "--- qualified-clean/authority\n+++ m6_replay_no_compare/authority\n@@ -370,8 +370,6 @@\n             if existing is not None:\n                 if len(existing) != 8:\n                     raise ValueError('malformed request replay result')\n-                if not compare_digest(_database_bytes(existing[7]), requested_digest):\n-                    raise ActivationRefusal('REPLAY_MISMATCH')\n                 receipt = _act_receipt(existing[:7])\n             else:\n                 _execute(cur, 'INSERT INTO activation.notice_acts '\n",
+      "init": "",
+      "sql": ""
+    },
+    "m7_transaction_clock": {
+      "authority": "",
+      "init": "",
+      "sql": "--- qualified-clean/sql\n+++ m7_transaction_clock/sql\n@@ -441,7 +441,7 @@\n     IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM spine.tenants x WHERE x.tenant_id=p_tenant_id AND x.synthetic IS TRUE) THEN\n       RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;\n     -- Observe once after guard waits, not at transaction start or before a wait.\n-    v_observed_at:=clock_timestamp();\n+    v_observed_at:=transaction_timestamp();\n     SELECT x.state,x.expiry,x.approval_id INTO n FROM spine.notices x\n       WHERE x.tenant_id=p_tenant_id AND x.notice_id=p_notice_id;\n     IF NOT FOUND OR n.approval_id IS DISTINCT FROM p_approval_id THEN\n"
+    }
+  },
+  "variants": {
+    "clean": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/clean/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/clean/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/clean/db/migrations/01NN_notification_activation_store.sql",
+        56023,
+        "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+      ]
+    },
+    "g3_common_fault": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/g3_common_fault/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/g3_common_fault/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/g3_common_fault/db/migrations/01NN_notification_activation_store.sql",
+        55751,
+        "fbe224862e11d00700fa1206cdce4d2e38bd610433b388d87ae33c9a91e6b66b"
+      ]
+    },
+    "g3_comparator": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/g3_comparator/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/g3_comparator/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/g3_comparator/db/migrations/01NN_notification_activation_store.sql",
+        54677,
+        "8e91a5c29b4be5db6d00cce35fe6bde3a981e076487dac215e920e6c2ff08d90"
+      ]
+    },
+    "m1_guard_row": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/m1_guard_row/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/m1_guard_row/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/m1_guard_row/db/migrations/01NN_notification_activation_store.sql",
+        56017,
+        "13be5403512c2467d456c31e68d464774960462df4dd4a71c08b41f1fde6c7b1"
+      ]
+    },
+    "m2_missing_reader_exec": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/m2_missing_reader_exec/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/m2_missing_reader_exec/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/m2_missing_reader_exec/db/migrations/01NN_notification_activation_store.sql",
+        55971,
+        "cc3e03324ed0e0e1df50e41323aa4a6d8b70fb658f2a0877bb5bfa3c6c268e1b"
+      ]
+    },
+    "m3_schema_defaults": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/m3_schema_defaults/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/m3_schema_defaults/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/m3_schema_defaults/db/migrations/01NN_notification_activation_store.sql",
+        56044,
+        "9df69112c45c28f20d2833e4f588750c3327dd2231c7797a1d0d45a57e2bc2f3"
+      ]
+    },
+    "m4_without_expiry": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/m4_without_expiry/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/m4_without_expiry/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/m4_without_expiry/db/migrations/01NN_notification_activation_store.sql",
+        56016,
+        "583b64d1c789a82bbdabcc1cb6f2dce65525541b19162ee261a7fa43f026b3a9"
+      ]
+    },
+    "m6_replay_no_compare": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/m6_replay_no_compare/packages/spine/activation/authority.py",
+        16792,
+        "78ca5387a247223d775f2f3ae0685afc28561e4a17b51b85abaf41f83b4fa099"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/m6_replay_no_compare/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/m6_replay_no_compare/db/migrations/01NN_notification_activation_store.sql",
+        56023,
+        "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+      ]
+    },
+    "m7_transaction_clock": {
+      "authority": [
+        "source/act1-store-contrasts-2026-10-04/variants/m7_transaction_clock/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "source/act1-store-contrasts-2026-10-04/variants/m7_transaction_clock/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ],
+      "sql": [
+        "source/act1-store-contrasts-2026-10-04/variants/m7_transaction_clock/db/migrations/01NN_notification_activation_store.sql",
+        56029,
+        "31358348bf85e3290dcda9a278ee5ad2f080420e16d8ba835042328ab013efa3"
+      ]
+    }
+  }
+}

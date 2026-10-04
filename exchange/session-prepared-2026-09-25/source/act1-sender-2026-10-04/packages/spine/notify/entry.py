@@ -325,14 +325,14 @@ class NoticeEntryV1:
 
     def _committed_identity(self):
         with owned_phase(self._data, self._origin.tenant_id) as cur:
-            cur.execute('SELECT d.state,a.outbox_id,a.provenance_class,a.observed_authority_revision '
+            cur.execute('SELECT d.state,a.outbox_id,a.provenance_class,a.observed_authority_revision,d.preparation_transaction_id '
                         'FROM spine.delivery_projections d JOIN activation.notice_delivery_admissions a '
                         'ON (a.tenant_id,a.delivery_id)=(d.tenant_id,d.delivery_id) '
                         'WHERE d.tenant_id=%s AND d.delivery_id=%s',
                         (self._origin.tenant_id, self._delivery))
             row = cur.fetchone()
             if (row is None or row[0:3] != ('sending', self._outbox, 'fixture_declared')
-                    or row[3] < self._origin.authority_revision):
+                    or row[3] < self._origin.authority_revision or row[4] is None):
                 raise EntryRefusal('ENTRY_UNACKNOWLEDGED')
             origin, outbox_id = delivery_origin(cur, self._origin.tenant_id, self._delivery)
             if origin != self._origin or outbox_id != self._outbox:

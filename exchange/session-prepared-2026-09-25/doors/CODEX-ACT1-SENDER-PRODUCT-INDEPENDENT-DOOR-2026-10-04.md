@@ -72,3 +72,85 @@ Independent AST parse and compile-only of all five proposal Python files succeed
 After finite repair and different source review, independently earn S1–S12/D1-A–I and the finding-specific pairs above. Keep actual non-owner authenticated role and app context, cross-tenant direct DML, server-derived/immutable pins, negative grant/principal paths, observed revisions, actual durable commits/rollback, first STOP INSERT and supersession, withdrawal/union/class controls, guard retention across data commit, final-read-to-ack writer blocking, other-tenant progress, real40P01/cancellation/worker and guard loss, native commit/release uncertainty and zero repeat. Positive controls must use full lawful fixtures; typed refusals, unrelated42501 or timing-only waits do not qualify trigger execution or serialization. Preserve original error and cleanup failure distinctly. Source installed as correct SQL/functions/ALWAYS attachments/default ACLs and exact runtime code/connection custody requires independent evidence. Native ID/subtransaction semantics are specifically still owed for any preparation identity design.
 
 No DB, SQL execution/parser installation, product/test import or runtime, Docker/native apparatus, held API/worker/routing/proof/export/verifier/archmap source, private/vault/secret/session content, provider/socket/person/paid action or Git mutation/gate/CI/PR/landing/deploy occurred. Only this named ordinary door is created with upfront require_escalated; the product, tests, support, contract and prior door remain unchanged. All Q39–Q45 and existing real/sealed/provider/account/paid/activation/main/custody/restore holds persist. This source verdict cannot qualify real gate owners, held callers, SEC-7b pool integration, proof/export or complete platform capability. Exact output bytes/hash are reported after save. Next firing belongs to root's concrete repair/adjudication dispatch; reviewer stops here.
+
+
+## Independent repair re-review — 2026-10-04
+
+### Verdict and authority boundary
+
+**SOURCE-QUALIFIED for the finite repaired six-file sender slice; ready for independent native qualification.** P1-A, P1-B and P2-C in the original 18,717-byte review above are closed by the actual repaired source. I did not demonstrate another material defect within this repair scope. This new verdict supersedes the original SOURCE REPAIR REQUIRED verdict for the frozen bytes below; it preserves that original report and its counterexamples as the reason for the correction.
+
+This is a source judgment, not installed migration, PostgreSQL, runtime, race, native sender, provider, or complete-platform acceptance. Root owns acceptance and repair dispatch. I did not make this product or its independent first native witnesses. All Q39–Q45, real-person, sealed/private source, provider, paid, activation and other existing holds persist. No native packet is claimed or evaluated here.
+
+Cliff status: no cliff action performed; report-only, source review. Tier: non-trivial independent review, no product implementation. The sole mutation is this append to the named ordinary door, preserving its original bytes.
+
+### Frozen custody and finite scope
+
+Let P be `/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25`, and S be P/source/act1-sender-2026-10-04. I independently reproduced these bytes/SHA256 pins:
+
+| Literal under S | Bytes | SHA256 |
+| --- | ---: | --- |
+| db/migrations/01NN_notification_activation_send_binding.sql | 35972 | 266b9c4b094e933592c51b347a090be1657cc89cb75b4395e2449d4d08b76aba |
+| packages/spine/notify/send.py | 96444 | d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f |
+| packages/spine/notify/dispatch.py | 60904 | d5b973457b092dc25c86cb47eaa3c37c3e2c75687a5f08fb7becc5c348c82b6c |
+| packages/spine/notify/entry.py | 17380 | 896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1 |
+| packages/spine/notify/locking.py | 2530 | a052e41999cbfea84386594ec1454c3a1a022ff3ac38b216c3ff025d675340b6 |
+| packages/spine/tenancy.py | 8608 | 8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e |
+| HANDOFF.md | 23419 | e3d7ed72ef49bc62bb3c90e9bc77711c88b3be8e97395c1882d9b3a50d3a7f18 |
+| MANIFEST.md | 11419 | 82a7c901b45c53f7ddd5aca356d94d167152e358c06e752e1dcda0d901f6e48d |
+
+Repair brief P/briefs/CODEX-ACT1-SENDER-PRODUCT-REPAIR-2026-10-04.md: 5804 / eb9ef97a1ebf089df13f0335405bd70124c123347b251131ad2057a037b002b1. Binding corrected contract remains 69112 / 27c0e5dedb89ef6268289b62f21e3fe6755953cb126c5a77cbf600ac630077d4, including accepted C1 and D1.
+
+I read the complete prior product door, repair brief, latest manifest and handoff correction, complete exact repair diff against the eight admitted c24f6cbc7 proposal objects, and the actual integrated sources. Unchanged original prose/source context was retained from the preceding complete review; the HANDOFF original 10,861-byte prefix reproduced e947d5a21270da6c489b1b74a92715e7fe208a0405565d250b8266764cfcb37e. The 22 exact admitted origin/main inputs and seven ordinary input pins reproduced their manifest pins without drift; all eight original proposal object pins reproduced. No imports or source admission through dependency traversal occurred.
+
+New admitted main input db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql was read in full at origin/main: 4954 / 05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020. The exact admitted 0006 body was refreshed to assess the declared composite FK. These are source declarations; neither reading proves the installed catalog.
+
+### A — genuine preparation edge closes P1-A
+
+Actual SQL lines 34–36 add nullable `preparation_transaction_id xid8`, without a caller default. The existing complete origin checks remain. `notice_delivery_origin_v1`, lines 124–128, rejects a non-NULL supplied marker on INSERT and any caller change to the marker on UPDATE. Only the bound OLD queued → NEW sending edge at lines 132–135 derives `pg_current_xact_id()`, and it requires the OLD marker to be NULL. Bound origin identity remains immutable. The existing ALWAYS BEFORE delivery attachment owns this derivation; the correction does not add a caller-controlled helper or privileged marker setter.
+
+`notice_delivery_admission_v1`, lines 172–175, reads the own-tenant delivery and requires sending, non-NULL bound outbox, non-NULL marker, and equality with the full current xid8. The former xmin/narrow-xid condition is gone. Fresh authority, origin, revision and provenance derivation remain after that gate. This supplies the transition evidence that the first version lacked.
+
+Concrete former counterexamples now fail at source:
+
+- Bound INSERT initially sending has NULL marker. Supplying one is refused. Subsequent same-state detail UPDATE cannot derive one. Its admission therefore fails MISSING_BINDING.
+- A previously committed sending row with NULL marker remains NULL after a legal same-state detail update. A row prepared by an earlier transaction retains that older marker; a later tuple write does not replace it with the new transaction ID. Later admission fails the current transaction equality.
+- An app cannot first-fill, replace or clear the marker with direct DML. A queued row inserted and then genuinely transitioned to sending in the same transaction can derive the marker; that is the required edge rather than an initial-sending shortcut.
+
+The code preserves unbound legacy creation and terminal insertion laws: a legacy row with NULL marker gains no ACT1 admission, and an unbound transition does not acquire the marker. Full origin checks still distinguish bound rows from legacy rows. Attempt count is not used as transition proof.
+
+Entry `_committed_identity`, entry.py lines 328–335, now requires the marker alongside the exact committed sending/admission identity. It correctly does not compare the preparation marker to the later entry transaction: the admission trigger performed the same-transaction check when admission was inserted. The protected persisted marker and immutable admission carry that fact into entry.
+
+Native obligations remain for top-level xid8 identity across subtransactions, savepoint release/rollback, full preparation/admission/seal rollback, actual trigger ordering and enforcement, app-role direct-DML refusal, and stable uncertainty without a repeat. The expected source result is atomic rollback of state, marker and admission when their transaction rolls back; I did not observe it in PostgreSQL. This is not a native proof from a Python parser or a maker assertion.
+
+### B — a fresh first-mint equality closes P1-B
+
+The source now has a sender-only `lock_notice_mint_parent` (locking.py lines 27–33). Its private implementation takes the own-tenant card FOR UPDATE before the notice FOR NO KEY UPDATE and verifies the located child still belongs to that parent. Existing ordinary `lock_notice_parent` callers retain FOR NO KEY UPDATE. There is no card lock upgrade after taking the child lock.
+
+In `run_send`, send.py lines 678–692, the owned first-mint phase acquires the stronger parent/notice lock, reloads and matches the bound outbox, then calls `_verify_mint_snapshot` at line 685 before content, plan, dispatching transition, delivery creation and seal. This occurs after the executed phase committed, so it covers the original after-executed/before-mint interval.
+
+Dispatch.py lines 772–787 factor the exact strongest incumbent selector: own-tenant card, the notice's ordinary/confession lineage, signed approval anchor for a confession, and deterministic created_at/snapshot_id order. `_verify_mint_snapshot`, lines 790–804, issues a fresh own-tenant SELECT after lock acquisition; it requires the executed bound outbox, approved notice, matching notice/approval origin, and selector equality to the actual signed approval snapshot. A false result raises EpochStale before mint writes.
+
+I independently assembled only literal AST strings and the named shared constant, without eval or importing product code. The repaired executed-fence statement equals the incumbent origin/main executed-fence statement byte for byte: one matching statement each, 2648 bytes. Thus factoring the 670-byte selector did not weaken the original fence. The new mint call reuses that selector rather than merely rereading graph release or `_current_epoch`.
+
+Under the declared immediate composite `(tenant_id, card_id)` snapshot FK in admitted 0006, an inserting writer's parent key-share check conflicts with mint's card FOR UPDATE. A writer that finishes before mint acquires the parent is accounted for by the subsequent separate fresh read. If its same-release ordinary snapshot B replaces signed A as the selected latest snapshot, mint refuses. If mint owns the parent first, a competing snapshot insert cannot complete its FK check and commit until that lock is released. This is the source rationale for the insertion cutoff; locking currently visible snapshot rows alone would not establish it.
+
+The actual installed composite keys, constraint validation/enforcement, immediate timing, RI triggers and their enabled state, role privileges, and PostgreSQL key-share conflict behavior must be witnessed natively. Source text and a migration scan do not prove an installed constraint. A different or disabled installed FK would invalidate the above runtime premise and must block native acceptance.
+
+Admitted 0086 distinguishes an anchored confession from a new ordinary assessment. The shared selector preserves that distinction: ordinary same-release recency invalidates first mint when it selects another snapshot; confession anchor identity is preserved instead of being redirected to a newer ordinary sibling. The stronger lock/equality is limited to the first cohort. Resume, deferred release and post-mint hold behavior retain their existing deliberate rules. A new assessment after a committed mint is not silently turned into an extra post-mint recency check.
+
+Native witnesses must cover writer-first commit and rollback, mint-first blocking, a writer already inserting while mint waits, strongest signed-versus-latest same-release refusal, unchanged positive, confession anchor/sibling behavior, other-card progress, rollback/deadlock handling, and post-mint distinction. A deadlock may choose a transaction victim; source lock order is not a claim that every competing writer ordering is deadlock-free. Abort/error paths must preserve the already selected no-repeat and owned-phase rules.
+
+### C — stable bound outbox identity closes P2-C
+
+SQL line 78 now includes `outbox_id` in the immutable bound identity tuple, alongside tenant, payload and actual existing side_effect_type. The original example—renaming the bound claimed/executed primary key before child FKs exist while preserving all origin fields—now fails the trigger's identity comparison. This no longer relies on a child FK happening to prevent the change. Unbound legacy identity behavior remains governed by incumbent laws. Native direct-DML rejection before children exist remains required.
+
+### Retained boundaries and verification limits
+
+Accepted C1 supersedes the earlier type-enum proposal. This review does not revive that withdrawn concern: canonical UUID payload plus exact own-tenant notice/approval is the admitted boundary, and the existing side_effect_type freezes once bound. No unlocated discriminator or held source is inferred.
+
+D1's four writer paths, ALWAYS guard attachments, retained sender guard and fresh domain reads were not broadened or replaced by this repair. Current consent, STOP insertion, institutional audience preservation, declaration/dependency withdrawal, supersession and cross-tenant behavior keep their distinct contract obligations. The repair does not replace any D1 concurrency witness with a preparation marker.
+
+Static verification included five Python AST parses and in-memory compile-only checks, with no compiled code execution or imports. Nine specified incumbent function ASTs still equal the admitted main definitions: `_consent_why`, `_signed_audience`, `signed_words`, `email_stop_token`, `read_email_stop_token`, `stop_email_by_link`, `_dlr_row`, `record_dlr`, `mark_ambiguous`. Tenancy is byte-unchanged. The immutable origin/admission, fixed inert local entry, single-entry capability, native-owned transaction/guard release and recovery paths retain the source qualification and runtime limits in the original review.
+
+The finite disposition is closed source repair, with independent native qualification still open. S1–S12, D1 A–I and applicable first-sender witnesses remain obligations, including real installed privilege/trigger behavior, rollback, cancellation/commit/release uncertainty, stable IDs and no repeat, concurrent writer intervals, and inert local entry/type/nonproperty refusal. No runtime or full-platform acceptance follows from this report. No product, tests, witness support, main source, canon or held material was changed by this reviewer.

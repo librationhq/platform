@@ -767,6 +767,43 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     return now_epoch
 
 
+# Exact strongest incumbent selector, shared by executed fence and first mint.
+# Ordinary recency and confession identity remain separate laws.
+_CURRENT_SIGNED_SNAPSHOT_V1_SQL = (
+    "(SELECT s2.snapshot_id::text "
+    "       FROM spine.impact_snapshots s2 "
+    "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
+    "                            AND n3.card_id = s2.card_id "
+    "                            AND s2.harm_correction = "
+    "                                n3.harm_correction "
+    "       LEFT JOIN spine.approvals a3 "
+    "              ON a3.tenant_id = n3.tenant_id "
+    "             AND a3.approval_id = n3.approval_id "
+    "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+    "         AND (NOT n3.harm_correction "
+    "              OR s2.snapshot_id::text = "
+    "                 a3.artifact->>'snapshot_id') "
+    "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
+)
+
+
+def _verify_mint_snapshot(cur, *, tenant_id, notice_id, outbox_id):
+    """Fresh strongest equality before the first cohort, under the mint parent lock."""
+    assert_session_tenant(cur, tenant_id)
+    cur.execute(
+        "SELECT EXISTS(SELECT 1 FROM spine.outbox o "
+        "JOIN spine.notices n ON n.tenant_id=o.tenant_id AND n.notice_id=%(n)s "
+        "JOIN spine.approvals a_signed ON a_signed.tenant_id=n.tenant_id "
+        "AND a_signed.approval_id=n.approval_id "
+        "WHERE o.tenant_id=%(t)s AND o.outbox_id=%(o)s AND o.state='executed' "
+        "AND n.state='approved' AND o.origin_notice_id=n.notice_id "
+        "AND o.origin_approval_id=n.approval_id AND "
+        + _CURRENT_SIGNED_SNAPSHOT_V1_SQL + "= a_signed.artifact->>'snapshot_id')",
+        {'t': tenant_id, 'n': notice_id, 'o': outbox_id})
+    if cur.fetchone() != (True,):
+        raise EpochStale('signed snapshot is not current at the first cohort cutoff')
+
+
 def _execute_fence(cur, *, tenant_id, outbox_id, claimant, payload) -> None:
     # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
     # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
@@ -978,21 +1015,8 @@ def _execute_fence(cur, *, tenant_id, outbox_id, claimant, payload) -> None:
         # confession is not reassessable, so no machine re-touch can
         # take a named human's confession back to pending and let the
         # re-approval bind a sibling's snapshot.
-        "  AND (SELECT s2.snapshot_id::text "
-        "       FROM spine.impact_snapshots s2 "
-        "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
-        "                            AND n3.card_id = s2.card_id "
-        "                            AND s2.harm_correction = "
-        "                                n3.harm_correction "
-        "       LEFT JOIN spine.approvals a3 "
-        "              ON a3.tenant_id = n3.tenant_id "
-        "             AND a3.approval_id = n3.approval_id "
-        "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
-        "         AND (NOT n3.harm_correction "
-        "              OR s2.snapshot_id::text = "
-        "                 a3.artifact->>'snapshot_id') "
-        "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
-        "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
+        "  AND " + _CURRENT_SIGNED_SNAPSHOT_V1_SQL
+        + "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
         # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are
         # "single-claimant leases WITH EXPIRY", and nothing read
         # `lease_expires_at` — a door claimed with a negative lease,

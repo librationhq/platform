@@ -1,10 +1,15 @@
 {
   "checks": {
     "SQL": "source-only; 9 invoker functions and 19 ENABLE ALWAYS attachments; no native parser/server",
-    "all_21_source_pins": "matched",
+    "all_22_source_pins": "matched",
     "frozen_store": "unchanged",
     "incumbent_domain_ASTs": "identical",
+    "mint_cutoff": "sender-local FOR UPDATE parent then fresh strongest snapshot equality before mutations; installed FK/RI and native races unproved",
+    "original_handoff_prefix": "10861 bytes unchanged; original SHA256 matched",
+    "original_proposal_eight_pins": "matched via exact c24f6cbc7 ordinary exchange paths",
+    "preparation_marker": "source-only: sole bound queued-to-sending derivation; xid8 current identity admission; no xmin",
     "python": "AST parse and compile-only of five files; no imports/execution/pycache",
+    "repair_diff": "five product files changed; tenancy unchanged; HANDOFF append only; MANIFEST updated",
     "scope": "exact eight files only",
     "strong_executed_fence_SQL": "identical"
   },
@@ -15,9 +20,17 @@
         "bytes": 7610,
         "sha256": "585b45095506ebdc2b734b6d51d24d0ddeda808b1f788fdb31265e56d87bc4b6"
       },
+      "briefs/CODEX-ACT1-SENDER-PRODUCT-REPAIR-2026-10-04.md": {
+        "bytes": 5804,
+        "sha256": "eb9ef97a1ebf089df13f0335405bd70124c123347b251131ad2057a037b002b1"
+      },
       "doors/CODEX-ACT1-SENDER-CONTRACT-INDEPENDENT-DOOR-2026-10-04.md": {
         "bytes": 29201,
         "sha256": "68bc8a4781993d632110a60af88df5b2155c2c11144d238a0e42f807c2a94e75"
+      },
+      "doors/CODEX-ACT1-SENDER-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md": {
+        "bytes": 18717,
+        "sha256": "8f0cd3b1a758b77249576755b29191dc7c461165f22677b29938cd87a546804d"
       },
       "investigations/CODEX-ACT1-SENDER-INTEGRATION-CONTRACT-2026-10-04.md": {
         "bytes": 69112,
@@ -93,6 +106,11 @@
         "read_mechanism": "git show origin/main:db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
         "sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
       },
+      "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql": {
+        "bytes": 4954,
+        "read_mechanism": "git show origin/main:db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+        "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020"
+      },
       "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": {
         "bytes": 3177,
         "read_mechanism": "git show origin/main:db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
@@ -144,36 +162,73 @@
   "manifest_self_identity": "Reported externally after save; no recursive self hash.",
   "outputs": {
     "HANDOFF.md": {
-      "bytes": 10861,
-      "sha256": "e947d5a21270da6c489b1b74a92715e7fe208a0405565d250b8266764cfcb37e"
+      "bytes": 23419,
+      "sha256": "e3d7ed72ef49bc62bb3c90e9bc77711c88b3be8e97395c1882d9b3a50d3a7f18"
     },
     "db/migrations/01NN_notification_activation_send_binding.sql": {
-      "bytes": 35257,
-      "sha256": "01ec26128e902531504b8655376a8f67d08aaa87fde3f4a1ab33ba150d4c6788"
+      "bytes": 35972,
+      "sha256": "266b9c4b094e933592c51b347a090be1657cc89cb75b4395e2449d4d08b76aba"
     },
     "packages/spine/notify/dispatch.py": {
-      "bytes": 59787,
-      "sha256": "e7b872945a0571202fef9129e3f6ccefca305bf4ff9889c13fd597604f6e0b7d"
+      "bytes": 60904,
+      "sha256": "d5b973457b092dc25c86cb47eaa3c37c3e2c75687a5f08fb7becc5c348c82b6c"
     },
     "packages/spine/notify/entry.py": {
-      "bytes": 17333,
-      "sha256": "2e3b4e89e389d7e1eab43fca3d3d0e3c7867ffc458f9d05a2166e32f20ea8a54"
+      "bytes": 17380,
+      "sha256": "896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1"
     },
     "packages/spine/notify/locking.py": {
-      "bytes": 1915,
-      "sha256": "b89544b952b06632e3a691d60609596feb677761dcc0ed9aac63d4baac3db2b9"
+      "bytes": 2530,
+      "sha256": "a052e41999cbfea84386594ec1454c3a1a022ff3ac38b216c3ff025d675340b6"
     },
     "packages/spine/notify/send.py": {
-      "bytes": 96305,
-      "sha256": "32f3d58369df8a5fa6cb89f4c9e7ec045da1b37bd84f65c9b6501c4a08fcc8b1"
+      "bytes": 96444,
+      "sha256": "d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f"
     },
     "packages/spine/tenancy.py": {
       "bytes": 8608,
       "sha256": "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
     }
   },
+  "prior_proposal": {
+    "commit": "c24f6cbc7",
+    "outputs": {
+      "HANDOFF.md": {
+        "bytes": 10861,
+        "sha256": "e947d5a21270da6c489b1b74a92715e7fe208a0405565d250b8266764cfcb37e"
+      },
+      "MANIFEST.json": {
+        "bytes": 8805,
+        "sha256": "fa20362126c5edaae3be43452707763f9a6a072377934a633af3c0406a43039b"
+      },
+      "db/migrations/01NN_notification_activation_send_binding.sql": {
+        "bytes": 35257,
+        "sha256": "01ec26128e902531504b8655376a8f67d08aaa87fde3f4a1ab33ba150d4c6788"
+      },
+      "packages/spine/notify/dispatch.py": {
+        "bytes": 59787,
+        "sha256": "e7b872945a0571202fef9129e3f6ccefca305bf4ff9889c13fd597604f6e0b7d"
+      },
+      "packages/spine/notify/entry.py": {
+        "bytes": 17333,
+        "sha256": "2e3b4e89e389d7e1eab43fca3d3d0e3c7867ffc458f9d05a2166e32f20ea8a54"
+      },
+      "packages/spine/notify/locking.py": {
+        "bytes": 1915,
+        "sha256": "b89544b952b06632e3a691d60609596feb677761dcc0ed9aac63d4baac3db2b9"
+      },
+      "packages/spine/notify/send.py": {
+        "bytes": 96305,
+        "sha256": "32f3d58369df8a5fa6cb89f4c9e7ec045da1b37bd84f65c9b6501c4a08fcc8b1"
+      },
+      "packages/spine/tenancy.py": {
+        "bytes": 8608,
+        "sha256": "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
+      }
+    }
+  },
   "runtime": "UNRUN",
   "schema": "act1-sender-source-manifest-v1",
   "self_acceptance": false,
-  "status": "frozen-maker-source-only-awaiting-independent-review"
+  "status": "frozen-maker-A-B-C-repair-source-only-awaiting-independent-review"
 }

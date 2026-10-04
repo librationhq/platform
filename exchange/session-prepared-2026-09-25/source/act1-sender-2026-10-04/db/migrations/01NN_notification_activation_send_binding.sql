@@ -30,7 +30,10 @@ ALTER TABLE spine.delivery_projections
   ADD COLUMN origin_global_source_epoch bigint,
   ADD COLUMN origin_bundle_digest bytea,
   ADD COLUMN origin_provenance_class text,
-  ADD COLUMN origin_outbox_id uuid;
+  ADD COLUMN origin_outbox_id uuid,
+  ADD COLUMN preparation_transaction_id xid8;
+ALTER TABLE spine.delivery_projections ADD CONSTRAINT notice_delivery_preparation_bound
+  CHECK(preparation_transaction_id IS NULL OR origin_notice_id IS NOT NULL);
 ALTER TABLE spine.delivery_projections ADD CONSTRAINT notice_delivery_id_origin_shape CHECK (
   num_nonnulls(origin_notice_id,origin_approval_id,origin_bundle_id,origin_authorize_act_id,origin_authority_revision,origin_source_epoch,origin_global_source_epoch,origin_bundle_digest,origin_provenance_class,origin_outbox_id)=0 OR (num_nonnulls(origin_notice_id,origin_approval_id,origin_bundle_id,origin_authorize_act_id,origin_authority_revision,origin_source_epoch,origin_global_source_epoch,origin_bundle_digest,origin_provenance_class,origin_outbox_id)=10 AND origin_authority_revision>=0 AND origin_source_epoch>=0 AND origin_global_source_epoch>=0
   AND octet_length(origin_bundle_digest)=32 AND origin_provenance_class='fixture_declared'));
@@ -72,7 +75,7 @@ BEGIN
   END IF;
   IF TG_OP='DELETE' THEN IF OLD.origin_notice_id IS NOT NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF; RETURN OLD; END IF;
   IF TG_OP='INSERT' THEN IF num_nonnulls(NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class) <> 0 THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF; RETURN NEW; END IF;
-  IF OLD.origin_notice_id IS NOT NULL AND ((OLD.origin_notice_id,OLD.origin_approval_id,OLD.origin_bundle_id,OLD.origin_authorize_act_id,OLD.origin_authority_revision,OLD.origin_source_epoch,OLD.origin_global_source_epoch,OLD.origin_bundle_digest,OLD.origin_provenance_class) IS DISTINCT FROM (NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class) OR (OLD.tenant_id,OLD.payload_ref,OLD.side_effect_type) IS DISTINCT FROM (NEW.tenant_id,NEW.payload_ref,NEW.side_effect_type)) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
+  IF OLD.origin_notice_id IS NOT NULL AND ((OLD.origin_notice_id,OLD.origin_approval_id,OLD.origin_bundle_id,OLD.origin_authorize_act_id,OLD.origin_authority_revision,OLD.origin_source_epoch,OLD.origin_global_source_epoch,OLD.origin_bundle_digest,OLD.origin_provenance_class) IS DISTINCT FROM (NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class) OR (OLD.tenant_id,OLD.outbox_id,OLD.payload_ref,OLD.side_effect_type) IS DISTINCT FROM (NEW.tenant_id,NEW.outbox_id,NEW.payload_ref,NEW.side_effect_type)) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
   IF NOT (OLD.state='pending' AND NEW.state='claimed') THEN
     IF (OLD.origin_notice_id,OLD.origin_approval_id,OLD.origin_bundle_id,OLD.origin_authorize_act_id,OLD.origin_authority_revision,OLD.origin_source_epoch,OLD.origin_global_source_epoch,OLD.origin_bundle_digest,OLD.origin_provenance_class) IS DISTINCT FROM (NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF; RETURN NEW; END IF;
   IF OLD.origin_notice_id IS NULL AND num_nonnulls(NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class)<>0 THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
@@ -118,8 +121,20 @@ BEGIN
     END IF;
   END IF;
   IF TG_OP='DELETE' THEN IF OLD.origin_notice_id IS NOT NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF; RETURN OLD; END IF;
+  IF TG_OP='INSERT' AND NEW.preparation_transaction_id IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
   IF TG_OP='UPDATE' THEN
-    IF (OLD.origin_notice_id,OLD.origin_approval_id,OLD.origin_bundle_id,OLD.origin_authorize_act_id,OLD.origin_authority_revision,OLD.origin_source_epoch,OLD.origin_global_source_epoch,OLD.origin_bundle_digest,OLD.origin_provenance_class,OLD.origin_outbox_id) IS DISTINCT FROM (NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class,NEW.origin_outbox_id) OR (OLD.origin_notice_id IS NOT NULL AND (OLD.tenant_id,OLD.notice_id,OLD.delivery_id) IS DISTINCT FROM (NEW.tenant_id,NEW.notice_id,NEW.delivery_id)) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF; RETURN NEW; END IF;
+    IF OLD.preparation_transaction_id IS DISTINCT FROM NEW.preparation_transaction_id THEN
+      RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
+    IF (OLD.origin_notice_id,OLD.origin_approval_id,OLD.origin_bundle_id,OLD.origin_authorize_act_id,OLD.origin_authority_revision,OLD.origin_source_epoch,OLD.origin_global_source_epoch,OLD.origin_bundle_digest,OLD.origin_provenance_class,OLD.origin_outbox_id) IS DISTINCT FROM (NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class,NEW.origin_outbox_id) OR (OLD.origin_notice_id IS NOT NULL AND (OLD.tenant_id,OLD.notice_id,OLD.delivery_id) IS DISTINCT FROM (NEW.tenant_id,NEW.notice_id,NEW.delivery_id)) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
+    -- A full transaction identity is derived only by the real bound edge.
+    -- A tuple write, initial sending row or same-state update is no preparation.
+    IF OLD.origin_notice_id IS NOT NULL AND OLD.state='queued' AND NEW.state='sending' THEN
+      IF OLD.preparation_transaction_id IS NOT NULL THEN
+        RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
+      NEW.preparation_transaction_id:=pg_current_xact_id();
+    END IF;
+    RETURN NEW; END IF;
   IF num_nonnulls(NEW.origin_notice_id,NEW.origin_approval_id,NEW.origin_bundle_id,NEW.origin_authorize_act_id,NEW.origin_authority_revision,NEW.origin_source_epoch,NEW.origin_global_source_epoch,NEW.origin_bundle_digest,NEW.origin_provenance_class)<>0 THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
   IF NEW.origin_outbox_id IS NULL THEN RETURN NEW; END IF;
   IF current_user <> 'spine_app' OR EXISTS(SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname=session_user AND
@@ -146,7 +161,7 @@ END $$;
 
 CREATE FUNCTION activation.notice_delivery_admission_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE p spine.delivery_projections; d record; v_prepared boolean;
+DECLARE p spine.delivery_projections; d record;
 BEGIN
   IF current_user <> 'spine_app' OR EXISTS(SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname=session_user AND
     (r.rolsuper OR r.rolbypassrls OR EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n
@@ -154,13 +169,10 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='ACT1 principal refused'; END IF;
   IF TG_RELID <> 'activation.notice_delivery_admissions'::regclass OR TG_LEVEL <> 'ROW' OR TG_WHEN <> 'BEFORE' OR TG_OP <> 'INSERT' THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
   IF num_nonnulls(NEW.outbox_id,NEW.observed_authority_revision,NEW.observed_at,NEW.provenance_class)<>0 THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
-  -- The sending row must have been written in this transaction, not adopted
-  -- from a previous uncertain attempt. The unique admission still prevents reuse.
-  SELECT x.xmin=pg_current_xact_id()::text::xid INTO v_prepared FROM spine.delivery_projections x
-    WHERE x.tenant_id=NEW.tenant_id AND x.delivery_id=NEW.delivery_id;
-  IF v_prepared IS DISTINCT FROM true THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;
   SELECT * INTO p FROM spine.delivery_projections x WHERE x.tenant_id=NEW.tenant_id AND x.delivery_id=NEW.delivery_id;
-  IF NOT FOUND OR p.state<>'sending' OR p.origin_outbox_id IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;
+  IF NOT FOUND OR p.state<>'sending' OR p.origin_outbox_id IS NULL
+    OR p.preparation_transaction_id IS NULL
+    OR p.preparation_transaction_id IS DISTINCT FROM pg_current_xact_id() THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;
   SELECT * INTO d FROM activation.read_notice_authority_v1(NEW.tenant_id,p.origin_notice_id,p.origin_approval_id);
   IF NOT d.ok THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL=d.reason; END IF;
   IF (p.origin_notice_id,p.origin_approval_id,p.origin_bundle_id,p.origin_authorize_act_id,p.origin_source_epoch,p.origin_global_source_epoch,p.origin_bundle_digest,p.origin_provenance_class) IS DISTINCT FROM (d.notice_id,d.approval_id,d.bundle_id,d.authorize_act_id,d.source_epoch,d.global_source_epoch,d.bundle_digest,d.provenance_class) THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='STALE_SOURCE'; END IF;
