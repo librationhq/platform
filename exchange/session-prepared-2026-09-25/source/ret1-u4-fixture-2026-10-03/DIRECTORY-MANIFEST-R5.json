@@ -1,0 +1,140 @@
+{
+  "different_checkers": [
+    "B",
+    "root"
+  ],
+  "fresh_authorship": true,
+  "inert_checks": {
+    "AST_parse": true,
+    "all_other_callables_and_top_level_statements_identical": true,
+    "compile_without_exec": true,
+    "exact_inverse_replacement_equals_R4": true,
+    "output_home_inspection": false,
+    "runtime_or_native_probe": false,
+    "subject_or_dependency_import": false
+  },
+  "inherited_supplier_binding": {
+    "driver_files_count": 105,
+    "manifest_ref": {
+      "bytes": 44178,
+      "path": "exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/DRIVER-METADATA-MANIFEST-R4.json",
+      "sha256": "3ba1284815fb13db88a6d26a794b39156b5a203640d7f274ab4017f4e0f8a330"
+    },
+    "preserved_original_refs": [
+      {
+        "bytes": 19548,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/legacy_seed_runner.py",
+        "sha256": "f661bed74a27bc95b9a4c66f5da1dcd3450daeed7e1ea279ecaac5d545b3a9a0"
+      },
+      {
+        "bytes": 25176,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/BACKEND-MANIFEST-R3.json",
+        "sha256": "706d9c48e1397164d03efc74fc52eb09e0ab42539d25758710fb031e008d91c3"
+      },
+      {
+        "bytes": 33934,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/ret1_owned_backend.py",
+        "sha256": "98f793dca1bca587a26d41a018fdcff3c964d4c1b55e344b4199236aa566c229"
+      },
+      {
+        "bytes": 2774,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/preinstall_seed.py",
+        "sha256": "0b63417159389878986e96d2a04153fc51bbdcf8cceb282ae2cd3b6c5eabcf22"
+      },
+      {
+        "bytes": 6890,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/case_allocation.py",
+        "sha256": "41053e0311632b40d48941fb80774ae1736c3b37a4e9d77e5ee996b92e4ccc63"
+      },
+      {
+        "bytes": 7473,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/proposed/packages/spine/tests/db_util.py",
+        "sha256": "965f2a310c6be1e69a831523c56a0a5112b8d66877f16cd536dcef70df22c513"
+      },
+      {
+        "bytes": 3896,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/FIXTURE-MANIFEST-R2.json",
+        "sha256": "ca8361b4b4a7351720b6dbc08eb2b09c2cd3afe1a0bde493447c2164a99efb34"
+      },
+      {
+        "bytes": 4327,
+        "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/FIXTURE-MANIFEST-R3.json",
+        "sha256": "334c745fd46a5888206f0dc54b103a4b2741cca492929cf87d6cb8a37011b8fc"
+      }
+    ],
+    "supplier_claim": "Inherited pinned manifest only; no new installed-source inspection/native validation"
+  },
+  "inputs": [
+    {
+      "bytes": 2665,
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-RET1-U4-DRIVER-DIRECTORY-CURE-R5-2026-10-03.md",
+      "sha256": "dec1b03d12573fa149f9ecd3dfeebd1910205b06a444e060922613c77b9acc23"
+    },
+    {
+      "bytes": 8513,
+      "path": "exchange/FOUNDER-RELEASES-Q42-Q45-2026-10-04.json",
+      "sha256": "d6c4a50e42673e7633581dd63b177c2b4c3df44b5c530f3590825c1c73df6c3d"
+    },
+    {
+      "bytes": 28853,
+      "path": "exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/legacy_seed_runner_r4.py",
+      "sha256": "65338d9d5e38404b5b5c5db45bc03e51945a8259ac3c74449effd984a1023b07"
+    },
+    {
+      "bytes": 44178,
+      "path": "exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/DRIVER-METADATA-MANIFEST-R4.json",
+      "sha256": "3ba1284815fb13db88a6d26a794b39156b5a203640d7f274ab4017f4e0f8a330"
+    },
+    {
+      "bytes": 1516,
+      "path": "exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/driver_load_only_r4.py",
+      "sha256": "bcb5f8e3c70af5342623167d7ac386063a1b7b86c31c88589c8089a3d6eb7b5e"
+    }
+  ],
+  "maker": "D",
+  "no_new_invocation": true,
+  "outputs": [
+    {
+      "bytes": 29833,
+      "path": "legacy_seed_runner_r5.py",
+      "sha256": "1874398e1963963e786f17d20d3ae82c21f3c58a4b313b84a452298bb41d8b2f"
+    },
+    {
+      "bytes": 6566,
+      "path": "DIRECTORY-CURE-R5.md",
+      "sha256": "276e25cde4410a79480eb258bf8b532c0c826abea6dcbc215ff07e48cb030f27"
+    }
+  ],
+  "remaining": [
+    "different source review",
+    "coherent separately reviewed full-installer invocation/config/admission",
+    "actual new projection ownership/modes/native ABI/import qualification",
+    "DB/seed/R2/fixture/product acceptance"
+  ],
+  "runtime_armed": false,
+  "source_delta": {
+    "bytes": 2023,
+    "changed_callables": [
+      "prepare_loader"
+    ],
+    "full_diff_in": "DIRECTORY-CURE-R5.md",
+    "hunks": 1,
+    "literal_substitutions": 2,
+    "new_span": [
+      127,
+      195
+    ],
+    "old_span": [
+      127,
+      181
+    ],
+    "sha256": "3ae74efa89453119cf86be34972ec8ebf17bfcc0cb67e56e86868db896224419"
+  },
+  "status": "FRESH_SOURCE_FROZEN_UNRUN_NOT_SELF_ACCEPTED",
+  "unavailable_prior_proposal": {
+    "bytes": 29450,
+    "sha256": "0e59152038619530c0fe879283b3b871ab668d4e0cfd1b4760248e82e7d3fad6",
+    "text_recovered": false
+  },
+  "version": 5
+}
