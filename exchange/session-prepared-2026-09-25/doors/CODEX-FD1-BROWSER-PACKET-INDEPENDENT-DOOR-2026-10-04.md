@@ -51,3 +51,26 @@ Directory: ed40/exchange/fd1-browser-journey-2026-10-04. These are the uncorrect
 ## Stop and acceptance limits
 
 Finite repair list is complete; no further broad inquiry is required. Root owns source concurrence, bounded dispatch, later actual evidence review and integration ceremony. No AT/contrast/layout floor, script-independent form, report/server receipt/queue/provider, full-web suite/build/oracle/CI/landing or overall FD1 claim follows. Q39–Q46 replies have their exact unit scopes; Q39/DL1 and Q40/L12-A1 do not release FD1 full gates. All other private/sealed/person/provider/paid/main/landing and held-source restrictions remain. No maker source or previous result was changed. Stop at this different source handback.
+
+## Correction verdict — 2026-10-04
+
+**The three finite source corrections are qualified.** This distinct checker did not author them. T2 preparation, off the execution cliff. Reviewed exact local commit b6cdcc14c6ad4cc1ccbf4845b4105645d7c92150, parent e5c9b19b30ddc0134f6c6c5099e5b73e282adc4a; HEAD and clean working tree match. Its complete diff changes only observer.js, fixture_server.py, PROTOCOL.md and SOURCE-MANIFEST.json. This append preserves the preceding 9292 bytes and their original verdict as history.
+
+The observer now captures header plus all three original anchors, retains their original ancestor references, and observes originalDocument. Direct removal/reinsertion of either telephone anchor produces a removedOriginal structural event even when the delivery batch ends with recovered identity. Removal/reinsertion of original ancestors, including body, is caught by reference membership rather than relying only on their final descendants. Removed subtrees are also checked for original references. Structural records remain forced, so unchanged final state cannot suppress the removal fact. Existing focus, banner, identity, prefix, overflow and deadline behavior is unchanged; this earns source adequacy, not an actual browser continuity result.
+
+The protocol gives literal clean-environment commands for each of the three modes using the exact pinned Python 3.14.3 executable with -I -S -B. Manifest records executable 52448 bytes / cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43, version and flags; actual canonical executable bytes match. Site initialization is excluded. Recording identity/version immediately before actual dispatch remains explicit.
+
+Handler.send_error now logs non-GET 405/501 method, original path and status before delegating to the existing error response. POST/PUT/DELETE/PATCH keep 405; HEAD/OPTIONS/unknown valid methods reach 501 through the pinned stdlib handle_one_request dispatch and therefore the same override. No GET route, request control, response body, deadline or retirement logic changed. Malformed-request and timeout handling remains the inherited behavior; this correction qualifies the named unsupported-method gap.
+
+Independent static checks passed: four committed/current byte pins; exact four-path delta; all 24 actual candidate input pins; unchanged builder; preservation of every prior manifest field after restoring the two support pins and removing only the new python/provenance fields; whole-server AST equality after reversing only the added send_error and do_POST delta; exact observer-byte equality after reversing only original-reference tracking and observation root; pinned Python AST/inert compile; Node --check; git diff --check. The prior accepted 20-file closure, cache and 34 selected-test evidence are reused. No dependency or subject was imported, and no build/server/browser/test/native/network operation occurred. run-r1 remains absent.
+
+| Corrected file | Bytes | SHA256 |
+|---|---:|---|
+| observer.js | 4649 | d960d6a45a77ea5c2c155ec52013baaa34d20c455c7886c9fbac33d8a089440f |
+| fixture_server.py | 8404 | 10636d421003c49ac7551a9529f6a1303169ab0eb2c2af5122ee68d8879d06c2 |
+| PROTOCOL.md | 17750 | 255cd7fe902d2dbe75bdd8b50cab1c6fe57d978fa1dbac6917e4b94e2f9615ed |
+| SOURCE-MANIFEST.json | 8499 | ac227e10a1892ba8847c4412753b44d159df50d70c87b7a4f78eba95bd605d46 |
+
+Unchanged build.mjs remains 4480 bytes / 2dd61afac9f57a99b17b8ac3917fc08ab16be23706919ab592d0e9c2ef9d6862.
+
+**Provenance and dispatch limit:** root reports the maker used temporary hooks-disabled local commit preparation and is separately clarifying its basis. This review does not accept that bypass, infer a gate pass, or qualify landing/integration. The exact source delta is adequate; root must resolve that distinct provenance question and qualify the bounded actual invocation, including existing build supervision, owned run/port absence, captures and retirement duties. All browser observations remain UNRUN. Full FD1 gates and all prior holds remain. No new prerequisite chain, runtime permission, overall FD1 pass or commit/push is claimed.
