@@ -14,7 +14,7 @@ from types import ModuleType
 from uuid import UUID, uuid4
 
 WITNESS = Path("/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-store-2026-10-04/test_notification_activation_store.py")
-WITNESS_SHA = "5d74d65afe9b8e6b8f819ad8b7bf4d83f2b80dba2e44fbc7a6ee1c105fdc07fd"
+WITNESS_SHA = "2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41"
 FOREIGN_CASE = "test_cross_tenant_tables_and_function_refuse"
 MISSING_CASE = "test_missing_owner_provisioned_control_refuses"
 FUNCTION_CASE = "test_helper_acl_closure_and_actual_creator_future_objects"

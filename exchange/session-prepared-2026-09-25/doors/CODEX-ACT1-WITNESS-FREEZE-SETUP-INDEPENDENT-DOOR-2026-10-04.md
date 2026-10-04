@@ -1,0 +1,41 @@
+# ACT1 witness freeze setup correction — independent source door
+
+2026-10-04. Independent checker, distinct from witness/product/fixture/support makers. T2 fictional source review, off runtime, activation and person-effect cliffs. Root owns acceptance and any later separate native dispatch. Sole write is this ordinary exchange report; no witness/product/contract/runtime/Git change or execution occurred.
+
+## Disposition
+
+**Finite source correction qualified: no concrete blocking repair defect found.** The repaired witness preserves the53 test-method identities/order and corrects incumbent freeze setup conflicts without weakening the selected product contract. This qualifies source construction only. The corrected103271-byte witness remains UNRUN; no new40P01 victim or full-store verdict is earned. Prior R2 evidence remains three passes, one P0001 apparatus error and49 unrun under its previous witness bytes.
+
+## Exact changed source checks
+
+- **Cycles remain honest.** mixed_writer_case:793–921 and actual_service_mixed_cycle:1509–1647 substitute blast_radius_cap for the old global freeze key in captured version, actual UPDATE and state observation. AST bodies exactly equal the old bodies after only that literal normalization; explanatory comments introduce no behavior. 0068 owns version+1 on this ordinary policy row, while the same activation global source hook supplies the cycle lock. Staged barriers, actual production reader/service, no registrar prelock in service cases, original native exception/class requirements, exactly one observed40P01 victim, explicit rollback survivors, receipts/typed decisions, revision/request/chain comparisons, cancellation/join bounds and loud unexpected errors remain intact. A version-only freeze write is no longer falsely treated as lawful. Actual victim branches remain unrun.
+- **Real freeze positives.** committed_global_freeze:556–581 requires the stored switch actually open, supplies fictional actor/reason with transaction-local set_config, performs false→true, requires one changed row, schema-owned version+1, global epoch+1 and exactly one matching new episode. Commit remains necessary for the existing separate app/registrar observations. Its finally rollback closes failed transactions; prior normalized attribution GUCs must be restored after commit. Fresh per-case cluster retirement remains the external owner's obligation. No human credential or real authority is invented.
+- **Temporary transitions and rollback.** epoch_mutation:1003–1047 adds finite optional freeze observation without changing the non-freeze cases. Tenant first throw and actual thaw, plus global throw/lift, check their measured epoch increment, schema version, stored tenant attribution where applicable and one schema-owned episode. Preparatory throw is separated from the measured transition. Full captured policy/tenant rows, both activation epochs and episode history are restored by transaction rollback; logical reader fields0–11 and prior normalized GUCs must match afterward. Fresh observation time is excluded. Helpers are fixed source/read/assertion operations, not a supplied callback or generic harness.
+- **Exact incumbent refusals.** incumbent_freeze_refusal:1049–1080 seats local fictional attribution, performs lawful preparation, then uses a savepoint around the prohibited construction. It accepts only the specified native SQLSTATE and exact primary message; global existing-row INSERT additionally requires send_policy_pkey. Unexpected exceptions propagate; successful prohibited writes fail the test. ROLLBACK TO SAVEPOINT must restore complete prepared source/epoch/episode state; full transaction rollback must restore original source state, logical decision and attribution. All three P0001 message literals mechanically match the concatenated0083 source messages exactly. The23505 message and constraint are the native existing-key outcome, not an ACT1 domain refusal.
+- **Matrix and missing-policy construction.** test_complete_admitted_source_hook_matrix:1082–1212 retains every non-freeze case. It separates successful tenant/global transitions and lawful cap INSERT/DELETE/version/value controls from prohibited tenant absent-open INSERT, tenant/global DELETE, freeze version-only/same-state updates and global existing-row INSERT. test_revoke_when_global_policy_is_missing:1328–1348 now removes the lawfully removable required cap, positively checks absence, preserves exact revoke/read assertions, restores the captured row and compares the restored row. Reinstating source does not revive authorization. The actual reader/act frozen-readiness tests use the committed transition helper.
+
+## Incumbent compatibility and residual coverage
+
+Read admitted origin/main0067,0068,0083 and notify/freeze.py on exact basis f05c1bc6be77437b03643cf3e9b7aac83a8eb36b. All four source byte/hash pins match the repair brief. Incumbent0083 requires named local attribution and a real transition, stamps tenant actor/reason, writes actual episodes, refuses tenant first-open/no-op and both switch DELETEs, and prevents global switch absence. Its DELETE guard specifically permits other policy rows, including the cap. These facts support the repair rather than adding attribution to an illegal freeze no-op.
+
+Root's recorded finite disposition replaces unreachable positive constructions with exact incumbent refusal controls. **Those controls do not dynamically exercise the blocked activation DELETE/global arrival hook bodies.** Unchanged exact attachment metadata and preserved-state refusals establish the reachable boundary; body sabotage for those unreachable variants remains a residual duty. Lawful transitions exercise version movement; no successful freeze version-only write is claimed. Cap absence exercises the required missing-policy readiness/revoke branch. No trigger disable, privileged bypass, fabricated state, product-policy change or contract waiver is used.
+
+## Reading and static receipt
+
+Read the complete actual old→new diff, all added helpers and changed call sites, relevant full changed-function context and entire8700-byte handback append; original witness/handback and selected contract were previously read whole. Old witness from the frozen deed5e39d exchange snapshot matches91473/5d74d65afe9b8e6b8f819ad8b7bf4d83f2b80dba2e44fbc7a6ee1c105fdc07fd. Product/canon reads use only pinned origin/main; no stale product worktree or broader/held source was read.
+
+| Frozen input | Bytes | SHA256 |
+|---|---:|---|
+| Repair brief | 4946 | 54fd9c29b1e39e3ff1324a433c27ead0de41f377b6bd6c66556a1169bb61db52 |
+| Corrected witness | 103271 | 2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41 |
+| Corrected HANDOFF | 23900 | 110aa3a78b50269ce0b7fc6b7dae5f7245fad9de3c2aac8a816e2dab3437d94b |
+| Preserved HANDOFF prefix | 15200 | 7aad371373d6ff1ff5965c6b40696ee69ddc7999d56e19bc3ff0a218b4dbfda9 |
+| Selected contract | 63185 | 84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391 |
+
+AST parse/compile-only passed without import/execution. Mechanical comparison confirmed unchanged53 unique test names in original order, exactly seven existing changed method/helper bodies and seven new freeze helpers. Existing exact interfaces, canonical vectors, ACL/guard tests and independent attachment metadata remain unchanged. Handback append agrees with the actual diff and explicitly discloses the residual coverage.
+
+## Limits and stop
+
+Only this new report was written, with require_escalated upfront. No native/test import or collection, SQL/DB/Docker/socket/package/network/provider/person/paid action, source/evidence overwrite or Git mutation occurred. Existing factory/support witness pins require a separately prepared coherent update before a new owned attempt; this report does not dispatch or authorize that runtime.
+
+All Q39–Q45/held44/five-consumer/worker-verifier/Reading52/raw37/raw47/private/vault/secret/client-state/session/transcript/RET/rejected-apparatus/ACT0 and sealed/canon/main/CI/landing holds persist. Full witness/store, real-gate inspection, send-path cure, consumer/SEC7b/proof/fake-runtime/real-custody and product-specific sabotage/mutant acceptance remain owed. Root may judge this bounded source qualification; no execution is armed.

@@ -55,3 +55,16 @@ R2 attempt is /private/tmp/libration-act1-store-native-20261004-r2. Public desti
 Observed AST_PARSE_OK and COMPILE_ONLY_OK for both revised sources; no import/execution/collection. Sole edits are operate.py, case_caller.py and this append with require_escalated upfront. No guard refusal, other input/source/evidence/Git change or runtime/test/SQL/DB/Docker/action occurred. All original holds and exclusions persist. Actual R2 parsing/apply, role seating,53 tests and cleanup remain unobserved.
 
 STOP: finite R2 support source frozen for different checker/root exact diff review. Separate execution dispatch remains required; none is armed.
+
+
+## R3 finite support preparation — 2026-10-04
+
+T2 source-only under root's final record99d9f44d6, read whole. Corrected independent witness103271/2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41 and handback23900/110aa3a78b50269ce0b7fc6b7dae5f7245fad9de3c2aac8a816e2dab3437d94b pins verify. Different witness checker review remains pending; source support preparation neither accepts its changes nor grants execution.
+
+Sole fixture.py change is WITNESS_SHA; fixture now18887/f1e9ed419e53ca8253f35a31176cd469ad9547df783ba194c494138790b544ef. Its HANDOFF now6999/0ad2b707fa83e452d73e54314a821a93d5e6baee9e7026a1b714862f22ce2fc5, preserving5724 original bytes. Prior fixture door remains exact7701/69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054 as historical mechanism review. New native correction review must separately qualify the sole fixture digest change; no false new factory runtime claim is made.
+
+Updated operate.py: 52914 bytes / SHA256 b6d6027a913ccf9952a73c5c06f3f0fe09d70941b71e3629dffb94a314523f21. Updated case_caller.py: 42616 bytes / SHA256 a33d2d2f4ba2f6648d9ced0f354d8ee614a7aa7f80c749d43ebf742893373496. This append preserves all original10226 native HANDOFF bytes. Only resulting fixture/witness/handback pins as present, consequent caller pin and R3 ATTEMPT/PUBLIC/DISPATCH changed. Reversing the one fixture, four caller and eight controller literal substitutions exactly reproduces previous source bytes.
+
+Attempt /private/tmp/libration-act1-store-native-20261004-r3; public P/evidence/act1-store-native-2026-10-04/attempt-r3/RESULT.json; separate dispatch literal ACT1-STORE-NATIVE-53-R3-20261004. Every other mechanism,53 selector identities, product/native/source/acquisition pins, container names/image/DB/creator/port/bounds/ownership/collision/cleanup are unchanged. All old handback prefixes and R1/R2 results/temporary artifacts remain preserved.
+
+Saved fixture/controller/caller AST_PARSE_OK and COMPILE_ONLY_OK; exact corrected witness53-method set matches frozen selectors by AST data only. Sole five ordinary support/handback outputs use require_escalated upfront. No guard refusal, runtime/import/collection/test/SQL/DB/Docker/package/Git/acquisition or other source/input/evidence change. All holds persist. STOP: BOTH witness and support require different checker/root qualification, then separate exact execution dispatch; none armed.
