@@ -1709,3 +1709,8 @@ Active checkpoint in HANDOFF-2026-10-01-usage-limit-stop.md: fresh main remains 
 ## 2026-10-04 18:12:33 UTC — approvals preserved; capture recovery and parallel source work
 
 R247/R248/R251/R252 selections saved within exact disclosure limits. DL1 retains an actual first-reader result after a recording sequencing defect; approved private recovery needs different/root custody review before unchanged remaining four gates. D1 eight-file sourcec6297f32 frozen, all10selectors/47contextsUNRUN. A1 banner proposal independentlySAFE, candidate unchanged. FD1c admitted-source plan active. Full restore in newest active checkpoint; goalactive, no main/floor/platform claim.
+
+
+## 2026-10-04 18:32:51 UTC — approved tests running; integration composition verified
+
+R252 custody independently accepted; DL1 offline install,371 web tests and build report exit0, full backend oracle live once on original session48910. No full-gate pass yet. A1 actual14/0 banner and exact message independently checked; final-tree gate qualification underway, candidate still unstaged/UNGATED. R248 original R1 limited handback and different result report accepted for backup, raw evidence excluded. FD1c supplier closure active; D1 source review resumes after operator duty. Full restore is latest active checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. All prepared founder questions answered; no new main/floor/platform claim.
