@@ -1,8 +1,8 @@
 """Four finite ACT1 native-failure witnesses; external source/native setup required.
 
 Standard-library imports only. The exact ordering helper is supplied externally.
-Its observed R1 pre-mint trace-binding apparatus failure is unresolved here.
-A separately approved helper qualification is required before native execution.
+The exact R3 helper source is externally qualified; R1 remains historical.
+These four methods still require separate native support and execution.
 No authored connection, credentials, discovery, retry or runtime is supplied.
 """
 from datetime import datetime, timezone
@@ -20,7 +20,7 @@ import unittest
 from uuid import UUID
 
 HELPER_PATH = Path('/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/witnesses/act1-sender-ordering-core-2026-10-04/test_notification_activation_sender_ordering.py')
-HELPER_PIN = (69996, "d7fb7f321f96efe67f77cb6a8991134c2c75ecd40fa6344a62604987273b5f5f")
+HELPER_PIN = (72037, "9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec")
 _H = sys.modules.get("act1_sender_ordering_witness")
 if not isinstance(_H, ModuleType):
     raise RuntimeError("externally supplied exact ordering helper module required")
@@ -100,7 +100,7 @@ class NotificationActivationNativeFailures(unittest.TestCase):
                 raise ApparatusFailure("exact unchanged unbound helper required")
         self._record("helper_custody", path=str(HELPER_PATH), pin=HELPER_PIN, methods=HELPERS,
             trace_class=_BOUND_TRACE.__qualname__, worker_class=_BOUND_WORKER.__qualname__,
-            inherited_trace_runtime="ordering R1 pre-mint comparison failure; successor qualification owed")
+            inherited_trace_runtime="externally qualified ordering R3 source; four native-failure methods UNRUN")
 
     def _driver_custody(self, f):
         receipt_body = (DRIVER_ROOT / "acquired.json").read_bytes()
@@ -144,7 +144,7 @@ class NotificationActivationNativeFailures(unittest.TestCase):
         self._driver_custody(f)
         return value
 
-    def _native_error(self, f, exc, expected_type, sqlstate, frames, phase):
+    def _native_error(self, f, exc, expected_type, sqlstate, frames, phase, allowed_cleanup=()):
         self.assertIs(type(exc), expected_type)
         self.assertEqual(exc.sqlstate, sqlstate)
         actual = tuple((frame.filename, frame.name, frame.lineno)
@@ -164,6 +164,9 @@ class NotificationActivationNativeFailures(unittest.TestCase):
                                 for path,function,line in actual), name)
         self.assertNotIsInstance(exc, ApparatusFailure)
         self._record(phase, error=_H._error(exc), frames=actual, native=True)
+        for name in ("guard_cleanup_error", "owned_phase_cleanup_error", "witness_cleanup_error"):
+            if name not in allowed_cleanup:
+                self.assertFalse(hasattr(exc, name), "unexpected cleanup attachment: " + name)
         return names
 
     def _two_entries(self, f, worker, trace, phase):
@@ -484,7 +487,7 @@ class NotificationActivationNativeFailures(unittest.TestCase):
         native_type = sys.modules["psycopg.errors"].OperationalError
         self._native_error(f,sender.error,native_type,None,
             ("resume_send","_drive_queued","send","acknowledge_entry","rollback","wait"),
-            "guard_original_rollback_failure")
+            "guard_original_rollback_failure", allowed_cleanup=("guard_cleanup_error",))
         self.assertEqual(entry._state,"failed")
         self._record("entry_failed_after_guard_close", delivery=entry._delivery,state=entry._state)
         cleanup = getattr(sender.error,"guard_cleanup_error",None)
