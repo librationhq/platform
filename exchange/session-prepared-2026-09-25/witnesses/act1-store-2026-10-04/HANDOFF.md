@@ -81,3 +81,53 @@ The count is AST test-method definitions only: prior45 plus8 new methods; helper
 **Still owed:** exact product nested-helper closure, isolated deferred-chain and malicious attachment/search_path sabotage, bound-file/per-hunk mutants, actual apply/default creator/custody/roles/imports, all native source/lock/victim/error captures, and the separate consumer/SEC7b/proof/fake-runtime/real-use obligations already listed above. Source correction claims none of their results.
 
 **STOP:** this single coherent correction is frozen for the same independent checker and root judgment. No additional permutations, generic harness or product implementation is authorized here.
+
+
+## Freeze setup correction for independent review — 2026-10-04
+
+T2 source-only fictional witness repair, report-only delegated maker; no runtime, real/person or activation effect. Saved repair brief4946/SHA256 `54fd9c29b1e39e3ff1324a433c27ead0de41f377b6bd6c66556a1169bb61db52` was read whole and its hash observed. This append preserves the original15200-byte HANDOFF prefix exactly, SHA256 `7aad371373d6ff1ff5965c6b40696ee69ddc7999d56e19bc3ff0a218b4dbfda9`. Source input was91473/`5d74d65afe9b8e6b8f819ad8b7bf4d83f2b80dba2e44fbc7a6ee1c105fdc07fd`. Contract §§5,10,11 and the original handback were read; the existing contract/interface pin remains unchanged.
+
+The repair brief records R2's SQL apply success and four-method attempt: three passed, one native setup error,49 unrun. Those are the runtime owner's earlier results, not this maker's run. Case04's attempted global freeze version-only UPDATE reached incumbent `spine.a_freeze_names_its_human` and never proved40P01. Adding attribution alone would still be an invalid no-op. The corrected source below remains entirely UNRUN.
+
+### Observed incumbent law and root disposition
+
+Only the finite admitted product sources were read, through `git -C C show origin/main:<literal-path>` on the brief's declared basis. Their observed SHA256 values match the brief:
+
+- `packages/spine/notify/freeze.py`: `68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e`.
+- `db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql`: `35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3`.
+- `db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql`: `8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142`.
+- `db/migrations/0083_the_gravest_switch_learns_who_and_why.sql`: `bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8`.
+
+0068 owns each UPDATE's version bump. 0083 requires transaction-local actor/reason for every actual freeze transition and writes exactly one schema-owned episode. It refuses an absent-campus OPEN INSERT, a version-only or other same-state freeze UPDATE, and tenant/global freeze DELETE. The global switch cannot lawfully become absent; inserting its exact existing row reaches its primary-key refusal. The original matrix's blanket successful DELETE/version/absence expectations conflict with those incumbent guards. The missing-policy revoke test's global-switch deletion was likewise unreachable.
+
+These exact conflicts and alternatives were reported to root before replacing their subcases. Root explicitly disposed them as a finite engineering correction: preserve all53 method identities, use the ordinary cap row for the global-policy cycle and missing-required-policy test, keep actual freeze transitions and add exact incumbent refusal controls for blocked constructions. Root separately clarified that rollback restoration belongs to temporary/matrix cases; the existing committed freeze cases must remain committed for their separate reader/registrar connections, with their fresh cluster retired by its existing external owner. No product guard, contract or acceptance floor is changed by this witness.
+
+### Corrected construction and preserved assertions
+
+- `mixed_writer_case` and `actual_service_mixed_cycle` use `blast_radius_cap` for their actual lawful version mutation and captured version. The schema's existing +1 bump and attached global epoch lock supply the same cycle. Static comparison shows every prior line in each cycle is otherwise byte-identical after removing the explanatory comment and normalizing this literal key substitution. Staged barriers, production-reader/service invocation, exactly one actual40P01 victim, native class checks, both deterministic survivor controls, typed decisions/receipts, rollback comparisons, no hidden retry and loud unexpected errors remain intact.
+- `test_global_change_and_frozen_stop` and `test_fresh_ratify_authorize_after_elapsed_and_frozen_readiness` invoke an actual committed false→true global transition. The new helper checks an initially open switch, transaction-local fictional attribution, one changed row, schema-owned version+1, global epoch+1 and exactly one new matching schema episode, then restores the connection's prior attribution settings at transaction end. Its actor label is fictional apparatus metadata, never a human credential or real authority. Existing stop/fresh-act assertions stay intact.
+- `test_complete_admitted_source_hook_matrix` retains its method and every non-freeze source case. Actual tenant first throw and thaw, plus actual global throw and lift, prove exact epoch increments, schema versions and one new attributed episode per measured transition. Temporary preparations and mutations roll back, with full source/epoch/episode restoration and unchanged logical reader decision (all payload fields; fresh observation time excluded) checked afterward.
+- The same matrix separately proves incumbent-prohibited tenant absent-open INSERT, tenant/global DELETE, version-only UPDATE and same-state UPDATE refusals by exact P0001 primary message. Existing global-switch INSERT proves exact native23505 and `send_policy_pkey`. A savepoint allows exact source/epoch/episode comparison before and after each refusal; the full transaction then rolls back and the original logical reader decision is compared. No other exception satisfies a refusal; original unexpected errors propagate. These are incumbent refusal controls, not ACT1 domain refusals or successful activation-hook execution.
+- Ordinary cap INSERT/DELETE/version/value positive controls remain. `test_revoke_when_global_policy_is_missing` deletes the lawfully removable required `blast_radius_cap` row, positively checks its absence, performs the original exact revoke/read assertions and restores the exact captured row. A restored source never revives its old authorization.
+
+Seven existing method/helper bodies change: `test_global_change_and_frozen_stop`, `mixed_writer_case`, `epoch_mutation`, `test_complete_admitted_source_hook_matrix`, `test_revoke_when_global_policy_is_missing`, `actual_service_mixed_cycle`, `test_fresh_ratify_authorize_after_elapsed_and_frozen_readiness`. Seven finite helpers are added: `freeze_attribution`, `freeze_gucs`, `freeze_episodes`, `assert_freeze_episode`, `freeze_source_state`, `committed_global_freeze`, `incumbent_freeze_refusal`. Exact required attachment metadata checks are unchanged.
+
+### Static checks, limits and stop
+
+Corrected witness: **103271 bytes / SHA256 `2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41`**.
+
+`python3 -S -B` used `ast.parse` on source bytes and `compile` on that AST only:
+
+```
+AST_PARSE_OK; COMPILE_ONLY_OK; no witness import/execution
+test method definitions: 53
+bytes: 103271
+```
+
+Static original/repaired comparison confirms the identical53-test-method name sequence, without duplicates. Method counts mean AST test definitions, excluding helpers and subcases. No witness/product module import, test collection/run, native SQL, DB, Docker, socket, package/network/provider/paid/person action, Git mutation, fixture/support/product/contract/door/canon change, CI, landing or deploy occurred. Only this source and this append were written, using require_escalated upfront; no refusal or alternate write route occurred.
+
+**Coverage limit:** blocked tenant/global freeze DELETE and global absence/arrival cannot dynamically exercise their activation-hook bodies under the enabled incumbent schema. Their attachment metadata remains checked; exact incumbent refusal and unchanged-state controls prove the reachable safety boundary. Version movement is exercised through actual lawful transition UPDATEs; a version-only freeze success is neither possible nor claimed. The required missing-policy readiness/revoke branch is exercised with the cap's legal absence. No guard disable, privileged bypass or fabricated source state is introduced to manufacture the unreachable variants. All previous omitted sabotage/helper/consumer/SEC7b/proof/fake-runtime/real-use obligations remain owed; this construction earns no native result or actual victim branch.
+
+All brief hold boundaries remain: Q39–Q45, held44/five consumers, excluded private/vault/secret/session/transcript/raw archives, rejected checkpoint/status/proof/pin/RET/ACT0, worker/verifier/external landing, real people/provider/account/activation, paid-run, sealed/canon/main/CI/landing/deploy. No additional source acquisition was needed.
+
+**STOP:** corrected bytes frozen for a different checker and root's actual-diff judgment. Support updates and native execution require their separate bounded dispatch; this maker performs neither.

@@ -19,6 +19,24 @@ CONTRACT_SHA256 = "84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb
 REFUSALS = frozenset(("MISSING_BINDING", "UNAUTHORIZED", "STALE_SOURCE",
     "SCOPE_MISMATCH", "REVOKED", "FROZEN", "CONTEXT_INVALID", "MALFORMED_SOURCE",
     "REPLAY_MISMATCH", "STALE_REVISION", "EXPIRY_REQUIRED", "EXPIRED"))
+# Fictional attribution only; no human credential or real authority is represented.
+FREEZE_ACTOR = "ACT1-Fixture-Operator"
+FREEZE_REASON = "Fictional ACT1 freeze witness; no real activation."
+FREEZE_NONACT_UPDATE = (
+    "this switch is already where you are putting it: a freeze that moves nothing is not an act, "
+    "and this write would have recorded no episode and discarded the reason you gave — "
+    "read the state first and write only what moves it")
+FREEZE_NONACT_INSERT = (
+    "this switch is already where you are putting it: a freeze that moves nothing is not an act, "
+    "and this write would have recorded no episode and discarded the reason you gave — "
+    "a store with no row is not a store with no state, and the fence already reads a missing "
+    "campus row as NOT FROZEN, so a first row seated OPEN moves nothing at all")
+FREEZE_DELETE_REFUSAL = (
+    "an unfreeze is an UPDATE to false, never a DELETE and never a re-key: the fence reads a "
+    "missing campus row as NOT FROZEN and a missing platform row as FROZEN, so dropping either "
+    "switch — or moving it to another campus or another policy key, which is the same deletion "
+    "wearing an UPDATE — moves the gravest switch in the system with no episode, erases the "
+    "human who threw it, and leaves an absence the next arriving row is recorded against")
 TABLES = ("global_source_epoch", "campus_control", "notice_bundles", "notice_acts")
 DIGESTS = ("tenant_digest", "actor_digest", "notice_digest", "approval_digest",
            "policy_digest", "case_tokens_digest")
@@ -498,13 +516,76 @@ class NotificationActivationStore(unittest.TestCase):
         f.writer.rollback()
         self.assertEqual(self.read()[5:12],before[5:12])
 
+    def freeze_attribution(self, conn):
+        self.rows(conn,"SELECT set_config('app.freeze_actor',%s,true),"
+            "set_config('app.freeze_reason',%s,true)",(FREEZE_ACTOR,FREEZE_REASON))
+
+    def freeze_gucs(self, conn):
+        return self.one(conn,"SELECT nullif(current_setting('app.freeze_actor',true),''),"
+            "nullif(current_setting('app.freeze_reason',true),'')")
+
+    def freeze_episodes(self, conn, scope):
+        tenant = self.f.tenant_id if scope=="tenant" else None
+        return self.rows(conn,"SELECT episode_id,action,actor_ref,reason FROM "
+            "spine.send_freeze_episodes WHERE scope=%s AND tenant_id IS NOT DISTINCT "
+            "FROM %s ORDER BY episode_id",(scope,tenant))
+
+    def assert_freeze_episode(self, conn, scope, before, action):
+        after=self.freeze_episodes(conn,scope)
+        self.assertEqual(len(after),len(before)+1)
+        self.assertTrue(all(row in after for row in before),"episode history must remain intact")
+        added=[row for row in after if row not in before]
+        self.assertEqual(len(added),1)
+        self.assertEqual(added[0][1:],(action,FREEZE_ACTOR,FREEZE_REASON))
+
+    def freeze_source_state(self, conn):
+        # Full row/version/attribution/episode state plus both activation epochs.
+        # No new episode is authored here; these are reads of schema-owned history.
+        f=self.f
+        return (self.rows(conn,"SELECT to_jsonb(p) FROM spine.send_policy p WHERE "
+                    "policy_key IN ('global_send_freeze','blast_radius_cap') ORDER BY policy_key"),
+                self.rows(conn,"SELECT to_jsonb(tf) FROM spine.tenant_send_freeze tf "
+                    "WHERE tenant_id=%s",(f.tenant_id,)),
+                self.one(conn,"SELECT epoch FROM activation.global_source_epoch WHERE singleton=1"),
+                self.one(conn,"SELECT source_epoch FROM activation.campus_control WHERE tenant_id=%s",
+                    (f.tenant_id,)),
+                self.rows(conn,"SELECT episode_id,scope,tenant_id,action,actor_ref,reason,at "
+                    "FROM spine.send_freeze_episodes WHERE tenant_id=%s OR tenant_id IS NULL "
+                    "ORDER BY episode_id",(f.tenant_id,)))
+
+    def committed_global_freeze(self):
+        # These separate-connection reader/act cases require a committed transition.
+        # The external owner retires their fresh per-case cluster; no witness cleanup
+        # or invented human grant is supplied by this fictional attribution.
+        f=self.f
+        gucs=self.freeze_gucs(f.writer)
+        self.rows(f.writer,"BEGIN")
+        try:
+            frozen,version=self.one(f.writer,"SELECT (value->>'frozen')::boolean,version "
+                "FROM spine.send_policy WHERE policy_key='global_send_freeze'")
+            if frozen is not False:
+                raise UnqualifiedSetup("committed freeze needs an actually open global switch")
+            epoch=self.one(f.writer,"SELECT epoch FROM activation.global_source_epoch WHERE singleton=1")[0]
+            episodes=self.freeze_episodes(f.writer,"global")
+            self.freeze_attribution(f.writer)
+            changed=self.rows(f.writer,"UPDATE spine.send_policy SET "
+                "value=jsonb_set(value,'{frozen}','true'::jsonb) WHERE policy_key='global_send_freeze' "
+                "RETURNING (value->>'frozen')::boolean,version")
+            self.assertEqual(changed,[(True,version+1)])
+            self.assertEqual(self.one(f.writer,"SELECT epoch FROM activation.global_source_epoch "
+                "WHERE singleton=1"),(epoch+1,))
+            self.assert_freeze_episode(f.writer,"global",episodes,"frozen")
+            f.writer.commit()
+        finally:
+            f.writer.rollback()
+        self.assertEqual(self.freeze_gucs(f.writer),gucs,"transaction-local attribution must end")
+
     def test_global_change_and_frozen_stop(self):
         _, b, _, auth = self.live()
         f = self.f
         epoch = self.one(f.app,"SELECT epoch FROM activation.global_source_epoch "
             "WHERE singleton=1")[0]
-        self.rows(f.writer,"UPDATE spine.send_policy SET value='{" + '"frozen":true' +
-            "}'::jsonb,version=version+1 WHERE policy_key='global_send_freeze'")
+        self.committed_global_freeze()
         self.assertEqual(self.one(f.app,"SELECT epoch FROM activation.global_source_epoch "
             "WHERE singleton=1"),(epoch+1,))
         self.read({"STALE_SOURCE","FROZEN"})
@@ -716,6 +797,9 @@ class NotificationActivationStore(unittest.TestCase):
         # Exactly two finite worker threads, four supplied connections. The owner
         # supplies a database whose deadlock detector fires within the 10s bound.
         # No timeout is accepted as 40P01; no automatic replay/retry is performed.
+        # 0083 refuses a freeze no-op. The ordinary cap row admits this
+        # actual version mutation; 0068 owns its +1 bump and the same global
+        # invalidation hook supplies the cycle's global-epoch lock.
         from threading import Event, Thread
         self.live()
         f = self.f
@@ -723,7 +807,7 @@ class NotificationActivationStore(unittest.TestCase):
         original = self.one(f.app,"SELECT t.timezone,c.source_epoch,g.epoch,p.version "
             "FROM spine.tenants t JOIN activation.campus_control c USING(tenant_id) "
             "CROSS JOIN activation.global_source_epoch g CROSS JOIN spine.send_policy p "
-            "WHERE t.tenant_id=%s AND p.policy_key='global_send_freeze'",(f.tenant_id,))
+            "WHERE t.tenant_id=%s AND p.policy_key='blast_radius_cap'",(f.tenant_id,))
         written, guarded, release_writer, release_reader = (Event() for _ in range(4))
         outcomes, failures = {}, []
 
@@ -740,7 +824,7 @@ class NotificationActivationStore(unittest.TestCase):
                     outcomes["writer"] = "explicit_rollback"
                 else:
                     self.rows(f.writer,"UPDATE spine.send_policy SET version=version+1 "
-                        "WHERE policy_key='global_send_freeze'")
+                        "WHERE policy_key='blast_radius_cap'")
                     f.writer.commit()
                     outcomes["writer"] = "committed"
             except Exception as exc:
@@ -817,7 +901,7 @@ class NotificationActivationStore(unittest.TestCase):
         state = self.one(f.app,"SELECT t.timezone,c.source_epoch,g.epoch,p.version "
             "FROM spine.tenants t JOIN activation.campus_control c USING(tenant_id) "
             "CROSS JOIN activation.global_source_epoch g CROSS JOIN spine.send_policy p "
-            "WHERE t.tenant_id=%s AND p.policy_key='global_send_freeze'",(f.tenant_id,))
+            "WHERE t.tenant_id=%s AND p.policy_key='blast_radius_cap'",(f.tenant_id,))
         if mode=="actual_cycle":
             self.assertEqual(sum(v=="40P01" for v in (outcomes.get("writer"),
                                                       outcomes.get("reader"))),1)
@@ -917,24 +1001,83 @@ class NotificationActivationStore(unittest.TestCase):
         self.read("MISSING_BINDING")
 
     def epoch_mutation(self, conn, sql, params=(), *, prepare=(), global_change=False,
-                       increments=1):
+                       increments=1, freeze_scope=None, freeze_action=None):
         f=self.f
         query=("SELECT epoch FROM activation.global_source_epoch WHERE singleton=1"
                if global_change else "SELECT source_epoch FROM activation.campus_control "
                                      "WHERE tenant_id=%s")
         args=() if global_change else (f.tenant_id,)
+        if freeze_scope is not None:
+            original=self.freeze_source_state(conn)
+            decision=self.read()[:12]
+            gucs=self.freeze_gucs(conn)
         self.rows(conn,"BEGIN")
         try:
+            if freeze_scope is not None:
+                self.freeze_attribution(conn)
             for statement, values in prepare:
                 self.rows(conn,statement,values)
             before=self.one(conn,query,args)[0]
+            if freeze_scope is not None:
+                episodes=self.freeze_episodes(conn,freeze_scope)
+                versions=(self.rows(conn,"SELECT version FROM spine.tenant_send_freeze WHERE tenant_id=%s",
+                              (f.tenant_id,)) if freeze_scope=="tenant" else
+                          self.rows(conn,"SELECT version FROM spine.send_policy WHERE policy_key='global_send_freeze'"))
+                self.assertLessEqual(len(versions),1)
+                version=versions[0][0]+1 if versions else 1
             affected=self.rows(conn,sql,params)
             self.assertEqual(len(affected),1,"one real source row must change")
             self.assertEqual(self.one(conn,query,args),(before+increments,))
-            # Same transaction sees its own source and corresponding fence.
-            # This is source-hook evidence; owner execution earns no app-role grant.
+            if freeze_scope is not None:
+                frozen=freeze_action=="frozen"
+                if freeze_scope=="tenant":
+                    self.assertEqual(self.one(conn,"SELECT frozen,version,thrown_by,reason FROM "
+                        "spine.tenant_send_freeze WHERE tenant_id=%s",(f.tenant_id,)),
+                        (frozen,version,FREEZE_ACTOR,FREEZE_REASON))
+                else:
+                    self.assertEqual(self.one(conn,"SELECT (value->>'frozen')::boolean,version "
+                        "FROM spine.send_policy WHERE policy_key='global_send_freeze'"),(frozen,version))
+                self.assert_freeze_episode(conn,freeze_scope,episodes,freeze_action)
+            # Successful source-hook execution is distinct from incumbent refusals.
         finally:
             conn.rollback()
+        if freeze_scope is not None:
+            self.assertEqual(self.freeze_source_state(conn),original)
+            self.assertEqual(self.read()[:12],decision)
+            self.assertEqual(self.freeze_gucs(conn),gucs,"transaction-local attribution must end")
+
+    def incumbent_freeze_refusal(self, conn, sql, params=(), *, prepare=(),
+                                 state="P0001", message, constraint=None):
+        # 0083's unreachable source states are refused by the incumbent schema,
+        # not scored as successful activation-hook coverage or ACT1 domain errors.
+        original=self.freeze_source_state(conn)
+        decision=self.read()[:12]
+        gucs=self.freeze_gucs(conn)
+        self.rows(conn,"BEGIN")
+        try:
+            self.freeze_attribution(conn)
+            for statement,values in prepare:
+                self.rows(conn,statement,values)
+            before=self.freeze_source_state(conn)
+            self.rows(conn,"SAVEPOINT act1_incumbent_freeze_refusal")
+            try:
+                self.rows(conn,sql,params)
+            except Exception as exc:
+                if getattr(exc,"sqlstate",None)!=state:
+                    raise
+                self.assertEqual(exc.diag.message_primary,message)
+                if constraint is not None:
+                    self.assertEqual(exc.diag.constraint_name,constraint)
+            else:
+                self.fail("incumbent-prohibited freeze construction succeeded")
+            self.rows(conn,"ROLLBACK TO SAVEPOINT act1_incumbent_freeze_refusal")
+            self.assertEqual(self.freeze_source_state(conn),before)
+            self.rows(conn,"RELEASE SAVEPOINT act1_incumbent_freeze_refusal")
+        finally:
+            conn.rollback()
+        self.assertEqual(self.freeze_source_state(conn),original)
+        self.assertEqual(self.read()[:12],decision)
+        self.assertEqual(self.freeze_gucs(conn),gucs,"transaction-local attribution must end")
 
     def test_complete_admitted_source_hook_matrix(self):
         f=self.f
@@ -994,34 +1137,72 @@ class NotificationActivationStore(unittest.TestCase):
                 label,conn,sql,params,prep=case
             with self.subTest(source=label):
                 self.epoch_mutation(conn,sql,params,prepare=prep)
-        freeze_insert=("INSERT INTO spine.tenant_send_freeze(tenant_id,frozen,version) "
-                       "VALUES (%s,false,1) RETURNING tenant_id",(tid,))
+        freeze_insert=("INSERT INTO spine.tenant_send_freeze(tenant_id,frozen) "
+                       "VALUES (%s,true) RETURNING tenant_id",(tid,))
         if self.rows(f.app,"SELECT tenant_id FROM spine.tenant_send_freeze WHERE tenant_id=%s",(tid,)):
             raise UnqualifiedSetup("matrix fixture must start with absent tenant freeze")
-        for label,sql,params,prep in (
-            ("freeze.insert",*freeze_insert,()),
-            ("freeze.delete","DELETE FROM spine.tenant_send_freeze WHERE tenant_id=%s RETURNING tenant_id",(tid,),(freeze_insert,)),
-            ("freeze.value","UPDATE spine.tenant_send_freeze SET frozen=true WHERE tenant_id=%s RETURNING tenant_id",(tid,),(freeze_insert,)),
-            ("freeze.version","UPDATE spine.tenant_send_freeze SET version=version+1 WHERE tenant_id=%s RETURNING tenant_id",(tid,),(freeze_insert,))):
+        # Real first throw and thaw each write one episode and their own epoch.
+        for label,sql,params,prep,action in (
+            ("freeze.insert",*freeze_insert,(),"frozen"),
+            ("freeze.value","UPDATE spine.tenant_send_freeze SET frozen=false WHERE tenant_id=%s "
+                "RETURNING tenant_id",(tid,),(freeze_insert,),"unfrozen")):
             with self.subTest(source=label):
-                self.epoch_mutation(f.observer,sql,params,prepare=prep)
+                self.epoch_mutation(f.observer,sql,params,prepare=prep,
+                                    freeze_scope="tenant",freeze_action=action)
+        for label,sql,prep,message in (
+            ("freeze.absent_open","INSERT INTO spine.tenant_send_freeze(tenant_id,frozen) "
+                "VALUES (%s,false) RETURNING tenant_id",(),FREEZE_NONACT_INSERT),
+            ("freeze.delete","DELETE FROM spine.tenant_send_freeze WHERE tenant_id=%s "
+                "RETURNING tenant_id",(freeze_insert,),FREEZE_DELETE_REFUSAL),
+            ("freeze.version","UPDATE spine.tenant_send_freeze SET version=version+1 "
+                "WHERE tenant_id=%s RETURNING tenant_id",(freeze_insert,),FREEZE_NONACT_UPDATE),
+            ("freeze.noop","UPDATE spine.tenant_send_freeze SET frozen=frozen WHERE tenant_id=%s "
+                "RETURNING tenant_id",(freeze_insert,),FREEZE_NONACT_UPDATE)):
+            with self.subTest(incumbent_refusal=label):
+                self.incumbent_freeze_refusal(f.observer,sql,(tid,),prepare=prep,message=message)
         for key in ("global_send_freeze","blast_radius_cap"):
             self.assertEqual(self.one(f.observer,"SELECT to_jsonb(p) FROM spine.send_policy p "
                 "WHERE policy_key=%s",(key,))[0],variants.global_policy_rows[key])
-            delete=("DELETE FROM spine.send_policy WHERE policy_key=%s RETURNING policy_key",(key,))
-            # Exact old row is kept in the database-side temp transaction expression,
-            # never a new policy duration/cap/ratifier. INSERT must restore that row.
-            for label,sql,params,prep in (
-                ("version","UPDATE spine.send_policy SET version=version+1 WHERE policy_key=%s RETURNING policy_key",(key,),()),
-                ("delete",*delete,()),
-                ("insert","INSERT INTO spine.send_policy SELECT (jsonb_populate_record(NULL::spine.send_policy,%s::jsonb)).* RETURNING policy_key",
-                 (json.dumps(variants.global_policy_rows[key]),),(delete,))):
-                with self.subTest(source=key,operation=label):
-                    self.epoch_mutation(f.observer,sql,params,prepare=prep,global_change=True)
-        # Value changes are bounded fixture edits, restoring by transaction rollback.
-        self.epoch_mutation(f.writer,"UPDATE spine.send_policy SET value=%s::jsonb "
-            "WHERE policy_key='global_send_freeze' RETURNING policy_key",
-            (json.dumps({"frozen":True}),),global_change=True)
+        # Only the cap admits temporary absence; restore the exact captured row.
+        key="blast_radius_cap"
+        delete=("DELETE FROM spine.send_policy WHERE policy_key=%s RETURNING policy_key",(key,))
+        for label,sql,params,prep in (
+            ("version","UPDATE spine.send_policy SET version=version+1 WHERE policy_key=%s "
+                "RETURNING policy_key",(key,),()),
+            ("delete",*delete,()),
+            ("insert","INSERT INTO spine.send_policy SELECT "
+                "(jsonb_populate_record(NULL::spine.send_policy,%s::jsonb)).* RETURNING policy_key",
+             (json.dumps(variants.global_policy_rows[key]),),(delete,))):
+            with self.subTest(source=key,operation=label):
+                self.epoch_mutation(f.observer,sql,params,prepare=prep,global_change=True)
+        for label,sql,message in (
+            ("delete","DELETE FROM spine.send_policy WHERE policy_key='global_send_freeze' "
+                "RETURNING policy_key",FREEZE_DELETE_REFUSAL),
+            ("version","UPDATE spine.send_policy SET version=version+1 "
+                "WHERE policy_key='global_send_freeze' RETURNING policy_key",FREEZE_NONACT_UPDATE),
+            ("noop","UPDATE spine.send_policy SET value=value "
+                "WHERE policy_key='global_send_freeze' RETURNING policy_key",FREEZE_NONACT_UPDATE)):
+            with self.subTest(incumbent_refusal="global_send_freeze",operation=label):
+                self.incumbent_freeze_refusal(f.observer,sql,message=message)
+        with self.subTest(incumbent_refusal="global_send_freeze",operation="insert_existing"):
+            self.incumbent_freeze_refusal(f.observer,"INSERT INTO spine.send_policy SELECT "
+                "(jsonb_populate_record(NULL::spine.send_policy,%s::jsonb)).* RETURNING policy_key",
+                (json.dumps(variants.global_policy_rows["global_send_freeze"]),),state="23505",
+                message='duplicate key value violates unique constraint "send_policy_pkey"',
+                constraint="send_policy_pkey")
+        throw=("UPDATE spine.send_policy SET value=jsonb_set(value,'{frozen}','true'::jsonb) "
+               "WHERE policy_key='global_send_freeze' RETURNING policy_key",())
+        if self.one(f.app,"SELECT (value->>'frozen')::boolean FROM spine.send_policy "
+                    "WHERE policy_key='global_send_freeze'")!=(False,):
+            raise UnqualifiedSetup("global freeze matrix needs an actually open switch")
+        for label,sql,params,prep,action in (
+            ("throw",*throw,(),"frozen"),
+            ("lift","UPDATE spine.send_policy SET value=jsonb_set(value,'{frozen}','false'::jsonb) "
+                "WHERE policy_key='global_send_freeze' RETURNING policy_key",(),(throw,),"unfrozen")):
+            with self.subTest(source="global_send_freeze",operation=label):
+                self.epoch_mutation(f.writer,sql,params,prepare=prep,global_change=True,
+                                    freeze_scope="global",freeze_action=action)
+        # Preserve the existing cap; no authority number or duration is invented.
         self.epoch_mutation(f.writer,"UPDATE spine.send_policy SET value=value || %s::jsonb "
             "WHERE policy_key='blast_radius_cap' RETURNING policy_key",
             (json.dumps({"act1_fixture_probe":True}),),global_change=True)
@@ -1149,9 +1330,12 @@ class NotificationActivationStore(unittest.TestCase):
         f=self.f
         if self.one(f.observer,"SELECT current_user,spine.current_tenant()")!=(f.creator,f.tenant_id):
             raise UnqualifiedSetup("source maintenance principal/context not frozen creator")
+        # A missing required cap is lawful; 0083 protects the global switch from absence.
         original=self.one(f.observer,"SELECT to_jsonb(p) FROM spine.send_policy p "
-                          "WHERE policy_key='global_send_freeze'")[0]
-        self.rows(f.observer,"DELETE FROM spine.send_policy WHERE policy_key='global_send_freeze'")
+                          "WHERE policy_key='blast_radius_cap'")[0]
+        self.rows(f.observer,"DELETE FROM spine.send_policy WHERE policy_key='blast_radius_cap'")
+        self.assertEqual(self.rows(f.observer,"SELECT policy_key FROM spine.send_policy "
+            "WHERE policy_key='blast_radius_cap'"),[])
         try:
             self.read({"STALE_SOURCE","MALFORMED_SOURCE","MISSING_BINDING"})
             self.act(b.bundle_id,"revoke",2,auth.act_id)
@@ -1159,6 +1343,8 @@ class NotificationActivationStore(unittest.TestCase):
             self.rows(f.observer,"INSERT INTO spine.send_policy SELECT "
                 "(jsonb_populate_record(NULL::spine.send_policy,%s::jsonb)).*",
                 (json.dumps(original),))
+        self.assertEqual(self.one(f.observer,"SELECT to_jsonb(p) FROM spine.send_policy p "
+            "WHERE policy_key='blast_radius_cap'")[0],original)
         self.read({"REVOKED","STALE_SOURCE"})
 
     def test_revoke_exact_target_and_no_second_revoke(self):
@@ -1321,6 +1507,9 @@ class NotificationActivationStore(unittest.TestCase):
         self.assertEqual(bytes(actual),expected)
 
     def actual_service_mixed_cycle(self, operation):
+        # 0083 refuses a freeze no-op. The ordinary cap row admits this
+        # actual version mutation; 0068 owns its +1 bump and the same global
+        # invalidation hook supplies the cycle's global-epoch lock.
         from threading import Event,Thread
         f,a=self.f,self.f.authority
         bundle_id=uuid4()
@@ -1339,7 +1528,7 @@ class NotificationActivationStore(unittest.TestCase):
             "c.authority_revision,c.last_act_id,c.last_act_digest FROM spine.tenants t "
             "JOIN activation.campus_control c USING(tenant_id) "
             "CROSS JOIN activation.global_source_epoch g CROSS JOIN spine.send_policy p "
-            "WHERE t.tenant_id=%s AND p.policy_key='global_send_freeze'",(f.tenant_id,))
+            "WHERE t.tenant_id=%s AND p.policy_key='blast_radius_cap'",(f.tenant_id,))
         self.assertEqual(before[4:],(0,None,None))
         written,seek_global=Event(),Event()
         outcomes,failures={},[]
@@ -1353,7 +1542,7 @@ class NotificationActivationStore(unittest.TestCase):
                 if not seek_global.wait(5):
                     raise UnqualifiedSetup("owned service cycle writer barrier not reached")
                 self.rows(f.writer,"UPDATE spine.send_policy SET version=version+1 "
-                          "WHERE policy_key='global_send_freeze'")
+                          "WHERE policy_key='blast_radius_cap'")
                 f.writer.commit()
                 outcomes["writer"]="committed"
             except Exception as exc:
@@ -1423,7 +1612,7 @@ class NotificationActivationStore(unittest.TestCase):
             "c.authority_revision,c.last_act_id,c.last_act_digest FROM spine.tenants t "
             "JOIN activation.campus_control c USING(tenant_id) "
             "CROSS JOIN activation.global_source_epoch g CROSS JOIN spine.send_policy p "
-            "WHERE t.tenant_id=%s AND p.policy_key='global_send_freeze'",(f.tenant_id,))
+            "WHERE t.tenant_id=%s AND p.policy_key='blast_radius_cap'",(f.tenant_id,))
         if victim=="service":
             self.assertNotIn("receipt",outcomes)
             self.assertEqual(state,("Etc/UTC",before[1]+1,before[2]+1,before[3]+1,0,None,None))
@@ -1518,8 +1707,7 @@ class NotificationActivationStore(unittest.TestCase):
                   (original,f.tenant_id,f.notice_id))
         _,current=self.bundle(predecessor=expired.bundle_id)
         _,r2=self.act(current.bundle_id,"ratify",1)
-        self.rows(f.writer,"UPDATE spine.send_policy SET value=%s::jsonb,version=version+1 "
-                  "WHERE policy_key='global_send_freeze'",(json.dumps({"frozen":True}),))
+        self.committed_global_freeze()
         # Freeze also changes the global source pin; the contract selects no
         # universal precedence between these two actually applicable refusals.
         for kind,prior in (("ratify",None),("authorize",r2.act_id)):
