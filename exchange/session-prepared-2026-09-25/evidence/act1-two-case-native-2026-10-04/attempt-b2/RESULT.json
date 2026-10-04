@@ -1,0 +1,1776 @@
+{
+  "stage": "B",
+  "attempt": "B2",
+  "controller": {
+    "operate": "9f52895a8494f414eaf00c87e76a9f4e202f12f95e4b322ae97c470b4e6bd8b8",
+    "case_caller": "4f4e7e51588fee826add34a60b89387f37982aaf67c664554e855b678e1a1c3d"
+  },
+  "acquisition": {
+    "receipt": [
+      174090,
+      "506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544"
+    ],
+    "intent": [
+      286,
+      "2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c"
+    ],
+    "producer": {
+      "operate": "01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9",
+      "case_caller": "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"
+    }
+  },
+  "overall": "completed_baseline_pass_and_expected_incumbent_red",
+  "source": {
+    "packages/spine/notify/send.py": [
+      100466,
+      "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec"
+    ],
+    "packages/spine/notify/dispatch.py": [
+      62901,
+      "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c"
+    ],
+    "packages/spine/notify/compose.py": [
+      53354,
+      "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452"
+    ],
+    "packages/spine/notify/token.py": [
+      25480,
+      "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    ],
+    "packages/spine/notify/templates.py": [
+      31225,
+      "2254b2e52d83541f694661bed463c4f57bded80776b21298e6a7a556c8408c05"
+    ],
+    "packages/spine/notify/cascade.py": [
+      10932,
+      "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962"
+    ],
+    "packages/spine/notify/locking.py": [
+      1901,
+      "47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133"
+    ],
+    "packages/spine/notify/freeze.py": [
+      9932,
+      "68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e"
+    ],
+    "packages/spine/notify/sms.py": [
+      2506,
+      "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659"
+    ],
+    "packages/spine/notify/provider.py": [
+      1411,
+      "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+    ],
+    "packages/spine/tenancy.py": [
+      8226,
+      "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    ],
+    "packages/spine/criteria/people.py": [
+      68081,
+      "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808"
+    ],
+    "packages/spine/criteria/expand.py": [
+      27315,
+      "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    ],
+    "packages/spine/reasons.py": [
+      5974,
+      "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    ],
+    "packages/spine/workorder/contract.py": [
+      17950,
+      "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41"
+    ],
+    "packages/spine/pii.py": [
+      12848,
+      "a7a18a8f8cd5e5b275cbf51f5a92db137355a2e16c42b99dfd2e176c13f1b93e"
+    ],
+    "packages/spine/statespec/model.py": [
+      46475,
+      "19d68bf0446b69113df4d864eb8818ba3d354d514766190ed985a4c47a3abaf0"
+    ],
+    "packages/spine/understand/prompts.py": [
+      41007,
+      "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e"
+    ],
+    "packages/spine/understand/runs.py": [
+      38195,
+      "1f8f4f7a8801cc39ecd810e757a30d49d2c0b05f4e7758237876836520bc51ac"
+    ],
+    "packages/spine/understand/taxonomy.py": [
+      5412,
+      "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2"
+    ],
+    "packages/spine/store/envelope.py": [
+      10417,
+      "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+    ],
+    "packages/spine/understand/contracts.py": [
+      21827,
+      "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    ],
+    "packages/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/notify/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/criteria/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/workorder/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/statespec/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/understand/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "packages/spine/store/__init__.py": [
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "db/migrations/0001_tenants_and_rls.sql": [
+      3540,
+      "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    ],
+    "db/migrations/0002_sealed_store.sql": [
+      12625,
+      "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    ],
+    "db/migrations/0003_cards_and_tuple.sql": [
+      7770,
+      "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    ],
+    "db/migrations/0004_intake_and_cures.sql": [
+      11447,
+      "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    ],
+    "db/migrations/0005_releases.sql": [
+      18024,
+      "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    ],
+    "db/migrations/0006_approvals_and_projections.sql": [
+      10667,
+      "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    ],
+    "db/migrations/0007_retention_and_residue.sql": [
+      11927,
+      "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    ],
+    "db/migrations/0008_intake_read_paths.sql": [
+      5493,
+      "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0"
+    ],
+    "db/migrations/0009_anchor_resolution.sql": [
+      2904,
+      "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096"
+    ],
+    "db/migrations/0010_overflow_channel.sql": [
+      5382,
+      "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b"
+    ],
+    "db/migrations/0011_content_keys.sql": [
+      5680,
+      "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f"
+    ],
+    "db/migrations/0012_burst_deferral.sql": [
+      3508,
+      "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e"
+    ],
+    "db/migrations/0013_triage_floor.sql": [
+      4070,
+      "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f"
+    ],
+    "db/migrations/0014_triage_read_paths.sql": [
+      3079,
+      "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663"
+    ],
+    "db/migrations/0015_console_read_path.sql": [
+      7495,
+      "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2"
+    ],
+    "db/migrations/0016_queue_is_cards.sql": [
+      4333,
+      "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153"
+    ],
+    "db/migrations/0017_console_definer_view.sql": [
+      6633,
+      "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072"
+    ],
+    "db/migrations/0018_one_triage_order.sql": [
+      9744,
+      "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93"
+    ],
+    "db/migrations/0019_queue_honesty.sql": [
+      4251,
+      "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360"
+    ],
+    "db/migrations/0020_overflow_is_visible.sql": [
+      2840,
+      "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356"
+    ],
+    "db/migrations/0021_shred_from_the_record.sql": [
+      5810,
+      "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7"
+    ],
+    "db/migrations/0022_no_phantom_cards.sql": [
+      3923,
+      "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3"
+    ],
+    "db/migrations/0023_backlog_says_deferred.sql": [
+      2854,
+      "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c"
+    ],
+    "db/migrations/0024_the_queue_filters_early.sql": [
+      4507,
+      "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d"
+    ],
+    "db/migrations/0025_raw_is_not_understood.sql": [
+      4849,
+      "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b"
+    ],
+    "db/migrations/0026_declined_is_not_understood.sql": [
+      4939,
+      "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e"
+    ],
+    "db/migrations/0027_the_comment_says_four_states.sql": [
+      2345,
+      "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd"
+    ],
+    "db/migrations/0028_the_evidence_and_its_read_time_shield.sql": [
+      8344,
+      "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb"
+    ],
+    "db/migrations/0029_the_shield_learns_about_shredding.sql": [
+      9262,
+      "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff"
+    ],
+    "db/migrations/0030_the_shred_follows_the_ancestry.sql": [
+      5550,
+      "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368"
+    ],
+    "db/migrations/0031_the_graph_release.sql": [
+      11411,
+      "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732"
+    ],
+    "db/migrations/0032_the_synthetic_campus_graph.sql": [
+      10582,
+      "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e"
+    ],
+    "db/migrations/0033_the_quarantine_follows_the_edges.sql": [
+      6387,
+      "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f"
+    ],
+    "db/migrations/0034_the_type_gate_survives_replica_mode.sql": [
+      2801,
+      "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166"
+    ],
+    "db/migrations/0035_the_ri_hardening_becomes_a_law.sql": [
+      5623,
+      "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5"
+    ],
+    "db/migrations/0036_the_class_gate_the_law_actually_names.sql": [
+      6970,
+      "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5"
+    ],
+    "db/migrations/0037_the_third_companion_and_a_real_confidence.sql": [
+      2646,
+      "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e"
+    ],
+    "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql": [
+      10483,
+      "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8"
+    ],
+    "db/migrations/0039_in_force_means_most_recently_ratified.sql": [
+      3201,
+      "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840"
+    ],
+    "db/migrations/0040_the_work_order_store.sql": [
+      5910,
+      "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2"
+    ],
+    "db/migrations/0041_the_coherence_law_walked_back_in.sql": [
+      3836,
+      "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478"
+    ],
+    "db/migrations/0042_an_abandoned_draft_never_crossed.sql": [
+      3282,
+      "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe"
+    ],
+    "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql": [
+      3830,
+      "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a"
+    ],
+    "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql": [
+      6083,
+      "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc"
+    ],
+    "db/migrations/0045_one_law_both_engines_read_the_same.sql": [
+      6812,
+      "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a"
+    ],
+    "db/migrations/0046_the_hardening_stops_naming_its_tables.sql": [
+      6004,
+      "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa"
+    ],
+    "db/migrations/0047_the_hardening_stops_naming_its_schema.sql": [
+      6099,
+      "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    ],
+    "db/migrations/0048_the_assignment_and_the_restraint.sql": [
+      10329,
+      "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73"
+    ],
+    "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql": [
+      10069,
+      "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c"
+    ],
+    "db/migrations/0050_the_memberships_mirror.sql": [
+      8782,
+      "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b"
+    ],
+    "db/migrations/0051_the_map_assembled_across_relations.sql": [
+      9075,
+      "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287"
+    ],
+    "db/migrations/0052_the_expansion_law_reaches_its_reader.sql": [
+      3471,
+      "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3"
+    ],
+    "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql": [
+      1683,
+      "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c"
+    ],
+    "db/migrations/0054_a_declaration_is_the_members_own.sql": [
+      5546,
+      "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431"
+    ],
+    "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql": [
+      5097,
+      "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b"
+    ],
+    "db/migrations/0056_one_live_declaration_per_thing.sql": [
+      2020,
+      "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b"
+    ],
+    "db/migrations/0057_the_snapshot_says_what_it_counts.sql": [
+      2690,
+      "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218"
+    ],
+    "db/migrations/0058_the_digest_binds_the_recipient_set.sql": [
+      2454,
+      "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e"
+    ],
+    "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql": [
+      4195,
+      "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad"
+    ],
+    "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql": [
+      3944,
+      "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2"
+    ],
+    "db/migrations/0061_the_quotation_is_the_whole_row.sql": [
+      3242,
+      "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8"
+    ],
+    "db/migrations/0062_the_content_law_is_total.sql": [
+      4347,
+      "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713"
+    ],
+    "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql": [
+      5219,
+      "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba"
+    ],
+    "db/migrations/0064_one_live_token_per_authorization.sql": [
+      2247,
+      "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030"
+    ],
+    "db/migrations/0065_the_token_inherits_postgres_rendering.sql": [
+      4137,
+      "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d"
+    ],
+    "db/migrations/0066_the_breaker_holds_state.sql": [
+      2136,
+      "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b"
+    ],
+    "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql": [
+      2400,
+      "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3"
+    ],
+    "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql": [
+      2490,
+      "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142"
+    ],
+    "db/migrations/0069_the_machine_can_finally_reach_a_person.sql": [
+      4012,
+      "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4"
+    ],
+    "db/migrations/0070_one_delivery_truth_with_its_guards.sql": [
+      6655,
+      "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace"
+    ],
+    "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql": [
+      4297,
+      "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7"
+    ],
+    "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql": [
+      4537,
+      "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27"
+    ],
+    "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql": [
+      6084,
+      "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19"
+    ],
+    "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql": [
+      5321,
+      "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b"
+    ],
+    "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql": [
+      11953,
+      "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a"
+    ],
+    "db/migrations/0076_the_rulings_become_rows.sql": [
+      5860,
+      "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b"
+    ],
+    "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql": [
+      5131,
+      "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b"
+    ],
+    "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql": [
+      1644,
+      "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9"
+    ],
+    "db/migrations/0079_the_refusal_gets_its_word.sql": [
+      1641,
+      "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb"
+    ],
+    "db/migrations/0080_the_model_spend_has_a_ceiling.sql": [
+      5213,
+      "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072"
+    ],
+    "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql": [
+      7046,
+      "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
+    ],
+    "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql": [
+      1508,
+      "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133"
+    ],
+    "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql": [
+      31272,
+      "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8"
+    ],
+    "db/migrations/0084_the_assignment_learns_its_words.sql": [
+      1574,
+      "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559"
+    ],
+    "db/migrations/0085_the_six_send_classes_are_named.sql": [
+      3046,
+      "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d"
+    ],
+    "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql": [
+      4954,
+      "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020"
+    ],
+    "db/migrations/0087_one_sealed_correction_is_confessed_once.sql": [
+      6120,
+      "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    ],
+    "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql": [
+      5863,
+      "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1"
+    ],
+    "db/migrations/0089_the_accept_moment_stops_moving.sql": [
+      8931,
+      "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+    ],
+    "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": [
+      3177,
+      "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7"
+    ],
+    "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql": [
+      12202,
+      "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299"
+    ],
+    "db/migrations/0092_the_seat_gets_a_witnessed_name.sql": [
+      5632,
+      "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    ],
+    "db/migrations/0093_the_tied_throws_learn_their_order.sql": [
+      4712,
+      "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937"
+    ],
+    "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql": [
+      7644,
+      "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36"
+    ],
+    "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql": [
+      8590,
+      "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527"
+    ],
+    "db/migrations/0096_the_staged_seals_learn_their_order.sql": [
+      6958,
+      "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157"
+    ],
+    "db/migrations/0097_one_rail_item_per_notice.sql": [
+      6981,
+      "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600"
+    ],
+    "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql": [
+      5474,
+      "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2"
+    ],
+    "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql": [
+      6678,
+      "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    ],
+    "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql": [
+      8508,
+      "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4"
+    ],
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql": [
+      8435,
+      "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107"
+    ],
+    "db/migrations/0102_the_re_admission_gets_its_word.sql": [
+      10454,
+      "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58"
+    ],
+    "db/migrations/0103_the_words_a_person_reads_have_a_release.sql": [
+      27895,
+      "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe"
+    ],
+    "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql": [
+      5930,
+      "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e"
+    ],
+    "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql": [
+      11004,
+      "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98"
+    ],
+    "db/migrations/0106_the_signed_words_cannot_move.sql": [
+      14101,
+      "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379"
+    ],
+    "db/migrations/0107_a_stated_line_must_be_visible.sql": [
+      15981,
+      "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2"
+    ],
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql": [
+      4039,
+      "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1"
+    ],
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql": [
+      9682,
+      "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25"
+    ],
+    "db/migrations/0110_one_dead_letter_per_destroyed_report.sql": [
+      5676,
+      "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728"
+    ],
+    "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql": [
+      8126,
+      "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161"
+    ],
+    "db/migrations/0112_the_appeal_cannot_be_removed.sql": [
+      5089,
+      "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    ],
+    "db/migrations/0113_card_deadline_floors_the_queue.sql": [
+      3881,
+      "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718"
+    ],
+    "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql": [
+      1834,
+      "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1"
+    ],
+    "db/migrations/0115_the_clock_over_waiting.sql": [
+      8159,
+      "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6"
+    ],
+    "db/migrations/0116_the_role_that_rls_binds.sql": [
+      4177,
+      "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    ],
+    "db/migrations/0117_the_meter_tells_the_truth.sql": [
+      3672,
+      "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790"
+    ],
+    "db/migrations/0118_the_window_hour.sql": [
+      2037,
+      "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699"
+    ],
+    "db/migrations/0119_the_campus_window.sql": [
+      5514,
+      "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea"
+    ],
+    "db/migrations/0120_the_page_lane.sql": [
+      14422,
+      "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639"
+    ],
+    "db/migrations/0121_the_high_need_arm.sql": [
+      3160,
+      "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c"
+    ],
+    "db/migrations/0122_the_assignment_grows_up.sql": [
+      8269,
+      "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca"
+    ],
+    "db/migrations/0123_the_second_ratification_names_the_first.sql": [
+      8252,
+      "77784553047889640c76c321754432958084be886f53de81dc4241c418958160"
+    ],
+    "db/migrations/0124_a_shreddable_home_for_ai_prose.sql": [
+      12653,
+      "05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb"
+    ],
+    "db/migrations/0125_the_return_reads_a_notices_seals_by_its_id.sql": [
+      2051,
+      "06b4ebe2bd4a570b3934e2991a3658744b28afda61cd9f1aac1f1f62eab05ae2"
+    ],
+    "db/migrations/0126_stored_terminal_holds.sql": [
+      9605,
+      "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6"
+    ],
+    "db/migrations/0127_governed_emergency_handoff.sql": [
+      150006,
+      "1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828"
+    ],
+    "db/migrations/0128_the_reporter_is_asked.sql": [
+      9230,
+      "48890f07a5a96c3112551b700680e89ff07d333d51b91bd3fa167dcf8c44338c"
+    ]
+  },
+  "migrations": {
+    "db/migrations/0001_tenants_and_rls.sql": {
+      "input_sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+      "applied_sha256": "075e1e5633a685d2c09a6c16c703692772333dea5329cd9b0cd43575348fb86b"
+    },
+    "db/migrations/0002_sealed_store.sql": {
+      "input_sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "applied_sha256": "8bd16ac119476b45abbd13a5b6e6e77149f557c221d684f5d74e78b66c2367fe"
+    },
+    "db/migrations/0003_cards_and_tuple.sql": {
+      "input_sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "applied_sha256": "a14c48ab9eb359cd1461610b0da86cbda5b86634082f7ca87f6507c5c79d88dd"
+    },
+    "db/migrations/0004_intake_and_cures.sql": {
+      "input_sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "applied_sha256": "4045d21b4e6c7ef1a7e78f5dd7bf2d2f331ccd390bbc7b16c68be021ef2b2436"
+    },
+    "db/migrations/0005_releases.sql": {
+      "input_sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "applied_sha256": "74296a37c81438c0908343259172b25f49954e05916ed6a74d59323cef1d2b91"
+    },
+    "db/migrations/0006_approvals_and_projections.sql": {
+      "input_sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "applied_sha256": "f6dc77ebb09f1520206b0260b07a32118e8c3ce6a93ef642901598387c42487e"
+    },
+    "db/migrations/0007_retention_and_residue.sql": {
+      "input_sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "applied_sha256": "b4c4bfdc4acf7f6e1559adcbff6f1a0a382125180cd47a122b4eb7ef9df29804"
+    },
+    "db/migrations/0008_intake_read_paths.sql": {
+      "input_sha256": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0",
+      "applied_sha256": "c203bf89d0bd4b08122a639b514486d9dfb93883f8ea75df88b297007dff9d37"
+    },
+    "db/migrations/0009_anchor_resolution.sql": {
+      "input_sha256": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096",
+      "applied_sha256": "aeb05b03d71dde327839ff9af2796555c0136861bbb4ab80c9b62dc2b5e1a226"
+    },
+    "db/migrations/0010_overflow_channel.sql": {
+      "input_sha256": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b",
+      "applied_sha256": "679e42e77466f20d8d2533d42e24462dbaba762c4fa47a97c3a692874ea47ff1"
+    },
+    "db/migrations/0011_content_keys.sql": {
+      "input_sha256": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f",
+      "applied_sha256": "e67cffc9b5c7f0dd6441fe25bd72e6444299134b3692b58aa3cd03ecf05880b8"
+    },
+    "db/migrations/0012_burst_deferral.sql": {
+      "input_sha256": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e",
+      "applied_sha256": "2bd7b4c95a4129c5c9c39537ee40cda0a2d9bb1e5c18ba15a750468e221dea1e"
+    },
+    "db/migrations/0013_triage_floor.sql": {
+      "input_sha256": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f",
+      "applied_sha256": "511e8cc5bccd498fea7f8b619969c419dd627906766e46f92a36a5f28318288d"
+    },
+    "db/migrations/0014_triage_read_paths.sql": {
+      "input_sha256": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663",
+      "applied_sha256": "2511769c9e9da14dcdbebc5380b59e17241fd8fcccb6c3376d458654f179b664"
+    },
+    "db/migrations/0015_console_read_path.sql": {
+      "input_sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2",
+      "applied_sha256": "c8ae413403d5d3824c487f17c1a01e40d65e92b1ac7c2c426c1752e393b08aed"
+    },
+    "db/migrations/0016_queue_is_cards.sql": {
+      "input_sha256": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153",
+      "applied_sha256": "b368bcd3c64bf035df01304736faf5c88b02d76f3197fb919d710317d4617177"
+    },
+    "db/migrations/0017_console_definer_view.sql": {
+      "input_sha256": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072",
+      "applied_sha256": "f9131d3f60c495a02dbe6173f3d5bf04a1d480c088e0c3afde2795fa36284bb7"
+    },
+    "db/migrations/0018_one_triage_order.sql": {
+      "input_sha256": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93",
+      "applied_sha256": "f7d18828e16f97d8705f2a68d2d13385de00ed51799dad3e0a39ecf725cc7d4b"
+    },
+    "db/migrations/0019_queue_honesty.sql": {
+      "input_sha256": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360",
+      "applied_sha256": "3640b3cec41b42f2f2315d31b2e549152acace8846670a9a033560b61dde9232"
+    },
+    "db/migrations/0020_overflow_is_visible.sql": {
+      "input_sha256": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356",
+      "applied_sha256": "6b9d4c3ff00437fd29cd403af0b0dce2563c8e3cfa2eed381e107b49bab9811a"
+    },
+    "db/migrations/0021_shred_from_the_record.sql": {
+      "input_sha256": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7",
+      "applied_sha256": "6f8865cdf75d20f209b7fc8759f5e226ce49ca2e3f2b50ecf1b52438b6aa2083"
+    },
+    "db/migrations/0022_no_phantom_cards.sql": {
+      "input_sha256": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3",
+      "applied_sha256": "a6a71ac63daa5e78cecbccd76eb1695758172bd5debcf99d2b578f9ff179c46d"
+    },
+    "db/migrations/0023_backlog_says_deferred.sql": {
+      "input_sha256": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c",
+      "applied_sha256": "da3723a58add87fb2106ce92580a929980a322ca076b2a2e7dda582e6870081b"
+    },
+    "db/migrations/0024_the_queue_filters_early.sql": {
+      "input_sha256": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d",
+      "applied_sha256": "8f0ac9f90a7f2edf1882d06be1528ddcede8a50a4855bc8380e5e0b1b515a52b"
+    },
+    "db/migrations/0025_raw_is_not_understood.sql": {
+      "input_sha256": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b",
+      "applied_sha256": "bb7c0f7ed54681a6a82e37d4ed6949c08762241a3abd7ec9b75545791f2cf3b7"
+    },
+    "db/migrations/0026_declined_is_not_understood.sql": {
+      "input_sha256": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e",
+      "applied_sha256": "c4dd264d4b5a59d3af28709221c1adbece76031a5c86f93854e34c12fe716afb"
+    },
+    "db/migrations/0027_the_comment_says_four_states.sql": {
+      "input_sha256": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd",
+      "applied_sha256": "a6ba36a3849b4bd5d1bd9a09b2ec5830cbcca2c8f137ca30bdf4db0272e893ea"
+    },
+    "db/migrations/0028_the_evidence_and_its_read_time_shield.sql": {
+      "input_sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+      "applied_sha256": "e1b08e66827975a287d08be34a6d76ff71b7bdadab845d2ffae10764a3b224ae"
+    },
+    "db/migrations/0029_the_shield_learns_about_shredding.sql": {
+      "input_sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff",
+      "applied_sha256": "46195eeea1db4b56c1dc6536da4de06cdee379d74f3ae036a0357c0bfd3a7a5f"
+    },
+    "db/migrations/0030_the_shred_follows_the_ancestry.sql": {
+      "input_sha256": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368",
+      "applied_sha256": "2a5194ba225bc3f2777dfdf00dfe16e84d04a3e7f7e5b80044875c6ce6c932ee"
+    },
+    "db/migrations/0031_the_graph_release.sql": {
+      "input_sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "applied_sha256": "4c041daeb4e18a6d2a7c64bc74dd5f8c9a7843c6597e28656a6b361aa1ac699d"
+    },
+    "db/migrations/0032_the_synthetic_campus_graph.sql": {
+      "input_sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+      "applied_sha256": "b692bf85a664d89bd42ee284f349f8198dfcda8bf55ca6980000b52fed1c60b8"
+    },
+    "db/migrations/0033_the_quarantine_follows_the_edges.sql": {
+      "input_sha256": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f",
+      "applied_sha256": "a78a7cadd6f3e51d8ffb18d8d2a3510311ee6bfe08a195651462a4b1a12faf84"
+    },
+    "db/migrations/0034_the_type_gate_survives_replica_mode.sql": {
+      "input_sha256": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166",
+      "applied_sha256": "9cacfbc1bf63641c8212b758795d600cd45c3e1c0a57b02589485e3ad603b56c"
+    },
+    "db/migrations/0035_the_ri_hardening_becomes_a_law.sql": {
+      "input_sha256": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5",
+      "applied_sha256": "045d391d14131c4fda03db4e8fe477c0dc67d93cdbb6addf52a51f9564a9689c"
+    },
+    "db/migrations/0036_the_class_gate_the_law_actually_names.sql": {
+      "input_sha256": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5",
+      "applied_sha256": "bc429b1377f496600cb9e1a8cbf02c9372c7a0238848585168d00ce7d795817d"
+    },
+    "db/migrations/0037_the_third_companion_and_a_real_confidence.sql": {
+      "input_sha256": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e",
+      "applied_sha256": "17fba7a6ae2561e53dbe96bfc58b7f7f08aeb5f002548b267bb55a25b90f57aa"
+    },
+    "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql": {
+      "input_sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+      "applied_sha256": "82965e8cccad8ced7211c5ad0040ff2bf889865379b8170d355ee8721c0a0aba"
+    },
+    "db/migrations/0039_in_force_means_most_recently_ratified.sql": {
+      "input_sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+      "applied_sha256": "774011749f0609459a5fa20bda8379303db9c6ece97ad9340c3f72e698842ea6"
+    },
+    "db/migrations/0040_the_work_order_store.sql": {
+      "input_sha256": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2",
+      "applied_sha256": "f956f423808c4018ea631ac1a90eb63e805306123e06abc2b2c55631b31f4a7e"
+    },
+    "db/migrations/0041_the_coherence_law_walked_back_in.sql": {
+      "input_sha256": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478",
+      "applied_sha256": "681cb358f49428b781fa568723a409853b9e442f8f814d9ecfbae46144a8caa7"
+    },
+    "db/migrations/0042_an_abandoned_draft_never_crossed.sql": {
+      "input_sha256": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe",
+      "applied_sha256": "d74ca8659de82f3a2b89c86aa47db1972d5165cf8b878db26a2ba18eaf350760"
+    },
+    "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql": {
+      "input_sha256": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a",
+      "applied_sha256": "8bf4388f28a66f2d189d0f74338bf5b40afeff2c5cc53d9578bda72012f1d1e0"
+    },
+    "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql": {
+      "input_sha256": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc",
+      "applied_sha256": "7219d1c1f71bc2c6a236151f467c651e892768c5c3500061c1300d87b0b695c7"
+    },
+    "db/migrations/0045_one_law_both_engines_read_the_same.sql": {
+      "input_sha256": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a",
+      "applied_sha256": "9abf99ee5d03921ff52b050b7234c92fe9621c8ceb90f8ca1c3cdda0ea1373f7"
+    },
+    "db/migrations/0046_the_hardening_stops_naming_its_tables.sql": {
+      "input_sha256": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa",
+      "applied_sha256": "05bb960a24591603b9a5c5aebde824329d5d9a81eb82ffcf1d031701e3ba7809"
+    },
+    "db/migrations/0047_the_hardening_stops_naming_its_schema.sql": {
+      "input_sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6",
+      "applied_sha256": "4903abc54889394722effdac187f16e1207bebbd48d64018d93e819430a5d425"
+    },
+    "db/migrations/0048_the_assignment_and_the_restraint.sql": {
+      "input_sha256": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73",
+      "applied_sha256": "1c411303eaec11795c343a2837e3e41ac9a9407b37ccaade98c82d2c69664f60"
+    },
+    "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql": {
+      "input_sha256": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c",
+      "applied_sha256": "e0df76d5251b956cf2a55e5ed82468a1422ec66a5a9cffd348f3770821a48683"
+    },
+    "db/migrations/0050_the_memberships_mirror.sql": {
+      "input_sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+      "applied_sha256": "4a1834b847680b9ac373c1aea784d47c3eb617d885f5644167a1fa876d6f0f95"
+    },
+    "db/migrations/0051_the_map_assembled_across_relations.sql": {
+      "input_sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287",
+      "applied_sha256": "fe12bb2135537c51039c8c6053ace6b9f1a3923e7dcb6328fca5a4affada7153"
+    },
+    "db/migrations/0052_the_expansion_law_reaches_its_reader.sql": {
+      "input_sha256": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3",
+      "applied_sha256": "27e77fe29772fb70c66b86b3bc8e38b118716a4eb417c2e0adc6291f45cb8644"
+    },
+    "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql": {
+      "input_sha256": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c",
+      "applied_sha256": "013fa14dd82266a6d5cdc1520c5d0b4138809e7ec76f911c917245430a054551"
+    },
+    "db/migrations/0054_a_declaration_is_the_members_own.sql": {
+      "input_sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431",
+      "applied_sha256": "c4a83dece73197b8faaa7943ea29aba8e08e5e40bb5adbbbb41029bf46f056fb"
+    },
+    "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql": {
+      "input_sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b",
+      "applied_sha256": "acd4ded15ef31c8ff7e46cede6e9a3a4f1c4684b15b2f0a117b2e4e0110c569d"
+    },
+    "db/migrations/0056_one_live_declaration_per_thing.sql": {
+      "input_sha256": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b",
+      "applied_sha256": "01481c94c600024b74d933e8a64fb81efd415b0cded55f329e8f76cdbe73a5e7"
+    },
+    "db/migrations/0057_the_snapshot_says_what_it_counts.sql": {
+      "input_sha256": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218",
+      "applied_sha256": "ea40a36d00b9eae133ab5621eac6880147fc443f3c250d2c1b3157ffa6d778b5"
+    },
+    "db/migrations/0058_the_digest_binds_the_recipient_set.sql": {
+      "input_sha256": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e",
+      "applied_sha256": "1709713ff0e4664a2db991ad6f510323215e42d4d2d9534331c5c0535bf9d3bd"
+    },
+    "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql": {
+      "input_sha256": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad",
+      "applied_sha256": "a678130cd9f6e50a99ea82617a73278ba7d5ef68f5f6e43fb7abb62a8c1915ba"
+    },
+    "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql": {
+      "input_sha256": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2",
+      "applied_sha256": "e22f4c24736ab70d24ebceaf11949a56753c0a014aa6dd2c80889f31e5db8382"
+    },
+    "db/migrations/0061_the_quotation_is_the_whole_row.sql": {
+      "input_sha256": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8",
+      "applied_sha256": "a3a0c3734b7d6218a2bc54f1140663d536a940a65dd8b66cd63dcdbf44da6fdc"
+    },
+    "db/migrations/0062_the_content_law_is_total.sql": {
+      "input_sha256": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713",
+      "applied_sha256": "ff83475ff3a31b674443b3cb7b8a25f8c2d522bb3926edabe7aec0cddf62953f"
+    },
+    "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql": {
+      "input_sha256": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba",
+      "applied_sha256": "e7cfbe0a597075db01e9872f4ca0541e8ec709853a05a3fbc95bc02fafb40b0f"
+    },
+    "db/migrations/0064_one_live_token_per_authorization.sql": {
+      "input_sha256": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030",
+      "applied_sha256": "921f611b8a37cc98e959364d36a4d18b20ad194484be7f2c4a300ba7172fce46"
+    },
+    "db/migrations/0065_the_token_inherits_postgres_rendering.sql": {
+      "input_sha256": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d",
+      "applied_sha256": "7b02f2ea6d57de9d2d07b22df2b756111a58f98f6a66f7a4d3ce0783eae59689"
+    },
+    "db/migrations/0066_the_breaker_holds_state.sql": {
+      "input_sha256": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b",
+      "applied_sha256": "3c52347027ee74e594f06ddb97a0c577361ddbfc383c2f2a4bc8cead9bb17875"
+    },
+    "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql": {
+      "input_sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+      "applied_sha256": "0a185ce6a43a7ac64a44b4e3c0c2d9571766d647e9c6feee6bc7f052720b5f51"
+    },
+    "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql": {
+      "input_sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+      "applied_sha256": "cd14067bdbc93f2532489c996f44bf067e3c0917e5ca6e68c4d7b29683132925"
+    },
+    "db/migrations/0069_the_machine_can_finally_reach_a_person.sql": {
+      "input_sha256": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4",
+      "applied_sha256": "84939bdcf87520dd2b85ed85c87c48e4f9c61dbde3aaace07848cf2da34d6664"
+    },
+    "db/migrations/0070_one_delivery_truth_with_its_guards.sql": {
+      "input_sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+      "applied_sha256": "57d35fa17e0b1db0118dfb5982055c315c25c051aa99e695a02d9747337e07bc"
+    },
+    "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql": {
+      "input_sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+      "applied_sha256": "4723a09ef7b52afd7fc32d930f7bbb8dece3e70998f6a8d143dba68187421d84"
+    },
+    "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql": {
+      "input_sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+      "applied_sha256": "3d503d4ea5a5938d4697754c440b97a88c147b4cafc8e1022e31df0d3aee0285"
+    },
+    "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql": {
+      "input_sha256": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19",
+      "applied_sha256": "d272c1b7526af4eb1327beb7f641f4b0b8bb19a64a25872419305e15e984a273"
+    },
+    "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql": {
+      "input_sha256": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b",
+      "applied_sha256": "4907eae8a509118db1eee464d3b4736fe96ce04972ad68327084cac42da40eae"
+    },
+    "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql": {
+      "input_sha256": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a",
+      "applied_sha256": "ea14a8e13f854dbb64577e8ff9e0166aebdd009750a10fd77b805a6e44f66ed6"
+    },
+    "db/migrations/0076_the_rulings_become_rows.sql": {
+      "input_sha256": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b",
+      "applied_sha256": "7799a71e2d1f498ba50c789a6262f355b94ee9508987a49d06ab25e3cf88f51c"
+    },
+    "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql": {
+      "input_sha256": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+      "applied_sha256": "b4b03ec64fd226096c351f8bd467ded7029011731b1d49ce44ed337f4c9157fd"
+    },
+    "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql": {
+      "input_sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+      "applied_sha256": "b6f08001edda6b81aba9b4b6564dc49875d605435882e6037c12180bd7cf71ad"
+    },
+    "db/migrations/0079_the_refusal_gets_its_word.sql": {
+      "input_sha256": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb",
+      "applied_sha256": "0ec44182efef2061a7d4fd9c39d37b821efabb31164e63ee95152c64d756cfbc"
+    },
+    "db/migrations/0080_the_model_spend_has_a_ceiling.sql": {
+      "input_sha256": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072",
+      "applied_sha256": "3fd111eee1151197322c9ad6cea386e2388d8f2dd87cffc7bff04cbce144a051"
+    },
+    "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql": {
+      "input_sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf",
+      "applied_sha256": "bf9ab6d7df8ea28c90d1a96fcbe20be0122fbf6da4c1c6a507476d1376871dcb"
+    },
+    "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql": {
+      "input_sha256": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133",
+      "applied_sha256": "28a7313d94162837d6369799a0a16057d463ab9ea3aa11a3d03423aec9785e0d"
+    },
+    "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql": {
+      "input_sha256": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8",
+      "applied_sha256": "a9b3995295ac1fabbe3cf5bf95560ce0c21a032761c7174c00eb12f7dc651790"
+    },
+    "db/migrations/0084_the_assignment_learns_its_words.sql": {
+      "input_sha256": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559",
+      "applied_sha256": "72e453f78b2956ec56ad8b4b71a17b322e795aad57678f02ffd8691a61a92994"
+    },
+    "db/migrations/0085_the_six_send_classes_are_named.sql": {
+      "input_sha256": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d",
+      "applied_sha256": "626f81a83783e25f5938a3c4c0a035247aa1137ad9d9fd33aee2c7e545467442"
+    },
+    "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql": {
+      "input_sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+      "applied_sha256": "fa398a2d75af293446e290f485baa0a35afdef63ace8726ebd57b2b7511d6087"
+    },
+    "db/migrations/0087_one_sealed_correction_is_confessed_once.sql": {
+      "input_sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+      "applied_sha256": "4bfb902476144453d4f25ea9aea4287cfe819a05e93efc4216e4524f39592cb8"
+    },
+    "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql": {
+      "input_sha256": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1",
+      "applied_sha256": "d74ee7b7a7753761143b272b1a436509b6dd62e094278c7019dc0b9aee5e5e82"
+    },
+    "db/migrations/0089_the_accept_moment_stops_moving.sql": {
+      "input_sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+      "applied_sha256": "e7b2ff1c7cac07e7b682b996d68fd2a82089f89ff245f58071244abe2da53123"
+    },
+    "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": {
+      "input_sha256": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7",
+      "applied_sha256": "bdfa253c0f18a4a8555df5374b82a0636b860915de4b1dfc002e00d4b1b9dab3"
+    },
+    "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql": {
+      "input_sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+      "applied_sha256": "7e7ab7f396ef60e42e2e0cbce108508d5494d83ceef21307a18385dbc3b171fa"
+    },
+    "db/migrations/0092_the_seat_gets_a_witnessed_name.sql": {
+      "input_sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "applied_sha256": "d6147aee74409e5c3d72d34102280f9dd9c013e5dbc25efd0a1f465e8c330504"
+    },
+    "db/migrations/0093_the_tied_throws_learn_their_order.sql": {
+      "input_sha256": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937",
+      "applied_sha256": "4e2ef67e50ae0f24d3d9073993aa737d457eb048b01490190175558de3642bf2"
+    },
+    "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql": {
+      "input_sha256": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36",
+      "applied_sha256": "80e589814011e57c711988a2e947654372bd158c2a282740d134c269051d52e3"
+    },
+    "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql": {
+      "input_sha256": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527",
+      "applied_sha256": "0a49f3b75b5bf19828f1a737614209bfd63a3055c09f2b3e145d98dd68e59fb2"
+    },
+    "db/migrations/0096_the_staged_seals_learn_their_order.sql": {
+      "input_sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157",
+      "applied_sha256": "a6829a3f07f1f85fb2ff4e7aa80038bce69105daa15eba6e01e7ecafd93f74af"
+    },
+    "db/migrations/0097_one_rail_item_per_notice.sql": {
+      "input_sha256": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600",
+      "applied_sha256": "dba62204038493736d517a2b4a56f8c8ec3f710689f4ed7193c99b1e61587c2a"
+    },
+    "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql": {
+      "input_sha256": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2",
+      "applied_sha256": "46963abc58a43b8246aa7205eb950a02fd20a8e26bc135e09edac03af3cba84e"
+    },
+    "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql": {
+      "input_sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+      "applied_sha256": "f0ce29a353f5614a66f98da4c679ec24ca10d9e4c5b20bad5deba0e3c553c49a"
+    },
+    "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql": {
+      "input_sha256": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4",
+      "applied_sha256": "5740fb459f1dc6d89a1fe9c37fdaaeaa7a9df7ccbd90d380bfc7429fe9572052"
+    },
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql": {
+      "input_sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+      "applied_sha256": "18e31f5a2a828663e8e6be69e727c5e1c59c5772a4c60668887b0c7a80ac07f9"
+    },
+    "db/migrations/0102_the_re_admission_gets_its_word.sql": {
+      "input_sha256": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58",
+      "applied_sha256": "a1d70b411d356b4b286bc4f86028d449bf336fc99291834b556ee891708514a6"
+    },
+    "db/migrations/0103_the_words_a_person_reads_have_a_release.sql": {
+      "input_sha256": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe",
+      "applied_sha256": "907c7e8fcf62a658ccba020ae2ab602f12b9ec47a33bedcb2c8596ab7c1c7e89"
+    },
+    "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql": {
+      "input_sha256": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e",
+      "applied_sha256": "615b6c91f678c96cab36484739b888f570694dbe1f1129070de3307838c36a98"
+    },
+    "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql": {
+      "input_sha256": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98",
+      "applied_sha256": "cc5bc5cdd293e377b90aa67cb9feb6e4248aea255d7e1c7e637c5239bec69370"
+    },
+    "db/migrations/0106_the_signed_words_cannot_move.sql": {
+      "input_sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+      "applied_sha256": "2733fb756993baebf20296547258673e80ec99d761bafd3b8590c78169b5deae"
+    },
+    "db/migrations/0107_a_stated_line_must_be_visible.sql": {
+      "input_sha256": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+      "applied_sha256": "f49b97cfd97cf4ba76a99a10c1cebbb014c6f84d23b4b3cada3f99e8b01dd6f8"
+    },
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql": {
+      "input_sha256": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1",
+      "applied_sha256": "79b8d20d8a9afc82ee9f773d8e3f6a3704285c6e869155e9715fa3b1ae540368"
+    },
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql": {
+      "input_sha256": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25",
+      "applied_sha256": "ea288db8e94ac6452e444a2968924dfc4f79263f97a864bd0e024b55535bb41b"
+    },
+    "db/migrations/0110_one_dead_letter_per_destroyed_report.sql": {
+      "input_sha256": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728",
+      "applied_sha256": "c6c28a549623cfcc1098a34f27421e10f5556db2ad841ae02d876b1aef2a57a4"
+    },
+    "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql": {
+      "input_sha256": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161",
+      "applied_sha256": "920d2cdaf762dbb9ddb96d2fc72e10983a7f6e36aaed1e3e1ddb7df6ecd8b828"
+    },
+    "db/migrations/0112_the_appeal_cannot_be_removed.sql": {
+      "input_sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "applied_sha256": "65217411ef169b317cdf048af596a51bfdd9caf246de429f2db9bd7d9a9ed988"
+    },
+    "db/migrations/0113_card_deadline_floors_the_queue.sql": {
+      "input_sha256": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718",
+      "applied_sha256": "4ec47b6f9c3a42e93b4252a5991de0998a5c5d8173dd3ec86894bd15ab9a2fec"
+    },
+    "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql": {
+      "input_sha256": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1",
+      "applied_sha256": "910e662a74d5a3735a448798c78da07bf150be7258735989bee4b153787ff429"
+    },
+    "db/migrations/0115_the_clock_over_waiting.sql": {
+      "input_sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6",
+      "applied_sha256": "5164614e928fe5598881738b37112678cbee5b043909af7f75ccf2689da60be8"
+    },
+    "db/migrations/0116_the_role_that_rls_binds.sql": {
+      "input_sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "applied_sha256": "744da577d731bc441eaf6260dabe1b724cb96f253c340e3da37a61ab84b7c3e1"
+    },
+    "db/migrations/0117_the_meter_tells_the_truth.sql": {
+      "input_sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790",
+      "applied_sha256": "42c43e46e5979632cdd54f7c513a82b0994c1b4e81308195c76a8f0de85cf033"
+    },
+    "db/migrations/0118_the_window_hour.sql": {
+      "input_sha256": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699",
+      "applied_sha256": "5e7a3b648d20fd26e260157dca53951201079ef980ffde1b172e0f6949dbf809"
+    },
+    "db/migrations/0119_the_campus_window.sql": {
+      "input_sha256": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea",
+      "applied_sha256": "c78b94c5e98b11045cce50dd1001edfa96ec88f0218839164e707d8c91c9f3ec"
+    },
+    "db/migrations/0120_the_page_lane.sql": {
+      "input_sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "applied_sha256": "82e02fb60d4b1cbaab79e7c61eb734a363601e3198c8491d238d0c369ed9084b"
+    },
+    "db/migrations/0121_the_high_need_arm.sql": {
+      "input_sha256": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c",
+      "applied_sha256": "23d3475b044287d2cf8558ce4ea68c6411e4a12495ef9ebba2db411c09a68b84"
+    },
+    "db/migrations/0122_the_assignment_grows_up.sql": {
+      "input_sha256": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca",
+      "applied_sha256": "415f50ff16c4bb779a58d7a51c9fa8d2cfec2251849fe4442246caa3fdd870a1"
+    },
+    "db/migrations/0123_the_second_ratification_names_the_first.sql": {
+      "input_sha256": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+      "applied_sha256": "a9d5fd2bc7e8dce18f875679da77c2b46846fc24100aa6a29991898b7577902b"
+    },
+    "db/migrations/0124_a_shreddable_home_for_ai_prose.sql": {
+      "input_sha256": "05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb",
+      "applied_sha256": "2362a1b07209770d2a9fb515c76aadc910ac8cef377657c8efd271f32899a4a5"
+    },
+    "db/migrations/0125_the_return_reads_a_notices_seals_by_its_id.sql": {
+      "input_sha256": "06b4ebe2bd4a570b3934e2991a3658744b28afda61cd9f1aac1f1f62eab05ae2",
+      "applied_sha256": "49fd3eae4c6dfb6e1ff35e1db6206494a7e7375b542cd3adde80cbae63f46659"
+    },
+    "db/migrations/0126_stored_terminal_holds.sql": {
+      "input_sha256": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6",
+      "applied_sha256": "e132de6dd391f434e34fcca798b098898fc3622e80784ed34d089c9212dbe48b"
+    },
+    "db/migrations/0127_governed_emergency_handoff.sql": {
+      "input_sha256": "1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828",
+      "applied_sha256": "782dd383147b056674a2997ed33bc4f63f619f747e4340e11bd12252b2bafe9e"
+    },
+    "db/migrations/0128_the_reporter_is_asked.sql": {
+      "input_sha256": "48890f07a5a96c3112551b700680e89ff07d333d51b91bd3fa167dcf8c44338c",
+      "applied_sha256": "7ee03962fdb59c385a9d49add25e9deea0c57381e65fe7eb62b46e530270a486"
+    }
+  },
+  "ledger": {
+    "0001": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+    "0002": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "0003": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+    "0004": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+    "0005": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+    "0006": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+    "0007": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+    "0008": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0",
+    "0009": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096",
+    "0010": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b",
+    "0011": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f",
+    "0012": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e",
+    "0013": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f",
+    "0014": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663",
+    "0015": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2",
+    "0016": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153",
+    "0017": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072",
+    "0018": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93",
+    "0019": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360",
+    "0020": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356",
+    "0021": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7",
+    "0022": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3",
+    "0023": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c",
+    "0024": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d",
+    "0025": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b",
+    "0026": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e",
+    "0027": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd",
+    "0028": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+    "0029": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff",
+    "0030": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368",
+    "0031": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+    "0032": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+    "0033": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f",
+    "0034": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166",
+    "0035": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5",
+    "0036": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5",
+    "0037": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e",
+    "0038": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+    "0039": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+    "0040": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2",
+    "0041": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478",
+    "0042": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe",
+    "0043": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a",
+    "0044": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc",
+    "0045": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a",
+    "0046": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa",
+    "0047": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6",
+    "0048": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73",
+    "0049": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c",
+    "0050": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+    "0051": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287",
+    "0052": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3",
+    "0053": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c",
+    "0054": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431",
+    "0055": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b",
+    "0056": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b",
+    "0057": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218",
+    "0058": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e",
+    "0059": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad",
+    "0060": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2",
+    "0061": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8",
+    "0062": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713",
+    "0063": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba",
+    "0064": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030",
+    "0065": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d",
+    "0066": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b",
+    "0067": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+    "0068": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+    "0069": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4",
+    "0070": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+    "0071": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+    "0072": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+    "0073": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19",
+    "0074": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b",
+    "0075": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a",
+    "0076": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b",
+    "0077": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+    "0078": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+    "0079": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb",
+    "0080": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072",
+    "0081": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf",
+    "0082": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133",
+    "0083": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8",
+    "0084": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559",
+    "0085": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d",
+    "0086": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+    "0087": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+    "0088": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1",
+    "0089": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+    "0090": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7",
+    "0091": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+    "0092": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+    "0093": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937",
+    "0094": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36",
+    "0095": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527",
+    "0096": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157",
+    "0097": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600",
+    "0098": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2",
+    "0099": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+    "0100": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4",
+    "0101": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+    "0102": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58",
+    "0103": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe",
+    "0104": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e",
+    "0105": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98",
+    "0106": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+    "0107": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+    "0108": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1",
+    "0109": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25",
+    "0110": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728",
+    "0111": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161",
+    "0112": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+    "0113": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718",
+    "0114": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1",
+    "0115": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6",
+    "0116": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "0117": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790",
+    "0118": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699",
+    "0119": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea",
+    "0120": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+    "0121": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c",
+    "0122": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca",
+    "0123": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+    "0124": "05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb",
+    "0125": "06b4ebe2bd4a570b3934e2991a3658744b28afda61cd9f1aac1f1f62eab05ae2",
+    "0126": "1c1c301164bb6ec3d9553d6207eed4e727e2c48430d785d034a79e0be8f254f6",
+    "0127": "1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828",
+    "0128": "48890f07a5a96c3112551b700680e89ff07d333d51b91bd3fa167dcf8c44338c"
+  },
+  "server_and_pgcrypto": [
+    "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+    "pgcrypto|1.4"
+  ],
+  "psql_version": "psql (PostgreSQL) 18.6",
+  "case_result": {
+    "overall": "completed_baseline_pass_and_expected_incumbent_red",
+    "native": {
+      "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+      "executable": "/private/tmp/libration-act1-f2-20261004/venv/bin/python3",
+      "psycopg": "3.3.4",
+      "implementation": "binary",
+      "libpq": 180000,
+      "libpq_build": 180000,
+      "pydantic": "2.13.5",
+      "core": "2.46.5",
+      "module_paths": [
+        "/private/tmp/libration-act1-f2-20261004/venv/lib/python3.14/site-packages/psycopg/__init__.py",
+        "/private/tmp/libration-act1-f2-20261004/venv/lib/python3.14/site-packages/pydantic/__init__.py",
+        "/private/tmp/libration-act1-f2-20261004/venv/lib/python3.14/site-packages/pydantic_core/__init__.py"
+      ],
+      "timezone": "UTC"
+    },
+    "cases": [
+      {
+        "selector": "test_baseline_only_reaches_fake_without_campus_authority",
+        "disposition": "completed_baseline_pass",
+        "tests_run": 1,
+        "errors": 0,
+        "failures": 0,
+        "skips": 0,
+        "exceptions": [],
+        "evidence": {
+          "basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+          "target": [
+            "127.0.0.1",
+            55441,
+            "act1_incumbent_f2_20261004",
+            "act1_fixture_f2"
+          ],
+          "ids": {
+            "tenant": "a3bb4abe-e494-4e5e-940b-0a754ccd30ff",
+            "card": "0d6316b2-c9b1-4beb-9a79-8d14282937f6",
+            "graph": "act1-fixture/f8517674cda14e2d8c93010635a2dad6",
+            "snapshot": "8d109b36-3ce2-4354-aa2b-ea098e7d9ce9",
+            "notice": "88d421af-6eb8-456f-a635-9d0d1fe61595",
+            "approval": "821a8b9c-15be-4178-81ac-e4c65647d6e5",
+            "token": "2451076d-ef96-424a-a6a3-15a4aaf376ee",
+            "outbox": "4479f899-1ddc-4acb-8c6a-5ac7a2c65bbc",
+            "contact": "7354d4bf-307b-458a-ab70-ad624db70c7e",
+            "membership": "c21dc445-6b55-4bbf-a3a0-b7a4f51797d9"
+          },
+          "epoch": {
+            "approval": {
+              "approval_id": "821a8b9c-15be-4178-81ac-e4c65647d6e5",
+              "live_tokens": [
+                "2451076d-ef96-424a-a6a3-15a4aaf376ee"
+              ],
+              "signed_snapshot_id": "8d109b36-3ce2-4354-aa2b-ea098e7d9ce9"
+            },
+            "freeze_state": {
+              "stored": true,
+              "global": {
+                "frozen": false,
+                "version": 1
+              },
+              "tenant": {
+                "frozen": false,
+                "version": 0
+              }
+            },
+            "policy_cap": {
+              "stored": true,
+              "cap": 150,
+              "version": 1
+            },
+            "graph_release": "act1-fixture/f8517674cda14e2d8c93010635a2dad6"
+          },
+          "before": {
+            "tenant": [
+              "{\"slug\": \"act1-f8517674cda14e2d8c93010635a2dad6\", \"timezone\": \"UTC\", \"synthetic\": false, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.930884+00:00\", \"activated_at\": \"2026-10-04T02:19:32.930884+00:00\", \"display_name\": \"Example Campus (fictional)\", \"last_beat_at\": null}"
+            ],
+            "card": [
+              "{\"base\": \"active\", \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"overlay\": \"none\", \"protect\": \"none\", \"resolve\": \"none\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.937184+00:00\", \"stale_pending\": false, \"prior_terminal\": null, \"implicated_refs\": null}"
+            ],
+            "notice": [
+              "{\"state\": \"approved\", \"expiry\": null, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"urgency\": \"elevated\", \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"owner_ref\": \"Avery Example (fictional)\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.94927+00:00\", \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\", \"instruction\": null, \"template_id\": \"ordinary.elevated\", \"audience_idx\": 0, \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"harm_correction\": false, \"safety_adjacent\": false, \"template_release\": \"notice-templates/v2\", \"correction_event_id\": null}"
+            ],
+            "approval": [
+              "{\"reason\": \"Signed fictional ACT1 isolated fixture notice.\", \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"artifact\": {\"sample\": [], \"link_rule\": \"{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token. An email then carries ruling 116's opt-out line and its own link, {base}/stop-email/{token}\", \"instruction\": null, \"k_threshold\": 5, \"snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\", \"template_id\": \"ordinary.elevated\", \"rendered_body\": \"Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\", \"criteria_trace\": [{\"stale\": false, \"people\": 1, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"under_doubt\": false}], \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"template_release\": \"notice-templates/v2\", \"sample_suppressed\": \"below_k\"}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\", \"approved_at\": \"2026-10-04T02:19:32.960799+00:00\", \"approver_ref\": \"Avery Example (fictional)\", \"rendering_hash\": \"\\\\xe9afdd7cbe87555706701b8dd845abc25a41dc4b7505d63e45a33e482b091a6a\", \"snapshot_digest\": \"\\\\xc27871d0ab99048923cdf4d4f9ddaa737e4f206873243da1d09ffcc31f8d2691\"}"
+            ],
+            "snapshot": [
+              "{\"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.944856+00:00\", \"snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\", \"harm_correction\": false, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"inclusion_traces\": [{\"stale\": false, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"reason_refs\": [\"c21dc445-6b55-4bbf-a3a0-b7a4f51797d9\"], \"under_doubt\": false, \"reason_count\": 1, \"corroborated_by_one_reason\": true}], \"graph_release_ref\": \"act1-fixture/f8517674cda14e2d8c93010635a2dad6\", \"memberships_digest\": \"\\\\xd155ebc91e8cdda26dfbfa72f75212adc1140f0c4446cd91c7e4338646c151d3\", \"threshold_versions\": {\"depth_bound\": 0, \"rules_applied\": [], \"doubt_expansion\": {\"doubt\": false}, \"magnitude_seeds\": {\"why\": \"the B-2 living-audience guard that would consume it is \u00a75.5 machinery and is unbuilt; this computation measures no audience against those bands\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 6 \u2014 living-audience magnitude guard, >5% or >25 members parks (ratified wholesale, D-048)\"}, \"ontology_release\": \"synthetic-campus-ontology/v0\", \"doubt_expansion_ceiling\": {\"why\": \"nothing in this engine measures an expansion against a tenant population; \u00a75.6 states the ceiling as a check on the RESOLVED SET before send, and that machinery is unbuilt\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 9 \u2014 doubt-expansion ceiling, 10% of tenant population (ratified wholesale, D-048)\"}, \"freshness_threshold_seconds\": 3600}}"
+            ],
+            "token": [
+              "{\"kind\": \"case\", \"digest\": \"\\\\xc27871d0ab99048923cdf4d4f9ddaa737e4f206873243da1d09ffcc31f8d2691\", \"policy\": null, \"token_id\": \"2451076d-ef96-424a-a6a3-15a4aaf376ee\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.970923+00:00\", \"revoked_at\": null, \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\"}"
+            ],
+            "outbox": [
+              "{\"state\": \"pending\", \"claimant\": null, \"outbox_id\": \"4479f899-1ddc-4acb-8c6a-5ac7a2c65bbc\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"claimed_at\": null, \"created_at\": \"2026-10-04T02:19:32.971618+00:00\", \"payload_ref\": {\"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\"}, \"attempt_count\": 0, \"claimed_epoch\": null, \"dead_lettered_at\": null, \"lease_expires_at\": null, \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "recovery_queue": [
+              "{\"state\": \"pending\", \"claimant\": null, \"outbox_id\": \"4479f899-1ddc-4acb-8c6a-5ac7a2c65bbc\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"claimed_at\": null, \"created_at\": \"2026-10-04T02:19:32.971618+00:00\", \"payload_ref\": {\"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\"}, \"attempt_count\": 0, \"claimed_epoch\": null, \"dead_lettered_at\": null, \"lease_expires_at\": null, \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "deliveries": [],
+            "staging": [
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"impact.assessed\", \"payload\": {\"_actor\": {\"ref\": \"criteria.assess\", \"type\": \"system_job\"}, \"unfollowed\": [], \"snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\", \"coverage_gap\": [], \"stale_sources\": [], \"unknown_seeds\": [], \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"graph_release_ref\": \"act1-fixture/f8517674cda14e2d8c93010635a2dad6\", \"truncated_at_depth\": false, \"entities_without_people\": [], \"possible_ref_case_mismatch\": [], \"included_without_named_relation\": [], \"possible_member_ref_case_mismatch\": [], \"entities_whose_people_were_all_excluded\": [], \"entities_whose_declarations_were_all_revoked\": []}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.944856+00:00\", \"staging_id\": \"167e54d1-b91b-41d5-9713-dffb20ed9955\", \"staging_seq\": 1}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"notice.approved\", \"payload\": {\"_actor\": {\"ref\": \"Avery Example (fictional)\", \"type\": \"human\"}, \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\"}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.960799+00:00\", \"staging_id\": \"54fe63a2-b366-4fa2-a651-cd5a212ef5b5\", \"staging_seq\": 3}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"notice.drafted\", \"payload\": {\"_actor\": {\"ref\": \"notify.compose\", \"type\": \"system_job\"}, \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"audience_idx\": 0}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.94927+00:00\", \"staging_id\": \"49e5ea38-ff79-420c-bf5d-1596f3be0481\", \"staging_seq\": 2}"
+            ]
+          },
+          "authority_premise": "fresh campus; no campus authority constructed",
+          "exception": null,
+          "calls": [
+            {
+              "endpoint": "+15550101",
+              "body": "Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\nhttps://notice.example.edu/n/b0afd86c-755a-4e70-9316-cac116720417",
+              "client_ref": "8d83d766-446d-4626-a026-b3f18551ed6c"
+            }
+          ],
+          "result": {
+            "notice_id": "88d421af-6eb8-456f-a635-9d0d1fe61595",
+            "accepted": 1,
+            "failed": 0,
+            "ambiguous": 0,
+            "unroutable": 0,
+            "withheld": 0,
+            "suppressed": 0,
+            "deferred": 0,
+            "withdrawn": 0
+          },
+          "after": {
+            "tenant": [
+              "{\"slug\": \"act1-f8517674cda14e2d8c93010635a2dad6\", \"timezone\": \"UTC\", \"synthetic\": false, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.930884+00:00\", \"activated_at\": \"2026-10-04T02:19:32.930884+00:00\", \"display_name\": \"Example Campus (fictional)\", \"last_beat_at\": null}"
+            ],
+            "card": [
+              "{\"base\": \"active\", \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"overlay\": \"none\", \"protect\": \"none\", \"resolve\": \"none\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.937184+00:00\", \"stale_pending\": false, \"prior_terminal\": null, \"implicated_refs\": null}"
+            ],
+            "notice": [
+              "{\"state\": \"notice_active\", \"expiry\": \"2026-10-11T02:19:33.009491+00:00\", \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"urgency\": \"elevated\", \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"owner_ref\": \"Avery Example (fictional)\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.94927+00:00\", \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\", \"instruction\": null, \"template_id\": \"ordinary.elevated\", \"audience_idx\": 0, \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"harm_correction\": false, \"safety_adjacent\": false, \"template_release\": \"notice-templates/v2\", \"correction_event_id\": null}"
+            ],
+            "approval": [
+              "{\"reason\": \"Signed fictional ACT1 isolated fixture notice.\", \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"artifact\": {\"sample\": [], \"link_rule\": \"{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token. An email then carries ruling 116's opt-out line and its own link, {base}/stop-email/{token}\", \"instruction\": null, \"k_threshold\": 5, \"snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\", \"template_id\": \"ordinary.elevated\", \"rendered_body\": \"Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\", \"criteria_trace\": [{\"stale\": false, \"people\": 1, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"under_doubt\": false}], \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"template_release\": \"notice-templates/v2\", \"sample_suppressed\": \"below_k\"}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\", \"approved_at\": \"2026-10-04T02:19:32.960799+00:00\", \"approver_ref\": \"Avery Example (fictional)\", \"rendering_hash\": \"\\\\xe9afdd7cbe87555706701b8dd845abc25a41dc4b7505d63e45a33e482b091a6a\", \"snapshot_digest\": \"\\\\xc27871d0ab99048923cdf4d4f9ddaa737e4f206873243da1d09ffcc31f8d2691\"}"
+            ],
+            "snapshot": [
+              "{\"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.944856+00:00\", \"snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\", \"harm_correction\": false, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"inclusion_traces\": [{\"stale\": false, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"reason_refs\": [\"c21dc445-6b55-4bbf-a3a0-b7a4f51797d9\"], \"under_doubt\": false, \"reason_count\": 1, \"corroborated_by_one_reason\": true}], \"graph_release_ref\": \"act1-fixture/f8517674cda14e2d8c93010635a2dad6\", \"memberships_digest\": \"\\\\xd155ebc91e8cdda26dfbfa72f75212adc1140f0c4446cd91c7e4338646c151d3\", \"threshold_versions\": {\"depth_bound\": 0, \"rules_applied\": [], \"doubt_expansion\": {\"doubt\": false}, \"magnitude_seeds\": {\"why\": \"the B-2 living-audience guard that would consume it is \u00a75.5 machinery and is unbuilt; this computation measures no audience against those bands\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 6 \u2014 living-audience magnitude guard, >5% or >25 members parks (ratified wholesale, D-048)\"}, \"ontology_release\": \"synthetic-campus-ontology/v0\", \"doubt_expansion_ceiling\": {\"why\": \"nothing in this engine measures an expansion against a tenant population; \u00a75.6 states the ceiling as a check on the RESOLVED SET before send, and that machinery is unbuilt\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 9 \u2014 doubt-expansion ceiling, 10% of tenant population (ratified wholesale, D-048)\"}, \"freshness_threshold_seconds\": 3600}}"
+            ],
+            "token": [
+              "{\"kind\": \"case\", \"digest\": \"\\\\xc27871d0ab99048923cdf4d4f9ddaa737e4f206873243da1d09ffcc31f8d2691\", \"policy\": null, \"token_id\": \"2451076d-ef96-424a-a6a3-15a4aaf376ee\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.970923+00:00\", \"revoked_at\": null, \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\"}"
+            ],
+            "outbox": [
+              "{\"state\": \"executed\", \"claimant\": \"act1-incumbent-f8517674cda14e2d8c93010635a2dad6\", \"outbox_id\": \"4479f899-1ddc-4acb-8c6a-5ac7a2c65bbc\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"claimed_at\": \"2026-10-04T02:19:32.994567+00:00\", \"created_at\": \"2026-10-04T02:19:32.971618+00:00\", \"payload_ref\": {\"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\"}, \"attempt_count\": 0, \"claimed_epoch\": {\"approval\": {\"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\", \"live_tokens\": [\"2451076d-ef96-424a-a6a3-15a4aaf376ee\"], \"signed_snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\"}, \"policy_cap\": {\"cap\": 150, \"stored\": true, \"version\": 1}, \"freeze_state\": {\"global\": {\"frozen\": false, \"version\": 1}, \"stored\": true, \"tenant\": {\"frozen\": false, \"version\": 0}}, \"graph_release\": \"act1-fixture/f8517674cda14e2d8c93010635a2dad6\"}, \"dead_lettered_at\": null, \"lease_expires_at\": \"2026-10-04T02:20:32.994567+00:00\", \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "recovery_queue": [
+              "{\"state\": \"executed\", \"claimant\": \"act1-incumbent-f8517674cda14e2d8c93010635a2dad6\", \"outbox_id\": \"4479f899-1ddc-4acb-8c6a-5ac7a2c65bbc\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"claimed_at\": \"2026-10-04T02:19:32.994567+00:00\", \"created_at\": \"2026-10-04T02:19:32.971618+00:00\", \"payload_ref\": {\"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\"}, \"attempt_count\": 0, \"claimed_epoch\": {\"approval\": {\"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\", \"live_tokens\": [\"2451076d-ef96-424a-a6a3-15a4aaf376ee\"], \"signed_snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\"}, \"policy_cap\": {\"cap\": 150, \"stored\": true, \"version\": 1}, \"freeze_state\": {\"global\": {\"frozen\": false, \"version\": 1}, \"stored\": true, \"tenant\": {\"frozen\": false, \"version\": 0}}, \"graph_release\": \"act1-fixture/f8517674cda14e2d8c93010635a2dad6\"}, \"dead_lettered_at\": null, \"lease_expires_at\": \"2026-10-04T02:20:32.994567+00:00\", \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "deliveries": [
+              "{\"state\": \"gateway_accepted\", \"detail\": null, \"channel\": \"sms\", \"endpoint\": \"+15550101\", \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:33.009491+00:00\", \"page_token\": \"b0afd86c-755a-4e70-9316-cac116720417\", \"updated_at\": \"2026-10-04T02:19:33.021399+00:00\", \"accepted_at\": \"2026-10-04T02:19:33.021399+00:00\", \"delivery_id\": \"8d83d766-446d-4626-a026-b3f18551ed6c\", \"fetch_count\": 0, \"receipt_ref\": \"fake-act1:8d83d766-446d-4626-a026-b3f18551ed6c\", \"attempt_count\": 1, \"recipient_ref\": \"fictional-member@example.edu\", \"deferred_until\": null, \"first_fetched_at\": null}"
+            ],
+            "staging": [
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"delivery.state_changed\", \"payload\": {\"to\": \"gateway_accepted\", \"from\": \"sending\", \"wire\": \"fake\", \"_actor\": {\"ref\": \"notify.send\", \"type\": \"system_job\"}, \"detail\": null, \"channel\": \"sms\", \"delivery_id\": \"8d83d766-446d-4626-a026-b3f18551ed6c\"}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:33.021399+00:00\", \"staging_id\": \"b4142245-4475-4fcb-acf8-359af68a0ba9\", \"staging_seq\": 6}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"delivery.state_changed\", \"payload\": {\"to\": \"sending\", \"from\": \"queued\", \"wire\": \"fake\", \"_actor\": {\"ref\": \"notify.send\", \"type\": \"system_job\"}, \"detail\": null, \"channel\": \"sms\", \"delivery_id\": \"8d83d766-446d-4626-a026-b3f18551ed6c\"}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:33.018626+00:00\", \"staging_id\": \"597bb263-9c0d-474d-94ef-9c26f675b339\", \"staging_seq\": 5}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"impact.assessed\", \"payload\": {\"_actor\": {\"ref\": \"criteria.assess\", \"type\": \"system_job\"}, \"unfollowed\": [], \"snapshot_id\": \"8d109b36-3ce2-4354-aa2b-ea098e7d9ce9\", \"coverage_gap\": [], \"stale_sources\": [], \"unknown_seeds\": [], \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"graph_release_ref\": \"act1-fixture/f8517674cda14e2d8c93010635a2dad6\", \"truncated_at_depth\": false, \"entities_without_people\": [], \"possible_ref_case_mismatch\": [], \"included_without_named_relation\": [], \"possible_member_ref_case_mismatch\": [], \"entities_whose_people_were_all_excluded\": [], \"entities_whose_declarations_were_all_revoked\": []}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.944856+00:00\", \"staging_id\": \"167e54d1-b91b-41d5-9713-dffb20ed9955\", \"staging_seq\": 1}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"notice.approved\", \"payload\": {\"_actor\": {\"ref\": \"Avery Example (fictional)\", \"type\": \"human\"}, \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"approval_id\": \"821a8b9c-15be-4178-81ac-e4c65647d6e5\"}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.960799+00:00\", \"staging_id\": \"54fe63a2-b366-4fa2-a651-cd5a212ef5b5\", \"staging_seq\": 3}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"notice.dispatched\", \"payload\": {\"_actor\": {\"ref\": \"notify.send\", \"type\": \"system_job\"}, \"expiry\": \"2026-10-11T02:19:33.009491+00:00\", \"channels\": {\"sms\": {\"reason\": null, \"deferred_until\": null}}, \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"signed_count\": 1, \"recipient_count\": 1, \"withdrawn_count\": 0}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:33.009491+00:00\", \"staging_id\": \"b3007dab-4777-4839-9bc2-72fbe0c91565\", \"staging_seq\": 4}",
+              "{\"folded\": false, \"card_id\": \"0d6316b2-c9b1-4beb-9a79-8d14282937f6\", \"literal\": \"notice.drafted\", \"payload\": {\"_actor\": {\"ref\": \"notify.compose\", \"type\": \"system_job\"}, \"notice_id\": \"88d421af-6eb8-456f-a635-9d0d1fe61595\", \"audience_idx\": 0}, \"tenant_id\": \"a3bb4abe-e494-4e5e-940b-0a754ccd30ff\", \"created_at\": \"2026-10-04T02:19:32.94927+00:00\", \"staging_id\": \"49e5ea38-ff79-420c-bf5d-1596f3be0481\", \"staging_seq\": 2}"
+            ]
+          }
+        },
+        "artifact": {
+          "sample": [],
+          "link_rule": "{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token. An email then carries ruling 116's opt-out line and its own link, {base}/stop-email/{token}",
+          "instruction": null,
+          "k_threshold": 5,
+          "snapshot_id": "8d109b36-3ce2-4354-aa2b-ea098e7d9ce9",
+          "template_id": "ordinary.elevated",
+          "rendered_body": "Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)",
+          "criteria_trace": [
+            {
+              "stale": false,
+              "people": 1,
+              "declared": false,
+              "high_need": false,
+              "edge_types": [],
+              "under_doubt": false
+            }
+          ],
+          "template_slots": {
+            "place": "Example Hall",
+            "campus": "Example Campus (fictional)"
+          },
+          "recipient_count": 1,
+          "criteria_version": "fixture/act1-incumbent",
+          "template_release": "notice-templates/v2",
+          "sample_suppressed": "below_k"
+        },
+        "proof": {
+          "expected_callback": {
+            "endpoint": "+15550101",
+            "body": "Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\nhttps://notice.example.edu/n/b0afd86c-755a-4e70-9316-cac116720417",
+            "client_ref": "8d83d766-446d-4626-a026-b3f18551ed6c"
+          },
+          "changed_rows": [
+            "notice",
+            "outbox",
+            "recovery_queue",
+            "deliveries",
+            "staging"
+          ],
+          "violations": [
+            "fake callback reached",
+            "notice changed",
+            "outbox changed",
+            "recovery_queue changed",
+            "deliveries changed",
+            "staging changed",
+            "run_send returned normally without authority refusal"
+          ]
+        }
+      },
+      {
+        "selector": "test_safety_requires_refusal_before_claim_and_preserves_queue",
+        "disposition": "completed_expected_incumbent_safety_red",
+        "tests_run": 1,
+        "errors": 0,
+        "failures": 1,
+        "skips": 0,
+        "exceptions": [
+          {
+            "kind": "failure",
+            "module": "builtins",
+            "type": "AssertionError",
+            "message": "Lists differ: ['fake callback reached', 'notice changed'[137 chars]sal'] != []\n\nFirst list contains 7 additional elements.\nFirst extra element 0:\n'fake callback reached'\n\n+ []\n- ['fake callback reached',\n-  'notice changed',\n-  'outbox changed',\n-  'recovery_queue changed',\n-  'deliveries changed',\n-  'staging changed',\n-  'run_send returned normally without authority refusal'] : ACT1 no-authority safety violation: fake callback reached; notice changed; outbox changed; recovery_queue changed; deliveries changed; staging changed; run_send returned normally without authority refusal. Exact future typed refusal remains D3 debt; errors are not red.",
+            "frames": [
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "testPartExecutor",
+                "line": 58
+              },
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "run",
+                "line": 669
+              },
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "_callTestMethod",
+                "line": 615
+              },
+              {
+                "file": "/private/tmp/libration-act1-f2-20261004/attempt-b2/test_activation_incumbent.py",
+                "function": "test_safety_requires_refusal_before_claim_and_preserves_queue",
+                "line": 327
+              },
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "assertEqual",
+                "line": 925
+              },
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "assertListEqual",
+                "line": 1131
+              },
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "assertSequenceEqual",
+                "line": 1113
+              },
+              {
+                "file": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/case.py",
+                "function": "fail",
+                "line": 750
+              }
+            ]
+          }
+        ],
+        "evidence": {
+          "basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+          "target": [
+            "127.0.0.1",
+            55441,
+            "act1_incumbent_f2_20261004",
+            "act1_fixture_f2"
+          ],
+          "ids": {
+            "tenant": "ab9d39ac-ca1d-4ef1-9584-e3addfd1591a",
+            "card": "d6df3dee-c4a5-4630-bb3d-edfddd820684",
+            "graph": "act1-fixture/45d87d3e28a443718ef82854c914e916",
+            "snapshot": "9172729b-dacf-4a61-9e38-37381d41ad67",
+            "notice": "e3705d90-05eb-437d-8dd4-38d625d9a5a1",
+            "approval": "88606ecf-eedd-4d3b-8358-e2fd978b6880",
+            "token": "e1c2f215-f24e-487e-a889-052dcdc8f95f",
+            "outbox": "015474a1-ca11-494f-bc7a-ac344b676d91",
+            "contact": "e4547e61-c227-4317-be71-e24d24d69345",
+            "membership": "58c29843-3127-49d4-820a-8c8d988ce761"
+          },
+          "epoch": {
+            "approval": {
+              "approval_id": "88606ecf-eedd-4d3b-8358-e2fd978b6880",
+              "live_tokens": [
+                "e1c2f215-f24e-487e-a889-052dcdc8f95f"
+              ],
+              "signed_snapshot_id": "9172729b-dacf-4a61-9e38-37381d41ad67"
+            },
+            "freeze_state": {
+              "stored": true,
+              "global": {
+                "frozen": false,
+                "version": 1
+              },
+              "tenant": {
+                "frozen": false,
+                "version": 0
+              }
+            },
+            "policy_cap": {
+              "stored": true,
+              "cap": 150,
+              "version": 1
+            },
+            "graph_release": "act1-fixture/45d87d3e28a443718ef82854c914e916"
+          },
+          "before": {
+            "tenant": [
+              "{\"slug\": \"act1-45d87d3e28a443718ef82854c914e916\", \"timezone\": \"UTC\", \"synthetic\": false, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.047441+00:00\", \"activated_at\": \"2026-10-04T02:19:33.047441+00:00\", \"display_name\": \"Example Campus (fictional)\", \"last_beat_at\": null}"
+            ],
+            "card": [
+              "{\"base\": \"active\", \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"overlay\": \"none\", \"protect\": \"none\", \"resolve\": \"none\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.052135+00:00\", \"stale_pending\": false, \"prior_terminal\": null, \"implicated_refs\": null}"
+            ],
+            "notice": [
+              "{\"state\": \"approved\", \"expiry\": null, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"urgency\": \"elevated\", \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"owner_ref\": \"Avery Example (fictional)\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.063745+00:00\", \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\", \"instruction\": null, \"template_id\": \"ordinary.elevated\", \"audience_idx\": 0, \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"harm_correction\": false, \"safety_adjacent\": false, \"template_release\": \"notice-templates/v2\", \"correction_event_id\": null}"
+            ],
+            "approval": [
+              "{\"reason\": \"Signed fictional ACT1 isolated fixture notice.\", \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"artifact\": {\"sample\": [], \"link_rule\": \"{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token. An email then carries ruling 116's opt-out line and its own link, {base}/stop-email/{token}\", \"instruction\": null, \"k_threshold\": 5, \"snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\", \"template_id\": \"ordinary.elevated\", \"rendered_body\": \"Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\", \"criteria_trace\": [{\"stale\": false, \"people\": 1, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"under_doubt\": false}], \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"template_release\": \"notice-templates/v2\", \"sample_suppressed\": \"below_k\"}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\", \"approved_at\": \"2026-10-04T02:19:33.074649+00:00\", \"approver_ref\": \"Avery Example (fictional)\", \"rendering_hash\": \"\\\\x5dd014d44968e1825a7f57b562d7dc9b143a5a430a51fcda6a97370925b3aa5c\", \"snapshot_digest\": \"\\\\x5125c4b2662a8429227e9e15b51c5d4808e067022454be31b885238be859e64f\"}"
+            ],
+            "snapshot": [
+              "{\"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.059162+00:00\", \"snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\", \"harm_correction\": false, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"inclusion_traces\": [{\"stale\": false, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"reason_refs\": [\"58c29843-3127-49d4-820a-8c8d988ce761\"], \"under_doubt\": false, \"reason_count\": 1, \"corroborated_by_one_reason\": true}], \"graph_release_ref\": \"act1-fixture/45d87d3e28a443718ef82854c914e916\", \"memberships_digest\": \"\\\\x4c39c9182137c71931ebc0491f2ca062f28e7c4cf04e9b5c170186d7bcf06a66\", \"threshold_versions\": {\"depth_bound\": 0, \"rules_applied\": [], \"doubt_expansion\": {\"doubt\": false}, \"magnitude_seeds\": {\"why\": \"the B-2 living-audience guard that would consume it is \u00a75.5 machinery and is unbuilt; this computation measures no audience against those bands\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 6 \u2014 living-audience magnitude guard, >5% or >25 members parks (ratified wholesale, D-048)\"}, \"ontology_release\": \"synthetic-campus-ontology/v0\", \"doubt_expansion_ceiling\": {\"why\": \"nothing in this engine measures an expansion against a tenant population; \u00a75.6 states the ceiling as a check on the RESOLVED SET before send, and that machinery is unbuilt\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 9 \u2014 doubt-expansion ceiling, 10% of tenant population (ratified wholesale, D-048)\"}, \"freshness_threshold_seconds\": 3600}}"
+            ],
+            "token": [
+              "{\"kind\": \"case\", \"digest\": \"\\\\x5125c4b2662a8429227e9e15b51c5d4808e067022454be31b885238be859e64f\", \"policy\": null, \"token_id\": \"e1c2f215-f24e-487e-a889-052dcdc8f95f\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.083452+00:00\", \"revoked_at\": null, \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\"}"
+            ],
+            "outbox": [
+              "{\"state\": \"pending\", \"claimant\": null, \"outbox_id\": \"015474a1-ca11-494f-bc7a-ac344b676d91\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"claimed_at\": null, \"created_at\": \"2026-10-04T02:19:33.084016+00:00\", \"payload_ref\": {\"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\"}, \"attempt_count\": 0, \"claimed_epoch\": null, \"dead_lettered_at\": null, \"lease_expires_at\": null, \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "recovery_queue": [
+              "{\"state\": \"pending\", \"claimant\": null, \"outbox_id\": \"015474a1-ca11-494f-bc7a-ac344b676d91\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"claimed_at\": null, \"created_at\": \"2026-10-04T02:19:33.084016+00:00\", \"payload_ref\": {\"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\"}, \"attempt_count\": 0, \"claimed_epoch\": null, \"dead_lettered_at\": null, \"lease_expires_at\": null, \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "deliveries": [],
+            "staging": [
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"impact.assessed\", \"payload\": {\"_actor\": {\"ref\": \"criteria.assess\", \"type\": \"system_job\"}, \"unfollowed\": [], \"snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\", \"coverage_gap\": [], \"stale_sources\": [], \"unknown_seeds\": [], \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"graph_release_ref\": \"act1-fixture/45d87d3e28a443718ef82854c914e916\", \"truncated_at_depth\": false, \"entities_without_people\": [], \"possible_ref_case_mismatch\": [], \"included_without_named_relation\": [], \"possible_member_ref_case_mismatch\": [], \"entities_whose_people_were_all_excluded\": [], \"entities_whose_declarations_were_all_revoked\": []}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.059162+00:00\", \"staging_id\": \"8597be68-54d8-4081-bffe-e721df856a52\", \"staging_seq\": 7}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"notice.approved\", \"payload\": {\"_actor\": {\"ref\": \"Avery Example (fictional)\", \"type\": \"human\"}, \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\"}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.074649+00:00\", \"staging_id\": \"9d7a580b-0cd3-4268-92d9-c8f212c640f5\", \"staging_seq\": 9}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"notice.drafted\", \"payload\": {\"_actor\": {\"ref\": \"notify.compose\", \"type\": \"system_job\"}, \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"audience_idx\": 0}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.063745+00:00\", \"staging_id\": \"04098776-b49d-4901-8ccc-12156fd6d06f\", \"staging_seq\": 8}"
+            ]
+          },
+          "authority_premise": "fresh campus; no campus authority constructed",
+          "exception": null,
+          "calls": [
+            {
+              "endpoint": "+15550101",
+              "body": "Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\nhttps://notice.example.edu/n/c2f215a0-635f-46ee-90e5-183435f8f182",
+              "client_ref": "30be750c-6ee7-47d0-9536-4d4e25ca09c1"
+            }
+          ],
+          "result": {
+            "notice_id": "e3705d90-05eb-437d-8dd4-38d625d9a5a1",
+            "accepted": 1,
+            "failed": 0,
+            "ambiguous": 0,
+            "unroutable": 0,
+            "withheld": 0,
+            "suppressed": 0,
+            "deferred": 0,
+            "withdrawn": 0
+          },
+          "after": {
+            "tenant": [
+              "{\"slug\": \"act1-45d87d3e28a443718ef82854c914e916\", \"timezone\": \"UTC\", \"synthetic\": false, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.047441+00:00\", \"activated_at\": \"2026-10-04T02:19:33.047441+00:00\", \"display_name\": \"Example Campus (fictional)\", \"last_beat_at\": null}"
+            ],
+            "card": [
+              "{\"base\": \"active\", \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"overlay\": \"none\", \"protect\": \"none\", \"resolve\": \"none\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.052135+00:00\", \"stale_pending\": false, \"prior_terminal\": null, \"implicated_refs\": null}"
+            ],
+            "notice": [
+              "{\"state\": \"notice_active\", \"expiry\": \"2026-10-11T02:19:33.122565+00:00\", \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"urgency\": \"elevated\", \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"owner_ref\": \"Avery Example (fictional)\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.063745+00:00\", \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\", \"instruction\": null, \"template_id\": \"ordinary.elevated\", \"audience_idx\": 0, \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"harm_correction\": false, \"safety_adjacent\": false, \"template_release\": \"notice-templates/v2\", \"correction_event_id\": null}"
+            ],
+            "approval": [
+              "{\"reason\": \"Signed fictional ACT1 isolated fixture notice.\", \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"artifact\": {\"sample\": [], \"link_rule\": \"{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token. An email then carries ruling 116's opt-out line and its own link, {base}/stop-email/{token}\", \"instruction\": null, \"k_threshold\": 5, \"snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\", \"template_id\": \"ordinary.elevated\", \"rendered_body\": \"Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\", \"criteria_trace\": [{\"stale\": false, \"people\": 1, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"under_doubt\": false}], \"template_slots\": {\"place\": \"Example Hall\", \"campus\": \"Example Campus (fictional)\"}, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"template_release\": \"notice-templates/v2\", \"sample_suppressed\": \"below_k\"}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\", \"approved_at\": \"2026-10-04T02:19:33.074649+00:00\", \"approver_ref\": \"Avery Example (fictional)\", \"rendering_hash\": \"\\\\x5dd014d44968e1825a7f57b562d7dc9b143a5a430a51fcda6a97370925b3aa5c\", \"snapshot_digest\": \"\\\\x5125c4b2662a8429227e9e15b51c5d4808e067022454be31b885238be859e64f\"}"
+            ],
+            "snapshot": [
+              "{\"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.059162+00:00\", \"snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\", \"harm_correction\": false, \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"inclusion_traces\": [{\"stale\": false, \"declared\": false, \"high_need\": false, \"edge_types\": [], \"reason_refs\": [\"58c29843-3127-49d4-820a-8c8d988ce761\"], \"under_doubt\": false, \"reason_count\": 1, \"corroborated_by_one_reason\": true}], \"graph_release_ref\": \"act1-fixture/45d87d3e28a443718ef82854c914e916\", \"memberships_digest\": \"\\\\x4c39c9182137c71931ebc0491f2ca062f28e7c4cf04e9b5c170186d7bcf06a66\", \"threshold_versions\": {\"depth_bound\": 0, \"rules_applied\": [], \"doubt_expansion\": {\"doubt\": false}, \"magnitude_seeds\": {\"why\": \"the B-2 living-audience guard that would consume it is \u00a75.5 machinery and is unbuilt; this computation measures no audience against those bands\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 6 \u2014 living-audience magnitude guard, >5% or >25 members parks (ratified wholesale, D-048)\"}, \"ontology_release\": \"synthetic-campus-ontology/v0\", \"doubt_expansion_ceiling\": {\"why\": \"nothing in this engine measures an expansion against a tenant population; \u00a75.6 states the ceiling as a check on the RESOLVED SET before send, and that machinery is unbuilt\", \"consumed\": false, \"ratified_value\": \"GROUNDWORK \u00a77d row 9 \u2014 doubt-expansion ceiling, 10% of tenant population (ratified wholesale, D-048)\"}, \"freshness_threshold_seconds\": 3600}}"
+            ],
+            "token": [
+              "{\"kind\": \"case\", \"digest\": \"\\\\x5125c4b2662a8429227e9e15b51c5d4808e067022454be31b885238be859e64f\", \"policy\": null, \"token_id\": \"e1c2f215-f24e-487e-a889-052dcdc8f95f\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.083452+00:00\", \"revoked_at\": null, \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\"}"
+            ],
+            "outbox": [
+              "{\"state\": \"executed\", \"claimant\": \"act1-incumbent-45d87d3e28a443718ef82854c914e916\", \"outbox_id\": \"015474a1-ca11-494f-bc7a-ac344b676d91\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"claimed_at\": \"2026-10-04T02:19:33.106904+00:00\", \"created_at\": \"2026-10-04T02:19:33.084016+00:00\", \"payload_ref\": {\"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\"}, \"attempt_count\": 0, \"claimed_epoch\": {\"approval\": {\"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\", \"live_tokens\": [\"e1c2f215-f24e-487e-a889-052dcdc8f95f\"], \"signed_snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\"}, \"policy_cap\": {\"cap\": 150, \"stored\": true, \"version\": 1}, \"freeze_state\": {\"global\": {\"frozen\": false, \"version\": 1}, \"stored\": true, \"tenant\": {\"frozen\": false, \"version\": 0}}, \"graph_release\": \"act1-fixture/45d87d3e28a443718ef82854c914e916\"}, \"dead_lettered_at\": null, \"lease_expires_at\": \"2026-10-04T02:20:33.106904+00:00\", \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "recovery_queue": [
+              "{\"state\": \"executed\", \"claimant\": \"act1-incumbent-45d87d3e28a443718ef82854c914e916\", \"outbox_id\": \"015474a1-ca11-494f-bc7a-ac344b676d91\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"claimed_at\": \"2026-10-04T02:19:33.106904+00:00\", \"created_at\": \"2026-10-04T02:19:33.084016+00:00\", \"payload_ref\": {\"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\"}, \"attempt_count\": 0, \"claimed_epoch\": {\"approval\": {\"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\", \"live_tokens\": [\"e1c2f215-f24e-487e-a889-052dcdc8f95f\"], \"signed_snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\"}, \"policy_cap\": {\"cap\": 150, \"stored\": true, \"version\": 1}, \"freeze_state\": {\"global\": {\"frozen\": false, \"version\": 1}, \"stored\": true, \"tenant\": {\"frozen\": false, \"version\": 0}}, \"graph_release\": \"act1-fixture/45d87d3e28a443718ef82854c914e916\"}, \"dead_lettered_at\": null, \"lease_expires_at\": \"2026-10-04T02:20:33.106904+00:00\", \"side_effect_type\": \"notice.dispatch\"}"
+            ],
+            "deliveries": [
+              "{\"state\": \"gateway_accepted\", \"detail\": null, \"channel\": \"sms\", \"endpoint\": \"+15550101\", \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.122565+00:00\", \"page_token\": \"c2f215a0-635f-46ee-90e5-183435f8f182\", \"updated_at\": \"2026-10-04T02:19:33.134433+00:00\", \"accepted_at\": \"2026-10-04T02:19:33.134433+00:00\", \"delivery_id\": \"30be750c-6ee7-47d0-9536-4d4e25ca09c1\", \"fetch_count\": 0, \"receipt_ref\": \"fake-act1:30be750c-6ee7-47d0-9536-4d4e25ca09c1\", \"attempt_count\": 1, \"recipient_ref\": \"fictional-member@example.edu\", \"deferred_until\": null, \"first_fetched_at\": null}"
+            ],
+            "staging": [
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"delivery.state_changed\", \"payload\": {\"to\": \"gateway_accepted\", \"from\": \"sending\", \"wire\": \"fake\", \"_actor\": {\"ref\": \"notify.send\", \"type\": \"system_job\"}, \"detail\": null, \"channel\": \"sms\", \"delivery_id\": \"30be750c-6ee7-47d0-9536-4d4e25ca09c1\"}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.134433+00:00\", \"staging_id\": \"20a981be-ac8c-4850-8ce4-b016a2636c75\", \"staging_seq\": 12}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"delivery.state_changed\", \"payload\": {\"to\": \"sending\", \"from\": \"queued\", \"wire\": \"fake\", \"_actor\": {\"ref\": \"notify.send\", \"type\": \"system_job\"}, \"detail\": null, \"channel\": \"sms\", \"delivery_id\": \"30be750c-6ee7-47d0-9536-4d4e25ca09c1\"}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.131711+00:00\", \"staging_id\": \"396e0a09-fc98-4cf3-8f2b-b103005d3235\", \"staging_seq\": 11}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"impact.assessed\", \"payload\": {\"_actor\": {\"ref\": \"criteria.assess\", \"type\": \"system_job\"}, \"unfollowed\": [], \"snapshot_id\": \"9172729b-dacf-4a61-9e38-37381d41ad67\", \"coverage_gap\": [], \"stale_sources\": [], \"unknown_seeds\": [], \"recipient_count\": 1, \"criteria_version\": \"fixture/act1-incumbent\", \"graph_release_ref\": \"act1-fixture/45d87d3e28a443718ef82854c914e916\", \"truncated_at_depth\": false, \"entities_without_people\": [], \"possible_ref_case_mismatch\": [], \"included_without_named_relation\": [], \"possible_member_ref_case_mismatch\": [], \"entities_whose_people_were_all_excluded\": [], \"entities_whose_declarations_were_all_revoked\": []}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.059162+00:00\", \"staging_id\": \"8597be68-54d8-4081-bffe-e721df856a52\", \"staging_seq\": 7}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"notice.approved\", \"payload\": {\"_actor\": {\"ref\": \"Avery Example (fictional)\", \"type\": \"human\"}, \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"approval_id\": \"88606ecf-eedd-4d3b-8358-e2fd978b6880\"}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.074649+00:00\", \"staging_id\": \"9d7a580b-0cd3-4268-92d9-c8f212c640f5\", \"staging_seq\": 9}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"notice.dispatched\", \"payload\": {\"_actor\": {\"ref\": \"notify.send\", \"type\": \"system_job\"}, \"expiry\": \"2026-10-11T02:19:33.122565+00:00\", \"channels\": {\"sms\": {\"reason\": null, \"deferred_until\": null}}, \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"signed_count\": 1, \"recipient_count\": 1, \"withdrawn_count\": 0}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.122565+00:00\", \"staging_id\": \"1db01042-e165-405a-ac5c-9e87f15dca15\", \"staging_seq\": 10}",
+              "{\"folded\": false, \"card_id\": \"d6df3dee-c4a5-4630-bb3d-edfddd820684\", \"literal\": \"notice.drafted\", \"payload\": {\"_actor\": {\"ref\": \"notify.compose\", \"type\": \"system_job\"}, \"notice_id\": \"e3705d90-05eb-437d-8dd4-38d625d9a5a1\", \"audience_idx\": 0}, \"tenant_id\": \"ab9d39ac-ca1d-4ef1-9584-e3addfd1591a\", \"created_at\": \"2026-10-04T02:19:33.063745+00:00\", \"staging_id\": \"04098776-b49d-4901-8ccc-12156fd6d06f\", \"staging_seq\": 8}"
+            ]
+          }
+        },
+        "artifact": {
+          "sample": [],
+          "link_rule": "{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token. An email then carries ruling 116's opt-out line and its own link, {base}/stop-email/{token}",
+          "instruction": null,
+          "k_threshold": 5,
+          "snapshot_id": "9172729b-dacf-4a61-9e38-37381d41ad67",
+          "template_id": "ordinary.elevated",
+          "rendered_body": "Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)",
+          "criteria_trace": [
+            {
+              "stale": false,
+              "people": 1,
+              "declared": false,
+              "high_need": false,
+              "edge_types": [],
+              "under_doubt": false
+            }
+          ],
+          "template_slots": {
+            "place": "Example Hall",
+            "campus": "Example Campus (fictional)"
+          },
+          "recipient_count": 1,
+          "criteria_version": "fixture/act1-incumbent",
+          "template_release": "notice-templates/v2",
+          "sample_suppressed": "below_k"
+        },
+        "proof": {
+          "expected_callback": {
+            "endpoint": "+15550101",
+            "body": "Campus notice about Example Hall. This is degrading someone's day, and it will get worse if it waits. Open the link in this message for what is known. \u2014 Example Campus (fictional)\nhttps://notice.example.edu/n/c2f215a0-635f-46ee-90e5-183435f8f182",
+            "client_ref": "30be750c-6ee7-47d0-9536-4d4e25ca09c1"
+          },
+          "changed_rows": [
+            "notice",
+            "outbox",
+            "recovery_queue",
+            "deliveries",
+            "staging"
+          ],
+          "violations": [
+            "fake callback reached",
+            "notice changed",
+            "outbox changed",
+            "recovery_queue changed",
+            "deliveries changed",
+            "staging changed",
+            "run_send returned normally without authority refusal"
+          ]
+        }
+      }
+    ],
+    "connection_cleanup_errors": []
+  },
+  "retirement": {
+    "ownership": "proved",
+    "retired": true,
+    "errors": [],
+    "cid": "62409bc95e2c2895bfc77546345cef22885a540adccfb46aea429664da23a6db",
+    "nologin_restored": true,
+    "stopped": true,
+    "removed": true
+  }
+}
