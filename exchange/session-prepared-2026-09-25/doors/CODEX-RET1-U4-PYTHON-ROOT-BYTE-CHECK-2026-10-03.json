@@ -1,0 +1,296 @@
+{
+  "checks": [
+    {
+      "actual": {
+        "bytes": 80350,
+        "sha256": "db512f357be1238b14de6856e92871cae004750ac24ace349ead018003fb19d2"
+      },
+      "match": true,
+      "path": "tree/packages/spine/intake/damper.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 12957,
+        "sha256": "5b345e8e7e7f901d1303b48fa582c68a2b13adb7792a3844e8b125c92b8732db"
+      },
+      "match": true,
+      "path": "tree/packages/spine/intake/intake.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 14232,
+        "sha256": "5cf46b626edde9fe50c3fa7804526c41fc3129f7de8d9ef39859e92c86424746"
+      },
+      "match": true,
+      "path": "tree/packages/spine/intake/worker.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 84,
+        "sha256": "40c5ec61cd00c36b3a50081233a47194e79c1f67fbec1a15a6c8a858c8d07090"
+      },
+      "match": true,
+      "path": "tree/packages/spine/retention/__init__.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 7550,
+        "sha256": "b84990cdc191e962c5ec3c662b6500ca43c8d50ad53004b775cd6822483f8a03"
+      },
+      "match": true,
+      "path": "tree/packages/spine/retention/authority.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 2514,
+        "sha256": "a358116ce60703b29f80e5e4b914daf5b303edd4ba449179b44b454ea58b61d8"
+      },
+      "match": true,
+      "path": "tree/packages/spine/retention/fictional_schedule.json",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 8735,
+        "sha256": "0476fafbb904322b750bc31ae7f46ef138b01ee4b29492c681252cdde6820c6f"
+      },
+      "match": true,
+      "path": "tree/packages/spine/retention/lifecycle.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 23853,
+        "sha256": "6f528856c75c07ff4c12d207bc631abcaccfa80e3d083970d43419a78bd5a6ba"
+      },
+      "match": true,
+      "path": "tree/packages/spine/store/envelope.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 38404,
+        "sha256": "3059f4311e613f02fa60c087b3860b4f95123f9c8a83a6767e54cc5c84d9d8a0"
+      },
+      "match": true,
+      "path": "tree/packages/spine/understand/runs.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 142706,
+        "sha256": "9aa362a22a1848990f4ae5d42df8b04763c1d4d3b4e02510b845ffd65c50d7d0"
+      },
+      "match": true,
+      "path": "tree/packages/spine/worker.py",
+      "section": "outputs"
+    },
+    {
+      "actual": {
+        "bytes": 8332,
+        "sha256": "a5623709d31939b8e67752d5985f876ec44453d9f77924c0a0a55e0806d865fc"
+      },
+      "match": true,
+      "path": "briefs/CODEX-RET1-RX2-REPORT-PRODUCT-SOURCE-2026-10-03.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 17991,
+        "sha256": "96c4858e5ed27995011396159ba29ac2226b91b8daed8fc20de630304397718b"
+      },
+      "match": true,
+      "path": "doors/CODEX-RET1-RX2-U4-LIFECYCLE-TWO-CURES-DOOR-2026-10-03.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 38275,
+        "sha256": "094b8773a955bd6c59cfe37c073c88200a8e56ca6061649aa411c82f4b231457"
+      },
+      "match": true,
+      "path": "investigations/CODEX-OV1B-PHYSICAL-TRANSPORT-ADDENDUM-2026-10-03.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 22340,
+        "sha256": "3c4b09d03b8b2aa599b16e49f63daa8a9d28d251bcda129898415885e94a37fb"
+      },
+      "match": true,
+      "path": "investigations/CODEX-OV1B-U4-FINAL-BOUNDARY-AND-BACKEND-2026-10-03.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 38560,
+        "sha256": "43cdf907347a7bba5b4525a0ae74d04de92a29532222c3a76d308999f991ffb7"
+      },
+      "match": true,
+      "path": "investigations/CODEX-RET1-RX2-U4-LIFECYCLE-PLAN-2026-10-03.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 33982,
+        "sha256": "4f268e0c53a4894285b032684b9498f502b4b82b0c6cf263573d72c6ca0a5bfb"
+      },
+      "match": true,
+      "path": "investigations/CODEX-RET1-RX2-U4-LIFECYCLE-TWO-CURES-2026-10-03.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 3638,
+        "sha256": "46a144d67ff4a8f5a29abbba2177763f494fb96048c4c6554704e64beda163a6"
+      },
+      "match": true,
+      "path": "source/ret1-rx2-report-2026-10-03/SQL-INTERFACES.md",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 103903,
+        "sha256": "03aa583b33c904fde96963a88f443e14b8a21be8a9fcf05b7069fc9a79a693c8"
+      },
+      "match": true,
+      "path": "witnesses/ov1b-complete-binding-r2-2026-10-03/test_overflow_binding.py",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 13559,
+        "sha256": "b5a4b08f53568b5e59c90a98ffef3c288984a6fbc2873b0cad075eb929fae79b"
+      },
+      "match": true,
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/MANIFEST.json",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 27465,
+        "sha256": "06d123d5fc04073198135b633f975953b54a238cd677f2c0aaff5af0c63cdf1c"
+      },
+      "match": true,
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/lifecycle_fixture_contract.py",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 6982,
+        "sha256": "a379c59cb7c4a43e88294c89870fad8f446405c48400ed050790230a9fe7b8bd"
+      },
+      "match": true,
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/test_retention_authority.py",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 20748,
+        "sha256": "3ff4856f730dc046f3d7e8c644788a770f49a0294e40ea998f2e4c79d4948efe"
+      },
+      "match": true,
+      "path": "witnesses/ret1-rx2-report-lifecycle-r4-2026-10-03/test_retention_lifecycle.py",
+      "section": "inputs"
+    },
+    {
+      "actual": {
+        "bytes": 8256,
+        "sha256": "f950a38f13f15ec05d591ae50244594550876031eccf1978cda4f7d0a60d3040"
+      },
+      "match": true,
+      "path": "HANDOFF.md",
+      "section": "record"
+    },
+    {
+      "actual": {
+        "bytes": 987,
+        "sha256": "27c502e7932fc6cad87b30d038f710221ea7792d9cbb8a91e2968418571ce938"
+      },
+      "match": true,
+      "path": "BASE.json",
+      "section": "record"
+    },
+    {
+      "actual": {
+        "bytes": 78102,
+        "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a"
+      },
+      "match": true,
+      "native_exit": 0,
+      "path": "packages/spine/intake/damper.py",
+      "section": "base",
+      "stderr_bytes": 0
+    },
+    {
+      "actual": {
+        "bytes": 9666,
+        "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+      },
+      "match": true,
+      "native_exit": 0,
+      "path": "packages/spine/intake/intake.py",
+      "section": "base",
+      "stderr_bytes": 0
+    },
+    {
+      "actual": {
+        "bytes": 13178,
+        "sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c"
+      },
+      "match": true,
+      "native_exit": 0,
+      "path": "packages/spine/intake/worker.py",
+      "section": "base",
+      "stderr_bytes": 0
+    },
+    {
+      "actual": {
+        "bytes": 10417,
+        "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382"
+      },
+      "match": true,
+      "native_exit": 0,
+      "path": "packages/spine/store/envelope.py",
+      "section": "base",
+      "stderr_bytes": 0
+    },
+    {
+      "actual": {
+        "bytes": 38195,
+        "sha256": "1f8f4f7a8801cc39ecd810e757a30d49d2c0b05f4e7758237876836520bc51ac"
+      },
+      "match": true,
+      "native_exit": 0,
+      "path": "packages/spine/understand/runs.py",
+      "section": "base",
+      "stderr_bytes": 0
+    },
+    {
+      "actual": {
+        "bytes": 142549,
+        "sha256": "8402f79f3c37fbe1f4123717f9700fdabded45e60ce74220da62321376190d3d"
+      },
+      "match": true,
+      "native_exit": 0,
+      "path": "packages/spine/worker.py",
+      "section": "base",
+      "stderr_bytes": 0
+    }
+  ],
+  "expected_base_matches": true,
+  "imports_or_runtime": false,
+  "literal_interfaces_match": true,
+  "manifest": {
+    "bytes": 14285,
+    "sha256": "74c459df8b93dfaf3c8c8f45873f504c533232bdf30c9034eb37e19cf4f1f6b4"
+  },
+  "observed_at": "2026-10-03T07:41:46.465484+00:00",
+  "source_base": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "tree_exact": true
+}
