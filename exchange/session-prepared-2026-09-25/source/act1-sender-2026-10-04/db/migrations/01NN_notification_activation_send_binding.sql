@@ -44,6 +44,90 @@ ALTER TABLE spine.delivery_projections ADD CONSTRAINT notice_delivery_id_bundle_
 ALTER TABLE spine.delivery_projections ADD CONSTRAINT notice_delivery_id_authorize_act_id_fk FOREIGN KEY(tenant_id,origin_authorize_act_id) REFERENCES activation.notice_acts(tenant_id,act_id);
 ALTER TABLE spine.delivery_projections ADD CONSTRAINT notice_delivery_id_outbox_id_fk FOREIGN KEY(tenant_id,origin_outbox_id) REFERENCES spine.outbox(tenant_id,outbox_id);
 
+-- Preserve the controlling 0089 whole-row history law. The earlier ALWAYS
+-- aa_notice_origin guard alone derives and protects the preparation marker;
+-- its server-derived change is the sole additional whole-row exclusion.
+-- Every other byte of the 0089 declaration/body is retained. No attachment,
+-- owner, ACL, security setting or legal state edge is changed here.
+CREATE OR REPLACE FUNCTION spine.delivery_moves_are_lawful() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    mutable text[] := ARRAY['state', 'detail', 'receipt_ref',
+                            'attempt_count', 'updated_at',
+                            'first_fetched_at', 'fetch_count',
+                            'deferred_until', 'accepted_at', 'preparation_transaction_id'];
+BEGIN
+    IF (to_jsonb(NEW) - mutable) IS DISTINCT FROM (to_jsonb(OLD) - mutable)
+    THEN
+        RAISE EXCEPTION 'delivery %: who was messaged, on what channel, at '
+            'what address, under which notice, and the capability token '
+            'that addresses their page — all history, not fields. Only '
+            'state (through the edge list), detail, the once-filled '
+            'receipt, the fetch record, the deferral clock, and the '
+            'mover''s bookkeeping may change', OLD.delivery_id;
+    END IF;
+    IF OLD.receipt_ref IS NOT NULL
+       AND NEW.receipt_ref IS DISTINCT FROM OLD.receipt_ref THEN
+        RAISE EXCEPTION 'delivery %: the provider receipt is what a '
+            'carrier answer is matched against — it fills once and never '
+            'moves', OLD.delivery_id;
+    END IF;
+    -- 0089's ONE addition: the accept moment is the anchor Q-28's
+    -- prefetch window measures from, and an anchor that can be re-dated
+    -- is the defect that migration cured. Email reaches an accept-class
+    -- rung TWICE (`dispatched`, then `gateway_accepted` when the MX
+    -- answers) — the second one dies here.
+    IF OLD.accepted_at IS NOT NULL
+       AND NEW.accepted_at IS DISTINCT FROM OLD.accepted_at THEN
+        RAISE EXCEPTION 'delivery %: the accept moment was % — it is the '
+            'anchor a suppression window measures from and it fills once, '
+            'because a later provider event is not a second accept',
+            OLD.delivery_id, OLD.accepted_at;
+    END IF;
+    IF OLD.first_fetched_at IS NOT NULL
+       AND NEW.first_fetched_at IS DISTINCT FROM OLD.first_fetched_at THEN
+        RAISE EXCEPTION 'delivery %: the first fetch already happened at % '
+            '— a later tap is counted, never re-dated', OLD.delivery_id,
+            OLD.first_fetched_at;
+    END IF;
+    IF NEW.fetch_count < OLD.fetch_count THEN
+        RAISE EXCEPTION 'delivery %: fetches are counted forward only',
+            OLD.delivery_id;
+    END IF;
+    IF OLD.deferred_until IS NOT NULL AND NEW.deferred_until IS NOT NULL
+       AND NEW.deferred_until > OLD.deferred_until THEN
+        RAISE EXCEPTION 'delivery %: a deferral may be lifted or brought '
+            'forward, never pushed back — a hold that can always be '
+            'extended is a drop with a clock on it', OLD.delivery_id;
+    END IF;
+    IF (OLD.state, NEW.state) IN (
+        ('queued','sending'),
+        -- D6's ONE addition: a held row ends WITH its notice — withdrawn
+        -- before sending, its reason in detail, the human's act sealed
+        -- beside it as notice.resolved/expired.
+        ('queued','endpoint_suppressed'),
+        -- 0088's ONE addition: the ESP accept's own rung. `dispatched`
+        -- had four ways OUT and no way IN, so §5.6a's email row was
+        -- unreachable and an ESP's "accepted" was recorded at the rung
+        -- only the recipient's MX can grant.
+        ('sending','dispatched'),
+        ('sending','gateway_accepted'), ('sending','failed'),
+        ('sending','outcome_ambiguous'),
+        ('gateway_accepted','carrier_delivered'),
+        ('gateway_accepted','failed'),
+        ('gateway_accepted','confirmed_read'),
+        ('carrier_delivered','confirmed_read'),
+        ('dispatched','gateway_accepted'), ('dispatched','failed'),
+        ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous')
+    ) OR OLD.state = NEW.state THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'delivery % may not move % → %: the honest-state '
+        'machine has no such edge — a record that walked it would be '
+        'dressing one fact as another', OLD.delivery_id, OLD.state,
+        NEW.state;
+END $$;
+
 CREATE TABLE activation.notice_delivery_admissions (
   tenant_id uuid NOT NULL,
   delivery_id uuid NOT NULL,

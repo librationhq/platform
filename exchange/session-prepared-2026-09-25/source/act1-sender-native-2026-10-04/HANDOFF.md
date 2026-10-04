@@ -188,3 +188,234 @@ destinations remain absent and R2 is UNARMED/UNRUN; this new literal grants no
 execution. No SQL, Docker, native, tests, Git writes or network operations occurred.
 Q39–Q46 and prior holds remain. Stop pending independent checker/root review and
 any separately authorized R2 dispatch. No self-acceptance or native pass is claimed.
+
+## R3 prospective support correction — source only, UNARMED/UNRUN
+
+Delegated T2 SUPPORT MAKER under CODEX-ACT1-SENDER-R3-SUPPORT-MAKER-2026-10-04.md; independent door/root review remains required. No authored module, test, SQL, DB, Docker, acquisition, runtime or Git action occurred in this source preparation. The preceding 12,157-byte R2 HANDOFF prefix is preserved exactly. Historical results remain unchanged.
+
+R2's recorded apparatus label is corrected by the independent integration door: its positive test actually entered the real product path and raised native P0001 in delivery_moves_are_lawful during queued-to-sending. Three later methods remain UNRUN. This revision removes BOTH blanket branches: Result.capture no longer treats kind=error as apparatus, and main no longer treats result.errors as apparatus. Captures still retain the complete original unittest/native diagnostic record, including error subtests. Exact witness _fixture frames identify preflight; exact witness or unittest lifecycle frames identify setup/teardown/cleanup; an exact caller interrupted frame identifies the bounded deadline. A frame at the exact witness selector identifies executed-test failures as semantic_failure/native RED. Missing test-body evidence remains incomplete execution. External construction/capture exceptions and cleanup errors stay apparatus/incomplete custody. The unchanged R2 error trace has its exact witness selector and _run/product frames, with no _fixture/lifecycle/interrupted frame, so the repaired source would classify it semantic_failure. This is a source consequence, not execution or rewriting of saved R2 evidence.
+
+The existing authenticated-owner catalog capture retains its original inventory and now adds full pg_get_functiondef text, actual hash, signature, owner/security/config/ACL and trigger-function kind/arguments/return type for the two named guards only. The caller explicitly requires incumbent-only after_store_apply, and exactly incumbent plus ACT1 after_sender_apply/after_apply/before_test/after_test. Missing, extra or mismatched focused identities or definition/hash mismatch raise apparatus errors; phase is never inferred from available rows. Existing ALWAYS-trigger identity/order evidence is preserved. No query was executed during preparation.
+
+R3 changes only prospective identity/input pins plus caller classification/catalog evidence. Every controller function body remains byte-identical to R2, including setup/create/recovery/ownership/retirement and stop/UNRUN policy. Fixture, first four witness methods/order, 158-main/128-migration/33-module maps, native/wheels/acquisition, budgets/roles/image/pull-never/isolation are unchanged. A semantic failure remains RED and the parent preserves its existing stopping policy. Q39–Q46 and all other holds persist; the rejected fifteen-case store operation stays stopped and untouched.
+
+Future exact dispatch ACT1-SENDER-FIRST-4-R3-20261004; private /private/tmp/libration-act1-sender-first-20261004-r3; public evidence/act1-sender-first-2026-10-04/attempt-r3. Both were absent at source save. R3 is UNARMED/UNRUN; source preparation grants no runtime or acceptance.
+
+Root-delivered qualified product input pins and static preservation proof:
+
+{
+  "qualified_product_inputs": {
+    "sender_sql": [
+      "source/act1-sender-2026-10-04/db/migrations/01NN_notification_activation_send_binding.sql",
+      40434,
+      "856ce968fd4b964c110c56c1fbb227f7da01b4ab5f6865e89f8d2d11fdcb1c69"
+    ],
+    "custody_4": [
+      "source/act1-sender-2026-10-04/HANDOFF.md",
+      31594,
+      "e1734fc0f93dcc3f8b154135cded501c8acab01d2923117353448d4f4d606d36"
+    ],
+    "custody_5": [
+      "source/act1-sender-2026-10-04/MANIFEST.json",
+      15715,
+      "3443d586571d1ed606842bc415b9da96b1d2cacfa325956e54ac45b85a7e1fea"
+    ]
+  },
+  "proof": {
+    "changed_caller_nodes": [
+      "catalog",
+      "Result",
+      "main"
+    ],
+    "all_controller_functions_byte_identical": {
+      "sha": [
+        52,
+        "fc34e9bc84813da0380222e9d74c60094d9779ffec78356a51ae065833b3b3d0"
+      ],
+      "checked": [
+        160,
+        "ef7b9fd5077b843121b2a7bf12423f4ca3ea8cfe95e6cdebf46b44dcabc58617"
+      ],
+      "save": [
+        457,
+        "0e10d7f8ae199ebd926bbacd86b72342d73eeb4b32aada04956dca755ac1949d"
+      ],
+      "redacted": [
+        452,
+        "76bb8fb6d05c96f63a597919426d1bf61cfd824b1f65e51feef2a57f1196804d"
+      ],
+      "interrupted": [
+        316,
+        "51db65671c438fedf6b40c2e654ca5cf371c990f93a2c8c942f2a2471da8b378"
+      ],
+      "remaining": [
+        158,
+        "11d81fff7da8bfc46cf4834fbdd1e626231b05fadbc85bd46c4b2d7a70bfde90"
+      ],
+      "terminate": [
+        713,
+        "93238c3755fe9da4ce921f59eb68d5e94003eb7dd09128a61c898a9c45bf5710"
+      ],
+      "command": [
+        1465,
+        "b7f9a1320c28d1f324994087d2fc1f904f0c1a07c7dec82c6240a234dcbf168b"
+      ],
+      "docker": [
+        167,
+        "ecd55b2729ae91300c20e565e629afee630a6f8ce10f1d287842e8a7204e613f"
+      ],
+      "site_identity": [
+        574,
+        "f48a96a37e784d080230238a8bbe30758219b603326a4c8eefab40bdb72b2ccc"
+      ],
+      "inspect": [
+        761,
+        "f72c73d7c03fe0c7808c48d533e608794899024a88f31dd3ebc1abd689c275fd"
+      ],
+      "owned": [
+        325,
+        "0a4ee7313a944026ffe2f19f2fe8477f09b49b7dd115b8e0d14efbe7b2c27a03"
+      ],
+      "psql": [
+        210,
+        "ed13fac3ffe86a0f5417cb5aed9c0d200bbbf101cb98b34582726251764da459"
+      ],
+      "problem": [
+        411,
+        "599fb6016cfc9c4e67cf62b528375661542b0f149eee6f4c1c95dda75782bd77"
+      ],
+      "source_identity": [
+        141,
+        "2e6a608e783acdaf9bf757f31328ff1323184d8c7a74e67fb788bd9f4facd503"
+      ],
+      "acquisition_identity": [
+        983,
+        "3b79acfe7834e696a20ade71121fd06560a66c65a81b3d646e16741a0bcfe01a"
+      ],
+      "basis": [
+        192,
+        "3d7baa5158c2ed6d62b74573e70b719adac22185a39207bc37506548c5a322f0"
+      ],
+      "materialize": [
+        1402,
+        "9ea3433c6e64a326585ecdc14a537c853662adae111dc37ec26403c94168b6c2"
+      ],
+      "ensure_owned": [
+        166,
+        "11d0322e8231d011476087123989dcbd2b9cc0310bcff0337970821e3d85e51a"
+      ],
+      "retire": [
+        2616,
+        "837fbced843b22e93389117daeede79763fbc9a64a048a0cefc1880c2de0eca3"
+      ],
+      "captured_files": [
+        167,
+        "23c5e5b7d1a470617bc31efa7a44498c483df7c1c36b672d8763aa39e34c9206"
+      ],
+      "read_child": [
+        436,
+        "42ff71dd19d39b632742c7eb7786c345483fb1844f23c2acaa5f0dfd9124462b"
+      ],
+      "run_case": [
+        7015,
+        "0bd46dff20effa8e863d78fec058aaff73d2f3caf8e0e7bb603c82f5d03771be"
+      ],
+      "run": [
+        2707,
+        "263d7d9549c22ab7b0391474fc7a7137f9c9a0ad5081a5a0e8bcaab9e6d7184d"
+      ],
+      "main": [
+        741,
+        "2980fb4414c8ec2a5578c28a1c0c8af620eaa83a4000f04daa62abcbb28f2186"
+      ]
+    },
+    "unchanged_caller_nodes": {
+      "sha": [
+        52,
+        "fc34e9bc84813da0380222e9d74c60094d9779ffec78356a51ae065833b3b3d0"
+      ],
+      "checked": [
+        157,
+        "8b3445355e8e2c0a8fc1c42517c95ccc603e3c95797d3bc8387690e784a5cfe5"
+      ],
+      "exception_info": [
+        851,
+        "ed6937234cec9e02175bf08c8c0c3db3834d2a4651f3725a85261f584af82bd4"
+      ],
+      "encode": [
+        256,
+        "2cd08ef3d7653ccc295f39360a773a76f5ff2f47c716a2c6eaf92ebee89268a5"
+      ],
+      "write": [
+        117,
+        "3655ff9d4a2752c9f2ae6f987fb989281e1ca918fdede78cfad7c2e7af54f986"
+      ],
+      "load_exact": [
+        505,
+        "fa2fc90085b8c37c8191055e2ca3868fd949d2886b39c50835e8efd20fe86504"
+      ],
+      "rows": [
+        161,
+        "edb242b21574bb6761cd8e737b16eb67fa61d2a50da769106020f920d88da2b5"
+      ],
+      "one": [
+        143,
+        "16d734aab39f4687904394a69a120272837158461eebed2c7a42ef5c4aaa14e5"
+      ],
+      "modules": [
+        2024,
+        "48c18368e6110793d17f2bb969e4b6b0106b8f851d0e3bd7397537f196cc6684"
+      ],
+      "capture_inventory": [
+        391,
+        "f843031499a32834bae49c57362af3daa5112e67f35832efdeff8cf433b11201"
+      ],
+      "result_record": [
+        595,
+        "5fec8f3eae98414652b63ef46a4ed4d9992cb51f327690421633a18a10bd0fe1"
+      ],
+      "interrupted": [
+        87,
+        "d05c34256a9824608919da2a01a89b2496a419ef12b61cd47b6909ae263c651d"
+      ]
+    },
+    "R2_support_pins": {
+      "case_caller.py": [
+        47008,
+        "0af994de2f9f42152876436c31cf970ed8d7ce1d25c5e7f7c50662b8c673b8a1"
+      ],
+      "operate.py": [
+        53074,
+        "6957be2ff7bf89fa805a77ac5b941f46568db2d167fad4ae36021a1e4d6bedca"
+      ],
+      "HANDOFF.md": [
+        12157,
+        "a6b087e75ceb32b3c8318aa6b11c1b22f4fe7afd9c4627b0672f21ac8dc5a8ab"
+      ],
+      "MANIFEST.json": [
+        82785,
+        "e5df45504b869b171f71014129e6d75692cc55e5293e9b54fdd16cc9c4190450"
+      ]
+    },
+    "fixture": [
+      19560,
+      "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+    ],
+    "witness": [
+      30098,
+      "95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188"
+    ],
+    "diffs": {
+      "case_caller.py": [
+        13551,
+        "20b9277f61ae239395dc46dd293f20ac2ce670117c3995dedcf46a3e19b3ab5e"
+      ],
+      "operate.py": [
+        8554,
+        "01db45d6b132675acb7b5cc3549dfb15a9b75efbafd856d88f063c689215675d"
+      ]
+    },
+    "python": "AST and compile-only; no authored imports or execution",
+    "runtime": "R3 UNARMED/UNRUN"
+  }
+}

@@ -1,17 +1,93 @@
 {
   "checks": {
-    "SQL": "source-only; 9 invoker functions and 19 ENABLE ALWAYS attachments; no native parser/server",
-    "all_22_source_pins": "matched",
-    "frozen_store": "unchanged",
-    "incumbent_domain_ASTs": "identical",
-    "mint_cutoff": "sender-local FOR UPDATE parent then fresh strongest snapshot equality before mutations; installed FK/RI and native races unproved",
-    "original_handoff_prefix": "10861 bytes unchanged; original SHA256 matched",
-    "original_proposal_eight_pins": "matched via exact c24f6cbc7 ordinary exchange paths",
-    "preparation_marker": "source-only: sole bound queued-to-sending derivation; xid8 current identity admission; no xmin",
-    "python": "AST parse and compile-only of five files; no imports/execution/pycache",
-    "repair_diff": "five product files changed; tenancy unchanged; HANDOFF append only; MANIFEST updated",
-    "scope": "exact eight files only",
-    "strong_executed_fence_SQL": "identical"
+    "SQL": "source-only; nine unchanged ACT1 invoker functions plus one incumbent CREATE OR REPLACE; nineteen unchanged new ALWAYS attachments; no native SQL/parser/server",
+    "acceptance": "different checker/root and separate native qualification owed",
+    "canonical_0089": {
+      "bytes": 8931,
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+    },
+    "frozen_python": "all five actual pins matched; no edits/imports/execution",
+    "origin_admission_attachments_privileges": "entire original SQL remainder byte-identical",
+    "original_handoff_prefix": {
+      "bytes": 23419,
+      "sha256": "e3d7ed72ef49bc62bb3c90e9bc77711c88b3be8e97395c1882d9b3a50d3a7f18",
+      "unchanged": true
+    },
+    "original_result": "unchanged exact public R2 pin; historical product native RED/classifier defect",
+    "original_sql_restoration": "removing one inserted commented function block reproduces all 35972 original bytes/SHA256",
+    "scope": "only three existing ordinary files modified; five product Python sources unchanged",
+    "source_input_count": "23 named origin/main pins; prior 22 verification historical; newly admitted 0089 directly read/verified",
+    "whole_row_body_delta": {
+      "added_lines": 1,
+      "bytes_added": 30,
+      "every_other_body_byte": "identical",
+      "new_body": {
+        "bytes": 3987,
+        "sha256": "8619779eb43e1b6268f7d5015e2c6c222924b6416d3654ca2f30a46cc617f814"
+      },
+      "old_body": {
+        "bytes": 3957,
+        "sha256": "0168be2c93a4224c033e64ac41dddff3e389e99b107363f16a9fd73591f73589"
+      },
+      "removed_lines": 1,
+      "sole_exclusion": "preparation_transaction_id"
+    }
+  },
+  "compatibility_repair_previous_snapshot": {
+    "checks": {
+      "SQL": "source-only; 9 invoker functions and 19 ENABLE ALWAYS attachments; no native parser/server",
+      "all_22_source_pins": "matched",
+      "frozen_store": "unchanged",
+      "incumbent_domain_ASTs": "identical",
+      "mint_cutoff": "sender-local FOR UPDATE parent then fresh strongest snapshot equality before mutations; installed FK/RI and native races unproved",
+      "original_handoff_prefix": "10861 bytes unchanged; original SHA256 matched",
+      "original_proposal_eight_pins": "matched via exact c24f6cbc7 ordinary exchange paths",
+      "preparation_marker": "source-only: sole bound queued-to-sending derivation; xid8 current identity admission; no xmin",
+      "python": "AST parse and compile-only of five files; no imports/execution/pycache",
+      "repair_diff": "five product files changed; tenancy unchanged; HANDOFF append only; MANIFEST updated",
+      "scope": "exact eight files only",
+      "strong_executed_fence_SQL": "identical"
+    },
+    "outputs": {
+      "HANDOFF.md": {
+        "bytes": 23419,
+        "sha256": "e3d7ed72ef49bc62bb3c90e9bc77711c88b3be8e97395c1882d9b3a50d3a7f18"
+      },
+      "MANIFEST.json": {
+        "bytes": 11419,
+        "sha256": "82a7c901b45c53f7ddd5aca356d94d167152e358c06e752e1dcda0d901f6e48d"
+      },
+      "db/migrations/01NN_notification_activation_send_binding.sql": {
+        "bytes": 35972,
+        "sha256": "266b9c4b094e933592c51b347a090be1657cc89cb75b4395e2449d4d08b76aba"
+      },
+      "packages/spine/notify/dispatch.py": {
+        "bytes": 60904,
+        "sha256": "d5b973457b092dc25c86cb47eaa3c37c3e2c75687a5f08fb7becc5c348c82b6c"
+      },
+      "packages/spine/notify/entry.py": {
+        "bytes": 17380,
+        "sha256": "896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1"
+      },
+      "packages/spine/notify/locking.py": {
+        "bytes": 2530,
+        "sha256": "a052e41999cbfea84386594ec1454c3a1a022ff3ac38b216c3ff025d675340b6"
+      },
+      "packages/spine/notify/send.py": {
+        "bytes": 96444,
+        "sha256": "d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f"
+      },
+      "packages/spine/tenancy.py": {
+        "bytes": 8608,
+        "sha256": "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
+      }
+    },
+    "runtime": "UNRUN",
+    "source_qualification_input": {
+      "bytes": 18717,
+      "sha256": "8f0cd3b1a758b77249576755b29191dc7c461165f22677b29938cd87a546804d"
+    },
+    "status": "historical-pre-R2-compatibility-source-qualification"
   },
   "destination": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-2026-10-04",
   "inputs": {
@@ -24,13 +100,25 @@
         "bytes": 5804,
         "sha256": "eb9ef97a1ebf089df13f0335405bd70124c123347b251131ad2057a037b002b1"
       },
+      "briefs/CODEX-ACT1-SENDER-R2-COMPATIBILITY-MAKER-2026-10-04.md": {
+        "bytes": 7535,
+        "sha256": "0be4a33bb27e2a25df4ef271b19f937538948688823f496bb53b3269b2aba468"
+      },
       "doors/CODEX-ACT1-SENDER-CONTRACT-INDEPENDENT-DOOR-2026-10-04.md": {
         "bytes": 29201,
         "sha256": "68bc8a4781993d632110a60af88df5b2155c2c11144d238a0e42f807c2a94e75"
       },
       "doors/CODEX-ACT1-SENDER-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md": {
-        "bytes": 18717,
-        "sha256": "8f0cd3b1a758b77249576755b29191dc7c461165f22677b29938cd87a546804d"
+        "bytes": 31859,
+        "sha256": "11340fd91c06829e721bd7a99395c122845fce100db65e701f6eceafd63a52be"
+      },
+      "doors/CODEX-ACT1-SENDER-R2-INTEGRATION-INDEPENDENT-DOOR-2026-10-04.md": {
+        "bytes": 16283,
+        "sha256": "75ea10f4bff583b4607174aa021be490eca93b698a1f892ebe05f74b31559b94"
+      },
+      "evidence/act1-sender-first-2026-10-04/attempt-r2/RESULT.json": {
+        "bytes": 379762,
+        "sha256": "ab7213fe109ba3d5868d96820a4bfc9826d620e1a027b1864c54b0bf2ab2921e"
       },
       "investigations/CODEX-ACT1-SENDER-INTEGRATION-CONTRACT-2026-10-04.md": {
         "bytes": 69112,
@@ -111,6 +199,11 @@
         "read_mechanism": "git show origin/main:db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
         "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020"
       },
+      "db/migrations/0089_the_accept_moment_stops_moving.sql": {
+        "bytes": 8931,
+        "read_mechanism": "git show origin/main:db/migrations/0089_the_accept_moment_stops_moving.sql",
+        "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+      },
       "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": {
         "bytes": 3177,
         "read_mechanism": "git show origin/main:db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
@@ -162,12 +255,12 @@
   "manifest_self_identity": "Reported externally after save; no recursive self hash.",
   "outputs": {
     "HANDOFF.md": {
-      "bytes": 23419,
-      "sha256": "e3d7ed72ef49bc62bb3c90e9bc77711c88b3be8e97395c1882d9b3a50d3a7f18"
+      "bytes": 31594,
+      "sha256": "e1734fc0f93dcc3f8b154135cded501c8acab01d2923117353448d4f4d606d36"
     },
     "db/migrations/01NN_notification_activation_send_binding.sql": {
-      "bytes": 35972,
-      "sha256": "266b9c4b094e933592c51b347a090be1657cc89cb75b4395e2449d4d08b76aba"
+      "bytes": 40434,
+      "sha256": "856ce968fd4b964c110c56c1fbb227f7da01b4ab5f6865e89f8d2d11fdcb1c69"
     },
     "packages/spine/notify/dispatch.py": {
       "bytes": 60904,
@@ -227,8 +320,8 @@
       }
     }
   },
-  "runtime": "UNRUN",
+  "runtime": "Repaired source UNRUN; original R2 positive RUN/RED with P0001 and historical apparatus_error misclassification.",
   "schema": "act1-sender-source-manifest-v1",
   "self_acceptance": false,
-  "status": "frozen-maker-A-B-C-repair-source-only-awaiting-independent-review"
+  "status": "frozen-maker-R2-guard-compatibility-source-only-awaiting-independent-review"
 }
