@@ -68,3 +68,41 @@ HELPER_PIN now binds the externally qualified R3 helper 72037 / 9ed25bef2564d43f
 Corrected witness: 34241 / 3802f9dd8b7c38c549443ff9516b0bfd86d292be22a238b8c8a55c7e2d7f5360. Actual pinned Python3.14.3 -I -S -B source checks: AST/inert compile; reversing the six finite replacements restores every original witness byte; only _native_error, helper_custody wording and the guard-loss original allowance change among function spans; all other function/constant spans match; exactly one allowed_cleanup keyword call, guard-loss original only, with empty tuple default; actual isolated/C helper bytes match; complete handback prefix preserved. Initial static bookkeeping selected the existing frames loop instead of the new constant tuple and failed before any write; its selector was corrected. No subject import, authored code/test execution or native effect occurred.
 
 Normal local exact-two-file commit uses ordinary hooks/signing. Different checker/root must qualify these exact bytes before future support or execution. All four native-failure methods remain UNRUN. Future support must construct four fresh one-schedule contexts, retain actual new/helper Evidence through exact-class encoding with original/cleanup distinctions, register WAIT10/JOIN40/statement30s/cancel5s/cycle polling bounds, capture genuine cancellation/guard loss/either-victim native edges and stable-ID recovery, and prove owned retirement. Binary capability/error/cleanup/branch outcomes and provider delivery are not established by source checks. No new audit/framework, helper edits, retry, acceptance weakening or hold release. All specific brief holds, including Q47 and stopped process/status diagnostics, remain.
+
+## 2026-10-04 — native with-body traceback expectation correction
+
+T2 fictional witness source correction, off real-world activation cliff. Root charge CODEX-ACT1-NATIVE-TRACE-CURE-MAKER-2026-10-04.md:5566 bytes / c08daf2e823391c271bd59b652815a8a730146351e3e78e2261bbab06f7bb4e4. Clean isolated parent187885b2b39e8f36dc02fedd70a24b021d55a842, branch codex/act1-native-trace-cure-20261004. Exactly this witness and this HANDOFF change. The preceding14903 bytes / 0ae6a25323b1db9a15a23d4b76b06a81690dcd95b4fee5946b17399ede25f9ec remain exact.
+
+### Cause established from source
+
+Read both complete starting files, original witness/cure doors and current support door10143/182cba66938442418806f7cf6a1e70821d466a8178a7919b345bb4dc8118d17a. Read complete entry.py and complete relevant send functions (_drive_queued, _activate, _send_head, resume_send), with admitted source pins unchanged:entry17380/896a86ccb5d84c06b85958da55c2dd2cdc491a56c3b5a53742fd6535e4319cf1; send96444/d81b284c0f8a61aa9dc83da6975bf710c8c8a444f6274bd72ae4f4d7c2182c1f.
+
+Installed Python3.14.3 contextlib.py is27801/c1e0d67b2007de11ae93cd36cf6faf38d9ab32656a832d592a49325eec579f96. Its complete _GeneratorContextManager.__exit__145–200 was read. AST source-segment identity (def through final gen.close(), without outer indentation) is2520/d6734c85be2838f944726a36bd42694c3c3aeddb9d0a30aad9f9f41679581c42. The BaseException branch re-raises a different exception; for exc is value it restores exc.__traceback__ = traceback and returns False. Thus the same exception propagates from the with body with its incoming traceback, rather than retaining frames added by gen.throw.
+
+entry.owned_phase passes the original exception to transaction.__exit__, attaches any cleanup error separately, maps only the exact ACT1-domain diagnostic, and otherwise re-raises the original. Native57014/40P01 are not that domain diagnostic. Cancellation originates in _drive_queued's protected delivery SELECT body; sender-victim deadlock originates in resume_send's first protected authority-read body. Requiring owned_phase in their final traceback is unsupported. This correction does not require that frame to be absent if another actual path supplies it.
+
+### Exact finite change and retained contracts
+
+Remove only owned_phase from two required frame tuples, adding a local explanatory comment at each site. _native_error itself remains byte-identical, including exact native type/SQLSTATE, remaining frame-to-materialized-source checks, diagnostic retention and finite cleanup-attachment rejection.
+
+| Phase | Required frames after correction | Other contract |
+|---|---|---|
+| cancel_original_57014 | resume_send, _drive_queued, execute | exact QueryCanceled57014; user-request primary; no allowed cleanup |
+| sender_initial_authority_deadlock | resume_send, authority_for_notice, require_notice_authority, execute | exact DeadlockDetected40P01; no allowed cleanup |
+| writer_deadlock_original | target, execute | unchanged40P01/no cleanup |
+| writer_victim_25P02 | target, execute | unchanged25P02/no cleanup |
+| writer_victim_final | target, execute | unchanged40P01/no cleanup |
+| guard_original_rollback_failure | resume_send, _drive_queued, send, acknowledge_entry, rollback, wait | unchanged OperationalError/None; only guard_cleanup_error allowed |
+| separate_guard_cleanup_error | cleanup_guard, rollback, wait | unchanged OperationalError/None/no cleanup |
+
+All scheduling/native wait/frame/cancel-capability requirements and assertions after these checks remain exact: cancellation's queued equality, data/guardIDLE, no calls/cleanup, STOP rollback and replacement with both stable IDs; sender-victim absent _send_head/_drive_queued, rollback/unused guard, genuine writer STOP commit, queued equality/no calls and replacement withholding; both native cycle edges, writer25P02/rollback and truthful victim limits; guard loss's prepared equality, distinct cleanup failure and no-repeat recovery. No product/support/helper/driver source, expected class, SQLSTATE, diagnostic, action, selector, timeout or recovery oracle was changed.
+
+Corrected witness:34522/cd292f323f80d098baf8aa4adf9ad310d417267141074dd005062c67e56751d5. Starting witness34241/3802f9dd8b7c38c549443ff9516b0bfd86d292be22a238b8c8a55c7e2d7f5360 remains readable in parent history. Actual helper72037/9ed25bef2564d43f3a3411e00302b6437c79291615457aebc288df27723df6ec remains bound and unchanged.
+
+### Checks and remaining execution duties
+
+Pinned Python3.14.3 -I -S -B performed AST/in-memory compile only; no authored import/code execution. Four literal reversals (two comments and two tuple corrections) reproduce every old witness byte. All seven call contracts compared: only the two owned_phase removals differ; type/SQLSTATE/phase/keyword contracts are identical. Four selectors and all16 own definitions remain;14 unaffected own function spans are byte-identical. Complete handback prefix preservation and exact two-path scope/diff checks apply before the normal local commit. No hooks/signing override or push.
+
+Original R1 is unchanged. Root's charge records control passed and cancellation failed at the old traceback assertion, with guard-loss/deadlockUNRUN. Original RESULT715504/2e9bc59a663b5cce81e61c0db30ef9b1077b1b1b209fd89265ca3e1222432398 and raw-phase0034.json4620/c57052688f10e447d2ac6e1c86be2f786c8196c148741be0485d0c8489b40e1b are historical authority, not newly executed evidence here. The reported native57014/user-request/tuple-lock propagation does not establish the unreached preservation/recovery assertions. No retrospective pass or metadata relabeling.
+
+Current five-file native support stays frozen at187885 and still binds the old witness identity. Different checker/root must qualify this exact correction, then a separately authorized support/input successor must bind it before any new once-only remaining-case dispatch. No silent repin, fixture/controller change, native retry, new evidence destination or acceptance is supplied. All specific holds, including Q47, stopped refresh/process diagnostics and private/provider/person/sealed/full-gate/CI/main/landing actions, remain.

@@ -443,8 +443,10 @@ class NotificationActivationNativeFailures(unittest.TestCase):
         self._record("cancel_request_returned", pid=self.pids["data"])
         sender.join()
         error_type = sys.modules["psycopg.errors"].QueryCanceled
+        # contextlib restores a re-raised with-body exception's incoming
+        # traceback; require its actual sender/query frames, not the generator.
         self._native_error(f,sender.error,error_type,"57014",
-            ("resume_send","_drive_queued","owned_phase","execute"),"cancel_original_57014")
+            ("resume_send","_drive_queued","execute"),"cancel_original_57014")
         self.assertEqual(sender.error.diag.message_primary,"canceling statement due to user request")
         trace.exact({("guard",1):1})
         self.assertEqual(f.data.info.transaction_status,0)
@@ -537,8 +539,10 @@ class NotificationActivationNativeFailures(unittest.TestCase):
                          earned="cycle and explicit writer victim/25P02/rollback; sender propagation remains owed")
             self._two_entries(f,sender,trace,"writer_victim_sender_survives")
         else:
+            # The initial with-body native error keeps authority/query frames;
+            # contextlib restores its incoming traceback across owned_phase.
             frames = self._native_error(f,sender.error,native_type,"40P01",
-                ("resume_send","owned_phase","authority_for_notice","require_notice_authority","execute"),
+                ("resume_send","authority_for_notice","require_notice_authority","execute"),
                 "sender_initial_authority_deadlock")
             self.assertNotIn("_send_head",frames); self.assertNotIn("_drive_queued",frames)
             self.assertEqual(f.data.info.transaction_status,0)
