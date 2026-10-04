@@ -52,3 +52,19 @@ Only these three new ordinary exchange files and one native-report append are au
 The preceding8349-byte handback is preserved. Only two operate.py commands change: acquisition venv creation now passes -I -S -B; CID-owned readiness now passes pg_isready -h 127.0.0.1 -p 5432, so it waits on the final TCP listener. Corrected operate.py is48596 bytes / SHA256 01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9. This supersedes the prior48557/26a60570… source identity and inconsistent command descriptions. case_caller.py remains exactly12588/604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750.
 
 Both corrections are present before any acquisition. Existing source-hash receipt binding requires this corrected owner source; no oldreceipt adaptation is supplied. AST/compile-only passed, without importing/executing either payload. No feature or protocol change was added. Stage A and B remain unarmed/UNRUN pending independent command-diff recheck and root acceptance.
+
+## B2 source correction after first B capture collision (2026-10-04)
+
+First B exited2 with FileExistsError for R/raw-1.stdout before any subprocess. All A and first-B artifacts/public failure remain untouched. This append supersedes prior B controller/paths/dispatch only. T2 source preparation, off runtime/activation cliffs; B2 remains UNRUN and undispatched pending different-checker/root review.
+
+B2 exclusively creates /private/tmp/libration-act1-f2-20261004/attempt-b2. All captures, child cwd, Docker config, copied product/migrations/witness/caller, CID, case and retirement/result/publication metadata stay there. Collision refuses without adoption/deletion. Public output is /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-two-case-native-2026-10-04/attempt-b2/RESULT.json. Original public RESULT.json is preserved.
+
+B2 reads original acquired venv/wheels/site only. It pins A receipt174090/506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544, A intent286/2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c, original A owner01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9 and caller604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750. Receipt native entries, every installed file and every wheel/native payload retain exact verification. No replacement receipt/adaptation/download/install is required. Fresh B2 intent separately binds current controller/caller identities, acquisition pins, work/public paths and new nonce. Image/container/port/database/roles, frozen witness, fixed158 product manifest and semantic classifier remain unchanged. Caller edits only separate working/acquired paths.
+
+Frozen operate.py 49849 / 9f52895a8494f414eaf00c87e76a9f4e202f12f95e4b322ae97c470b4e6bd8b8; case_caller.py 12637 / 4f4e7e51588fee826add34a60b89387f37982aaf67c664554e855b678e1a1c3d. Both AST parse+compile-only PASS; no module execution or runtime retry. Complete existing HANDOFF prefix9305 and native proposal prefix21499 preserved.
+
+Exact future invocation (separate root dispatch required; login=false, normal require_escalated):
+
+```text
+env -i PATH=/usr/bin:/bin LC_ALL=C /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14 -I -S -B /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-two-case-native-2026-10-04/operate.py --stage B --dispatch ACT1-TWO-CASES-B2-20261004
+```

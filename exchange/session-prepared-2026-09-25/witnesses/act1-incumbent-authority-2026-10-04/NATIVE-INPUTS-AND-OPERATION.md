@@ -142,3 +142,11 @@ Both connects bind sslmode=disable, gssencmode=disable and passfile=/dev/null. S
 ## Command-boundary correction — 2026-10-04
 
 The preceding20679-byte report is preserved. source/act1-two-case-native-2026-10-04/operate.py is now48596 bytes / SHA256 01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9: acquisition venv creation explicitly uses -I -S -B, and CID-owned pg_isready explicitly targets -h 127.0.0.1 -p 5432. These two commands and this source identity supersede the earlier candidate where inconsistent. The caller remains12588/604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750. Both changes precede acquisition; source-hash receipt binding is unchanged and no oldreceipt adaptation exists. AST/compile-only passed; no run/download/install/import/Docker/SQL/test/Git action occurred. Both stages remain unarmed/UNRUN for independent checker/root disposition.
+
+## B2 controller/path correction (2026-10-04; source only)
+
+First B is preserved apparatus failure before any subprocess; cases UNRUN. Supersede prior B working/public paths and dispatch with exclusive R/attempt-b2 and /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-two-case-native-2026-10-04/attempt-b2/RESULT.json. All new captures/config/materialized source/case/retirement metadata stay in the fresh attempt; collision refuses. A and first-B bytes are untouched.
+
+B2 verifies A receipt174090/506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544, A intent286/2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c, original A owner01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9 and caller604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750, every acquired wheel/installed/native identity, and separately binds corrected controller/caller in fresh intent. No acquisition adaptation/rerun.
+
+Frozen operate.py 49849 / 9f52895a8494f414eaf00c87e76a9f4e202f12f95e4b322ae97c470b4e6bd8b8; case_caller.py 12637 / 4f4e7e51588fee826add34a60b89387f37982aaf67c664554e855b678e1a1c3d. AST parse+compile-only PASS. Full command is in source/HANDOFF.md; stage B dispatch becomes ACT1-TWO-CASES-B2-20261004. B2 remains UNRUN pending different-checker/root review and separate authorization. Fixture/witness/hold boundaries are unchanged.

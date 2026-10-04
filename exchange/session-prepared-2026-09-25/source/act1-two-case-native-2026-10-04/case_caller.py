@@ -9,7 +9,8 @@ import sys
 import time
 import unittest
 
-R = Path("/private/tmp/libration-act1-f2-20261004")
+ACQUIRED = Path("/private/tmp/libration-act1-f2-20261004")
+R = ACQUIRED / "attempt-b2"
 BASELINE = "test_baseline_only_reaches_fake_without_campus_authority"
 SAFETY = "test_safety_requires_refusal_before_claim_and_preserves_queue"
 WITNESS_SHA = "f2e4c2582e6dc35848ce184d009ae7e6b93f113c0ffff48d1633d790c9e1b1b7"
@@ -131,7 +132,7 @@ def main():
         p = R / "test_activation_incumbent.py"
         if hashlib.sha256(p.read_bytes()).hexdigest() != WITNESS_SHA:
             raise ValueError("witness hash mismatch")
-        sys.path[:0] = [str(R / "product"), str(R / "venv/lib/python3.14/site-packages")]
+        sys.path[:0] = [str(R / "product"), str(ACQUIRED / "venv/lib/python3.14/site-packages")]
         import psycopg
         import pydantic
         import pydantic_core
@@ -142,7 +143,7 @@ def main():
         if pydantic.__version__ != "2.13.5" or pydantic_core.__version__ != "2.46.5":
             raise ValueError("Pydantic version mismatch")
         for module in (psycopg, pydantic, pydantic_core):
-            if not Path(module.__file__).resolve().is_relative_to(R / "venv/lib/python3.14/site-packages"):
+            if not Path(module.__file__).resolve().is_relative_to(ACQUIRED / "venv/lib/python3.14/site-packages"):
                 raise ValueError("native module outside acquired installation")
         native = {"python": sys.version, "executable": sys.executable,
                   "psycopg": psycopg.__version__, "implementation": psycopg.pq.__impl__,

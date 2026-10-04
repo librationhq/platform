@@ -17,7 +17,13 @@ C = Path("/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continu
 P = C / "exchange/session-prepared-2026-09-25"
 SOURCE = P / "source/act1-two-case-native-2026-10-04"
 R = Path("/private/tmp/libration-act1-f2-20261004")
-PUBLIC = P / "evidence/act1-two-case-native-2026-10-04"
+ATTEMPT = R / "attempt-b2"
+WORK = R  # Stage A retains its paths; B2 switches after acquisition verification.
+PUBLIC = P / "evidence/act1-two-case-native-2026-10-04/attempt-b2"
+A_RECEIPT_PIN = [174090, "506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544"]
+A_INTENT_PIN = [286, "2dac5df4d83cd2549044770e75938de5e2f664ecb52ec8b9bdf622d348813a2c"]
+A_PRODUCER = {"operate": "01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9",
+              "case_caller": "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"}
 PY = "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14"
 FRAMEWORK = "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/Python"
 PIP = "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ensurepip/_bundled/pip-26.0-py3-none-any.whl"
@@ -36,7 +42,7 @@ NATIVE = {
     DOCKER: [42998560, "1ab15b88db480318cc18a8b9def555e21b3c6afae1543bfa28191ec9b4fc8ce0"],
 }
 
-CALLER_PIN = [12588,"604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"]
+CALLER_PIN = [12637, '4f4e7e51588fee826add34a60b89387f37982aaf67c664554e855b678e1a1c3d']
 WHEELS = [
   [
     "psycopg-3.3.4-py3-none-any.whl",
@@ -262,7 +268,7 @@ def checked(path, pin):
 
 def save(name, value, exclusive=False):
     remaining(1)
-    p = R / name
+    p = WORK / name
     b = (json.dumps(value, indent=2) + "\n").encode()
     if exclusive:
         with p.open("xb") as f:
@@ -336,12 +342,12 @@ def command(argv, limit=30, data=None, extra_env=None, allowed_failure=False):
     SEQ += 1
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "PIP_CONFIG_FILE": "/dev/null"}
     env.update(extra_env or {})
-    outpath, errpath = R / f"raw-{SEQ}.stdout", R / f"raw-{SEQ}.stderr"
+    outpath, errpath = WORK / f"raw-{SEQ}.stdout", WORK / f"raw-{SEQ}.stderr"
     proc = None
     try:
         with outpath.open("xb") as out, errpath.open("xb") as err:
             proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=out, stderr=err,
-                                    env=env, cwd=R, start_new_session=True)
+                                    env=env, cwd=WORK, start_new_session=True)
             CHILDREN.append(proc)
             try:
                 proc.communicate(input=data, timeout=remaining(limit))
@@ -361,7 +367,7 @@ def command(argv, limit=30, data=None, extra_env=None, allowed_failure=False):
             CLEANUP_ERRORS.extend(terminate(proc))
 
 def docker(args, **kw):
-    return command([DOCKER, "--config", str(R / "docker-config"),
+    return command([DOCKER, "--config", str(WORK / "docker-config"),
                     "--host", "unix:///var/run/docker.sock", *args], **kw)
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -463,17 +469,20 @@ def psql(cid, sql, limit=30):
                   data=sql, limit=limit)
 
 def run():
-    global END, CLEANING
-    report = {"stage": "B", "overall": "apparatus_failure", "commands": COMMANDS}
+    global END, CLEANING, WORK
+    report = {"stage": "B", "attempt": "B2", "overall": "apparatus_failure", "commands": COMMANDS}
     cid, nonce, create_attempted, no_login = None, None, False, False
     valid_acquisition = False
     operation_owned = False
     retirement = {"ownership": "unestablished", "retired": False, "errors": CLEANUP_ERRORS}
     try:
-        receipt = json.loads((R / "acquired.json").read_text())
+        receipt = json.loads(checked(R / "acquired.json", A_RECEIPT_PIN))
+        a_intent = json.loads(checked(R / "acquisition-intent.json", A_INTENT_PIN))
         if (receipt.get("complete") is not True or receipt.get("stage") != "A"
-                or receipt["source"] != source_identity()
-                or receipt["intent_sha256"] != sha((R / "acquisition-intent.json").read_bytes())
+                or receipt["source"] != A_PRODUCER
+                or a_intent["stage"] != "A" or a_intent["source"] != A_PRODUCER
+                or receipt["intent_sha256"] != A_INTENT_PIN[1]
+                or receipt["native"] != {p: NATIVE[p] for p in (PY, FRAMEWORK, PIP)}
                 or receipt["wheels"] != [[x[0], x[1], x[2]] for x in WHEELS]
                 or receipt["site"] != site_identity()):
             raise ValueError("acquisition receipt/installation mismatch")
@@ -482,19 +491,27 @@ def run():
         for name, size, digest, url in WHEELS:
             checked(R / "wheels" / name, [size, digest])
         valid_acquisition = True
+        controller = source_identity()
+        ATTEMPT.mkdir(mode=0o700)  # fresh B2; collision refuses without adoption or deletion
+        WORK = ATTEMPT
         nonce = secrets.token_hex(32)
-        save("operation-intent.json", {"nonce": nonce, "name": NAME, "image": IMAGE,
+        report["controller"] = controller
+        report["acquisition"] = {"receipt": A_RECEIPT_PIN, "intent": A_INTENT_PIN,
+                                 "producer": A_PRODUCER}
+        save("operation-intent.json", {"attempt": "B2", "nonce": nonce,
+             "name": NAME, "image": IMAGE,
              "endpoint": ["127.0.0.1", 55441], "database": DB,
-             "acquired_sha256": sha((R / "acquired.json").read_bytes())}, exclusive=True)
+             "work": str(WORK), "public": str(PUBLIC), "controller": controller,
+             "acquisition": report["acquisition"]}, exclusive=True)
         operation_owned = True
-        (R / "docker-config").mkdir(mode=0o700)
+        (WORK / "docker-config").mkdir(mode=0o700)
         if inspect(NAME) is not None:
             raise ValueError("preexisting container name collision")
         rc, out, err = docker(["image", "inspect", IMAGE, "--format", '{{json .Id}}'])
         if json.loads(out) != IMAGE:
             raise ValueError("immutable image mismatch")
-        (R / "product").mkdir()
-        (R / "migrations").mkdir()
+        (WORK / "product").mkdir()
+        (WORK / "migrations").mkdir()
         original, applied = {}, {}
         rc, ref, err = command(["/usr/bin/git", "-C", str(C), "rev-parse", "origin/main"], limit=10)
         if ref.decode().strip() != BASIS:
@@ -509,18 +526,18 @@ def run():
                 if b.count(token) != 1:
                     raise ValueError("migration substitution cardinality changed")
                 sql = b.replace(token, ("'" + pin[1] + "'").encode())
-                target = R / "migrations" / Path(path).name
+                target = WORK / "migrations" / Path(path).name
                 applied[path] = {"input_sha256": pin[1], "applied_sha256": sha(sql)}
                 target.write_bytes(sql)
             else:
-                target = R / "product" / path
+                target = WORK / "product" / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(b)
         rc, ref, err = command(["/usr/bin/git", "-C", str(C), "rev-parse", "origin/main"], limit=10)
         if ref.decode().strip() != BASIS:
             raise ValueError("origin/main changed while materializing")
-        (R / "test_activation_incumbent.py").write_bytes(checked(WITNESS, WITNESS_PIN))
-        (R / "case_caller.py").write_bytes(checked(SOURCE / "case_caller.py", CALLER_PIN))
+        (WORK / "test_activation_incumbent.py").write_bytes(checked(WITNESS, WITNESS_PIN))
+        (WORK / "case_caller.py").write_bytes(checked(SOURCE / "case_caller.py", CALLER_PIN))
         report["source"] = MANIFEST
         report["migrations"] = applied
         PASSWORDS[:] = [secrets.token_hex(32), secrets.token_hex(32)]
@@ -574,7 +591,7 @@ def run():
         if not ready:
             raise TimeoutError("owned readiness deadline")
         for path in sorted(original):
-            psql(cid, (R / "migrations" / Path(path).name).read_bytes(), limit=30)
+            psql(cid, (WORK / "migrations" / Path(path).name).read_bytes(), limit=30)
         rc, out, err = psql(cid, b"SELECT version||'|'||file_sha256 FROM spine.schema_migrations ORDER BY version;")
         ledger = {}
         for line in out.decode().splitlines():
@@ -600,13 +617,13 @@ def run():
                        "fixture_role": CREATOR, "fixture_password": PASSWORDS[0],
                        "app_password": PASSWORDS[1]}
         rc, out, err = command([str(R / "venv/bin/python3"), "-I", "-S", "-B",
-             str(R / "case_caller.py")], limit=90, data=json.dumps(owned_input).encode(),
+             str(WORK / "case_caller.py")], limit=90, data=json.dumps(owned_input).encode(),
              extra_env={"PSYCOPG_IMPL": "binary",
                         "SPINE_PAGE_BASE_URL": "https://notice.example.edu", "TZ": "UTC"},
              allowed_failure=True)
-        if not (R / "case-result.json").exists():
+        if not (WORK / "case-result.json").exists():
             raise ValueError("no completed child evidence; inspect private failure capture")
-        cases = json.loads((R / "case-result.json").read_text())
+        cases = json.loads((WORK / "case-result.json").read_text())
         report["case_result"] = cases
         if rc != 0 or cases.get("overall") != "completed_baseline_pass_and_expected_incumbent_red":
             raise ValueError("two-case classifier did not complete")
@@ -669,7 +686,7 @@ def run():
             raise ValueError("no fresh operation intent; no execution evidence publication")
         remaining(1)
         PUBLIC.mkdir(parents=True, mode=0o700)  # collision refuses; no overwrite of earlier evidence
-        public = {k: report[k] for k in ("stage", "overall", "source", "migrations",
+        public = {k: report[k] for k in ("stage", "attempt", "controller", "acquisition", "overall", "source", "migrations",
                   "ledger", "server_and_pgcrypto", "psql_version", "case_result",
                   "retirement", "exception", "create_exception") if k in report}
         with (PUBLIC / "RESULT.json").open("x") as f:
@@ -702,7 +719,7 @@ def main():
             raise ValueError("download has no matching acquisition intent")
         fetch(args.fetch)
         return 0
-    expected = {"A": "ACT1-ACQUIRE-ONLY-20261004", "B": "ACT1-TWO-CASES-20261004"}
+    expected = {"A": "ACT1-ACQUIRE-ONLY-20261004", "B": "ACT1-TWO-CASES-B2-20261004"}
     if args.stage not in expected or args.dispatch != expected[args.stage]:
         ap.error("separate explicit root dispatch required")
     for sig in (signal.SIGALRM, signal.SIGINT, signal.SIGTERM):

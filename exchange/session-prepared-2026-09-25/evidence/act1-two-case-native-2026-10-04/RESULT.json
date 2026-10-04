@@ -1,0 +1,14 @@
+{
+  "stage": "B",
+  "overall": "apparatus_failure",
+  "retirement": {
+    "ownership": "unestablished",
+    "retired": false,
+    "errors": []
+  },
+  "exception": {
+    "module": "builtins",
+    "type": "FileExistsError",
+    "message": "[Errno 17] File exists: '/private/tmp/libration-act1-f2-20261004/raw-1.stdout'"
+  }
+}
