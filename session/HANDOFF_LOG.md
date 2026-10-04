@@ -1714,3 +1714,13 @@ R247/R248/R251/R252 selections saved within exact disclosure limits. DL1 retains
 ## 2026-10-04 18:32:51 UTC — approved tests running; integration composition verified
 
 R252 custody independently accepted; DL1 offline install,371 web tests and build report exit0, full backend oracle live once on original session48910. No full-gate pass yet. A1 actual14/0 banner and exact message independently checked; final-tree gate qualification underway, candidate still unstaged/UNGATED. R248 original R1 limited handback and different result report accepted for backup, raw evidence excluded. FD1c supplier closure active; D1 source review resumes after operator duty. Full restore is latest active checkpoint in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. All prepared founder questions answered; no new main/floor/platform claim.
+
+
+## 2026-10-04 18:49:15 UTC — exact final integration tree bound
+
+A1 staged final treeadb7e468 independently qualified; four complete gates await DL1 resource retirement. DL1 original oracle48910 still live; different review of completed web evidence active. FD1c complete proposed plan saved and under different review for concrete retry-erasure and native-correction boundaries. All prepared questions remain answered. Latest handoff checkpoint records exact source, ownership and next firings; no new main/floor/platform acceptance.
+
+
+## 2026-10-04 19:06:33 UTC — delivery-receipt local evidence accepted; final integration gates ready
+
+DL1 five commands native0, full oracleGREEN with two waivers, independent11751-byte door/root concurrence. Original recording and later ordinary cleanliness failure retained; qualified opaque private custody and bounded resource retirement verified. A1 actual staged treeadb7e468 has a complete independently reviewed dispatch; N runs after this backup with fresh resource checks. FD1c plan NOT SAFE on five concrete P1 engineering gaps; A repairs coherently. D reviews D1 source, runtimeUNRUN. Full restore is the newest active checkpoint; all prepared founder questions answered, no main/floor/platform acceptance. Raw/private controller evidence remains excluded.

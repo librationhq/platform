@@ -244,3 +244,25 @@ No newmain merge or sixteen-floor/full-ledger/integratedclone acceptance. Costpa
 | Withdrawal governs recovery | D1 eight-file sourcec6297f32 exists locally; ten selectors/47 contexts UNRUN. | Resume different source review at retained checkpoint after operator duty; actual qualified runtime and full sender integration remain. |
 
 All prepared questions through Q52 are answered. Original R1 limited public handback and different result report accepted; raw R1/R2 results and private inventory excluded. No new main merge or sixteen-floor/full-ledger/integrated-clone claim. Cost remains parked.
+
+
+## Delivery delta — 2026-10-04 18:49:15 UTC
+
+- **Integration:** A1 actual staged treeadb7e468 and complete four-gate invocation independently qualified. N operates after root releases/reserves shared resources. No final gate, new commit or main landing yet.
+- **Delivery receipts:** Original backend oracle48910 remains live. A independently reviews closed web results; root verified371 tests and build, preserving warnings and timing limits. No full-gate pass inferred.
+- **Accessible reporting:** Full proposed49035-byte plan saved; different N review now targets erased-attempt replay, multi-tab continuity and usable native correction without invented storage/retention authority. No product implementation yet.
+- **Consent:** D's complete source door resumes at its retained checkpoint after native operator duty. D1 ten selectors/47 contexts remainUNRUN.
+
+No prepared founder question is pending. Cost remains parked; raw/private evidence excluded. Main, sixteen floors, full ledger and stranger-clone acceptance unchanged.
+
+
+## Delivery map — 2026-10-04 19:06:33 UTC
+
+| Capability and person benefit | Actual state, owner and independent checker | Dependency and next action |
+|---|---|---|
+| Honest delivery receipts | DL1 local full gates independently qualified at216690c9/treefd3765:371 web tests, build and full oracleGREEN with two waivers. Operator D; different A; root verified actual evidence. | Normal integration composition/authority, final combined gates, PR/main CI and landing remain. No real-delivery or floor claim. |
+| Consistent shared decisions | A1 staged final treeadb7e468 and four-gate invocation independently qualified by D/root. N operates; A or D reviews actual result separately. | Back up dispatch, fresh eight-resource preflight, complete gates, final records review, normal commit/PR/CI/merge. A2 then B follow. |
+| Reporting works without JavaScript and survives lost responses | Full FD1c proposal exists; different N/root found five concrete P1 gaps. A owns coherent plan repair. No product implementation accepted. | Close erasure/retry, cookie continuity, drain failure, verifier scope and usable native correction; different plan door, then separate implementation and witnesses. |
+| Withdrawal governs notification recovery | D1 c6297f32 eight-file source exists locally; D completes independent source review. Ten selectors/47 contexts UNRUN. | Install accepted exact source into its intended fixture closure, qualify native invocation and execute; broader sender integration remains. |
+
+No prepared founder decision is pending. Last verified main remains f05c1bc6; no new merge. Complete applicable GREEN ledger, sixteen measured floors, integrated journeys and stranger clone remain outstanding. Cost stays parked. Raw and private evidence remains outside public backup.
