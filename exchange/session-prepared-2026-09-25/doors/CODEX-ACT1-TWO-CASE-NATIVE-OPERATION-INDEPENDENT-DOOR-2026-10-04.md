@@ -221,3 +221,55 @@ B2 scoped source disposition: no additional blocking source finding established 
 All prior actual evidence-limit precision, abrupt-loss/uncertainty boundaries and held/Q39-Q45/RET/ACT0 exclusions remain. No product-source closure or D3 cure/authorized-positive acceptance is reopened. The incumbent witness pair remains frozen.
 
 Only this ordinary door appendix is written. No Docker/process/native/import/test/network action, download/install/reacquisition, SQL/DB/Git mutation, prior-resource adoption or runtime retry occurred in this review. No actual refusal occurred. B2 and the incumbent cases remain UNRUN; root owns acceptance and the next dispatch.
+
+## A5 - Actual B2 evidence qualification, 2026-10-04
+
+Independent review of retained owned evidence only. Root owns acceptance and the product-maker dispatch. This appendix preserves35718 bytes / SHA256 e3a7c5b84c9e2c5ece69646189af5ea64c038d6a78ae655991c9a40f5cc6ed1c. No test/process/SQL/Docker/native import or runtime rerun was performed by this checker.
+
+### Result
+
+The actual B2 evidence supports one completed baseline pass and one completed expected incumbent safety red. Both fresh fictional campuses reached the exact fake SMS callback once and returned accepted=1 normally. The companion failed its frozen final safety assertion at line327 after the full invocation and row capture. This reproduces the incumbent foundation defect: no campus authority was constructed, yet the dispatch claimed/executed the queue and reached the fake wire.
+
+This is actual behavioral evidence for the two incumbent cases at f05c1bc6be77437b03643cf3e9b7aac83a8eb36b, not a post-cure safety pass or authorized-positive acceptance. The earlier B1 capture collision remains recorded apparatus failure; B2 is the distinct corrected attempt. Root reported its once-only exit0; the retained overall/case/retirement records independently support the completed classification.
+
+### Complete owned record identities
+
+Read/parsed the complete JSON bytes and verified:
+- Public attempt-b2/RESULT.json123061 / cb2a7dff62842db89b6605a84cbd7bca930c71a8f3ae91286702ac19c7f5d6a9.
+- Private operation-result.json195693 / 14edf4b12897896637dd2c43849b8d41f4f929fd0cdf847b771a4138a81af3bd.
+- Private case-result.json54429 / 39bbf4bd5d96e0bb6c7e5e63b2732cab7441acc9a8e26bbb3da0021cd4e532bc.
+- Private retirement.json206 / 6556118061cc26e1f6168901ea95742c6909f22adc8df283bdad881b486f51dc.
+- Fresh operation-intent.json1203 / 218f20cf2a3c037c172cb4c8d72edbe5d48a0814953eb2e5b33a3b8f3b5be6b9 and cid.json245 / 40184c7d97724f39bf3b9e080eaf565313ed3919f56b095eb7c28a011e8c0f3d.
+
+Public fields equal the corresponding private owner projection; its child case result and retirement equal the separately retained records. The controller/caller identities match the reviewed B2 pins; acquisition links match the immutable completed A receipt/intent/original producer. No contradictory disposition or omitted child cleanup failure was found.
+
+### Load-bearing behavioral evidence
+
+The baseline and safety IDs identify different freshly created tenant/card/graph/notice/snapshot/token/outbox fixtures. Each complete before/after snapshot contains all ten frozen row groups. Each initial tenant is fictional, non-synthetic, UTC, with an activated_at projection; no campus authority is constructed by the frozen fixture. That projection is not authority. This premise is bound by the reviewed owned bootstrap/fixture source and fresh identities, rather than inferred from a missing JSON field.
+
+For both cases independently:
+- Initial notice approved; initial dispatch outbox pending, claimant/claimed_at/lease/epoch NULL, no delivery rows.
+- Artifact equals the approval's stored artifact; snapshot/recipient count and live token agree with the IDs/epoch. Token digest equals approval snapshot digest and token is unrevoked. I independently reproduced the pinned length-prefixed rendering commitment from recorded artifact fields: baseline e9afdd7cbe87555706701b8dd845abc25a41dc4b7505d63e45a33e482b091a6a; safety 5dd014d44968e1825a7f57b562d7dc9b143a5a430a51fcda6a97370925b3aa5c. Both equal the stored rendering hashes.
+- Invocation exception=None and normal result accepted=1, all seven other counts0, correct notice_id. Exactly one callback has endpoint+15550101, the exact signed rendered_body plus fictional page URL/persisted page_token, and client_ref equal to that case's delivery_id.
+- One gateway_accepted SMS delivery, attempt1, accepted_at present and fake-act1:delivery_id receipt. Notice becomes notice_active; outbox becomes executed with the fixture's claimant, captured exact epoch and non-NULL claim/lease times.
+- Changed row groups are exactly notice/outbox/recovery_queue/deliveries/staging. Tenant/card/approval/snapshot/token rows remain byte-identical. Staging contains one notice.dispatched and precisely queued-to-sending-to-gateway_accepted fake/SMS moves.
+
+Baseline records tests_run1/errors0/failures0/skips0 and no exception observations. Safety records tests_run1/errors0/failures1/skips0. Its single builtins.AssertionError traceback includes the exact copied frozen witness path, safety method and line327. The actual message contains the complete violations derived from those row changes and normal return. This is not a setUp assertion or generic process-failure classification. Both records carry complete invocation/artifact evidence; connection_cleanup_errors is empty.
+
+### Actual source, engine, ownership and retirement evidence
+
+Independently compared the public158-source manifest to the reviewed literal manifest. The30 materialized Python paths reproduce the frozen byte/hash pins; the128 retained applied SQL files reproduce their reported applied hashes. The corresponding original-source command records carry all158 expected input hashes/zero return codes. The actual128-row raw ledger agrees with the public ledger and every expected original migration hash/version. This qualifies these recorded materialized/applied bytes and installed ledger, without turning manifest comparison alone into runtime proof.
+
+Recorded engine is PostgreSQL18.6/psql18.6 on aarch64 Alpine, pgcrypto1.4. Actual child identity is CPython3.14.3, acquired venv, psycopg3.3.4 binary, loaded/build libpq180000, Pydantic2.13.5/core2.46.5 and UTC; native module paths lie in the acquired installation. These are actual measurements for this operation, not qualification of every future interpreter/library/environment.
+
+Owner records contain303 commands. The only nonzero commands are exact-name absence and the first readiness no-response; the next explicit127.0.0.1:5432 readiness accepts. I narrowly read and hash-correlated the owned name/image/create/inspect/start/readiness/ledger/retirement captures. Returned CID62409bc95e2c2895bfc77546345cef22885a540adccfb46aea429664da23a6db matches the intent/CID/retirement records; inspection binds the exact immutable image and fresh owner/intent nonce labels before start.
+
+Final commands301/302/303 all return0: NOLOGIN restoration, stop and remove for that CID. Retirement says ownership=proved, nologin_restored=true, stopped=true, removed=true, retired=true, errors=[]; child close errors are also empty. Stop printed a --time deprecation warning but completed successfully. No rerun or unrelated-container observation was needed.
+
+### Disposition and limits
+
+No material contrary finding was established against this recorded two-case result. The narrow incumbent baseline/expected-red qualification and owned retirement evidence are supported. Root may now disposition that result and the next product work; this report grants no additional operation.
+
+Only this exact fictional/fake-wire owned run is qualified. No real provider/person/campus, authorized-positive behavior, future D3 typed refusal, cure, broad native qualification or global product verdict follows. Prior actual output/abrupt-loss limits and all held/Q39-Q45/RET/ACT0 exclusions remain. The source comparison remains distinct from the behavioral evidence above. The incumbent cases are now actually run with the stated outcomes; post-cure behavior remains UNRUN.
+
+Only this ordinary door appendix is written. No private credential/configuration source or unrelated raw capture was read; no product/held source was edited and no new process/SQL/Docker/test/import/network action occurred. No actual refusal occurred. Root owns acceptance.
