@@ -142,3 +142,15 @@ Earlier pending-question rows are historical: Q39–Q46 are all answered FIRST a
 | Store tests detect specified weakened safeguards | INCOMPLETE: Q46 once-only controller stopped before resources; all15casesUNRUN | original controller maker later / different checker | Original stop receipt5860/60b85403; original pins retained | Correct the one list/tuple pin-comparison error, review exact successor; no automatic rerun under consumed once-only permission. |
 
 Only newly asked founder item is Q47/R247, the exact later synchronization-stop release. Current local gate and source work proceed independently. R244 ACT baseline remains owed; R245 exact original-author handback remains unsaved because retained original text was unavailable. Private Q41 custody and Q42 exact receipt/checkpoint save are completed and independently verified. Cost closure is parked; paid-run and all specific holds remain.
+
+
+## Live delivery update — 2026-10-04T14:01:47.035880+00:00
+
+| Capability/person benefit | State and evidence | Owner / different checker | Dependency and next action |
+| --- | --- | --- | --- |
+| Shared authority records give builders one reviewed decision basis | COMPLETE local A1 gates on385642f0:371 web passes, build and full outer oracle GREEN; two incumbent waivers remain. NOT merged | Root integration; native runner act1_origin_native_maker; first_fire_cost_door/root acceptance | Q47 refresh, actual normal PR/checks/CI and landing; then A2/B in order |
+| Front-door guidance survives loading trouble |34 selected tests accepted; browser UNRUN. R1 apparatus refused observed Darwin metadata before build | act1_sender_origin_witness_door / different checker next | Finite R2 source correction, independent review, actual three-mode browser evidence; no backend dependency |
+| STOP prevents resumed contact | Two R2 native schedules accepted; R3 lawful fixture-time correction committed663d30e3, runtimeUNRUN | act1_first_uuid_maker / first_fire_cost_door | Different source door, root integration/backup, fresh owned native preflight and nine-method attempt |
+| Private retention evidence | R5 source independently qualified29833/1874398e; native proofUNRUN | Original D / different accepted door and root | Existing bounded installer/fixture qualification, then actual product witnesses |
+
+No new main merge, floor measurement or whole-platform completion. Q39-Q46 settled. Only Q47 is currently ready and pending; later genuinely scoped decisions are prepared only when concrete. Cost work stays parked. Gate reservation is released after terminal result and observed named-resource closure, without asserting comprehensive process/anonymous-volume absence.
