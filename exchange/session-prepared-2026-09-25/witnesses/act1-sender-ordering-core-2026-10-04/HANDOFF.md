@@ -58,3 +58,11 @@ Exactly nine methods/eleven declared subcases; immutable explicit fixture record
 The future native owner must qualify actual trace events, pg_locks/wait edges, constructor custody, timeout bindings (statement_timeout30s is a new fixture fact), driver behavior and resource retirement. Exact closed-data CONTEXT_INVALID is the selected source expectation; any different actual error remains failure evidence. No native propagation, cancellation/deadlock/guard loss, real delivery, full S/D1/platform acceptance or self-acceptance is claimed. Different source door and root review are next.
 
 Frozen witness: 69963 bytes / SHA256 8b2f302ceb48dec1721ed75e4fa936e22b6b2e995a5f457a21e226cb019bf0e6.
+
+## 2026-10-04: P3 fixture docstring correction
+
+Each subcase retains distinct tenant/notice/source IDs and handles; early/late may share the selected method's database. Only that OrderingSchedule docstring sentence changed. Executable source, interfaces, constants and oracles are unchanged; exact literal-only diff and AST/compile-only checks passed. No import/runtime occurred.
+
+Prior witness: 69963/8b2f302ceb48dec1721ed75e4fa936e22b6b2e995a5f457a21e226cb019bf0e6 remains preserved in commit 961c7f49b. Prior HANDOFF: 8043/d4e736243cb7f19d14029c84406b591c0ed030d4f435929bc6c18b9243284034 is the unchanged prefix.
+
+Corrected witness: 69996 bytes / SHA256 d7fb7f321f96efe67f77cb6a8991134c2c75ecd40fa6344a62604987273b5f5f.

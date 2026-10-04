@@ -92,7 +92,7 @@ class OrderingSchedule:
     """One fresh approved source context and ten preauthenticated resources.
 
     Future owner supplies production constructor/supplement/import custody.
-    Every subcase has different database/tenant/notice/source IDs and handles.
+    Each subcase has distinct tenant/notice/source IDs and handles. Early/late may share the method's database.
     Connections use autocommit, UTC, READ COMMITTED and statement_timeout=30s.
     No setup factory, decision callback or transport is accepted.
     """
