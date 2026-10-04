@@ -81,3 +81,51 @@ Native/helper/hash equality is evidence about saved source only. Installed modul
 All three final Python files parse and compile in memory using stdlib AST only. No compiled code was executed, no authored/product/native module imported, no bytecode produced and no SQL parsed or run. Exact input/output/inventory/custody comparisons above are observed static checks. One oversized diff output was corrected with actual node-body reads; no omitted import closure is silently accepted.
 
 The next finite action is the maker's source-only N1 correction, then independent exact re-review. Any future first-four execution requires its own distinct once-only root dispatch after qualification and applicable holds. This report does not demand future unimplemented sender races as a prerequisite to running the selected initial four; it also does not credit those four with S2–S12/D1 A–I, preparation forgery/xid8/subtransactions/rollback, mint-gap enabled immediate composite FK/RI races, confession/post-mint/outbox rewrite, loss/no-repeat/recovery, full real gate/inspector/custody, held consumers/proof/export/restore or full platform. Those remain separately recorded work. Q46's rejected store execution remains stopped.
+## N1 correction re-review — 2026-10-04
+
+### Verdict and preserved history
+
+**SOURCE-QUALIFIED for the finite initial-four sender native-support source. P1-N1 is closed by the frozen source correction below.** This qualification supersedes the prior source-repair-required verdict for the corrected packet only. The original finding and verdict above remain historical evidence: their entire 15,125-byte prefix is preserved, SHA256 `07e9b33230ad71cb3aae74365254cd7aee9cc56536e0c56c0f2d2f4eb9f2cfc6`. Root records the original source and first door at `39159fa06`; this re-review did not read Git history or mutate Git.
+
+I did not make the controller, caller, fixture, product or first witnesses. This is an independent source re-review of the exact N1 repair, with no implementation, import, runtime, SQL, Docker or network execution. No additional material source finding is demonstrated within this correction scope. Root owns acceptance and any later dispatch. Source qualification does not arm execution.
+
+### Frozen packet identities
+
+All paths in this table are relative to the previously named `source/act1-sender-native-2026-10-04` exchange tree. Whole-file identities were independently read and checked.
+
+| File | Bytes | SHA256 |
+| --- | ---: | --- |
+| operate.py | 53074 | `582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a` |
+| case_caller.py | 46814 | `b6c2f06cbbb3a3fd84a498bba09cddac62be5423612d851523fc8eb243decc25` |
+| fixture.py | 17158 | `0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7` |
+| HANDOFF.md | 8039 | `bfb80906b3698fe94b91c95eab6092080e16fe92da89161cbe78267b9c73c654` |
+| MANIFEST.json | 59886 | `ca6292d21aba732a7b62001c98ebc7ce2403241b900ef37ab6d5dd8e32046ce4` |
+
+HANDOFF's original 5,723-byte prefix reproduces `a845fad89736184e05ad56eabc3f5c7d9e9b48479e6a1c8bb4c0e283b21002ef`. Its 2,316-byte correction append reproduces `417889832277865f1124af5cf4a013bb10fa35d36dab7bb9cbba9800ec72c811`. The full correction append was read. It acknowledges N1, names the one literal replacement, preserves runtime as UNARMED/UNRUN and leaves acceptance to the independent checker/root.
+
+### Exact source proof and ownership coupling
+
+At operate.py line 551 the Docker create argument is now `libration.act1.owner=act1-sender-first-20261004`. The unchanged comparator at lines 405–409 requires owner value `act1-sender-first-20261004`, exact cached image, a 64-character lowercase hexadecimal CID and this attempt's fresh nonce. Creation and verification now agree.
+
+There is exactly one occurrence of the new full creation label and no occurrence of the old store owner label in this controller. Replacing only that full literal with the old one reconstructs **53,067 bytes / SHA256 `852b44d4b45e3e11e2f50e01ba4f830d8da8e6a475b093d95c7aa24db5fcc84c`**, the original frozen controller. This is an exact inverse proof, rather than a claim based on an unchanged-helper inventory. The entire source delta is seven added bytes on one line. AST comparison identifies exactly one changed string Constant at line 551; normalizing it back makes the complete ASTs equal. Only the `run_case` function source changes. All top-level assignments are unchanged.
+
+The original successful-create path at lines 559–561 still requires inspected ownership and equality with the returned CID before storing that CID. The unchanged recovery at lines 562–571 still rejects mismatched ownership and ends in the explicit uncertain/failed-create exception even when it recovers an owned CID; recovery is retirement-only. The unchanged preexisting exact-name collision check at line 544 still refuses adoption. Start at line 573 still calls `ensure_owned` first.
+
+The complete retirement body at lines 478–517 was re-read. It retains bounded child termination, ownership-proved recovery if create was attempted but no CID was seated, independent ownership verification before role restoration, verification before each stop/remove operation, final exact-name absence after removal, and incomplete-retirement reporting. A mismatched object remains a refusal. The repair aligns the created resource with this existing chain; it does not relax CID, image, nonce, collision, recovery or retirement checks.
+
+### Packet consistency and preserved scope
+
+Caller and fixture whole-byte hashes are unchanged. Their previously reviewed fixture constructors, two apply boundaries, module-origin checks, `_fixture` apparatus classification, later semantic assertions and raw catalog/durable capture paths therefore remain the same source. The repaired controller's twelve custody functions were independently compared to the admitted G124 basis using exact AST source segments; both byte equality and every manifest function byte/hash identity reproduce. A line-inclusive measurement includes a trailing newline that the AST-source identity excludes; the named AST-source boundaries reproduce the recorded identities exactly.
+
+All 26 declared input files were hashed again with no drift. The current manifest retains 158 main pins, 33 module inventory entries, 128 migrations and four selectors. Because the controller inverse is exact and its assignments are unchanged, N1 changes none of the previously reviewed source admission, materialization, acquisition/native bindings, selector order, private/public destinations, budgets or capture policy. This re-review does not claim a new whole-body examination of all 158 main files.
+
+MANIFEST.json's output pins reproduce the actual four other packet files. Its `source_repair` section records the observed original/current controller pins, unchanged caller/fixture, preserved handback prefix, label coupling, source-only limits and no self-acceptance. Its recorded 682-byte literal diff is byte-identical to an independently generated unified diff between the reconstructed original controller and the corrected controller, SHA256 `251d3625cf99255c54fd6fe21fe159883465e21afe947173c42ddec2fb342a07`. The appended exact-replacement entry names this one full label and its exact inverse. The handback and manifest describe the actual correction consistently.
+
+All three frozen Python sources parse and compile in memory. No compiled code was executed, no authored module imported and no bytecode produced. These checks establish saved-source consistency, not installed/native behavior.
+
+### Remaining evidence and next action
+
+The finite initial-four support source is ready for a separately authorized once-only native dispatch under the applicable holds. Actual module/catalog/role installation, genuine fixture composition/token/contact/outbox creation, two supplements, four witness results, transaction restoration, raw evidence capture, process/socket boundaries and ownership cleanup remain unrun. A real attempt must retain their observed evidence and classify setup errors as apparatus errors rather than behavioral passes.
+
+This source qualification neither requires future unimplemented S/D1 races before these initial four nor credits those four with later sender race, forgery, subtransaction, RI, rollback, loss or recovery obligations. The prior door's remaining-work list and the withdrawn C1 enum concern stay as recorded. It grants no full sender, native gate, held consumer or full-platform acceptance. All Q39–Q46, sealed/private, real/provider/paid/activation and other existing holds persist. Q46's rejected store contrast execution remains stopped; this independent sender source correction is not a retry or a route around that refusal. Sender runtime has not been dispatched.
+

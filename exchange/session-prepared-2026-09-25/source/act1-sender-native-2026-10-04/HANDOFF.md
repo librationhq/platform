@@ -88,3 +88,39 @@ native behavior, imports, SQL installation, roles, catalog adequacy, transaction
 ownership, initial witness success or retirement. A different checker/root must
 review this packet; no acceptance or execution is claimed. Any actual guard
 refusal ends work verbatim; no alternate route is authorized.
+
+## N1 source correction — 2026-10-04
+
+Original five-file source and independent door are preserved in continuation
+commit 39159fa06. Independent door doors/CODEX-ACT1-SENDER-FIRST-NATIVE-INDEPENDENT-DOOR-2026-10-04.md
+is 15125 bytes / 07e9b33230ad71cb3aae74365254cd7aee9cc56536e0c56c0f2d2f4eb9f2cfc6.
+
+The original creation command used libration.act1.owner=act1-store-20261004
+while owned() required act1-sender-first-20261004. That mismatched literal
+was my preparation defect. The sole controller edit changes the creation
+argument to libration.act1.owner=act1-sender-first-20261004.
+owned(), nonce/CID/image checks, collisions, uncertain-create handling and
+retirement are byte-identical to the original sender packet. The caller and
+fixture remain byte-identical. The original 5723-byte handback prefix remains
+exact; this appendix corrects its earlier custody claim at the creation boundary.
+
+Controller before: 53067 / 852b44d4b45e3e11e2f50e01ba4f830d8da8e6a475b093d95c7aa24db5fcc84c.
+Controller after: 53074 / 582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a.
+Handback original prefix: 5723 / a845fad89736184e05ad56eabc3f5c7d9e9b48479e6a1c8bb4c0e283b21002ef.
+Manifest before: 56506 / aba897f95db207319050d53711696b85ce374d1e1c3fafad0dcc9bcabcddc5db.
+Final handback and manifest hashes are recorded externally; the manifest pins
+the final controller and handback without a recursive self hash.
+
+Static proof: exactly one source literal/line changes, one forward replacement
+and exact reverse reconstruction; the complete controller AST differs by that
+one string constant only. Every function except run_case is byte-identical.
+The literal creation owner value equals the unchanged owned() comparator.
+All three Python files parse and compile in memory; no compiled code executes.
+Manifest output, G124 diff and replacement identities are refreshed. Saved
+three-file readback and immutable caller/fixture checks are required at freeze.
+
+Native execution remains UNARMED / UNRUN. No support/product import, SQL,
+Docker, native, test, Git or network operation occurred. Both runtime output
+destinations remain absent. Q39–Q46 remain held; this correction grants no
+retry or new runtime dispatch. Stop pending independent checker/root review.
+No self-acceptance or native result is claimed.

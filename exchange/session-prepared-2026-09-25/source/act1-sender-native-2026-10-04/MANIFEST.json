@@ -59,8 +59,8 @@
       "c56887711cb12639a069a9ab50563372bc5e372bb46dc30cac7a04a9c1ddd5f7"
     ],
     "operate.py": [
-      11216,
-      "ae195478f89498a0d4e5e72f9f5fb15390a3f09263aa219f1e596f791885da3f"
+      11856,
+      "bff18112c0d0b17d78ef5db3dc26453eab479a859e0d86f88ebb6375624d010a"
     ]
   },
   "exact_replacements": {
@@ -611,6 +611,23 @@
         "forward": 1,
         "label": "combined overlay capture",
         "reverse": 1
+      },
+      {
+        "after": [
+          49,
+          "97ba663d4f35fa59258e4a062e7be1d2a421e5b6d22138af45af345b34ee18fe"
+        ],
+        "before": [
+          42,
+          "ba55fbe633704e9b1c538aa42885e6e6a58605402c26f09247161feed52ce614"
+        ],
+        "count": 1,
+        "forward": 1,
+        "label": "N1 creation owner literal",
+        "literal": "\"libration.act1.owner=act1-store-20261004\"",
+        "new": "\"libration.act1.owner=act1-sender-first-20261004\"",
+        "reverse": 1,
+        "reverse_exact": true
       }
     ]
   },
@@ -1548,8 +1565,8 @@
   },
   "outputs": {
     "HANDOFF.md": [
-      5723,
-      "a845fad89736184e05ad56eabc3f5c7d9e9b48479e6a1c8bb4c0e283b21002ef"
+      8039,
+      "bfb80906b3698fe94b91c95eab6092080e16fe92da89161cbe78267b9c73c654"
     ],
     "case_caller.py": [
       46814,
@@ -1560,8 +1577,8 @@
       "0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7"
     ],
     "operate.py": [
-      53067,
-      "852b44d4b45e3e11e2f50e01ba4f830d8da8e6a475b093d95c7aa24db5fcc84c"
+      53074,
+      "582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a"
     ]
   },
   "overlays": {
@@ -1583,7 +1600,68 @@
     "test_arbitrary_transport_properties_are_untouched_unbound"
   ],
   "self_acceptance": false,
-  "status": "prepared-unarmed-unrun-awaiting-independent-review",
+  "source_repair": {
+    "before_outputs": {
+      "HANDOFF.md": [
+        5723,
+        "a845fad89736184e05ad56eabc3f5c7d9e9b48479e6a1c8bb4c0e283b21002ef"
+      ],
+      "MANIFEST.json": [
+        56506,
+        "aba897f95db207319050d53711696b85ce374d1e1c3fafad0dcc9bcabcddc5db"
+      ],
+      "case_caller.py": [
+        46814,
+        "b6c2f06cbbb3a3fd84a498bba09cddac62be5423612d851523fc8eb243decc25"
+      ],
+      "fixture.py": [
+        17158,
+        "0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7"
+      ],
+      "operate.py": [
+        53067,
+        "852b44d4b45e3e11e2f50e01ba4f830d8da8e6a475b093d95c7aa24db5fcc84c"
+      ]
+    },
+    "checks": {
+      "AST": "only one string constant changed; compile-only of all three Python files",
+      "Q39_Q46": "held",
+      "caller_fixture": "byte-identical",
+      "exact_source_replacement": "one full owner-label literal, one changed line, exact inverse",
+      "functions": "run_case alone changes; all other function bytes unchanged",
+      "handoff_prefix": "original5723 bytes exact",
+      "label_coupling": {
+        "create": "libration.act1.owner=act1-sender-first-20261004",
+        "owned_comparator": "act1-sender-first-20261004"
+      },
+      "runtime": "UNARMED/UNRUN",
+      "self_acceptance": false
+    },
+    "controller_after": [
+      53074,
+      "582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a"
+    ],
+    "finding": "P1-N1",
+    "handoff_original_prefix": [
+      5723,
+      "a845fad89736184e05ad56eabc3f5c7d9e9b48479e6a1c8bb4c0e283b21002ef"
+    ],
+    "independent_door": {
+      "path": "doors/CODEX-ACT1-SENDER-FIRST-NATIVE-INDEPENDENT-DOOR-2026-10-04.md",
+      "pin": [
+        15125,
+        "07e9b33230ad71cb3aae74365254cd7aee9cc56536e0c56c0f2d2f4eb9f2cfc6"
+      ]
+    },
+    "limits": "literal source proof only; different checker/root owns acceptance",
+    "one_literal_diff": {
+      "bytes": 682,
+      "sha256": "251d3625cf99255c54fd6fe21fe159883465e21afe947173c42ddec2fb342a07",
+      "text": "--- original/operate.py\n+++ N1/operate.py\n@@ -548,7 +548,7 @@\n         attempted=True\n         try:\n             rc,out,err=docker([\"create\",\"--pull\",\"never\",\"--restart\",\"no\",\"--name\",NAME,\n-                \"--label\",\"libration.act1.owner=act1-store-20261004\",\"--label\",\"libration.act1.intent=\"+nonce,\n+                \"--label\",\"libration.act1.owner=act1-sender-first-20261004\",\"--label\",\"libration.act1.intent=\"+nonce,\n                 \"--publish\",\"127.0.0.1:55442:5432\",\"--tmpfs\",\"/var/lib/postgresql:rw,nosuid,nodev,size=536870912\",\n                 \"--env\",\"POSTGRES_USER=\"+CREATOR,\"--env\",\"POSTGRES_DB=\"+DB,\n                 \"--env\",\"POSTGRES_HOST_AUTH_METHOD=scram-sha-256\",\n"
+    },
+    "original_source_commit": "39159fa06"
+  },
+  "status": "prepared-N1-source-corrected-unarmed-unrun-awaiting-independent-review",
   "unchanged_custody_functions": {
     "acquisition_identity": [
       983,

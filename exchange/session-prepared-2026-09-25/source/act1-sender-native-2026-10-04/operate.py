@@ -548,7 +548,7 @@ def run_case(ordinal,selector,materialized):
         attempted=True
         try:
             rc,out,err=docker(["create","--pull","never","--restart","no","--name",NAME,
-                "--label","libration.act1.owner=act1-store-20261004","--label","libration.act1.intent="+nonce,
+                "--label","libration.act1.owner=act1-sender-first-20261004","--label","libration.act1.intent="+nonce,
                 "--publish","127.0.0.1:55442:5432","--tmpfs","/var/lib/postgresql:rw,nosuid,nodev,size=536870912",
                 "--env","POSTGRES_USER="+CREATOR,"--env","POSTGRES_DB="+DB,
                 "--env","POSTGRES_HOST_AUTH_METHOD=scram-sha-256",
