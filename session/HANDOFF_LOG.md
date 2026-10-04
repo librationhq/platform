@@ -1543,6 +1543,10 @@ you are writing a plan, and a plan does not go in this file.
 
 ## 2026-10-01 04:06 IST — landing: PII-1, the person-data guard sees a number written in E.164 and admits only a whole fiction number — the five commits of claude/pii1-e164-build-4768 (aec4670b..954e5804), the map applied cleanly on the new base; ordinary door 4782, bypass door 4783, builder 4768's account and the ride-back pair's landing door 4793 under evidence/ (the plan, plan door 4751's report and witness maker 4758's not carried: the cured copy tool refused their phone shapes at this head); register entry 31 and a note on entries 28 and 29; W1's two tests admitted to E\* (TESTING_DOCTRINE §8.10); L-S5.verify's capability gains a dated sentence and no ledger row moves — cut from main e1273607aef850f73a6adba3d08d67d7eda3bcd3
 
+## 2026-10-03: L12-A1 prepared ordinary copies
+
+Five pinned S2 ordinary records were prepared with reviewed privacy profiles; both existing main prefixes remain exact. Q39 JSON stays valid with its complete original qualified disclosure preserved in exchange/RETRIEVABLE-2026-10-03-L12-A1.md. A2/B and nine supporting report copies remain. This note grants no unit/floor/clone, held-reader, CI, landing or paid acceptance. The seven-path composition still requires complete independent output and custody review.
+
 ## 2026-10-03 — DL1 integration preparation, not landed
 
 Founder Q36/Q37 release: exact six reviewed DL1 commits carried with `-x` on fresh f05; source HEAD `9f281a1aa1f772477c9db5a9b3917b7c89bd40c3`. Exact two test paths equal reviewed tip093314c0; six approved evidence copies published. No current test/DB run or final records commit. D/root qualification and actual local/CI checks remain. The unchanged fictional-register command consumes separately held record SQL and stays stopped without a narrowed selector. No ledger row, floor, E* or binding moves; G-A3 stays RED/UNMEASURED. Ordinary preparation only, no PR/push/merge.
@@ -1567,3 +1571,7 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 - Raw capture homes captures/dl1-nondb-2026-10-03/, captures/dl1-db-2026-10-03/ and captures/dl1-requalified-2026-10-03/ preserve their original bytes. Their PRESERVATION manifest SHA256s respectively are 02b81e62d85d35cbc8e2e97d306488feb050ad44540349758c101859df19130f, 371c4d79dc8c457fc393b6e7277d87ed9a15726b48dee9ecfbdf7b634e827127 and 2e11462272f407690ebb902a9e54d11e010456c5c7ebee825151e74a24738949. Raw captures and account locators are not copied here.
 
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
+
+## 2026-10-05: DL1 current-main integration preparation
+
+The reviewed DL1 source history is composed with main 71fde761 on a fresh feature branch. Both original handoff appends are retained exactly; exchange/DL1-CURRENT-MAIN-INTEGRATION-2026-10-05.md binds the public authority/result references and proposed PR text. The two witness files and seven reports are unchanged. Prior local gates belong to the old DL1 tree; combined-revision review, applicable full gates, CI and normal landing remain pending. No new runtime or capability acceptance follows.
