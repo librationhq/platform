@@ -46,13 +46,13 @@
       ]
     },
     "destinations_absent": [
-      "/private/tmp/libration-act1-sender-first-20261004-r3",
-      "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r3"
+      "/private/tmp/libration-act1-sender-first-20261004-r4",
+      "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r4"
     ],
     "main_manifest": "exact158/128 equality to qualified G124",
     "native_and_wheels": "exact equality",
     "new_directory_absent_before_save": true,
-    "post_save_readback": "byte equality for exactly four changed support files; fixture/witness unchanged",
+    "post_save_readback": "byte equality for six outputs; original witness/HANDOFF, R3 RESULT and fixture preserved",
     "python": "AST and compile-only; zero authored imports/execution",
     "selectors": "exact four original methods in original order"
   },
@@ -1031,20 +1031,20 @@
       "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
     ],
     "witness": [
-      "witnesses/act1-sender-first-2026-10-04/test_notification_activation_sender.py",
-      30098,
-      "95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188"
+      "witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py",
+      30104,
+      "1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce"
     ]
   },
   "limits": {
     "Q39_Q46": "held; contrast refusal not executed or repackaged",
     "case4_subcases": 6,
     "checker_required": "different checker/root",
-    "dispatch": "ACT1-SENDER-FIRST-4-R3-20261004",
-    "native_verdict": "none for R3",
-    "private_attempt": "/private/tmp/libration-act1-sender-first-20261004-r3",
-    "public_evidence": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r3",
-    "runtime": "R3 UNARMED/UNRUN; R1 apparatus and R2 native RED evidence preserved"
+    "dispatch": "ACT1-SENDER-FIRST-4-R4-20261004",
+    "native_verdict": "none for R4",
+    "private_attempt": "/private/tmp/libration-act1-sender-first-20261004-r4",
+    "public_evidence": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r4",
+    "runtime": "R4 UNARMED/UNRUN; original R1/R2/R3 evidence preserved"
   },
   "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
   "main_manifest": {
@@ -1838,20 +1838,20 @@
   },
   "outputs": {
     "HANDOFF.md": [
-      21639,
-      "24bef48a2226edc1b37ae843a7a0d1c92fee82bbc3c0f693840abc24698c46ee"
+      24001,
+      "2fcbf173d86fe1c96647aff4fdd8a5743de5b619cd19f3c707012bf00ef3254f"
     ],
     "case_caller.py": [
-      49941,
-      "aad99dbfaff9c18d357577569885b0def3e8d68b52232851d2173d5306852a9f"
+      49946,
+      "78fb0be7edca9326ade8f84daaa64d4e86b27ce61754acfcaa0710b7a9cec812"
     ],
     "fixture.py": [
       19560,
       "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
     ],
     "operate.py": [
-      53072,
-      "62dac68f87b28a816a5431dc3783f5fd748b7f55c4e23127ef14efce615ddc19"
+      53077,
+      "695101cc3ce57f9f77ac3526642bb37ea073c9ec0fcab9953e70fde49d6058fb"
     ]
   },
   "overlays": {
@@ -2603,7 +2603,7 @@
     },
     "original_source_commit": "39159fa06"
   },
-  "status": "prepared-R3-source-only-integration-repair-unarmed-unrun-awaiting-independent-review",
+  "status": "prepared-R4-source-only-UUID-witness-correction-unarmed-unrun-awaiting-independent-review",
   "unchanged_custody_functions": {
     "acquisition_identity": [
       983,
@@ -2697,5 +2697,119 @@
       "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
       "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
     ]
-  ]
+  ],
+  "witness_uuid_correction_R4": {
+    "R3_observation": "positive RUN/RED UUID-versus-str assertion; zero errors; three UNRUN; later positive assertions unexecuted",
+    "R3_result_immutable": [
+      "evidence/act1-sender-first-2026-10-04/attempt-r3/RESULT.json",
+      372353,
+      "44f2c549857b948ba532929a024ccc157e971e093b91f2cfbc0e49bc670b5a9f"
+    ],
+    "authority_brief": [
+      "briefs/CODEX-ACT1-FIRST-UUID-WITNESS-AND-R4-MAKER-2026-10-04.md",
+      4915,
+      "8a6e36771d2cdc36136e8c2b38eb25e2c06ad7c0f4277b311b706817e3306a98"
+    ],
+    "before_support_outputs": {
+      "HANDOFF.md": [
+        21639,
+        "24bef48a2226edc1b37ae843a7a0d1c92fee82bbc3c0f693840abc24698c46ee"
+      ],
+      "MANIFEST.json": [
+        91254,
+        "e355aabaf392655025f27c15e51560a1551ead0c18b8953b0b308439eba37af9"
+      ],
+      "case_caller.py": [
+        49941,
+        "aad99dbfaff9c18d357577569885b0def3e8d68b52232851d2173d5306852a9f"
+      ],
+      "fixture.py": [
+        19560,
+        "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+      ],
+      "operate.py": [
+        53072,
+        "62dac68f87b28a816a5431dc3783f5fd748b7f55c4e23127ef14efce615ddc19"
+      ]
+    },
+    "checks": "AST and compile in memory only; exact reversible substitutions; function byte equality; container types; six-file readback; no authored imports/execution",
+    "corrected_witness": [
+      "witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py",
+      30104,
+      "1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce"
+    ],
+    "corrected_witness_handoff": [
+      "witnesses/act1-sender-first-uuid-2026-10-04/HANDOFF.md",
+      2792,
+      "764430321e42d3a3c8271f9b9e845b82b12a50a4c71f300f6c02a490b395498e"
+    ],
+    "dispatch": "ACT1-SENDER-FIRST-4-R4-20261004",
+    "exact_two_line_correction": [
+      "self.assertIs(type(page_token), str) -> self.assertIs(type(page_token), UUID)",
+      "expected URL: + page_token -> + str(page_token)"
+    ],
+    "fixture_unchanged": [
+      19560,
+      "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
+    ],
+    "handoff_R3_prefix": [
+      21639,
+      "24bef48a2226edc1b37ae843a7a0d1c92fee82bbc3c0f693840abc24698c46ee"
+    ],
+    "handoff_R4_append": [
+      2362,
+      "e4f246c4fff1a9acbb67c3a4ceb96c5165b0b8d9042fb0050f29d4b5da7f0cb5"
+    ],
+    "historical_metadata": "prior change/replacement/diff/R1/R2/R3 records retained as historical preparation",
+    "independent_R3_door": [
+      "doors/CODEX-ACT1-SENDER-R3-INTEGRATION-INDEPENDENT-DOOR-2026-10-04.md",
+      10544,
+      "c20c1a008f094b50283d61986a5d5572d89a659be58203bed9c22aae2ecc2973"
+    ],
+    "original_witness": [
+      "witnesses/act1-sender-first-2026-10-04/test_notification_activation_sender.py",
+      30098,
+      "95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188"
+    ],
+    "original_witness_handoff": [
+      "witnesses/act1-sender-first-2026-10-04/HANDOFF.md",
+      19104,
+      "6f6e878e6568ee76289bb10f5c6b8c6c30e3f4fdc5bcdfdb19c76b888738a659"
+    ],
+    "preserved": "all other inputs; four selectors; 158 main/128 migrations/33 modules/nine overlays; native/acquisition/cached image; limits/retirement; original/eight-origin sources and results",
+    "private_attempt": "/private/tmp/libration-act1-sender-first-20261004-r4",
+    "public_evidence": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r4",
+    "runtime": "R4 UNARMED/UNRUN; every remaining duty and hold persists",
+    "self_acceptance": false,
+    "support_comparison": {
+      "case_caller.py": {
+        "all_function_sources_byte_identical": true,
+        "changed_top_level_assignments": [
+          "ATTEMPT",
+          "DISPATCH",
+          "INPUTS"
+        ],
+        "function_count": 21,
+        "input_keys_and_tuple_container_types_preserved": true,
+        "ordered_function_source_digest": "71cc2e3478fbbe375367b01196c37871431109cd30213f6bb5726d4b2caff602"
+      },
+      "operate.py": {
+        "all_function_sources_byte_identical": true,
+        "changed_top_level_assignments": [
+          "ATTEMPT",
+          "PUBLIC",
+          "DISPATCH",
+          "INPUTS",
+          "CALLER_PIN"
+        ],
+        "function_count": 25,
+        "input_keys_and_tuple_container_types_preserved": true,
+        "ordered_function_source_digest": "f79b8050ab99af39ee1d068b866d84363fc4614895b09065d715a2a6a2112888"
+      }
+    },
+    "witness_diff_pin": [
+      1211,
+      "ebe9d43e159bcec1ea03710c5f87c82e097f37b607e7fae70afad498b0671224"
+    ]
+  }
 }

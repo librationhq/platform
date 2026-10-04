@@ -419,3 +419,15 @@ Root-delivered qualified product input pins and static preservation proof:
     "runtime": "R3 UNARMED/UNRUN"
   }
 }
+
+## First UUID witness correction and R4 constants — 2026-10-04
+
+T2 fictional source-only delegated maker work, no cliff action. The preceding 21639-byte R3 HANDOFF prefix, SHA256 24bef48a2226edc1b37ae843a7a0d1c92fee82bbc3c0f693840abc24698c46ee, remains exact. Original R3 evidence is immutable: positive RUN/RED at the raw UUID-versus-str assertion, zero errors, three methods UNRUN.
+
+Initial-four support now pins witnesses/act1-sender-first-uuid-2026-10-04/test_notification_activation_sender.py, 30104 bytes / SHA256 1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce. That sibling corrects exactly two positive lines: exact UUID type and str(page_token) only in the expected URL. The original first witness and its HANDOFF remain unchanged; existing custody_2 retains the original historical HANDOFF pin. Separate eight-origin helper composition and support are untouched.
+
+Only top-level witness input and attempt/dispatch constants change in case_caller.py. operate.py changes those same constants, public destination and its exact caller list pin. Every caller/controller function source is byte-identical to qualified R3, including classification, catalogs, setup, ownership, stopping and retirement. INPUTS values stay tuples and CALLER_PIN stays a list. Fixture remains 19560 bytes / SHA256 c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410. Product/custody inputs, four selectors, 158 main/128 migrations/33 modules/nine overlays, native/acquisition/cached image and finite limits are unchanged. Prior manifest history is retained, with a new R4 correction record.
+
+Future dispatch ACT1-SENDER-FIRST-4-R4-20261004; private /private/tmp/libration-act1-sender-first-20261004-r4; public evidence/act1-sender-first-2026-10-04/attempt-r4. Both destinations are absent at preparation. R4 is UNARMED/UNRUN; this source literal grants no runtime permission.
+
+AST parse, in-memory compile, exact replacements, function/constant/container comparisons and six-file readback are the finite static checks. No authored module import/execution, test, SQL, DB, Docker, network, acquisition or Git mutation occurs. A different independent door/root must qualify before a separately armed R4. All remaining positive, negative, full sender/origin/native/held duties and Q39–Q46 persist. Stop at source freeze; no acceptance is claimed.
