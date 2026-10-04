@@ -195,3 +195,68 @@ Fixture HANDOFF9087/afaf4778feebef8c7b347f901988b5a20ba264d3c0658299c12c9562bdfd
 Attempt /private/tmp/libration-act1-store-native-20261004-r4 and public evidence/act1-store-native-2026-10-04/attempt-r4 were observed absent. Dispatch is ACT1-STORE-NATIVE-53-R4-20261004. Original paths and results remain separate; nonce/CID/image collision refusal and retirement requirements persist. No runtime permission is inferred from absence checks or source qualification.
 
 Root owns concurrence and separate dispatch. N4 is addressed at source-construction level only; actual R4 preparation, apply,53 tests/victim branches and cleanup remain unproved. Prior nine R3 passes, setup failure,43 unrun and blocked-hook/full-store/send/real-gate/fullACT1 limits remain on record. Sole write is this authorized append with require_escalated upfront. All holds persist; no execution is armed.
+
+
+## R4 actual evidence qualification — 2026-10-04
+
+Independent checker; maker differs. T2 ordinary evidence append, off runtime/activation/person-effect cliffs. Root reports the once-dispatched operator exec23643 finished with exit2. I independently read the completed owned records; no runtime, import, SQL, container/live query, repair, Git action or held-source access occurred. This append preserves the entire 37,772-byte / `ad6039998cee6a4348f6e063a6b8bb069c591729291869e2bac0c2773a331b0c` prior prefix.
+
+### N5 — P1: registrar guard self-assignment cannot reach its expected trigger
+
+The current frozen witness lines300–306 loops app then registrar, all three guard tables and WHERE true/false, requiring P0001 for `SET activation_lock_guard=activation_lock_guard`. Case21 retains two original `psycopg.errors.InsufficientPrivilege`, SQLSTATE42501, `permission denied for table tenants`, at witness305 → sql_error172 → rows160 → native cursor117. Both observations name spine.tenants (true and false); neither carries an ACT1 detail or trigger context. PostgreSQL diagnostics identify aclchk.c2793/aclcheck_error. Subtest labels omit the role, so attribution is source/catalog inference rather than a nonexistent role field in the exception receipt.
+
+The exact cause is the registrar SELECT closure: product SQL650 grants UPDATE(activation_lock_guard) on spine.tenants, but SQL655 grants SELECT only tenant_id,synthetic,timezone. Reading the guard on the assignment's right side needs SELECT on it. Actual catalog_before_test confirms registrar-only column UPDATE and the ENABLE ALWAYS BEFORE UPDATE OF guard FOR EACH STATEMENT attachment to activation.refuse_mutation(). Incumbent owned/materialized0116 grants app whole-table tenant SELECT/UPDATE; the product does not revoke those tenant privileges. Thus registrar's two self-assignment statements fail the read privilege check before the unconditional guard body; they do not demonstrate a writable guard, missing trigger, business-source change or authority bypass. The runner correctly classifies these native unittest errors as apparatus_error. Nevertheless this is a real mismatch against the frozen S1 “even self-assignment” reach claim and current exact oracle, so current R4 cannot earn complete store acceptance.
+
+Two finite roads are available:
+
+1. Add registrar SELECT(activation_lock_guard) on spine.tenants only. Both current self-assignment controls can then reach the existing statement trigger. This was my initial narrow product grant-closure recommendation; no table-wide grant is needed.
+2. Preserve the existing source-column grants and explicitly clarify S1 that privilege rejection can precede trigger execution. Add constant `SET activation_lock_guard=true` controls for both roles × all three tables × true/false, requiring exact P0001 / ACT1 refusal / UNAUTHORIZED. Retain self-assignment P0001 elsewhere and native42501 solely for registrar/tenants, with explicit role labels and an exact effective guard SELECT/UPDATE ACL control. Constants do not read the guard and therefore can reach the same unconditional statement trigger even for zero rows. The native42501 self-assignment control must accompany those dynamic trigger controls; it cannot replace them.
+
+Root selected road2 after this finding. Independently, that arrangement preserves substantive no-write protection and the locking ACL design; its remaining disagreement with the prior contract is literal trigger reach before the SQL privilege check. It requires the precise ordinary clarification and independently checked frozen witness correction. Root's selection is not a corrected-source or repaired-runtime result. The separate actual lock-success selector remains UNRUN in R4. No implementation, witness, contract or support change was made by this checker.
+
+### Completed batch identity and observable results
+
+Public `evidence/act1-store-native-2026-10-04/attempt-r4/RESULT.json` is **7,149,102 bytes / SHA256 `d80be9b4321a5b2bf8fc4bc245412036141911d802aef6afe712247e55e79801`**, byte-identical to the owned RESULT.private.json. All21 embedded operation receipts equal their separate operation-result.json; all21 embedded children equal their separate case-result.json and recorded byte/hash pairs; all supplemental receipts equal the embedded apply evidence. Case21 operation is316,330 / `33624f0d168c6b1b121caeba0fd7ae3cdcee9b91aed601a2d8797da04cd8188a`; child is215,106 / `b85f31aba55a041965685a52b919e2ba3d9c63ce277977ffe637e549347b6e1b`.
+
+The positive-first plus52 lexical selector sequence exactly matches the frozen53-method AST. Each of21 completed selectors ran one actual unit: first20 successful, case21 unsuccessful with two native error subtests and zero assertion failures. No skips, expected failures or unexpected successes occurred. Exactly32 later selectors are named UNRUN. Therefore R4 proves20 selected propositions;33 of53 are unproved here (the errored guard proposition plus32 unattempted). Earlier attempts supply no substitute completion.
+
+Actual case04 victim is **writer**, retained in actual_deadlock_victim and stdout `ACT1 actual 40P01 victim: writer\n`. Case06 act-service victim is **service**, retained in stdout `ACT1 act actual 40P01 victim: service\n`; its generic actual_deadlock_victim field is null. The passing frozen oracle requires one original native40P01, original service error class, no hidden retry, IDLE/context restoration and the appropriate source/epoch/receipt/decision survivor assertions. Cases12/13 independently pass the deterministic reader/writer rollback survivor controls; those are not extra observed deadlock victims. Case08 source matrix passes its declared admitted mutations/refusals. Incumbent-blocked hook bodies and actual product-specific sabotage remain outside that matrix's dynamic coverage.
+
+### Native, loaded source and retirement evidence
+
+Before any correction, all11 current declared input byte/hash identities matched the R4 packet, including fixture18,940/fe0050…, witness103,271/2d6d7…, SQL56,023/02b461…, authority16,942/150ba9…, init81/b2ae…, handbacks/contract/prior doors. Controller c7ccb1… and caller c7a086… also matched. I checked9,618 loaded-phase entries against153 actual paths;32 materialized modules and all128 materialized migrations match their receipts. Reversing only each incumbent ledger placeholder substitution recreates each of the158-manifest source pins at basis f05c1bc6…. All three supplemental overlays are exact. All21 copies of the frozen caller match its pin.
+
+All21 native receipts identify Python3.14.3, psycopg3.3.4 binary, libpq180000, pydantic2.13.5/core2.46.5, PostgreSQL18.6 and pgcrypto1.4. Each has the exact128-row incumbent ledger before supplemental apply and after apply/before test. Exact unchanged56,023-byte supplemental SQL completed its own BEGIN/COMMIT on the same IDLE autocommit creator, with applied hash02b461… and no invented migration registration. Five distinct authenticated connection PIDs and the actual app/registrar/writer nonprivileged flags/context match the declared fixture; case10 observer is the foreign-tenant app context, other observers are the owner context. No owner connection substitutes for the checked runtime roles.
+
+I verified hashes of all3,087 case command pairs plus160 materialization command pairs: **6,494 retained streams**, including all6,174 per-case capture byte/hash entries. All21 distinct actual CIDs match case intent/CID/image/nonce and the raw repeated ownership labels. Their independent retirement evidence has empty cleanup/error lists, actual `spine_activation_registrar|f` and `spine_app|f`, owned stop/remove output and final `No such container` absence. All21 report retired=true/stopped=true/removed=true. This is qualification of completed owned evidence, not a new live probe.
+
+**Disposition:** R4 evidence is coherent and finite; overall apparatus_error and the native ACL mismatch are genuine. No all53-pass, complete store, send-path, real-campus/readiness or fullACT1 claim follows. Named broader gate owners, withheld runtime work, blocked-hook sabotage and all standing held-source/person/provider/main/landing limits survive. Sole write: this authorized append using normal require_escalated; different root owns adjudication and any later dispatch.
+
+
+## R5 support source qualification after G0 — 2026-10-04
+
+Independent checker; support maker differs. T2 ordinary source review, off runtime/activation/person-effect cliffs. Root's complete05:11:17UTC source-preparation record was read (scoped3,205 bytes / `0b82dfef1634e7d93246281cb639acd71981f82bceb290d37f600760511ae018`), along with the actual changed literals and both full handback appends. This authorized append preserves all46,108 prior door bytes / `932fc1da0c8aded229cb02ac5bcdabcd886cab2860b5f608f45d0de117197aca`.
+
+### Frozen bytes and exact reverse
+
+- fixture.py18,940 / `97f34a5102645af42663629a602cec2a77063f94e78c91bab7b2e36ad05a5061`.
+- Fixture HANDOFF10,666 / `b4e9b368b46ad98ce3735914c53625c5edbbdf0093ba750044aa7c502ab8e480`; original9,087-byte prefix remains afaf4778feebef8c7b347f901988b5a20ba264d3c0658299c12c9562bdfdb7b8. New1,579-byte append hashes b314889261e5402fb21d0f3a0586cb0b1d6f84b2cac1653e6a51f5b31e518c09.
+- operate.py52,915 / `f538d3c5c75a540135aec3632545ce30f8b7f9d6c33e417a7d7c9eb82de3e693`.
+- case_caller.py42,616 / `e111d00e70528139a5ed36502066dd9e0560f49e03a214b53748169daf814598`.
+- Native HANDOFF17,535 / `491fc54c84708c7139c32dfc4a2bbd9bf4a72a9493e0063303fb21cc1db61976`; original14,700-byte prefix remains6796abc3433f748ebf8194717e758fd90da28b9414500bb1fe733cfe19237de8. New2,835-byte append hashes46ed8fc1d007bfc52ef3449a18550cb4fb2aeb5ff030808ccc66f53df6ea0e8b.
+
+Exactly one fixture digest substitution reverses to the R4 fixture18,940/fe0050fe1768821c74d6affa8f5c12d73b01762b5e919982ba8ab0c73178740e. Its only change is WITNESS_SHA2d6d7…→fe2a1…. This qualifies that constant update only; the historical7,701-byte fixture door is preserved and gains no new factory-behavior claim.
+
+Exactly four caller substitutions reverse to R4 caller42,616/c7a086c3941db45ee484364ba602b51c0a209a5177bc57e44dd68d23b56ca80e: ATTEMPT17, DISPATCH20, INPUTS.fixture and INPUTS.witness24. The reversed caller also equals the retained R4 case21 caller copy byte-for-byte.
+
+Exactly eight controller substitutions reverse to R4 controller52,914/c7ccb1bb6b90330dee0519c05d2d53bec1770a6be346d0f5e40502a0ff803641: ATTEMPT20, PUBLIC21, DISPATCH25, INPUTS.fixture/witness/fixture_handback/witness_handback247 and consequent CALLER_PIN248. All other bytes of the three sources are unchanged. AST parse and compile-only succeed without imports or execution.
+
+### Coherence, preservation and disposition
+
+All11 controller INPUTS match actual current byte/hash identities; all five caller inputs agree with their controller counterparts. CALLER_PIN matches the actual resulting caller. Corrected G0 witness104,376/fe2a1… and handback27,915/818b1… are pinned coherently. The repeated158-entry manifest and exact53-selector positive-first/lexical sequence are unchanged and agree with the witness AST. Product SQL/Python, historical contract, native/acquisition constants, role/context/grant/ownership/source-isolation/error-classification/deadline/cleanup mechanisms and all other inputs are unchanged by the exact reverse proof.
+
+New identities are exclusively `/private/tmp/libration-act1-store-native-20261004-r5`, public `evidence/act1-store-native-2026-10-04/attempt-r5/RESULT.json` and dispatch ACT1-STORE-NATIVE-53-R5-20261004. Both private and public R5 directories are absent at this review. All R1–R4 public result sizes/hashes still match their previously qualified identities; their actual private results remain byte-identical to each public result.
+
+**Source disposition: qualified for separate root dispatch; no bounded P0/P1 defect found.** This is support source qualification only. The independent G0 door4,910/88e8dae9… qualified its finite witness repair separately. No R5 runtime is armed or run here. R4 stays20 passes, one errored proposition,32 later selectors UNRUN; current source earns no repaired native/full-store/send/real-readiness/fullACT1 verdict. Broader sabotage/blocked-hook/gate-owner duties and every Q39–Q45/held/private/sealed/person/provider/main/gate/landing limitation survive.
+
+Sole write: this append via normal require_escalated upfront; no refusal or alternate route occurred. No source/support/witness/product edit, native/import/test/SQL/DB/container/network/package/Git action occurred. STOP: root owns final review and any later explicit runtime dispatch.

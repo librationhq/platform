@@ -131,3 +131,31 @@ Static original/repaired comparison confirms the identical53-test-method name se
 All brief hold boundaries remain: Q39–Q45, held44/five consumers, excluded private/vault/secret/session/transcript/raw archives, rejected checkpoint/status/proof/pin/RET/ACT0, worker/verifier/external landing, real people/provider/account/activation, paid-run, sealed/canon/main/CI/landing/deploy. No additional source acquisition was needed.
 
 **STOP:** corrected bytes frozen for a different checker and root's actual-diff judgment. Support updates and native execution require their separate bounded dispatch; this maker performs neither.
+
+
+## Guard statement witness and privilege precedence correction — 2026-10-04
+
+T2 source-only ordinary witness correction under the final R4 root disposition in exchange/PRESUMED_RULINGS.md (2026-10-04 05:02:01 UTC). This maker did not build the product. Separate brief2860/SHA256 f0787eb2829a7dacad9e3632a82119b7b90593ffcac1c04a31a6f101c3730a82 was read whole; the final R4 disposition and its exact SQL/contract/witness basis were read as source. The earlier remaining-witness investigation was frozen separately before this correction. Root and a different checker judge these bytes.
+
+Input witness103271/SHA256 2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41 and HANDOFF23900/SHA256 110aa3a78b50269ce0b7fc6b7dae5f7245fad9de3c2aac8a816e2dab3437d94b were verified before writing. This append preserves every byte of that23900-byte HANDOFF prefix. Product SQL56023/02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb and authority16942/150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2 are unchanged.
+
+**Exact change:** only test_guard_update_zero_rows_and_self_assignment_refuse is replaced. No helper is changed. The method now asserts registrar's effective tenant guard SELECT is false and UPDATE is true; loops actual app and registrar, all three guard tables, WHERE true/false, and constant true plus self-assignment; includes role, table, predicate and assignment in subtest identity. Constant assignments and all admitted self-assignments require exact nativeP0001, primary ACT1 refusal, detail UNAUTHORIZED through the existing sql_error machinery. Only registrar/tenants/self-assignment requires exact42501. No alternate exception, skip or broader error acceptance is added. The separate actual lock-success method remains byte-identical.
+
+**S1 clarification:** SQL privilege checking happens before trigger execution. Registrar's tenant UPDATE(activation_lock_guard) permits locks and constant-value UPDATE attempts; its source-column SELECT deliberately excludes the guard. Self-assignment reads that column, so42501 is an ACL boundary and cannot be called trigger execution. Constant true has no guard-column read and can test the always-refusing statement trigger, including a zero-row statement. This is a source construction claim requiring later native evidence. No product SELECT grant, guard change or frozen contract rewrite is made.
+
+Resulting witness: **104376 bytes / SHA256 fe2a1e290f513d2cb5bcf2e8b99465eda2475d2e5c87fbf796019ff6200b2ae5**.
+
+Observed static checks, without importing or executing the authored module:
+
+```
+AST_PARSE_OK; COMPILE_ONLY_OK
+53 test-method names/order preserved; no duplicates
+Only the named method changed; reverse replacement reproduces exact103271-byte input
+No product/witness import, test collection or native execution
+```
+
+The checks parsed original/new source, compiled the new AST only and compared the complete test-method name sequence. Source equality after reversing the single method substitution establishes all other methods/oracles/imports/interfaces byte-identical; it is not behavioral proof. Both ordinary outputs were written using require_escalated upfront. No refusal or alternate write route occurred.
+
+R4 remains the root-recorded bounded result:21 tests ran,20 passed, guard method had two errors and32 later selectors remained UNRUN. No corrected native result is claimed. All53 method identities remain; no R5 runtime is armed. Existing source/support/native inputs, product, all prior results and doors remain unchanged. No imports/runtime/tests/DB/Docker/SQL execution/packages/Git/gate/CI/PR/merge/deploy/provider/paid/person/activation action occurred. Q39–Q45 and all held/sealed/private/transcript/worker/API/proof/export/archmap/real-use exclusions remain.
+
+**STOP:** corrected witness and append are frozen for a different source door/root review. Their actual bytes/hashes are returned externally; support changes and native execution require their separate bounded dispatch.

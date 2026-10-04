@@ -39,3 +39,12 @@ Sole fixture.py source edit: `stem = uuid4().hex` becomes `stem = uuid4().hex.tr
 Observed pure stdlib checks: all16 symbols map one-to-one onto a–p; repeated-symbol32-character vectors and observed failing suffix roundtrip exactly, remain ASCII/letters/length32; actual space/annex prefixes remain within1–64 printable ASCII and none match the declared email/phone/dialling shapes. Actual failing a6b52a38144246df8767111325e16f4e maps to ambliajohkkikmdfonmnhhhjilehmfke. These static value checks execute no fixture/product code and establish no native outcome. Saved AST/compile-only passes.
 
 Sole fixture and append-only handback changes are within the five-output support preparation, require_escalated upfront. No guard refusal, import/runtime/test/SQL/DB/Docker/Git/package/acquisition or other source/input/evidence change. All holds persist. STOP: independent/root exact correction review then separate R4 runtime dispatch; none armed.
+
+
+## R5 G0 witness-pin support preparation — 2026-10-04
+
+T2 source-only under root's final PRESUMED_RULINGS entry at 2026-10-04 05:11:17 UTC, read whole. The sole fixture.py change replaces WITNESS_SHA 2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41 with fe2a1e290f513d2cb5bcf2e8b99465eda2475d2e5c87fbf796019ff6200b2ae5, matching the frozen G0 witness 104376 bytes. Fixture.py now 18940 bytes / SHA256 97f34a5102645af42663629a602cec2a77063f94e78c91bab7b2e36ad05a5061. Reversing the single digest literal exactly reproduces R4 fixture 18940/fe0050fe1768821c74d6affa8f5c12d73b01762b5e919982ba8ab0c73178740e. All original 9087 handback bytes are preserved.
+
+The witness correction distinguishes constant guard-write trigger refusal from registrar/tenants self-assignment SELECT denial. This fixture pin update changes no factory behavior, graph-name encoding, UUID/entity/member identity, selector branch or product grant. Witness HANDOFF is 27915/818b1bd3b56965deb82995cb4bd92c876292b7c15f3fe6008d2f948d3dd13498. Historical fixture door remains 7701/69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054; no fresh factory runtime claim follows.
+
+Saved AST parse and compile-only pass without fixture/product import or execution. Five-output support preparation uses normal require_escalated upfront. No runtime/test/SQL/DB/Docker/Git/package/acquisition, retry, other input or evidence change. R1–R4 histories and all holds persist. STOP: different checker/root must qualify repaired witness and support before separate R5 execution; none is armed.

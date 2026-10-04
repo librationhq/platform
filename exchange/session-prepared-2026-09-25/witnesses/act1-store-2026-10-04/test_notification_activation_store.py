@@ -297,13 +297,29 @@ class NotificationActivationStore(unittest.TestCase):
             conn.rollback()
 
     def test_guard_update_zero_rows_and_self_assignment_refuse(self):
-        for conn in (self.f.app, self.f.registrar):
+        f = self.f
+        self.assertEqual(self.one(f.observer, "SELECT has_column_privilege("
+            "'spine_activation_registrar','spine.tenants','activation_lock_guard','SELECT'),"
+            "has_column_privilege('spine_activation_registrar','spine.tenants',"
+            "'activation_lock_guard','UPDATE')"), (False, True))
+        for conn, role in ((f.app, "spine_app"),
+                           (f.registrar, "spine_activation_registrar")):
             for table in ("activation.global_source_epoch", "activation.campus_control",
                           "spine.tenants"):
                 for predicate in ("true", "false"):
-                    with self.subTest(table=table, predicate=predicate):
-                        self.sql_error(conn, "UPDATE " + table + " SET activation_lock_guard="
-                            "activation_lock_guard WHERE " + predicate, (), "P0001")
+                    for assignment in ("true", "activation_lock_guard"):
+                        with self.subTest(role=role, table=table, predicate=predicate,
+                                          assignment=assignment):
+                            sql = ("UPDATE " + table + " SET activation_lock_guard="
+                                   + assignment + " WHERE " + predicate)
+                            if (role == "spine_activation_registrar"
+                                    and table == "spine.tenants"
+                                    and assignment == "activation_lock_guard"):
+                                # ACL checking precedes the statement trigger:
+                                # this expression reads an ungranted guard column.
+                                self.sql_error(conn, sql, (), "42501")
+                            else:
+                                self.sql_error(conn, sql, (), "P0001", "UNAUTHORIZED")
 
     def test_application_dml_and_definer_call_denied(self):
         f = self.f
