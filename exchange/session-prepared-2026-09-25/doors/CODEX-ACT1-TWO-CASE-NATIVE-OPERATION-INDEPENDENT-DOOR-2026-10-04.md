@@ -81,3 +81,91 @@ One append-only correction can freeze both scopes for separate root dispositions
 ## Stop
 
 This door closes the finite static native-proposal review with F1-F3. No refusal occurred. Only this new ordinary exchange door is written. No held source was opened and no runtime action is armed by this report. Root owns the next scope and acceptance; all behavior remains UNRUN.
+
+## A2 - Frozen acquisition/controller correction review, 2026-10-04
+
+Independent source review only. T2 report; root owns acceptance and dispatch. All acquisition/native/database/test behavior remains UNRUN. The preceding 13298-byte door is preserved.
+
+### Whole-read and identity receipt
+
+Read all of the frozen operate.py (48557 bytes / SHA256 26a60570c4d7af75d84356609688767e006f7103d5fee13a79fd887cdccfa5fc), case_caller.py (12588 / 604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750) and source HANDOFF.md (8349 / 1da8da833f1d770f8e781d2fa2ce664f99a6877c7b4e8b7bc635deb66226b33b). Read the complete native proposal correction. Its resulting 20679 / afce66dbcd0e5ffe7b1c340f61a71436c566bfbd5a785c4c6635f2a7abe0fb13 preserves the original19111 / d8f3b73e160b8fd335d57ce1ea810b9dd5975e413e7523cac35bd87238261634 prefix exactly; appended1568 / 95315a61867526577c9c3fcbbd46c89f3b67a8457c3c6f2706f7bddfc460ccfb.
+
+AST parsing and compile-only inspection succeeded for both payload strings; neither was imported or run. All158 literal product/migration manifest entries independently match bytes/SHA256 from pinned git show origin/main at f05c1bc6be77437b03643cf3e9b7aac83a8eb36b. Counts are30 Python paths (22 modules/eight empty initializers) and128 SQL paths. Filename and content-manifest digests remain a3bbf1dd0e6f5795853955d101ecd82d9c4f0f8bbbcaf66be2739d22618abf84 and 4d36f4f699981293cbab8fe7360c0a4c123600935466710df472942e29334412. The seven literal wheel sizes total7366858. URL suffixes/filenames and table identities match the frozen proposal; root separately checked all seven official publisher entries/URLs, which I did not rerun.
+
+For the specific startup issue I read the exact local Homebrew ensurepip module in full and the task-relevant local venv bootstrap/site implementation. Official CPython3.14.3 source supports the same control flow, although upstream ensurepip names pip25.3 and the actual Homebrew module names26.0. That difference is disclosed; my bootstrap conclusions use the local26.0 source, not an assumed upstream installer identity. No package/interpreter/Docker metadata invocation or executable acquisition occurred.
+
+### F4 - P1, Stage A: base venv startup still enables ambient site
+
+Specific evidence: operate.py422 runs [PY, "-I", "-B", "-m", "venv", ...]. It omits -S even though the top-level proposed owner invocation and download helpers include it. Isolated mode disables user-site/environment paths but does not suppress the base interpreter's automatic site initialization. Its system .pth/sitecustomize graph has not been qualified. [Python3.14 site documentation](https://docs.python.org/3.14/library/site.html).
+
+Falsifiable consequence: ambient startup code can execute before the newly exclusive venv is built. Therefore Stage A does not yet enforce its promised clean startup boundary, independently of subsequent wheel hashes.
+
+Smallest correction: add "-S" to the PY venv creation command, preserving "-I", "-B", the empty child environment and all pins. Freeze the changed owner bytes/hash before acquisition. No installed-site inventory or broad Python audit is needed.
+
+Bootstrap review: local venv writes include-system-site-packages=false before invoking its newly created interpreter for ensurepip, with cwd set to the fresh venv and inherited controlled environment after removing PYTHONHOME/PYTHONPATH. Its temporary bootstrap site is fresh; local site disables user-site for that venv. Local ensurepip removes pip settings and explicitly sets PIP_CONFIG_FILE=/dev/null, then bootstraps offline. The local WHEEL_PKG_DIR literal is the empty string; its alternative-wheel search resolves the fresh venv cwd, where this operation places no wheel, so selection reaches the pinned bundled pip26.0 wheel. No additional bootstrap source blocker was established. Routine bootstrap temporary files belong to acquisition side effects.
+
+[CPython3.14.3 venv implementation](https://raw.githubusercontent.com/python/cpython/v3.14.3/Lib/venv/__init__.py), [upstream ensurepip control flow](https://raw.githubusercontent.com/python/cpython/v3.14.3/Lib/ensurepip/__init__.py). These explain the flow; the locally read implementation supplies the Homebrew-specific installer selection.
+
+Other A boundaries are concrete: exclusive R refuses collision; intent binds source identities; only seven literal HTTPS URLs, no proxy or redirect, exact response URL/status and expected length/hash; helper command75 seconds and owner600; venv/install120 each; offline local hash lock, no index/resolver/dependencies/cache or compilation. The acquired receipt binds installed file identities and native pins. The A branch returns after its receipt. It reaches no B call, product/native package import, Docker command, SQL, connection or witness execution.
+
+Stage A disposition for the reviewed48557-byte owner: NOT READY because of F4. After the one startup correction is independently checked and the whole payload is finally frozen, no other Stage A source blocker has been established. Acquisition approval must remain separate from B.
+
+### F5 - P1, Stage B: readiness can observe the temporary initialization server
+
+Specific evidence: operate.py568 runs CID-owned pg_isready with -U/-d and no explicit host/port. Socket readiness can succeed during the official PostgreSQL entrypoint's temporary initialization server, which starts with listen_addresses='' and is stopped before the final server. The proposed cluster's migrations could then race initialization/restart. [Official PostgreSQL image entrypoint source](https://raw.githubusercontent.com/docker-library/postgres/master/docker-entrypoint.sh).
+
+This source explains the race; it is not a read or runtime qualification of the local immutable image's entrypoint. Explicit TCP readiness removes this default-socket ambiguity without inspecting image-private/runtime content.
+
+Smallest correction: add "-h", "127.0.0.1", "-p", "5432" to the existing CID-owned pg_isready call, retaining its five-second attempt and sixty-second overall readiness deadline. Migrations remain bound to the owned CID/database/creator and start only after this final TCP readiness.
+
+Stage B disposition for the reviewed pair: NOT READY because of F5, and because its prerequisite A remains blocked by F4. No additional B blocker was established in this finite review.
+
+### Preceding F1-F3 disposition against actual payload
+
+F1 is addressed in source: both creator/application psycopg.connect calls explicitly bind host/port/database/login/password, sslmode=disable, gssencmode=disable, passfile=/dev/null and five-second connect timeout; child environment contains only closed necessary values. Statement/lock timeouts and READ COMMITTED are explicit. Actual libpq/connection behavior remains unqualified.
+
+F2 is addressed in source: Result retains actual structured exception and traceback origins. A complete normal invocation must have full before/after rows, result/exception/callbacks/artifact, exact signed body plus persisted delivery token/client_ref, accepted fake delivery/receipt/counts, executed claimant/epoch/lease, unchanged signed sources and exact fake staging moves. Baseline must pass. Safety red additionally requires exactly one builtins.AssertionError at the frozen safety function/file/line327 and its actual expected violations message. A setUp AssertionError lacks completed invocation/final origin and cannot receive the completed red disposition. Other assertions, errors/skips/partial captures/serialization failures stop as apparatus failures; overall completion needs both distinct selectors and clean closes. Zero callbacks is not substituted for the incumbent callback expectation.
+
+F3 is substantially concretized, subject to F5:
+- A/B dispatches are separate. B validates the A receipt, exact installed-file identity and all artifact/native pins before a fresh exclusive operation intent/nonce.
+- Every Docker invocation has the fixed local socket, fresh task config and controlled environment. Name collision stops. Create fixes image/pull/restart/loopback/tmpfs/credentials and a unique intent label. Inspect checks returned CID against immutable image and both fresh labels before start/exec/connect.
+- Uncertain create is recovered by only that exact name/nonce/image, for retirement only; it never proceeds into cases. Mismatched ownership is retained without adoption/removal. Main-finally retries bounded exact-name recovery when necessary.
+- All original source pins are checked and origin/main is checked before/after materialization. Migrations use one exact literal substitution, retain input/applied hashes, apply sorted0001-0128 with -X/ON_ERROR_STOP and compare exactly128 actual ledger rows to the originals before fixture setup.
+- Generated passwords travel through environment/stdin, not value-bearing argv. LOGIN restoration intent is set before ALTER ROLE; a failed/uncertain response still attempts NOLOGIN. Application role ownership/RLS compatibility remains checked by the frozen witness.
+- Numeric owner/command/readiness/SQL/caller/retirement bounds are real source literals. Child groups are terminated/reaped on command failure/timeout; each connection close has an independent handler. NOLOGIN failure cannot prevent attempted stop/remove. Persistence attempts follow retirement and cannot suppress it. Cleanup/publication failures prevent successful overall completion. Unprovable creation/retirement remains explicit uncertainty.
+- Public RESULT uses an explicit projection and recursive removal of password keys/generated credential values. Private command records/rows remain in R. Publication collision fails rather than overwrites.
+
+Actual evidence-limit precision: command stdout/stderr are written to private files and rejected if either exceeds1MiB AFTER command completion; this is not a live1MiB disk-write cap. site_identity allows at most10000 files/200MB. The caller's case-result JSON has strict serialization and an owner process deadline, but no separate byte-size cap before its write/read/public projection. Those are the implemented limits; this door does not strengthen them by description or demand an unrelated collector. Abrupt process/machine loss or inaccessible daemon/filesystem cannot guarantee finally; intent/CID/nonce and explicit uncertainty are the retained recovery boundary.
+
+### Single correction and final scope boundary
+
+Batch only F4 (venv -S) and F5 (TCP readiness) into one finite correction, then update exact owner/caller/handback/report identities as applicable and independently check the changed spans. The entire owner source hash binds the A receipt; a later B edit would invalidate an earlier A acquisition receipt. Finish/freeze both fixes before any A dispatch. This sequencing is part of the existing identity contract, not runtime authorization.
+
+A can then be dispositioned solely for the seven-wheel acquisition/bootstrap/offline-install scope. B remains a separate later owned-container/migration/native-import/two-selector/evidence/retirement scope and needs its own root acceptance. No product contract/cure, authorized-positive verdict or acceptance promotion follows. The frozen incumbent witness pair and source closure remain unchanged.
+
+No actual refusal occurred. Only this appendix to the existing ordinary door is written. All held exclusions and Q39-Q45 remain; no execution/import/download/install/SQL/Docker/Git mutation was performed. This finite source review is closed with F4-F5; all behavior remains UNRUN.
+
+## A3 - F4/F5 command-only recheck, 2026-10-04
+
+T2 independent source recheck; root owns acceptance/dispatch. No execution or native qualification occurred. This appendix preserves the preceding24836-byte door / SHA256 2d0118eace199c484a85cecd0cc9faa0a78ad3f6d9ce9af7a578147144ae9471.
+
+Compared the entire corrected operate.py byte string to the reviewed ordinary source at9d60b140c. The old bytes reproduce48557 / 26a60570c4d7af75d84356609688767e006f7103d5fee13a79fd887cdccfa5fc; corrected bytes are48596 / 01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9. The complete diff contains only:
+- Line422: venv creation now uses PY -I -S -B -m venv, preserving the controlled environment and120-second bound.
+- Line568: the existing CID-owned pg_isready probe now explicitly uses -h127.0.0.1 -p5432, preserving the creator/database binding, five-second attempts and sixty-second readiness deadline.
+
+F4 is closed in source: this base-interpreter invocation suppresses automatic site startup. F5 is closed in source: readiness requires the owned cluster's TCP listener, avoiding the temporary socket-only initialization server. The previously reviewed bootstrap/caller/controller graph and bounds were not reopened because their bytes are unchanged.
+
+Read both new receipt appendices completely and verified preserved prefixes:
+- Source HANDOFF.md: full9305 / db4f76debd78b912a8f6359e8b8a0af55815f16c3d984950078e801a80806689; original8349 / 1da8da833f1d770f8e781d2fa2ce664f99a6877c7b4e8b7bc635deb66226b33b unchanged; appended956 / 7d6909acca5b43f9de072316c7bcf0392d6f2a2555d758d393dfdd46f9a3fa4d.
+- Native proposal: full21499 / 0e2db2b72816fc1999e6c0aaf1caa7c8604f330d8dce13dc0bc160a6361b08a4; preceding20679 / afce66dbcd0e5ffe7b1c340f61a71436c566bfbd5a785c4c6635f2a7abe0fb13 unchanged; appended820 / eec3ff4d56bc32b27617954ee8f01c9ad799c89055235db46b21b3fb9e1ec000.
+- case_caller.py remains12588 / 604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750.
+
+The new appendices accurately supersede the old command/source identity while preserving history. Both fixes precede A; the acquisition receipt still binds the whole owner source. No adaptation of an earlier receipt is supplied or inferred.
+
+### Separate source dispositions
+
+Stage A: no remaining source blocker established for the corrected frozen acquisition-only payload. It is ready for root's separate acquisition disposition: the seven literal wheels, strict checks, fresh venv/bootstrap/offline installation and acquired receipt. This is a source-readiness finding, not acquisition permission, downloaded-byte verification or interpreter/installer/native runtime acceptance. A still terminates before B, product/native package imports, Docker, SQL, connections and cases.
+
+Stage B: no remaining source blocker established by this bounded controller/caller review after F5. It remains a separate later root disposition, contingent on the completed matching A receipt and exact B scope. Container/image/native identity, actual ownership, complete migration application/ledger, connections, two-selector results, evidence and retirement are all unqualified until an expressly authorized operation measures them. The prior actual output-limit precision and abrupt-loss/uncertainty limits remain unchanged. A permission cannot authorize B.
+
+This closes only F4/F5 and updated receipts. All held readers/actions, Q39-Q45, RET/ACT0 exclusions and frozen incumbent witness/source-closure boundaries remain. No import/download/install/SQL/Docker/Git mutation, test or promotion occurred. No actual refusal occurred. Only this ordinary door appendix is written; all acquisition/native/database/test behavior remains UNRUN.

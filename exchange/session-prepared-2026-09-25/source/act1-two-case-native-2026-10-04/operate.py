@@ -419,7 +419,7 @@ def acquisition():
         command([PY, "-I", "-S", "-B", str(Path(__file__)), "--stage", "A",
                  "--dispatch", "ACT1-ACQUIRE-ONLY-20261004", "--fetch", str(index)], limit=75)
         checked(R / "wheels" / name, [size, digest])
-    command([PY, "-I", "-B", "-m", "venv", str(R / "venv")], limit=120)
+    command([PY, "-I", "-S", "-B", "-m", "venv", str(R / "venv")], limit=120)
     lock = "".join(str(R / "wheels" / row[0]) + " --hash=sha256:" + row[2] + "\n"
                    for row in WHEELS)
     (R / "wheels.lock").write_text(lock)
@@ -565,7 +565,7 @@ def run():
         readiness_end = min(END, time.monotonic() + 60)
         ready = False
         while time.monotonic() < readiness_end:
-            rc, out, err = docker(["exec", cid, "pg_isready", "-U", CREATOR, "-d", DB],
+            rc, out, err = docker(["exec", cid, "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", CREATOR, "-d", DB],
                                  limit=5, allowed_failure=True)
             if rc == 0:
                 ready = True

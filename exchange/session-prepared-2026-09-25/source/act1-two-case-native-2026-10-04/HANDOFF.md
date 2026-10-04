@@ -46,3 +46,9 @@ Private raw command records and case evidence remain in R. Future B public outpu
 AST parsing and compile(..., "exec") succeeded for both source strings without importing/executing them. Static literal checks corroborated158 identities/30 Python paths/128 SQL paths, seven wheel total7366858 bytes, exact caller pin and both migration-stream digests. Caller final safety origin was read from the unchanged witness AST: line327 within313–330. This is not a native test or behavioral result.
 
 Only these three new ordinary exchange files and one native-report append are authored. No executable download/install, native/product import, Docker/SQL/connection/test invocation, provider/paid/person action, private/held reader, Q39–45 action, ACT0/RET reuse, Git/gate/CI/PR/main change or self-acceptance occurred. Freeze for the existing independent native checker: A may be reviewed first; A acceptance never authorizes B.
+
+## Command correction — 2026-10-04
+
+The preceding8349-byte handback is preserved. Only two operate.py commands change: acquisition venv creation now passes -I -S -B; CID-owned readiness now passes pg_isready -h 127.0.0.1 -p 5432, so it waits on the final TCP listener. Corrected operate.py is48596 bytes / SHA256 01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9. This supersedes the prior48557/26a60570… source identity and inconsistent command descriptions. case_caller.py remains exactly12588/604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750.
+
+Both corrections are present before any acquisition. Existing source-hash receipt binding requires this corrected owner source; no oldreceipt adaptation is supplied. AST/compile-only passed, without importing/executing either payload. No feature or protocol change was added. Stage A and B remain unarmed/UNRUN pending independent command-diff recheck and root acceptance.
