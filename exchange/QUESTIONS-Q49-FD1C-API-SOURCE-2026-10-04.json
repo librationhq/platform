@@ -1,0 +1,22 @@
+{
+  "question_id": "Q49",
+  "reserved_ruling": "R249",
+  "created_at": "2026-10-04T16:33:32.852684+00:00",
+  "status": "UNANSWERED",
+  "question": "Q49 — Release the bounded public API-source read needed to finish the front door that works without JavaScript?\n\nThe current initial HTML contains emergency links but no usable report form. The React form sends JSON without a durable retry identity and can say “Not received” after a network failure even though the server may have committed the report. The complete FD1c requirement is usable initial help/form, lawful native submission and a truthful persisted receipt or refusal. A help-only patch would not complete it.\n\nEvidence: root and a different checker inspected the actual frontend and admitted intake functions. Those functions do not establish the outer HTTP commit, security or receipt/retry contract. The held API file has not been read. The independent source-admission door is 10,716 bytes, SHA256 bb9ddbc439e0e90f8467d1e280d61751cf6033f3dd07548ab558e6ce3a0b061f, at exchange/session-prepared-2026-09-25/doors/CODEX-FD1C-SOURCE-ADMISSION-INDEPENDENT-DOOR-2026-10-04.md.\n\nFIRST RECOMMENDATION — authorize this exact read-only source boundary. This supports the most ambitious credible road: complete the accessible submission and recovery journey using the existing lawful intake rules.\n\nThe sole newly admitted object is packages/spine/api/app.py at main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b, Git blob 9315abc14cc0a5f6a623e70751bdd88066a68c84 (90,162 bytes).\n\n1. Acquire the whole object for inert locator/AST inspection of imports, top-level registration and declaration extents. Do not import, evaluate or execute it. Record the actual content identity and spans after this permission is given; guessed spans cannot supply the missing review.\n2. Read complete same-file definitions, decorators, models and directly necessary same-file helpers for front-door registration and initial/help/static serving; applicable request protection and trusted identity/tenant/channel/tier/shield/body handling; POST /api/reports, GET /api/intake/safety-posture and POST /api/reports/{report_id}/deflection-rendered; own-report/queued receipt and retry resolution used by the front door; and the outer transaction/commit/rollback/cleanup and all relevant outcome-to-response branches. Shared security/transaction units may be read whole. Unrelated route bodies receive no semantic-reading grant.\n\nThis resolves where the API owns or delegates those responsibilities; it does not assume all suppliers are in this file. Other held files stay held, including understand/router, proof/verifier and archmap. Necessary additional held dependencies must be named and qualified before access. Imported names confer no automatic transitive release.\n\nPerson and delivery consequences: this already-public source is processed within the stated boundary. The resulting design can avoid false nonreceipt claims, duplicate submissions and inaccessible recovery. Source reading itself supplies no product protection; actual implementation and independent transaction, privacy, keyboard/assistive-technology and recovery witnesses remain owed.\n\nSECOND RECOMMENDATION — retain the source hold and continue permitted frontend template/content/accessibility preparation. That preserves the narrower access boundary, but the native submission and dependable receipt/retry path remain unqualified. The complete FD1c promise remains required; no narrower completion claim follows.\n\nThis is required by the existing source-access hold. Q39/Q40/Q44 granted other purposes and do not release FD1c. It authorizes no source edit, import/runtime, SQL/schema, fixture, full gate/CI/landing, paid/model/provider/account/person action, sealed amendment, activation/deployment or future-refusal override. The native three-case run and unrelated ready work proceed independently. Q47/Q48 remain separate and pending.",
+  "options": [
+    "Authorize the exact bounded API-source read (Recommended)",
+    "Retain the API-source hold"
+  ],
+  "source": {
+    "commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "path": "packages/spine/api/app.py",
+    "git_blob": "9315abc14cc0a5f6a623e70751bdd88066a68c84",
+    "bytes": 90162
+  },
+  "door": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-FD1C-SOURCE-ADMISSION-INDEPENDENT-DOOR-2026-10-04.md",
+    "bytes": 10716,
+    "sha256": "bb9ddbc439e0e90f8467d1e280d61751cf6033f3dd07548ab558e6ce3a0b061f"
+  }
+}

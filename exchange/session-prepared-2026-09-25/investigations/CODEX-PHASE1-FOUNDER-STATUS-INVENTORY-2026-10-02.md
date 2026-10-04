@@ -187,3 +187,15 @@ No ledger/floor or complete-platform acceptance changed. Cost remains parked; sp
 | Shared integrated main | A1 local gates accepted on385642f0; no newmain merge. | Q47 synchronization release; actualPR/CI/normal merge, thenA2/B. |
 
 Two prepared founder decisions pending:Q47sync andQ48evidence custody. No other new founder question is ready. All16floor, completeapplicableGREENledger and integratedstrangerclone duties remain. Costparked; specificholds preserved.
+
+
+## Delivery update 2026-10-04T16:50:38.188621+00:00
+
+| Capability / person benefit | Exact current status | Dependency / next action |
+|---|---|---|
+| Native notification recovery preserves original attempts | Three remaining oracles independently accepted: cancellation recovers original IDs; guard loss preserves uncertain first and recovers only other row; actual sender-victim deadlock recovery honors STOP. Source2acd36bcf; localRESULT1045134/70796ea0; boundeddoor10532/b38bb103. | First_fire_cost_door identifies the next already-required complete sender unit. Full sender/callers/pools/gates and integrated acceptance remain. No control rerun; alternate deadlock branch unobserved. |
+| Usable reporting when scripts fail | CompleteFD1c outline and source-access question qualified; no new server implementation. Existing React nonreceipt message overclaims actual server knowledge. | Q49 exact single-public-file read, then concrete full plan/implementation/witnesses. SeparateFD1b/FD2/FD3/MB1/EH1 duties preserved. |
+| Shared main contains reviewed authority/product | L12-A1 local full gates accepted385642f0; no new main merge. | Q47 exact synchronization release, fresh-source reconciliation and normalPR/CI/merge; thenA2/B and dependent products. |
+| Evidence preservation | Source/charge backed up66396a86b before nativeR2; bounded technical result report inspected. R1/R2 controller/raw evidence remain local/untracked. | Q48 exact originalR1 custody saves pending. Normal reviewed-record backup continues; no raw export. |
+
+Q39–Q46 settled; Q47/Q48/Q49 pending. All16floors, completeGREENledger/integratedjourneys/strangerclone remain unproved. No cost work or broader real-world authority added.
