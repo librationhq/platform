@@ -1,0 +1,559 @@
+{
+  "admitted_sources": {
+    "exchange/fd1-browser-journey-2026-10-04/fixture_server.py": [
+      8405,
+      "e76194355811d74d78d5570783ac113e2cfefa644c3dd4089d35a0766c216eb0"
+    ],
+    "packages/spine/api/app.py": [
+      90162,
+      "e3a731f9482e278dfed35ce923ff964c4dc43d63c2f339d4d028b65dbcc0ae07"
+    ],
+    "packages/spine/api/session.py": [
+      45653,
+      "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192"
+    ],
+    "packages/spine/intake/damper.py": [
+      78102,
+      "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a"
+    ],
+    "packages/spine/intake/intake.py": [
+      9666,
+      "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    ]
+  },
+  "authority": {
+    "brief": [
+      "exchange/session-prepared-2026-09-25/briefs/CODEX-FD1C-R2-COMPLETE-WITNESS-SOURCE-2026-10-04.md",
+      5241,
+      "ff73977d414ad46098d26f38dda8d6e19f008ba9cf74844c0bb9f7d10beb3b84"
+    ],
+    "door": [
+      "exchange/session-prepared-2026-09-25/doors/CODEX-FD1C-COMPLETE-PLAN-INDEPENDENT-DOOR-2026-10-04.md",
+      25403,
+      "500563ea3c7fcd3f65e0f4f0d62f87581bf433f88aa6ff60e437dd6d490e7769"
+    ],
+    "plan": [
+      "exchange/session-prepared-2026-09-25/investigations/CODEX-FD1C-R249-COMPLETE-PLAN-R2-2026-10-04.md",
+      39454,
+      "837d501800eaacb9c03eb3a203f3417db95ea33c20c86fe37ee7e53ab8e8a1da"
+    ]
+  },
+  "baseline": {
+    "behavioral_red_predicate": "authenticated 200 text/html retained incumbent built document lacks native POST form with content_text control",
+    "build_record": [
+      "exchange/fd1-browser-journey-2026-10-04/run-r2/BUILD.json",
+      2624,
+      "427da2741d1dadb196713e7973a15009d5b8e48519f6e77352904780cf176341"
+    ],
+    "candidate": "17aecbdb",
+    "candidate_inputs": {
+      "web/index.html": {
+        "bytes": 866,
+        "sha256": "6c87f476222bfc365af4ff32d886e12705241675b12af3e924c0935572780a05"
+      },
+      "web/package-lock.json": {
+        "bytes": 97995,
+        "sha256": "b30a76703eeea7bfed2cfbe86d07b469f69c5982fbf2c4df32f0d558372310ad"
+      },
+      "web/package.json": {
+        "bytes": 699,
+        "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca"
+      },
+      "web/src/EmergencyHelp.tsx": {
+        "bytes": 765,
+        "sha256": "c24a35f61ae209271f8553e662746f3056b00526a89e5d3161613a82b3d6cdc1"
+      },
+      "web/src/ReportPage.tsx": {
+        "bytes": 11110,
+        "sha256": "423ef09ac8d99e0d42172aee2fce7ffd38ccd58a80d74ff37ece641ee8b6cf13"
+      },
+      "web/src/SafetyLine.tsx": {
+        "bytes": 5697,
+        "sha256": "fa4a06348e36c03268b0faa41f9b407727ab2b137ab953c43afeff6b43ce8318"
+      },
+      "web/src/console/CaseRoom.tsx": {
+        "bytes": 46591,
+        "sha256": "7697c8ae21ca4ea624b26bd5fef21c84942e71b4ee37ac7e3fc72aa4eb57c1d0"
+      },
+      "web/src/console/ConsoleShell.tsx": {
+        "bytes": 47919,
+        "sha256": "b75f2ca3972c514a9265f082011d8e38c6b19571526fc44b3c008df2484aa03a"
+      },
+      "web/src/console/Dispatch.tsx": {
+        "bytes": 33197,
+        "sha256": "52d40f242383fcd645a706d27f5eed5bb0c2b3f42e0d0f78310962143b3089b9"
+      },
+      "web/src/console/Entry.tsx": {
+        "bytes": 2729,
+        "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9"
+      },
+      "web/src/console/Escalations.tsx": {
+        "bytes": 24739,
+        "sha256": "46c55d85ae9fb0428b7ec4046a4357631ecede1b0cc1d0df2606cd39980548b8"
+      },
+      "web/src/console/Holds.tsx": {
+        "bytes": 33547,
+        "sha256": "1c45f2b2aef2801f6ed9104fcdcfd9751e7ca179f0517888a31f56d6680edc69"
+      },
+      "web/src/console/LateDisposition.tsx": {
+        "bytes": 9775,
+        "sha256": "affd9e9ef66d5f48ab3fe6eb91855cecb69f0fc53fc5d1fcedc4b55b08d954c2"
+      },
+      "web/src/console/Ledger.tsx": {
+        "bytes": 22907,
+        "sha256": "271e5e27d8ad3fccc97d8d6c9923e7a76994d3e3d6de9435f2016710b3f7cb58"
+      },
+      "web/src/console/Quarantine.tsx": {
+        "bytes": 24625,
+        "sha256": "25f0d355fc31cd47f57f92ced385439c24c3e3a399e22f61aeb97faa0ae50df8"
+      },
+      "web/src/console/Storm.tsx": {
+        "bytes": 11280,
+        "sha256": "9725f333c8b0accff71accbcaeae3675a446cd80a34ce3554f8cecdc641b0cf9"
+      },
+      "web/src/console/console-shell.css": {
+        "bytes": 35787,
+        "sha256": "d3c2ea606d940f111cf94563edaaddb404ea9da97a0303f82a32ea3bfdef5a45"
+      },
+      "web/src/console/console-tokens.css": {
+        "bytes": 23350,
+        "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+      },
+      "web/src/console/lexicon.ts": {
+        "bytes": 26277,
+        "sha256": "40a3d53010587aea9e6fc719a028a49dae80726ceee55b36f59814964f112130"
+      },
+      "web/src/console/reason.ts": {
+        "bytes": 2526,
+        "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+      },
+      "web/src/main.tsx": {
+        "bytes": 647,
+        "sha256": "8f20baeda094060fb4b62a0b1274cf4b8f2485f993f8066ccf659486ac314c14"
+      },
+      "web/src/router.tsx": {
+        "bytes": 2696,
+        "sha256": "4cc86c86a575f34448858d6d321fbd34d7ae48e0516bae7f3a99641116a97441"
+      },
+      "web/src/tokens.css": {
+        "bytes": 2513,
+        "sha256": "4237fd2d04079a9baa447e8efce5d5b346cbd3a00a63276470b9bc072044e0fe"
+      },
+      "web/tsconfig.json": {
+        "bytes": 331,
+        "sha256": "71c9558571ac71abb8b6ca7152ad5b5962e39560f53597c4b35d1e2f265e6c57"
+      }
+    },
+    "constructor": "baseline.py:run_baseline",
+    "evidence_basis": "f27c7e0",
+    "historical_help_predicate": "reused only at original R3 accepted scope; new methods remain unrun",
+    "no_backend_proxy_or_observer": true,
+    "no_build_or_acquisition": true,
+    "private_configuration_parameters": [
+      "candidate_files",
+      "build_files",
+      "attempt_parent",
+      "attempt_name",
+      "port",
+      "qualification"
+    ],
+    "retained_buffers": {
+      ".vite/manifest.json": {
+        "bytes": 185,
+        "sha256": "5200b87ff1a05abee8be461c6c7c9a387cdeed4d5ead417d75e8b4a3fb4f5f5f"
+      },
+      "assets/index-BdBSVMQ3.js": {
+        "bytes": 354308,
+        "sha256": "ca09c0aaa82867610ec7ab945c493ea7b5335f01171b246b7f7ab7529d860545"
+      },
+      "assets/index-Ddrg0xJx.css": {
+        "bytes": 16466,
+        "sha256": "d1f989959a2d231a2719509c8bff2a13c5a76201c4917e37405fad48d4d5d7bd"
+      },
+      "index.html": {
+        "bytes": 964,
+        "sha256": "ac8a8a3641506cd7e89bcc4227dea2bfc0cd8169039ac770443d510d30245230"
+      }
+    },
+    "selector": "Incumbent.test_incumbent_native_form",
+    "source_manifest": [
+      "exchange/fd1-browser-journey-2026-10-04/SOURCE-MANIFEST.json",
+      10010,
+      "00b16f9c5d8ed15ea252ef5c8f0512a8fda7af701d8b4a2f2b7ce6998aaaa1b2"
+    ],
+    "unrun": true
+  },
+  "counts": {
+    "additional_cross_tenant_peer": 1,
+    "authorized_executions": 0,
+    "future_methods": 17,
+    "incumbent_methods": 2,
+    "literal_schedules": 97,
+    "methods": 19
+  },
+  "family_map": {
+    "1": [
+      "test_incumbent_substantive_native_help",
+      "test_incumbent_native_form",
+      "test_native_documents_and_asset_failures"
+    ],
+    "10": [
+      "test_transport_and_model_bounds",
+      "test_issuance_policy_pause_and_quiet_cleanup"
+    ],
+    "11": [
+      "test_actual_keyboard_at_and_recovery"
+    ],
+    "12": [
+      "test_privacy_current_projection_and_legacy_compatibility"
+    ],
+    "13": [
+      "test_finite_removal_controls_and_restored_positives"
+    ],
+    "2": [
+      "test_existing_eligibility_and_absence_never_recreates",
+      "test_erasure_and_submission_native_ordering"
+    ],
+    "3": [
+      "test_restore_restart_and_key_lifecycle"
+    ],
+    "4": [
+      "test_tabs_scoped_cookies_and_history",
+      "test_concurrent_double_action_and_response_loss"
+    ],
+    "5": [
+      "test_canonical_vectors_and_actual_mac_domains",
+      "test_new_json_representation_and_exact_challenge_denials"
+    ],
+    "6": [
+      "test_protected_refill_and_corrected_one_admission",
+      "test_new_json_representation_and_exact_challenge_denials"
+    ],
+    "7": [
+      "test_concurrent_double_action_and_response_loss",
+      "test_native_transaction_and_postcommit_faults"
+    ],
+    "8": [
+      "test_atomic_queue_lineage_and_original_native_failures"
+    ],
+    "9": [
+      "test_legacy_poison_world_and_closed_mapping"
+    ]
+  },
+  "maker": "act1_origin_native_maker",
+  "method_inventory": [
+    {
+      "class": "Incumbent",
+      "line": 538,
+      "method": "test_incumbent_substantive_native_help",
+      "schedules": [
+        "main"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Incumbent",
+      "line": 547,
+      "method": "test_incumbent_native_form",
+      "schedules": [
+        "main"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 565,
+      "method": "test_native_documents_and_asset_failures",
+      "schedules": [
+        "main"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 582,
+      "method": "test_existing_eligibility_and_absence_never_recreates",
+      "schedules": [
+        "ordinary-erasure",
+        "early-source-erasure",
+        "expiry-unswept",
+        "nonce-replacement"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 603,
+      "method": "test_erasure_and_submission_native_ordering",
+      "schedules": [
+        "erase-first",
+        "submit-first"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 642,
+      "method": "test_restore_restart_and_key_lifecycle",
+      "schedules": [
+        "ordinary-restart",
+        "restore-issued",
+        "restore-erased",
+        "restore-committed",
+        "key-overlap",
+        "key-revocation"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 693,
+      "method": "test_tabs_scoped_cookies_and_history",
+      "schedules": [
+        "main"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 721,
+      "method": "test_canonical_vectors_and_actual_mac_domains",
+      "schedules": [
+        "main"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 846,
+      "method": "test_protected_refill_and_corrected_one_admission",
+      "schedules": [
+        "correction",
+        "forged-cookie",
+        "wrong-origin"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 877,
+      "method": "test_concurrent_double_action_and_response_loss",
+      "schedules": [
+        "same-attempt",
+        "response-loss"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 895,
+      "method": "test_native_transaction_and_postcommit_faults",
+      "schedules": [
+        "before-producer",
+        "after-producer",
+        "after-queue-or-report",
+        "ledger-update",
+        "commit-exit",
+        "postcommit-render",
+        "postcommit-health",
+        "postcommit-close"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 997,
+      "method": "test_atomic_queue_lineage_and_original_native_failures",
+      "schedules": [
+        "success",
+        "check",
+        "foreign-key",
+        "affected-row",
+        "lookup",
+        "transaction-exit"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1028,
+      "method": "test_legacy_poison_world_and_closed_mapping",
+      "schedules": [
+        "legacy",
+        "poison",
+        "world",
+        "closed-mapping"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1076,
+      "method": "test_transport_and_model_bounds",
+      "schedules": [
+        "max-valid",
+        "one-byte-over",
+        "duplicate",
+        "extra",
+        "file",
+        "charset",
+        "unsupported-media",
+        "nul",
+        "duplicate-cookie",
+        "content-over",
+        "contact-over",
+        "date-over",
+        "challenge-over",
+        "malformed-escape",
+        "invalid-utf8"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1157,
+      "method": "test_issuance_policy_pause_and_quiet_cleanup",
+      "schedules": [
+        "issue-bound",
+        "missing-policy",
+        "closed-policy",
+        "pause-resume",
+        "quiet-cleanup"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1197,
+      "method": "test_actual_keyboard_at_and_recovery",
+      "schedules": [
+        "keyboard-only",
+        "screen-reader-errors",
+        "back-copy-limit",
+        "response-loss-recovery",
+        "conservative-receipt"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1227,
+      "method": "test_privacy_current_projection_and_legacy_compatibility",
+      "schedules": [
+        "shield",
+        "queued-projection",
+        "legacy-json",
+        "protected-logs"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1379,
+      "method": "test_finite_removal_controls_and_restored_positives",
+      "schedules": [
+        "eligibility-check-removed",
+        "eligibility-check-restored",
+        "absent-row-fallback-removed",
+        "absent-row-fallback-restored",
+        "shared-cookie-removed",
+        "shared-cookie-restored",
+        "verifier-domain-removed",
+        "verifier-domain-restored",
+        "lineage-phase-removed",
+        "lineage-phase-restored",
+        "unsafe-refill-removed",
+        "unsafe-refill-restored",
+        "csrf-removed",
+        "csrf-restored",
+        "csp-removed",
+        "csp-restored",
+        "transaction-removed",
+        "transaction-restored",
+        "receipt-removed",
+        "receipt-restored"
+      ],
+      "status": "UNRUN"
+    },
+    {
+      "class": "Future",
+      "line": 1419,
+      "method": "test_new_json_representation_and_exact_challenge_denials",
+      "schedules": [
+        "json-empty-optionals",
+        "json-naive-time",
+        "wrong-attempt",
+        "noncanonical-token",
+        "signed-wrong-generation",
+        "signed-wrong-domain",
+        "foreign-origin",
+        "attacker-tenant-field"
+      ],
+      "status": "UNRUN"
+    }
+  ],
+  "non_actions": [
+    "no subject imports or collection",
+    "no runtime/browser/HTTP/SQL/container/resource/process/network operation",
+    "no product edit or Git mutation",
+    "no private vault/account/transcript access",
+    "no rejected D1 draft save/export/substitute",
+    "no old R3 mutation/adoption/replay"
+  ],
+  "outputs": {
+    "HANDOFF.md": {
+      "bytes": 14121,
+      "sha256": "77c89f14fef5cf6159183086ca40cabc0213b135fc340586268502420b70aabe"
+    },
+    "__init__.py": {
+      "bytes": 84,
+      "sha256": "2ea68997ef947968e40d67935a363c7355790d2682de765cd6c8b955db6e23d7"
+    },
+    "baseline.py": {
+      "bytes": 13981,
+      "sha256": "d748c6ce87af9fc2e4cb2229e82a5bd7612a2cd78b32181dc8125f9b474126f7"
+    },
+    "contracts.py": {
+      "bytes": 6829,
+      "sha256": "5e0de7237c0fa316efa61c793f0be937a5393e03f66bb5ceea7972591a06ba04"
+    },
+    "test_fd1c_native.py": {
+      "bytes": 87463,
+      "sha256": "fe488b6e4a7de141eca6694107b84f4341855220fc55e016b7f9164893e5d48b"
+    }
+  },
+  "proposed_fictional_policy": {
+    "executed": false,
+    "issued_seconds": 120,
+    "live_issued_limit": 4,
+    "metadata_seconds": 600,
+    "old_generation_reads": "closed-until-certified",
+    "pause_admission": "closed",
+    "policy_ref": "fictional-fd1c-control-v2",
+    "policy_version": 1,
+    "registered": false,
+    "restore_admission": "current-generation-only"
+  },
+  "remaining_qualifications": [
+    "different complete source/instrument review and root disposition",
+    "exact one-selector baseline private invocation/import/resource/retirement qualification",
+    "actual incumbent baseline observation before different product maker",
+    "future PolicyProfile/clock/key/generation/cleanup registration and authority",
+    "future actual API import/source/role/migration/fixture closure",
+    "actual lifecycle/browser/native-AT/fault/log/variant adapter implementations and source/operation doors",
+    "finite resource cardinalities and exact selected execution/capture/privacy programme",
+    "all future native cases unrun",
+    "unchanged complete existing law/gate suites and CI",
+    "FD1b FD2 FD3 MB1 EH1 words/statutory/person/sealed/real-activation duties"
+  ],
+  "representation_choices": {
+    "clock_interface": "exact source-qualified native SELECT(deadline, clock_timestamp, policy_ref) for (tenant_id, attempt_id)",
+    "cookie_secret": "canonical unpadded base64url of 32 bytes",
+    "records": "fd1c-native-record-v1",
+    "transaction_exit_fault": "genuine deferred FK 23503"
+  },
+  "schema": "fd1c-independent-witness-source-v1",
+  "source_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+  "status": "FROZEN_SOURCE_ONLY_ALL_NEW_CASES_UNRUN_REVIEW_OWED",
+  "tier": "T2 fictional off activation cliff"
+}

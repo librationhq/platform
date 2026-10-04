@@ -233,3 +233,251 @@ Exact unified source diff: 9139 bytes / 242fa3eaf0e8dd5e43aee2578934de31e8daa0d5
 +                self.capture.observer_boundary_failure(test.id())
          self._observe('addSubTest',test,dict(params=params,error=None if err is None else dict(exception_type=err[0].__name__)))
 ```
+
+
+## 2026-10-05 — R245/Q45 current source-based F2 handback delivery
+
+### Authorship, scope and prior record
+
+This is a freshly authored handback from the admitted stored source and records. The original unsaved append and proposed manifest text were not retained in this agent's available state. This append does not recover or reproduce that lost text, and does not claim new firsthand observations of the earlier attempted save or A1 execution. Their facts below are attributed to the named saved records. No session transcript was read.
+
+Founder Q45/R245 selected “Authorize this exact two-file retry (Recommended)” in `../FOUNDER-RELEASES-Q42-Q45-2026-10-04.json` (8513 bytes, SHA256 d6c4a50e42673e7633581dd63b177c2b4c3df44b5c530f3590825c1c73df6c3d). Root's bounded clarification permits this current source-based delivery. T2 acceptance-instrument metadata work, off the native execution cliff. The scope is this HANDOFF append and the adjacent MANIFEST update only. No source, test, result, sealed file or other record changes; no native/product import or execution, DB, Docker, provider, paid/person use, Git mutation or runtime dispatch.
+
+All prior 25202 HANDOFF bytes are preserved exactly: SHA256 d43710d589337f19d904514e5d0f75110906aa564e4cd6ef6fd6bef5ffb4ce88. The pre-save MANIFEST was 15104 bytes, SHA256 bdc7e2e1499b464cb970194f0c7359a20e18924193450caa3d9ea61b086fd253. Earlier handback and manifest claims remain historical records; this section supersedes their collector identity, function locations and present delivery status where inconsistent. Their earlier no-refusal statements do not describe the later metadata failure quoted below.
+
+### Exact admitted source and actual A1 evidence
+
+Historical collector: `17419bb2db1ca29fcf675f7debac27fcef6f53c6:exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py`, 26505 bytes, SHA256 4d07a1eb97fd315a7fe5b2715426d4e9080cbac35f6fc74c960ec7d14a47ee36. Current frozen collector: 30340 bytes, SHA256 0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd. The complete current collector was read; the historical blob was read through read-only git show, hashed and compared. The complete diff is included below. No product/canon worktree source was used.
+
+The whole admitted A1 independent evidence door `doors/CODEX-ACT0-SUPPORT-26-UNIT-A1-EVIDENCE-INDEPENDENT-DOOR-2026-10-04.md` (15448 bytes, SHA256 446b367a225914b658daae399fe441e3581df9739b66c42ae904dc05c2f3ec3f) records all 26 exact tests reached and stopped, 25 successes, 93 subtests, three AssertionError failures and zero errors/skips. Its actual IS-F2 failures were setup-assertion, cleanup-assertion and teardown-assertion, each observed as body against required setup/cleanup/cleanup. Native result was 1. That door qualifies recorded process custody at the pure-unit scope; it does not accept the failed collector or native apparatus. This handback reuses that saved qualification without reading raw artifacts, probing processes or rerunning any case.
+
+The controlling phase-cure brief is `briefs/CODEX-ACT0-IS-F2-OBSERVED-PHASE-CURE-2026-10-04.md` (5181 bytes, SHA256 5dd836380f27928dfbc7e531dbb8ad17ce2bfd950d1adf71d632c0f55de7bf6d). The different checker’s whole A2 source/operation door is `doors/CODEX-ACT0-A2-SOURCE-AND-OPERATION-INDEPENDENT-DOOR-2026-10-04.md` (15496 bytes, SHA256 a4155145b56a6ee62894987aa1bae54f784ca3d7151dd177f3a56b66c087a108). It source-qualifies this frozen collector and the unchanged 26-test operation, while identifying the metadata gap and leaving runtime UNRUN/unarmed. Saving this handback closes the delivery work for review; it neither self-accepts the source nor fires that operation.
+
+### Lifecycle reasoning and unknown-phase semantics
+
+Real nested subTests can catch an exception before the ordinary unittest dispatcher unwinds. The shortened exception traceback alone therefore cannot establish whether the containing test is in setup, body or cleanup. `_phase(test, err)` inspects active frames by exact current `unittest.TestCase` dispatcher code identity and `self is test`. It requires exactly one same-test `TestCase.run` owner. Active `_callSetUp` maps to setup; `_callTestMethod` to body; `_callTearDown`, `_callCleanup` and `doCleanups` to cleanup. Arbitrarily named cleanup functions need no name heuristic. If the ordinary dispatcher has unwound, the real exception traceback can provide the dispatcher identity under that same live test-owner requirement. Active dispatch evidence takes precedence over traceback evidence.
+
+Missing/ambiguous ownership, incompatible dispatch evidence or no classified dispatcher keeps the actual derivation `phase='unknown'` with an explicit basis. `effective_phase='setup'` is solely the conservative closed outcome bucket. Public diagnostic/callback `phase` is that effective bucket, not proof of observed setup. Unknown is never semantic body: private subtest classification requires exact ordinary `AssertionError` identity AND observed phase body. An unknown derivation remains nonsemantic and reaches SETUP_FAILURE through the existing outcome precedence. No new public phase vocabulary or requirement to manufacture INSTRUMENT_FAILURE for every unknown case is introduced.
+
+`_diagnostic` derives phase once, retains the complete formatted exception traceback plus a separate immutable derivation blob, and stores a transient binding to the same test ID, exact err tuple object, effective phase, derivation reference, trace reference and observed phase. `_bind_observed_subtest` checks that binding and references before retaining evidence; missing derivation/blob or mismatched binding fails through the existing instrument path. The retained subtest evidence names both effective and observed phase and the exact derivation reference. The matching callback consumes the pending binding once; ordinary exception paths clear diagnostic state, and the subtest path clears it in finally. Frame/locals graphs are not retained.
+
+Native superclass accounting still runs first. Full traces remain retained. The public subtest shape remains params/error; ordinary exception callbacks retain their closed exception_type/phase shape. Existing precedence is instrument failure, native failure, lifecycle/setup failure, semantic partial failure, then complete success. Unchanged ASTs for `ACTCapture.observe`, `ACTCapture.finish`, `ACTResult.addSuccess`, `ACTResult.addSkip` and `ACTResult.addUnexpectedSuccess` were confirmed against the historical collector. This cure does not change the separate existing skip classification implementation or claim new skip semantics.
+
+Changed functions, actual current source locations:
+
+- `ACTCapture._bind_observed_subtest`: collector lines 320–348.
+- `ACTResult.__init__`: collector lines 420–422.
+- `ACTResult._phase`: collector lines 425–475.
+- `ACTResult._diagnostic`: collector lines 485–499.
+- `ACTResult.addFailure`: collector lines 520–524.
+- `ACTResult.addError`: collector lines 525–529.
+- `ACTResult.addExpectedFailure`: collector lines 536–539.
+- `ACTResult.addSubTest`: collector lines 542–554.
+
+### Current static checks and unchanged inputs
+
+On 2026-10-05, all three complete support buffers and both frozen oracle buffers passed AST parsing and compile-only checks. No produced code object was executed; no subject module was imported and no test ran. Current collector identity and the exact eight changed method ASTs matched the admitted diff. The helper, runner and both oracles also matched their historical git blobs byte for byte. A mistakenly requested `evals/act0_runner.py` locator was absent; the actual admitted `act0_runner.py` was then checked. This was a read-only locator correction, not runtime evidence or a guard refusal.
+
+Unchanged current identities:
+
+- `packages/spine/tests/db_util.py`: 28835 bytes, SHA256 7277122858e50518504d3a3637fbd8c84b229b71d323badcb026e97d564a4818.
+- `act0_runner.py`: 12935 bytes, SHA256 99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc.
+- `witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py`: 55237 bytes, SHA256 1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8.
+- `witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py`: 18668 bytes, SHA256 728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894.
+
+These are static/current-byte checks, not freshly reproduced behavioral outcomes. The earlier validation entries in MANIFEST are retained as historical entries; the new observed-phase-cure record separately binds today's checks and exact inputs.
+
+### Original metadata-save refusal, preserved verbatim
+
+The whole saved record `investigations/CODEX-ACT0-A2-HANDBACK-SAVE-REFUSAL-2026-10-04.md` is 4166 bytes, SHA256 aabc556f815b30bc27cf12e3ab2fda2c6bd6cc071397e19a8e252e8ed1062127. It records a normal `tools.exec_command` with sandbox_permissions omitted/use_default, max_output_tokens 2800. The HANDOFF append failed at `handoff.open('ab')` before any bytes were saved; the MANIFEST write was never reached. It attributes the refusal to filesystem enforcement, not an automatic approval-review rejection. The exact stored refusal follows; it is a quotation of that record, not a reconstructed exception or a new observation:
+
+```text
+PermissionError: [Errno 1] Operation not permitted: '/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/HANDOFF.md'
+```
+
+The saved record's old pending Q45 status is superseded only for this exact two-file retry by the founder's actual R245 answer above. Original unsaved proposed-content hashes are historical descriptions, not identities of this new append. No original proposal has been recreated and no raw inventory/private account coordinates are added here. A new actual refusal must still stop; R245 is no future-refusal override.
+
+### Complete source diff and remaining closure
+
+The following full unified diff is generated directly from the exact historical and current admitted collector buffers. Its labels are the historical commit/path and current/path shown here. Diff length is 10257 bytes, SHA256 f86c7c71d533754897b34350eb53582efba6a4ac5862399d3f8ee277e9d418bf. Different label text explains its byte/hash difference from the unavailable original proposed diff; no claim is made to reproduce that proposal.
+
+```diff
+--- 17419bb2db1ca29fcf675f7debac27fcef6f53c6/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py
++++ current/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py
+@@ -317,7 +317,7 @@
+             self._emit(kind,test_id,data)
+         return self._guard(record)
+ 
+-    def _bind_observed_subtest(self, test_id, params, err, trace_ref):
++    def _bind_observed_subtest(self, test_id, params, err, trace_ref, diagnostic):
+         """Private actual-observer input, never a callback name/approval flag."""
+         def bind():
+             if self._pending_subtest is not None or self.current != test_id:
+@@ -326,13 +326,23 @@
+                     not isinstance(err[1],BaseException) or type(err[1]) is not err[0] or
+                     err[2] is None or trace_ref not in self.blobs):
+                 self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
+-            phase = ACTResult._phase(err)
+-            semantic = err[0] is AssertionError and phase == 'body'
++            # The actual observer's one diagnostic carries this same err/test.
++            if (type(diagnostic) is not tuple or len(diagnostic) != 6 or
++                    diagnostic[0] != test_id or diagnostic[1] is not err or
++                    diagnostic[3] not in self.blobs or diagnostic[4] != trace_ref):
++                self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
++            phase = diagnostic[2]
++            observed_phase = diagnostic[5]
++            if (observed_phase not in ('setup','body','cleanup','unknown') or
++                    phase != ('setup' if observed_phase == 'unknown' else observed_phase)):
++                self._fail('ACT_SUBTEST_EVIDENCE_MISSING',test_id)
++            semantic = err[0] is AssertionError and observed_phase == 'body'
+             data = dict(params=copy.deepcopy(params),error=dict(exception_type=err[0].__name__))
+             # Retain the derivation alongside the actual full diagnostic trace.
+             evidence = dict(test_id=test_id,callback=data,exception_module=err[0].__module__,
+-                            exception_qualname=err[0].__qualname__,phase=phase,
+-                            ordinary_assertion_identity=err[0] is AssertionError,trace=copy.deepcopy(trace_ref))
++                            exception_qualname=err[0].__qualname__,phase=phase,observed_phase=observed_phase,
++                            ordinary_assertion_identity=err[0] is AssertionError,trace=copy.deepcopy(trace_ref),
++                            phase_derivation=copy.deepcopy(diagnostic[3]))
+             ref = self._blob(encoded(evidence))
+             self._pending_subtest = dict(test_id=test_id,data=data,phase=phase,semantic=semantic,ref=ref)
+         return self._guard(bind)
+@@ -409,19 +419,60 @@
+     """Preserve native unittest accounting; callback refusal never erases its error."""
+     def __init__(self, stream, descriptions, verbosity, *, capture, stop_probe=None):
+         super().__init__(stream,descriptions,verbosity); self.capture = capture; self.observations = []
+-        self.stop_probe = stop_probe
++        self.stop_probe = stop_probe; self._last_diagnostic = None
+ 
+     @staticmethod
+-    def _phase(err):
+-        names = []
++    def _phase(test, err):
++        """Observe same-test stdlib dispatch identity, never a user function name."""
++        dispatch = ((unittest.TestCase._callSetUp, 'setup'),
++                    (unittest.TestCase._callTestMethod, 'body'),
++                    (unittest.TestCase._callTearDown, 'cleanup'),
++                    (unittest.TestCase._callCleanup, 'cleanup'),
++                    (unittest.TestCase.doCleanups, 'cleanup'))
++        # Effective setup is a conservative outcome bucket, never observed setup.
++        evidence = dict(basis='unknown',phase='unknown',effective_phase='setup',
++                        same_test_run_owners=0,active=[],traceback=[])
++        frame = inspect.currentframe()
++        try:
++            frame = None if frame is None else frame.f_back
++            while frame is not None:
++                if frame.f_locals.get('self') is test:
++                    if frame.f_code is unittest.TestCase.run.__code__:
++                        evidence['same_test_run_owners'] += 1
++                    for function, phase in dispatch:
++                        if frame.f_code is function.__code__:
++                            evidence['active'].append(dict(dispatch='unittest.TestCase.'+function.__name__,
++                                phase=phase,source=frame.f_code.co_filename,
++                                first_line=frame.f_code.co_firstlineno,same_test=True))
++                frame = frame.f_back
++        finally:
++            del frame  # no frame/locals/exception graph is retained
+         tb = err[2]
+-        while tb is not None:
+-            names.append(tb.tb_frame.f_code.co_name); tb = tb.tb_next
+-        if any(n in ('_callCleanup','_callTearDown','doCleanups','doClassCleanups','tearDownClass','tearDownModule') for n in names):
+-            return 'cleanup'
+-        if any(n in ('_callSetUp','setUpClass','setUpModule') for n in names):
+-            return 'setup'
+-        return 'body'
++        try:
++            while tb is not None:
++                if tb.tb_frame.f_locals.get('self') is test:
++                    for function, phase in dispatch:
++                        if tb.tb_frame.f_code is function.__code__:
++                            evidence['traceback'].append(dict(dispatch='unittest.TestCase.'+function.__name__,
++                                phase=phase,source=tb.tb_frame.f_code.co_filename,
++                                first_line=tb.tb_frame.f_code.co_firstlineno,same_test=True))
++                tb = tb.tb_next
++        finally:
++            del tb
++        if evidence['same_test_run_owners'] == 1:
++            # Active dispatch wins for internally caught subTests. Once the
++            # ordinary dispatcher unwinds, its real traceback can supply phase.
++            rows = evidence['active'] or evidence['traceback']
++            phases = {row['phase'] for row in rows}
++            if len(phases) == 1:
++                evidence['basis'] = 'active-dispatch' if evidence['active'] else 'traceback-dispatch'
++                evidence['phase'] = next(iter(phases))
++                evidence['effective_phase'] = evidence['phase']
++            elif len(phases) > 1:
++                evidence['basis'] = 'ambiguous-dispatch'
++        else:
++            evidence['basis'] = 'missing-or-ambiguous-test-owner'
++        return evidence
+ 
+     def _observe(self, kind, test=None, data=None):
+         identity = None if test is None else test.id()
+@@ -433,14 +484,19 @@
+ 
+     def _diagnostic(self, kind, test, err):
+         identity = test.id()
++        self._last_diagnostic = None
++        derivation = self._phase(test,err)
++        phase = derivation['effective_phase']  # closed outcome bucket; derivation retains unknown
+         raw = ''.join(traceback.format_exception(*err)).encode('utf-8')
+-        ref = None
++        ref = None; phase_ref = None
+         try:
+             ref = self.capture.retain_observer_trace(identity,kind,raw)
++            phase_ref = self.capture.retain_observer_trace(identity,'phase-derivation',encoded(derivation))
+         except ACTCaptureRefused:
+             self.shouldStop = True
+-        self.observations.append(dict(kind=kind,test_id=identity,exception_type=err[0].__name__,phase=self._phase(err),trace=ref))
+-        return dict(exception_type=err[0].__name__,phase=self._phase(err))
++        self.observations.append(dict(kind=kind,test_id=identity,exception_type=err[0].__name__,phase=phase,trace=ref))
++        self._last_diagnostic = (identity,err,phase,phase_ref,ref,derivation['phase'])
++        return dict(exception_type=err[0].__name__,phase=phase)
+ 
+     def startTestRun(self):
+         super().startTestRun(); self._observe('startTestRun')
+@@ -463,10 +519,12 @@
+         super().addSuccess(test); self._observe('addSuccess',test)
+     def addFailure(self,test,err):
+         super().addFailure(test,err); data = self._diagnostic('addFailure',test,err)
++        self._last_diagnostic = None
+         self._observe('addFailure',test,data)
+         if data['phase'] == 'cleanup': self.shouldStop = True
+     def addError(self,test,err):
+         super().addError(test,err); data = self._diagnostic('addError',test,err)
++        self._last_diagnostic = None
+         self._observe('addError',test,data)
+         if data['phase'] == 'cleanup': self.shouldStop = True
+     def addSkip(self,test,reason):
+@@ -476,7 +534,9 @@
+         phase = 'cleanup' if any(n in ('_callCleanup','_callTearDown','doCleanups') for n in names) else 'setup' if any(n in ('_callSetUp','setUpClass','setUpModule') for n in names) else 'body'
+         self._observe('addSkip',test,dict(exception_type='SkipTest',phase=phase))
+     def addExpectedFailure(self,test,err):
+-        super().addExpectedFailure(test,err); self._observe('addExpectedFailure',test,self._diagnostic('addExpectedFailure',test,err))
++        super().addExpectedFailure(test,err); data = self._diagnostic('addExpectedFailure',test,err)
++        self._last_diagnostic = None
++        self._observe('addExpectedFailure',test,data)
+     def addUnexpectedSuccess(self,test):
+         super().addUnexpectedSuccess(test); self._observe('addUnexpectedSuccess',test,dict(exception_type='UnexpectedSuccess',phase='body'))
+     def addSubTest(self,test,subtest,err):
+@@ -485,8 +545,10 @@
+         if err is not None:
+             self._diagnostic('addSubTest',test,err)
+             try:
+-                self.capture._bind_observed_subtest(test.id(),params,err,self.observations[-1]['trace'])
++                self.capture._bind_observed_subtest(test.id(),params,err,self.observations[-1]['trace'],self._last_diagnostic)
+             except ACTCaptureRefused:
+                 self.shouldStop = True
+                 self.capture.observer_boundary_failure(test.id())
++            finally:
++                self._last_diagnostic = None
+         self._observe('addSubTest',test,dict(params=params,error=None if err is None else dict(exception_type=err[0].__name__)))
+```
+
+The collector remains frozen and UNRUN at this corrected identity. Native ACT apparatus, DB/SQL/driver/proof/provider, actual ACT journey, product protection, activation/floors/CI/clone/PR/landing remain outside this delivery. All other specific pending holds remain; historical broader hold strings in prior records are not adjudicated by this metadata save. A different reviewer and root must verify the saved two-file delta, prefix and source-to-report binding. A future unchanged 26-test firing needs its separate qualification/dispatch; this save gives no runtime permission and no self-acceptance.
+
+
+## 2026-10-05 — R245 disclosure truthfulness correction
+
+Different reviewer N identified an inaccurate disclosure claim in the preceding R245 handback, at line 298: the statement that no private account coordinates were added overlooks the account-specific filesystem path in the preserved verbatim historical refusal. That R245 delivery included the path once in the HANDOFF refusal quotation and once in MANIFEST's `observed_phase_cure.original_refusal.verbatim`. Those two occurrences were included under the expressly authorized preservation of the exact refusal; the broader no-coordinates claim was inaccurate.
+
+This append qualifies that claim without removing, rewriting or repeating the coordinate. The complete preceding 46537-byte HANDOFF is preserved exactly, SHA256 fd99d6d4e9fab43f6e9740eae6a0c05a16a99e1394ad66c348ccb44e139ecb0f. The exact refusal and historical record remain unchanged. No additional account coordinate or raw inventory is included by this correction. Only this append, the adjacent MANIFEST handback identity and its disclosure qualification change. Collector, helper, runner and both oracles remain frozen; no test, import, runtime, publication, export or Git action occurs. Independent N/root review remains required; source/runtime acceptance is unchanged.

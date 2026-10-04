@@ -298,3 +298,21 @@ Actual PR320 records door REFUSED oldheadc2e67aa on historical/final evidence cl
 ## 2026-10-04 20:42:31 UTC — corrected PR and bounded backup question
 
 A1 actual metadata-only successor a1854939c preserves tested treeadb7e468; PR320 body matches, different/root actual source review passed, new-head CI pending. No merge. Continuation5a78d8989 local commit succeeded but push was auto-review rejected; no retry/export. Q55 R2 exact20-record safer backup is saved/reviewed/asked and unansweredR255, alongside Q53/R253 and Q54/R254. A owns FD1c witnesses, N early independent coverage, D finite ACT-0 next-firing qualification. Full restoration and exact pins are in the latest active handoff checkpoint. Goal unachieved, costs parked, all specific holds preserved.
+
+## Delivery map — 2026-10-04 21:35:45 UTC
+
+| Capability / value | State and exact evidence | Owner / checker; next action |
+|---|---|---|
+| One shared authority baseline | COMPLETE for A1: PR320 merged, main/local71fde, treeadb; PR and main CI passed. | Root integration / D records review; retain original history. |
+| Honest delivery-receipt evidence | UNDERWAY:49 native methods,2 source checks and full local gates accepted at216690c9; actual main composition still ungated. | A composition / N checker; freeze exact tree, qualify any required combined-gate resource release, normal CI/landing. A2/B is not its prerequisite. |
+| Remaining settled records on main | PREPARED: A2 1d531603, B1 b248c9a5, B2 08496c79 local; R253 now authorizes exact gates/CI/landing. | Root assigns after current finite copies; A2 then B together, preserve history and actual current-main qualification. |
+| Recoverable unfinished work | UNDERWAY: R255 exact20-record backup and separate new six-file FD1c backup. Original continuation5a/cb1 remains local; rejected push stays stopped. | N copies20 / different-root checks; D copies6 / N-root checks; commit, push, verify remote equality. No accepted-product claim. |
+| Accessible, reliable reporting | SOURCE ONLY: six frozen files,19 methods/13 families UNRUN; future adapters unimplemented. | A authored; N preservation-only review. Full witness review, qualified meaningful baseline and different product maker remain. |
+| Consent / fictional-only boundary | SOURCE/EVIDENCE PARTIAL: D1 ten methods/47 contexts unrun; ACT0 handback corrected,26-test operation unrun. R254/R256 private preservation released. | Original A/D save private drafts; different/root custody review. No native run inferred. |
+| Stranger recovery | SOURCE RECOVERY PASSED: fresh remote shallow clone, clean1768-entry match and fsck. Operational reproduction NOT COMPLETE. | Root observed; no installs/runtime. Existing Stage2 backend and full acceptance still owed. |
+
+Existing census found35 non-remote-reachable local branch tips and14 dirty worktrees before new backup branches; these are preservation risks, not35 missing capabilities. No worktree is archived by this assessment. All16floors, complete applicable GREEN ledger and integrated end-to-end acceptance remain unproved. Q53–Q56 are answered; no repeated question is needed.
+
+## Delivery delta — 2026-10-04 21:53:00 UTC
+
+R255 exact20 backup46686004 and six-file FD1c backup d622f77d are remotely verified; source-only preservation complete for those exact sets. R254/R256 original-author private saves and root custody checks complete, execution unrun. A2 source bb2fcfb1 is under N/root composition review; A prepares the existing R253 complete gate programme. DL1 source38504ceb passed N composition review; D qualifies its actual combined-tree resource scope before any runtime. Main remains71fde, A1 complete. No additional capability, floor or operational-clone acceptance is claimed. The continuation's newer checkpoint and excluded D1 source remain local-only.

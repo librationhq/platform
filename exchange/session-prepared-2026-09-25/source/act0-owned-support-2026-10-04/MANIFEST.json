@@ -62,6 +62,41 @@
       "bytes": 17427,
       "path": "doors/CODEX-ACT0-OWNED-SUPPORT-IMPLEMENTATION-INDEPENDENT-DOOR-2026-10-04.md",
       "sha256": "330bc7a8b0ea7160f2cb55c78068a269dd7366aecb56026c09c0eb67bea801b6"
+    },
+    {
+      "bytes": 5181,
+      "path": "briefs/CODEX-ACT0-IS-F2-OBSERVED-PHASE-CURE-2026-10-04.md",
+      "reading": "whole",
+      "sha256": "5dd836380f27928dfbc7e531dbb8ad17ce2bfd950d1adf71d632c0f55de7bf6d"
+    },
+    {
+      "bytes": 4166,
+      "path": "investigations/CODEX-ACT0-A2-HANDBACK-SAVE-REFUSAL-2026-10-04.md",
+      "reading": "whole",
+      "sha256": "aabc556f815b30bc27cf12e3ab2fda2c6bd6cc071397e19a8e252e8ed1062127"
+    },
+    {
+      "bytes": 15496,
+      "path": "doors/CODEX-ACT0-A2-SOURCE-AND-OPERATION-INDEPENDENT-DOOR-2026-10-04.md",
+      "reading": "whole",
+      "sha256": "a4155145b56a6ee62894987aa1bae54f784ca3d7151dd177f3a56b66c087a108"
+    },
+    {
+      "bytes": 15448,
+      "path": "doors/CODEX-ACT0-SUPPORT-26-UNIT-A1-EVIDENCE-INDEPENDENT-DOOR-2026-10-04.md",
+      "reading": "whole",
+      "sha256": "446b367a225914b658daae399fe441e3581df9739b66c42ae904dc05c2f3ec3f"
+    },
+    {
+      "bytes": 8513,
+      "path": "../FOUNDER-RELEASES-Q42-Q45-2026-10-04.json",
+      "reading": "whole-byte identity; Q45/R245 reply only",
+      "sha256": "d6c4a50e42673e7633581dd63b177c2b4c3df44b5c530f3590825c1c73df6c3d"
+    },
+    {
+      "bytes": 18668,
+      "path": "witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py",
+      "sha256": "728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894"
     }
   ],
   "is_f1_f2_correction": {
@@ -125,6 +160,214 @@
   },
   "maker": "F",
   "native_effects": false,
+  "observed_phase_cure": {
+    "A2_status": "UNRUN; independent metadata review and separate qualified dispatch still required",
+    "acceptance": false,
+    "authorization": {
+      "answer": "Authorize this exact two-file retry (Recommended)",
+      "question": "Q45",
+      "ruling": 245,
+      "scope": "HANDOFF append plus adjacent MANIFEST only; no runtime or future-refusal override"
+    },
+    "authorship": "Original unsaved append/manifest text not retained; current stored-source handback, not recovered text.",
+    "changed_functions": [
+      {
+        "first_line": 320,
+        "last_line": 348,
+        "name": "ACTCapture._bind_observed_subtest"
+      },
+      {
+        "first_line": 420,
+        "last_line": 422,
+        "name": "ACTResult.__init__"
+      },
+      {
+        "first_line": 425,
+        "last_line": 475,
+        "name": "ACTResult._phase"
+      },
+      {
+        "first_line": 485,
+        "last_line": 499,
+        "name": "ACTResult._diagnostic"
+      },
+      {
+        "first_line": 520,
+        "last_line": 524,
+        "name": "ACTResult.addFailure"
+      },
+      {
+        "first_line": 525,
+        "last_line": 529,
+        "name": "ACTResult.addError"
+      },
+      {
+        "first_line": 536,
+        "last_line": 539,
+        "name": "ACTResult.addExpectedFailure"
+      },
+      {
+        "first_line": 542,
+        "last_line": 554,
+        "name": "ACTResult.addSubTest"
+      }
+    ],
+    "current_static_checks": [
+      {
+        "AST_parse": "PASS",
+        "bytes": 30340,
+        "compile_only": "PASS",
+        "executed": false,
+        "path": "source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py",
+        "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd",
+        "unchanged_from_historical_base": false
+      },
+      {
+        "AST_parse": "PASS",
+        "bytes": 28835,
+        "compile_only": "PASS",
+        "executed": false,
+        "path": "source/act0-owned-support-2026-10-04/packages/spine/tests/db_util.py",
+        "sha256": "7277122858e50518504d3a3637fbd8c84b229b71d323badcb026e97d564a4818",
+        "unchanged_from_historical_base": true
+      },
+      {
+        "AST_parse": "PASS",
+        "bytes": 12935,
+        "compile_only": "PASS",
+        "executed": false,
+        "path": "source/act0-owned-support-2026-10-04/act0_runner.py",
+        "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc",
+        "unchanged_from_historical_base": true
+      },
+      {
+        "AST_parse": "PASS",
+        "bytes": 55237,
+        "compile_only": "PASS",
+        "executed": false,
+        "path": "witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py",
+        "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8",
+        "unchanged_from_historical_base": true
+      },
+      {
+        "AST_parse": "PASS",
+        "bytes": 18668,
+        "compile_only": "PASS",
+        "executed": false,
+        "path": "witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py",
+        "sha256": "728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894",
+        "unchanged_from_historical_base": true
+      }
+    ],
+    "disclosure_qualification": {
+      "acceptance": false,
+      "accurate_disclosure": "The R245 delivery preserves one account-specific filesystem path in the HANDOFF verbatim historical refusal and repeats the same quotation once in observed_phase_cure.original_refusal.verbatim. These two occurrences are expressly authorized historical-refusal preservation; this correction adds no coordinate and reproduces none.",
+      "correction_append": {
+        "bytes": 1298,
+        "sha256": "360e8c252e00837839b93796f1007a2b61b5a6134fa0b5e77bebeb79c684d549"
+      },
+      "date": "2026-10-05",
+      "finding": "Different reviewer N: the prior new HANDOFF line298 no-private-account-coordinates claim was inaccurate.",
+      "original_refusal_unchanged": true,
+      "preserved_prefix": {
+        "bytes": 46537,
+        "sha256": "fd99d6d4e9fab43f6e9740eae6a0c05a16a99e1394ad66c348ccb44e139ecb0f"
+      },
+      "review": "Independent N/root review required.",
+      "scope": "HANDOFF append; adjacent MANIFEST HANDOFF identity and this disclosure qualification only; no source/test/result/runtime/publication/export/Git action."
+    },
+    "execution_cliff": "off",
+    "frozen_collector": {
+      "bytes": 30340,
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    "handback_date": "2026-10-05",
+    "handback_prefix": {
+      "bytes": 25202,
+      "sha256": "d43710d589337f19d904514e5d0f75110906aa564e4cd6ef6fd6bef5ffb4ce88"
+    },
+    "historical_entries": "Prior inputs, correction and validation records preserved; current collector/locations/status superseded only by this record.",
+    "historical_source": {
+      "bytes": 26505,
+      "commit": "17419bb2db1ca29fcf675f7debac27fcef6f53c6",
+      "path": "exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py",
+      "sha256": "4d07a1eb97fd315a7fe5b2715426d4e9080cbac35f6fc74c960ec7d14a47ee36"
+    },
+    "independent_A2_source_review": {
+      "record": {
+        "bytes": 15496,
+        "path": "doors/CODEX-ACT0-A2-SOURCE-AND-OPERATION-INDEPENDENT-DOOR-2026-10-04.md",
+        "reading": "whole",
+        "sha256": "a4155145b56a6ee62894987aa1bae54f784ca3d7151dd177f3a56b66c087a108"
+      },
+      "scope": "Frozen source and unchanged 26 operation qualified; no runtime result or self-acceptance"
+    },
+    "maker": "F2 (original delegated maker; fresh source-based delivery)",
+    "new_append": {
+      "bytes": 21335,
+      "sha256": "06baa643ef198f104dd1e67ab13ea43a23b69cbb57dd0fe9bbcf48a085bfc4bf"
+    },
+    "original_refusal": {
+      "kind": "filesystem PermissionError; not automatic approval-review rejection",
+      "max_output_tokens": 2800,
+      "observation": "attributed to admitted saved record; not newly reconstructed",
+      "record": {
+        "bytes": 4166,
+        "path": "investigations/CODEX-ACT0-A2-HANDBACK-SAVE-REFUSAL-2026-10-04.md",
+        "reading": "whole",
+        "sha256": "aabc556f815b30bc27cf12e3ab2fda2c6bd6cc071397e19a8e252e8ed1062127"
+      },
+      "sandbox_permissions": "omitted/use_default",
+      "tool": "tools.exec_command",
+      "verbatim": "PermissionError: [Errno 1] Operation not permitted: '/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/HANDOFF.md'"
+    },
+    "phase_semantics": {
+      "binding": "Same test ID, exact err tuple identity, retained derivation and trace refs, effective/observed phase correspondence; one matching callback consumption; missing/mismatched evidence instrument failure",
+      "derivation_unknown_retained": true,
+      "public_callback_phase": "effective closed outcome bucket; not proof of observed setup",
+      "semantic_subtest": "Exact ordinary AssertionError identity AND observed phase body",
+      "unknown_effective_phase": "setup",
+      "unknown_outcome": "Nonsemantic SETUP_FAILURE through existing precedence"
+    },
+    "prior_manifest": {
+      "bytes": 15104,
+      "sha256": "bdc7e2e1499b464cb970194f0c7359a20e18924193450caa3d9ea61b086fd253"
+    },
+    "qualified_A1_evidence": {
+      "errors": 0,
+      "failures": 3,
+      "native_exit": 1,
+      "record": {
+        "bytes": 15448,
+        "path": "doors/CODEX-ACT0-SUPPORT-26-UNIT-A1-EVIDENCE-INDEPENDENT-DOOR-2026-10-04.md",
+        "reading": "whole",
+        "sha256": "446b367a225914b658daae399fe441e3581df9739b66c42ae904dc05c2f3ec3f"
+      },
+      "scope": "Previously independently qualified actual pure-unit failure; no raw read/rerun here",
+      "skips": 0,
+      "subtests": 93,
+      "successes": 25,
+      "tests_run": 26
+    },
+    "remaining_scope": "All other specific holds preserved; no product/native/DB/provider/paid/real/sealed/CI/PR/landing permission.",
+    "runtime_armed": false,
+    "source_diff": {
+      "bytes": 10257,
+      "complete": true,
+      "from_label": "17419bb2db1ca29fcf675f7debac27fcef6f53c6/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py",
+      "sha256": "f86c7c71d533754897b34350eb53582efba6a4ac5862399d3f8ee277e9d418bf",
+      "to_label": "current/exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py"
+    },
+    "source_execution": false,
+    "tier": "T2",
+    "unchanged_AST_functions": [
+      "ACTCapture.observe",
+      "ACTCapture.finish",
+      "ACTResult.addSuccess",
+      "ACTResult.addSkip",
+      "ACTResult.addUnexpectedSuccess"
+    ]
+  },
   "observed_serving_telemetry": null,
   "outputs": [
     {
@@ -133,9 +376,9 @@
       "sha256": "7277122858e50518504d3a3637fbd8c84b229b71d323badcb026e97d564a4818"
     },
     {
-      "bytes": 26505,
+      "bytes": 30340,
       "path": "packages/spine/tests/act0_capture.py",
-      "sha256": "4d07a1eb97fd315a7fe5b2715426d4e9080cbac35f6fc74c960ec7d14a47ee36"
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
     },
     {
       "bytes": 12935,
@@ -143,9 +386,9 @@
       "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
     },
     {
-      "bytes": 25202,
+      "bytes": 47835,
       "path": "HANDOFF.md",
-      "sha256": "d43710d589337f19d904514e5d0f75110906aa564e4cd6ef6fd6bef5ffb4ce88"
+      "sha256": "c8d2f0152ff0d1b8638b386b32bae1795ed84a8b56bbc26c751864d2607fbdb3"
     }
   ],
   "public_inputs": [
@@ -229,7 +472,7 @@
     "packages/spine/tests/act0_capture.py": {
       "ACTCapture": {
         "first_line": 83,
-        "last_line": 405
+        "last_line": 415
       },
       "ACTCapture.__init__": {
         "first_line": 84,
@@ -241,7 +484,7 @@
       },
       "ACTCapture._bind_observed_subtest": {
         "first_line": 320,
-        "last_line": 338
+        "last_line": 348
       },
       "ACTCapture._blob": {
         "first_line": 137,
@@ -280,32 +523,32 @@
         "last_line": 175
       },
       "ACTCapture.finish": {
-        "first_line": 354,
-        "last_line": 405
+        "first_line": 364,
+        "last_line": 415
       },
       "ACTCapture.observe": {
         "first_line": 253,
         "last_line": 318
       },
       "ACTCapture.observer_boundary_failure": {
-        "first_line": 344,
-        "last_line": 349
+        "first_line": 354,
+        "last_line": 359
       },
       "ACTCapture.retain_call": {
         "first_line": 239,
         "last_line": 251
       },
       "ACTCapture.retain_observer_trace": {
-        "first_line": 340,
-        "last_line": 342
+        "first_line": 350,
+        "last_line": 352
       },
       "ACTCapture.retain_response": {
         "first_line": 184,
         "last_line": 209
       },
       "ACTCapture.snapshot": {
-        "first_line": 351,
-        "last_line": 352
+        "first_line": 361,
+        "last_line": 362
       },
       "ACTCapture.start_call": {
         "first_line": 227,
@@ -316,68 +559,68 @@
         "last_line": 28
       },
       "ACTResult": {
-        "first_line": 408,
-        "last_line": 492
+        "first_line": 418,
+        "last_line": 554
       },
       "ACTResult.__init__": {
-        "first_line": 410,
-        "last_line": 412
+        "first_line": 420,
+        "last_line": 422
       },
       "ACTResult._diagnostic": {
-        "first_line": 434,
-        "last_line": 443
+        "first_line": 485,
+        "last_line": 499
       },
       "ACTResult._observe": {
-        "first_line": 426,
-        "last_line": 432
+        "first_line": 477,
+        "last_line": 483
       },
       "ACTResult._phase": {
-        "first_line": 415,
-        "last_line": 424
+        "first_line": 425,
+        "last_line": 475
       },
       "ACTResult.addError": {
-        "first_line": 468,
-        "last_line": 471
+        "first_line": 525,
+        "last_line": 529
       },
       "ACTResult.addExpectedFailure": {
-        "first_line": 478,
-        "last_line": 479
+        "first_line": 536,
+        "last_line": 539
       },
       "ACTResult.addFailure": {
-        "first_line": 464,
-        "last_line": 467
+        "first_line": 520,
+        "last_line": 524
       },
       "ACTResult.addSkip": {
-        "first_line": 472,
-        "last_line": 477
+        "first_line": 530,
+        "last_line": 535
       },
       "ACTResult.addSubTest": {
-        "first_line": 482,
-        "last_line": 492
+        "first_line": 542,
+        "last_line": 554
       },
       "ACTResult.addSuccess": {
-        "first_line": 462,
-        "last_line": 463
+        "first_line": 518,
+        "last_line": 519
       },
       "ACTResult.addUnexpectedSuccess": {
-        "first_line": 480,
-        "last_line": 481
+        "first_line": 540,
+        "last_line": 541
       },
       "ACTResult.startTest": {
-        "first_line": 449,
-        "last_line": 450
+        "first_line": 505,
+        "last_line": 506
       },
       "ACTResult.startTestRun": {
-        "first_line": 445,
-        "last_line": 446
+        "first_line": 501,
+        "last_line": 502
       },
       "ACTResult.stopTest": {
-        "first_line": 451,
-        "last_line": 461
+        "first_line": 507,
+        "last_line": 517
       },
       "ACTResult.stopTestRun": {
-        "first_line": 447,
-        "last_line": 448
+        "first_line": 503,
+        "last_line": 504
       },
       "_closed": {
         "first_line": 48,
@@ -563,7 +806,7 @@
       }
     }
   },
-  "status": "FROZEN_UNRUN_DIFFERENT_REVIEW_REQUIRED",
+  "status": "FROZEN_A2_UNRUN_UNACCEPTED_METADATA_DIFFERENT_REVIEW_REQUIRED",
   "subject_execution": false,
   "tier": "T2",
   "validation": [
