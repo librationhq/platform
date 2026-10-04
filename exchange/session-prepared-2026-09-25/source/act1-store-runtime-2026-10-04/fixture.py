@@ -171,7 +171,7 @@ def prepare_sources(*, owner, creator, expiry, driver, people, compose, token):
         raise ValueError("fixture expiry must already be future")
     if _one(owner, "SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname='activation')") != (False,):
         raise ValueError("prepare sources before activation migration; no existing-store adoption")
-    stem = uuid4().hex
+    stem = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
     graph = "act1-store-fixture/" + stem
     _execute(owner, "INSERT INTO spine.releases(release_id,kind,ratified_by,ratified_at,note) "
         "VALUES (%s,'graph','fictional fixture author',CURRENT_DATE,'ACT1 fictional owned fixture')", (graph,))
