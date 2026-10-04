@@ -38,9 +38,16 @@
     ]
   },
   "checks": {
+    "R1_evidence_immutable": {
+      "path": "evidence/act1-sender-first-2026-10-04/attempt-r1/RESULT.json",
+      "pin": [
+        263165,
+        "5c0714755fb739c10abf2b464753c918f36f5932363441a61a85337f71f2347b"
+      ]
+    },
     "destinations_absent": [
-      "/private/tmp/libration-act1-sender-first-20261004-r1",
-      "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r1"
+      "/private/tmp/libration-act1-sender-first-20261004-r2",
+      "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r2"
     ],
     "main_manifest": "exact158/128 equality to qualified G124",
     "native_and_wheels": "exact equality",
@@ -51,16 +58,16 @@
   },
   "diff_identities": {
     "case_caller.py": [
-      49652,
-      "951b5906d24deb20b278dcc90cfed369ff6d6b2eb33318b0d94ef1cdd3e18203"
+      49904,
+      "ca9b449a240f0f0ae7efaba834c0544dd3772c6ffb62bc480948867f89b0dfdd"
     ],
     "fixture.py": [
-      29081,
-      "c56887711cb12639a069a9ab50563372bc5e372bb46dc30cac7a04a9c1ddd5f7"
+      31516,
+      "6cf0b80eca250af49a1732f5ca0b6b2b8df8f5b26e4e5f86566f84bddcf26599"
     ],
     "operate.py": [
       11856,
-      "bff18112c0d0b17d78ef5db3dc26453eab479a859e0d86f88ebb6375624d010a"
+      "dbdc0e1a30e101e222ab37d66f3015cd890a2844275f0832fddc87d6c3a8f2c2"
     ]
   },
   "exact_replacements": {
@@ -74,7 +81,7 @@
       {
         "count": 1,
         "literal": "act1-store-native-20261004-g124-r1",
-        "new": "act1-sender-first-20261004-r1",
+        "new": "act1-sender-first-20261004-r2",
         "reverse_exact": true
       },
       {
@@ -92,7 +99,7 @@
       {
         "count": 1,
         "literal": "ACT1-STORE-G124-4-R1-20261004",
-        "new": "ACT1-SENDER-FIRST-4-R1-20261004",
+        "new": "ACT1-SENDER-FIRST-4-R2-20261004",
         "reverse_exact": true
       },
       {
@@ -142,7 +149,7 @@
       {
         "after": [
           3967,
-          "d3e7b0718c8387b5264d349dc2a9a2601fe8c9a7420c5006cc1b548be6f1de57"
+          "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
         ],
         "before": [
           790,
@@ -391,6 +398,90 @@
         "forward": 1,
         "label": "actual durable before and after captures",
         "reverse": 1
+      },
+      {
+        "after": [
+          73,
+          "943c5c4f6756bf39e13b4be90a0c0c4d0b2d34ae3b949b87b0d006e66f9a82cc"
+        ],
+        "before": [
+          66,
+          "b1de25f9373d64581303944a7f1baae53bad9a51b1a076aa76af58e3d1dd7de2"
+        ],
+        "forward": 1,
+        "label": "explicit admitted actual freeze import",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          68,
+          "66eb69f166df5007181959838ed916a934b724aa34cf2fb907592bfa3351b43e"
+        ],
+        "before": [
+          54,
+          "005b1fc2268f2718ed7e85601be52b6167c4aad58ea54f37450b294cea8bcd04"
+        ],
+        "forward": 1,
+        "label": "pass actual pinned freeze into source setup",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          215,
+          "d4463aaf7eda8a8538b0b0db348994779e8a7fc52e7717c60c001e7828f02530"
+        ],
+        "before": [
+          42,
+          "a9c51932bfaf8149307103d0cec6369bc3c9bedb3b4ff4b247524e72c008e31d"
+        ],
+        "forward": 1,
+        "label": "retain genuine source freeze facts before both applies",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          52,
+          "afb7a66a9137c98646711c3ab9752fed488b9b872742b305612a6ad2e082de67"
+        ],
+        "before": [
+          52,
+          "3b6605a316735e92559e976afede59274e198f42d783f3cfd9d098c3b1e480b6"
+        ],
+        "forward": 1,
+        "label": "future private attempt R2",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          31,
+          "56dc2655503d4942467c1e115cb95cbb84502fd8e81122f1dc5a626225c79731"
+        ],
+        "before": [
+          31,
+          "2846af0875c016280fe979f4d07d09ef3e6d5f599eb2295a8fa598d99eebc931"
+        ],
+        "forward": 1,
+        "label": "future dispatch R2",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          3967,
+          "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
+        ],
+        "before": [
+          3967,
+          "d3e7b0718c8387b5264d349dc2a9a2601fe8c9a7420c5006cc1b548be6f1de57"
+        ],
+        "forward": 1,
+        "label": "assignment INPUTS",
+        "reverse": 1,
+        "reverse_exact": true
       }
     ],
     "fixture.py": [
@@ -409,8 +500,8 @@
       },
       {
         "after": [
-          125,
-          "98e8d56d5948ad7d30801967c4d84d261c78225b5bfef0ada62182d1b3b94139"
+          184,
+          "05506b1a1f312a75bcc55b7832058c116bd2316cca285bf31c9427ee029df29f"
         ],
         "before": [
           271,
@@ -422,8 +513,8 @@
       },
       {
         "after": [
-          4339,
-          "f44da9f3c660add03feb4a42924df83bbe7046e8c269f218cb80b66a9ec96853"
+          4663,
+          "feef489eaba734c0c1bcc022550f9232ed7061454978cbb97049b1a90c50302e"
         ],
         "before": [
           3297,
@@ -448,8 +539,8 @@
       },
       {
         "after": [
-          3223,
-          "c52b453f26ee2e17772749bfedab338087d5b76205a909f7eae66568dd8e05bf"
+          4936,
+          "df385280e1b62c07323b8af0029e24cf879347e7888f7ce905aa2e1f3a8c115e"
         ],
         "before": [
           5691,
@@ -471,6 +562,118 @@
         "forward": 1,
         "node": "make_fixture",
         "reverse": 1
+      },
+      {
+        "after": [
+          365,
+          "8cff1f34972e773031e5830c4d731c74aba790fb20efe8ecc638e05a6a64aa38"
+        ],
+        "before": [
+          59,
+          "21eef8ecac8a519781152c0b1db66eabf7c4efc49e7bad1213bb51fe871cd409"
+        ],
+        "forward": 1,
+        "label": "fictional named freeze facts",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          184,
+          "05506b1a1f312a75bcc55b7832058c116bd2316cca285bf31c9427ee029df29f"
+        ],
+        "before": [
+          125,
+          "98e8d56d5948ad7d30801967c4d84d261c78225b5bfef0ada62182d1b3b94139"
+        ],
+        "forward": 1,
+        "label": "actual freeze setup evidence fields",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          92,
+          "d65b2d52204aec4677ed9fe3d9e7428e2a8d1c11fa98a651d7281a3c8c5ae447"
+        ],
+        "before": [
+          84,
+          "81426762d558963f00bce824613ef1b4e778b80805caa630388f9af92d808cb8"
+        ],
+        "forward": 1,
+        "label": "explicit actual freeze module campus argument",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          430,
+          "bbb40d1c8a35275f3c99593dd46f10ba44bf22ee8132e96038ac7d68997c86ca"
+        ],
+        "before": [
+          114,
+          "e650e00060792e40bbc78774eea01ec0c54f28e4b1334b9a84893a520fd703c3"
+        ],
+        "forward": 1,
+        "label": "lawful actual fictional freeze throw then lift",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          97,
+          "27fc649b62800c9797faa0053cb925d68663db4e6910732448a611d54c3ccdf5"
+        ],
+        "before": [
+          89,
+          "fae653842f4311bf6e61cea0ad0c8fd011d95474c54d1a052dfbdd01f964b0f1"
+        ],
+        "forward": 1,
+        "label": "explicit actual freeze module factory argument",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          150,
+          "c12731205b1858ee6fe16a4b6a46015c4f0b892e6064cf609b5fc42c984c5460"
+        ],
+        "before": [
+          96,
+          "575b153909c26345aa118749fd369063f384e8462c9a4da35d1073e04a3f903d"
+        ],
+        "forward": 1,
+        "label": "actual freeze module type and name precondition",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          82,
+          "3fdff56bcecb780ec1a3e14e87adbfa627d846dd192e9e5aa8d7068810e92628"
+        ],
+        "before": [
+          67,
+          "0fb3732c1d4f367fce72ad54194ae9f169b1358d3fffb238d2f541464e869747"
+        ],
+        "forward": 1,
+        "label": "pass actual freeze module to campus constructor",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          1759,
+          "18129540b87a5f7a516c267f01c6940e16d2b87686ffe8019961c19f1e782182"
+        ],
+        "before": [
+          123,
+          "d0ba05329f5c4be386c7263de93a835b3bd3afac37ec23d44b13194eebf2d04f"
+        ],
+        "forward": 1,
+        "label": "actual complete freeze row and episodes precondition capture",
+        "reverse": 1,
+        "reverse_exact": true
       }
     ],
     "operate.py": [
@@ -489,13 +692,13 @@
       {
         "count": 1,
         "literal": "act1-store-native-20261004-g124-r1",
-        "new": "act1-sender-first-20261004-r1",
+        "new": "act1-sender-first-20261004-r2",
         "reverse_exact": true
       },
       {
         "count": 1,
         "literal": "evidence/act1-store-native-2026-10-04/attempt-g124-r1",
-        "new": "evidence/act1-sender-first-2026-10-04/attempt-r1",
+        "new": "evidence/act1-sender-first-2026-10-04/attempt-r2",
         "reverse_exact": true
       },
       {
@@ -513,7 +716,7 @@
       {
         "count": 1,
         "literal": "ACT1-STORE-G124-4-R1-20261004",
-        "new": "ACT1-SENDER-FIRST-4-R1-20261004",
+        "new": "ACT1-SENDER-FIRST-4-R2-20261004",
         "reverse_exact": true
       },
       {
@@ -550,7 +753,7 @@
       {
         "after": [
           3967,
-          "d3e7b0718c8387b5264d349dc2a9a2601fe8c9a7420c5006cc1b548be6f1de57"
+          "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
         ],
         "before": [
           1688,
@@ -563,7 +766,7 @@
       {
         "after": [
           88,
-          "7fcf29175e8555d9425d123bacaaf5ed96a304880650b5675c7fd6eb8800e9f4"
+          "c27f99b887047283032f6097fd07228e30b7c95c585631ba113db5202208d070"
         ],
         "before": [
           86,
@@ -626,6 +829,76 @@
         "label": "N1 creation owner literal",
         "literal": "\"libration.act1.owner=act1-store-20261004\"",
         "new": "\"libration.act1.owner=act1-sender-first-20261004\"",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          52,
+          "afb7a66a9137c98646711c3ab9752fed488b9b872742b305612a6ad2e082de67"
+        ],
+        "before": [
+          52,
+          "3b6605a316735e92559e976afede59274e198f42d783f3cfd9d098c3b1e480b6"
+        ],
+        "forward": 1,
+        "label": "future private attempt R2",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          31,
+          "56dc2655503d4942467c1e115cb95cbb84502fd8e81122f1dc5a626225c79731"
+        ],
+        "before": [
+          31,
+          "2846af0875c016280fe979f4d07d09ef3e6d5f599eb2295a8fa598d99eebc931"
+        ],
+        "forward": 1,
+        "label": "future dispatch R2",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          48,
+          "2ad14b5c5ad8a9af97e7d6a9b2d984b9c098cbd2b830ba51135ad40d0718f94d"
+        ],
+        "before": [
+          48,
+          "da2e2a19ac33b4426408492fc58123e9e6792e56c3e6142707ad9480a08a626e"
+        ],
+        "forward": 1,
+        "label": "future public evidence R2",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          3967,
+          "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
+        ],
+        "before": [
+          3967,
+          "d3e7b0718c8387b5264d349dc2a9a2601fe8c9a7420c5006cc1b548be6f1de57"
+        ],
+        "forward": 1,
+        "label": "assignment INPUTS",
+        "reverse": 1,
+        "reverse_exact": true
+      },
+      {
+        "after": [
+          88,
+          "c27f99b887047283032f6097fd07228e30b7c95c585631ba113db5202208d070"
+        ],
+        "before": [
+          88,
+          "7fcf29175e8555d9425d123bacaaf5ed96a304880650b5675c7fd6eb8800e9f4"
+        ],
+        "forward": 1,
+        "label": "assignment CALLER_PIN",
         "reverse": 1,
         "reverse_exact": true
       }
@@ -724,8 +997,8 @@
     ],
     "fixture": [
       "source/act1-sender-native-2026-10-04/fixture.py",
-      17158,
-      "0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7"
+      19560,
+      "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
     ],
     "init": [
       "source/act1-store-2026-10-04/packages/spine/activation/__init__.py",
@@ -767,11 +1040,11 @@
     "Q39_Q46": "held; contrast refusal not executed or repackaged",
     "case4_subcases": 6,
     "checker_required": "different checker/root",
-    "dispatch": "ACT1-SENDER-FIRST-4-R1-20261004",
+    "dispatch": "ACT1-SENDER-FIRST-4-R2-20261004",
     "native_verdict": "none",
-    "private_attempt": "/private/tmp/libration-act1-sender-first-20261004-r1",
-    "public_evidence": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r1",
-    "runtime": "UNARMED/UNRUN"
+    "private_attempt": "/private/tmp/libration-act1-sender-first-20261004-r2",
+    "public_evidence": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/evidence/act1-sender-first-2026-10-04/attempt-r2",
+    "runtime": "R2 UNARMED/UNRUN; R1 apparatus failure preserved"
   },
   "main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
   "main_manifest": {
@@ -1565,20 +1838,20 @@
   },
   "outputs": {
     "HANDOFF.md": [
-      8039,
-      "bfb80906b3698fe94b91c95eab6092080e16fe92da89161cbe78267b9c73c654"
+      12157,
+      "a6b087e75ceb32b3c8318aa6b11c1b22f4fe7afd9c4627b0672f21ac8dc5a8ab"
     ],
     "case_caller.py": [
-      46814,
-      "b6c2f06cbbb3a3fd84a498bba09cddac62be5423612d851523fc8eb243decc25"
+      47008,
+      "0af994de2f9f42152876436c31cf970ed8d7ce1d25c5e7f7c50662b8c673b8a1"
     ],
     "fixture.py": [
-      17158,
-      "0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7"
+      19560,
+      "c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410"
     ],
     "operate.py": [
       53074,
-      "582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a"
+      "6957be2ff7bf89fa805a77ac5b941f46568db2d167fad4ae36021a1e4d6bedca"
     ]
   },
   "overlays": {
@@ -1591,6 +1864,421 @@
     "sender_sql": "db/migrations/01NN_notification_activation_send_binding.sql",
     "sql": "db/migrations/01NN_notification_activation_store.sql",
     "tenancy": "packages/spine/tenancy.py"
+  },
+  "runtime_apparatus_repair": {
+    "R1_child_result_pin": [
+      46537,
+      "a94a922f114d08fac4684124cdc0027c78db7d1e790cd21376ea12bc31d74205"
+    ],
+    "R1_evidence_commit": "b07e02c43",
+    "R1_original_child_exception": {
+      "diagnostics": {
+        "column_name": null,
+        "constraint_name": null,
+        "context": "PL/pgSQL function spine.a_freeze_names_its_human() line 101 at RAISE",
+        "datatype_name": null,
+        "internal_position": null,
+        "internal_query": null,
+        "message_detail": null,
+        "message_hint": null,
+        "message_primary": "the gravest switch is never anonymous: a freeze moves only with app.freeze_actor and app.freeze_reason set (packages/spine/notify/freeze.py sets both, LOCAL to its own transaction) \u2014 a bare-SQL flip names no human",
+        "schema_name": null,
+        "severity": "ERROR",
+        "severity_nonlocalized": "ERROR",
+        "source_file": "pl_exec.c",
+        "source_function": "exec_stmt_raise",
+        "source_line": "3909",
+        "sqlstate": "P0001",
+        "statement_position": null,
+        "table_name": null
+      },
+      "frames": [
+        {
+          "file": "/private/tmp/libration-act1-sender-first-20261004-r1/case-01/case_caller.py",
+          "function": "main",
+          "line": 226
+        },
+        {
+          "file": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-2026-10-04/fixture.py",
+          "function": "prepare_sources",
+          "line": 202
+        },
+        {
+          "file": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-2026-10-04/fixture.py",
+          "function": "_campus",
+          "line": 156
+        },
+        {
+          "file": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-2026-10-04/fixture.py",
+          "function": "_execute",
+          "line": 61
+        },
+        {
+          "file": "/private/tmp/libration-act1-f2-20261004/venv/lib/python3.14/site-packages/psycopg/cursor.py",
+          "function": "execute",
+          "line": 117
+        }
+      ],
+      "message": "the gravest switch is never anonymous: a freeze moves only with app.freeze_actor and app.freeze_reason set (packages/spine/notify/freeze.py sets both, LOCAL to its own transaction) \u2014 a bare-SQL flip names no human\nCONTEXT:  PL/pgSQL function spine.a_freeze_names_its_human() line 101 at RAISE",
+      "module": "psycopg.errors",
+      "sqlstate": "P0001",
+      "traceback": "Traceback (most recent call last):\n  File \"/private/tmp/libration-act1-sender-first-20261004-r1/case-01/case_caller.py\", line 226, in main\n    sources=factory.prepare_sources(owner=owner,creator=CREATOR,expiry=expiry,selector=selector,driver=psycopg,\n        people=people,compose=compose,token=token)\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-2026-10-04/fixture.py\", line 202, in prepare_sources\n    primary = _campus(owner, tenant=tenant, actor=actor, entity=entity, graph=graph,\n        expiry=expiry, people=people, compose=compose, token=token)\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-2026-10-04/fixture.py\", line 156, in _campus\n    _execute(owner, \"INSERT INTO spine.tenant_send_freeze(tenant_id,frozen) VALUES (%s,false)\",\n    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        (tenant,))\n        ^^^^^^^^^^\n  File \"/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-2026-10-04/fixture.py\", line 61, in _execute\n    cur.execute(sql, params)\n    ~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"/private/tmp/libration-act1-f2-20261004/venv/lib/python3.14/site-packages/psycopg/cursor.py\", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.RaiseException: the gravest switch is never anonymous: a freeze moves only with app.freeze_actor and app.freeze_reason set (packages/spine/notify/freeze.py sets both, LOCAL to its own transaction) \u2014 a bare-SQL flip names no human\nCONTEXT:  PL/pgSQL function spine.a_freeze_names_its_human() line 101 at RAISE\n",
+      "type": "RaiseException"
+    },
+    "R1_result": {
+      "path": "evidence/act1-sender-first-2026-10-04/attempt-r1/RESULT.json",
+      "pin": [
+        263165,
+        "5c0714755fb739c10abf2b464753c918f36f5932363441a61a85337f71f2347b"
+      ]
+    },
+    "R1_retirement": {
+      "absent_runtime_roles": [
+        "spine_activation_registrar"
+      ],
+      "cid": "a3ae3bbd3860facc3b77f6cc0e390eb7890af822b6ccca72b7babf3ce97cd434",
+      "errors": [],
+      "nologin_actual": [
+        "spine_app|f"
+      ],
+      "nologin_restored_for_all_existing_roles": true,
+      "ownership": "proved",
+      "removed": true,
+      "retired": true,
+      "stopped": true
+    },
+    "R1_unrun": [
+      "test_synthetic_without_grant_is_untouched_unauthorized",
+      "test_fictional_nonsynthetic_is_untouched_missing_binding",
+      "test_arbitrary_transport_properties_are_untouched_unbound"
+    ],
+    "acceptance": "different checker/root",
+    "before_outputs": {
+      "HANDOFF.md": [
+        8039,
+        "bfb80906b3698fe94b91c95eab6092080e16fe92da89161cbe78267b9c73c654"
+      ],
+      "MANIFEST.json": [
+        59886,
+        "ca6292d21aba732a7b62001c98ebc7ce2403241b900ef37ab6d5dd8e32046ce4"
+      ],
+      "case_caller.py": [
+        46814,
+        "b6c2f06cbbb3a3fd84a498bba09cddac62be5423612d851523fc8eb243decc25"
+      ],
+      "fixture.py": [
+        17158,
+        "0ed881fdacfe7e90a678bc219fe5bb60d306f1b817c0713f80477657ad8203c7"
+      ],
+      "operate.py": [
+        53074,
+        "582867cef3b21fb7642a6cee6323080ab5b0afec5604f65778c54a951ad1df3a"
+      ]
+    },
+    "changed_nodes_from_R1": {
+      "case_caller.py": [
+        "main"
+      ],
+      "fixture.py": [
+        "PreparedSources",
+        "_campus",
+        "prepare_sources"
+      ],
+      "operate.py": []
+    },
+    "freeze_setup": "actual named fictional set_freeze throw then lift; retain actual immutable episodes",
+    "future_dispatch": "ACT1-SENDER-FIRST-4-R2-20261004",
+    "handoff_original_prefix": [
+      8039,
+      "bfb80906b3698fe94b91c95eab6092080e16fe92da89161cbe78267b9c73c654"
+    ],
+    "original_source_commit": "2303c69a2",
+    "replacements": {
+      "case_caller.py": [
+        {
+          "after": [
+            73,
+            "943c5c4f6756bf39e13b4be90a0c0c4d0b2d34ae3b949b87b0d006e66f9a82cc"
+          ],
+          "before": [
+            66,
+            "b1de25f9373d64581303944a7f1baae53bad9a51b1a076aa76af58e3d1dd7de2"
+          ],
+          "forward": 1,
+          "label": "explicit admitted actual freeze import",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            68,
+            "66eb69f166df5007181959838ed916a934b724aa34cf2fb907592bfa3351b43e"
+          ],
+          "before": [
+            54,
+            "005b1fc2268f2718ed7e85601be52b6167c4aad58ea54f37450b294cea8bcd04"
+          ],
+          "forward": 1,
+          "label": "pass actual pinned freeze into source setup",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            215,
+            "d4463aaf7eda8a8538b0b0db348994779e8a7fc52e7717c60c001e7828f02530"
+          ],
+          "before": [
+            42,
+            "a9c51932bfaf8149307103d0cec6369bc3c9bedb3b4ff4b247524e72c008e31d"
+          ],
+          "forward": 1,
+          "label": "retain genuine source freeze facts before both applies",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            52,
+            "afb7a66a9137c98646711c3ab9752fed488b9b872742b305612a6ad2e082de67"
+          ],
+          "before": [
+            52,
+            "3b6605a316735e92559e976afede59274e198f42d783f3cfd9d098c3b1e480b6"
+          ],
+          "forward": 1,
+          "label": "future private attempt R2",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            31,
+            "56dc2655503d4942467c1e115cb95cbb84502fd8e81122f1dc5a626225c79731"
+          ],
+          "before": [
+            31,
+            "2846af0875c016280fe979f4d07d09ef3e6d5f599eb2295a8fa598d99eebc931"
+          ],
+          "forward": 1,
+          "label": "future dispatch R2",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            3967,
+            "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
+          ],
+          "before": [
+            3967,
+            "d3e7b0718c8387b5264d349dc2a9a2601fe8c9a7420c5006cc1b548be6f1de57"
+          ],
+          "forward": 1,
+          "label": "assignment INPUTS",
+          "reverse": 1,
+          "reverse_exact": true
+        }
+      ],
+      "fixture.py": [
+        {
+          "after": [
+            365,
+            "8cff1f34972e773031e5830c4d731c74aba790fb20efe8ecc638e05a6a64aa38"
+          ],
+          "before": [
+            59,
+            "21eef8ecac8a519781152c0b1db66eabf7c4efc49e7bad1213bb51fe871cd409"
+          ],
+          "forward": 1,
+          "label": "fictional named freeze facts",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            184,
+            "05506b1a1f312a75bcc55b7832058c116bd2316cca285bf31c9427ee029df29f"
+          ],
+          "before": [
+            125,
+            "98e8d56d5948ad7d30801967c4d84d261c78225b5bfef0ada62182d1b3b94139"
+          ],
+          "forward": 1,
+          "label": "actual freeze setup evidence fields",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            92,
+            "d65b2d52204aec4677ed9fe3d9e7428e2a8d1c11fa98a651d7281a3c8c5ae447"
+          ],
+          "before": [
+            84,
+            "81426762d558963f00bce824613ef1b4e778b80805caa630388f9af92d808cb8"
+          ],
+          "forward": 1,
+          "label": "explicit actual freeze module campus argument",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            430,
+            "bbb40d1c8a35275f3c99593dd46f10ba44bf22ee8132e96038ac7d68997c86ca"
+          ],
+          "before": [
+            114,
+            "e650e00060792e40bbc78774eea01ec0c54f28e4b1334b9a84893a520fd703c3"
+          ],
+          "forward": 1,
+          "label": "lawful actual fictional freeze throw then lift",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            97,
+            "27fc649b62800c9797faa0053cb925d68663db4e6910732448a611d54c3ccdf5"
+          ],
+          "before": [
+            89,
+            "fae653842f4311bf6e61cea0ad0c8fd011d95474c54d1a052dfbdd01f964b0f1"
+          ],
+          "forward": 1,
+          "label": "explicit actual freeze module factory argument",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            150,
+            "c12731205b1858ee6fe16a4b6a46015c4f0b892e6064cf609b5fc42c984c5460"
+          ],
+          "before": [
+            96,
+            "575b153909c26345aa118749fd369063f384e8462c9a4da35d1073e04a3f903d"
+          ],
+          "forward": 1,
+          "label": "actual freeze module type and name precondition",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            82,
+            "3fdff56bcecb780ec1a3e14e87adbfa627d846dd192e9e5aa8d7068810e92628"
+          ],
+          "before": [
+            67,
+            "0fb3732c1d4f367fce72ad54194ae9f169b1358d3fffb238d2f541464e869747"
+          ],
+          "forward": 1,
+          "label": "pass actual freeze module to campus constructor",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            1759,
+            "18129540b87a5f7a516c267f01c6940e16d2b87686ffe8019961c19f1e782182"
+          ],
+          "before": [
+            123,
+            "d0ba05329f5c4be386c7263de93a835b3bd3afac37ec23d44b13194eebf2d04f"
+          ],
+          "forward": 1,
+          "label": "actual complete freeze row and episodes precondition capture",
+          "reverse": 1,
+          "reverse_exact": true
+        }
+      ],
+      "operate.py": [
+        {
+          "after": [
+            52,
+            "afb7a66a9137c98646711c3ab9752fed488b9b872742b305612a6ad2e082de67"
+          ],
+          "before": [
+            52,
+            "3b6605a316735e92559e976afede59274e198f42d783f3cfd9d098c3b1e480b6"
+          ],
+          "forward": 1,
+          "label": "future private attempt R2",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            31,
+            "56dc2655503d4942467c1e115cb95cbb84502fd8e81122f1dc5a626225c79731"
+          ],
+          "before": [
+            31,
+            "2846af0875c016280fe979f4d07d09ef3e6d5f599eb2295a8fa598d99eebc931"
+          ],
+          "forward": 1,
+          "label": "future dispatch R2",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            48,
+            "2ad14b5c5ad8a9af97e7d6a9b2d984b9c098cbd2b830ba51135ad40d0718f94d"
+          ],
+          "before": [
+            48,
+            "da2e2a19ac33b4426408492fc58123e9e6792e56c3e6142707ad9480a08a626e"
+          ],
+          "forward": 1,
+          "label": "future public evidence R2",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            3967,
+            "90148c5db1959f29829eb9f0980b9a6b4e879458ea47e99484293b6d468dabe5"
+          ],
+          "before": [
+            3967,
+            "d3e7b0718c8387b5264d349dc2a9a2601fe8c9a7420c5006cc1b548be6f1de57"
+          ],
+          "forward": 1,
+          "label": "assignment INPUTS",
+          "reverse": 1,
+          "reverse_exact": true
+        },
+        {
+          "after": [
+            88,
+            "c27f99b887047283032f6097fd07228e30b7c95c585631ba113db5202208d070"
+          ],
+          "before": [
+            88,
+            "7fcf29175e8555d9425d123bacaaf5ed96a304880650b5675c7fd6eb8800e9f4"
+          ],
+          "forward": 1,
+          "label": "assignment CALLER_PIN",
+          "reverse": 1,
+          "reverse_exact": true
+        }
+      ]
+    },
+    "runtime": "UNARMED/UNRUN",
+    "self_acceptance": false,
+    "source_inputs": {
+      "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql": [
+        31272,
+        "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8"
+      ],
+      "packages/spine/notify/freeze.py": [
+        9932,
+        "68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e"
+      ]
+    }
   },
   "schema": "act1-sender-first-native-support-source-v1",
   "selectors": [
@@ -1661,7 +2349,7 @@
     },
     "original_source_commit": "39159fa06"
   },
-  "status": "prepared-N1-source-corrected-unarmed-unrun-awaiting-independent-review",
+  "status": "prepared-R2-source-only-apparatus-repair-unarmed-unrun-awaiting-independent-review",
   "unchanged_custody_functions": {
     "acquisition_identity": [
       983,

@@ -18,6 +18,10 @@ WITNESS_SHA = '95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188'
 SELECTORS = ['test_positive_fixed_local_full_send', 'test_synthetic_without_grant_is_untouched_unauthorized', 'test_fictional_nonsynthetic_is_untouched_missing_binding', 'test_arbitrary_transport_properties_are_untouched_unbound']
 FICTIONAL_OPERATOR = "ACT1 Fixture Operator"
 FICTIONAL_CREDENTIAL = "act1-store-fictional-nonproduction"
+# This whitespace-free reference is the actual fictional operator's stored handle.
+FICTIONAL_FREEZE_ACTOR = "act1-fixture-operator"
+FICTIONAL_FREEZE_THROW = "Fictional ACT1 sender fixture throw before activation setup."
+FICTIONAL_FREEZE_LIFT = "Fictional ACT1 sender fixture lift before activation setup."
 
 @dataclass(frozen=True, kw_only=True)
 class CampusSources:
@@ -42,6 +46,8 @@ class PreparedSources:
     expiry: datetime
     synthetic: bool
     primary: CampusSources
+    freeze_row: dict
+    freeze_episodes: tuple[dict, ...]
 
 
 def _module(module, name):
@@ -103,7 +109,7 @@ def _runtime(conn, driver, role, tenant, database):
     return actual[5:]
 
 
-def _campus(owner, *, tenant, actor, entity, graph, expiry, people, compose, token):
+def _campus(owner, *, tenant, actor, entity, graph, expiry, people, compose, token, freeze):
     """Actual production audience/seal/notice/approval/token constructors only."""
     card = _one(owner, "INSERT INTO spine.cards(tenant_id,base) VALUES (%s,'active') "
         "RETURNING card_id", (tenant,))[0]
@@ -153,8 +159,12 @@ def _campus(owner, *, tenant, actor, entity, graph, expiry, people, compose, tok
     outbox = _one(owner, "INSERT INTO spine.outbox(tenant_id,side_effect_type,payload_ref) "
         "VALUES (%s,'notice.dispatch',%s::jsonb) RETURNING outbox_id",
         (tenant, json.dumps({"notice_id": str(notice)})))[0]
-    _execute(owner, "INSERT INTO spine.tenant_send_freeze(tenant_id,frozen) VALUES (%s,false)",
-        (tenant,))
+    # A missing campus is already open. Two genuine fictional acts seat an
+    # open row with attributable history; the schema owns episodes and version.
+    freeze.set_freeze(owner, tenant_id=str(tenant), actor_ref=FICTIONAL_FREEZE_ACTOR,
+        reason=FICTIONAL_FREEZE_THROW, frozen=True)
+    freeze.set_freeze(owner, tenant_id=str(tenant), actor_ref=FICTIONAL_FREEZE_ACTOR,
+        reason=FICTIONAL_FREEZE_LIFT, frozen=False)
     if _one(owner, "SELECT count(*) FROM spine.channel_suppressions "
             "WHERE tenant_id=%s AND channel='sms' AND endpoint=%s", (tenant, endpoint)) != (0,):
         raise ValueError("fresh fictional endpoint unexpectedly suppressed")
@@ -163,10 +173,11 @@ def _campus(owner, *, tenant, actor, entity, graph, expiry, people, compose, tok
         snapshot_id=UUID(snapshot), entity=entity, graph=graph, member_ref=member,
         endpoint=endpoint, outbox_id=UUID(str(outbox)))
 
-def prepare_sources(*, owner, creator, expiry, selector, driver, people, compose, token):
+def prepare_sources(*, owner, creator, expiry, selector, driver, people, compose, token, freeze):
     """Actual one-campus source construction before D1 enforcement, including case 3."""
     for module, name in ((driver, "psycopg"), (people, "packages.spine.criteria.people"),
-            (compose, "packages.spine.notify.compose"), (token, "packages.spine.notify.token")):
+            (compose, "packages.spine.notify.compose"), (token, "packages.spine.notify.token"),
+            (freeze, "packages.spine.notify.freeze")):
         _module(module, name)
     if selector not in SELECTORS:
         raise ValueError("one of exactly four frozen sender selectors required")
@@ -200,15 +211,37 @@ def prepare_sources(*, owner, creator, expiry, selector, driver, people, compose
         "VALUES (%s,%s,'synthetic-campus-ontology/v0',%s,'space','Example Hall (fictional)',"
         "'asserted_fact',%s::jsonb)", (tenant, graph, entity, json.dumps({"fixture": "act1-sender"})))
     primary = _campus(owner, tenant=tenant, actor=actor, entity=entity, graph=graph,
-        expiry=expiry, people=people, compose=compose, token=token)
+        expiry=expiry, people=people, compose=compose, token=token, freeze=freeze)
     if _one(owner, "SELECT value->'frozen' FROM spine.send_policy "
             "WHERE policy_key='global_send_freeze'") != (False,):
         raise ValueError("existing global freeze must be open")
     cap = _one(owner, "SELECT value->'cap' FROM spine.send_policy WHERE policy_key='blast_radius_cap'")[0]
     if type(cap) is not int or cap < 1:
         raise ValueError("existing one-person cap required")
+    # Narrow apparatus precondition and evidence only; the witness oracle stays
+    # frozen. Read the two genuine trigger-owned episodes without altering them.
+    if _one(owner, "SELECT handle,display_name,active FROM spine.operators "
+            "WHERE tenant_id=%s AND operator_id=%s", (tenant, actor)) != (
+            FICTIONAL_FREEZE_ACTOR, FICTIONAL_OPERATOR, True):
+        raise ValueError("freeze actor must name the actual active fictional operator")
+    freeze_row = _one(owner, "SELECT to_jsonb(f) FROM spine.tenant_send_freeze f "
+        "WHERE tenant_id=%s", (tenant,))[0]
+    with owner.cursor() as cur:
+        cur.execute("SELECT to_jsonb(e) FROM spine.send_freeze_episodes e "
+            "WHERE tenant_id=%s ORDER BY e.at,e.episode_id", (tenant,))
+        episodes = tuple(row[0] for row in cur.fetchall())
+    if (len(episodes) != 2 or [(e["scope"], e["tenant_id"], e["action"],
+            e["actor_ref"], e["reason"]) for e in episodes] != [
+            ("tenant", str(tenant), "frozen", FICTIONAL_FREEZE_ACTOR, FICTIONAL_FREEZE_THROW),
+            ("tenant", str(tenant), "unfrozen", FICTIONAL_FREEZE_ACTOR, FICTIONAL_FREEZE_LIFT)]):
+        raise ValueError("actual attributable fictional throw/lift episodes required")
+    if (freeze_row["frozen"] is not False or freeze_row["thrown_by"] != FICTIONAL_FREEZE_ACTOR
+            or freeze_row["reason"] != FICTIONAL_FREEZE_LIFT
+            or type(freeze_row["version"]) is not int or freeze_row["version"] < 1):
+        raise ValueError("actual open campus freeze with trigger-owned version required")
     return PreparedSources(database=database, creator=creator, expiry=expiry,
-        synthetic=synthetic, primary=primary)
+        synthetic=synthetic, primary=primary, freeze_row=freeze_row,
+        freeze_episodes=episodes)
 
 
 def provision_control(*, owner, creator, driver, sources):

@@ -181,3 +181,67 @@ R1 remains a complete recorded failed apparatus attempt, with one setup failure 
 
 Later S/D1 races, xid8/forgery/subtransaction/rollback witnesses, mint/RI cases, loss/recovery, full sender/native gate and full-platform acceptance remain separate obligations. All existing sealed/private, real/provider/paid/activation and Q39–Q46 holds persist. The rejected Q46 store contrast execution remains stopped; reviewing this independently accepted sender R1 is not a retry or a route around that refusal.
 
+## R1-to-R2 fixture cure source re-review — 2026-10-04
+
+### Verdict and scope
+
+**SOURCE-QUALIFIED for the frozen R2 initial-four native-support packet. P1-N2 is addressed at source by the selected attributable throw/lift cure. R2 remains UNARMED/UNRUN; no native acceptance or retry permission follows.** No additional material source defect is demonstrated within this bounded change. Root owns acceptance and any distinct new dispatch. R1 remains an apparatus failure with three UNRUN selectors, not a sender behavioral verdict.
+
+The prior 31,437-byte door prefix is preserved exactly, SHA256 `8fae663755d145af593b8063064b95cb8a20c6ec2483e5593bf777b26d780c4d`. I did not make this cure, the product or first witnesses. I read only the named ordinary source packet, admitted literal prior-source/canonical Git show objects, declared ordinary input identities and previously admitted R1 result bytes. No authored/native module was imported, no SQL or native code run, no Docker/network operation performed and no source or Git mutation made. This is a saved-source assessment; actual successful freeze acts, episodes, supplement applies and witness observations remain to be demonstrated in a separately dispatched attempt.
+
+### Frozen five-file packet
+
+Whole files under the named `source/act1-sender-native-2026-10-04` exchange tree independently reproduce:
+
+| File | Bytes | SHA256 |
+| --- | ---: | --- |
+| fixture.py | 19560 | `c243300f4f07afcfef693e623486103db907ac174b9e60a43db42dec64dc3410` |
+| case_caller.py | 47008 | `0af994de2f9f42152876436c31cf970ed8d7ce1d25c5e7f7c50662b8c673b8a1` |
+| operate.py | 53074 | `6957be2ff7bf89fa805a77ac5b941f46568db2d167fad4ae36021a1e4d6bedca` |
+| HANDOFF.md | 12157 | `a6b087e75ceb32b3c8318aa6b11c1b22f4fe7afd9c4627b0672f21ac8dc5a8ab` |
+| MANIFEST.json | 82785 | `e5df45504b869b171f71014129e6d75692cc55e5293e9b54fdd16cc9c4190450` |
+
+The exact five R1 files were read from the explicitly admitted `2303c69a2` ordinary exchange paths. Their prior whole hashes reproduce the R1 source pins above. Their actual deltas, rather than the maker's claimed changed-node inventory alone, are the comparison basis. The complete new fixture and changed caller body were read; the entire controller node comparison has only the five assignment changes detailed below. Oversized initial diff context was replaced with complete changed-body reads and structural assignment comparisons.
+
+### Why the cure addresses N2
+
+The complete admitted canonical `packages/spine/notify/freeze.py` was read through literal origin/main Git show and independently pinned: **9,932 bytes / `68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e`**. The complete admitted `db/migrations/0083_the_gravest_switch_learns_who_and_why.sql` was likewise read and pinned: **31,272 bytes / `bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8`**. Both pins equal the unchanged main manifest entries.
+
+Those actual definitions explain both R1 and the selected cure. An absent campus freeze row already means open. An attributed first INSERT of false would still be a refused non-act. `set_freeze` validates the stated actor/reason, owns `conn.transaction()`, sets both attribution settings LOCAL, and upserts the tenant frozen flag. The 0083 BEFORE trigger assigns the actual row attribution; its AFTER seat writes exactly the landed transition episode. The first true arrival is a throw. A subsequent false upsert reaches the conflict UPDATE and is a lift; the preliminary BEFORE INSERT does not itself write an episode or refuse the lawful conflict path. History protection and ALWAYS trigger enablement remain intact.
+
+The fixture now passes the actual admitted freeze module explicitly through `prepare_sources` into `_campus`. It replaces the failed bare false INSERT with `freeze.set_freeze(..., frozen=True)` followed by `freeze.set_freeze(..., frozen=False)`. Both name `act1-fixture-operator`, the handle of the existing active fictional operator seated by this fixture, with distinct clearly fictional throw/lift reasons. The calls occur after ordinary notice/approval/token/outbox construction and before either supplemental apply, campus-control provisioning or authority grant. They do not initiate the sender or fabricate an activation result, origin, admission, callback or delivery.
+
+The unchanged owner path authenticates as the exact migration creator, requires actual IDLE autocommit READ COMMITTED, checks UTC and pre-activation absence, and sets this tenant's session context. The caller explicitly creates that authenticated autocommit owner session and sets UTC; each freeze act therefore uses the real API's transaction, with attribution LOCAL to that act. Later supplemental apply still checks that this same owner is IDLE autocommit before exact BEGIN/COMMIT SQL. There is no outer transaction inserted around the two freeze calls or supplement boundaries.
+
+The new narrow apparatus precondition reads the actual operator row and requires its handle/display name/active state to match the stated fictional actor. It reads the whole actual freeze row and both whole tenant episode JSON rows, requiring exactly the matching frozen/unfrozen sequence, tenant, actor and reasons; the current row must be false, attributed to that handle with the lift reason and a positive trigger-owned integer version. The fixture writes no episode or version directly. `PreparedSources` carries these observations, and caller lines 234–235 retain their actual row/episode JSON plus the checked loaded freeze-module identity before either apply. Successful native episode IDs/timestamps, current row/version and transaction restoration remain evidence owed by R2, not observations from this source review.
+
+### Actual minimal delta and preserved oracles
+
+The only changed fixture class/function bodies are `PreparedSources`, `_campus` and `prepare_sources`, plus the three fictional attribution constants. The actual constructors, contact and outbox shape, synthetic selection, actor seating, expiry, module/witness checks, campus control and grants remain unchanged. Caller changes only its `main` body to import/pass the pinned freeze module and retain the three setup evidence fields; the remainder of its function/class bodies, including Result classification and capture paths, is byte-identical to R1. This is an apparatus precondition and observation, not a reimplementation of a sender oracle.
+
+The first-witness whole file still reproduces **30,098 bytes / `95970d8efe6d462f674be120417b0b0191d3b7dc024cbedb37de1e883e619188`**. Its exact four method order, seven-module interface and current UTC requirement are preserved. None of the four behavioral test bodies or their refusal/receipt/provenance/seal/rollback assertions changes. The first positive remains required before subsequent selectors; later setup refusals remain apparatus errors and cannot pass a behavioral assertion. No future S/D1 race is introduced as a prerequisite to this initial four.
+
+Every controller function body and all twelve custody functions are byte-identical to the qualified R1 controller. Its only changed top-level nodes are `ATTEMPT`, `PUBLIC`, `DISPATCH`, fixture pin within `INPUTS`, and `CALLER_PIN`. The sole caller assignment changes are `ATTEMPT`, `DISPATCH` and the same fixture pin within `INPUTS`. Normal create/owned/recovery/retire label coupling, nonce/CID/image checks, collision refusal, uncertain-create retirement-only rule, process cleanup, role restoration, budgets, raw captures and publication rules remain exactly the previously reviewed source.
+
+### Pin propagation, R2 isolation and retained history
+
+Both controller and caller INPUTS exactly equal the manifest's 26-input map, with the fixture as its only input change. All 26 declared files reproduce their current size/hash identities; output identities reproduce actual packet files. Both literal main maps and selectors equal the current manifest. The manifest's 158 main pins, 128 migration count, 33 module inventory, ordinary main basis, overlays, native/wheel/acquisition bindings, selector order and custody-function identities equal the exact R1 manifest. N1's `source_repair` section remains unchanged historical evidence; current outputs and the new `runtime_apparatus_repair` section identify this R2 packet.
+
+All future attempt/dispatch uses advance together to:
+
+- Private `/private/tmp/libration-act1-sender-first-20261004-r2`.
+- Public ordinary `evidence/act1-sender-first-2026-10-04/attempt-r2` under the named exchange root.
+- Exact dispatch `ACT1-SENDER-FIRST-4-R2-20261004`.
+
+The controller/caller agree on those literals. Both future destinations were absent during review. Selected container names and owner labels stay unchanged, with their existing exact-name collision refusal and fresh per-attempt nonce; the source does not adopt an old resource. R1's public/private RESULT files remain independently hashed at **263,165 bytes / `5c0714755fb739c10abf2b464753c918f36f5932363441a61a85337f71f2347b`**. No R1 result or raw evidence was written by this review or redirected into R2.
+
+HANDOFF's exact original 8,039-byte prefix equals the R1 Git object and reproduces `bfb80906b3698fe94b91c95eab6092080e16fe92da89161cbe78267b9c73c654`; its new **4,118-byte append / `9c8538e06dd917f8b0c6cba5f1d706074775bc803e1ab7a56333ad0697eb1274`** records the actual source cure, preserved R1 failure and unarmed R2 boundaries. The new manifest's R1 original diagnostic and retirement records equal the previously observed actual R1 result entries, and its named canonical source pins match the actual Git objects. Historical source/evidence commit references remain references; no broader history was searched.
+
+All three current Python sources parse and compile in memory only. No compiled code executes and no bytecode is produced. Exact source comparisons and declared pin checks support this finite qualification without re-running the unchanged broad source audit. They do not establish installed/catalog behavior.
+
+### Next finite step and holds
+
+Root may adjudicate this qualified frozen source packet and separately decide a distinct once-only R2 dispatch. The real throw/lift records, supplements, first positive and other three observations, combined catalog/durable capture, transaction cleanup and owned retirement must then be judged from the new retained evidence. Neither the new R2 literals nor the historical R1 dispatch authorize that execution automatically.
+
+R1 remains one apparatus failure and three UNRUN, with no retroactive pass. Later sender S/D1, RI/race, forgery/subtransaction/rollback, loss/recovery and full-platform acceptance remain separate. All Q39–Q46, sealed/private, real/provider/paid/activation and other existing holds persist. The rejected Q46 store contrast execution stays stopped. This R2 source cure supplies no retry, route around, native pass or full-platform claim.
+

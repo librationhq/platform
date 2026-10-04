@@ -124,3 +124,67 @@ Docker, native, test, Git or network operation occurred. Both runtime output
 destinations remain absent. Q39–Q46 remain held; this correction grants no
 retry or new runtime dispatch. Stop pending independent checker/root review.
 No self-acceptance or native result is claimed.
+
+## R1 apparatus repair and unarmed R2 preparation — 2026-10-04
+
+The original qualified sender support is preserved at pushed continuation
+commit 2303c69a2. The once-run R1 apparatus failure and public result are preserved
+in continuation commit b07e02c43. R1 RESULT.json is 263165 bytes /
+5c0714755fb739c10abf2b464753c918f36f5932363441a61a85337f71f2347b.
+Its child result identity is 46537 /
+a94a922f114d08fac4684124cdc0027c78db7d1e790cd21376ea12bc31d74205.
+
+R1 stopped in _campus at fixture.py156 before either supplemental apply or any
+selected test body. The actual original P0001 diagnostic names missing
+app.freeze_actor/app.freeze_reason on the bare INSERT. The first case was an
+apparatus error; the remaining three were UNRUN. Owned retirement completed,
+the existing app role was restored NOLOGIN, the absent registrar was recorded,
+and cleanup errors were empty. Those original observations and raw/public
+evidence remain immutable. They establish no sender semantic verdict.
+
+The bare initial false INSERT was my apparatus defect. Pinned freeze.py also
+establishes that an absent campus is already open: simply adding attribution to
+that INSERT would remain a non-act. The selected source cure explicitly passes
+the actual admitted freeze module from caller through prepare_sources to _campus.
+It calls the unchanged set_freeze API twice, with a genuine fictional throw and
+then lift before store/sender apply and authority grants. The actor reference
+act1-fixture-operator is the actual active fictional operator's stored handle.
+Distinct clearly fictional throw/lift reasons are recorded. The schema writes
+both immutable episodes, attribution and version; the fixture writes none of
+those facts directly. Both episodes remain in the prepared baseline.
+
+A narrow source setup precondition reads the actual open row and two complete
+episodes and verifies their actual handle, tenant, actions and reasons. The caller
+retains those observed JSON rows and the actual loaded freeze module identity.
+The existing frozen witness continues to require its open row/version. Its source,
+four methods and seven module pins are unchanged; no oracle repair or extra test
+is introduced. All other source facts and class/synthetic bounds remain unchanged.
+
+Admitted actual canonical source reads: packages/spine/notify/freeze.py, 9932 /
+68c743f6f80749aa9f5b330442f932a2856c7c39acefb81940f460a3d5ee5b8e;
+db/migrations/0083_the_gravest_switch_learns_who_and_why.sql, 31272 /
+bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8.
+Both whole files were read through literal read-only origin/main git show, and
+both existing manifest pins matched. No native/product code was imported or run.
+
+Only future private attempt/public/dispatch literals advance to R2:
+- /private/tmp/libration-act1-sender-first-20261004-r2
+- evidence/act1-sender-first-2026-10-04/attempt-r2
+- ACT1-SENDER-FIRST-4-R2-20261004
+
+Strict exclusive collisions, selected container names/owner label, nonce/CID/image,
+uncertain-create handling, deadlines, error classification and retirement stay
+unchanged. Every controller function body is byte-identical to the R1 source.
+Changed nodes: fixture PreparedSources/_campus/prepare_sources; caller main.
+The 158 main, 128 migration and 33 module maps and the native/acquisition/overlay
+pins are unchanged. Caller/fixture pin propagation, replacement identities and
+full G124 source diff identities are refreshed in MANIFEST.json. It preserves N1
+history and records R1 diagnostic/before pins without rewriting R1 evidence.
+
+The prior 8039-byte handback prefix remains exact. All three Python files parse
+and compile in memory; exact replacements reverse, saved bytes read back, and
+current output/input pins are checked. These are source checks only. R2 runtime
+destinations remain absent and R2 is UNARMED/UNRUN; this new literal grants no
+execution. No SQL, Docker, native, tests, Git writes or network operations occurred.
+Q39–Q46 and prior holds remain. Stop pending independent checker/root review and
+any separately authorized R2 dispatch. No self-acceptance or native pass is claimed.
