@@ -62,3 +62,42 @@ Whole relevant constructors/caller/controller and complete corrected witness/han
 All four native cases, imports/codec behavior, actual driver capability/close/cancel/deadlock/error branches, role/lock/timing/transactions/evidence-size and actual retirement remain UNRUN. Original source/history/captures unchanged. Different checker/root must qualify these bytes and invocation before a separately authorized once-only firing. All other ACT/S/D1/pools/maintenance/held consumer/verifier/proof/export/provider/person/activation/main/CI/full-platform duties remain. Q47 and all specific stopped steps/private/vault/transcript/sealed/paid/provider holds survive. Cost remains parked. Normal local five-file source commit only; no push, landing or acceptance claim.
 
 Final companion bookkeeping: manifest extraction initially omitted NATIVE because its source keys reference the already literal PY/FRAMEWORK/PIP constants. That inert KeyError occurred after handback creation, before manifest creation. Closed AST substitution of those literal names recovered the exact unchanged map; no subject import/evaluation or native check occurred. Final companion/output hash validation follows in this freeze.
+
+
+## R2: only three remaining native methods (2026-10-04)
+
+T2 fictional source preparation, off activation cliff. Maker D's successor follows CODEX-ACT1-NATIVE-REMAINING-R2-SUPPORT-MAKER-2026-10-04.md (6209 bytes; SHA256 f0c683392449e50d36c9726837066d09422c56b9d670f369d6f76091e3506c91). A different checker/root must qualify it. Parent is 919e677b27ca0c95d69471ab45b84005a8a14ae4 on codex/act1-native-remaining-r2-20261004. The entire prior 10589-byte HANDOFF prefix remains unchanged (d7f3360e46a15c992e7eb756ad66a5701910a6fa7b02c41fc33edadd277cd123).
+
+### Selected scope and finite delta
+
+The future order is:
+
+1. test_cancel_active_delivery_query / cancel.
+2. test_guard_close_after_final_reads / guard_loss.
+3. test_either_victim_native_deadlock / deadlock.
+
+The child separately verifies the full corrected four-method witness inventory, then the selected factory order and corresponding actual witness labels. No control invocation/discovery. Each method retains one fresh OrderingSchedule, ten runtime handles and separate creator. First nonpass stops between methods; later methods stay UNRUN. Success is remaining_3_pass with scope fixture-only-sender-native-remaining-3, never a four-case run. Writer-victim deadlock still leaves sender propagation unproved; deadlock_evidence_limit, earned and sender_propagation fields and codec remain unchanged.
+
+Root's subsequent direct message reports completed different R1 control review and concurs at its unchanged fictional body/source/environment scope. That original control is reused, not rerun or promoted by this source. Original cancellation recovery, guard loss and deadlock remain unproved. The trace correction does not retroactively pass R1. Q48's rejected original native public handback/private inventory export remains held; no such payload is reproduced here.
+
+Fixture changes only the two selection constants; all 18 top-level class/function definitions remain identical. Caller changes only main's ordinal/full-inventory/selected-label checks and application name. Controller changes only owned/run_case's fresh owner identifiers, run's three-case scope/result wording and main's success name. All other construction/runtime/classifier/codec/capture/retirement bodies are unchanged. All 48 executable input keys and tuple forms remain. Exactly three values change: corrected native witness (34522/cd292f323f80d098baf8aa4adf9ad310d417267141074dd005062c67e56751d5), its corrected HANDOFF (21049/f5be713c1c997f293c6c549684487aa4db84aa568d61d2121bddaba4f931ae1d), and the actual successor fixture. CALLER_PIN derives from actual caller bytes. The manifest retains historical references and adds source authority references outside the executable graph.
+
+### Fresh proposed operation, UNRUN
+
+Dispatch: ACT1-SENDER-NATIVE-REMAINING-3-R2-20261004. Attempt suffix: r2; public relative home: evidence/act1-sender-native-failures-2026-10-04/attempt-r2. Owner/application prefix: act1-sender-native-remaining-20261004. Both exact future destinations were absent at the inert check and remain uncreated. Port 55442 and every existing bound remain unchanged; three contexts are the remaining subset of PS-148.
+
+Prospective literal command after different source/invocation qualification, root installation and separate dispatch:
+
+```sh
+/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14 -I -S -B /Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/act1-sender-native-failures-runtime-2026-10-04/operate.py --dispatch ACT1-SENDER-NATIVE-REMAINING-3-R2-20261004
+```
+
+### Actual inert checks and source pins
+
+All three programs parse and compile in memory without imports or bytecode. Complete top-level function/class AST comparisons find only the listed changes. The unchanged incumbent closure, overlay destinations, eight codec schemas and bounds compare equal. All 48 input pins match actual permitted bytes, using the isolated prospective fixture for that output input. Full witness inventory is four; selected inventory is three. Two inert replacement/count assertions stopped authoring before any writes; exact line/owner-field anchors corrected them. No guard refusal or subject runtime occurred.
+
+- `fixture.py`: 26042 bytes; SHA256 `4bf1f3fe644bf6422433db02bfa5b90e122c5b3f2d02f16026d9ac391a71b658`.
+- `case_caller.py`: 61980 bytes; SHA256 `7ce156a57c958aff6e195978df352ce6594ba170c9a1cb9e41b5c641d42d4559`.
+- `operate.py`: 56754 bytes; SHA256 `265b436879244744db18decaee1801eeb224565b183468cfec9030a5d8697157`.
+
+MANIFEST.json binds all current outputs except its own self-hash, returned separately. One normal local source commit is authorized; no push/install. All three native methods, successor import/runtime behavior, actual evidence/custody and different source/invocation qualification remain owed. This maker does not accept its own support or promote sender/platform/CI/main status. STOP for different review.

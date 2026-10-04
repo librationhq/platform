@@ -78,13 +78,112 @@
   },
   "actual_static_checks": {
     "AST": true,
+    "HANDOFF_prefix_preserved": true,
+    "changed_runtime_input_keys": [
+      "fixture",
+      "native_witness_handoff",
+      "witness"
+    ],
     "compile_in_memory_no_import": true,
+    "full_function_AST_comparison": {
+      "case_caller.py": {
+        "changed": [
+          "main"
+        ],
+        "unchanged": [
+          "Result",
+          "capture_inventory",
+          "catalog",
+          "checked",
+          "encode",
+          "exception_info",
+          "interrupted",
+          "load_exact",
+          "modules",
+          "one",
+          "result_record",
+          "rows",
+          "sha",
+          "write"
+        ]
+      },
+      "fixture.py": {
+        "changed": [],
+        "unchanged": [
+          "CampusSources",
+          "PreparedSources",
+          "_campus",
+          "_context",
+          "_execute",
+          "_freeze_campus",
+          "_grant",
+          "_idle",
+          "_module",
+          "_one",
+          "_owner",
+          "_runtime",
+          "_seat",
+          "_seat_campus",
+          "make_fixtures",
+          "prepare_sources",
+          "provision_control",
+          "resource_stamps"
+        ]
+      },
+      "operate.py": {
+        "changed": [
+          "main",
+          "owned",
+          "run",
+          "run_case"
+        ],
+        "unchanged": [
+          "acquisition_identity",
+          "basis",
+          "captured_files",
+          "checked",
+          "command",
+          "docker",
+          "ensure_owned",
+          "inspect",
+          "interrupted",
+          "materialize",
+          "problem",
+          "psql",
+          "read_child",
+          "redacted",
+          "remaining",
+          "retire",
+          "save",
+          "sha",
+          "site_identity",
+          "source_identity",
+          "terminate"
+        ]
+      }
+    },
+    "full_witness_inventory_count": 4,
     "future_homes_absent": true,
     "input_pin_match_count": 48,
     "record_field_source_match_count": 8,
+    "selected_remaining_count": 3,
     "source_span_comparison": true,
     "unchanged_incumbent_pins": 158,
     "unchanged_migrations": 128
+  },
+  "authority_references": {
+    "briefs/CODEX-ACT1-NATIVE-REMAINING-R2-SUPPORT-MAKER-2026-10-04.md": {
+      "bytes": 6209,
+      "sha256": "f0c683392449e50d36c9726837066d09422c56b9d670f369d6f76091e3506c91"
+    },
+    "doors/CODEX-ACT1-NATIVE-FAILURE-SUPPORT-INDEPENDENT-DOOR-2026-10-04.md": {
+      "bytes": 10143,
+      "sha256": "182cba66938442418806f7cf6a1e70821d466a8178a7919b345bb4dc8118d17a"
+    },
+    "doors/CODEX-ACT1-NATIVE-TRACE-CURE-INDEPENDENT-DOOR-2026-10-04.md": {
+      "bytes": 9030,
+      "sha256": "e409198f40c65a2562728a585797dee4a4d377dc7551a56e82ad6ceb8313bc48"
+    }
   },
   "bounds": {
     "cancel_safe": 5.0,
@@ -112,24 +211,17 @@
     "statement_seconds": 30,
     "wait": 10
   },
-  "branch": "codex/act1-native-failure-support-20261004",
+  "branch": "codex/act1-native-remaining-r2-20261004",
   "changed_functions": {
     "case_caller.py": [
-      "encode",
-      "write",
-      "modules",
-      "capture_inventory",
-      "Result",
       "main"
     ],
-    "fixture.py": [
-      "make_fixtures"
-    ],
+    "fixture.py": [],
     "operate.py": [
+      "main",
       "owned",
-      "run_case",
       "run",
-      "main"
+      "run_case"
     ]
   },
   "classification": {
@@ -143,19 +235,53 @@
     "deadlock": "one actual victim only; writer victim leaves sender propagation unproved",
     "expected_native_worker_errors": "preserved phases, not unittest exception-as-pass",
     "first_nonpass_between_methods": true,
-    "required_overall": "all_4_pass",
+    "required_overall": "remaining_3_pass",
     "semantic": "executed_test failure/error"
   },
+  "control_reexecution": false,
   "different_checker": "act1_origin_native_maker/root",
+  "execution_scope": "fixture-only-sender-native-remaining-3",
+  "full_witness_inventory": [
+    "test_resume_blocker_control",
+    "test_cancel_active_delivery_query",
+    "test_guard_close_after_final_reads",
+    "test_either_victim_native_deadlock"
+  ],
   "future": {
     "created": false,
-    "dispatch": "ACT1-SENDER-NATIVE-FAILURES-4-R1-20261004",
-    "owner_prefix": "act1-sender-native-failures-20261004",
+    "dispatch": "ACT1-SENDER-NATIVE-REMAINING-3-R2-20261004",
+    "owner_prefix": "act1-sender-native-remaining-20261004",
     "port": 55442,
-    "private": "/private/tmp/libration-act1-sender-native-failures-20261004-r1",
-    "public_relative": "evidence/act1-sender-native-failures-2026-10-04/attempt-r1"
+    "private": "/private/tmp/libration-act1-sender-native-failures-20261004-r2",
+    "public_relative": "evidence/act1-sender-native-failures-2026-10-04/attempt-r2"
   },
-  "holds": "All exact task holds remain; Q47 unanswered; no paid/provider/private/vault/transcript/held/sealed/canon/main/CI action.",
+  "historical_native_support_r1": {
+    "control_disposition": "Root reports completed different R1 review and concurs at unchanged fictional body/source/environment scope; reused, not selected or rerun here. Q48 custody export remains held.",
+    "outputs": {
+      "HANDOFF.md": {
+        "bytes": 10589,
+        "sha256": "d7f3360e46a15c992e7eb756ad66a5701910a6fa7b02c41fc33edadd277cd123"
+      },
+      "MANIFEST.json": {
+        "bytes": 49418,
+        "sha256": "050e3d71aabedcb11c88b6c309b225397b32a6f844d65520d859c90d5823b1b7"
+      },
+      "case_caller.py": {
+        "bytes": 61840,
+        "sha256": "fce827920b5eca1c1a2230b6fddca9398a86b39972ba3064a71c8e23bdc8c8af"
+      },
+      "fixture.py": {
+        "bytes": 26087,
+        "sha256": "f7a887f48c37cf982dd1c9506e57e7c1a36db9c28538f8344e56ba96b05baa2b"
+      },
+      "operate.py": {
+        "bytes": 56881,
+        "sha256": "ff0bede5a59c34d41891b2f82fec3b214ea0ee79957faa427bd2fa4df83fd30b"
+      }
+    },
+    "source_commit": "187885b2b39e8f36dc02fedd70a24b021d55a842"
+  },
+  "holds": "Q48 original native R1 custody/result export remains held; no rejected inventory or substitute handback. All other held/private/vault/transcript/sealed/provider/paid/activation/main/CI restrictions persist.",
   "incumbent_main_basis": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
   "incumbent_source_pins": {
     "db/migrations/0001_tenants_and_rls.sql": [
@@ -907,10 +1033,10 @@
       "sha256": "1cd67c5bf442673137e874c08a3d990400a6be490da0e3086c52a914f3a396ce"
     },
     "fixture": {
-      "bytes": 26087,
+      "bytes": 26042,
       "location": "prospective isolated source",
       "path": "source/act1-sender-native-failures-runtime-2026-10-04/fixture.py",
-      "sha256": "f7a887f48c37cf982dd1c9506e57e7c1a36db9c28538f8344e56ba96b05baa2b"
+      "sha256": "4bf1f3fe644bf6422433db02bfa5b90e122c5b3f2d02f16026d9ac391a71b658"
     },
     "init": {
       "bytes": 81,
@@ -943,10 +1069,10 @@
       "sha256": "6da74021271612741a02aa36ea39ee14f6d0b08df52ecb740352c1bb41afdf90"
     },
     "native_witness_handoff": {
-      "bytes": 14903,
+      "bytes": 21049,
       "location": "existing continuation input",
       "path": "witnesses/act1-sender-native-failures-2026-10-04/HANDOFF.md",
-      "sha256": "0ae6a25323b1db9a15a23d4b76b06a81690dcd95b4fee5946b17399ede25f9ec"
+      "sha256": "f5be713c1c997f293c6c549684487aa4db84aa568d61d2121bddaba4f931ae1d"
     },
     "ordering_brief": {
       "bytes": 9809,
@@ -1075,29 +1201,29 @@
       "sha256": "8396652410b2249fda0f5cee338ce0c33f595b8f34fa56c77e01a9ea2f454c8e"
     },
     "witness": {
-      "bytes": 34241,
+      "bytes": 34522,
       "location": "existing continuation input",
       "path": "witnesses/act1-sender-native-failures-2026-10-04/test_notification_activation_native_failures.py",
-      "sha256": "3802f9dd8b7c38c549443ff9516b0bfd86d292be22a238b8c8a55c7e2d7f5360"
+      "sha256": "cd292f323f80d098baf8aa4adf9ad310d417267141074dd005062c67e56751d5"
     }
   },
   "maker": "D first_fire_cost_door",
   "output_pins": {
     "HANDOFF.md": {
-      "bytes": 10589,
-      "sha256": "d7f3360e46a15c992e7eb756ad66a5701910a6fa7b02c41fc33edadd277cd123"
+      "bytes": 15644,
+      "sha256": "cf9a878994b34a6e49295a646e869f514251fd82b04b1c0b0abd43f7a3e517bc"
     },
     "case_caller.py": {
-      "bytes": 61840,
-      "sha256": "fce827920b5eca1c1a2230b6fddca9398a86b39972ba3064a71c8e23bdc8c8af"
+      "bytes": 61980,
+      "sha256": "7ce156a57c958aff6e195978df352ce6594ba170c9a1cb9e41b5c641d42d4559"
     },
     "fixture.py": {
-      "bytes": 26087,
-      "sha256": "f7a887f48c37cf982dd1c9506e57e7c1a36db9c28538f8344e56ba96b05baa2b"
+      "bytes": 26042,
+      "sha256": "4bf1f3fe644bf6422433db02bfa5b90e122c5b3f2d02f16026d9ac391a71b658"
     },
     "operate.py": {
-      "bytes": 56881,
-      "sha256": "ff0bede5a59c34d41891b2f82fec3b214ea0ee79957faa427bd2fa4df83fd30b"
+      "bytes": 56754,
+      "sha256": "265b436879244744db18decaee1801eeb224565b183468cfec9030a5d8697157"
     }
   },
   "output_root_relative": "exchange/session-prepared-2026-09-25/source/act1-sender-native-failures-runtime-2026-10-04",
@@ -1112,7 +1238,7 @@
     "sql": "db/migrations/01NN_notification_activation_store.sql",
     "tenancy": "packages/spine/tenancy.py"
   },
-  "parent": "b78324ad262c0ccd4c81d207a3b158527b6bbe8b",
+  "parent": "919e677b27ca0c95d69471ab45b84005a8a14ae4",
   "qualified_predecessor": {
     "MANIFEST.json": {
       "bytes": 63041,
@@ -1250,23 +1376,13 @@
       "module": "act1_sender_native_failures_factory"
     }
   ],
-  "schema": "ACT1_NATIVE_FAILURE_SUPPORT_SOURCE_V1",
+  "schema": "ACT1_NATIVE_REMAINING_SUPPORT_SOURCE_R2",
   "selector_contexts": [
-    {
-      "labels": [
-        "control"
-      ],
-      "ordinal": 1,
-      "runtime_handles_per_context": 10,
-      "selector": "test_resume_blocker_control",
-      "separate_creator": true,
-      "status": "UNRUN"
-    },
     {
       "labels": [
         "cancel"
       ],
-      "ordinal": 2,
+      "ordinal": 1,
       "runtime_handles_per_context": 10,
       "selector": "test_cancel_active_delivery_query",
       "separate_creator": true,
@@ -1276,7 +1392,7 @@
       "labels": [
         "guard_loss"
       ],
-      "ordinal": 3,
+      "ordinal": 2,
       "runtime_handles_per_context": 10,
       "selector": "test_guard_close_after_final_reads",
       "separate_creator": true,
@@ -1286,7 +1402,7 @@
       "labels": [
         "deadlock"
       ],
-      "ordinal": 4,
+      "ordinal": 3,
       "runtime_handles_per_context": 10,
       "selector": "test_either_victim_native_deadlock",
       "separate_creator": true,
@@ -1296,66 +1412,70 @@
   "status": "UNRUN_SOURCE_PREPARATION",
   "unchanged_functions": {
     "case_caller.py": [
-      "sha",
-      "checked",
-      "exception_info",
-      "load_exact",
-      "rows",
-      "one",
+      "Result",
+      "capture_inventory",
       "catalog",
+      "checked",
+      "encode",
+      "exception_info",
+      "interrupted",
+      "load_exact",
+      "modules",
+      "one",
       "result_record",
-      "interrupted"
+      "rows",
+      "sha",
+      "write"
     ],
     "fixture.py": [
       "CampusSources",
       "PreparedSources",
-      "_module",
-      "_one",
-      "_execute",
-      "_idle",
-      "_owner",
+      "_campus",
       "_context",
-      "_seat",
-      "_runtime",
-      "_seat_campus",
+      "_execute",
       "_freeze_campus",
       "_grant",
-      "_campus",
+      "_idle",
+      "_module",
+      "_one",
+      "_owner",
+      "_runtime",
+      "_seat",
+      "_seat_campus",
+      "make_fixtures",
       "prepare_sources",
       "provision_control",
       "resource_stamps"
     ],
     "operate.py": [
-      "sha",
-      "checked",
-      "save",
-      "redacted",
-      "interrupted",
-      "remaining",
-      "terminate",
-      "command",
-      "docker",
-      "site_identity",
-      "inspect",
-      "psql",
-      "problem",
-      "source_identity",
       "acquisition_identity",
       "basis",
-      "materialize",
-      "ensure_owned",
-      "retire",
       "captured_files",
-      "read_child"
+      "checked",
+      "command",
+      "docker",
+      "ensure_owned",
+      "inspect",
+      "interrupted",
+      "materialize",
+      "problem",
+      "psql",
+      "read_child",
+      "redacted",
+      "remaining",
+      "retire",
+      "save",
+      "sha",
+      "site_identity",
+      "source_identity",
+      "terminate"
     ]
   },
   "unrun": [
-    "four native cases",
-    "imports and codecs",
-    "driver capability and native outcome branches",
-    "installation and live catalog",
+    "three remaining native methods",
+    "successor imports/codecs and driver outcomes",
     "actual timing/capture completeness",
-    "owned retirement",
-    "independent source/invocation qualification and dispatch"
+    "successor owned retirement",
+    "different source/invocation qualification and separate dispatch"
   ]
 }
