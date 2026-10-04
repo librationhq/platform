@@ -1,0 +1,46 @@
+{
+  "question_id": "Q55",
+  "reserved_ruling": "R255",
+  "status": "UNANSWERED",
+  "question": "Q55 — Preserve the reviewed public records without publishing the local execution paths?\n\nThe normal continuation checkpoint is committed locally at 5a78d8989fb6770756d68cf56d98416689fb6d83. Automatic approval review stopped its push because the checkpoint includes local filesystem paths and private invocation/resource metadata. No push retry or alternate export has occurred.\n\nA different investigator examined the exact 28-file delta. Four of the eight installed D1 source/witness files contain 11 concrete local-path occurrences; five repeat inspected predecessor source, while six were not found in those admitted predecessor bodies. Prior publication is not new disclosure permission. The remaining 20 ordinary records contain no concrete local account paths or raw private inventory. They include the reviewed plans, independent reports, question packets and current handoff. The exact 20-file selection and eight exclusions are frozen in this saved question packet.\n\nFIRST RECOMMENDATION — authorize one new, independently checked public-record backup. Create the fresh normal branch codex/checkpoint-public-records-20261005 from the existing public parent e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2 in an isolated worktree. Copy only the exact 20 selected file versions from 5a78d8989, preserving their prior prefixes. A different checker and root must verify complete equality, the exact file set and the publication boundary before a normal commit and push. An occupied branch or worktree is not adopted. The original local checkpoint and all eight D1 files remain intact; there is no amend, reset, force push, main update or hidden removal of history. The rejected original push remains stopped.\n\nThis is the most ambitious credible road: make the reviewed decisions and evidence available for integration while keeping unnecessary local execution coordinates private. Person/maintainer consequences: a separate public backup branch must be tracked accurately; D1 source remains locally preserved and cannot yet count as publicly reproducible. Its portable source or private custody disposition is still owed. This operation changes no executable source, product behavior, acceptance result or test apparatus.\n\nSECOND RECOMMENDATION — keep this publication stopped and retain the entire checkpoint locally. Independent implementation and the A1 PR correction continue, but these new public records have no remote backup and are less accessible to another maintainer.\n\nWhy this needs your decision: your rule preserves an expressly refused action and forbids routing around it. This question proposes a specific safer replacement, not permission to retry the rejected push. No private raw evidence, D1 invocation draft, secret, paid/provider action, sealed edit, deployment or future-refusal override is included. Q53 and Q54 remain separate pending decisions.",
+  "options": [
+    "Authorize the exact 20-record public backup (Recommended)",
+    "Keep the checkpoint local; retain publication hold"
+  ],
+  "source_commit": "5a78d8989fb6770756d68cf56d98416689fb6d83",
+  "public_parent": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+  "proposed_branch": "codex/checkpoint-public-records-20261005",
+  "selected_paths": [
+    "exchange/HANDOFF-2026-10-01-usage-limit-stop.md",
+    "exchange/PRESUMED_RULINGS.md",
+    "exchange/PROVISIONAL_SETTINGS.md",
+    "exchange/QUESTIONS-Q53-L12-REMAINING-GATES-2026-10-04.json",
+    "exchange/QUESTIONS-Q53-L12-REMAINING-GATES-R2-2026-10-04.json",
+    "exchange/QUESTIONS-Q54-D1-PRIVATE-INVOCATION-2026-10-04.json",
+    "exchange/session-prepared-2026-09-25/briefs/CODEX-ACT1-D1-ACCEPTED-SOURCE-INSTALLATION-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/briefs/CODEX-ACT1-D1-FINAL-INVOCATION-PREPARATION-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/briefs/CODEX-FD1C-R2-COMPLETE-WITNESS-SOURCE-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-ACT1-D1-CAPACITY-CURE-INDEPENDENT-DOOR-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-FD1C-COMPLETE-PLAN-INDEPENDENT-DOOR-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-L12-A1-FINAL-RESULT-AND-LANDING-DOOR-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-Q53-L12-REMAINING-GATES-QUESTION-DOOR-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-Q54-D1-PRIVATE-INVOCATION-QUESTION-DOOR-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-FD1C-R249-COMPLETE-PLAN-R2-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-PHASE1-FOUNDER-STATUS-INVENTORY-2026-10-02.md",
+    "exchange/session-prepared-2026-09-25/makers/CODEX-ACT1-D1-ACCEPTED-INSTALLATION-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/makers/CODEX-ACT1-D1-CAPACITY-CURE-2026-10-04.md",
+    "exchange/session-prepared-2026-09-25/makers/CODEX-L12-A1-FINAL-TREE-ACTUAL-HANDBACK-2026-10-04.md",
+    "session/HANDOFF_LOG.md"
+  ],
+  "excluded_paths": [
+    "exchange/session-prepared-2026-09-25/source/act1-sender-consent-completion-native-2026-10-04/HANDOFF.md",
+    "exchange/session-prepared-2026-09-25/source/act1-sender-consent-completion-native-2026-10-04/MANIFEST.json",
+    "exchange/session-prepared-2026-09-25/source/act1-sender-consent-completion-native-2026-10-04/case_caller.py",
+    "exchange/session-prepared-2026-09-25/source/act1-sender-consent-completion-native-2026-10-04/fixture.py",
+    "exchange/session-prepared-2026-09-25/source/act1-sender-consent-completion-native-2026-10-04/operate.py",
+    "exchange/session-prepared-2026-09-25/witnesses/act1-sender-consent-completion-2026-10-04/HANDOFF.md",
+    "exchange/session-prepared-2026-09-25/witnesses/act1-sender-consent-completion-2026-10-04/MANIFEST.json",
+    "exchange/session-prepared-2026-09-25/witnesses/act1-sender-consent-completion-2026-10-04/test_notification_activation_consent.py"
+  ],
+  "refusal_record": "exchange/session-prepared-2026-09-25/investigations/CODEX-CONTINUATION-BACKUP-REFUSAL-2026-10-04.md"
+}
