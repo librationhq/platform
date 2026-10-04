@@ -176,3 +176,14 @@ Q39-Q46 settled. Q47 is the only currently ready founder question. All16floor me
 | Integration into shared main | L12-A1 local gates accepted on385642f0; continuation records pushed through aefc0bd03. | Q47 synchronization release pending. Required fresh-source reconciliation, PR/CI, normal merge and combined-revision acceptance remain. Other local work continues. |
 
 No ledger/floor or complete-platform acceptance changed. Cost remains parked; specific holds remain.
+
+
+## Delivery update 2026-10-04T16:00:14.569888+00:00
+
+| Capability and person benefit | Current evidence | Owner / next dependency |
+|---|---|---|
+| Immediate help through slow startup | Delayed original-focus/banner continuity and same-document help independently supported at localf27c7e0. Unavailable entry lacks additional help-page content; timing deviation prevents overall bounded pass. | CompleteFD1c next-build plan: act1_origin_native_maker. Preserve full script-independent form/intake/receipt obligation and existing34component tests. |
+| Native notification-failure recovery | R1 is terminal and incomplete. Traceback expectation correction is local919e677b; unchanged product. Independent result/source reviews continue. | Source door first_fire_cost_door; native result reviewer native_result_independent read-only whileQ48 save decision awaits. Root must integrate qualified correction and exact support before another run. |
+| Shared integrated main | A1 local gates accepted on385642f0; no newmain merge. | Q47 synchronization release; actualPR/CI/normal merge, thenA2/B. |
+
+Two prepared founder decisions pending:Q47sync andQ48evidence custody. No other new founder question is ready. All16floor, completeapplicableGREENledger and integratedstrangerclone duties remain. Costparked; specificholds preserved.

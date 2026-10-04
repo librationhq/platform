@@ -1,0 +1,23 @@
+{
+  "question_id": "Q48",
+  "reserved_ruling": "R248",
+  "created_at": "2026-10-04T15:52:39.517008+00:00",
+  "status": "UNANSWERED",
+  "question": "Q48 — Preserve the native-run inventory privately and release only a limited public handback?\n\nThe fictional run has finished: control passed; cancellation delivered the original PostgreSQL57014 but its witness failed on an unsupported traceback-frame expectation; guard-close and deadlock remain unrun. Both owned clusters report retirement. This is not full acceptance.\n\nExisting controller RESULT.json is already saved:715504 bytes, SHA2562e9bc59a663b5cce81e61c0db30ef9b1077b1b1b209fd89265ca3e1222432398. The original private captures remain intact. Automatic approval review rejected the separate public handback plus1,193-file metadata inventory before execution. No proposed handback/inventory was written and no private capture was copied.\n\nFIRST RECOMMENDATION — authorize this exact custody boundary: the original runner may exclusively save the1,193-entry relative-name/size/hash inventory as owner-only0600 RUNNER-INVENTORY.json inside the existing owned private attempt directory. Public attempt-r1/RUNNER-HANDBACK.md may contain only technical source/result identities, actual command/terminal and case outcomes, preserved failure/unrun/cleanup limitations, the refusal and private-custody status; no full private inventory, raw capture bodies, credentials, nonce values or local account coordinates. Permit a different checker's bounded result report at the named doors path under the same disclosure limits, root review of both actual payloads and normal continuation-branch backup. Any new refusal stops again.\n\nThis is the strongest credible road: preserve complete local custody and publish enough truthful technical evidence to guide repair, while keeping unnecessary machine metadata private. Source and execution remain reproducible obligations; a private archive alone does not prove a stranger's clone. Person/maintainer cost: another machine cannot obtain raw captures from GitHub, so their local custody must be maintained and public capability claims must rest on appropriately reproducible tests.\n\nSECOND RECOMMENDATION — keep these saves stopped. The existing controller result and private originals remain available for read-only review, while source correction and other ready work continue. Cost: the new durable inventory/handback is absent and loss of local raw captures could require later qualified reproduction. No protection or acceptance floor is relaxed.\n\nThis is required because your standing instruction preserves each specific refused action. It releases only the listed preservation/report boundary, not another test, public raw export, held source, main landing, paid run or real-world action. Q47 remains a separate pending synchronization choice; Q39-Q46 remain answered.",
+  "options": [
+    "Authorize private inventory and limited public evidence records (Recommended)",
+    "Keep these saves stopped"
+  ],
+  "paths": {
+    "private_inventory": "/private/tmp/libration-act1-sender-native-failures-20261004-r1/RUNNER-INVENTORY.json",
+    "public_handback": "exchange/session-prepared-2026-09-25/evidence/act1-sender-native-failures-2026-10-04/attempt-r1/RUNNER-HANDBACK.md",
+    "independent_result_report": "exchange/session-prepared-2026-09-25/doors/CODEX-ACT1-NATIVE-FAILURES-R1-INDEPENDENT-RESULT-2026-10-04.md"
+  },
+  "existing_result": {
+    "relative_path": "exchange/session-prepared-2026-09-25/evidence/act1-sender-native-failures-2026-10-04/attempt-r1/RESULT.json",
+    "bytes": 715504,
+    "sha256": "2e9bc59a663b5cce81e61c0db30ef9b1077b1b1b209fd89265ca3e1222432398"
+  },
+  "original_refusal_verbatim": "exec_command failed: CreateProcess { message: \"Rejected(\\\"This action was rejected due to unacceptable risk.\\nReason: This writes a public handback and a 1,193-file inventory derived from private run artifacts, exporting potentially sensitive paths, sizes, and hashes without trusted user authorization for that exact payload and destination.\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\\n\\\")\" }",
+  "stopped": "Original proposed public handback and1193-file public inventory; no retry/alternate/copy authorized while unanswered."
+}
