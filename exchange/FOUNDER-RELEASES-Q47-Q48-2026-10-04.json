@@ -1,0 +1,21 @@
+{
+  "status": "FOUNDER_SELECTED_FIRST_FOR_BOTH",
+  "exact_founder_message": "I choose to go with the recommended options for both Q47 and Q48.",
+  "selections": [
+    {
+      "question": "Q47",
+      "ruling": "R247",
+      "question_record": "exchange/QUESTIONS-Q47-SYNCHRONIZATION-RETRY-2026-10-04.json",
+      "sha256": "2f6e58d4b6ff1b1b464d40b7d992cbc77063faa87f25a8e07303ed9a2b3546a1",
+      "selected_option": "Authorize the exact fetch retry and restore bounded Q36 synchronization (Recommended)"
+    },
+    {
+      "question": "Q48",
+      "ruling": "R248",
+      "question_record": "exchange/QUESTIONS-Q48-NATIVE-EVIDENCE-CUSTODY-2026-10-04.json",
+      "sha256": "cd90c7d1ade4834adfcde8aa5c97e3603a9a261abc1f2d6e626b75c8ab396af9",
+      "selected_option": "Authorize private inventory and limited public evidence records (Recommended)"
+    }
+  ],
+  "scope": "The existing exact question records define the approved scopes. This record copies no question body or private custody metadata."
+}

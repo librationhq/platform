@@ -1,0 +1,12 @@
+{
+  "question_id": "Q51",
+  "ruling": "R251",
+  "question_record": "exchange/QUESTIONS-Q51-REFERENCE-ONLY-APPROVAL-RECORD-2026-10-04.json",
+  "question_record_sha256": "8c9272e10687a7c555cebf06e91cb19cb3106d259a965f61ab9e9749b42dcdc7",
+  "exact_founder_answer": "Authorize the exact reference-only record and backup (Recommended)",
+  "selection": "FIRST",
+  "result": "The exact reference-only proposed_record and proposed_rulings_append were saved unchanged. The broader-copy payload remains stopped.",
+  "saved_record": "exchange/FOUNDER-RELEASES-Q47-Q48-2026-10-04.json",
+  "saved_record_bytes": 1001,
+  "saved_record_sha256": "4494e9c1c39c4677975a984a10056827bf886b0c9601935c022c0dfb46f2ca4d"
+}

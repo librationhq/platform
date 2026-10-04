@@ -1704,3 +1704,8 @@ Support81d0c3c9 integrated2acd36bcf, backed up66396a86b before once-only51607. A
 ## 2026-10-04 17:52:01 UTC — fresh main and next complete gates
 
 Active checkpoint in HANDOFF-2026-10-01-usage-limit-stop.md: fresh main remains f05c1bc6 and local main clean; no open PR, main CI success. DL1 exact-tree replay216690c9 accepted; R250 complete local programme awaiting different invocation door/root firing. D1 eight-file source package active; R249 FD1c complete-source brief ready. Q51 reference-only approval-record proposal awaits founder after new broader-copy refusal. No new main merge, floor or platform claim. Native controller/raw evidence excluded from backup.
+
+
+## 2026-10-04 18:12:33 UTC — approvals preserved; capture recovery and parallel source work
+
+R247/R248/R251/R252 selections saved within exact disclosure limits. DL1 retains an actual first-reader result after a recording sequencing defect; approved private recovery needs different/root custody review before unchanged remaining four gates. D1 eight-file sourcec6297f32 frozen, all10selectors/47contextsUNRUN. A1 banner proposal independentlySAFE, candidate unchanged. FD1c admitted-source plan active. Full restore in newest active checkpoint; goalactive, no main/floor/platform claim.
