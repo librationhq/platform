@@ -266,3 +266,13 @@ No prepared founder question is pending. Cost remains parked; raw/private eviden
 | Withdrawal governs notification recovery | D1 c6297f32 eight-file source exists locally; D completes independent source review. Ten selectors/47 contexts UNRUN. | Install accepted exact source into its intended fixture closure, qualify native invocation and execute; broader sender integration remains. |
 
 No prepared founder decision is pending. Last verified main remains f05c1bc6; no new merge. Complete applicable GREEN ledger, sixteen measured floors, integrated journeys and stranger clone remain outstanding. Cost stays parked. Raw and private evidence remains outside public backup.
+
+
+## Delivery delta — 2026-10-04 19:23:04 UTC
+
+- A1 integration: final staged web tests/build passed; full backend47068 runs under N. Actual different result/landing review follows.
+- D1 consent evidence: controls source-supported,121-connection prerequisite unqualified. D makes the finite capacity/preallocation cure; ten selectors/47contexts remainUNRUN.
+- FD1c reporting: A repairs the five concrete protocol findings in one coherent R2 plan; product and end-to-end evidence remain owed.
+- Landing overhead: root/N corrected the obsolete blanket banner requirement using current R89 and SettlementV. Keep actual integrated evidence and applicable independent product/CI requirements; add no unnecessary banner/regate cycle.
+
+No new main merge or accepted floor. Prepared founder questions remain answered; exact later A2/B and QG1 source/gate obligations remain visible rather than treated as covered by A1-only grants.
