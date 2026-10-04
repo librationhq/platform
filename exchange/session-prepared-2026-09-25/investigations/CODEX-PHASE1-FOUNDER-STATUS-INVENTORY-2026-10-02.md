@@ -165,3 +165,14 @@ No new main merge, floor measurement or whole-platform completion. Q39-Q46 settl
 - R5 retention source remains qualified, native/installer duties owed. Q46 once-only contrasts remain15UNRUN after pre-resource controller failure; no rerun. Q41/Q42 preservation done; Q45 exact original-author handback unsaved.
 
 Q39-Q46 settled. Q47 is the only currently ready founder question. All16floor measurements, complete applicable GREEN ledger, integratedjourneys and strangerclone remain unproved. Auditclosed/costparked; reserved real-world/paid/private/sealed actions stay held. Root owns integration/records; actual four-slot capacity includes root.
+
+
+## Delivery update 2026-10-04T15:02:11.611413+00:00
+
+| Capability / person benefit | Current evidence and owner | Remaining dependency / next action |
+|---|---|---|
+| FD1 keyboard access to immediate help | Exact R2 bundle and normal keyboard-help smoke independently checked; root concurs. Local evidence b12d2e3d; no main merge. | Unavailable-script and delayed-start/focus/modified navigation incomplete. Original maker prepares exact four-file R3 reuse; different first_fire_cost_door/root qualify before two new observations. AT/layout/full gates and integration remain owed. |
+| ACT1 safe notification recovery | Accepted ordering9methods/11contexts retained. Four native-failure witness source integrated8bb953e38; support maker first_fire_cost_door is finishing five new files, checker act1_origin_native_maker. | Frozen support source/command door, root integration and qualified one-time four-case native run. Preserve whichever deadlock victim actually occurs; no claim for an unobserved branch. |
+| Integration into shared main | L12-A1 local gates accepted on385642f0; continuation records pushed through aefc0bd03. | Q47 synchronization release pending. Required fresh-source reconciliation, PR/CI, normal merge and combined-revision acceptance remain. Other local work continues. |
+
+No ledger/floor or complete-platform acceptance changed. Cost remains parked; specific holds remain.
