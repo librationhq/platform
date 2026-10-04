@@ -42,3 +42,16 @@ Corrected operate.py: 52896 bytes / SHA256 b062ba15b5d6fa6d5c79b98ffedbf9e369934
 Both saved Python sources pass AST_PARSE_OK and COMPILE_ONLY_OK without import/execution. Caller remains42609/f668b03e14db21e035ef46ab75c2bcdf8a6013ff09d08acd3b788f48ca6fc409. Sole changes: operate.py and this append, using require_escalated upfront. No guard refusal, other input/Git change or runtime/import/test/SQL/DB/Docker/action occurred. All previous holds/limits persist. Native NOLOGIN observations and all53 tests remain UNRUN.
 
 STOP: exact N1 correction frozen for separate independent/root recheck. No execution armed.
+
+
+## R2 finite support preparation — 2026-10-04
+
+T2 source-only preparation under root's recorded finite command, commit445243234. Read the final root record and complete2184-byte product correction door appendix. Product door13174/ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4 and corrected SQL56023/02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb pins verify. Product HANDOFF8872/d2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a also verifies. Root and different product checker qualify only the four local identifier corrections; actual corrected SQL parsing remains UNRUN. Original native source versions and first-run evidence are preserved. All53 tests remain unproved.
+
+Updated operate.py: 52913 bytes / SHA256 d42ec119ce0797230b8ab09002fc3dd725fe7ca2c0a043c8eea3481085e370bf. Updated case_caller.py: 42615 bytes / SHA256 f6753506e6bd81dfd244ed3c5d3223e159c870909b30715ac5f0eb20a3cb1ab4. This append preserves all original7825 HANDOFF bytes. Only exact SQL/product-handback/product-door pins as present, consequent caller pin, ATTEMPT, PUBLIC and DISPATCH identities changed. Reversing those bounded replacements exactly reproduces both previous source files. Existing container names, fresh nonce/CID collision refusal, image, DB/creator/port, acquisition, manifest,53 selectors, fixtures, operation, bounds and cleanup mechanisms are unchanged.
+
+R2 attempt is /private/tmp/libration-act1-store-native-20261004-r2. Public destination is P/evidence/act1-store-native-2026-10-04/attempt-r2/RESULT.json. Exact separate dispatch literal is ACT1-STORE-NATIVE-53-R2-20261004; proposed invocation uses the same pinned CPython3.14 -I -S -B and original absolute controller source path with --dispatch followed by that literal. No first-run artifact is overwritten, removed or adopted.
+
+Observed AST_PARSE_OK and COMPILE_ONLY_OK for both revised sources; no import/execution/collection. Sole edits are operate.py, case_caller.py and this append with require_escalated upfront. No guard refusal, other input/source/evidence/Git change or runtime/test/SQL/DB/Docker/action occurred. All original holds and exclusions persist. Actual R2 parsing/apply, role seating,53 tests and cleanup remain unobserved.
+
+STOP: finite R2 support source frozen for different checker/root exact diff review. Separate execution dispatch remains required; none is armed.
