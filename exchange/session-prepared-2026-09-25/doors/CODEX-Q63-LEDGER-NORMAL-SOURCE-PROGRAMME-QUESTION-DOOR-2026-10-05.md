@@ -1,0 +1,15 @@
+# Q63 LED normal-source programme — independent question door
+
+D / Codex, T1 inert question review, off execution and activation. Root authored Q63; N authored the inventory and staged integration. **READY to ask the exact draft**, with no corrective finding. This door supplies no source-access or execution authority.
+
+Question exchange/QUESTIONS-Q63-LEDGER-NORMAL-SOURCE-PROGRAMME-2026-10-05.json6075/d96968ceb9b35507e35c57c6a30fc733526b28b32b563dc1428ac8eb63e48d51 binds inventory60130/416956d69dd5e0e57c7f2f480fedb84964fad07ff087184b1c450def0ecc51b6 and frozen e9adc55ba0902d671d77064d6422f250f4a27fbf. Root input approval5792/5e4c4e88 is accurately later than the inventory's historical preapproval statement; it changes no access hold.
+
+Actual source read e30203 checks Tree442–467, _symbol486–493 and _refusals1263–1283: real resolved routes and tracked source, mechanism module evaluation, witness syntax/evidence text and real externally approved disposition loader are actual consumers. Metadata-only comparisons bind every115 initial/mechanism/witness/evidence inventory row to fixed Git objects and sizes; accepted25-source materialization remains exact. Counts34 modules/57 syntax files/17 potential GREEN records describe possible consumption, not successes. Short-circuit reads do not guarantee every record is read.
+
+The four known-held app/router/proof-verifier/export-verifier identities are exact; conditional archmap is admitted only after an inspected necessary edge, with no current edge asserted. The44 privacy-scanner inputs have no intersection with the inventoried25 sources,57 syntax files or17 potential records; the scanner is not invoked. The annex is not treated as an exhaustive admission list. New held edges stop before acquisition.
+
+First choice stages precise inert closure qualification, different complete command/input/runtime/environment/custody review and once-only unchanged two normal-call witnesses, their three incumbent controls, actual whole-candidate real-loader truth and named omission/failure/exact restoration. API12/115 and original W4 stay reused. Setup/import/timeouts/no-tests remain apparatus outcomes. Full gates/CI/landing and act1/R123 ordinary-plus-binding/register/revert/digest conditions remain separate. No ambient credentials/provider/DB/acquisition/endpoint or export-payload action is added.
+
+Second choice authorizes the same inert source inspection while holding imports, automated whole-record reads and native programme for a later decision. Consequences and independent continuing work are clear. Existing53PENDING holds and all claim/floor/activation limits persist.
+
+The complete question was read in0cc9d3; the large inventory display there and dba424 was truncated and is not claimed as a whole human read. Complete JSON decoding, finite operative fields7223e5 and actual source/metadata checks e30203 supply this bounded review. No held body, module import, candidate edit, runtime or founder question was performed by D.
