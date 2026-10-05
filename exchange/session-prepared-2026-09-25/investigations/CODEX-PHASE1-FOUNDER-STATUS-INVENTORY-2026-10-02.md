@@ -434,3 +434,14 @@ Pending prepared questions: Q59 and Q60 only. Reserved enacted words/contracts/c
 
 
 Correction to the 03:10:37 UTC LED row: A’s independent suffix review bfe4fd identified that “irrecoverable” overstates the evidence. Read that claim as “unavailable/unsaved; no reconstruction or recovery claimed”. The absent file and original author’s present lack of exact text do not prove permanent impossibility of later recovery. The original bytes remain preserved.
+
+
+### Delivery changes — 2026-10-05 03:34:54 UTC
+
+- **B authority records: merged and synchronized**, actual main2ba82/tree6d82. All11 PR checks/independent door passed; postmerge mainCI37259269215 is still running, so full milestone completion remains underway.
+- **DL1: combined local evidence accepted** at7acd/tree7c955, allfive commands native0 plus final source/private custody/bounded retirement. Final actual-main integration is underway in a fresh branch; only the log conflicts. Root verified an exact tested-log resolution preserving both histories. N/root resolved-tree/message review, final current-range reader, PR/main CI and landing remain in order.
+- **ACT fixture:26-control successor complete** at intercepted pure-unit scope, including113 positive subtest callbacks and owned reaping. Actual four-E baseline remains unrun; qualify that next before the product cure. Prior failed attempts remain recorded.
+- **LED: contract complete at preparation scope**, new34765/b0fe0b76. A is materializing the independent source/condition/overlap/hold baseline; N reviews before witness/instrument/data work. No recovered Q33 or current ledger-count claim.
+- **Recovery:** safe public branch08743 remains latest verified remote evidence backup. N is preparing four further public evidence copies plus pointer from that safe ancestry; no raw/private/held continuation export.
+
+D owns final DL1 composition; A owns LED baseline; N owns independent results/source review and bounded backup construction; root handles actual landing/synchronization and load-bearing verification. Q59/Q60 await founder choice while these ready tasks proceed. Every floor, integrated journey and operational fresh-clone obligation retains its prior unproved status.

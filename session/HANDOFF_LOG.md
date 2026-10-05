@@ -1812,3 +1812,8 @@ Update 2026-10-05T02:27:58.112001+00:00: N/root accept B's bounded local result 
 ### 2026-10-05 03:10:37 UTC — active integration checkpoint
 
 B PR322 has eleven passing checks and an exact-head independent records approval; main remains e961 pending normal landing. Combined DL17acd full local programme ended native0; final source/custody acceptance remains stopped on a generated unread CLI identifier, exact reserved resources observed absent. New two-record B evidence backup08743 is remotely verified. ACT focused binding checkpointa1b845 is local; next26 unrun. New LED contract is under final literal-format review. Q59/Q60 are the only prepared unanswered questions; no held step resumed. Full details and next firing are in the latest active section of exchange/HANDOFF-2026-10-01-usage-limit-stop.md and the existing Phase1 delivery map. No new platform GREEN, operational stranger reproduction, private export or main merge is claimed.
+
+
+### 2026-10-05 03:34:54 UTC — normal B landing; DL1 and ACT evidence advance
+
+PR322 merged as2ba82fec/tree6d82; primary local main is clean and synchronized, postmerge CI still running. N/root accept the completed exact DL1 local programme and ACT26 pure-support successor. D prepares same-tested-tree DL1 integration with actual main; A prepares the independently checked LED baseline; N preserves bounded result evidence and new safe backup copies. Q59/Q60 remain pending. Details, preserved failures and exact next actions are in the latest active handoff and delivery map. No new platform GREEN, floor or operational-clone acceptance.
