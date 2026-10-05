@@ -530,3 +530,16 @@ Safe record backup6d24d4ae is remote-equal and clean. Maina2eed's integrated DL1
 | Retention/consent and full platform acceptance | Native/integration duties remain unproved; all16 floors UNMEASURED and operational stranger clone owed | Reuse actual qualified fixtures; complete independent journeys/floors on combined main, then reproduce operationally |
 
 Root personally verified actual12-method callbacks/115 subtests, streams, source and owned retirement. The first zero-test apparatus failure remains; R2's environment correction changes no product/test assertion. A's transient capacity error resumed on the same model. Safe recovery remote ca968fda preserves earlier selected records; accepted R2 result backup is being prepared separately. Real-data source remains uncommitted/unbacked at this checkpoint. Cost is parked, no spending ceiling or weakened acceptance added.
+
+
+## Delivery map update — observed 2026-10-05 08:46:57 UTC
+
+| Capability | Verified state / next dependency | Owner and independent checker |
+|---|---|---|
+| Delivery-receipt evidence | Main a2eed; previous full checks and source recovery accepted at their stated scope. No new app behavior | Root integration; retained distinct review |
+| Honest completion accounting | Selected API12/115 PASS remains accepted. Real data2301 is local/unaccepted: mechanical preservation passes, policy associations and three summaries require correction | A data maker; N mechanical, D/root meaning; then approved baseline, normal binding and full landing |
+| Fictional activation / native fixtures | ACT00/01 source capture passed;02 stopped at CONFIG_DIGEST_MISMATCH before OS selection. No transport/product proof | N finite identity investigation; D/root review; then qualified transport and actual native witnesses |
+| Accessible reporting / complete protective guard | Q59/Q60 exact source steps remain held | Reserved answers pending; independent engineering continues |
+| Retention, consent and platform acceptance | Native/integration obligations and all16 floor measurements remain unproved | Reuse qualified fixtures after their actual gaps close; complete combined journeys and operational clone |
+
+Safe evidence backup e1afdba7 is remote-equal. New data2301 and later repair/records are local only. C checkpoint f209 remains non-exportable; private raw evidence stays within approved custody. Cost remains parked. Current work corrects concrete omissions in applying settled decisions; no new founder policy question is created.
