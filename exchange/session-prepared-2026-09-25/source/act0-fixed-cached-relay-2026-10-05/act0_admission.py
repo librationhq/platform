@@ -11,7 +11,7 @@ CONTROLS = ('all-octets','over-queue-slow','empty','client-first','server-first'
             'simultaneous','delayed-reverse','reset','refused-connect','broken-pipe',
             'nonzero-child','wrong-owner','wrong-generation','wrong-thread',
             'occupied','live-witness','overlap-stop','acquisition-failure',
-            'capture-failure','restored-positive')
+            'capture-failure','stream-acquisition-failure','wrong-image','wrong-label','wrong-module-pin','occupied-container','diagnostic-failure','interrupted-recovery','restored-positive')
 
 class AdmissionRefused(RuntimeError):
     pass
@@ -149,6 +149,38 @@ def operational(record, cfg, read_file):
         if (observed['status'] != 'ROOT_ACCEPTED_RESULT' or observed['purpose'] != purpose or
                 observed['binding_sha256'] != subject or observed['controls'] != list(controls)):
             raise AdmissionRefused('FINAL_RESULTS_INCOMPLETE')
-        ref(observed['independent_door'])
+        read_pin(observed['independent_door'],read_file)
         if type(observed['limitations']) is not list: raise AdmissionRefused('FINAL_RESULT_SCHEMA')
     return program
+
+
+def final_door_controls(record, cfg, read_file, adverse_records):
+    """Future qualification with independently prepared closed final records.
+    The three adverse records are pinned source inputs, not fabricated exceptions
+    or edits of accepted doors. No root/different-checker acceptance is issued.
+    """
+    closed(adverse_records,('missing','wrong-size','wrong-hash'))
+    operational(record,cfg,read_file)
+    good=loads(read_pin(record['results']['startup'],read_file))['independent_door']
+    raw=read_pin(good,read_file);facts=[]
+    for name,entry in adverse_records.items():
+        candidate=loads(read_pin(entry,read_file))
+        expected=dict(record,results=dict(record['results'],startup=candidate.get('results',{}).get('startup')))
+        if candidate!=expected:raise AdmissionRefused('FINAL_DOOR_CONTROL_SETUP')
+        observed=loads(read_pin(record['results']['startup'],read_file))
+        altered=loads(read_pin(candidate['results']['startup'],read_file))
+        bad=ref(altered.get('independent_door'))
+        if altered!=dict(observed,independent_door=bad):raise AdmissionRefused('FINAL_DOOR_CONTROL_SETUP')
+        if(name=='missing'and(bad['path']==good['path']or bad['bytes']!=good['bytes']or bad['sha256']!=good['sha256'])or
+           name=='wrong-size'and bad!=dict(good,bytes=good['bytes']+1)or
+           name=='wrong-hash'and bad!=dict(good,sha256=('0'if good['sha256'][0]!='0'else '1')+good['sha256'][1:])):
+            raise AdmissionRefused('FINAL_DOOR_CONTROL_SETUP')
+        try:operational(candidate,cfg,read_file)
+        except (FileNotFoundError,AdmissionRefused) as exc:
+            if(name=='missing'and not isinstance(exc,FileNotFoundError)or
+               name!='missing'and(not isinstance(exc,AdmissionRefused)or str(exc)!='ADMISSION_PIN')):raise
+            facts.append({'case':name,'actual_exception_class':type(exc).__name__,'record':entry})
+        else:raise AdmissionRefused('FINAL_DOOR_CONTROL_ACCEPTED')
+        if read_pin(good,read_file)!=raw:raise AdmissionRefused('FINAL_DOOR_RESTORATION')
+        operational(record,cfg,read_file)
+    return {'controls':facts,'same_independent_bytes_restored':True,'acceptance':False}

@@ -57,6 +57,9 @@ class Relay:
                     'quarantined':self.quarantined,'terminal':self._terminal,
                     'thread_alive':self.thread is not None and self.thread.is_alive(),
                     'pending_accepted':self._pending_client is not None,
+                    'original_error_class':None if self.original_error is None else type(self.original_error).__name__,
+                    'original_error_code':str(self.original_error)if isinstance(self.original_error,RelayRefused)else 'ORIGINAL_NATIVE_ERROR',
+                    'original_errno':getattr(self.original_error,'errno',None),
                     'children':[dict(correlation=r['corr'],generation=self.generation,
                        acquired=r['proc'] is not None,returncode=r['returncode'],
                        diagnostic_bytes=len(r['stderr']),diagnostic_sha256=hashlib.sha256(r['stderr']).hexdigest(),
@@ -64,6 +67,7 @@ class Relay:
                        perl_pid=r.get('perl_pid'),acknowledged=r.get('ack',False),
                        host_read=r['host_read'],child_written=r['child_written'],
                        child_read=r['child_read'],host_written=r['host_written'],
+                       observations=dict(r['observations']),fault_retired=r.get('fault_retired',False),
                        retired=r.get('retired',False)) for r in self.records]}
 
     def start(self):
@@ -92,6 +96,8 @@ class Relay:
                  host_eof=False,out_eof=False,err_eof=False,in_closed=False,
                  host_wr_closed=False,host_read=0,child_written=0,
                  child_read=0,host_written=0,ack=False,retired=False,
+                 observations=dict(short_writes=0,would_block=0,interrupted_writes=0,
+                    input_high_water=0,output_high_water=0,input_read_pauses=0,output_read_pauses=0),
                  host_hash=hashlib.sha256(),input_hash=hashlib.sha256(),
                  output_hash=hashlib.sha256(),client_hash=hashlib.sha256())
         # Caller holds _lock and retains _pending_client before fallible preparation.
@@ -118,11 +124,17 @@ class Relay:
             return None
 
     @staticmethod
-    def _write(fd, buf, digest):
+    def _write(fd, buf, digest, observations):
+        requested=len(buf)
         try:
             n = os.write(fd,buf)
-        except (BlockingIOError,InterruptedError):
+        except BlockingIOError:
+            observations['would_block']+=1
             return 0
+        except InterruptedError:
+            observations['interrupted_writes']+=1
+            return 0
+        if 0<n<requested:observations['short_writes']+=1
         if n <= 0:
             raise RelayRefused('RELAY_ZERO_WRITE')
         digest.update(buf[:n])
@@ -176,6 +188,11 @@ class Relay:
                                     h.close()
                                 r['retired'] = True
                                 continue
+                            obs=r['observations']
+                            obs['input_high_water']=max(obs['input_high_water'],len(r['to_child']))
+                            obs['output_high_water']=max(obs['output_high_water'],len(r['to_host']))
+                            if not r['host_eof'] and len(r['to_child'])==QUEUE:obs['input_read_pauses']+=1
+                            if not r['out_eof'] and len(r['to_host'])==QUEUE:obs['output_read_pauses']+=1
                             events = 0
                             if not r['host_eof'] and len(r['to_child']) < QUEUE:
                                 events |= selectors.EVENT_READ
@@ -209,9 +226,9 @@ class Relay:
                                     elif part is not None:
                                         r['to_child'].extend(part); r['host_read'] += len(part); r['host_hash'].update(part)
                                 if events & selectors.EVENT_WRITE:
-                                    r['host_written'] += self._write(key.fd,r['to_host'],r['client_hash'])
+                                    r['host_written'] += self._write(key.fd,r['to_host'],r['client_hash'],r['observations'])
                             elif kind == 'in':
-                                r['child_written'] += self._write(key.fd,r['to_child'],r['input_hash'])
+                                r['child_written'] += self._write(key.fd,r['to_child'],r['input_hash'],r['observations'])
                             elif kind in ('out','err'):
                                 cap = QUEUE-len(r['to_host']) if kind=='out' else STDERR_LIMIT+1-len(r['stderr'])
                                 part = self._read(key.fd,cap)
@@ -263,3 +280,32 @@ class Relay:
                     any(not r['retired'] for r in self.records)):
                 self.quarantined = True
                 raise RelayRefused('RELAY_RETIREMENT_UNCERTAIN')
+
+
+    def fault_close(self, authorized):
+        """Exact retained objects only; preserves error/quarantine, never signals.
+        Caller validates its root instruction. A live/uncertain object refuses.
+        This is error-resource custody, not ACK or successful wire retirement.
+        """
+        if authorized is not True:raise RelayRefused('FAULT_CLOSURE_UNAUTHORIZED')
+        thread=self.thread
+        if thread is not None:thread.join(self.admission['join_seconds'])
+        with self._lock:
+            if thread is not None and thread.is_alive():raise RelayRefused('FAULT_THREAD_LIVE')
+            if self._pending_client is not None:raise RelayRefused('FAULT_ACCEPTED_UNCERTAIN')
+            for r in self.records:
+                p=r['proc']
+                if p is None:raise RelayRefused('FAULT_CHILD_ACQUISITION_UNCERTAIN')
+                r['returncode']=p.poll()
+                if r['returncode'] is None:raise RelayRefused('FAULT_CHILD_LIVE')
+            before=self.evidence()
+            # Native exit and exact thread completion precede every resource close.
+            if self.listener is not None:self.listener.close();self.listener=None
+            for r in self.records:
+                for h in (r['proc'].stdin,r['proc'].stdout,r['proc'].stderr,r['client']):
+                    if isinstance(h,socket.socket):
+                        if h.fileno()!=-1:h.close()
+                    elif not h.closed:h.close()
+                r['fault_retired']=True
+            return {'before':before,'after':self.evidence(),
+                    'quarantine_preserved':self.quarantined,'wire_success':False}

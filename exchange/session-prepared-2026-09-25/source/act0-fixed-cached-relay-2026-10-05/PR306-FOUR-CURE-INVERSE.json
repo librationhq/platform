@@ -1,0 +1,156 @@
+{
+  "schema": "act-pr306-four-finding-inverse-v1",
+  "base_commit": "99c9ffaa38cdd7af06506c75e8eaedd5bb1eadea",
+  "method": "complete unified diff plus exact before/after pins and AST unit comparisons; no subject execution",
+  "files": [
+    {
+      "path": "act0_admission.py",
+      "before": {
+        "bytes": 8981,
+        "sha256": "e0f978f96c53ac08a1c04a8d27fcdfc69869a6c1ffb7c5ae8904dca44b2c968f"
+      },
+      "after": {
+        "bytes": 11330,
+        "sha256": "8e2fce4d80d0c79a58a7e15b6894e4129ff312e5ff8acc3eda3057e388f2acd1"
+      },
+      "unchanged_units": [
+        "closed",
+        "ref",
+        "read_pin",
+        "loads",
+        "binding",
+        "bootstrap"
+      ],
+      "changed_units": [
+        "operational"
+      ],
+      "added_units": [
+        "final_door_controls"
+      ],
+      "removed_units": []
+    },
+    {
+      "path": "act0_capability.py",
+      "before": {
+        "bytes": 31715,
+        "sha256": "9089e46e4ede53f0a59ca0d5cccbd5569262700b37c8bfc958553730925865d5"
+      },
+      "after": {
+        "bytes": 48521,
+        "sha256": "fac5eb7559b5c0016488bf115775888b3b27c962f9e4ffea8493628a56056f47"
+      },
+      "unchanged_units": [
+        "sha",
+        "read_capture",
+        "file_pin",
+        "exclusive",
+        "record",
+        "BootstrapRelay._accept_admission",
+        "Command.wait",
+        "Command.ok",
+        "Owner.quarantine",
+        "Owner.argv",
+        "Owner.call",
+        "Owner.inspect",
+        "Owner.attach",
+        "Owner.retire",
+        "Owner.retain",
+        "ready",
+        "sql_case",
+        "startup",
+        "refusal",
+        "owner_controls",
+        "occupied_control",
+        "main"
+      ],
+      "changed_units": [
+        "Command.__init__",
+        "Owner.__init__",
+        "Owner.verify",
+        "Owner.create",
+        "Owner.relay",
+        "bytes_case",
+        "apparatus_cut",
+        "run"
+      ],
+      "added_units": [
+        "Command.fault_close",
+        "Owner.retire_fault"
+      ],
+      "removed_units": []
+    },
+    {
+      "path": "act0_control_peer.pl",
+      "before": {
+        "bytes": 3708,
+        "sha256": "685dc0217b2fbbf94880dbe75d02ed97588ebecc1f21204af61459d8f7534cd3"
+      },
+      "after": {
+        "bytes": 3908,
+        "sha256": "20a7d4e9faa59f5b0eb3b74c27b52c45c38ab200ef40f9dd994792ee46caaddf"
+      }
+    },
+    {
+      "path": "act0_operation_plan.py",
+      "before": {
+        "bytes": 2937,
+        "sha256": "f8d47aedae596ecb84bea20a4659b1342f7e6144fa2e6b7fb340051e4c75a093"
+      },
+      "after": {
+        "bytes": 3669,
+        "sha256": "62feaeee77cd75fc73331193b2af04343eb78d2061eab8bf63d66a24faa38405"
+      },
+      "unchanged_units": [],
+      "changed_units": [
+        "literal_plan"
+      ],
+      "added_units": [],
+      "removed_units": []
+    },
+    {
+      "path": "act0_relay.py",
+      "before": {
+        "bytes": 13618,
+        "sha256": "8b7b89a34c75b447993e9a04bbb76889ef9f48ee2f221c2a02010d3d0013124d"
+      },
+      "after": {
+        "bytes": 16606,
+        "sha256": "0ffa7b527fc7b039f77374287ee9b1186333fbc23d90e0e4295fd8176b5949ab"
+      },
+      "unchanged_units": [
+        "qualify",
+        "Relay._accept_admission",
+        "Relay.__init__",
+        "Relay.is_exact_thread",
+        "Relay.start",
+        "Relay._read",
+        "Relay._ack",
+        "Relay.stop"
+      ],
+      "changed_units": [
+        "Relay.evidence",
+        "Relay._acquire",
+        "Relay._write",
+        "Relay._run"
+      ],
+      "added_units": [
+        "Relay.fault_close"
+      ],
+      "removed_units": []
+    }
+  ],
+  "diff": {
+    "bytes": 41943,
+    "sha256": "3720a7fa21e17a96965f5398cb4eb6119ecd57320b194d822d80a92c016e1049"
+  },
+  "retained_prefixes": {
+    "HANDOFF.md": {
+      "bytes": 14207,
+      "sha256": "006ae6d114f6ba0c6ce3c232dcf14e4d1c3106773f2a5b25eb4ab83dc7c30863"
+    },
+    "PR306-CONTRACT.md": {
+      "bytes": 8356,
+      "sha256": "98657f96953254cda6a75d6af187b19962b68538981a561049ed0e1d121dee5b"
+    }
+  }
+}

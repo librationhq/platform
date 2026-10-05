@@ -11,6 +11,9 @@ def literal_plan(cfg, binding):
     def add(name,*args,cwd=None):
         commands.append({'name':str(len(commands)+1).zfill(4)+'-'+name,'argv':prefix+list(args),
                          'env':cfg['native_env'],'cwd':cfg['task_root']if cwd is None else cwd})
+    if cfg['control']=='stream-acquisition-failure':
+        add('stream-acquisition-cut','image','inspect',IMAGE)
+        return commands # stream acquisition fails before Popen; no native/container command launched
     if cfg['control']=='acquisition-failure':
         add('acquisition-cut','image','inspect',IMAGE,cwd=cfg['captures']+'/absent-acquisition-cwd')
         return commands
@@ -28,6 +31,8 @@ def literal_plan(cfg, binding):
     for path in profile['tmpfs']:args+=['--tmpfs',path]
     args+=['--env','POSTGRES_PASSWORD=test',IMAGE,*profile['command']]
     add('create',*args);add('created-inspect','container','inspect','{OWNED_ID}')
+    if cfg['control']=='occupied-container':
+        add('absence','container','ls','--all','--no-trunc','--filter','name=^/'+cfg['container']+'$','--format','{{json .}}')
     if cfg['purpose']=='SQL_CAPABILITY':
         add('server-start','start','{OWNED_ID}')
         add('server-running','container','inspect','{OWNED_ID}')
@@ -37,9 +42,12 @@ def literal_plan(cfg, binding):
         add('server-stop','exec','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t',str(cfg['bounds']['command_seconds']))
     else:
         add('attached','start','-a','{OWNED_ID}')
-        if cfg['purpose']=='BYTE_CAPABILITY':add('running-inspect','container','inspect','{OWNED_ID}')
-    if cfg['control'] in ('reset','refused-connect','nonzero-child','broken-pipe','occupied'):
-        return commands # failure retains quarantine; no automatic removal or next stage
+        if cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']!='diagnostic-failure':add('running-inspect','container','inspect','{OWNED_ID}')
+    if cfg['control'] in ('reset','refused-connect','nonzero-child','broken-pipe','occupied','diagnostic-failure','interrupted-recovery'):
+        add('fault-retirement-inspect','container','inspect','{OWNED_ID}')
+        add('fault-remove','container','rm','{OWNED_ID}')
+        add('fault-retired-absence','container','ls','--all','--no-trunc','--filter','id={OWNED_ID}','--format','{{json .}}')
+        return commands # only separately authorized, proved-closed original-handle road
     add('retirement-inspect','container','inspect','{OWNED_ID}')
     add('remove','container','rm','{OWNED_ID}')
     add('retired-absence','container','ls','--all','--no-trunc','--filter','id={OWNED_ID}','--format','{{json .}}')

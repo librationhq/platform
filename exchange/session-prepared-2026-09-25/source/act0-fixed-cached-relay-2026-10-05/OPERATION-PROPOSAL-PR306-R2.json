@@ -1,0 +1,95 @@
+{
+  "schema": "act-pr306-operation-proposal-r2",
+  "state": "SOURCE_TEMPLATE_UNARMED",
+  "approval_records_created": false,
+  "entry": {
+    "source": "act0_capability_child.py",
+    "runtime_flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "arguments": [
+      "exact private invocation path",
+      "exact UTF8 byte count",
+      "exact SHA256"
+    ],
+    "stdin": "DEVNULL",
+    "source_only": "act0_operation_plan.literal_plan supplies numbered literal argv/env/cwd dictionaries; no call or import occurred here"
+  },
+  "stages": {
+    "STARTUP": {
+      "control": "compile-startup",
+      "actual_subject": "fixed /usr/bin/perl -c -e unchanged relay child/correlation; reached BEGIN/use only"
+    },
+    "BYTE_CAPABILITY": {
+      "controls": [
+        "all-octets",
+        "over-queue-slow",
+        "empty",
+        "client-first",
+        "server-first",
+        "simultaneous",
+        "delayed-reverse",
+        "reset",
+        "refused-connect",
+        "broken-pipe",
+        "nonzero-child",
+        "wrong-owner",
+        "wrong-generation",
+        "wrong-thread",
+        "occupied",
+        "live-witness",
+        "overlap-stop",
+        "acquisition-failure",
+        "capture-failure",
+        "stream-acquisition-failure",
+        "wrong-image",
+        "wrong-label",
+        "wrong-module-pin",
+        "occupied-container",
+        "diagnostic-failure",
+        "interrupted-recovery",
+        "restored-positive"
+      ],
+      "actual_subject": "fixed peer plus genuine BootstrapRelay; independent peer wire captures and native handles"
+    },
+    "SQL_CAPABILITY": {
+      "control": "genuine-positive-refused-restored",
+      "actual_subject": "separate owned cached PostgreSQL, actual psycopg; no128 migrations/application"
+    }
+  },
+  "unbound_required_inputs": [
+    "independently approved bootstrap source/image chain/environment/user/storage/security/profile/command values",
+    "actual Docker/Python/psycopg/native/import closure and approved host import roots",
+    "exact private new resource/capture/cwd/owner intents and checked source manifest",
+    "registered integer command/control/join and transfer/diagnostic/capture bounds",
+    "full numbered literal command equality including one OWNED_ID slot",
+    "fresh source/cache/image/owned names/listener absence and file modes",
+    "actual bounded fault retirement door before new restored-positive generation",
+    "complete applicable R244 operation authority and separate root dispatch",
+    "exact constructor runtime/source proof and independent source door",
+    "all adverse final-door fixture records independently prepared/pinned",
+    "actual branch/live/closure observations rather than chosen control inputs"
+  ],
+  "failure_rule": "No automatic stage continuation or approval; actual unexpected/expected fault may retain original carrier indefinitely quarantined. Root must retain original handle and separately qualify any observed bounded retirement; no hard kill or unquarantine exists here.",
+  "source_complete_vs_runtime": "concrete executable sources and command templates exist; they are not an exact currently qualified private operation or operational admission",
+  "unchanged": [
+    "original00-06",
+    "originalPLAN/disposition",
+    "E witness/carrier/assertions/selectors/128 migrations/gates/workflows"
+  ],
+  "predecessor": {
+    "commit": "99c9ffaa38cdd7af06506c75e8eaedd5bb1eadea",
+    "bytes": 2910,
+    "sha256": "27aaec1fd9046015c25d627d9b5ddb318036c7579b6347163e1b28e0f581b85a"
+  },
+  "final_door_qualification": [
+    "missing literal independently qualified path",
+    "same-path wrong-size",
+    "same-path wrong-hash",
+    "unchanged complete final input restored after each"
+  ],
+  "fault_road": "cfg.fault_retirement: independently pinned root instruction/accepting source door, exact stage/G/name/source, proof when old ENOENT control; literal fault-inspect/nonforced-rm/absence only after original closure. Original failure always stays nonzero and quarantine stays true.",
+  "restoration_record": "external ROOT_VERIFIED_BOUNDED_RETIREMENT with original fault + actual old-generation fault-retirement receipt + independent accepting door; new distinct G"
+}

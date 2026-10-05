@@ -5,13 +5,18 @@ use warnings;
 use Socket qw(AF_INET SOCK_STREAM IPPROTO_TCP SOL_SOCKET SO_REUSEADDR SO_LINGER SHUT_WR sockaddr_in inet_aton);
 use Fcntl qw(F_GETFL F_SETFL O_NONBLOCK);
 my ($mode,$send_n,$corr,$delay)=@ARGV;
-@ARGV==4 && $mode =~ /^(client-first|server-first|simultaneous|delayed-reverse|empty|reset|refused-connect)$/ &&
+@ARGV==4 && $mode =~ /^(client-first|server-first|simultaneous|delayed-reverse|empty|reset|refused-connect|diagnostic-overflow)$/ &&
  $send_n =~ /^[0-9]+$/ && $send_n<=262144 && $corr =~ /^[a-f0-9]{32}$/ && $delay =~ /^[0-9]+$/ && $delay<=1000
  or die "ACTPEER_ARGUMENT\n";
 binmode(STDOUT,':raw') or die "ACTPEER_OUTPUT\n";
 binmode(STDERR,':raw') or die "ACTPEER_DIAGNOSTIC\n";
 my $old_selected=select(STDERR);$|=1;select($old_selected);
 $SIG{PIPE}='IGNORE';
+if ($mode eq 'diagnostic-overflow') {
+ # Actual diagnostic bound overflow, never a forged exception or a positive byte result.
+ print STDERR ('X' x 4097);
+ exit 0;
+}
 if ($mode eq 'refused-connect') {
  print STDERR "ACTPEER NO_LISTENER $corr $$\n";
  # A registered finite observation delay; no bound/termination fact inferred.
@@ -50,7 +55,7 @@ while (!$read_eof || !$write_eof) {
  my $ready=select(my $rout=$rin,my $wout=$win,undef,undef);
  if (!defined($ready)) {next if $!{EINTR};die "ACTPEER_SELECT\n";}
  if (!$read_eof && vec($rout,fileno($client),1)) {
-  # Small native reads and registered delay expose actual backpressure.
+  # Small native reads/delay offer pressure; host observations must prove occurrence.
   my $n=sysread($client,my $raw,997);
   if (!defined($n)) {die "ACTPEER_READ\n" unless $!{EINTR}||$!{EAGAIN};}
   elsif (!$n) {

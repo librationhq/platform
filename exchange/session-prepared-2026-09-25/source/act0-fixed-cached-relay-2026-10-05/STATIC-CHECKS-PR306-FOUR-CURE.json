@@ -1,0 +1,299 @@
+{
+  "state": "INERT_SOURCE_ONLY_UNRUN",
+  "subject_imports": false,
+  "native_operations": false,
+  "Perl_compile": false,
+  "base_commit": "99c9ffaa38cdd7af06506c75e8eaedd5bb1eadea",
+  "source": [
+    {
+      "path": "act0_admission.py",
+      "bytes": 11330,
+      "sha256": "8e2fce4d80d0c79a58a7e15b6894e4129ff312e5ff8acc3eda3057e388f2acd1"
+    },
+    {
+      "path": "act0_capability.py",
+      "bytes": 48521,
+      "sha256": "fac5eb7559b5c0016488bf115775888b3b27c962f9e4ffea8493628a56056f47"
+    },
+    {
+      "path": "act0_control_peer.pl",
+      "bytes": 3908,
+      "sha256": "20a7d4e9faa59f5b0eb3b74c27b52c45c38ab200ef40f9dd994792ee46caaddf"
+    },
+    {
+      "path": "act0_operation_plan.py",
+      "bytes": 3669,
+      "sha256": "62feaeee77cd75fc73331193b2af04343eb78d2061eab8bf63d66a24faa38405"
+    },
+    {
+      "path": "act0_relay.py",
+      "bytes": 16606,
+      "sha256": "0ffa7b527fc7b039f77374287ee9b1186333fbc23d90e0e4295fd8176b5949ab"
+    }
+  ],
+  "python_comparison": {
+    "act0_admission.py": {
+      "unchanged_units": [
+        "closed",
+        "ref",
+        "read_pin",
+        "loads",
+        "binding",
+        "bootstrap"
+      ],
+      "changed_units": [
+        "operational"
+      ],
+      "added_units": [
+        "final_door_controls"
+      ],
+      "removed_units": []
+    },
+    "act0_capability.py": {
+      "unchanged_units": [
+        "sha",
+        "read_capture",
+        "file_pin",
+        "exclusive",
+        "record",
+        "BootstrapRelay._accept_admission",
+        "Command.wait",
+        "Command.ok",
+        "Owner.quarantine",
+        "Owner.argv",
+        "Owner.call",
+        "Owner.inspect",
+        "Owner.attach",
+        "Owner.retire",
+        "Owner.retain",
+        "ready",
+        "sql_case",
+        "startup",
+        "refusal",
+        "owner_controls",
+        "occupied_control",
+        "main"
+      ],
+      "changed_units": [
+        "Command.__init__",
+        "Owner.__init__",
+        "Owner.verify",
+        "Owner.create",
+        "Owner.relay",
+        "bytes_case",
+        "apparatus_cut",
+        "run"
+      ],
+      "added_units": [
+        "Command.fault_close",
+        "Owner.retire_fault"
+      ],
+      "removed_units": []
+    },
+    "act0_operation_plan.py": {
+      "unchanged_units": [],
+      "changed_units": [
+        "literal_plan"
+      ],
+      "added_units": [],
+      "removed_units": []
+    },
+    "act0_relay.py": {
+      "unchanged_units": [
+        "qualify",
+        "Relay._accept_admission",
+        "Relay.__init__",
+        "Relay.is_exact_thread",
+        "Relay.start",
+        "Relay._read",
+        "Relay._ack",
+        "Relay.stop"
+      ],
+      "changed_units": [
+        "Relay.evidence",
+        "Relay._acquire",
+        "Relay._write",
+        "Relay._run"
+      ],
+      "added_units": [
+        "Relay.fault_close"
+      ],
+      "removed_units": []
+    }
+  },
+  "controls": [
+    "all-octets",
+    "over-queue-slow",
+    "empty",
+    "client-first",
+    "server-first",
+    "simultaneous",
+    "delayed-reverse",
+    "reset",
+    "refused-connect",
+    "broken-pipe",
+    "nonzero-child",
+    "wrong-owner",
+    "wrong-generation",
+    "wrong-thread",
+    "occupied",
+    "live-witness",
+    "overlap-stop",
+    "acquisition-failure",
+    "capture-failure",
+    "stream-acquisition-failure",
+    "wrong-image",
+    "wrong-label",
+    "wrong-module-pin",
+    "occupied-container",
+    "diagnostic-failure",
+    "interrupted-recovery",
+    "restored-positive"
+  ],
+  "failures_preserved": [
+    {
+      "tool": "bf0e5d",
+      "native": 1,
+      "error": "AssertionError: ('act0_capability.py', \"'capture-failure','stream-acquisition-failure')\")",
+      "scope": "ambiguous text replacement; before package writes"
+    },
+    {
+      "tool": "59746b",
+      "native": 1,
+      "error": "SyntaxError: invalid syntax at draft line91 (__code__and token adjacency)",
+      "scope": "inert AST parse; before package write"
+    }
+  ],
+  "original_post_Popen_acquisition_body_equal": true,
+  "retained_capability_units": [
+    "Command.wait",
+    "Command.ok",
+    "Owner.retire",
+    "Owner.retain",
+    "ready",
+    "sql_case",
+    "startup",
+    "refusal",
+    "owner_controls",
+    "occupied_control",
+    "main"
+  ],
+  "unchanged_files": [
+    {
+      "path": "PLAN.md",
+      "bytes": 11697,
+      "sha256": "412febee7b396a66bfb2298d9b592ee2538c2a383bd80a3a7391c6022d234f55"
+    },
+    {
+      "path": "image_perl_reader-r1.py",
+      "bytes": 28264,
+      "sha256": "c6e0a7859f3769746b371d36ec14a5b461dc01304571c820ee34f7b4f92d74e7"
+    },
+    {
+      "path": "image_perl_reader.py",
+      "bytes": 28398,
+      "sha256": "66324b91f90075ac2db4a8c58efffe9308f2d54f4605822bf8d8541787713332"
+    },
+    {
+      "path": "IMAGE-READER-INVERSE.json",
+      "bytes": 2112,
+      "sha256": "45c5f829ee9917f6099c446db817e4879377ca2787997ecdaeadabefd341275e"
+    },
+    {
+      "path": "act0_relay_child.pl",
+      "bytes": 3978,
+      "sha256": "d557a6cf7c956e1327f3b98e53ddf93affe51a9d629380bc1f17fc2c6aaf5d7d"
+    },
+    {
+      "path": "act0_runner.py",
+      "bytes": 13388,
+      "sha256": "7af6a6d18b0b7b5c434b67577245620eb78f3088f477038dc04a01af0b13e5da"
+    },
+    {
+      "path": "RUNNER-SOURCE.diff",
+      "bytes": 3829,
+      "sha256": "765741983fcb008600af669223d4670e7fcd101296fbb2a5676f369cfc4c03ce"
+    },
+    {
+      "path": "RUNNER-INVERSE.json",
+      "bytes": 481,
+      "sha256": "06646f2e73788059b67e000fa7fa07f66ec60e185038092aaa06d67d447080da"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 30278,
+      "sha256": "bfd151aea4f8c7d54320ea1e4cbd818bb56caa5467460b0b75f7a36d253cb13a"
+    },
+    {
+      "path": "packages/spine/tests/act0_capture.py",
+      "bytes": 30340,
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    {
+      "path": "HELPER-SOURCE.diff",
+      "bytes": 10134,
+      "sha256": "3f2c261f6c67deb2a77770354cc513f3025288f000b08de6d29817964e4058ae"
+    },
+    {
+      "path": "HELPER-INVERSE.json",
+      "bytes": 828,
+      "sha256": "2bb32e4623a84700df6d3e969ab427882d3177320ce255c32b558a981d56a5af"
+    },
+    {
+      "path": "STATIC-CHECKS.json",
+      "bytes": 2018,
+      "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
+    },
+    {
+      "path": "CONTROL-CONTRACT.md",
+      "bytes": 3381,
+      "sha256": "417a5df14b5e6dcc4c7f22e0f8c6b22f61ec0c92b9d054940deefd6d34825d77"
+    },
+    {
+      "path": "RELAY-CURE.diff",
+      "bytes": 16573,
+      "sha256": "d5af66285fb05588aea4899b7a4209a972bea4bfee6d0d35efb1ff70324aec35"
+    },
+    {
+      "path": "RUNNER-CURE.diff",
+      "bytes": 2709,
+      "sha256": "411e95f67df87776e381e8e275876d16726aaa790a4294c01818d196825158b1"
+    },
+    {
+      "path": "RELAY-CURE-INVERSE.json",
+      "bytes": 919,
+      "sha256": "94b84ae861140430a6ae7b88f22bae3b2ef3316b665d2606bff754826378c1b1"
+    },
+    {
+      "path": "STATIC-CHECKS-CURE.json",
+      "bytes": 3293,
+      "sha256": "048df0adae0427d50bd81809ab4b5b48ccc95a2f3179b81d865a970ea7f551cb"
+    },
+    {
+      "path": "act0_capability_child.py",
+      "bytes": 3857,
+      "sha256": "1af5bcd6ebdc74ad9b23902389be21a47e895d9794f4e506b16ea287f0f62785"
+    },
+    {
+      "path": "PR306-SOURCE.diff",
+      "bytes": 9579,
+      "sha256": "1554c56440f7c238302e0eacb4b2b9fdacc2fc181f492bb7b93b7e9770fdc2fb"
+    },
+    {
+      "path": "PR306-INVERSE.json",
+      "bytes": 4720,
+      "sha256": "634e2ecef650b4abd9536baf6e86c996998ce05ff27f55c9da65d08ad8a6e2ed"
+    },
+    {
+      "path": "OPERATION-PROPOSAL-PR306.json",
+      "bytes": 2910,
+      "sha256": "27aaec1fd9046015c25d627d9b5ddb318036c7579b6347163e1b28e0f581b85a"
+    },
+    {
+      "path": "STATIC-CHECKS-PR306.json",
+      "bytes": 3343,
+      "sha256": "b0365f4cb2edbe8b17c6d395a49a58bafaf9f27e17b3adc56b604784f42145a3"
+    }
+  ],
+  "actual_results": "NONE; all subject/control/source runtime UNRUN"
+}
