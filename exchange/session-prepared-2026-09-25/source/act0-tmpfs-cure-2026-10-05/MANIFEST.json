@@ -1,0 +1,304 @@
+{
+  "author": "A delegated maker; different N/root judge",
+  "authority": "PR304/R244 source-only instrumentation cure; no execution inferred",
+  "controls": {
+    "additional_storage_vectors": 18,
+    "explicit_positive_alternate_fields": [
+      "ABSENT",
+      "NULL"
+    ],
+    "negative_phase": "refuse before READY/readiness/migrations; retained native response/owned IDs/quarantine/exact-ID retirement",
+    "original_container_vectors": 12,
+    "original_image_vectors": 5,
+    "prior_positive_restoration": "preserved before and after each damage vector",
+    "total_negative_subcases": 35
+  },
+  "date": "2026-10-05",
+  "documentation_history": [
+    {
+      "delta": "Append only full-AST/direct-body count distinction and damaged-case cleanup assertion scope. Four Python files and current private unit invocation unchanged.",
+      "handback_prefix_preserved": true,
+      "prior_handback": {
+        "bytes": 5339,
+        "sha256": "b91a19e3a75341f82bc9b92510c4f383db8c9e5a23a5a33897e17176670ce7b1"
+      },
+      "prior_manifest": {
+        "bytes": 17970,
+        "sha256": "e7780a99e47fe35605a582d5569fe297578c72d90a4271ce965a5d454940ab06"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "bytes": 28835,
+      "output": "packages/spine/tests/db_util.py",
+      "path": "exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/db_util.py",
+      "sha256": "7277122858e50518504d3a3637fbd8c84b229b71d323badcb026e97d564a4818"
+    },
+    {
+      "bytes": 30340,
+      "output": "packages/spine/tests/act0_capture.py",
+      "path": "exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/packages/spine/tests/act0_capture.py",
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    {
+      "bytes": 12935,
+      "output": "act0_runner.py",
+      "path": "exchange/session-prepared-2026-09-25/source/act0-owned-support-2026-10-04/act0_runner.py",
+      "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+    },
+    {
+      "bytes": 55237,
+      "output": "test_act0_owned_support.py",
+      "path": "exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/test_act0_owned_support.py",
+      "sha256": "1589c1760ea7597c6702035875c07e8e34d9cea748e35c9272274bbb0bccc0c8"
+    }
+  ],
+  "limits": "AST/literal reversal/built-in compile only; no subject import/exec/unit/native/resource/probe/Git operation. No kernel mount or host reachability inference. Actual private operation binding and independent qualification precede execution.",
+  "literal_replacements": {
+    "packages/spine/tests/db_util.py": [
+      {
+        "new": "                row['HostConfig']['Tmpfs'] != {v:'' for v in cfg['storage']['tmpfs']} or\n                row['HostConfig']['Binds'] is not None or\n                ('Mounts' in row['HostConfig'] and row['HostConfig']['Mounts'] is not None) or\n                row['Mounts'] != []):",
+        "old": "                len(row['Mounts']) != len(cfg['storage']['tmpfs']) or\n                any(m['Type'] != 'tmpfs' for m in row['Mounts']) or\n                sorted(m['Destination'] for m in row['Mounts']) != sorted(cfg['storage']['tmpfs'])):"
+      }
+    ],
+    "test_act0_owned_support.py": [
+      {
+        "new": "             'HostConfig':{'PortBindings':{'5432/tcp':[{'HostIp':'127.0.0.1','HostPort':str(self.cfg['port'])}]},\n               'Tmpfs':{v:'' for v in self.cfg['storage']['tmpfs']},'Binds':None},\n             'Mounts':[]}])",
+        "old": "             'HostConfig':{'PortBindings':{'5432/tcp':[{'HostIp':'127.0.0.1','HostPort':str(self.cfg['port'])}]}},\n             'Mounts':[{'Type':'tmpfs','Destination':v} for v in self.cfg['storage']['tmpfs']]}])"
+      },
+      {
+        "new": "        # Docker's --tmpfs inspection records the requested map in HostConfig.Tmpfs;\n        # runtime Mounts is empty. Missing and null have distinct roles below.\n        for alternate in ('absent','null'):\n            with self.subTest(positive_hostconfig_mounts=alternate):\n                owner,native,cfg=self.clean_owner()\n                reply_source=ScriptedNative(cfg);reply_source.created_container=1\n                response=reply_source({'operation':'container_verify','argv':[],'stdin':None,'timeout':7,'env':cfg['native_env'],'cwd':cfg['task_root']})\n                row=json.loads(response['stdout'])[0]\n                self.assertEqual(row['HostConfig']['Tmpfs'],{v:'' for v in cfg['storage']['tmpfs']})\n                self.assertIsNone(row['HostConfig']['Binds']);self.assertEqual(row['Mounts'],[])\n                self.assertNotIn('Mounts',row['HostConfig'])\n                if alternate=='null':row['HostConfig']['Mounts']=None\n                response['stdout']=encoded([row]);native.override['container_verify']=response\n                owner.start();self.assertEqual(owner.snapshot()['state'],'READY')\n                self.assertEqual(native.ops().count('migration'),128)\n                self.assertEqual(next(c['result'] for c in owner.snapshot()['commands'] if c['request']['operation']=='container_verify'),response)\n                owner.stop();self.assertTrue(all(r['status']=='RETIRED' for r in owner.snapshot()['resources']))\n        container_vectors=('id','image','run-label','generation-label','network-name','network-id','loopback','port','running','mount-type','mount-destination','extra-mount',\n            'tmpfs-missing','tmpfs-null','tmpfs-empty','tmpfs-extra','tmpfs-destination','tmpfs-options','tmpfs-structure',\n            'binds-missing','binds-present','binds-structure','host-mounts-list','host-mounts-object','host-mounts-scalar',\n            'mounts-missing','mounts-null','mounts-object','mounts-scalar','runtime-tmpfs')",
+        "old": "        container_vectors=('id','image','run-label','generation-label','network-name','network-id','loopback','port','running','mount-type','mount-destination','extra-mount')"
+      },
+      {
+        "new": "                        elif field=='mount-type':row['Mounts'].append({'Type':'volume','Destination':cfg['storage']['tmpfs'][0]})\n                        elif field=='mount-destination':row['Mounts'].append({'Type':'tmpfs','Destination':'/foreign-path'})\n                        elif field=='extra-mount':row['Mounts'].append({'Type':'bind','Destination':'/foreign-path'})\n                        elif field=='tmpfs-missing':del row['HostConfig']['Tmpfs']\n                        elif field=='tmpfs-null':row['HostConfig']['Tmpfs']=None\n                        elif field=='tmpfs-empty':row['HostConfig']['Tmpfs']={}\n                        elif field=='tmpfs-extra':row['HostConfig']['Tmpfs']['/foreign-tmpfs']=''\n                        elif field=='tmpfs-destination':row['HostConfig']['Tmpfs']={'/foreign-tmpfs':''}\n                        elif field=='tmpfs-options':row['HostConfig']['Tmpfs'][cfg['storage']['tmpfs'][0]]='size=1m'\n                        elif field=='tmpfs-structure':row['HostConfig']['Tmpfs']=[]\n                        elif field=='binds-missing':del row['HostConfig']['Binds']\n                        elif field=='binds-present':row['HostConfig']['Binds']=['/foreign-source:/foreign-path']\n                        elif field=='binds-structure':row['HostConfig']['Binds']={}\n                        elif field=='host-mounts-list':row['HostConfig']['Mounts']=[]\n                        elif field=='host-mounts-object':row['HostConfig']['Mounts']={}\n                        elif field=='host-mounts-scalar':row['HostConfig']['Mounts']=False\n                        elif field=='mounts-missing':del row['Mounts']\n                        elif field=='mounts-null':row['Mounts']=None\n                        elif field=='mounts-object':row['Mounts']={}\n                        elif field=='mounts-scalar':row['Mounts']=False\n                        elif field=='runtime-tmpfs':row['Mounts'].append({'Type':'tmpfs','Destination':cfg['storage']['tmpfs'][0]})\n                        else:raise SetupBindingDebt('unknown inspection damage vector')",
+        "old": "                        elif field=='mount-type':row['Mounts'][0]['Type']='volume'\n                        elif field=='mount-destination':row['Mounts'][0]['Destination']='/foreign-path'\n                        else:row['Mounts'].append({'Type':'bind','Destination':'/foreign-path'})"
+      },
+      {
+        "new": "                    self.assertNotEqual(snap['state'],'READY');self.assertNotIn('migration',native.ops())\n                    self.assertNotIn('ready',native.ops())",
+        "old": "                    self.assertNotEqual(snap['state'],'READY');self.assertNotIn('migration',native.ops())"
+      }
+    ]
+  },
+  "missing_null_contract": {
+    "HostConfig.Binds": "required, present null only; missing/list/object/scalar refused",
+    "HostConfig.Mounts": "absent observed shape or explicit null means no alternate request; any non-null value refused",
+    "HostConfig.Tmpfs": "required exact declared path→empty option map; missing/null/malformed refused",
+    "Mounts": "required exact empty list; missing/null/nonempty/malformed refused"
+  },
+  "observed_inspection": {
+    "HostConfig_port_binding": "loopback configuration only",
+    "NetworkSettings_Ports": "empty; host reachability unproved",
+    "all_other_original_ownership_predicates": true,
+    "bytes": 7883,
+    "sha256": "8abbdd4ebebd1f9d217afbc421e650716c499cc85b18e5858d4f877312876567",
+    "storage": {
+      "HostConfig": {
+        "Binds": null,
+        "Mounts_field": "ABSENT",
+        "Tmpfs": {
+          "/var/lib/postgresql": ""
+        }
+      },
+      "Mounts": []
+    }
+  },
+  "outputs": {
+    "HANDOFF.md": {
+      "bytes": 6312,
+      "sha256": "04d31867c47d3f2e18a7c357f9fe0a0ffb45cda8cf9288a1a1c05aa663ac5804"
+    },
+    "act0_runner.py": {
+      "bytes": 12935,
+      "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+    },
+    "packages/spine/tests/act0_capture.py": {
+      "bytes": 30340,
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    "packages/spine/tests/db_util.py": {
+      "bytes": 28876,
+      "sha256": "bf2b795d58cc29e953b8a5e331ab0ffe41044052afc4bfe9e075d91bdd12d158"
+    },
+    "test_act0_owned_support.py": {
+      "bytes": 58887,
+      "sha256": "d24dc553afac87dccca509fffd63e4985c17fba76bc2a6ffdb543696856e3151"
+    }
+  },
+  "preserved": [
+    "all original functions except ACTOwner.start, ScriptedNative.__call__, FutureOwner.test_O12_native_image_and_container_inspection_guards",
+    "create/cleanup argv",
+    "config/source loader",
+    "all E witness and product source",
+    "original failed native evidence and originals"
+  ],
+  "schema": "ACT0-TMPFS-CURE-SOURCE-v1",
+  "static": {
+    "changed_functions": {
+      "packages/spine/tests/db_util.py": [
+        "ACTOwner.start"
+      ],
+      "test_act0_owned_support.py": [
+        "ScriptedNative.__call__",
+        "FutureOwner.test_O12_native_image_and_container_inspection_guards"
+      ]
+    },
+    "literal_reversal_exact": true,
+    "native": "UNRUN",
+    "outputs": {
+      "act0_runner.py": {
+        "bytes": 12935,
+        "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+      },
+      "packages/spine/tests/act0_capture.py": {
+        "bytes": 30340,
+        "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+      },
+      "packages/spine/tests/db_util.py": {
+        "bytes": 28876,
+        "sha256": "bf2b795d58cc29e953b8a5e331ab0ffe41044052afc4bfe9e075d91bdd12d158"
+      },
+      "test_act0_owned_support.py": {
+        "bytes": 58887,
+        "sha256": "d24dc553afac87dccca509fffd63e4985c17fba76bc2a6ffdb543696856e3151"
+      }
+    },
+    "patches": {
+      "packages/spine/tests/db_util.py": {
+        "bytes": 1063,
+        "sha256": "2a2b04170cbea2ae380ba0607c83438df658a35c2f03d450a48b309078b7fdf3"
+      },
+      "test_act0_owned_support.py": {
+        "bytes": 6930,
+        "sha256": "f5b70c390e5c24ebaf3557f4511aca87bb84305590e7c1d90b2970da63dcd6e9"
+      }
+    },
+    "tests": "UNRUN",
+    "unchanged_function_counts": {
+      "packages/spine/tests/db_util.py": 36,
+      "test_act0_owned_support.py": 60
+    }
+  },
+  "status": "Source-only; all unit and E tests UNRUN",
+  "unit_command_proposal": {
+    "argv_shape": [
+      "qualified pinned Python3.14.3",
+      "-I",
+      "-S",
+      "-B",
+      "-c",
+      "same qualified outer/controller/child with only declared binding constants updated",
+      "fresh admission path",
+      "fresh admission SHA256"
+    ],
+    "bounds": {
+      "PS132_child_wait_seconds": 60,
+      "PS133_term_grace_seconds": 2,
+      "PS134_kill_reap_grace_seconds": 2,
+      "PS135_outer_wait_seconds": 90,
+      "PS136_scripted_only": {
+        "elapsed_operands": [
+          0.001,
+          7
+        ],
+        "generations": 2,
+        "migration_buffers": 128,
+        "port": 5534,
+        "readiness_attempts_max": 2,
+        "timeout_seconds": 7,
+        "worker": 33
+      },
+      "outer_signals_controller": "NONE"
+    },
+    "child": {
+      "bytes": 17424,
+      "sha256": "0e144ba2dab300ef357445d7aa55607f8d8e6846402c8f0a981a67b81a8a99c7"
+    },
+    "controller": {
+      "bytes": 31551,
+      "end": 54102,
+      "sha256": "2e144e3861f9abc7a98aa403e95bffd5525fd9976b5dad51537c27efab7f08b7",
+      "start": 22551
+    },
+    "operation_source": "exchange/session-prepared-2026-09-25/witnesses/act0-support-a2-operation-2026-10-04/RUN-PROPOSAL.md",
+    "rebinding_fields": [
+      "SOURCE/SOURCE_BYTES/SOURCE_SHA",
+      "EXPECTED_ROOT and admission root/three subject pins",
+      "WITNESS_CLOSURE original test row → successor test row",
+      "fresh OUT/INNER/SCRATCH/admission/capture locators",
+      "derived child/controller/outer pin constants"
+    ],
+    "selected_ids": [
+      "act0_support_future_unit.FutureOwner.test_O01_absent_vs_malformed_selection",
+      "act0_support_future_unit.FutureOwner.test_O02_closed_schema_and_full_source_pin",
+      "act0_support_future_unit.FutureOwner.test_O03_collision_no_predelete",
+      "act0_support_future_unit.FutureOwner.test_O04_immutable_transport_and_storage_positive",
+      "act0_support_future_unit.FutureOwner.test_O12_native_image_and_container_inspection_guards",
+      "act0_support_future_unit.FutureOwner.test_O13_native_collision_error_and_malformed_absence",
+      "act0_support_future_unit.FutureOwner.test_O14_final_absence_and_removal_ack_custody",
+      "act0_support_future_unit.FutureOwner.test_O05_reject_tag_host_scope_worker_storage",
+      "act0_support_future_unit.FutureOwner.test_O06_complete_install_and_failure_stop",
+      "act0_support_future_unit.FutureOwner.test_O07_timeout_retains_partial_and_unknown_creation",
+      "act0_support_future_unit.FutureOwner.test_O08_exact_id_retirement_and_repeated_stop",
+      "act0_support_future_unit.FutureOwner.test_O09_generation_and_live_owner_quarantine",
+      "act0_support_future_unit.FutureOwner.test_O10_sequential_generation_and_removal_failure",
+      "act0_support_future_unit.FutureCapture.test_C01_exact_registry_lifecycle_and_original_bytes_positive",
+      "act0_support_future_unit.FutureCapture.test_C02_wrong_id_phase_label_and_inactive",
+      "act0_support_future_unit.FutureCapture.test_C03_changed_operand_CA_head_argv_source",
+      "act0_support_future_unit.FutureCapture.test_C04_duplicate_missing_start_result_and_success_capture_gap",
+      "act0_support_future_unit.FutureCapture.test_C05_native_failure_and_early_semantic_vs_setup",
+      "act0_support_future_unit.FutureCapture.test_C06_subtest_cleanup_and_IO_failure_not_success",
+      "act0_support_future_unit.FutureCapture.test_C07_clean_success_missing_capture_phases",
+      "act0_support_future_unit.FutureCapture.test_C08_ordinary_cleanup_error_and_failure_preserve_evidence",
+      "act0_support_future_unit.FutureCapture.test_C09_owned_blob_corruption_final_audit",
+      "act0_support_future_unit.FuturePublic.test_O11_actual_public_malformed_opt_in_no_fallback",
+      "act0_support_future_unit.FuturePublic.test_O15_actual_public_valid_preimport_DSN",
+      "act0_support_corrections_unit.SupportCorrections.test_R1_uncertain_removal_reentry_never_replays",
+      "act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error"
+    ],
+    "status": "Source-relative proposal; actual frozen private literal, different review and root dispatch remain required; no unit/native runtime.",
+    "unmodified_closure": [
+      {
+        "bytes": 20682,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/CONTRACT.md",
+        "sha256": "982c8013434222b9a9a0ca86030bbe6503dae071af914bc4f6c2c880fd0e12de"
+      },
+      {
+        "bytes": 10462,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/CORRECTIONS.md",
+        "sha256": "08e1ce8aec7641b758ca8c8f3b91130cf4b982f8585a1926c52bb76aecfdd877"
+      },
+      {
+        "bytes": 6317,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/HANDOFF.md",
+        "sha256": "d2e9f993d53b01db369d0520981503d3cdf13680ccd63a10a594edca7774836f"
+      },
+      {
+        "bytes": 14680,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-owned-support-r2-2026-10-04/MANIFEST.json",
+        "sha256": "ce72c6c2e025f01019efe71a02592038ea444d8d5a617fbdb4aa09b1752c68d6"
+      },
+      {
+        "bytes": 18668,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py",
+        "sha256": "728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894"
+      },
+      {
+        "bytes": 5425,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/CONTRACT.md",
+        "sha256": "ae76055ac55e41f443f747e4e58f1c14157ef83d08cd0858bc813d4475e1a33b"
+      },
+      {
+        "bytes": 1871,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/HANDOFF.md",
+        "sha256": "8ed42fa2e41360ad118a126e9eea28f9785fe3515289ec1f3f21fba555a32d32"
+      },
+      {
+        "bytes": 4470,
+        "path": "exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/MANIFEST.json",
+        "sha256": "4fd0768799a233d311384b1adedef9e17955be285319bd06e3b6587df2ee978c"
+      }
+    ]
+  }
+}
