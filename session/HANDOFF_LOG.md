@@ -1926,3 +1926,10 @@ Local Ccd06d1e preserves the prior ACT cure and PR306; no C export. Main is clea
 ### 2026-10-05 15:00:57 UTC — ACT source preserved before finite cure
 
 Root locally committed exact17-path ACT PR306 source/review checkpoint99c9ffaa38cdd7af06506c75e8eaedd5bb1eadea, parent3c0dd909; no export. A's31-file freeze and N9078/5814d7f7 plus D8227/2c118dbc doors remain recoverable. Four source findings assigned coherently to A; N/D remain independent. Exact source/inverse/prefix checks pass; eight literal unified-diff context-space lines explain diff-check2 without claiming a gate pass. Five FD mock tests already accepted and saved3c0dd909; do not repeat. ACT native/product tests, sixteen floors and runtime stranger clone remain unproved. Q62-Q65 unanswered; Q59-Q61 settled. Active goal observed14:54:06. Main/remote remain at prior observed scope; held C ancestry and three excluded raw inputs remain local and untouched.
+
+
+### 2026-10-05 16:02:10 UTC — ACT source preserved; exact evidence composition underway
+
+Root local checkpoints: a4ae9e889d43c4b408665a70d3727580932220a3 preserves A's40-file creation/Env freeze and N's independent door; 50e5e3f65c2087c5e27df090496eb36d3ac26dd6 preserves PR307/ruling/brief and independent plan door. All native STARTUP/BYTE/SQL/E remain UNRUN. Cached image metadata07 is independently accepted once-only evidence; private result custody remains local. Do not repeat closed00–07 or FD's five accepted mock controls.
+
+A implements exact per-stage inputs/results/compatibility with actual E profile mapping; N independently reviews. D hit Sol capacity; no fallback model, only bounded same-model proposal followup. Root owns index and dispatch. See exchange/HANDOFF-2026-10-01-usage-limit-stop.md same-time checkpoint and existing delivery map for exact hashes, obligations and next actions. Q59–Q61 settled; Q62–Q65 pending. Main and remote facts remain the prior14:16:41 observation; no new landing/runtime clone. All C ancestry and excluded raw material stay local. Goal remains active; no completed platform claim.
