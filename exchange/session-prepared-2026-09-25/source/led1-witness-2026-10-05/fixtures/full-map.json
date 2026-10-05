@@ -1,6 +1,6 @@
 {
   "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
-  "baseline_sha256": "a327f776d0c9d5e1bb34cda786be82b32f541cf6d4655dc84e4d52cb3419fb95",
+  "baseline_sha256": "852fe566ff9dc6ea5c5522b71e0dfd12d653d0eb271bbffd7363d726aa38770f",
   "baseline_version": 1,
   "change_log": [],
   "obligations": [
@@ -11939,14 +11939,14 @@
       "selectors": [
         {
           "end_line": 406,
-          "heading": "Fictional condition X:EL-1/c01",
+          "heading": "Fictional model emergency_like engages emergency overlay.",
           "source_id": "FIXTURE",
           "span_sha256": "bc9660b14cb2f12d8988777c04351c33641aad2f392b058173c0f9d7e02f93d2",
           "start_line": 406
         },
         {
           "end_line": 407,
-          "heading": "Fictional condition X:EL-1/c02",
+          "heading": "Fictional model emergency_like engages governed handoff; understanding continues, not an exit.",
           "source_id": "FIXTURE",
           "span_sha256": "cfc096f8f13b6d760478a7a7839df902e0a87e6827ad0647771b34ed17f43d59",
           "start_line": 407
@@ -12062,70 +12062,70 @@
       "selectors": [
         {
           "end_line": 408,
-          "heading": "Fictional condition X:LA-2/c01",
+          "heading": "Standing emergency line uses reviewed language lookup.",
           "source_id": "FIXTURE",
           "span_sha256": "42f57316ee207d314682843eb2129b75c2e17dd11f9ffdaacc6742ec3ff327f7",
           "start_line": 408
         },
         {
           "end_line": 409,
-          "heading": "Fictional condition X:LA-2/c02",
+          "heading": "Intake receipt uses reviewed language lookup.",
           "source_id": "FIXTURE",
           "span_sha256": "ccc3b2b1e21b8056035c110a96341901543cacdef33366e49ae62a6f3461d6f6",
           "start_line": 409
         },
         {
           "end_line": 410,
-          "heading": "Fictional condition X:LA-2/c03",
+          "heading": "Status door uses reviewed language lookup.",
           "source_id": "FIXTURE",
           "span_sha256": "34f7aad67d5dc6bec4eeda5d7ee99d798a59cf36dfd0bcf21dc7bc0355b35703",
           "start_line": 410
         },
         {
           "end_line": 411,
-          "heading": "Fictional condition X:LA-2/c04",
+          "heading": "STOP confirmation uses reviewed language lookup.",
           "source_id": "FIXTURE",
           "span_sha256": "ee32c9df47367951ded30d442622dbcac69c14da4ea93bfa876631b31a19a5fe",
           "start_line": 411
         },
         {
           "end_line": 412,
-          "heading": "Fictional condition X:LA-2/c05",
+          "heading": "STOPALL confirmation uses reviewed language lookup.",
           "source_id": "FIXTURE",
           "span_sha256": "f3c8151089a0ecc997650e686f0a9e29d1d87fe432b89a40b8866eb0998cc0d0",
           "start_line": 412
         },
         {
           "end_line": 413,
-          "heading": "Fictional condition X:LA-2/c06",
+          "heading": "START confirmation uses reviewed language lookup.",
           "source_id": "FIXTURE",
           "span_sha256": "ea6af4232eb09ae6ae4db0e46c217672e393f4dbc2cf0a0b566a97a646e15ae7",
           "start_line": 413
         },
         {
           "end_line": 414,
-          "heading": "Fictional condition X:LA-2/c07",
+          "heading": "No reviewed variant explicitly says English because none exists.",
           "source_id": "FIXTURE",
           "span_sha256": "b8b7589189f30865d924e9db8f15e0615ef0c284d1d91af5e55b749911096a90",
           "start_line": 414
         },
         {
           "end_line": 415,
-          "heading": "Fictional condition X:LA-2/c08",
+          "heading": "No declared language yields English until declaration.",
           "source_id": "FIXTURE",
           "span_sha256": "c41948703c70addbb412fe61868000ec3525908911f9ffd598af3af7b34e2ed8",
           "start_line": 415
         },
         {
           "end_line": 416,
-          "heading": "Fictional condition X:LA-2/c09",
+          "heading": "Words do not infer language from report text.",
           "source_id": "FIXTURE",
           "span_sha256": "f33bd7dc967eb209bf06835185528e69ab7ae266d9c47474dcc4aa0c599f89bd",
           "start_line": 416
         },
         {
           "end_line": 417,
-          "heading": "Fictional condition X:LA-2/c10",
+          "heading": "Reviewed native-template authority and real seating remain separate; broader multilingual promise is retained.",
           "source_id": "FIXTURE",
           "span_sha256": "5168f32916bd0a33664e578bc4a89709640c7148226d45df148292f19d6ec274",
           "start_line": 417
@@ -12250,77 +12250,77 @@
       "selectors": [
         {
           "end_line": 418,
-          "heading": "Fictional condition X:LA-3/c01",
+          "heading": "Machine drafts every needed language.",
           "source_id": "FIXTURE",
           "span_sha256": "3d1e52141c22973e56f5b97d511d78ec4e4cd9236d458204f58a45c499bb9afa",
           "start_line": 418
         },
         {
           "end_line": 419,
-          "heading": "Fictional condition X:LA-3/c02",
+          "heading": "Approver sees every variant beside English.",
           "source_id": "FIXTURE",
           "span_sha256": "eeda4307b86d2bcec4d6a22c5ab3b063b0600362154c97fa38f1e4326a1f339c",
           "start_line": 419
         },
         {
           "end_line": 420,
-          "heading": "Fictional condition X:LA-3/c03",
+          "heading": "Approver signs variants together.",
           "source_id": "FIXTURE",
           "span_sha256": "6d53f34fe5c81fe9c165efac7dbac6d9a24858dc7f4717db783917e5ddf76e6b",
           "start_line": 420
         },
         {
           "end_line": 421,
-          "heading": "Fictional condition X:LA-3/c04",
+          "heading": "Token binds every variant byte.",
           "source_id": "FIXTURE",
           "span_sha256": "6081189561ea53a0ca70ab9b33e476e90166de4b3b5b683078c92fb67c448955",
           "start_line": 421
         },
         {
           "end_line": 422,
-          "heading": "Fictional condition X:LA-3/c05",
+          "heading": "Changed variant requires fresh approval.",
           "source_id": "FIXTURE",
           "span_sha256": "1c9d45aa7bd892d9bde877cc24467b7f56c431082ab67c9ca6f7ba5ae7db3a8d",
           "start_line": 422
         },
         {
           "end_line": 423,
-          "heading": "Fictional condition X:LA-3/c06",
+          "heading": "Reader sees machine-translation mark in their language.",
           "source_id": "FIXTURE",
           "span_sha256": "a85b4c9bdcdace2edc9bfaf63c1fec253e64e1cdccc4eb6b95a69f6daaa1c5da",
           "start_line": 423
         },
         {
           "end_line": 424,
-          "heading": "Fictional condition X:LA-3/c07",
+          "heading": "English appears underneath.",
           "source_id": "FIXTURE",
           "span_sha256": "1d36b03cb589207f4f59d728b0c00ef867e2e23ce7e80be29752c800f1c00847",
           "start_line": 424
         },
         {
           "end_line": 425,
-          "heading": "Fictional condition X:LA-3/c08",
+          "heading": "Fictional fake exercised on each relevant hand, test and run.",
           "source_id": "FIXTURE",
           "span_sha256": "566012941a9c956b7d57283257e3aa943d297c3a720561234d3cfe9314adf3e6",
           "start_line": 425
         },
         {
           "end_line": 426,
-          "heading": "Fictional condition X:LA-3/c09",
+          "heading": "No reviewed template invokes English fallback.",
           "source_id": "FIXTURE",
           "span_sha256": "b86478006a4572a319c46c417ccb84345cfdba7165770ca25bb6e5b4552ac308",
           "start_line": 426
         },
         {
           "end_line": 427,
-          "heading": "Fictional condition X:LA-3/c10",
+          "heading": "Every person-facing mark remains subject to seating.",
           "source_id": "FIXTURE",
           "span_sha256": "b90f5158c210322a40b031ccd75fc66491a98cb9f53d95fc43942b4b84a1b33a",
           "start_line": 427
         },
         {
           "end_line": 428,
-          "heading": "Fictional condition X:LA-3/c11",
+          "heading": "Real route remains subject to activation.",
           "source_id": "FIXTURE",
           "span_sha256": "70bde99b8057aeb5c606bb9227a7d51dd493d89a162db174591aa8e9db8a7bae",
           "start_line": 428
@@ -12398,7 +12398,7 @@
         {
           "authority_selector": {
             "end_line": 429,
-            "heading": "Fictional condition X:WS-1/c01",
+            "heading": "One words document accounts for every person-facing sentence by surface.",
             "source_id": "FIXTURE",
             "span_sha256": "b77d53502f0b88dcc1242541fa5226e6730324037e8401a350749e9c47affa4d",
             "start_line": 429
@@ -12423,49 +12423,49 @@
       "selectors": [
         {
           "end_line": 429,
-          "heading": "Fictional condition X:WS-1/c01",
+          "heading": "One words document accounts for every person-facing sentence by surface.",
           "source_id": "FIXTURE",
           "span_sha256": "b77d53502f0b88dcc1242541fa5226e6730324037e8401a350749e9c47affa4d",
           "start_line": 429
         },
         {
           "end_line": 430,
-          "heading": "Fictional condition X:WS-1/c02",
+          "heading": "False-first truthful drafts do not halt ordinary units.",
           "source_id": "FIXTURE",
           "span_sha256": "bfe7a6222e14f40669e913438c5a3f59ead91be71763a50b7223a1e5898519f6",
           "start_line": 430
         },
         {
           "end_line": 431,
-          "heading": "Fictional condition X:WS-1/c03",
+          "heading": "Unseated sentence renders only fictional DRAFT.",
           "source_id": "FIXTURE",
           "span_sha256": "46d100bbfb668f5c0d3e7b50bb84e3125a28662b95a1f8f456b770a5c776d8f2",
           "start_line": 431
         },
         {
           "end_line": 432,
-          "heading": "Fictional condition X:WS-1/c04",
+          "heading": "Real-campus unseated sentence refuses and stays off activation list.",
           "source_id": "FIXTURE",
           "span_sha256": "8ab84ea44a3b65f2c4888e8d7cae157cc0f445dc05ff3d74842afa2a35fc7702",
           "start_line": 432
         },
         {
           "end_line": 433,
-          "heading": "Fictional condition X:WS-1/c05",
+          "heading": "Words regenerate as units land.",
           "source_id": "FIXTURE",
           "span_sha256": "d3dd399c63d8e9c8160b222052e8652a4f448b8b6831af8f21a7faad3e4807d8",
           "start_line": 433
         },
         {
           "end_line": 434,
-          "heading": "Fictional condition X:WS-1/c06",
+          "heading": "Seating citations are mandatory.",
           "source_id": "FIXTURE",
           "span_sha256": "34bdc24224273009fefac7ceb585046748f17795aa06ffce7f2334e65cb98c84",
           "start_line": 434
         },
         {
           "end_line": 435,
-          "heading": "Fictional condition X:WS-1/c07",
+          "heading": "Owner corrects false words without silently narrowing promise; ACT wire duty remains separate.",
           "source_id": "FIXTURE",
           "span_sha256": "bad1395f15466fadf9ec2aaf8cf48c79480652c10fc56bab0c6f4e90c03a7f51",
           "start_line": 435
@@ -12590,7 +12590,7 @@
         {
           "authority_selector": {
             "end_line": 436,
-            "heading": "Fictional condition X:NP-1/c01",
+            "heading": "Notice page publishes its own content.",
             "source_id": "FIXTURE",
             "span_sha256": "25071aec212d4491cc5e23260448ab8643a02ddaa39c7eb31bb74bbe81b4a476",
             "start_line": 436
@@ -12617,77 +12617,77 @@
       "selectors": [
         {
           "end_line": 436,
-          "heading": "Fictional condition X:NP-1/c01",
+          "heading": "Notice page publishes its own content.",
           "source_id": "FIXTURE",
           "span_sha256": "25071aec212d4491cc5e23260448ab8643a02ddaa39c7eb31bb74bbe81b4a476",
           "start_line": 436
         },
         {
           "end_line": 437,
-          "heading": "Fictional condition X:NP-1/c02",
+          "heading": "Approving seat has campus/person-specific published name.",
           "source_id": "FIXTURE",
           "span_sha256": "58710695abb2ae7349e350eafbbf91e1a70100d6d7de53fa8b1aace0fd640230",
           "start_line": 437
         },
         {
           "end_line": 438,
-          "heading": "Fictional condition X:NP-1/c03",
+          "heading": "Published name may be full name or named role.",
           "source_id": "FIXTURE",
           "span_sha256": "af5467757da36aa833429e118362173b11a37db2b7c54911ea06cd78150e50f2",
           "start_line": 438
         },
         {
           "end_line": 439,
-          "heading": "Fictional condition X:NP-1/c04",
+          "heading": "Notice/status/member surfaces show published name, not internal handle.",
           "source_id": "FIXTURE",
           "span_sha256": "ce6b1d3a9d0c412ffe938665e44d40cbcb06d5d8532d1e7d54c51106a5b998f3",
           "start_line": 439
         },
         {
           "end_line": 440,
-          "heading": "Fictional condition X:NP-1/c05",
+          "heading": "Sealed person identity unchanged.",
           "source_id": "FIXTURE",
           "span_sha256": "27bca49a56fd274dc42c586e6f27e43fe8000026a32425ceb4b91e3f443edce1",
           "start_line": 440
         },
         {
           "end_line": 441,
-          "heading": "Fictional condition X:NP-1/c06",
+          "heading": "Fictional names can be prepared now.",
           "source_id": "FIXTURE",
           "span_sha256": "d71ae9d87685eacf8f6ee63864feeba2d912e25c9f5fded2acce6c8bd0a71d22",
           "start_line": 441
         },
         {
           "end_line": 442,
-          "heading": "Fictional condition X:NP-1/c07",
+          "heading": "Real activation refuses unset published name.",
           "source_id": "FIXTURE",
           "span_sha256": "30b35b19f2ff8b9a8f5832ce7624b6935fba89d380f520eaee63ffaf6ff28471",
           "start_line": 442
         },
         {
           "end_line": 443,
-          "heading": "Fictional condition X:NP-1/c08",
+          "heading": "Old corrected link shows correction first and says corrected.",
           "source_id": "FIXTURE",
           "span_sha256": "144a2b78ea640dfcd1de6b709dcdfa65e7c5957726121a857739a54910acac3d",
           "start_line": 443
         },
         {
           "end_line": 444,
-          "heading": "Fictional condition X:NP-1/c09",
+          "heading": "Original withdrawn words only after every harmed person told or human going.",
           "source_id": "FIXTURE",
           "span_sha256": "4173688a3c614e3d2d6cfe2e833945447254317d1f42fe4de625427a3ef31d34",
           "start_line": 444
         },
         {
           "end_line": 445,
-          "heading": "Fictional condition X:NP-1/c10",
+          "heading": "Until HR-2 condition holds correction appears alone.",
           "source_id": "FIXTURE",
           "span_sha256": "d531a7d43c4977702e9dcee82f926a207e7ffaa332ac8588e2101c6d074617bc",
           "start_line": 445
         },
         {
           "end_line": 446,
-          "heading": "Fictional condition X:NP-1/c11",
+          "heading": "Person-facing marks remain subject to seating.",
           "source_id": "FIXTURE",
           "span_sha256": "dba499b9200fba98ae6ebe7c6f317fd403ed11de7a8188359de3adf7df266c7f",
           "start_line": 446
@@ -12757,28 +12757,28 @@
       "selectors": [
         {
           "end_line": 447,
-          "heading": "Fictional condition X:BLOCK18/c01",
+          "heading": "WS-1/SC-1/SC-2 refresh docket remains.",
           "source_id": "FIXTURE",
           "span_sha256": "bd53a1ec27c7c0e3b7465d738d1bfe745a4b69000096b0cfe55b641b0e6a830c",
           "start_line": 447
         },
         {
           "end_line": 448,
-          "heading": "Fictional condition X:BLOCK18/c02",
+          "heading": "Words regenerate through reviewed instrument64 process.",
           "source_id": "FIXTURE",
           "span_sha256": "d4b15c493e7448a6ab84524df4fe5863709bef1fd4f13d7ce4c8271b22747bee",
           "start_line": 448
         },
         {
           "end_line": 449,
-          "heading": "Fictional condition X:BLOCK18/c03",
+          "heading": "Changed predicate registered as instrument change.",
           "source_id": "FIXTURE",
           "span_sha256": "4b485550c3b277c0ac0a07fbdfe1e6dfefdfb3de02d41bcfea8c9171047f4e2b",
           "start_line": 449
         },
         {
           "end_line": 450,
-          "heading": "Fictional condition X:BLOCK18/c04",
+          "heading": "Ordinary data refresh is distinct from predicate enforcement change.",
           "source_id": "FIXTURE",
           "span_sha256": "7f87ce6dcea9c22abaeddb8062b80c292d33c49a3146fc3445b72d58a354f701",
           "start_line": 450

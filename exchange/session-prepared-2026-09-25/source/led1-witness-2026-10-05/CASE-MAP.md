@@ -33,3 +33,7 @@ A19/A29/B6/B9 and E14/E15/E29 relationships remain in the frozen source-preparer
 ## Proposed finite sabotage
 
 After actual API/integration and normal-import qualification: remove only the appended operational validate_disposition/comparator contribution at the real _refusals method. Run the normal-call changed-Markdown method; its NORMAL_COMPARATOR_OMITTED assertion must fail while the same-interface positive had passed. Record exact one-hunk bytes, actual source/runtime/captures and source trace. Restore exact original callable; the same selected method must pass. No sabotage is authorized or executed by this record.
+
+## Four-correction coverage delta — 2026-10-05
+
+W1/F2 positives use 196 repaired complete operative anchors, three new paired baseline digests and independently rederived views. W2 promotion has the exact checked version-2 change entry, a map-history removal control, and an unapproved-copy digest claim with the original externally supplied baseline retained. Both have honest positives and exact restoration. W6 uses a qualified real constructor root and actual mode-zero/EACCES-or-EPERM unreadability; a bypassing credential or other OS error is setup ERROR, never a skip/red/pass. It asserts shaped SCHEMA for view, null input and finally restores mode, bytes and the same-interface positive. No successor control has executed. W4 literal method/helper remain unchanged; old 602 evidence does not bind the new whole test module.

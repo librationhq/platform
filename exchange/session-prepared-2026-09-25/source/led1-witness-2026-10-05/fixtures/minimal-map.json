@@ -1,6 +1,6 @@
 {
   "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
-  "baseline_sha256": "3132215772f660901935fd1605f7f49519dbeca7a1c0109ca5c0f5deb69b81d6",
+  "baseline_sha256": "3eaa0bf403fba686e02d66757411d5d170cf66e3086c36c147ede13d73adad48",
   "baseline_version": 1,
   "change_log": [],
   "obligations": [
@@ -63,28 +63,28 @@
       "selectors": [
         {
           "end_line": 447,
-          "heading": "Fictional condition X:BLOCK18/c01",
+          "heading": "WS-1/SC-1/SC-2 refresh docket remains.",
           "source_id": "FIXTURE",
           "span_sha256": "bd53a1ec27c7c0e3b7465d738d1bfe745a4b69000096b0cfe55b641b0e6a830c",
           "start_line": 447
         },
         {
           "end_line": 448,
-          "heading": "Fictional condition X:BLOCK18/c02",
+          "heading": "Words regenerate through reviewed instrument64 process.",
           "source_id": "FIXTURE",
           "span_sha256": "d4b15c493e7448a6ab84524df4fe5863709bef1fd4f13d7ce4c8271b22747bee",
           "start_line": 448
         },
         {
           "end_line": 449,
-          "heading": "Fictional condition X:BLOCK18/c03",
+          "heading": "Changed predicate registered as instrument change.",
           "source_id": "FIXTURE",
           "span_sha256": "4b485550c3b277c0ac0a07fbdfe1e6dfefdfb3de02d41bcfea8c9171047f4e2b",
           "start_line": 449
         },
         {
           "end_line": 450,
-          "heading": "Fictional condition X:BLOCK18/c04",
+          "heading": "Ordinary data refresh is distinct from predicate enforcement change.",
           "source_id": "FIXTURE",
           "span_sha256": "7f87ce6dcea9c22abaeddb8062b80c292d33c49a3146fc3445b72d58a354f701",
           "start_line": 450

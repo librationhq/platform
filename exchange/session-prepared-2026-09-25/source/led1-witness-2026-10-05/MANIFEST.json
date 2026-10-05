@@ -1,10 +1,20 @@
 {
   "all_tests_UNRUN": true,
   "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
-  "branch": "codex/led1-independent-witness-20261005",
-  "checker": "N/root separate",
+  "branch": "codex/led1-witness-anchors-20261005",
+  "checker": "A/root separate",
+  "correction_contract": {
+    "bytes": 14650,
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-WITNESS-CORRECTION-CONTRACT-2026-10-05.md",
+    "sha256": "1330e262d3f81d8c8a5e946274e7ae65e01dca35cdc44cb0c5c40190b011ae9d"
+  },
   "first_red_runtime_command_capture_timeout_unbound": true,
   "future_API_fixture_shapes": "Proposed closed fixture bindings, require different instrument-maker/N/root compatibility review before future execution.",
+  "historical_W4": {
+    "scope": "Original 602 only; no successor relabeling",
+    "source_commit": "602c5fafd246f3c36220f53fb91802c4092ab0c1",
+    "successor_executed": false
+  },
   "inputs": {
     "exchange/CAPABILITY_LEDGER.md": {
       "bytes": 125260,
@@ -96,16 +106,16 @@
   "normal_import_boundary_unqualified": true,
   "outputs": {
     "CASE-MAP.md": {
-      "bytes": 4749,
-      "sha256": "bc0dc01d12614475870996b629f45fb7560a08c100f9f786590b7d9af0167a4a"
+      "bytes": 5585,
+      "sha256": "b0e9da6e6a65d05cd20066552d86e4d87026d0c14214f75e9d206995b4628e53"
     },
     "EXPECTED-FACTS.json": {
       "bytes": 15018,
       "sha256": "bc935adad304a25f83fd44ef1db594e283398a15dc076581d2ab5149fde0f932"
     },
     "HANDOFF.md": {
-      "bytes": 7589,
-      "sha256": "47481ef1828dff4fd55805f4c949001661c8fc1a3d6db90ef88ff63e848c4d34"
+      "bytes": 10615,
+      "sha256": "7dbe955c18954722ba34007feaaeb960d9c45fcadf0f526f85a087fc175ad7a4"
     },
     "INCUMBENT-CLOSURE.json": {
       "bytes": 2112,
@@ -116,16 +126,16 @@
       "sha256": "a8a4f9932e14b623014799012b760de640f89a3072efd5c00fb138eb53ea8262"
     },
     "RUN-PROPOSAL.json": {
-      "bytes": 5380,
-      "sha256": "d42c8e656e0138223c6126880c8f55618547a0eb54318d1118d9b1a9a773489a"
+      "bytes": 6082,
+      "sha256": "5e625ef9a941a25e5e27b56650a049cb10f1f6f75c4f96d5c0fd423c860625f7"
     },
     "SEMANTIC-CLAUSES.json": {
       "bytes": 2824,
       "sha256": "1a876a954389d9ca5e9a90a0b1cddea33c7b2cb2941952a86785689cab5e399e"
     },
     "STATIC-CHECKS.json": {
-      "bytes": 3134,
-      "sha256": "b64089abefd5b9a55d9e7c5ff556e8141b4d10c7457c2e3fd9cb57c067d81576"
+      "bytes": 15059,
+      "sha256": "572d2f449f53fb37b8ab5e13cf624a81661a077064cec54a882bfe5a45be4e7d"
     },
     "fixture_tools.py": {
       "bytes": 4900,
@@ -160,8 +170,8 @@
       "sha256": "35f5f9c2ca951249e88ea2801e556003e62b838d3398fc4ba7acd4d31d015af2"
     },
     "fixtures/full-baseline.json": {
-      "bytes": 583188,
-      "sha256": "a327f776d0c9d5e1bb34cda786be82b32f541cf6d4655dc84e4d52cb3419fb95"
+      "bytes": 584226,
+      "sha256": "852fe566ff9dc6ea5c5522b71e0dfd12d653d0eb271bbffd7363d726aa38770f"
     },
     "fixtures/full-ids.txt": {
       "bytes": 4069,
@@ -172,16 +182,16 @@
       "sha256": "1241a896ca3b16596355f74fef2f1c2108b93701b4835e44c89c2e7baf9d0ebc"
     },
     "fixtures/full-map.json": {
-      "bytes": 583192,
-      "sha256": "7245d39aabaff53071697c848d56f44a6f7f9f75d2c425e22c3205fc9261a3b1"
+      "bytes": 584230,
+      "sha256": "1d6ba184195d5372f130b396d4e3ee06b2002324ce121820ed1b05fd39e68f61"
     },
     "fixtures/full-map.md": {
-      "bytes": 4536927,
-      "sha256": "e99e38142bffc2782dd9d29c8a59d42c994050be39a0703e079c6cce6f38f95d"
+      "bytes": 4543213,
+      "sha256": "ce9661884b102340e2013ece8b8f670812777318a8bfb0644d1b7fc1816f63a9"
     },
     "fixtures/minimal-baseline.json": {
-      "bytes": 4723,
-      "sha256": "3132215772f660901935fd1605f7f49519dbeca7a1c0109ca5c0f5deb69b81d6"
+      "bytes": 4802,
+      "sha256": "3eaa0bf403fba686e02d66757411d5d170cf66e3086c36c147ede13d73adad48"
     },
     "fixtures/minimal-ids.txt": {
       "bytes": 42,
@@ -192,16 +202,16 @@
       "sha256": "90756c5a5b3ec41d7d770a509e30828ae09989f5d6930687d629fba17229af7a"
     },
     "fixtures/minimal-map.json": {
-      "bytes": 4727,
-      "sha256": "404d841aadb624f6af5b1562108091b3add183840e76ab38126d254e812458ef"
+      "bytes": 4806,
+      "sha256": "1025d43395492270d7cd29cde54eb0f0731b394ab61893320cf45cc2001315c1"
     },
     "fixtures/minimal-map.md": {
-      "bytes": 36408,
-      "sha256": "9a8ee14415e511788f16b83a7c3146c83a6414a2e08eba8e64b6de76b4a19c3b"
+      "bytes": 36899,
+      "sha256": "be6584948e70f0231ca5eef8fec0fb0087fbeda946543411fa215145242a082d"
     },
     "fixtures/promotion-baseline.json": {
-      "bytes": 587558,
-      "sha256": "a1bb4c92a843abc511ccadb1a939dddef8fbd8228e621fbca14f70945a266f7f"
+      "bytes": 589325,
+      "sha256": "4906c2535f4c84285947cfa6519087ff55a6df29d7510f871ee1b8bc1ac3f8df"
     },
     "fixtures/promotion-ids.txt": {
       "bytes": 4069,
@@ -212,12 +222,12 @@
       "sha256": "9c51eec4782c0de97d5ca1389c041e6bca35d654ec86d55a606d7bcfd3f31cac"
     },
     "fixtures/promotion-map.json": {
-      "bytes": 583221,
-      "sha256": "194b57481911be6c1cb0084c33a8d2234f8c09c730cb97fdd374aacd85eacf99"
+      "bytes": 584988,
+      "sha256": "085d1f8851b3569b14dd653eef32b39a75d4b67a9daa2d6bd80b19a3b7528009"
     },
     "fixtures/promotion-map.md": {
-      "bytes": 4537075,
-      "sha256": "d20d4b221203de61742a3d88f2e4b837f472dbab13d88f6bb339b0b0971faa97"
+      "bytes": 4548342,
+      "sha256": "be58f15e339b0fc56c06474d571a7441c8063cb79a9da859b17345c1b3e6f069"
     },
     "fixtures/records/accepting_door.txt": {
       "bytes": 105,
@@ -248,15 +258,20 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 21021,
-      "sha256": "3797cdb3618be088ea1b4be019bc669a661b428c3a0aa4836b190865d09943b4"
+      "bytes": 24830,
+      "sha256": "2557e6a2806b7e803aa469f15e48454c5601529612a94acc364e092d5bc1b21d"
     }
   },
   "owned_directory": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05",
-  "schema_version": 1,
-  "static_checks": {
-    "bytes": 3134,
-    "sha256": "b64089abefd5b9a55d9e7c5ff556e8141b4d10c7457c2e3fd9cb57c067d81576"
+  "predecessor_commit": "602c5fafd246f3c36220f53fb91802c4092ab0c1",
+  "predecessor_manifest": {
+    "bytes": 10932,
+    "sha256": "9bcb3cd435b9e91943a93010a8d7a019d84ecf8024e1a94408c2704f7e3c36c6"
   },
-  "status": "SOURCE_FREEZE_UNRUN_NOT_SELF_ACCEPTED"
+  "schema_version": 2,
+  "static_checks": {
+    "bytes": 15059,
+    "sha256": "572d2f449f53fb37b8ab5e13cf624a81661a077064cec54a882bfe5a45be4e7d"
+  },
+  "status": "FOUR_CORRECTION_SOURCE_FREEZE_UNRUN_NOT_SELF_ACCEPTED"
 }

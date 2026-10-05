@@ -8,6 +8,11 @@
   ],
   "authority": "Explicit independent witness source-preparation brief; native dispatch NOT supplied by this proposal.",
   "bounded_timeout_seconds": null,
+  "correction_contract": {
+    "bytes": 14650,
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-WITNESS-CORRECTION-CONTRACT-2026-10-05.md",
+    "sha256": "1330e262d3f81d8c8a5e946274e7ae65e01dca35cdc44cb0c5c40190b011ae9d"
+  },
   "cwd": "qualified isolated LED repository root",
   "entry": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/run_w4.py",
   "environment": {
@@ -28,6 +33,7 @@
     }
   },
   "fresh_private_capture_home": null,
+  "historical_W4": "Original 602 operation and red accepted separately; successor whole test module is unexecuted. This historical placeholder is not a new executable operation.",
   "login": false,
   "not_selected": [
     "FutureDisposition",
@@ -48,8 +54,8 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 21021,
-      "sha256": "3797cdb3618be088ea1b4be019bc669a661b428c3a0aa4836b190865d09943b4"
+      "bytes": 24830,
+      "sha256": "2557e6a2806b7e803aa469f15e48454c5601529612a94acc364e092d5bc1b21d"
     }
   },
   "pending_operation_checks": [
@@ -59,7 +65,13 @@
     "Different N/root source and actual operation qualification, then exact root dispatch.",
     "Inspect metadata save before launch; retain original handle/terminal and actual no-resource custody."
   ],
+  "predecessor_commit": "602c5fafd246f3c36220f53fb91802c4092ab0c1",
+  "predecessor_record": {
+    "bytes": 5380,
+    "sha256": "d42c8e656e0138223c6126880c8f55618547a0eb54318d1118d9b1a9a773489a"
+  },
   "runtime_admission": null,
+  "schema_version": 2,
   "selection": [
     "IncumbentPrefix.test_W4_paired_append_loss"
   ],
@@ -129,7 +141,7 @@
       }
     }
   },
-  "status": "PROPOSED_SOURCE_BOUND_W4_ONLY_UNRUN",
+  "status": "SUCCESSOR_SOURCE_BINDING_ONLY_UNRUN_NO_DISPATCH",
   "stdin": "DEVNULL",
   "stdlib_closure": [
     "ast",
@@ -144,7 +156,10 @@
     "unittest",
     "unittest.mock",
     "collections.Counter",
-    "their actual admitted stdlib import closure"
+    "their actual admitted stdlib import closure",
+    "errno",
+    "os",
+    "stat"
   ],
   "stopping_rule": "Any refusal or setup/input/runtime drift stops; no automatic retry or alternative import/loading.",
   "tty": false

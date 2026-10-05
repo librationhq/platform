@@ -3,9 +3,12 @@ Future API/import absence is setup failure, never a meaningful behavioral red.
 Only IncumbentPrefix.test_W4_paired_append_loss is proposed for first firing.
 """
 import copy
+import errno
 import importlib
 import json
+import os
 import pathlib
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -170,6 +173,17 @@ class FutureDisposition(unittest.TestCase):
 
     def test_W2_checked_later_promotion_and_wrong_records(self):
         self.positive("promotion")
+        # Candidate history must match the externally supplied approved baseline.
+        self.paired(lambda d: d["map"]["change_log"].clear(),
+                    {"BASELINE_MISMATCH","PROMOTION_UNSUPPORTED"},label="promotion")
+        def claim_unapproved_history(d):
+            candidate = copy.deepcopy(d["baseline"])
+            candidate["change_log"].clear()
+            d["map"]["change_log"].clear()
+            d["map"]["baseline_sha256"] = sha(json_bytes(candidate))
+            # Keep d["baseline"] unchanged: a claimed digest cannot approve a replacement.
+        self.paired(claim_unapproved_history,
+                    {"BASELINE_MISMATCH","PROMOTION_UNSUPPORTED"},label="promotion")
         for field,value in [
             ("id","ARBITRARY"),("row_id","G-A3"),("baseline_version",1),
             ("base_commit","0"*40),("capability_sha256","0"*64),
@@ -250,10 +264,25 @@ class FutureDisposition(unittest.TestCase):
                "baseline":"exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json"}
         blobs={"map":json_bytes(d["map"]),"view":d["view"].encode(),"baseline":json_bytes(d["baseline"])}
         with tempfile.TemporaryDirectory(prefix="led1-fictional-loader-") as tmp:
-            root=pathlib.Path(tmp);(root/"exchange").mkdir()
+            # Resolve only this newly and exclusively created constructor root.
+            root=pathlib.Path(tmp).resolve(strict=True)
+            for parent in [root, *root.parents]:
+                info=parent.lstat()
+                if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                    raise RuntimeError("SETUP: temporary root traversal is not a real directory")
+            info=root.lstat()
+            if info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)!=0o700:
+                raise RuntimeError("SETUP: temporary fixture root is not exclusively owned")
+            (root/"exchange").mkdir(mode=0o700)
             approved={"schema_version":1,"artifacts":{key:{"path":paths[key],"sha256":sha(value),"bytes":len(value)}
                        for key,value in blobs.items()},"sources":{"FIXTURE":{"path":"fixtures/fictional-authority.txt","sha256":sha(source_reader("FIXTURE"))}}}
-            (root/"fixtures").mkdir();(root/"fixtures/fictional-authority.txt").write_bytes(source_reader("FIXTURE"))
+            (root/"fixtures").mkdir(mode=0o700)
+            for parent in [root/"exchange",root/"fixtures"]:
+                info=parent.lstat()
+                if (stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode)
+                        or info.st_uid!=os.geteuid()):
+                    raise RuntimeError("SETUP: fixture artifact parent is not owned")
+            (root/"fixtures/fictional-authority.txt").write_bytes(source_reader("FIXTURE"))
             for key,b in blobs.items():(root/paths[key]).write_bytes(b)
             inputs,errors=self.api.load_disposition_inputs(root,approved_inputs=approved)
             self.assertEqual(errors,[]);self.assertIsNotNone(inputs)
@@ -274,13 +303,46 @@ class FutureDisposition(unittest.TestCase):
                     q.write_bytes(blobs[key])
                     approved["artifacts"][key].update(sha256=sha(blobs[key]),bytes=len(blobs[key]))
                     self.assertEqual(self.api.load_disposition_inputs(root,approved_inputs=approved)[1],[])
-            real_read=pathlib.Path.read_bytes
-            def unreadable(p):
-                if p==root/paths["view"]:raise PermissionError("fictional read refusal")
-                return real_read(p)
-            with mock.patch.object(pathlib.Path,"read_bytes",unreadable):
-                self.assertTrue(self.api.load_disposition_inputs(root,approved_inputs=approved)[1])
-            self.assertEqual(self.api.load_disposition_inputs(root,approved_inputs=approved)[1],[])
+            view=root/paths["view"]
+            original=view.lstat()
+            if (stat.S_ISLNK(original.st_mode) or not stat.S_ISREG(original.st_mode)
+                    or original.st_uid!=os.geteuid() or original.st_nlink!=1
+                    or view.read_bytes()!=blobs["view"]):
+                raise RuntimeError("SETUP: unreadable control requires the exact owned view")
+            original_mode=stat.S_IMODE(original.st_mode)
+            try:
+                os.chmod(view,0,follow_symlinks=False)
+                denied=view.lstat()
+                if (denied.st_dev,denied.st_ino)!=(original.st_dev,original.st_ino) or stat.S_IMODE(denied.st_mode)!=0:
+                    raise RuntimeError("SETUP: unreadable control identity or mode changed")
+                try:
+                    fd=os.open(view,os.O_RDONLY|os.O_NOFOLLOW)
+                except PermissionError as error:
+                    if error.errno not in {errno.EACCES,errno.EPERM}:
+                        raise RuntimeError("SETUP: unexpected unreadable prerequisite error") from error
+                except OSError as error:
+                    raise RuntimeError("SETUP: unreadable prerequisite was not permission denial") from error
+                else:
+                    os.close(fd)
+                    raise RuntimeError("SETUP: current credentials can read mode-zero view")
+                value,refused=self.api.load_disposition_inputs(root,approved_inputs=approved)
+                self.assertIsNone(value)
+                shaped=[r if isinstance(r,dict) else vars(r) for r in refused]
+                for refusal in shaped:
+                    self.assertEqual(set(refusal),REFUSAL_FIELDS)
+                self.assertTrue(any(r["code"]=="SCHEMA" and r["source_id"]=="view" for r in shaped),
+                                "unreadable view must refuse with its logical source ID")
+            finally:
+                current=view.lstat()
+                if (current.st_dev,current.st_ino)!=(original.st_dev,original.st_ino):
+                    raise RuntimeError("SETUP: cannot restore a substituted view")
+                os.chmod(view,original_mode,follow_symlinks=False)
+                restored=view.lstat()
+                self.assertEqual(stat.S_IMODE(restored.st_mode),original_mode)
+                self.assertEqual(view.read_bytes(),blobs["view"])
+                self.assertEqual(sha(view.read_bytes()),approved["artifacts"]["view"]["sha256"])
+                value,errors=self.api.load_disposition_inputs(root,approved_inputs=approved)
+                self.assertIsNotNone(value);self.assertEqual(errors,[])
 
 class FutureNormalCall(unittest.TestCase):
     def test_W6_real_normal_callable_comparator_reach(self):
