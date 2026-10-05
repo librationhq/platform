@@ -456,3 +456,17 @@ D owns final DL1 composition; A owns LED baseline; N owns independent results/so
 - **Recovery:** safe backup80182 is remotely verified; local7eee preserves latest accepted result doors/checkpoints. Full continuation, raw/private captures and D1 source remain outside that public backup.
 
 Q59/Q60 remain pending; no old question is reopened. Root owns integration; D owns reader/next ACT programme; A owns LED baseline; N independently checks. No new current ledger denominator, integrated floor measurement or operational stranger-clone result.
+
+
+## Delivery map update — 2026-10-05 04:34:10 UTC
+
+| Work / person benefit | Current evidence and location | Owner / checker | Dependency and next action |
+|---|---|---|---|
+| L12 shared authority | COMPLETE through PR322/main2ba; required main CI successful | root / distinct prior doors | Reuse currentmain decisions |
+| DL1 truthful receipt/failure rehearsal | Accepted full local tree7c955 and final reader; remote708, PR323; allsixshards/web/deterministic/oracle successful per freshsecondchecker snapshot; automateddoor could not judge, not approval/refusal | root integration; N and fresh independent landingchecker | R28/R155 two nonbuilder finalbyte signatures and root freshgates, then normal merge/mainCI/localfast-forward; no provider delivery claim |
+| ACT0 fictional activation boundary | Four-E run stopped at classsetup/hostconnection; zero methods. Exactownedretirement accepted, source230 unchanged | D source-only cause investigation / N+root actualresult | Fix proved apparatus defect and qualify next exactprogramme; productbehavior remains unproved |
+| LED1 truthful complete accounting | Ninefile sourceproposal locallydd89; sourcechecks pass; all16floorsUNMEASURED,106finalcellhashes owed | separate witnessmaker pending / N+root | Meaningful incumbent red and independentfixtures, different instrumentmaker, serialcells, binding/gates |
+| RET1 dependable retention | R5 exactprivateproposal prepared, sourcehandback6309/5afaed78; no new installation/nativepass | A proposal / independentqualification pending | N/root qualify and exactonce dispatch after reservation; then actualretentionwitnesses |
+| FD1c usable reporting; QG1 session guard | Prior evidence unchanged; Q59/Q60 unanswered | held bounded scopes | Preserve holds; unrelatedwork proceeds |
+
+No current platform completion percentage is established. LocalC checkpoint and recentACT/RET/LED records need separate qualifiedpublicpreservation; heldC ancestry/privatecaptures never exported. Latest source-only strangerclone remains71fde, no runtimecloneproof at2ba or708.
