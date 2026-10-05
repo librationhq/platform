@@ -1,0 +1,622 @@
+{
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "basis": "New brief explicit boundaries. No exact held product path is guessed here; only authority-named source can later be admitted. S03/S04 are unheld ordinary decision records and were read, not left as a fictitious founder hold.",
+  "entries": [
+    {
+      "affected_rows": [
+        "AC-1"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 966,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "bb97e9ff1714b4e3796e50e99f88d135041a69f714dae30daf5e8f37c9779e67",
+        "start_line": 966
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L966",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "8 scenarios"
+    },
+    {
+      "affected_rows": [
+        "AC-2"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 968,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "599992b8132eb90f4ef5b30a64c446deea80b615c4b3efc8881834e6266a9f01",
+        "start_line": 968
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L968",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "9 authorization mutations"
+    },
+    {
+      "affected_rows": [
+        "AC-3"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 969,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "5de4ce1abf1f666c3835a7b29bef99ca0b22ae2e5d0f1ab8375cac3bc4ee4d45",
+        "start_line": 969
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L969",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "12 named conditions"
+    },
+    {
+      "affected_rows": [
+        "AC-4"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 971,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "ae79d5ccc0f05ab8336abb80c15a532aa22459d79ef81b9546f20ae2bddb2227",
+        "start_line": 971
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L971",
+      "kind": "CHECKED_DERIVATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "8 non-terminal base phases"
+    },
+    {
+      "affected_rows": [
+        "AC-4"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 972,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "e465376a502b9742e84e4f267d7ce620c5aeec9ac61c81df7f2d7c2272c4dd11",
+        "start_line": 972
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L972",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "4 handoff outcomes"
+    },
+    {
+      "affected_rows": [
+        "AC-6"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 976,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "58b968c344bf113190c8cb29ca21955e466c8b33fb7c3265b2c1bf47f27299aa",
+        "start_line": 976
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L976",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "\"top-3 languages\""
+    },
+    {
+      "affected_rows": [
+        "AC-7"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 978,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "603c6dcdfa610b9effb85ccd3ac5fcd8473104023c5d0af0001dbf4f97b49851",
+        "start_line": 978
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L978",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "24 journeys; 6 degraded profiles; the 4 pairs' browsers"
+    },
+    {
+      "affected_rows": [
+        "AC-8"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 981,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "eddb144964ffe6e1577a289f73830c43f1e559de41235261a3eef61ec892a4fe",
+        "start_line": 981
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L981",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "9 surfaces × 8 families"
+    },
+    {
+      "affected_rows": [
+        "AC-9"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 982,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "510ad28b450d81b4a70d6ff3062077b4a616bb3829d68178f76b72609a694f2b",
+        "start_line": 982
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L982",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "8 temporal shapes × 4 domains; 24 probes"
+    },
+    {
+      "affected_rows": [
+        "AC-10"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 983,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "d32af9dd3d71e8b2f9f4e85f865a7b6d50b00f43293c649997b40e045ddff122",
+        "start_line": 983
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L983",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "12 durable boundaries; 5 kill points"
+    },
+    {
+      "affected_rows": [
+        "AC-11"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 984,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "756b7add0aa7bed53bd1959f154336fa5a046ed3fc6c69a3760cdb1a187ff64f",
+        "start_line": 984
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L984",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "20 property classes; 24 axes; harm-critical 8"
+    },
+    {
+      "affected_rows": [
+        "AC-12"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 985,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "feb701ea4852e81c46a2d0a597860be4b93a31dc01f992c8df9deb5fd98f5886",
+        "start_line": 985
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L985",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "30 tamper families"
+    },
+    {
+      "affected_rows": [
+        "AC-13"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 987,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "70907cad6654174ebde7b710c71b23a118e049fff98171a4d7302b4812bff347",
+        "start_line": 987
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L987",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "12 cells (identity × record × coverage) × 10 variants; sealed 8 + 8 + 8"
+    },
+    {
+      "affected_rows": [
+        "AC-14"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 988,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "aa70ae95c367af207fb9ac7b1b3de0958a5192838d4f1e653a9139a73656c509",
+        "start_line": 988
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L988",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "12 lanes; 48 state cases"
+    },
+    {
+      "affected_rows": [
+        "AC-15"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 989,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "3209c54dd906f0b6d3d7b2c8a2c274125b75ae2f149e197dd67ceefe710a6bd5",
+        "start_line": 989
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L989",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "11 perturbations; 16 assertions"
+    },
+    {
+      "affected_rows": [
+        "AC-16"
+      ],
+      "claim_scope": "Historical missing-list inventory plus current exact publication-path absence; not a new source census.",
+      "existing_selector": {
+        "end_line": 991,
+        "heading": "Historical finite missing-list row",
+        "source_id": "PROGRAM",
+        "span_sha256": "552bf77d20015c57de2e0ec059f3404f74b91edea3a5afa591754198c7a93eb1",
+        "start_line": 991
+      },
+      "falsifiable_consequence": "A qualification dependent on this exact list is refused until its published authority or explicitly named checked hidden-list derivation exists.",
+      "governing_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "M:FLOOR.L991",
+      "kind": "RESERVED_ENUMERATION",
+      "next_owner": "Founder publication; independent source baseline checks permitted bytes. Unaffected engineering proceeds.",
+      "object_status": "Exact main ls-tree has no entry.",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "requested_source": "exchange/FLOOR-ENUMERATIONS.md",
+      "requested_unit": "8 surfaces × 2 × 2"
+    },
+    {
+      "affected_rows": [
+        "L-S1",
+        "L-S3",
+        "L-S4",
+        "L-S5",
+        "L-S7b",
+        "I-5",
+        "R-S1.body",
+        "R-S1.forged",
+        "R-S1.oversize",
+        "R-S1.deflection",
+        "R-S1.handoff",
+        "R-S1.sms-stop",
+        "R-S2.funded-key",
+        "R-S2.spend",
+        "R-S2.malformed",
+        "R-S3.session",
+        "R-S3.state",
+        "R-S3.blank",
+        "R-S3.safety",
+        "R-S3.overlay",
+        "R-S4.lease",
+        "R-S4.packet",
+        "R-S5.seat",
+        "R-S5.second",
+        "R-S5.other-seat",
+        "R-S5.session",
+        "R-S5.tenant",
+        "R-S5.body",
+        "R-S5.attest-code",
+        "R-S5.open-escalation",
+        "R-S7.approve",
+        "R-S7.epoch",
+        "R-S7.token",
+        "R-S7.freeze",
+        "R-S7.reject",
+        "R-S7.stop",
+        "R-S7.emergency",
+        "R-S7.expired",
+        "R-S7.rail",
+        "R-S7.instruction",
+        "R-S7.webhook",
+        "R-S7.page",
+        "R-S7b.holds",
+        "R-S7b.discharge",
+        "R-S7b.reject-draft",
+        "R-S7b.reopen",
+        "R-S8.export-gate",
+        "R-S8.egress",
+        "R-OP.session",
+        "R-OP.census",
+        "R-OP.text",
+        "R-OP.reason",
+        "R-OP.names",
+        "R-OP.quarantine",
+        "R-OP.escalation",
+        "R-ALL.tenancy",
+        "R-ALL.roles",
+        "R-ALL.person-data",
+        "R-ALL.shield"
+      ],
+      "falsifiable_consequence": "Custodian must not be presented as the product owner or an appointed operational seat.",
+      "id": "M:GREEN_OWNER_ALLOCATION",
+      "kind": "ORDINARY_ENGINEERING_REVIEW",
+      "next_owner": "Root/N ordinary source review; no founder preference question required.",
+      "requested_source": null,
+      "requested_unit": "Confirm preservation-custodian allocation for 59 GREEN snapshots not present in historical non-GREEN owner table."
+    }
+  ],
+  "held_source_boundaries": [
+    "held router semantics",
+    "held cost SQL semantics",
+    "Reading52:213-214",
+    "private/vault/transcripts/secrets/sealed or founder lanes"
+  ],
+  "holds": [
+    {
+      "authority_selector": {
+        "end_line": 119,
+        "heading": "Ruling138, complete recorded unit",
+        "source_id": "R30",
+        "span_sha256": "f041ac3ed27d7233ccb332aa16089b543ca9076a47eff1b4ac5d01119199c4c1",
+        "start_line": 115
+      },
+      "id": "H:REAL_WIRE",
+      "reserved_act": "Actual provider connection/credentials/real activation; fake software remains separate.",
+      "resolution_id": null,
+      "status": "PENDING"
+    },
+    {
+      "authority_selector": {
+        "end_line": 131,
+        "heading": "Ruling140, complete recorded unit",
+        "source_id": "R30",
+        "span_sha256": "c6b7d3b77a05e272b4bb58b56329ca54e4180fcbdea7663435c42b9f7d8bacf5",
+        "start_line": 127
+      },
+      "id": "H:REAL_SHIELD",
+      "reserved_act": "Real shield officer and named-backup seats; fictional software preparation remains separate.",
+      "resolution_id": null,
+      "status": "PENDING"
+    },
+    {
+      "authority_selector": {
+        "end_line": 152,
+        "heading": "Ruling143, complete recorded unit",
+        "source_id": "R30",
+        "span_sha256": "65f3c386a4b0d2d557b476a2561d6ed2c605a34a8300f60ba2844863ee9cd632",
+        "start_line": 148
+      },
+      "id": "H:PAID_FIRE",
+      "reserved_act": "Each real-provider paid fire requires its current-session founder act.",
+      "resolution_id": null,
+      "status": "PENDING"
+    },
+    {
+      "authority_selector": {
+        "end_line": 466,
+        "heading": "Ruling200, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "053327e03437b611450641d02a6dd56932c711f21228142285042ad0977baa48",
+        "start_line": 466
+      },
+      "id": "H:FLOOR_LISTS",
+      "reserved_act": "Publish missing original lists; no held-lane reconstruction or invented AC3 conditions.",
+      "resolution_id": null,
+      "status": "PENDING"
+    },
+    {
+      "authority_selector": {
+        "end_line": 468,
+        "heading": "Ruling201, whole operative paragraph",
+        "source_id": "R30",
+        "span_sha256": "8e62760c2c9ab94abc89dfb505a9704105440f4cbfd4c2ad62a7840fa978c39d",
+        "start_line": 468
+      },
+      "id": "H:WORDS",
+      "reserved_act": "Real person-facing sentence seating; fictional DRAFT authoring proceeds.",
+      "resolution_id": null,
+      "status": "PENDING"
+    },
+    {
+      "authority_selector": {
+        "end_line": 137,
+        "heading": "Ruling141, complete recorded unit",
+        "source_id": "R30",
+        "span_sha256": "82316dc0c217e2a677c48c5f400f31f712f07d29e0616bc3b23ad67fd75945bd",
+        "start_line": 133
+      },
+      "id": "H:REVIEWS",
+      "reserved_act": "Real auditor/native-speaker contact and contracts.",
+      "resolution_id": null,
+      "status": "PENDING"
+    },
+    {
+      "authority_selector": {
+        "end_line": 210,
+        "heading": "Whole final operative ruling / lawful boundary",
+        "source_id": "FORKS",
+        "span_sha256": "36373ddf794e54e5ba8301419507c23d04f2c47c7ca7b97cbf0f8965a743413a",
+        "start_line": 169
+      },
+      "id": "H:LEGAL",
+      "reserved_act": "Counsel verification remains open; no new legal conclusion.",
+      "resolution_id": null,
+      "status": "PENDING"
+    }
+  ]
+}

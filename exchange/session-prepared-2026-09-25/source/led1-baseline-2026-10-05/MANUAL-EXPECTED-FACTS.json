@@ -1,0 +1,70 @@
+{
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "component_witness_matrix": {
+    "export": "Privacy, as-of, registered-holder and reissue requirements separately exercised.",
+    "floor": "Published mandatory list members, raw denominators and ratified measurement conditions; missing lists cannot pass.",
+    "producer": "Actually invoke source-bound producer and observe output; read-time withholding cannot qualify it.",
+    "wire": "Actual boundary evidence at true class; accept is not reach."
+  },
+  "expectations": [
+    {
+      "basis": "Independent literal contract, not implementation output.",
+      "id": "FACT:F1",
+      "invalid": [
+        "X:LA-3/c0",
+        "X:LA-3/c00",
+        "X:LA-3/c4",
+        "X:LA-3/c004",
+        "X:LA-3/c010",
+        "X:LA-3\\c04"
+      ],
+      "valid": [
+        "X:LA-3/c01",
+        "X:LA-3/c04",
+        "X:LA-3/c09",
+        "X:LA-3/c10",
+        "X:LA-3/c100"
+      ]
+    },
+    {
+      "expected_utf8": "# LED-1 source map\n\n| JSON pointer | type | value |\n|---|---|---|\n| <code>&#34;&#34;</code> | object | <code>&#49;</code> |\n| <code>&#34;&#47;&#120;&#34;</code> | array | <code>&#49;</code> |\n| <code>&#34;&#47;&#120;&#47;&#48;&#34;</code> | str | <code>&#34;&#97;&#124;&#98;&#34;</code> |\n",
+      "id": "FACT:F2",
+      "input_json": "{\"x\":[\"a|b\"]}",
+      "scope": "Format-only manual golden, not full operational-map schema."
+    },
+    {
+      "honest": "Approved valid fixture reaches real normal call and passes original controls.",
+      "id": "FACT:F2-SABOTAGE",
+      "negative": "Identical valid JSON plus changed Markdown earns RENDER_MISMATCH both directly and in actual normal call; restore returns honest result.",
+      "scope": "Witness unmade/UNRUN."
+    },
+    {
+      "id": "FACT:F3",
+      "keep": [
+        "R-ALL.person-data narrow tracked-tree scanner GREEN",
+        "R-ALL.shield narrow read-time withholding GREEN"
+      ],
+      "separate_debts": [
+        "input belt",
+        "elevation producer",
+        "other surfaces",
+        "export redaction",
+        "carrier/person reach"
+      ]
+    },
+    {
+      "id": "FACT:PROGRESSION",
+      "negative": [
+        "one omitted overlap component",
+        "policy without enactment",
+        "static test name without behavior",
+        "candidate self-approved pin",
+        "UNMEASURED AC floor",
+        "unresolved real act"
+      ],
+      "positive": "Synthetic external exact accepted qualification/admission/floor/authority/resolved hold/nonbuilder records cover every condition and overlap and current bytes.",
+      "scope": "Later witness maker constructs synthetic records; no real promotion."
+    }
+  ],
+  "status": "MANUAL_EXPECTATIONS_ONLY_UNRUN"
+}
