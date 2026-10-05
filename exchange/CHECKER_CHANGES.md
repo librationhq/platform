@@ -698,3 +698,28 @@
   - *Not established:* the comment above `_VERBATIM_RECORD` says "so none is an assignable number"; door 4783: "NANPA's assignment status of area code 555 and of 555 line numbers (no network)." and "What is established: none of the three is in the fiction register, and each is refused by every runtime guard and by check 5." Door 4782 likewise ("I verified the `+1555` prefix only").
 - **Revert:** the unit whole, newest first: `git revert` of the landed #5, #4, #3, #2, #1. Reverting the pins alone (#5) re-reddens the tree scan on the three records — the control above. Reverting the cure alone (#4) is not a path: door 4782 reverse-applied it at the tip, "So reverting the cure alone turns its own witnesses red.", and its A2: "so the unit reverts whole, newest first". Door 4783's order, "The revert order is the pins with or after the cure, never alone." No migration and no data. No reversal has been run.
 - **Digest:** the next digest after the landing; it names the three `_VERBATIM_RECORD` rows so that he can strike any (door 4751's A9; door 4783's A3(d)).
+
+*Unnumbered preparation note, 2026-10-03 — DL1 integration, not landed.* The exact carried delivery receipt model and matrix witnesses differ from f05, with their existing maker/review history retained. No existing landing checker, gate implementation, instrument-binding source or registered authority was moved. This is no new numbered register entry and no status/E* promotion. The six qualified report copies and source carry remain subject to D/root checking, actual permitted runtime and candidate CI. G-A3 remains RED/UNMEASURED with its twelve authoritative conditions absent.
+
+
+## DL1 observed local evidence — 2026-10-02T23:32:33.266312+00:00 — ordinary no-instrument note
+
+B is the integration maker; D/root independently reviewed source/copies and observed results. Requested GPT-6.1 Sol High; served telemetry unavailable. T0 ordinary records, off cliff, under the bounded Q37/R237 delivery-receipt release. Earlier no-current-runtime statements remain historical and are superseded only at the following observed scope.
+
+The unchanged source candidate is 9f281a1aa1f772477c9db5a9b3917b7c89bd40c3, tree fcaedfeccfedf8272918861331b9e869dc361dcd, based on f05c1bc6be77437b03643cf3e9b7aac83a8eb36b. delivery_receipt_model.py remains 5923 bytes / e9a046e450cc174262b6880b1d840929b84a67c4652f43c5aaa4e720e4149bff; test_delivery_receipt_matrix.py remains 51143 / 9894057e978d4623f34337d9b4cc93af08bc364fddd97d6d53c53a95675ecd52. All six approved historical report copies remain byte-identical to the prior INTEGRATION identities.
+
+Observed once at the reviewed local Python 3.14 scope: whole matrix 16 tests, tenancy 11, suite-integrity 6, capability-ledger 3 and archmap 13, each native 0 / OK: 49 tests total. archmap --check and stranger.check_source separately exited 0. CI still uses Python 3.12 and was not run on this candidate. The suite-integrity selection imported/collected 154 modules; their other test bodies did not run. Capability-ledger success does not re-accept historical GREEN rows. One Starlette deprecation warning was observed; no installation or dependency change occurred.
+
+The two owned DB child runs ended and exact container 4805 was absent after each. No final port, volume or all-descendant closure is established. Tenancy exercised an existing temporary non-superuser fixture; matrix used the fixture owner. These facts establish neither production RLS/authentication nor a real provider.
+
+Evidence on record branch claude/checkpoint-continuation-20260923, beneath exchange/session-prepared-2026-09-25/:
+
+- makers/CODEX-DL1-MATRIX-TENANCY-RUNTIME-2026-10-03.md: 13672 / 3adcc7d0bdb103812f4980a172f8dae1e91d33225f9d5daa5824d08c7c9a36a2.
+- makers/CODEX-DL1-FIVE-NONDB-CHECKS-2026-10-03.md: 10082 / b1aaf0e61a551becc08316d409e446aee6a9219791e269be293c77d337d705cb.
+- makers/CODEX-DL1-THREE-REQUALIFIED-CHECKS-2026-10-03.md: 13111 / 65cdf8be04f66a2f27743d146e2aaae0f66714d81020f9c0677a91c452712745.
+- doors/CODEX-DL1-OBSERVED-RUNTIME-DOOR-2026-10-03.md: 21142 / 0e0c137951487aa5ff85ca59b3725d39c6f7914b34be86fca1272dd88533162d, PASS only for its captured selections.
+- Raw capture homes captures/dl1-nondb-2026-10-03/, captures/dl1-db-2026-10-03/ and captures/dl1-requalified-2026-10-03/ preserve their original bytes. Their PRESERVATION manifest SHA256s respectively are 02b81e62d85d35cbc8e2e97d306488feb050ad44540349758c101859df19130f, 371c4d79dc8c457fc393b6e7277d87ed9a15726b48dee9ecfbdf7b634e827127 and 2e11462272f407690ebb902a9e54d11e010456c5c7ebee825151e74a24738949. Raw captures and account locators are not copied here.
+
+NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
+
+No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
