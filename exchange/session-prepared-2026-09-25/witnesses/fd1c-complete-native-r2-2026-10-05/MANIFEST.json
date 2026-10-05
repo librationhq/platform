@@ -1,0 +1,71 @@
+{
+  "owned_files": {
+    "COVERAGE.json": {
+      "bytes": 779,
+      "sha256": "2a8356e99c8ecef95e81e3dbced129a9bfb308b7a7dfcc9c6f181dfdfcbc8ca6"
+    },
+    "HANDOFF.md": {
+      "bytes": 7998,
+      "sha256": "52b7b40eb5e02acac143cf5806d92b9ba26335c667b048c4f2253cd98881cd2d"
+    },
+    "IN_PROGRESS-MANIFEST.json": {
+      "bytes": 4398,
+      "sha256": "7697ffc128ad73315f5f12addbd8e16a65520116498ef0650944d8f0c912dc20"
+    },
+    "IN_PROGRESS.md": {
+      "bytes": 1110,
+      "sha256": "61289c29aa9be47ebbca2923014d4d5b9de83217d0a111891e36cf2310def0ce"
+    },
+    "SOURCE-HISTORY.json": {
+      "bytes": 2084,
+      "sha256": "02955f353656ba77d5c277163a4bfa8fc96a6b8c3c1a6b670353f01e11526778"
+    },
+    "__init__.py": {
+      "bytes": 84,
+      "sha256": "2ea68997ef947968e40d67935a363c7355790d2682de765cd6c8b955db6e23d7"
+    },
+    "baseline.py": {
+      "bytes": 13981,
+      "sha256": "d748c6ce87af9fc2e4cb2229e82a5bd7612a2cd78b32181dc8125f9b474126f7"
+    },
+    "contracts.py": {
+      "bytes": 6892,
+      "sha256": "28948318b2b5ba8ec5536395ddb099cc87f2b1e2822dbd504e659ba9d54755e4"
+    },
+    "native_faults.py": {
+      "bytes": 17019,
+      "sha256": "08ead1dee2a20b3c40f3dab76a6381498f610ec904895b050487bfabb2e28eec"
+    },
+    "native_fixture.py": {
+      "bytes": 14698,
+      "sha256": "156ab8f7bdfb5c31562577c08d4d535bb60911dab4b66759c02cd4cf8f398e44"
+    },
+    "native_lifecycle.py": {
+      "bytes": 18247,
+      "sha256": "bb212b9b22ce75b50c88414f09b85d2910b0d00ab62635d063506842b12929df"
+    },
+    "native_records.py": {
+      "bytes": 9226,
+      "sha256": "b862600d454c0a820e0dedd44b388fa79e94bdd25be61fb7038d0ee73ecd1503"
+    },
+    "normal_mount.py": {
+      "bytes": 13720,
+      "sha256": "8910be94ef5409ba53848406cf5bc0920661f8069a2430fc9213ba6768d5b682"
+    },
+    "test_fd1c_native.py": {
+      "bytes": 90026,
+      "sha256": "eac8050fb63f494ff70b23b3381612e098e26eb33e5e6e0613d483f190c9b597"
+    },
+    "test_owned_operation.py": {
+      "bytes": 10718,
+      "sha256": "f83ce598301cd92dc48c93bea89b60b5c9eaccb22b8ed8791808b8533a037534"
+    }
+  },
+  "product_basis": "afb178b537779feb751dd827b3aa36538cd56d9c",
+  "runtime": "UNRUN",
+  "safe_parent": "416106a2ade1a8987a5ca6474fb76cb1f44ffa02",
+  "schema_version": 1,
+  "source_read_scope": "Owned source plus already-admitted product functions/schema units. No held transitive body.",
+  "static_checks": "AST parse/compile only; no source module imports or execution",
+  "status": "IN_PROGRESS_SOURCE_CHECKPOINT_UNACCEPTED"
+}

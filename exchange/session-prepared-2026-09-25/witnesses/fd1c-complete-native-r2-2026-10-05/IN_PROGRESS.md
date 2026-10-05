@@ -1,0 +1,5 @@
+# FD1c coherent witness/fixture successor — source checkpoint
+
+T2 fictional acceptance apparatus; execution and activation unarmed. The original six-file package and accepted incumbent one-GET red are unchanged. The new package starts with four authenticated original Python sources; subsequent source corrections are identified in SOURCE-HISTORY.json and the final manifest. Concrete native driver records, lifecycle, real SQL faults and normal-app mount adapters are saved. The final product source basis is afb178b537779feb751dd827b3aa36538cd56d9c, independently source-reviewed; the witness worktree retains safe 416 product bytes and must not import them as the final subject.
+
+IN_PROGRESS: native constructor, owned host snapshot/restart, supported browser/AT and source-variant joins, focused F1/F2/F3 methods and complete static manifest/handback are unfinished. Shared actual product AUTHORITY across web mount and ordinary workers is required. No product import, execution, SQL, native resource or behavior acceptance has occurred. This checkpoint is not source-complete or independently accepted.
