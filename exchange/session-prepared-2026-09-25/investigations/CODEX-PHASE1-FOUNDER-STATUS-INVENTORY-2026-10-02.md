@@ -470,3 +470,31 @@ Q59/Q60 remain pending; no old question is reopened. Root owns integration; D ow
 | FD1c usable reporting; QG1 session guard | Prior evidence unchanged; Q59/Q60 unanswered | held bounded scopes | Preserve holds; unrelatedwork proceeds |
 
 No current platform completion percentage is established. LocalC checkpoint and recentACT/RET/LED records need separate qualifiedpublicpreservation; heldC ancestry/privatecaptures never exported. Latest source-only strangerclone remains71fde, no runtimecloneproof at2ba or708.
+
+
+### Delivery changes after the 04:55:41 UTC DL1 merge
+
+- DL1 receipt witnesses and evidence are on main a2eed0df, exact tested tree7c955. Required PR checks and two independent reviews passed; primary main is clean and synchronized. Main CI37265581314 remains underway at the 04:59:32 UTC observation. No application-code change or real delivery claim follows.
+- Review and current witness records are safely backed up at ad6ef609 on the existing evidence branch, with remote equality verified. Held continuation ancestry and excluded source/private evidence remain local.
+- Current source recovery is incomplete: the anonymous clone failed authentication before any source checks. Actual repository visibility is private. N prepares a normal authenticated source-only clone; root qualifies it. Operational stranger reproduction remains owed.
+- ACT/RET share a source-level host-readiness gap. ACT observed connection refusal; RET did not reach CONNECT. A resolves one transport design against actual isolation requirements, with a different checker before remedy. No native run is armed.
+- D continues LED witness source after a model-capacity interruption; N qualifies the exact baseline's disclosure for preservation. Neither is accepted ledger behavior. Q59/Q60 remain pending; unrelated work continues.
+
+
+## Delivery update — 2026-10-05T05:39:56.666652+00:00
+
+| Capability / person benefit | Actual state and dependency | Owner / independent review / next action |
+|---|---|---|
+| DL1 truthful receipt evidence | Integrated maina2eed/tree7c955; normal PR323 plus local gates and main CI37265581314 succeeded. Witness/evidence addition; no new application/migration or real-delivery claim | Root integration, N/E independent landing doors; retain accepted evidence |
+| Recovery on another computer | Authenticated source clone matches1798 entries and passes fsck; operational dependencies/journeys unproved | N operator, root actual receipt/inventory verification; later runtime reproduction |
+| LED1 complete honest capability accounting | Nine-file baseline proposal remote d07;40-file witness source remote602. Baseline unapproved, final cells/denominator unfinished; all16floors UNMEASURED | D witness maker, A/root checker; exact W4 run dispatched, then different instrument maker |
+| ACT0 fictional-only closure; RET1 retention recovery | Native ACT setup failure reached zero methods. RET host transport prerequisite unproved; R5 unarmed | E transport investigator, N/root checker; cached ACT help prerequisite read-only qualification now, no resource dispatch yet |
+| FD1c accessible report submission | Source retry held Q59; accepted incumbent failure retained | Wait on reserved release while LED/ACT proceed |
+| QG full protective entry | Q60 held-source admission unanswered; narrow existing proof retained | Exact held scope waits; no broad hold release |
+
+Backup confirmations: d07d0a22a629f5b422a00daeedf64caa3467ef59 and602c5fafd246f3c36220f53fb91802c4092ab0c1 match remote; clean primary maina2eed matched GitHub. Unfinished source remains separate from acceptance. C/held5a/private/raw material stays excluded. Existing spending and real-world holds survive; no cost-closure prerequisite.
+
+
+### Current work — 2026-10-05T05:55:38.637701+00:00
+
+W4 meaningful red is independently accepted; N is making the complete staged disposition instrument. A is checking the finite fictional selector-heading mismatch before D repairs fixtures. All original witness/source evidence remains preserved. ACT selected executable failed before payload; root/D verified removal acknowledgement plus corrected exact-ID absence, with the initial false closure retained and withdrawn. No native programme is armed; transport cure and RET R5 remain unproved. Main a2eed and prior CI/source-clone facts stand. Q59/Q60 remain held.

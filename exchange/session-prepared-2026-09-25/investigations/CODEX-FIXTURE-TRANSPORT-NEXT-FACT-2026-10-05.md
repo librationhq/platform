@@ -1,0 +1,17 @@
+# Fixture transport: the next fact
+
+2026-10-05. Source-only T2; activation off. Root and a different checker judge. No native operation occurred.
+
+**The next fact is whether ACT's exact cached image contains the BusyBox netcat applet with the required argument behavior.** The admitted sources establish no raw-byte forwarding executable. A private, unarmed proposal now specifies one exclusively created, hardened, network-none container whose sole payload requests that applet's help. It runs no PostgreSQL server, initialization, SQL or migration and creates no bridge/provider route. Source/operation review precedes every native action.
+
+Root corrected the first draft's image attribution: ACT's cached image and RET's cached image are distinct. The private additive ACT correction binds the authenticated, narrowly admitted configuration projection, including its declared-volume set. Explicit tmpfs covers that set to prevent anonymous persistent storage. Readonly root, nonroot UID/GID, dropped capabilities and no-new-privileges are proposed probe strengthening; they are not claims about ACT's original server controls. The earlier RET-image draft remains unchanged and unrun. Neither image's executable fact transfers to the other.
+
+First technical choice, conditional on qualification: one bounded owned listener on the selected host-loopback port forwards each connection through non-TTY Docker exec to a fixed container-loopback byte-stream executable. It adds one host forwarding unit plus host/container children per connection and preserves the DB image/storage/resource controls. Literal destinations, separate diagnostics, original process handles, bounded child supervision and acknowledged exact-ID retirement are required. No protocol responses are fabricated.
+
+Second technical choice: an explicitly supplied static forwarder in one immutable, hardened sidecar sharing the DB's network namespace. It additionally needs a binary, reproducible build dependency, admitted cached image and owned container lifecycle. None is admitted here; this choice remains unavailable under current cached/no-acquisition constraints.
+
+Help bytes and exit settle only the observed executable/applet fact. They establish no raw-byte/EOF behavior, host-driver connection/authentication, installed-engine internal-plus-isolated firewall/DNS enforcement, complete outbound denial, or future listener/perconnection-child cleanup. Successful connection or network metadata alone also cannot prove outbound denial. No provider call, global firewall change, image acquisition, new controller or fallback discovery is proposed. Any future uncertain handle, identity, storage or retirement blocks reuse.
+
+Repository-relative basis: `exchange/session-prepared-2026-09-25/investigations/CODEX-ACT0-E-R2-HOST-CONNECTION-DIAGNOSIS-2026-10-05.md`; `exchange/session-prepared-2026-09-25/investigations/CODEX-RET1-HOST-TRANSPORT-GAP-2026-10-05.md`; the admitted `source/act0-tmpfs-cure-2026-10-05/packages/spine/tests/db_util.py` and `source/ret1-u4-fixture-2026-10-03/ret1_owned_backend.py` under that same prepared record. The longer transport-design report contains private coordinates, remains local and is not cleared for export. This synopsis carries no private proposal path, configuration contents or command vectors.
+
+Stop: the ACT capability operation is prepared for independent source/operation review, not accepted or armed. The executable uncertainty remains open. Original programmes stay closed and R5 stays unarmed.
