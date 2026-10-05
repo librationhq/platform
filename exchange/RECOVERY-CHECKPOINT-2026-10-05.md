@@ -188,3 +188,22 @@ The fresh makers/CODEX-LED1-PS155-REGISTRATION-RECOVERY-2026-10-05.md under this
 ACT source proposal10500/SHA2564958f9ed035e3e23b3042ea114e90fea6f57863800343c41aabe3bc99254f8d0 and inert reader12994/SHA256700e6c99d0ac02d6f6a5a4514458b9675e92c632eb584094a43d77f46b80df48 remain private, unarmed and unexecuted. Their bodies, paths, commands/environment and raw evidence are excluded. No image/executable or transport fact is earned.
 
 Main a2eed0dfb42a3416b5ef437168285d245d555c81, its prior CI and accepted source-only clone scope are unchanged. Q59/Q60 and all original publication/source holds remain. Only these seven new ordinary records and pointer suffix are prepared; no held C/5a ancestry, ACT raw/design or D1/private data is copied. An initial preparation7d4121 stopped before any write on the old failure-handback pin after its authorized append; the current frozen version was then read and authenticated. No guard refusal occurred.
+
+
+## Additive selected LED API R2 result and pending source work
+
+A independently checked the closed selected API programme; root read the complete result door and concurred with actual native evidence. The accepted scope is twelve selected methods and 115 passing subtests, wrapper native 0 and child native 0, exact owned-child reaping, unchanged sources and empty owned temporary fixture parent. Original R1 apparatus failure, its finite diagnostic and original W4 red remain historical.
+
+Under exchange/session-prepared-2026-09-25, the exact preserved records are:
+
+- doors/CODEX-LED1-API-R2-RESULT-INDEPENDENT-DOOR-2026-10-05.md: 6494 bytes / SHA256 7b0fd0740bd2591c976d656d3697253fc3260cca64921e727a1d95a02e3d2aef.
+- doors/CODEX-LED1-API-R2-APPARATUS-INDEPENDENT-DOOR-2026-10-05.md: 5163 bytes / SHA256 974eae176471ca45a6900a04173c5d161a17e00de79bae4ab3837d9f61627140. N checks apparatus, not behavior of his own instrument.
+- makers/CODEX-LED1-API12-APPARATUS-FAILURE-HANDBACK-2026-10-05.md: 10296 bytes / SHA256 bf966afd29ede4205ddbc09727a5be505f4395475f27efec1a48ede90f7dce32; prior 5299-byte record preserved.
+- briefs/CODEX-LED1-OPERATIONAL-DATA-MAKER-2026-10-05.md: 8348 bytes / SHA256 e7de447c73b952a3762985ad783d9f71c3251ba9322c10fc552c5e8de09296a8; prior 7008-byte brief preserved.
+- makers/CODEX-LED1-PS155-REGISTRATION-RECOVERY-2026-10-05.md preserves its prior 3414 bytes and only the exact additional PS155 R2 applicability suffix, with relative source range and predecessor/full identities.
+
+Witness ab4b85bebafb7d520503ac96e528bdc6b22e88df and instrument b469ab3a8582b12d8fd26ff69d4c933de08223fc are unchanged. Selected API acceptance is not normal-call/full-guard acceptance, real baseline approval, main integration or a measured floor. A resumed with the same authorized model; readable operational data is underway and remains unbacked at this checkpoint. The ACT sparse-target, immutable-interpreter/supplier and concrete-literal corrections are pending and unarmed; no cached OS, executable or transport conclusion follows.
+
+Exactly these six ordinary record paths are prepared, with original prefixes intact. Private commands, raw captures, absolute local coordinates, held C/5a ancestry, D1 exclusions and ACT raw/design are not copied. The initial copy200cbb saved the exact new result door, then stopped at a missing json import in its reporting statement. Read-only83e989 authenticated that sole partial copy; only the remaining five authorized writes resumed. No guard refusal or source execution occurred.
+
+Q59/Q60 and all specific holds remain. No staging, commit, push, runtime or resource action is performed by this copy step; root independently reviews before publication.

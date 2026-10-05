@@ -19,3 +19,19 @@ PS-155: child wait 120.0 seconds, exact-owned-child TERM grace 2.0 seconds, and 
 Successful inspected preparation and preserved prelaunch metadata must precede a separate once-only supervision dispatch. The exact Python uses -I -S -B. Positive classification requires the actual twelve ordered start/stop/success callbacks, twelve tests and zero failures, errors, skips, expected failures or unexpected successes, together with intact custody, source equality and empty owned temporary parent. Wrapper exit zero alone proves no test pass. Setup, denial-prerequisite, timeout, signal, restoration, capture or retirement failures remain nonpositive; no automatic retry or silent extension is authorized. An unreaped child leaves root and the executing hand responsible for its recorded PID; no descendant or global absence is claimed.
 
 Registration executes nothing. It accepts no real baseline, bound normal checker, floor, product capability or main landing. The original intentional W4 failure and both FutureNormalCall methods are excluded. No database, container, provider, paid run, sealed change, real-world activation or held-source access is added. The founder may strike these provisional values; every specific hold remains.
+
+
+## Additive exact PS155 R2 applicability recovery
+
+Source: exchange/PROVISIONAL_SETTINGS.md. Predecessor source version: 85202 bytes / SHA256 783116b80c855aeb31e9acb0e62164285a4e7e49e30dd447a0655ec0e41097e7. Full source version: 86981 bytes / SHA256 56d7b57a77e92edcf68d875ec2e9baf19d8709b71a3504bdbd6dec403396cde1. Exact source suffix: byte offsets 85202 through 86981 exclusive, 1779 bytes / SHA256 d90651ab870154f05da8ea089170fb2df6346ecbfb26a639991123e8cdb29f2f.
+
+Only that original suffix follows, including its initial newlines. Existing registration recovery bytes remain unchanged. Registration itself executes nothing; the later selected-result door records the independently checked R2 outcome.
+
+
+### PS-155 applicability — independently reviewed API12 R2
+
+Same 120.0-second child wait and 2.0/2.0-second owned-child termination/reap bounds now apply to the separately reviewed R2 proposal, 382044 bytes / SHA256 1ad4cfce5f2b3bbe3dfc1d0d3458871ca3c75b66874e8275a1e6cec797619952; custody547/46eec306cbba260129e6f816bf06a3e9a4a3c481cdea070205a9df9e53db39a1. Root668d24/03417f and different apparatus checker N aac155/383ece verified the complete finite difference and unchanged parent algorithms, actual source/runtime/supplier bindings, twelve selectors, test assertions and bounds. N does not accept behavior of his own instrument; A/root retain that duty.
+
+The original attempt is preserved as apparatus failure before API loading, wrapper0/child2, no executed tests. The separately qualified diagnostic5431/c2bb6abdaf4995a2416817df39d67ece633f4bd1b34ce75e19ea081a7d86817e observed all three supplied values intact and only the named platform locale key in addition. Root1fdf5d/A7f61f9 checked those finite predicates. This does not retrospectively observe the first child's environment or identify the native writer.
+
+R2 uses fresh exclusive custody. Its only executable correction records finite startup/environment predicates and allows that one platform-key name while requiring exact PATH/LC_ALL/TMPDIR values and rejecting every other key before API loading. No platform-key value or unknown name/value is printed or accepted as configuration. All product and witness bytes are unchanged. Independent review, inspected successful fresh preparation and separate exact once-only dispatch precede execution. No automatic retry, changed numeric value, relaxed test assertion, API pass, normal-binding acceptance or expanded authority follows. Every prior hold remains.

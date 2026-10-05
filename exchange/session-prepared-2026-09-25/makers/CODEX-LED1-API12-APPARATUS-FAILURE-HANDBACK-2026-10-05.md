@@ -44,3 +44,42 @@ The separately reviewed runtime-only diagnostic ran once: fac3bd native0, tool w
 Both snapshots preserved the three supplied values, found only the named platform locale key __CF_USER_TEXT_ENCODING in addition, and reported no unknown keys. LC_CTYPE, LANG and LANGUAGE were absent; LC_ALL remained C. All isolated/no-site/no-bytecode flags were true. No change occurred across the exact child standard-library imports. The platform-key value was neither reported nor used as an acceptance value; no environment dump occurred.
 
 This observed runtime instance reproduces why strict three-key equality is false. It does not identify the native writer or retrospectively observe the original failed child's environment. Diagnostic0 is not an API result. No API/helper/witness import, environment mutation, source change or replay occurred. Any finite operation successor remains separately reviewed and unarmed.
+
+## Additive R2 operation proposal — unrun
+
+Root authorized a minimal operation successor after independent acceptance of the finite diagnostic observations. R1 files remain unchanged. Fresh proposal alias libration-led1-api-proposal-r2-20261005 contains INVOCATION.json382044/1ad4cfce5f2b3bbe3dfc1d0d3458871ca3c75b66874e8275a1e6cec797619952 and CUSTODY.json547/46eec306cbba260129e6f816bf06a3e9a4a3c481cdea070205a9df9e53db39a1. Its future run home remains absent.
+
+Only the startup predicate changes: preserve exact PATH/LC_ALL/TMPDIR values and reject every other key outside those three plus the observed named platform locale key. That key's value is never read, dumped or pinned. Finite expected-value/presence/unknown-key predicates are printed before the remaining standard-library imports and retained in any later result. Unexpected values or unknown keys still fail apparatus setup.
+
+The literal child is8559/f5711d14fbbc83f783287765dd8c9d981e6deacc2b49b4e254147509286693eb. Preparation61962/da2c41e119e2a0406a1810631d187084bbc9d5bf31818accc81d3b889cb245d4 and supervision64436/102d5d1dc6df270b4925f4d59c777588810a85d6f2b0a95b8c6d99373a29552a preserve every executable parent AST statement outside their exact embedded binding.
+
+Inert child reversal of the declared startup changes and fresh run alias reproduces the whole R1 child. Binding reversal reproduces the whole R1 binding. All42 witness pins, staged API,297 supplier nominations, interpreter,12 selectors/test assertions/import union and120/2/2 bounds are unchanged. Successful exclusive save8f4eef and actual saved-file differential readc17278 verify these joins and0700/0600 custody.
+
+R2 remains UNRUN. N/root separately qualify the apparatus correction and PS155 applicability; actual API behavior is judged by A/root. Fresh preparation and separate supervision dispatch are still owed. No automatic retry or production source/binding acceptance is inferred.
+
+## Additive R2 actual API programme — independent judgment pending
+
+Root separately dispatched the unchanged R2 preparation and supervision after fresh prelaunch inspection and PS155 applicability. Preparation original89331/aff44a endedde542c native0, PRELAUNCH11969/4d0bb242dc55f092b2a92a4ccbba76ee8bd9d98dc85c512e732bd6fc65ac845e. Supervision original55419/193395 retained polls a40bbe,2e1eb1 and terminald1457b.
+
+**Actual wrapper0 and child0; testsRun12.** Real callbacks record12 ordered starts,12 successes,12 stops and115 successful subtests. Errors, failures, skips, expectedFailures and unexpectedSuccesses are empty. Complete stderr reports all12 selected methods and “Ran12 tests” with OK. These are selected API/fixture results, not production baseline approval, normal-call or full-guard acceptance.
+
+Run alias libration-led1-api-run-r2-20261005 preserves:
+
+| File | Bytes | SHA256 |
+|---|---:|---|
+| TEST-RESULT.json |47591|33708cc3df34f95277938885daf569725f694ef466fb2bfe27a7b3c4066258b3|
+| TERMINAL.json |11447|05a10daa083e5e7d25a483fd3ceb469a4527613b0fd5d05f128913071cf72cc5|
+| SOURCE-AFTER.json |10453|b365bd191639e97e920506d00a887e35e1e6370a07b2a130ad9762cf93909a4b|
+| API.stdout |374|b39e7852101d859a16ccbfce122d5741dca88645cf4f13c233eafd3f94816238|
+| API.stderr |1886|3eeb0f7ee82a8946ec5cc1ce8dd0c7979469a2034f4111b51f80a568756177e6|
+| TOOL-RECEIPT.json |2535|6a6c8c5d9c8306721aff6bb82b676a637ac7f800850813d7d1fd46fe748a8733|
+
+Whole actual result/stream/mode inspection87d8ab joins the recorded pins; exclusive private tool-receipt saved73286 retains every original tool result. The exact child was reaped without timeout, signal or supervisor error. Source-before/after equality holds; the owned temporary fixture parent is empty. Captures are current-owner regular0600 single-link files under0700 directories. No global or descendant absence is claimed.
+
+Startup and later finite predicates both preserve all three supplied values, allow only the observed named platform locale key and report no unknown keys. No platform value is read or disclosed. The selected W6 method passed its real unreadability/restore assertions; no permission control was substituted by a manual callback.
+
+Actual suite elapsed69.307s, child-record interval69328579375ns and supervisor interval69467373625ns are distinct. Actual tool waits1.001983834s,5.002503042s,20.001309708s and0.000020917s are preserved separately and do not constitute full child lifetime.
+
+A/root independently adjudicate behavior; N qualifies apparatus only. Both normal-call methods and intentional original W4 failure were excluded. Original R1 failure, diagnostic,602 evidence and frozen source histories remain unchanged. Production binding, actual baseline/cell integration, full normal guard, gates/CI and landing remain owed.
+
+Record precision: the actual native footer is "Ran 12 tests in 69.307s" followed by "OK". The tool-receipt save reference above is d73286. The compressed footer spelling and shortened receipt reference above do not replace the retained raw records.
