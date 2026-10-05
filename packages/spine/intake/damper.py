@@ -781,7 +781,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # axis as the limiter itself (tenant × channel — never a person)
     # makes the decision serial without a lock table.
     cap = ADMISSION["unverified_per_window"]
-    with ordinary_receipt_transaction(conn), conn.transaction():
+    with ordinary_receipt_transaction(conn, drain=True), conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))
@@ -924,7 +924,7 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     payload behind would keep the reporter's words and contact in a
     table no crypto-shred touches.
     """
-    with ordinary_receipt_transaction(conn):
+    with ordinary_receipt_transaction(conn, drain=True):
         return _drain_locked(conn, tenant_id=tenant_id,
                              source_channel=source_channel, limit=limit)
 

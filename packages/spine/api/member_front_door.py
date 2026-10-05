@@ -376,7 +376,8 @@ def install(target, *, connection, report_model, admission_validator, producer,
                     raise
                 # The earned commit remains a receipt even if connection.close fails.
             if response_kind == "json":
-                return JSONResponse(earned, headers=HEADERS)
+                return JSONResponse(earned, status_code=201 if earned["initial_disposition"] == "admitted" else 202,
+                                    headers=HEADERS)
             return RedirectResponse(earned["receipt_path"], status_code=303, headers=HEADERS)
         except attempts.InvalidFields as error:
             # Authentication/eligibility happened before validation; recheck before refill.

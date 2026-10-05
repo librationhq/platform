@@ -208,7 +208,7 @@ class ReadScope:
 
 
 class Authority:
-    """Nonrestored process owner, serialized with every attempt transaction.
+    """Nonrestored process owner, serialized with owned attempt/drain transactions.
 
     Constructed by the trusted deployment/fixture, never from a request/GUC.
     The policy owner supplies actual clock rows, source association and cleanup.
@@ -220,6 +220,11 @@ class Authority:
         self._active = 0
         self._serving = False
         self._admitting = False
+        # Initially unbound legacy drains remain usable. Explicit quiescence
+        # closes their entry too, until a qualified bind reopens this owner.
+        self._drains_open = True
+        self._drain_cuts = 0
+        self._drain_stopped = False
         self._profile = None
         self._generation = None
         self._key_id = None
@@ -239,7 +244,7 @@ class Authority:
         if not all(callable(x) for x in (source_owner, read_owner, cleanup_owner, worker_ready)):
             raise Unavailable()
         with self._condition:
-            if self._active or self._serving:
+            if self._active or self._serving or self._drain_cuts:
                 raise Unavailable()
             # The caller must supply a genuinely new, outside-restored-store G.
             if generation == self._generation:
@@ -253,6 +258,8 @@ class Authority:
             self._cleanup_owner, self._worker_ready = cleanup_owner, worker_ready
             self._serving = True
             self._admitting = True
+            self._drain_stopped = False
+            self._drains_open = True
 
     def rotate_key(self, *, key_id: str, signing_key: bytes):
         if not KEY_ID.fullmatch(key_id) or type(signing_key) is not bytes or len(signing_key) < 32:
@@ -270,19 +277,55 @@ class Authority:
             self._keys.pop(key_id, None)
 
     def rollback_and_wait(self):
-        """Disable issue/admit before waiting; matching lawful reads remain."""
+        """Cut new web admission and await owned work; retain legacy/recovery entry.
+
+        Concurrent cuts share the entry closure. A stop remains closed even if
+        a rollback finishes later; bind cannot replace the owner during a cut.
+        """
         with self._condition:
             self._admitting = False
-            while self._active:
-                self._condition.wait()
+            self._drains_open = False
+            self._drain_cuts += 1
+            try:
+                while self._active:
+                    self._condition.wait()
+            finally:
+                self._drain_cuts -= 1
+                if not self._active and not self._drain_cuts and not self._drain_stopped:
+                    self._drains_open = True
 
     def stop_and_wait(self):
         """Restore boundary closes all uses, then waits this owner's transactions."""
         with self._condition:
             self._admitting = False
             self._serving = False
-            while self._active:
-                self._condition.wait()
+            self._drains_open = False
+            self._drain_stopped = True
+            self._drain_cuts += 1
+            try:
+                while self._active:
+                    self._condition.wait()
+            finally:
+                self._drain_cuts -= 1
+
+    @contextmanager
+    def drain_operation(self):
+        """Register before database work; retain the original owner until exit.
+
+        Participation permits unbound legacy work, not a mapped web admission.
+        stop/rollback entry and this increment serialize on the same condition.
+        """
+        with self._condition:
+            if not self._drains_open:
+                raise Unavailable()
+            participation = (self._generation, self._profile, self._serving)
+            self._active += 1
+        try:
+            yield participation
+        finally:
+            with self._condition:
+                self._active -= 1
+                self._condition.notify_all()
 
     @contextmanager
     def lease(self, tenant_id, *, admission=False):
@@ -595,38 +638,56 @@ def receipt(conn, tenant_id, attempt, secret, authority=AUTHORITY):
 
 
 # Synchronous nested producers share only this connection's owned transaction.
-# The stack releases matched leases after commit/rollback, never at helper return.
+# Entry participation releases after commit/rollback, never at helper return.
 _RECEIPT_TRANSACTION = ContextVar("member_web_receipt_transaction", default=None)
 
 
+def _join_drain_operation(scope, authority):
+    if authority not in scope[3]:
+        scope[3][authority] = scope[1].enter_context(authority.drain_operation())
+
+
 @contextmanager
-def ordinary_receipt_transaction(conn):
+def ordinary_receipt_transaction(conn, *, drain=False, authority=AUTHORITY):
     """Enclose the actual transaction; reuse its scope through nested savepoints.
 
-    A matched drain inside an arbitrary caller-owned transaction needs that
-    caller to establish this scope before its outer transaction. No-mapping
-    legacy drains do not acquire or require web authority.
+    Drain entry registers before transaction work, independently of whether a
+    later lookup finds a mapping. An arbitrary caller-owned transaction needs
+    this scope established before its outer transaction to permit mapped work.
     """
     existing = _RECEIPT_TRANSACTION.get()
     if existing is not None and existing[0] is conn:
+        if drain:
+            _join_drain_operation(existing, authority)
         yield
         return
-    # An IDLE connection lets the following transaction own its real exit.
     # Never promote an unknown enclosing transaction's savepoint into a commit.
     owns_exit = conn.info.transaction_status.name == "IDLE"
     with ExitStack() as leases:
-        token = _RECEIPT_TRANSACTION.set((conn, leases, owns_exit))
+        scope = (conn, leases, owns_exit, {})
+        token = _RECEIPT_TRANSACTION.set(scope)
         try:
+            if drain:
+                _join_drain_operation(scope, authority)
             yield
         finally:
             _RECEIPT_TRANSACTION.reset(token)
 
 
 def _retain_drain_lease(cur, tenant_id, authority):
+    # The lease was retained before database work. Never acquire a reopened
+    # generation here, including on the CLOSED no-link path.
     scope = _RECEIPT_TRANSACTION.get()
     if scope is None or scope[0] is not cur.connection or not scope[2]:
         raise Unavailable()
-    scope[1].enter_context(authority.lease(str(tenant_id)))
+    participation = scope[3].get(authority)
+    with authority._condition:
+        if (participation is None or not participation[2]
+                or participation[1] is None
+                or participation[0] != authority._generation
+                or participation[1] is not authority._profile
+                or str(tenant_id) != participation[1].tenant_id):
+            raise Unavailable()
 
 
 def link_ordinary_receipt(cur, tenant_id, claimed_overflow_id, actual_report_id,

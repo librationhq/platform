@@ -1,0 +1,120 @@
+{
+  "base_commit": "17aecbdbdeb339509d9fdecf78a4e020fce0dff8",
+  "base_tree": "3c1a401e05b3c24a271dfc00e51289f16618831b",
+  "branch": "codex/fd1c-native-reporting-20261005",
+  "finding_record": {
+    "acceptance": "F1_F3_SOURCE_REPAIRED_F2_ENTRY_REQUIRED",
+    "bytes": 12848,
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-FD1C-R2-PRODUCT-REPAIR-INDEPENDENT-DOOR-2026-10-05.md",
+    "sha256": "8d8d5d9283506df50ef2616128bf81633ab7450e78a0fea11d09ea70d840047d"
+  },
+  "migration_number": "UNALLOCATED_ROOT_OWNS_QUEUE",
+  "payloads": {
+    "exchange/fd1c-native-reporting-20261005/member_web_attempts.sql": {
+      "bytes": 7952,
+      "sha256": "0fca14eee845834c94d7b2624ffc06df95e27eb00319f2d5e64a3356638a1142"
+    },
+    "packages/spine/api/app.py": {
+      "bytes": 91471,
+      "sha256": "6be79fb3993df21c4769373e9c24335395ffb02734dd621c6382a0a533824e0a"
+    },
+    "packages/spine/api/member_front_door.py": {
+      "bytes": 20252,
+      "sha256": "2e0a40ac747630b1c68fdf0a778e3af232a50f2dbbec6af834f96ffec98f95b9"
+    },
+    "packages/spine/intake/damper.py": {
+      "bytes": 78847,
+      "sha256": "c6bb4756dfc72c9201a4db541d8e69bdea2cc980c4942b3147de98a5a56287d7"
+    },
+    "packages/spine/intake/web_attempts.py": {
+      "bytes": 33779,
+      "sha256": "4c26f34d26d3299e8efabb9a73473397aeb72f8b0ca2f96400cb8f24e5f8ab61"
+    },
+    "web/index.html": {
+      "bytes": 950,
+      "sha256": "f2b5ad72315498702da5a3889ccfd9b48848f3deb30cbeaedef01a5a1ec63a47"
+    },
+    "web/src/ReportPage.tsx": {
+      "bytes": 1036,
+      "sha256": "12d77c419703dda3108c5160090a430729ef0b6c213eced3397d5ed74aae54a7"
+    },
+    "web/src/main.tsx": {
+      "bytes": 889,
+      "sha256": "5600a18e4dcc3b6a4aec194fbcd9ed09e4d9e4d431b40177787ad4182b98e306"
+    },
+    "web/src/router.tsx": {
+      "bytes": 2702,
+      "sha256": "be0fe78847aac19b105a6b18a9163bbefbfb3f12e9c9a9d15614dbb0e91d823b"
+    }
+  },
+  "predecessor_commit": "416106a2ade1a8987a5ca6474fb76cb1f44ffa02",
+  "predecessor_tree": "b14f9a77d565f98cb09a497989c14f07c830a4bc",
+  "records": {
+    "exchange/fd1c-native-reporting-20261005/HANDOFF-R3.md": {
+      "bytes": 6206,
+      "sha256": "b7c76bb9f2d13f71620718f1fadcb0fe80c3146cef78e88fd9791fb7e5a9afea"
+    },
+    "exchange/fd1c-native-reporting-20261005/STATIC-CHECKS-R3.json": {
+      "bytes": 2460,
+      "sha256": "da7d89edfe62f287fdefe28734d124a4a887ceb7ab750896a5933704fee57028"
+    }
+  },
+  "repairs": [
+    "F2_PRE_HELPER_OWNED_OPERATION_BARRIER",
+    "F2_ROLLBACK_LEGACY_RECOVERY_ENTRY",
+    "JSON_INITIAL_DISPOSITION_201_202"
+  ],
+  "retained_R2_records": {
+    "HANDOFF-R2.md": {
+      "bytes": 6832,
+      "sha256": "6a5e99a384d1099dd3086b7fce32e654334f76f1de4f4cf6a8dfcf5dc24cfb0b"
+    },
+    "MANIFEST-R2.json": {
+      "bytes": 3805,
+      "sha256": "498f8f41104854c17c491ab2cf4b62977838688da71fb9430b742fb8996f39ca"
+    },
+    "STATIC-CHECKS-R2.json": {
+      "bytes": 2210,
+      "sha256": "8cca48f3dd2dead23e6153931265805b0f25bc5923cb1c71a79d402f8372ecdb"
+    }
+  },
+  "retained_predecessor_records": {
+    "HANDOFF.md": {
+      "bytes": 6424,
+      "sha256": "3eb28ac5143aebe4fcab75850a7b60209cc1d0c09294be64d314d5e87a493a8e"
+    },
+    "MANIFEST.json": {
+      "bytes": 2716,
+      "sha256": "f21a09a4c99ef379a6855eaa04a803b4520b425a48c2665ec11a651f528a93d8"
+    },
+    "STATIC-CHECKS.json": {
+      "bytes": 2721,
+      "sha256": "3995604b645f9c4984d43a212d439b36d28650739ee78a29df4864192b3680ff"
+    }
+  },
+  "retention_generation_key_cleanup_readiness_adapters": "UNBOUND_FAIL_CLOSED",
+  "runtime_status": "UNRUN",
+  "schema_version": 3,
+  "self_excluded": "MANIFEST-R3.json",
+  "source_author": "Codex",
+  "source_lifecycle_FK_join": "UNQUALIFIED_NO_PHYSICAL_ERASURE_CLAIM",
+  "source_session": "01a0f9b4-cce9-7022-bf82-65f379d45d9d",
+  "sql_dependencies": [
+    "0001",
+    "0004",
+    "0007",
+    "0116"
+  ],
+  "status": "LOCAL_SOURCE_REPAIR_UNACCEPTED_ALL_NATIVE_UNRUN",
+  "unchanged_frontend": {
+    "web/src/EmergencyHelp.tsx": {
+      "bytes": 765,
+      "sha256": "c24a35f61ae209271f8553e662746f3056b00526a89e5d3161613a82b3d6cdc1"
+    },
+    "web/src/SafetyLine.tsx": {
+      "bytes": 5697,
+      "sha256": "fa4a06348e36c03268b0faa41f9b407727ab2b137ab953c43afeff6b43ce8318"
+    }
+  },
+  "witness_families": 13
+}
