@@ -321,10 +321,10 @@
     "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
     "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
   ],
-  "predecessor_commit": "4ca890d3947901ee48c7b8edd991964306ad8416",
+  "predecessor_commit": "a18f8dfd8df072f70e167a03acc7c4d594f086c7",
   "predecessor_record": {
-    "bytes": 15612,
-    "sha256": "95720a732142ef93978dce4f0412cac4e5fe9da177374c58ea982e51122cd55b"
+    "bytes": 16058,
+    "sha256": "94f10422e2749bbaadd652525a957499c20fa2da6ea94dc8c1e16f4ea71637d4"
   },
   "python_AST_compile_no_exec": {
     "fixture_tools.py": {
@@ -336,11 +336,21 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 26101,
-      "sha256": "563744e13ccba2c4fec54718412543244f3266b6341825145ca3f691ea865696"
+      "bytes": 27422,
+      "sha256": "df5e1549e2357c446f8cf28c98f2cdef110c4cddfd60a3cfcc1be7f5193093ac"
     }
   },
-  "schema_version": 4,
+  "schema_version": 5,
+  "six_schema_successor_checks": {
+    "changed_methods": [
+      "FutureDisposition.test_F1_canonical_grammar_membership_and_uniqueness"
+    ],
+    "fixtures_and_helper_unchanged": true,
+    "other_14_literal_methods_unchanged": true,
+    "runtime_tests": 0,
+    "supplied_baseline_unchanged": true,
+    "vector_count": 6
+  },
   "source_proposal_hashes_verified": 7,
   "status": "INERT_SOURCE_CHECKS_ONLY",
   "tests_executed": 0,

@@ -55,8 +55,8 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 26101,
-      "sha256": "563744e13ccba2c4fec54718412543244f3266b6341825145ca3f691ea865696"
+      "bytes": 27422,
+      "sha256": "df5e1549e2357c446f8cf28c98f2cdef110c4cddfd60a3cfcc1be7f5193093ac"
     }
   },
   "pending_operation_checks": [
@@ -66,13 +66,14 @@
     "Different N/root source and actual operation qualification, then exact root dispatch.",
     "Inspect metadata save before launch; retain original handle/terminal and actual no-resource custody."
   ],
-  "predecessor_commit": "4ca890d3947901ee48c7b8edd991964306ad8416",
+  "predecessor_commit": "a18f8dfd8df072f70e167a03acc7c4d594f086c7",
   "predecessor_record": {
-    "bytes": 6287,
-    "sha256": "595e7587c8efc899282f819b10d27e12ec7d655b4e9d2a326eb4190a26616ca1"
+    "bytes": 6420,
+    "sha256": "502dc13bd3d5d0c39b81a30ba60cf335f8787178933a5e70a80651327ee27742"
   },
   "runtime_admission": null,
-  "schema_version": 4,
+  "schema_successor": "Six fixed SCHEMA-before-source-reader controls; selection remains 12 for a separately qualified API proposal.",
+  "schema_version": 5,
   "selection": [
     "IncumbentPrefix.test_W4_paired_append_loss"
   ],

@@ -139,6 +139,26 @@ class FutureDisposition(unittest.TestCase):
 
     def test_F1_canonical_grammar_membership_and_uniqueness(self):
         good = self.positive(); calls = []
+        schema_vectors = [
+            ("unknown top-level field",lambda d: d["map"].update(fictional_unknown=True)),
+            ("bool schema version",lambda d: d["map"].update(schema_version=True)),
+            ("bool baseline version",lambda d: d["map"].update(baseline_version=True)),
+            ("bool selector line",lambda d: d["map"]["obligations"][0]["selectors"][0].update(start_line=True)),
+            ("scalar owners",lambda d: d["map"]["obligations"][0].update(owners="FICTIONAL-OWNER")),
+            ("bool row reason",lambda d: row(d,"R-S7.token").update(reason=False)),
+        ]
+        for label,mutate in schema_vectors:
+            with self.subTest(schema=label):
+                bad=copy.deepcopy(good);mutate(bad)
+                bad["view"]=fixture_view(bad["map"])
+                def schema_reader(source):
+                    calls.append(source);return source_reader(source)
+                calls.clear()
+                refused=self.validate(bad,schema_reader)
+                self.assertTrue(any(r["code"]=="SCHEMA" for r in refused),(label,refused))
+                self.assertEqual(calls,[],"closed schema must refuse before source reading")
+                self.assertEqual(self.validate(good,schema_reader),[],
+                                 "exact same-fixture schema restoration")
         for invalid in FACTS["grammar_invalid"] + ["AB:A1/c04", "X:LA-3/c999"]:
             with self.subTest(invalid=invalid):
                 bad = copy.deepcopy(good)
