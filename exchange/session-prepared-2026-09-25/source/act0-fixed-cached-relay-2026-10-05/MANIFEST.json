@@ -1,0 +1,139 @@
+{
+  "schema": "act-fixed-cached-relay-work-manifest-v1",
+  "status": "SOURCE_CHECKPOINT_UNRUN",
+  "maker": "A",
+  "plan_maker": "N",
+  "checker": "N implementation / D reader-results / root",
+  "basis": {
+    "brief": {
+      "bytes": 6455,
+      "sha256": "3c7c290df7d9475218caab12177631ad8f94c872e6de9cd1b5e29b087e030b53"
+    },
+    "plan": {
+      "bytes": 11697,
+      "sha256": "412febee7b396a66bfb2298d9b592ee2538c2a383bd80a3a7391c6022d234f55"
+    },
+    "plan_door": {
+      "bytes": 8113,
+      "sha256": "3faa7cef0edf988a07cc2f446b3f4f4a9cd5413168616a02eca59ab9b3d1ce04"
+    },
+    "root_disposition": {
+      "bytes": 3289,
+      "sha256": "ef011e1305fa54b8538d9584ea30e0347b6a44ae61701b433944c3482e66a2e8"
+    }
+  },
+  "files": [
+    {
+      "path": "PLAN.md",
+      "bytes": 11697,
+      "sha256": "412febee7b396a66bfb2298d9b592ee2538c2a383bd80a3a7391c6022d234f55"
+    },
+    {
+      "path": "image_perl_reader-r1.py",
+      "bytes": 28264,
+      "sha256": "c6e0a7859f3769746b371d36ec14a5b461dc01304571c820ee34f7b4f92d74e7"
+    },
+    {
+      "path": "image_perl_reader.py",
+      "bytes": 28398,
+      "sha256": "66324b91f90075ac2db4a8c58efffe9308f2d54f4605822bf8d8541787713332"
+    },
+    {
+      "path": "IMAGE-READER-INVERSE.json",
+      "bytes": 2112,
+      "sha256": "45c5f829ee9917f6099c446db817e4879377ca2787997ecdaeadabefd341275e"
+    },
+    {
+      "path": "act0_relay.py",
+      "bytes": 15522,
+      "sha256": "48bfca2a3d8b260135fd860901f598ffe5d75a277c34302b39ceacd7aff063e4"
+    },
+    {
+      "path": "act0_relay_child.pl",
+      "bytes": 3978,
+      "sha256": "d557a6cf7c956e1327f3b98e53ddf93affe51a9d629380bc1f17fc2c6aaf5d7d"
+    },
+    {
+      "path": "act0_runner.py",
+      "bytes": 13192,
+      "sha256": "5b48e391bd38e695a89c775a434d35fa87925e3081b601fbe16134783150cf05"
+    },
+    {
+      "path": "RUNNER-SOURCE.diff",
+      "bytes": 3829,
+      "sha256": "765741983fcb008600af669223d4670e7fcd101296fbb2a5676f369cfc4c03ce"
+    },
+    {
+      "path": "RUNNER-INVERSE.json",
+      "bytes": 481,
+      "sha256": "06646f2e73788059b67e000fa7fa07f66ec60e185038092aaa06d67d447080da"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 30236,
+      "sha256": "b2a43b31c444e0ebeefc50f8391f4de766045aa94738aaf84d13bba8adb23f05"
+    },
+    {
+      "path": "packages/spine/tests/act0_capture.py",
+      "bytes": 30340,
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    {
+      "path": "HELPER-SOURCE.diff",
+      "bytes": 10134,
+      "sha256": "3f2c261f6c67deb2a77770354cc513f3025288f000b08de6d29817964e4058ae"
+    },
+    {
+      "path": "HELPER-INVERSE.json",
+      "bytes": 828,
+      "sha256": "2bb32e4623a84700df6d3e969ab427882d3177320ce255c32b558a981d56a5af"
+    },
+    {
+      "path": "STATIC-CHECKS.json",
+      "bytes": 2018,
+      "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
+    },
+    {
+      "path": "CONTROL-CONTRACT.md",
+      "bytes": 2193,
+      "sha256": "28c74c0d84919c7fb5daa7aed0dc86d325633cc015747d0dca32f52ef4142285"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 6957,
+      "sha256": "980aad19d7a91e78df24a4d869fe323ee3c019c6d2d25a4c10b67d4b02a304d4"
+    }
+  ],
+  "five_subjects": [
+    "packages/spine/tests/db_util.py",
+    "packages/spine/tests/act0_capture.py",
+    "act0_runner.py",
+    "act0_relay.py",
+    "act0_relay_child.pl"
+  ],
+  "source_changes_only": [
+    "fixed archive target and ELF metadata",
+    "network-none helper/config schema2",
+    "real duplex child/host and exact thread registry",
+    "runner exact relay source and thread binding"
+  ],
+  "unchanged": [
+    "PLAN fullbytes",
+    "original witness/carrier hashes/assertions/selectors",
+    "128 migration inputs via future pinned manifest",
+    "capture exactreplica",
+    "original ordinary legacy prefix",
+    "native result/absence/removal acknowledgement methods"
+  ],
+  "actual_native_observations": [],
+  "unearned": [
+    "fixed Perl presence",
+    "complete loader/Socket/Fcntl/startup pins",
+    "effective container exec environment",
+    "all numeric registration",
+    "controlled endpoint/native carrier construction and qualification",
+    "native byte/SQL bridge",
+    "later E behavior"
+  ],
+  "C_index_commit": "root owns; A made none"
+}

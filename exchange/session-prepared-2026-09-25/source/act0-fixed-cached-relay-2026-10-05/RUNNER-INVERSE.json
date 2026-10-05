@@ -1,0 +1,24 @@
+{
+  "predecessor": {
+    "bytes": 12935,
+    "sha256": "99bcafeac32f10729a32707eba40a5070df7064db9eb31eead636d01304cc9dc"
+  },
+  "changed_top_AST": [
+    "run"
+  ],
+  "unchanged_top_AST": [
+    "ACTRunnerRefused",
+    "closed",
+    "read_file",
+    "json_bytes",
+    "pin",
+    "encoded",
+    "save",
+    "load_whole_witness",
+    "real_head",
+    "main"
+  ],
+  "only_actual_owned_thread_excluded": true,
+  "witness_carrier_hashes_and_selectors_unchanged": true,
+  "UNRUN": true
+}

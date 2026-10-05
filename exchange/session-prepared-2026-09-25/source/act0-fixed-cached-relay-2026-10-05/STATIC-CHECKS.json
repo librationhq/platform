@@ -1,0 +1,62 @@
+{
+  "schema": "act-fixed-relay-static-v1",
+  "evaluated_subjects": false,
+  "archive_operation": false,
+  "Perl_syntax_executed": false,
+  "UNRUN": true,
+  "reader_unchanged_predecessor_AST_count": 22,
+  "helper_unchanged_top_AST_count": 23,
+  "runner_only_changed_function": "run",
+  "legacy_helper_prefix_exact": true,
+  "capture_replica_exact": true,
+  "static_source_observations": [
+    "real select/sysread/syswrite with bounded queues",
+    "wire stdin/stdout and pinned argument child",
+    "actual partial writes/hash accounting",
+    "both half-close orders retained",
+    "START/END child PID and correlation, native Docker client exit",
+    "exact relay thread exclusion plus separate registry",
+    "no forced child signals or uncertain container removal"
+  ],
+  "scope_limits": [
+    "no executable/Socket/Fcntl/loader/startup presence proven",
+    "numeric bounds unregistered",
+    "no transport/host psycopg/E result",
+    "future outer carrier must preserve original handle on live non-daemon quarantine"
+  ],
+  "compiled_Python_source_only": [
+    "act0_relay.py",
+    "act0_runner.py",
+    "image_perl_reader-r1.py",
+    "image_perl_reader.py",
+    "packages/spine/tests/act0_capture.py",
+    "packages/spine/tests/db_util.py"
+  ],
+  "source_authoring_repairs": [
+    "reader initial23 count corrected to22",
+    "final hardlink type/header nomination",
+    "START actual Perl PID double-dollar restored",
+    "relay import before loaded-source identity check",
+    "documentation JS delimiter SyntaxError before command/save"
+  ],
+  "helper_changed_existing_methods": [
+    "__init__",
+    "snapshot",
+    "start",
+    "stop"
+  ],
+  "helper_new_method": "relay_thread_is_owned",
+  "helper_unchanged_methods": [
+    "_fail",
+    "_call",
+    "_ok",
+    "_success",
+    "_absence",
+    "_check_absence"
+  ],
+  "source_only_endpoint_and_native_carrier_unbuilt": true,
+  "current_Perl_child": {
+    "bytes": 3978,
+    "sha256": "d557a6cf7c956e1327f3b98e53ddf93affe51a9d629380bc1f17fc2c6aaf5d7d"
+  }
+}

@@ -613,3 +613,8 @@ LED24fde and FD218b now have separate source reviews and verified normal remote 
 #### Delivery update — 2026-10-05 13:20:11 UTC
 
 ACT has an accepted plan and corrected fixed-candidate reader; A makes the relay capability, D checks, root dispatches only after qualification. Source observation06 is UNRUN and the existing OS fact does not establish transport. FD286 has actual process/database recovery source and five independently established custody/erasure readiness defects; A repairs, N checks. The defects are recorded in the backed independent door, and no native evidence is claimed. Its exact source push was refused and awaits Q64; local work continues. LED24fde and QG85ceb remain source-backed and await their distinct Q63/Q62 source programmes. Ordinary records through db0aee6a are remote-equal; main remains a2eed0df. No new GREEN, measured floor, capability landing or runtime-clone result occurred.
+
+
+#### Delivery update — 2026-10-05 13:46:12 UTC
+
+ACT06 closed successfully as a source-only observation: the selected cached Perl body and ELF declarations are verified. Startup, module availability and actual transport remain unproved. ACT's17-file implementation is locally frozen and independently reviewed with three required custody/result corrections; A repairs after the FD checkpoint, N checks. D resolves the smallest lawful startup/peer/psycopg qualification; existing helper migrations precede relay startup, so a transport-only claim cannot use that path unchanged. No new programme is armed. Q64's private-repository visibility correction is additive; its exact FD286 export hold remains. Q62/Q63 remain separate. Main, ledger statuses, unmeasured floors and runtime-clone obligations are unchanged.

@@ -1,0 +1,168 @@
+--- tmpfs-cure/db_util.py
++++ fixed-relay/db_util.py
+@@ -198,8 +198,8 @@
+         cfg = _json(raw)
+         _closed(cfg, ('schema_version','run_id','source_root','manifest','task_root','evidence_root',
+                       'client_config_root','docker','docker_host','native_env','image','platform',
+-                      'storage','worker','port','dsn','generations','limits'))
+-        if type(cfg['schema_version']) is not int or cfg['schema_version'] != 1:
++                      'storage','worker','port','dsn','generations','limits','relay_admission'))
++        if type(cfg['schema_version']) is not int or cfg['schema_version'] != 2:
+             _reject()
+         for k in ('source_root','task_root','evidence_root','client_config_root','docker'):
+             _absolute(cfg[k])
+@@ -238,22 +238,22 @@
+         if type(generations) is not list or not generations:
+             _reject()
+         for g in generations:
+-            _closed(g, ('label','container','network'))
++            _closed(g, ('label','container'))
+             for v in g.values():
+                 if type(v) is not str or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.-]{0,127}',v) is None:
+                     _reject()
+-        if any(len({g[k] for g in generations}) != len(generations) for k in ('label','container','network')):
+-            _reject()
+-        if len({g[k] for g in generations for k in ('container','network')}) != 2*len(generations):
++        if any(len({g[k] for g in generations}) != len(generations) for k in ('label','container')):
++            _reject()
++        if len({g[k] for g in generations for k in ('container',)}) != len(generations):
+             _reject()
+         manifest = _json(_pinned(cfg['manifest'], read_file))
+         _closed(manifest, ('schema_version','subjects','migrations'))
+         if type(manifest['schema_version']) is not int or manifest['schema_version'] != 1:
+             _reject()
+         subjects, migrations = manifest['subjects'], manifest['migrations']
+-        if type(subjects) is not list or type(migrations) is not list or len(subjects) != 3 or len(migrations) != 128:
+-            _reject()
+-        expected = {'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py'}
++        if type(subjects) is not list or type(migrations) is not list or len(subjects) != 5 or len(migrations) != 128:
++            _reject()
++        expected = {'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py','act0_relay.py','act0_relay_child.pl'}
+         if {r['path'] for r in subjects} != expected:
+             _reject()
+         for i, row in enumerate(migrations, 1):
+@@ -266,6 +266,7 @@
+         for row in all_rows:
+             _closed(row, ('path','bytes','sha256')); _relative(row['path'])
+             _pinned(dict(row,path=str(source/row['path'])), read_file)
++        _json(_pinned(cfg['relay_admission'], read_file))
+         return copy.deepcopy(cfg)
+     except ACTSupportRefused:
+         _reject()
+@@ -285,10 +286,21 @@
+         self.resources = []; self.commands = []; self.failures = []; self.quarantined = False
+         # Private irreversible removal boundary; public resource status stays closed.
+         self._removals = {}
++        from act0_relay import qualify, Relay
++        self.relay_admission = _json(_pinned(self.cfg['relay_admission'], read_file))
++        self.relay_program = qualify(self.relay_admission, self.cfg, read_file)
++        self._relay_type = Relay
++        self.relays = []
++        # Child source must equal the subject manifest, not an unrelated pinned file.
++        child_row = next(r for r in manifest['subjects'] if r['path']=='act0_relay_child.pl')
++        if self.relay_admission['child'] != dict(child_row,path=str(Path(self.cfg['source_root'])/child_row['path'])):
++            _reject()
++
+ 
+     def snapshot(self):
+         return copy.deepcopy(dict(state=self.state,next_generation=self.next_generation,generation=self.generation,
+-                                  resources=self.resources,commands=self.commands,failures=self.failures))
++                                  resources=self.resources,commands=self.commands,failures=self.failures,
++                                  relays=[r.evidence() for r in self.relays]))
+ 
+     def _fail(self, code, operation):
+         self.failures.append(dict(code=code,operation=operation,generation=self.generation))
+@@ -367,7 +379,6 @@
+         g = self.cfg['generations'][self.next_generation]
+         self.next_generation += 1; self.generation = g['label']; cfg = self.cfg
+         self._check_absence('container_absence',['container','ls','--all','--no-trunc','--filter','name=^/'+g['container']+'$','--format','{{json .}}'])
+-        self._check_absence('network_absence',['network','ls','--no-trunc','--filter','name=^'+g['network']+'$','--format','{{json .}}'])
+         r = self._success('port_probe',[])
+         try:
+             port_reply = _json(r['stdout'])
+@@ -384,19 +395,19 @@
+         except Exception:
+             self._fail('OWNERSHIP_MISMATCH','image')
+         labels = ['--label','libration.act0.run='+cfg['run_id'],'--label','libration.act0.generation='+g['label']]
+-        for kind, op, args in [('network','network_create',['network','create','--internal',*labels,g['network']]),
+-                              ('container','container_create',['run','-d','--pull=never','--platform',cfg['platform'],'--name',g['container'],*labels,
+-                                '--network',g['network'],'-e','POSTGRES_PASSWORD=test','-p',f"127.0.0.1:{cfg['port']}:5432",
+-                                *[item for v in cfg['storage']['tmpfs'] for item in ('--tmpfs',v)],cfg['image'],'-c','max_connections=150'])]:
+-            r = self._call(op,args)
+-            try:
+-                native_id = r['stdout'].decode('ascii')[:-1]
+-                if not self._ok(r) or r['stdout'] != (native_id+'\n').encode() or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}',native_id) is None:
+-                    raise ValueError()
+-            except Exception:
+-                self._fail('CREATION_UNCERTAIN',op)
+-            self.resources.append(dict(kind=kind,id=native_id,generation=self.generation,status='OWNED'))
+-        network_id, container_id = [r['id'] for r in self.resources[-2:]]
++        args = ['run','-d','--pull=never','--platform',cfg['platform'],
++                '--name',g['container'],*labels,'--network','none',
++                '-e','POSTGRES_PASSWORD=test',
++                *[item for v in cfg['storage']['tmpfs'] for item in ('--tmpfs',v)],
++                cfg['image'],'-c','max_connections=150']
++        r = self._call('container_create',args)
++        try:
++            container_id = r['stdout'].decode('ascii')[:-1]
++            if not self._ok(r) or r['stdout'] != (container_id+'\n').encode() or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}',container_id) is None:
++                raise ValueError()
++        except Exception:
++            self._fail('CREATION_UNCERTAIN','container_create')
++        self.resources.append(dict(kind='container',id=container_id,generation=self.generation,status='OWNED'))
+         r = self._success('container_verify',['container','inspect',container_id])
+         try:
+             [row] = _json(r['stdout'])
+@@ -404,9 +415,12 @@
+                 row['Config']['Labels'].get('libration.act0.run') != cfg['run_id'] or
+                 row['Config']['Labels'].get('libration.act0.generation') != g['label'] or
+                 row['State']['Running'] is not True or
+-                set(row['NetworkSettings']['Networks']) != {g['network']} or
+-                row['NetworkSettings']['Networks'][g['network']]['NetworkID'] != network_id or
+-                row['HostConfig']['PortBindings'] != {'5432/tcp':[{'HostIp':'127.0.0.1','HostPort':str(cfg['port'])}]} or
++                row['HostConfig']['NetworkMode'] != 'none' or
++                set(row['NetworkSettings']['Networks']) != {'none'} or
++                row['NetworkSettings']['Networks']['none'].get('IPAddress') not in ('',None) or
++                row['HostConfig']['PortBindings'] not in (None,{}) or
++                any(v not in (None,[]) for v in row['NetworkSettings']['Ports'].values()) or
++                row['Config']['Env'] != self.relay_admission['container_env'] or
+                 row['HostConfig']['Tmpfs'] != {v:'' for v in cfg['storage']['tmpfs']} or
+                 row['HostConfig']['Binds'] is not None or
+                 ('Mounts' in row['HostConfig'] and row['HostConfig']['Mounts'] is not None) or
+@@ -424,9 +438,22 @@
+             self._fail('NATIVE_FAILURE','ready')
+         for raw in self.migrations:
+             self._success('migration',['exec','-i',container_id,'psql','-U','postgres','-v','ON_ERROR_STOP=1','-q'],raw)
++        relay = self._relay_type(cfg,self.relay_admission,self.relay_program,
++                                 container_id,self.generation)
++        self.relays.append(relay)
++        try:
++            relay.start()
++        except BaseException:
++            self.quarantined = True; self.state = 'QUARANTINED'
++            raise
+         self.state = 'READY'
+ 
++    def relay_thread_is_owned(self, thread):
++        return any(r.is_exact_thread(thread) for r in self.relays)
++
+     def stop(self):
++        if self.quarantined:
++            raise ACTSupportRefused('ACT_QUARANTINED_NO_RETIREMENT')
+         owned = [r for r in self.resources if r['status'] == 'OWNED']
+         if not owned:
+             if not self.quarantined:
+@@ -440,6 +467,13 @@
+             raise
+         except Exception:
+             self._fail('LIVE_OWNER','stop')
++        # Witness threads must already be quiescent. Relay has separate owned custody.
++        for relay in self.relays:
++            try:
++                relay.stop()
++            except BaseException:
++                self.quarantined = True; self.state = 'QUARANTINED'
++                raise
+         for kind in ('container','network'):
+             for resource in [r for r in owned if r['kind'] == kind]:
+                 op = kind+'_remove'; native_id = resource['id']

@@ -1,0 +1,71 @@
+{
+  "schema": "act-fixed-perl-reader-inverse-v1",
+  "predecessor": {
+    "basename": "SOURCE-INSPECTOR-R5.py",
+    "bytes": 24879,
+    "sha256": "861d431f03906c80e23360cf089081a29a40106c4ee7f10bb39591ad14f7cf1e"
+  },
+  "actual_reader": {
+    "bytes": 28398,
+    "sha256": "66324b91f90075ac2db4a8c58efffe9308f2d54f4605822bf8d8541787713332"
+  },
+  "unchanged_whole_AST_units": [
+    "SourceStop",
+    "require",
+    "digest",
+    "refuse_header",
+    "pairs",
+    "bad_constant",
+    "decode",
+    "root_fd",
+    "signature",
+    "open_input",
+    "stable",
+    "bounded_fd",
+    "normalized",
+    "reference",
+    "selected_member",
+    "member_bytes",
+    "tick",
+    "identity_bytes",
+    "descriptor",
+    "bind_identity",
+    "decoded_layer",
+    "tar_ending"
+  ],
+  "changed_units": [
+    "main fixed projection/ELF result",
+    "ROOT becomes exact invocation parameter",
+    "TARGET usr/bin/perl",
+    "ELF_LIMIT proposed8MiB",
+    "new elf_metadata; struct/sys imports"
+  ],
+  "original_bounds": {
+    "decoded_layer_bytes": 536870912,
+    "decoded_total_bytes": 2147483648,
+    "JSON_bytes": 1048576,
+    "chunk_bytes": 1048576,
+    "seconds": 120
+  },
+  "new_bound_registration": "8MiB selected executable pending ordinary root registration",
+  "UNRUN": true,
+  "no_archive_read": true,
+  "reasoning_positive": [
+    "final ordinary executable file with real usr/usr/bin directories and valid bounded ELF64LE AArch64 produces source metadata only"
+  ],
+  "reasoning_refusals": [
+    "missing/whiteout/non-directory/sparse/ambiguous target",
+    "final link stops without reading target",
+    "no execute mode",
+    "wrong ELF class/platform/ranges/string tables",
+    "all original identity/gzip/hash/stability/time/decode refusals retained"
+  ],
+  "link_stop": "Both final symlink and hardlink report exact type/header/size only and refuse; no target read. Nonregular/sparse body or type is not executable evidence.",
+  "reader_history": [
+    {
+      "bytes": 28264,
+      "sha256": "c6e0a7859f3769746b371d36ec14a5b461dc01304571c820ee34f7b4f92d74e7"
+    }
+  ],
+  "unchanged_whole_AST_unit_count": 22
+}

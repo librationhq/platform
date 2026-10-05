@@ -1,0 +1,39 @@
+{
+  "predecessor": {
+    "bytes": 28876,
+    "sha256": "bf2b795d58cc29e953b8a5e331ab0ffe41044052afc4bfe9e075d91bdd12d158"
+  },
+  "changed_top_AST": [
+    "select_act_config",
+    "ACTOwner"
+  ],
+  "unchanged_top_AST": [
+    "_run",
+    "_legacy_start_db",
+    "_legacy_stop_db",
+    "ACTSupportRefused",
+    "_reject",
+    "_closed",
+    "_integer",
+    "_finite",
+    "_absolute",
+    "_relative",
+    "_digest",
+    "_json",
+    "_read_regular",
+    "_pinned",
+    "_NativeJournalFailure",
+    "_RealNative",
+    "bind_act_participants",
+    "_real_participants",
+    "prepare_act_owner",
+    "start_db",
+    "stop_db",
+    "act_owner_snapshot",
+    "quarantine_act_owner"
+  ],
+  "legacy_branch_unchanged": true,
+  "configuration_schema": 2,
+  "network": "none; no owned network or Docker host publish",
+  "status": "UNRUN"
+}
