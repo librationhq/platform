@@ -1,0 +1,55 @@
+{
+  "checks": {
+    "AST_parse": true,
+    "compile_without_exec": true,
+    "dynamic_import_eval_exec_subprocess": false,
+    "imports": [
+      "__future__",
+      "errno",
+      "hashlib",
+      "json",
+      "os",
+      "pathlib",
+      "re",
+      "stat",
+      "typing"
+    ],
+    "live_checker_unchanged": true,
+    "no_trailing_whitespace": true,
+    "only_incumbent_AST_change": [
+      "CapabilityLedger._refusals"
+    ],
+    "single_hunk_original_context_exact": true,
+    "tests_imports_runtime_UNRUN": true
+  },
+  "incumbent": {
+    "bytes": 70890,
+    "same_main_blob": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+  },
+  "intended_checker": {
+    "applied": false,
+    "bytes": 71911,
+    "sha256": "865795a3ec0625f91127f07271e02a8b1c0b2cc6c9d75f40724eb6c05da4c416"
+  },
+  "limitations": [
+    "Compilation does not establish positive/negative behavior, filesystem races, fixture compatibility or performance.",
+    "The external operational input manifest and actual-base cell/hash freeze remain unbound.",
+    "Corrected independent witness source, selected import/runtime/capture closure and actual dispatch are still required."
+  ],
+  "module": {
+    "bytes": 44984,
+    "sha256": "a6ad51b2dfe33afc6ba1a0c50edb5433c23a3f56254d1649181e8fa78a1c9d98"
+  },
+  "patch": {
+    "bytes": 1603,
+    "sha256": "9fa8d11e0e252e7ff239a4cbab35dcd066a319d0b134582b3b9f7ec457ed89aa"
+  },
+  "status": "INERT_SOURCE_CHECKS_ONLY_NOT_BEHAVIORAL_ACCEPTANCE",
+  "supersedes_static_source_pin": {
+    "bytes": 1486,
+    "path": "STATIC-CHECKS.json",
+    "reason": "Final source adds platform errno constants, exact act-selector scope and UTF-8 path guards; original static receipt retained. No subject execution occurred.",
+    "sha256": "ebfdb13c0b93f097757625c86f4d32c3efa6d5460e0a58fafceec190ef670fe0"
+  }
+}

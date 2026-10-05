@@ -1,0 +1,46 @@
+{
+  "checks": {
+    "AST_parse": true,
+    "actual_patch_added_lines_and_intended_checker_whitespace_clean": true,
+    "compile_without_exec": true,
+    "imports_tests_runtime_UNRUN": true,
+    "incumbent_unchanged": true,
+    "source_no_trailing_whitespace": true,
+    "stored_patch_only_blank_context_markers": [
+      [
+        5,
+        " "
+      ],
+      [
+        29,
+        " "
+      ],
+      [
+        30,
+        " "
+      ]
+    ]
+  },
+  "exact_delta": "Add reason to the row field tuple compared against independently checked baseline; all other source bytes unchanged.",
+  "module": {
+    "bytes": 44994,
+    "sha256": "e548cfef685eda65d150e92674cedac62a4d3c8f9a74b3edbeb69fbfe140cc93"
+  },
+  "preserved_failure": {
+    "dependent_commit": "UNRUN",
+    "git_cached_check_exit": 2,
+    "native_exit": 1,
+    "reason": "Valid stored unified-patch blank context marker spaces at lines5,29,30 flagged as trailing whitespace; no gate/configuration altered.",
+    "tool": "69019d"
+  },
+  "previous_final_static": {
+    "bytes": 1886,
+    "path": "STATIC-CHECKS-FINAL.json",
+    "sha256": "a0273b4b1562d5d79ceb34743d74919c81a0e7f8fbcf2c87b9fbf24807b712b3"
+  },
+  "previous_module": {
+    "bytes": 44984,
+    "sha256": "a6ad51b2dfe33afc6ba1a0c50edb5433c23a3f56254d1649181e8fa78a1c9d98"
+  },
+  "status": "INERT_REASON_BINDING_SOURCE_CHECK_NOT_BEHAVIORAL_ACCEPTANCE"
+}

@@ -1,0 +1,98 @@
+{
+  "approval_limits": [
+    "A preparation envelope is not ApprovedBaseline; real cells/hashes and missing dependent floor records remain owed.",
+    "Direct API approval is caller-owned; production loader pins actual original baseline bytes and rejects later decoded mutation.",
+    "Preserved prior claims/evidence and nonbuilder applicability require independent baseline/record acceptance, not labels.",
+    "All API/renderer/loader/normal-path positive, negative, sabotage, runtime, performance and filesystem observations remain UNRUN.",
+    "No live checker/pin/source binding/ledger/map/register/test/witness change; normal Tree/_symbol imports remain unqualified."
+  ],
+  "contracts": {
+    "briefs/CODEX-LED1-INSTRUMENT-MAKER-2026-10-05.md": {
+      "bytes": 6819,
+      "sha256": "f65f023f036f720ed8b2fdf229a63a7673c422cd7a9e5cfc937bc7161de90a4a"
+    },
+    "doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md": {
+      "bytes": 15576,
+      "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c"
+    },
+    "investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md": {
+      "bytes": 34765,
+      "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143"
+    },
+    "investigations/CODEX-LED1-PLAN-ERRATUM-1-2026-10-01.md": {
+      "bytes": 58395,
+      "sha256": "5bfbaa7deefd53b234f4689f3a8e269406f879f26b9adc429d22c66919d30497"
+    },
+    "investigations/CODEX-LED1-WITNESS-CORRECTION-CONTRACT-2026-10-05.md": {
+      "bytes": 14650,
+      "sha256": "1330e262d3f81d8c8a5e946274e7ae65e01dca35cdc44cb0c5c40190b011ae9d"
+    }
+  },
+  "external_operational_manifest": "Explicitly unbound APPROVED_INPUTS=None; always refuses until independent actual-base approval/binding.",
+  "fresh_branch": "codex/led1-disposition-instrument-20261005",
+  "intended_checker": {
+    "applied": false,
+    "bytes": 71911,
+    "sha256": "865795a3ec0625f91127f07271e02a8b1c0b2cc6c9d75f40724eb6c05da4c416"
+  },
+  "intended_installations": {
+    "ledger_disposition.py": "tools/ledger_disposition.py",
+    "test_capability_ledger.patch": "packages/spine/tests/test_capability_ledger.py"
+  },
+  "intended_integrated_main": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "maker": "N instrument maker; A/root different code checkers; D separate witness author",
+  "manifest_self_excluded": true,
+  "native_actions": false,
+  "next_pure_selection": {
+    "class": "FutureDisposition",
+    "literal_runtime_capture_import_closure": "Still owed to separate operation author and root; no armed command.",
+    "method_count": 10
+  },
+  "normal_patch_AST_change": [
+    "CapabilityLedger._refusals"
+  ],
+  "original_checker": {
+    "bytes": 70890,
+    "git_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+    "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+  },
+  "outputs": {
+    "HANDOFF.md": {
+      "bytes": 9881,
+      "sha256": "4e0a751cc7315af1dbc7fbb35a303cc7f1525212462770f0d6d3564fb9a469be"
+    },
+    "STATIC-CHECKS-FINAL.json": {
+      "bytes": 1886,
+      "sha256": "a0273b4b1562d5d79ceb34743d74919c81a0e7f8fbcf2c87b9fbf24807b712b3"
+    },
+    "STATIC-CHECKS-REASON.json": {
+      "bytes": 1372,
+      "sha256": "6f9b2458e2f232a013f5f2c0754e3136865f7f020dedf7a14311406213281076"
+    },
+    "STATIC-CHECKS.json": {
+      "bytes": 1486,
+      "sha256": "ebfdb13c0b93f097757625c86f4d32c3efa6d5460e0a58fafceec190ef670fe0"
+    },
+    "ledger_disposition.py": {
+      "bytes": 44994,
+      "sha256": "e548cfef685eda65d150e92674cedac62a4d3c8f9a74b3edbeb69fbfe140cc93"
+    },
+    "test_capability_ledger.patch": {
+      "bytes": 1603,
+      "sha256": "9fa8d11e0e252e7ff239a4cbab35dcd066a319d0b134582b3b9f7ec457ed89aa"
+    }
+  },
+  "owned_directory": "exchange/session-prepared-2026-09-25/source/led1-instrument-2026-10-05",
+  "previous_manifest": {
+    "bytes": 3877,
+    "reason": "Reason binding source correction and additional inert receipt; previous static receipts retained.",
+    "sha256": "ab615f0584d0ac2d2a40fbcafb7144735d1c2a6b0a78f74ea23202fe11718d6a"
+  },
+  "reason_policy": "Exact row.reason equality with the independently approved baseline; baseline/history approval required to change.",
+  "runtime_import_tests": false,
+  "schema_version": 1,
+  "self_acceptance": false,
+  "source_parent": "602c5fafd246f3c36220f53fb91802c4092ab0c1",
+  "status": "SOURCE_FREEZE_UNRUN_UNACCEPTED",
+  "witness_original_preserved": true
+}
