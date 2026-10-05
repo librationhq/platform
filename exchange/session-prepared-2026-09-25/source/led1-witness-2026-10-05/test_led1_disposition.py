@@ -290,6 +290,20 @@ class FutureDisposition(unittest.TestCase):
             for key,b in blobs.items():(root/paths[key]).write_bytes(b)
             inputs,errors=self.api.load_disposition_inputs(root,approved_inputs=approved)
             self.assertEqual(errors,[]);self.assertIsNotNone(inputs)
+            malformed=copy.deepcopy(approved)
+            malformed["sources"]["FIXTURE"]["path"]="."
+            # Validation order only: malformed paths must refuse before named reads.
+            with mock.patch.object(self.api,"_read_fixed",wraps=self.api._read_fixed) as fixed_reader:
+                value,refused=self.api.load_disposition_inputs(root,approved_inputs=malformed)
+                self.assertIsNone(value)
+                shaped=[r if isinstance(r,dict) else vars(r) for r in refused]
+                for refusal in shaped:
+                    self.assertEqual(set(refusal),REFUSAL_FIELDS)
+                self.assertTrue(any(r["code"]=="SCHEMA" for r in shaped),
+                                "empty relative source path must be a shaped schema refusal")
+                fixed_reader.assert_not_called()
+            value,errors=self.api.load_disposition_inputs(root,approved_inputs=approved)
+            self.assertIsNotNone(value);self.assertEqual(errors,[])
             for key,corrupt in [("view",None),("view",b"\xff"),("map",b'{"x":1,"x":2}'),
                                 ("map",b'{"x":NaN}'),("map",b"\xef\xbb\xbf{}")]:
                 with self.subTest(key=key,corrupt=corrupt):

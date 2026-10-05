@@ -106,16 +106,16 @@
   "normal_import_boundary_unqualified": true,
   "outputs": {
     "CASE-MAP.md": {
-      "bytes": 6111,
-      "sha256": "929d4efcc5950c54059a40201e690f0c1afd0a51fda79c92f0e8a9b8538102f5"
+      "bytes": 6423,
+      "sha256": "4ae65b980b0a91f20eb9f0b3141fbc03e5886a3be2a4965a3eedff74e9154ddf"
     },
     "EXPECTED-FACTS.json": {
       "bytes": 15018,
       "sha256": "bc935adad304a25f83fd44ef1db594e283398a15dc076581d2ab5149fde0f932"
     },
     "HANDOFF.md": {
-      "bytes": 12614,
-      "sha256": "869f6495b603f85b493310ec663b27e642a4e1b96e9d8f3dd83ff01afb4249bb"
+      "bytes": 13604,
+      "sha256": "4c72f0d4f3344907a6461365ddd34d8f83d13ca921d9bccfd9bc51e0153cb74c"
     },
     "INCUMBENT-CLOSURE.json": {
       "bytes": 2112,
@@ -126,16 +126,16 @@
       "sha256": "a8a4f9932e14b623014799012b760de640f89a3072efd5c00fb138eb53ea8262"
     },
     "RUN-PROPOSAL.json": {
-      "bytes": 6287,
-      "sha256": "595e7587c8efc899282f819b10d27e12ec7d655b4e9d2a326eb4190a26616ca1"
+      "bytes": 6420,
+      "sha256": "502dc13bd3d5d0c39b81a30ba60cf335f8787178933a5e70a80651327ee27742"
     },
     "SEMANTIC-CLAUSES.json": {
       "bytes": 2824,
       "sha256": "1a876a954389d9ca5e9a90a0b1cddea33c7b2cb2941952a86785689cab5e399e"
     },
     "STATIC-CHECKS.json": {
-      "bytes": 15612,
-      "sha256": "95720a732142ef93978dce4f0412cac4e5fe9da177374c58ea982e51122cd55b"
+      "bytes": 16058,
+      "sha256": "94f10422e2749bbaadd652525a957499c20fa2da6ea94dc8c1e16f4ea71637d4"
     },
     "fixture_tools.py": {
       "bytes": 4900,
@@ -258,22 +258,22 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 25117,
-      "sha256": "0f2ffe35f033ffe34fa5b4a614a3cc36c4a0afc74fd5bc8a0037c6006e4ede0e"
+      "bytes": 26101,
+      "sha256": "563744e13ccba2c4fec54718412543244f3266b6341825145ca3f691ea865696"
     }
   },
   "owned_directory": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05",
-  "predecessor_commit": "f41e8513fb825638a791ff7945f9bfa193b9533f",
+  "predecessor_commit": "4ca890d3947901ee48c7b8edd991964306ad8416",
   "predecessor_manifest": {
-    "bytes": 11584,
-    "sha256": "cdb51ad37dd7032fe019f1ab93f34c82dc2b880a66c4ddf3701e2a771065aac0"
+    "bytes": 11840,
+    "sha256": "173d91ad17a48a7dc043d34705addd5f1768f3109e5786226971b018995ce7e6"
   },
-  "schema_version": 3,
+  "schema_version": 4,
   "static_checks": {
-    "bytes": 15612,
-    "sha256": "95720a732142ef93978dce4f0412cac4e5fe9da177374c58ea982e51122cd55b"
+    "bytes": 16058,
+    "sha256": "94f10422e2749bbaadd652525a957499c20fa2da6ea94dc8c1e16f4ea71637d4"
   },
-  "status": "TWO_CONTROL_SUCCESSOR_SOURCE_FREEZE_UNRUN_NOT_SELF_ACCEPTED",
+  "status": "THREE_CONTROL_SUCCESSOR_SOURCE_FREEZE_UNRUN_NOT_SELF_ACCEPTED",
   "two_control_contract": {
     "bytes": 7689,
     "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-FOUR-FIX-WITNESS-INDEPENDENT-DOOR-2026-10-05.md",

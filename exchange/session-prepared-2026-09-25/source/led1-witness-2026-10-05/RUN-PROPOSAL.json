@@ -14,6 +14,7 @@
     "sha256": "1330e262d3f81d8c8a5e946274e7ae65e01dca35cdc44cb0c5c40190b011ae9d"
   },
   "cwd": "qualified isolated LED repository root",
+  "empty_path_successor": "Named-read-free SCHEMA ordering control; API execution proposal remains separately pending and unarmed.",
   "entry": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/run_w4.py",
   "environment": {
     "LC_ALL": "C",
@@ -54,8 +55,8 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 25117,
-      "sha256": "0f2ffe35f033ffe34fa5b4a614a3cc36c4a0afc74fd5bc8a0037c6006e4ede0e"
+      "bytes": 26101,
+      "sha256": "563744e13ccba2c4fec54718412543244f3266b6341825145ca3f691ea865696"
     }
   },
   "pending_operation_checks": [
@@ -65,13 +66,13 @@
     "Different N/root source and actual operation qualification, then exact root dispatch.",
     "Inspect metadata save before launch; retain original handle/terminal and actual no-resource custody."
   ],
-  "predecessor_commit": "f41e8513fb825638a791ff7945f9bfa193b9533f",
+  "predecessor_commit": "4ca890d3947901ee48c7b8edd991964306ad8416",
   "predecessor_record": {
-    "bytes": 6082,
-    "sha256": "5e625ef9a941a25e5e27b56650a049cb10f1f6f75c4f96d5c0fd423c860625f7"
+    "bytes": 6287,
+    "sha256": "595e7587c8efc899282f819b10d27e12ec7d655b4e9d2a326eb4190a26616ca1"
   },
   "runtime_admission": null,
-  "schema_version": 3,
+  "schema_version": 4,
   "selection": [
     "IncumbentPrefix.test_W4_paired_append_loss"
   ],

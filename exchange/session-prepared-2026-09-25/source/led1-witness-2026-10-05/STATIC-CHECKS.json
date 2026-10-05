@@ -258,8 +258,17 @@
     "Initial JavaScript quoting SyntaxError before effects.",
     "Initial row-order assertion before files: preserved source membership, fixtures explicitly reordered to independently pinned erratum order.",
     "Two stale hold selectors after synthetic clause split found and repaired before freeze.",
-    "ca749e inert comparison KeyError on removed nested unreadable function before writes; comparison restricted to test methods, then all source writes/checks succeeded."
+    "ca749e inert comparison KeyError on removed nested unreadable function before writes; comparison restricted to test methods, then all source writes/checks succeeded.",
+    "e2425b inert authoring SyntaxError from a non-ASCII bytes literal before all effects; corrected literal and continued unchanged source scope."
   ],
+  "empty_path_successor_checks": {
+    "changed_methods": [
+      "FutureDisposition.test_W6_fixed_loader_missing_unreadable_malformed_inputs"
+    ],
+    "fixtures_helpers_and_existing_mode_zero_control_unchanged": true,
+    "other_14_literal_methods_unchanged": true,
+    "runtime_tests": 0
+  },
   "external_resources": 0,
   "fixtures": [
     {
@@ -312,10 +321,10 @@
     "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
     "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
   ],
-  "predecessor_commit": "f41e8513fb825638a791ff7945f9bfa193b9533f",
+  "predecessor_commit": "4ca890d3947901ee48c7b8edd991964306ad8416",
   "predecessor_record": {
-    "bytes": 15059,
-    "sha256": "572d2f449f53fb37b8ab5e13cf624a81661a077064cec54a882bfe5a45be4e7d"
+    "bytes": 15612,
+    "sha256": "95720a732142ef93978dce4f0412cac4e5fe9da177374c58ea982e51122cd55b"
   },
   "python_AST_compile_no_exec": {
     "fixture_tools.py": {
@@ -327,11 +336,11 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 25117,
-      "sha256": "0f2ffe35f033ffe34fa5b4a614a3cc36c4a0afc74fd5bc8a0037c6006e4ede0e"
+      "bytes": 26101,
+      "sha256": "563744e13ccba2c4fec54718412543244f3266b6341825145ca3f691ea865696"
     }
   },
-  "schema_version": 3,
+  "schema_version": 4,
   "source_proposal_hashes_verified": 7,
   "status": "INERT_SOURCE_CHECKS_ONLY",
   "tests_executed": 0,

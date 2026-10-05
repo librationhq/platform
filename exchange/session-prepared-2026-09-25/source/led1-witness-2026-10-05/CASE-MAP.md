@@ -41,3 +41,5 @@ W1/F2 positives use 196 repaired complete operative anchors, three new paired ba
 ## Two-control coverage delta
 
 W2 changes only R-S7.token map row.reason and the derived view against an unchanged approved baseline, requires named STATE_MISMATCH for the row, then restores its positive. FutureNormalCall patches/spies the actual disposition module loader/validator objects, preserving real incumbent callable, parser/comparator arguments, both incumbent terms, changed-view refusal and restoration. Normal imports remain excluded from the proposed 12-method API run. All current-version controls are UNRUN.
+
+W6 additionally changes only the copied approved source manifest path to dot; requires null input, shaped SCHEMA and zero actual _read_fixed calls, then restores the original approved manifest positive. Existing real unreadability/restoration controls are unchanged. This source-only ordering control is UNRUN.
