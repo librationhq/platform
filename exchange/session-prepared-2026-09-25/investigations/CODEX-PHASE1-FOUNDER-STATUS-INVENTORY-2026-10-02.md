@@ -358,3 +358,17 @@ Q57 FIRST/R257 and Q58 FIRST/R258 are recorded in exchange/FOUNDER-RELEASES-Q57-
 | Recovery from another computer | Main source clone verified at71fde; unfinished-work branches46686004 andd622f77d retained. Q58 COMPLETE: exact three-record branchc1751c1 remotely verified, local clean. Operational stranger reproduction remains INCOMPLETE. | Root owns preservation; later local continuation records and private evidence remain distinct from verified remote backups. |
 
 The full active handoff carries exact commit, result and invocation identities. No new main merge, capability GREEN promotion, measured floor or platform journey completion is claimed. No prepared founder question is pending. Cost remains parked; specific holds remain.
+
+
+## Delivery map — 2026-10-05 00:34:32 UTC
+
+| Work and benefit | Current state | Owner / checker; next dependency |
+| --- | --- | --- |
+| Shared authority records | A1 complete. A2 MERGED as PR321/main e961009e, exact tested tree and all11 PR checks passed. Main CI and local synchronization still owed. | Root / N; local refs held stable for D's live DL1 programme. Then A/B integration from actual main. |
+| Honest delivery receipt evidence | Exact integrated programme underway at38504. Reader/install/web371/build pass independently checked; full oracle57239 live, result unknown. | D / N; original-handle terminal, bounded retirement/custody, truthful final evidence and normal integration. |
+| Reporting without JavaScript and reliable retry | Authentic incumbent form red and complete plan retained. D source implementation underway on isolated17aecbdb base; no native product success yet. | D maker / A witness author / N checker; complete source interfaces and migration draft, then actual independent witness/runtime qualification. Real policy/serving remains held. |
+| Fictional-only activation | Support26 passed; native E1–E4 still unrun. | A qualifies the exact existing-runner invocation; N checks. No concurrent fixture programme. |
+| Consent recovery | D1 preserved source/private invocation;10selectors/47contexts unrun; excluded public export held. | Runtime qualification and acceptance remain. |
+| Recoverable work | New seven-record backupa229c511 verified remotely, earlier466860/c175/d622 backups retained. Original source clone71fde remains source-only evidence. | Root owns preservation; original continuation ancestry/private evidence remain local within holds. Operational stranger reproduction incomplete. |
+
+One overbroad backup verification loop was stopped and disclosed; no source content was published, reached subset unknown. N's replacement check used only the seven selected files and Git metadata. Full incident and exact current evidence are in the latest active handoff. No pending founder question or new platform acceptance.

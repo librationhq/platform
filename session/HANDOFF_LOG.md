@@ -1779,3 +1779,13 @@ Q57 FIRST/R257 and Q58 FIRST/R258 are recorded in exchange/FOUNDER-RELEASES-Q57-
 ### 2026-10-05 00:01:14 UTC — recovery and integration active
 
 Q58 three-record backupc1751c1 remotely verified; A2 local gates/final reader accepted at2edc7d44, normal publication/CI next. D owns approved DL1 combined programme38504 under R257, N independently checks. Main last verified71fde; no new merge, floor or full platform acceptance. Exact restoration and ownership remain in the latest active handoff and existing delivery map. Private/raw and excluded source stay within their holds; continuation checkpoint remains local-only. Goal active, no pause.
+
+
+### 2026-10-05 00:26:51 UTC — bounded preservation correction
+
+A's seven-file backup verification expanded into unrelated tracked whole-buffer reads. Root stopped it; original41398 ended130/caf9d2. Reached subset unknown, no body/hash output or mutation; no reconstruction. Founder informed. N finishes exact seven-copy and Git-metadata checks only. Full facts and unchanged holds are in the latest active handoff. A2 CI and DL1 native execution continue independently; no new merge or backup success is claimed.
+
+
+### 2026-10-05 00:34:32 UTC — A2 merged; exact continuation active
+
+GitHub main e961009e now contains PR321/A2; complete PR checks and exact tree/message were verified. Main CI/local sync remain pending while D owns live DL1 oracle57239 on the fixed local base. Seven new records backed at a229c511; older backups unchanged. D authors FD1c source, A qualifies ACT invocation, N independently checks results and mainCI. Latest active handoff and delivery map preserve exact next actions, scope-error facts and remaining limits. Goal active and incomplete; no pause or Phase1 acceptance claim.
