@@ -1,0 +1,1218 @@
+{
+  "schema": "qg1-q60-startup-source-qualification-v1",
+  "role": "N source/import investigator; source-only; root/different checker qualify actual operation",
+  "candidate": "a77776208b8976c197788c96746cc24d3bf49eb2",
+  "tree": "5a44b30c4d53ba75b8f549ae9266513b1fdce457",
+  "authority": {
+    "question": "exchange/QUESTIONS-Q60-QG1-F1-STAGED-ADMISSION-2026-10-05.json",
+    "bytes": 6729,
+    "sha256": "146c896f2c011f53496271466e51d7441c01e5e2a6969ed33cece31c996c7040",
+    "answer": "exchange/ANSWERS-Q59-Q60-RELEASES-2026-10-05.json",
+    "ruling": "R260",
+    "scope": "five exact admitted sources plus separately root-qualified ordinary eager suppliers; no other-purpose held grant"
+  },
+  "initial_47": {
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-QG1-Q60-EAGER-SUPPLIER-METADATA-2026-10-05.json",
+    "bytes": 29478,
+    "sha256": "7e7d85280db8d4f5629508811a84e12160718d6f1a4a5a71650561a7e0e35cb5",
+    "rows": [
+      {
+        "path": "packages/spine/api/app.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "2805a1bf8e4418c5434296624257a0849b9effdc",
+        "bytes": 90574,
+        "eager_edges": [
+          {
+            "source": "packages/spine/tests/test_console_route_guard.py",
+            "line": 70,
+            "statement": "from packages.spine.api.app import app"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/api/console_api.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "3d0ea6118be217506ce9f1eaa8b6297a69f64782",
+        "bytes": 201384,
+        "eager_edges": [
+          {
+            "source": "packages/spine/tests/test_console_route_guard.py",
+            "line": 71,
+            "statement": "from packages.spine.api.console_api import router as _console_router"
+          },
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 102,
+            "statement": "from packages.spine.api.console_api import router as console_router"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/api/oidc.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "e4509248c0669757f8ed0803c7cf0e73e3ff3f26",
+        "bytes": 21633,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/session.py",
+            "line": 196,
+            "statement": "from packages.spine.api import oidc"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/api/session.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "f2227b89c4a112f0c8ae81ebd44e9e6088d9b3c8",
+        "bytes": 45777,
+        "eager_edges": [
+          {
+            "source": "packages/spine/tests/test_console_route_guard.py",
+            "line": 72,
+            "statement": "from packages.spine.api.session import require_operator, router as _session_router"
+          },
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 33,
+            "statement": "from packages.spine.api import session"
+          },
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 111,
+            "statement": "from packages.spine.api.session import router as session_router"
+          },
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 214,
+            "statement": "from packages.spine.api.session import WitnessedOperator, require_operator, storable_text"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/assign/store.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "712776a7ecab45d76acd1d3a4ca2c534d7814d33",
+        "bytes": 39365,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 216,
+            "statement": "from packages.spine.assign.store import acknowledge_on_behalf, assign_card, reassign"
+          },
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 218,
+            "statement": "from packages.spine.assign.store import acknowledge as acknowledge_assignment"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/dispatch_read.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "1b9ad95300f4e41f1a082d6d698500cc50e89c06",
+        "bytes": 8823,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 219,
+            "statement": "from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/disposition_read.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "ec4846b339d2f74d99e0a2025b955d0cd611f076",
+        "bytes": 8238,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 223,
+            "statement": "from packages.spine.console.disposition_read import DispositionFacts, read_disposition_facts"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/escalation_read.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "11802481307f12d7546d514bb408fe3534e3f4c8",
+        "bytes": 15027,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 220,
+            "statement": "from packages.spine.console.escalation_read import OpenEscalations, read_escalations"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/holds.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "587346e7781eff34f6116f79f3307423890f33d5",
+        "bytes": 16367,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 222,
+            "statement": "from packages.spine.console.holds import CardHolds, read_holds"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/ledger.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+        "bytes": 16645,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 225,
+            "statement": "from packages.spine.console.ledger import AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/notice_read.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "6f69582b9f39ccc906d4adbe73e2817928d8e223",
+        "bytes": 23460,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 227,
+            "statement": "from packages.spine.console.notice_read import CardNotices, read_notices"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/posture.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "b9608417875e61fd47d551c90151716881be4738",
+        "bytes": 13723,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 228,
+            "statement": "from packages.spine.console.posture import SendPosture, read_send_posture"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/quarantine_read.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "7ca8335bb9bd42ad638f0d565e2102f58344187b",
+        "bytes": 17678,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 229,
+            "statement": "from packages.spine.console.quarantine_read import OpenQuarantine, read_quarantine"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/console/queue.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "ce27962b4dfdedae5816e8521d8fd0c1179aaa5e",
+        "bytes": 23810,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 34,
+            "statement": "from packages.spine.console.queue import EvidenceRow, QueuePage, read_evidence, read_queue"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/escalation.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "8ba496c717c7e457a0cb4a0f4f7e5d9d0b43728f",
+        "bytes": 23512,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 240,
+            "statement": "from packages.spine.escalation import read_stale_tasks, resolve_stale_task"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/intake/damper.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+        "bytes": 78102,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 36,
+            "statement": "from packages.spine.intake.damper import submit_report"
+          },
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 231,
+            "statement": "from packages.spine.intake.damper import readmit_quarantined"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/intake/tripwire.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "f748e8076dbb21ee532e5c257ce7ba17f7541e2d",
+        "bytes": 17517,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 37,
+            "statement": "from packages.spine.intake.tripwire import tripwire_hit"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/compose.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+        "bytes": 53354,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 232,
+            "statement": "from packages.spine.notify.compose import record_approval"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/confession.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "50f1a3a2c7134ccccbd9bd66f0895129bc14daac",
+        "bytes": 102311,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 233,
+            "statement": "from packages.spine.notify.confession import authorize_confession_send"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/correction.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "dd148895d83b6270ba7190d1567f41cf3962db1c",
+        "bytes": 27289,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 234,
+            "statement": "from packages.spine.notify.correction import issue_correction, reopen_for_correction"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/dispatch.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+        "bytes": 62901,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 38,
+            "statement": "from packages.spine.notify.dispatch import EpochStale"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/freeze.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "8ab151f9c1d945f0f1bec7b83875e8fadb2982a8",
+        "bytes": 9932,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 236,
+            "statement": "from packages.spine.notify.freeze import set_freeze"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/lifecycle.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "d30ba7d88d2d36d9143404500f174fe02925de36",
+        "bytes": 34815,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 237,
+            "statement": "from packages.spine.notify.lifecycle import reject_notice, resolve_notice, withdraw_from_approved_notice"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/restore_reach.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "a0845fe183afabc17418e14318f3c459ae7b0555",
+        "bytes": 56319,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 239,
+            "statement": "from packages.spine.notify.restore_reach import resolve_restore_reach_task"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/send.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+        "bytes": 100466,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 39,
+            "statement": "from packages.spine.notify.send import read_email_stop_token, record_dlr, record_endpoint_suppression, stop_email_by_link"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/notify/templates.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "b5e3806b267a4e74f86ca62cbe981f18c50b1043",
+        "bytes": 31225,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 243,
+            "statement": "from packages.spine.notify.templates import PersonDataInNotice, render_body"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/paging.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "42017308d0981257ee1e152aaf76bcc12a349248",
+        "bytes": 16774,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 242,
+            "statement": "from packages.spine.paging import acknowledge_page"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/pii.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "f1fca34ef76638890a3b4dcb3132fb3828036781",
+        "bytes": 12848,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 248,
+            "statement": "from packages.spine.pii import non_fictional_pii"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/proof/export.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851",
+        "bytes": 9744,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 250,
+            "statement": "from packages.spine.proof.export import export_card"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/protect.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "05927f032a8781a169457952aff779a36cdb5798",
+        "bytes": 16190,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 249,
+            "statement": "from packages.spine.protect import discharge_audience"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/reasons.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "292f82ec868508114062118727cedac3b6e9915e",
+        "bytes": 5974,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 251,
+            "statement": "from packages.spine.reasons import has_visible_character"
+          },
+          {
+            "source": "packages/spine/api/oidc.py",
+            "line": 76,
+            "statement": "from packages.spine.reasons import has_visible_character"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/ride_back.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "de3003cb3eaa54b46bfe1eb299939413ab575159",
+        "bytes": 45275,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 32,
+            "statement": "from packages.spine import ride_back"
+          },
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 213,
+            "statement": "from packages.spine import ride_back"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/route/apply.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "62e14ea39c696e1aaaee1348fa8802605e95517b",
+        "bytes": 33883,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 244,
+            "statement": "from packages.spine.route.apply import override"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/store/envelope.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "08dbc2f1007e73a24f6ea8549e84bd359337a637",
+        "bytes": 10417,
+        "eager_edges": [
+          {
+            "source": "packages/spine/understand/runs.py",
+            "line": 69,
+            "statement": "from packages.spine.store.envelope import content_commitment, ensure_envelope"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/tenancy.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "1b97189cef7980d7d1cb00163adf6ed4d9b91767",
+        "bytes": 8226,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 42,
+            "statement": "from packages.spine.tenancy import assert_session_tenant"
+          },
+          {
+            "source": "packages/spine/api/session.py",
+            "line": 197,
+            "statement": "from packages.spine.tenancy import assert_session_tenant"
+          },
+          {
+            "source": "packages/spine/understand/runs.py",
+            "line": 70,
+            "statement": "from packages.spine.tenancy import assert_session_tenant"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/triage/handoff.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "6bf56727e9e1cd7fc064a2819267f32de4deb180",
+        "bytes": 88825,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 3538,
+            "statement": "from packages.spine.triage import handoff as governed_handoff"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/triage/ratify.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "981947ff5ef8e5f06eeca5b1717a92bb836f7f0e",
+        "bytes": 24995,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 246,
+            "statement": "from packages.spine.triage.ratify import dispose_not_campus, ratify"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/triage/release.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "bb4fbb2b517209c437e57beecf51d507e7990ee4",
+        "bytes": 4585,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 245,
+            "statement": "from packages.spine.triage.release import confirm_handoff"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/client.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "ade3e32cc8e83d40b9b1fe0716b8a1d46380f244",
+        "bytes": 33457,
+        "eager_edges": [
+          {
+            "source": "packages/spine/understand/provider.py",
+            "line": 29,
+            "statement": "from packages.spine.understand.client import ANTHROPIC, OPENAI_COMPAT, CallResult, stream_call"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/contracts.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "6f00d67a451bd234948b12f2ef9f8bade09dc99f",
+        "bytes": 21827,
+        "eager_edges": [
+          {
+            "source": "packages/spine/understand/runs.py",
+            "line": 71,
+            "statement": "from packages.spine.understand.contracts import Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/health_store.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "b32e499fe253b9c57b241f48275072b38dbef0af",
+        "bytes": 11096,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/app.py",
+            "line": 43,
+            "statement": "from packages.spine.understand.health_store import DbProviderHealth, health_provider"
+          },
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 252,
+            "statement": "from packages.spine.understand.health_store import HEALTH_PROVIDER, DbProviderHealth, health_provider"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/provider.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "da8eb0b9910ffe8c0ea2f5130a677faaeb720a39",
+        "bytes": 16149,
+        "eager_edges": [
+          {
+            "source": "packages/spine/understand/router.py",
+            "line": 42,
+            "statement": "from packages.spine.understand.provider import make_anthropic_call, make_openai_compat_call"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/router.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "c90063ec6567d444a3491550063700809b5fbece",
+        "bytes": 10394,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 254,
+            "statement": "from packages.spine.understand.router import PROVIDERS"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/runs.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "4ca008b2bf3d00d32d106837818d03a6840a5bd7",
+        "bytes": 38195,
+        "eager_edges": [
+          {
+            "source": "packages/spine/understand/provider.py",
+            "line": 31,
+            "statement": "from packages.spine.understand.runs import Prompt"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/understand/spend.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "bdecb667648edc10551ee08ee350a1eca2ad730d",
+        "bytes": 11039,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 255,
+            "statement": "from packages.spine.understand.spend import spend_ceiling_reached, spend_this_month_usd"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/verification.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "a4b31beb327ffb9704df47d767b9386676bd4fb3",
+        "bytes": 26999,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 257,
+            "statement": "from packages.spine.verification import attest_verification"
+          }
+        ]
+      },
+      {
+        "path": "packages/spine/workorder/store.py",
+        "mode": "100644",
+        "type": "blob",
+        "blob": "fc96aa65c7b52f0d9b2a657d0a5582c27c04901e",
+        "bytes": 47826,
+        "eager_edges": [
+          {
+            "source": "packages/spine/api/console_api.py",
+            "line": 258,
+            "statement": "from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order"
+          }
+        ]
+      }
+    ]
+  },
+  "additional_ordinary_modules": [
+    {
+      "path": "packages/spine/statespec/model.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e976d89446c87f130895f83877d2110c653ee8ce",
+      "bytes": 46475,
+      "eager_edges": [
+        {
+          "source": "packages/spine/assign/store.py",
+          "line": 73
+        },
+        {
+          "source": "packages/spine/console/holds.py",
+          "line": 99
+        },
+        {
+          "source": "packages/spine/notify/compose.py",
+          "line": 85
+        },
+        {
+          "source": "packages/spine/notify/confession.py",
+          "line": 63
+        },
+        {
+          "source": "packages/spine/notify/correction.py",
+          "line": 33
+        },
+        {
+          "source": "packages/spine/protect.py",
+          "line": 81
+        },
+        {
+          "source": "packages/spine/ride_back.py",
+          "line": 72
+        },
+        {
+          "source": "packages/spine/route/apply.py",
+          "line": 32
+        },
+        {
+          "source": "packages/spine/triage/ratify.py",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "4d3b223a92b7107c2289d67cb97b1ed76f2fbad1",
+      "bytes": 9666,
+      "eager_edges": [
+        {
+          "source": "packages/spine/intake/damper.py",
+          "line": 77
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/notify/locking.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "ae3aefc99ac5755425cb60da39c81060df98a50f",
+      "bytes": 1901,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/compose.py",
+          "line": 71
+        },
+        {
+          "source": "packages/spine/notify/lifecycle.py",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "685cd1752eb94dabcd817278bb70c582f5af6039",
+      "bytes": 25480,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/compose.py",
+          "line": 83
+        },
+        {
+          "source": "packages/spine/ride_back.py",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "0315e371865c118d27314115d2eecb1bf4b089b6",
+      "bytes": 68081,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/confession.py",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/notify/cascade.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "8e8de36129b4a3f62f090d8918cd46d4993727b6",
+      "bytes": 10932,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/send.py",
+          "line": 119
+        },
+        {
+          "source": "packages/spine/ride_back.py",
+          "line": 62
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/notify/sms.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "36ab494c4f61c3b8eb99d5ee56644548369f3615",
+      "bytes": 2506,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/send.py",
+          "line": 127
+        },
+        {
+          "source": "packages/spine/ride_back.py",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/understand/prompts.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "382d43f898a3f66ae45f3e0f5ec678dff1ee5d87",
+      "bytes": 41007,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/templates.py",
+          "line": 137
+        },
+        {
+          "source": "packages/spine/understand/pipeline.py",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "9df66332823dba1ac56bf987770618d9f34b4883",
+      "bytes": 19659,
+      "eager_edges": [
+        {
+          "source": "packages/spine/route/apply.py",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/understand/pipeline.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "ce37774425b3286a794ad077f73a8fb46dd51e0f",
+      "bytes": 116075,
+      "eager_edges": [
+        {
+          "source": "packages/spine/understand/health_store.py",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/workorder/contract.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "30da11b4bad37009cd00f16e857ce1bc0b692869",
+      "bytes": 17950,
+      "eager_edges": [
+        {
+          "source": "packages/spine/workorder/store.py",
+          "line": 20
+        },
+        {
+          "source": "packages/spine/criteria/people.py",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/criteria/expand.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "5d4882d1959f02e3213228271b5fa9624bac618b",
+      "bytes": 27315,
+      "eager_edges": [
+        {
+          "source": "packages/spine/criteria/people.py",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/notify/provider.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "fb995e85d754405a9c9ef8186a00689385ad8dd9",
+      "bytes": 1411,
+      "eager_edges": [
+        {
+          "source": "packages/spine/notify/sms.py",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "path": "packages/spine/understand/taxonomy.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "9dfb1b62a2c354f1dbc6618fda32d1b39486d108",
+      "bytes": 5412,
+      "eager_edges": [
+        {
+          "source": "packages/spine/understand/prompts.py",
+          "line": 65
+        },
+        {
+          "source": "packages/spine/understand/pipeline.py",
+          "line": 70
+        }
+      ]
+    }
+  ],
+  "nonempty_product_modules": 61,
+  "guard_and_test_initializer": [
+    {
+      "path": "packages/spine/tests/test_console_route_guard.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "7aa1ec7e48cc61501ec6bc9c887d653269d8506f",
+      "bytes": 42116
+    },
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "24786af8b1d9d6740d6ea303291ad8984b84312c",
+      "bytes": 3966
+    }
+  ],
+  "initializers": [
+    {
+      "path": "packages/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/api/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/assign/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/console/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/intake/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/notify/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/proof/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/route/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/store/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/triage/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/understand/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/workorder/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/criteria/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "packages/spine/statespec/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    }
+  ],
+  "stopped_held_edges": [
+    {
+      "path": "packages/spine/proof/verify.py",
+      "mode": "100644",
+      "type": "blob",
+      "blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "bytes": 28822,
+      "eager_edges": [
+        {
+          "source": "packages/spine/console/ledger.py",
+          "line": 78,
+          "name": "_canonical"
+        },
+        {
+          "source": "packages/spine/proof/export.py",
+          "line": 52,
+          "name": "MAX_DEPTH"
+        }
+      ]
+    }
+  ],
+  "source_read_scope": "All61 module bodies acquired inertly and AST parsed; review covers actual eager imports/evaluated declarations and necessary called startup bodies. No unrelated deferred endpoint/provider-function semantic acceptance, subject import or runtime. Held verifier body not reacquired/interpreted after the recorded acquisition incident. Graph below that held module remains unknown.",
+  "observations": [
+    "No eager DB connection, SQL execution, provider factory invocation or account/key/config read found in the admitted product startup scope. Source inspection is not runtime enforcement.",
+    "API app constructor has no lifespan callback. Route decorators/include_router register actual APIs. Conditional source-relative web/dist.is_dir may register StaticFiles and SPA route; filesystem applicability is owed.",
+    "OIDC import constructs urllib opener; a nonempty literal fictional proxy mapping is required to avoid Darwin ambient proxy fallback. No actual proxy/environment read occurred in this investigation.",
+    "notify/send.py:1307 creates32 process-local random bytes through secrets.token_bytes; notify/confession.py:709 creates threading.Lock. These are startup effects, not proof of globally effect-free import.",
+    "Model actions(1,1), local predicate construction, early_not_campus/operator_ratify guards, _literal and not_consumed startup bodies are finite pure constructions/lookup in reviewed source.",
+    "Existing socket tripwire admits loopback/AF_UNIX, has DNS-beforeconnect/subprocess limitations, and supplies no universal isolation guarantee."
+  ],
+  "class": "packages.spine.tests.test_console_route_guard.TheConsoleAuthorizationCensusIsDerived",
+  "existing_method_count": 21,
+  "selectors": [
+    "test_EVERY_console_route_is_gated_except_the_named_exemptions",
+    "test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED",
+    "test_a_route_gated_ON_THE_INCLUDE_reads_as_GATED",
+    "test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census",
+    "test_a_SHADOWED_DUPLICATE_route_is_REFUSED",
+    "test_the_DOCKET_is_not_a_ratification",
+    "test_only_the_EXACT_FOUR_bootstrap_pairs_are_public",
+    "test_public_and_docket_pins_REFUSE_quiet_data_exemptions",
+    "test_QG_M1_shared_subapp_PUBLIC_first_is_censused_in_both_contexts",
+    "test_QG_M2_shared_subapp_CONSOLE_first_keeps_public_occurrence",
+    "test_QG_M3_nested_mounts_keep_the_effective_console_context",
+    "test_QG_M4_guarded_shared_child_keeps_its_resolved_dependency",
+    "test_QG_M5_repeated_same_route_occurrence_reaches_shadow_refusal",
+    "test_QG_C1_route_list_cycle_refuses_and_keeps_noncyclic_sibling",
+    "test_QG_C2_resolver_cycle_has_an_explicit_refusal",
+    "test_QG_F1_visit_exhaustion_stops_enumeration_and_REFUSES_partial_rows",
+    "test_QG_F2_depth_exhaustion_REFUSES_without_silent_truncation",
+    "test_totality_REFUSES_new_openings_stale_exemptions_and_missing_bootstrap",
+    "test_the_WALK_IS_NOT_VACUOUS",
+    "test_no_exemption_OUTLIVES_the_route_it_was_written_for",
+    "test_every_exemption_carries_a_REASON"
+  ],
+  "count_correction": "Earlier eighteen-method message was mistaken; exact AST enumeration a8d4d1 establishes21.",
+  "static_F1": "Non-null dependant with no route path produces a GET-empty-location row before the unknown-location diagnostic; census filter drops it. This is a static completeness defect; meaningful behavioral baseline remains UNRUN.",
+  "meaningful_controls_owed": [
+    "Real-app serving positive and focused unresolved-location refusal; independent omission sabotage and exact restoration.",
+    "Lawful pathless resolving-wrapper positive, with complete real child location.",
+    "Nonempty low-priority occurrence and omission controls; current inherited low-priority fixture iterators are empty.",
+    "Preserve original21 census/exemption/docket/mount/duplicate/cycle/budget controls and unchanged D1/D2 historical results; no stubs/copied guard/alternate importer."
+  ],
+  "operation_proposal": {
+    "entry": "Existing standard unittest entry for the real class; actual fixed interpreter/startup/sys.path/literal argv must be separately bound before execution. No actual command is armed by this record.",
+    "environment_constraints": [
+      "Clean explicitly enumerated environment only; no inherited credentials/account/provider config or ambient proxy.",
+      "PATH and locale fixed; fresh owned private temporary directory; literal fictional signing secret; nonempty fictional loopback proxy mapping.",
+      "Exact known platform-added runtime keys require finite actual startup qualification; no value inspection or assumed broad allowlist."
+    ],
+    "cached_dependency_families": [
+      "fastapi",
+      "pydantic",
+      "pydantic_core",
+      "starlette/TestClient",
+      "httpx",
+      "anyio",
+      "psycopg/psycopg_binary"
+    ],
+    "remaining_bindings": [
+      "Held proof/verify source/import release and its finite eager closure before a real-app import.",
+      "Actual cached interpreter/package/native-library/startup source inventory and resolution; historical package versions are not importability proof.",
+      "Fresh immutable candidate/index/working closure, initializer identities and source-relative web/dist state.",
+      "Complete literal real unittest/witness selectors, private captures, actual process handle/time bounds, reap/quarantine and retirement before once-only execution."
+    ],
+    "state": "SOURCE_QUALIFICATION_PARTIAL_HELD_EDGE; all subject execution/meaningful baseline/cure/regressions UNRUN"
+  },
+  "preserved_incident": {
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-QG1-Q60-SOURCE-ACQUISITION-SCOPE-INCIDENT-2026-10-05.md",
+    "bytes": 3988,
+    "sha256": "3c644af67fa08ff74ed09f0d0581dd028f74b9e226eb775c1c30920339703550",
+    "tool": "eabfc0",
+    "scope": "Twelve premature new nonempty body acquisitions, no raw body printing/persistence/interpretation/import; held subsequent read stopped. Not consent or refusal."
+  },
+  "evidence": [
+    "43facf",
+    "52901f",
+    "1df0c2",
+    "a8d4d1",
+    "1ea793",
+    "f36faa",
+    "7b26ff",
+    "caf29a",
+    "561e76",
+    "ba7960",
+    "235fe7",
+    "22855e",
+    "64e65e",
+    "0f55b0",
+    "165eb3"
+  ],
+  "limits": [
+    "No execution permission or overall behavioral acceptance.",
+    "Physical bindings/R123, old launcher/worker219, DB/container/provider/paid/real-person/activation/sealed source, full gates/CI/landing remain separate.",
+    "Metadata report is public-safe relative technical content; complete private operation materials are not exported."
+  ]
+}

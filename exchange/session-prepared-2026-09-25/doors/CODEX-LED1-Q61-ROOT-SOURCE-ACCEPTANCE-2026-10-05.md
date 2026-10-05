@@ -1,0 +1,15 @@
+# Q61 actual selected-source completeness — root adjudication
+
+Clock observed 2026-10-05 10:27:19 UTC before this save; this is not a measured write time. T1 ordinary evidence record, off execution and activation. Root did not author the product/data; A made the source/data and D independently checked its actual materialization.
+
+## Accepted scope
+
+At data commit60993d93e91974f09752f9d78cf20726a1532b9a, tree7904f82cddefba78d6452192bca96789cf124aa8, the finite R261 selected-word/source-completeness gap for R222/R223/R224/R230 is closed. Root read the entire 27089-byte derived source in bounded complete spans (fb77e2, b6748d), independently compared all21 literal original/derived chunks (e4cc63), and joined all17 new complete conditions to the actual derivative and affected rows (efe799). Complete amendment A/B/C exclusions/common requirements and Judge P1–P10 survive. The four declared citation-only account-coordinate lines remain excluded under the independently accepted representation; no substantive selected term is replaced with a short option label. Original source identities and historical authority remain distinct from the derivative.
+
+D's independent actual-repair door is CODEX-LED1-Q61-ACTUAL-REPAIR-INDEPENDENT-DOOR-2026-10-05.md, 7902 bytes / e4796b3c68f1eafbcfac5fe488e92ebb49c25017239e9b00febc097e1c9cb574 in this directory. Root read it whole at08a877. It independently reproduces literal-view contents, metadata joins, preserved history and changed disclosure. Root separately confirmed all440 prior condition dictionaries and all320 row IDs, claim states, floor records and progression IDs unchanged;457 conditions now exist. All29 main-relative paths agree at HEAD/index/working tree, checkout is clean, and the held5a checkpoint is not an ancestor. Earlier unchanged data/semantic evidence retains its exact scope; this does not rerun the accepted12-method/115-subtest fictional API result.
+
+This adjudication closes only the supplied source-word question. It does not turn any of the53 PENDING records into a fabricated resolution, approve an operative contract/Judge, appoint humans, supply missing privacy references, seat words, promote a capability or measure a floor. A later serial accepted resolution/baseline record must cite this actual evidence. ApprovedBaseline as a usable independently pinned input, all fixed source materialization, allowlists, APPROVED_INPUTS, normal-call and full-guard binding, mandatory act1/R123, applicable tests/gates/CI and main landing remain separate unearned duties. Root owns that serial integration; no maker is granted acceptance of its own data.
+
+## Recoverability
+
+Normal push3c97e3/a017d7 preserved source-first14552d043b850dfaf8a7a4018d903d862f92ec52 and final60993d93 on codex/led1-operational-data-20261005. Fresh ls-remote dd3c1d returned exact60993d93e91974f09752f9d78cf20726a1532b9a. This is a verified branch backup, not a fresh clone, successful normal checker or main integration. Full-main format comparison remains native2 for the five preserved original PLAN Markdown hard breaks; no gate exception is claimed.
