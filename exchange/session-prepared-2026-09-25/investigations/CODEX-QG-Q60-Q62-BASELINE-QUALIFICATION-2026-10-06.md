@@ -1,0 +1,66 @@
+# QG Q60/Q62 baseline qualification proposal
+
+Observed source-qualification state: 2026-10-05 20:16:49 UTC. D authored this proposal. N/root must independently review it. Cliff: off activation; T2 fictional apparatus preparation. No subject import, test, startup diagnostic, database, container, network request, installation or acquisition has run.
+
+## Fixed programme and authority
+
+Q60 FIRST/R260 and Q62 FIRST/R262 cover their exact fictional source/programme scopes. The settled releases are in exchange/ANSWERS-Q62-Q66-RELEASES-2026-10-06.json, 3406 bytes / SHA256 88a196965cd60cd3ea72482344d2d47eb1ed09c2c21cbb00dbdf13fc8e1327dc. No LED/D1/ACT authority or result is borrowed.
+
+Subject a77776208b8976c197788c96746cc24d3bf49eb2 / tree 5a44b30c4d53ba75b8f549ae9266513b1fdce457 is unchanged. Witness 85ceb09628bbf344353fc46d4e29077fc06990cd / tree aa7b223de45f795b6419c9634afca5255d5afd1f is freshly observed clean. Its entire subject-to-witness delta is the seven previously reviewed witness files. The existing run_qg.py and PROGRAMME.json remain byte exact. Selection is all21 original guard methods plus all16 independent methods, in the original order, without discovery, omission or retry.
+
+SOURCE-PINS.json binds79 admitted product rows: the61 previously qualified nonempty ordinary modules, the newly granted verifier, the guard and test initializer, and15 empty initializers. Seven witness files make86 source rows. This is a binding of the admitted graph, not a repeated source census. Current working buffers equal the fixed objects; nominated source bytecode and web/dist are absent. The same conditions are checked again in preparation and after the child.
+
+The Q62 verifier review remains at doors/CODEX-QG-Q62-VERIFIER-INDEPENDENT-DOOR-2026-10-06.md, 6747 / 004501cf0abdcdba57fe04fbcedbef5f3603e2af8b6c4a87d2eb5e262596a992. The original scope incident and earlier source limitations remain preserved.
+
+## Actual cached software and startup bindings
+
+The exact admitted DL1 SOURCE-PREPARATION.json receipt23260/3a4330a4cafa5169c92d9e03aea51b254b2931fe13a6459cde4a8a0f9b876ccd nominates the fixed Python3.14 runtime and software cache. Its old runtime result is not relabeled a QG result.
+
+The selected package supply map has860 source/bytecode/native/CA rows. It covers the selected FastAPI, Starlette, HTTPX/HTTPCore, AnyIO, Pydantic/core, psycopg/binary, certifi, IDNA and typing dependencies, plus actual h11 and click. All15 prior candidate metadata pins match current bytes. The original859-row map remains intact; the successor adds only the existing standalone typing_extensions bytecode and its parent metadata. Seventeen optional package/module/extension absence predicates are explicit and will be rechecked. This does not claim all860 files execute.
+
+The stdlib map has370 rows: all297 qualified API-R2 rows, A's41 current shared conservative rows, and32 specifically nominated QG additions. It includes the actual urllib/http/uuid/Darwin suppliers. Conservative unused rows remain labeled as such; this is not a whole-runtime audit. No .pth or sitecustomize executes: the fixed interpreter uses -I -S -B and the frozen runner explicitly inserts the nominated site root.
+
+Concrete source bindings are:
+
+- Darwin urllib.request imports _scproxy. Its getproxies function first uses the environment mapping; nonempty literal loopback http/https proxies and no_proxy=* avoid the system-configuration getter branch. Native import itself is not claimed effect-free.
+- The real eager OIDC opener creates HTTPSHandler, which creates a TLS context and loads default certificates. The proposal selects the pinned public certifi CA, an owned empty CA directory, OPENSSL_CONF=/dev/null and an owned empty OpenSSL-module directory. Before application import, the child requires ssl.get_default_verify_paths to report the exact selected CA environment names and locations.
+- Current OpenSSL alias/canonical identities are bound. Library headers and environment-name constants establish nominated inputs, not every native constructor effect. Root/N must judge this declared native/system-runtime boundary; no ambient configuration or certificate-store source was inspected.
+- PSYCOPG_IMPL=binary selects the actual cached binary wrappers. All13 cache Mach-O objects are ARM64; every declared bundled loader-relative library is in the exact pin map. Declared system-library dependencies remain an OS-runtime boundary. Importing the driver is distinct from opening a database.
+- PYDANTIC_DISABLE_PLUGINS=__all__ takes the actual early return before distribution/entry-point scanning. Model fields, validators, guard assertions and witness assertions are unchanged.
+- Explicit empty PYTHONTZPATH and an owned PYTHONUSERBASE reuse A's qualified lookup branches. The remaining environment is explicit, with a fictional session secret and owned temporary/home directories. The observed platform-added key is admitted by presence only; its value is never read or dumped. Other unexpected startup keys stop the child.
+
+TestClient retains its real ASGI transport and actual lifespan. HTTPX returns that supplied transport and does not create environment proxy transports for it. AnyIO's portal joins its thread in finally; asyncio uses local socketpairs, which the existing socket tripwire's AF_UNIX branch permits. No TCP listener, Docker fixture, SQL or provider action is selected. Selected requests reach the fictional marker handlers; no database endpoint is invoked.
+
+## Private proposal and capture road
+
+The private proposal archive is named libration-qg-q60-q62-baseline-proposal-20261006. Its current-owner real directory is0700; its files are exclusive regular single-link0600 files with complete readback. No concrete private coordinates or raw inventories are exported here.
+
+| Relative file | Bytes | SHA256 |
+| --- | ---: | --- |
+| INVOCATION.json | 14120 | 8e784c5e1229ead67ab4f3d478cb3d000b9dad2f10e0272a0c0f42987797347c |
+| CUSTODY.json | 1965 | 24302577355c679d09f63867c7231c8bd765fdc5b593d33478c486f88e7504e1 |
+| PREPARATION.py | 9250 | 147b5735e079a48ca2dc4475ec4c5a25042c889073c1616284272d9a948f5b4e |
+| SUPERVISION.py | 11849 | 1c057fe4727e2b61c89f5f17299b109277d2e432a13d85768cd4dd9fa44d9c33 |
+| CHILD.py | 2262 | 49a33e663e171da9ddd4e9c0e3b61b1a2a9c88bbc14e6526d4c23ae11d82c182 |
+| SOURCE-PINS.json | 24291 | 3ef4e7654a75af878fa538653a90c54a21acdd88a3a42375a5a7ecd88a94ae86 |
+| CACHE-PINS-R2.json | 193972 | 1da1a4b81258361748be795953ba8cdb4eb4464523caa7786e10626c87488fc8 |
+| STDLIB-PINS.json | 57080 | 53274241b5694dea7d7f4dcdc962acb3f074f182fd55cfecd7aea25e32d6dc1f |
+| STARTUP-BASIS.json | 13531 | 6d69c7de5e2cf8dd019e938cb3fd1594fd4cbfc03f77a2b5dd04a296f45ece5a |
+
+The predecessor CACHE-PINS.json remains192982/290a04895d5932ed8e0bb723136657e39454ed60697da25b9d299ab3234907f3.
+
+The carrier reuses the API-R2 exclusive prelaunch/private-stream/single-Popen/owned-child termination-and-reap/source-after mechanism. Its source changes bind this one QG worktree, exact cache/environment and the unchanged runner through runpy. It introduces no replacement guard or general test controller. Both concrete literals/settings and all37 names are in INVOCATION.json. Preparation and supervision are separate and remain unexecuted. The future run-home absence was observed; the run home was not created.
+
+Proposed bounds120/2/2 match the frozen QG programme's diagnostic proposal; QG applicability still needs ordinary root registration. The proposed1MiB per completed stream/result is a postterminal classification threshold, not a streaming disk quota, truncation rule or extra kill mechanism. Complete oversized bytes remain private. Precise native timings stay null unless observed; actual tool waits and monotonic observation bounds are distinct.
+
+## Result distinction and remaining steps
+
+Native1 is not an accepted baseline red by itself. All37 actual methods/callbacks, zero errors/skips, real marker200 and exact marker bytes, and the specific final assertion sites must join. The six absent/empty/None root/inherited F1 controls are prospective expected failure locations. Other failures require separate actual classification. Import, schema, setup, capture, timeout and unqualified startup failures are apparatus failures.
+
+The parent can return native0 while preserving child native1; wrapper completion is never test success. Original tool/session and Popen handles are retained. An unreaped or lost child remains root custody UNKNOWN; no global absence, cleanup, performance, product, gate, landing, floor or progression claim follows.
+
+The smallest complete next step is N/root's full source/literal/native-startup-boundary review and root's QG numerical registration. Then exact preparation may be dispatched, its closed PRELAUNCH independently inspected, and only afterward the exact once-only supervision dispatched. Fresh checks bind source/index/cache/runtime/OpenSSL/custody, selected membership/absence predicates, and empty owned startup directories. No new supplier survey or accepted-programme replay is proposed.
+
+## Preservation
+
+Inert source diagnostics are retained: system Python3.9 AST rejected a supplier's newer match syntax (3bef67), then fixed Python3.14 parsed without evaluating it (7e1c6c). That aggregate display was truncated and is not a whole-source semantic reading. A finite app display overran its1679 lines (08443a); the exact relevant tail was recovered (7404a7). Neither changed source or ran a subject. Closed proposal savec31653 and exact map saves28948c/7e5a33/c98316/bc89be/411b06 succeeded with readback. All37 methods remain UNRUN.

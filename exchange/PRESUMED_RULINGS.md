@@ -4728,3 +4728,12 @@ Root chooses an ordinary T2 apparatus custody correction, off real activation. C
 Remove automatic repository result writing. Preserve raw outcomes and original failures in the owned private attempt and qualified private outer streams. Require completed private persistence for zero exit; preserve every witness, failure, capacity, ownership and retirement condition. Later repository evidence needs its own reviewed scope. This neither waives portable evidence nor grants execution or publication. Complete assignment: exchange/session-prepared-2026-09-25/briefs/CODEX-ACT1-D1-PRIVATE-RESULT-PR309-2026-10-05.md. A makes; N challenges the plan and actual change; root verifies source. The founder may strike PR309 by number.
 
 Existing Q62–Q66, ancestry publication, exact source access, prior rejected actions, real-world, sealed and paid-run holds remain. Do not run the existing automatic writer or treat another programme's approval as D1 authority.
+
+
+## PR310 — 2026-10-05 20:30:56 UTC — retain the original test child through abnormal retirement
+
+Root selects a bounded ordinary T2 source correction for the unrun QG and LED command proposals. N's QG door7283/8688a49fceb3c1240f56f0216d304cf938bf735d0fd59e459f1ca939ffc71cbe and D's LED door10946/3ce91067df6d6c4b855c5966d0f1b918660e1beafcf56817b08e8a8ef2534cf1 expose lost original Popen ownership on abnormal wait/reap, first-error masking by capture retirement, and an unforced Git fsmonitor path. No subject ran under these proposals.
+
+Preserve primary and secondary errors separately; independently close owned streams; disable core.fsmonitor on fixed metadata reads. An unreaped original child must keep its original supervisor/Popen in a passive custody hold. The existing diagnostic bounds already make the run nonacceptance; later actual reaping records custody only and cannot make it pass. No new signal, PID adoption, process scan, automatic retry or successful-test budget is granted.
+
+Complete brief: exchange/session-prepared-2026-09-25/briefs/CODEX-QG-LED-ABNORMAL-CUSTODY-PR310-2026-10-06.md. N challenges the plan before changes; D makes QG and N checks; A makes LED and D checks. Root retains independent actual review and separate dispatch. Preserve the exact selectors, assertions, source/runtime bindings and earlier valid evidence. This is an apparatus correction, not a capability grant, sealed amendment, real-world action, main landing or hold release. The founder may strike PR310 by number.
