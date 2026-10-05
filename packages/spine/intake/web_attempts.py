@@ -13,7 +13,8 @@ import json
 import re
 import secrets
 import threading
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
@@ -495,13 +496,20 @@ def submit(conn, *, tenant_id, attempt, secret, csrf, fields, validate, producer
         # Rollback may close new admissions while lawful committed retries
         # remain reads. The locked ISSUED path separately checks _admitting.
         with authority.lease(tenant_id):
-            with conn.transaction():
+            with ordinary_receipt_transaction(conn), conn.transaction():
                 with conn.cursor() as cur:
                     _tenant(cur, tenant_id)
                     row = _row(cur, tenant_id, attempt)
                     authority.eligible(cur, row, admission=row["state"] == "ISSUED", secret=raw_secret)
                     authenticate_challenge(csrf, row, authority.key(row))
-                    content, contact, occurred = validate(fields)
+                    try:
+                        content, contact, occurred = validate(fields)
+                    except InvalidFields:
+                        if row["state"] == "COMMITTED":
+                            # This authenticated attempt already earned an outcome.
+                            # Invalid changed input cannot reopen an editable draft.
+                            raise RequestConflict() from None
+                        raise
                     digest = commitment(raw_secret, row, content, contact, occurred)
                     if row["state"] == "COMMITTED":
                         if not hmac.compare_digest(digest, bytes(row["request_commitment"])):
@@ -586,6 +594,41 @@ def receipt(conn, tenant_id, attempt, secret, authority=AUTHORITY):
                         "report_id": report_id}
 
 
+# Synchronous nested producers share only this connection's owned transaction.
+# The stack releases matched leases after commit/rollback, never at helper return.
+_RECEIPT_TRANSACTION = ContextVar("member_web_receipt_transaction", default=None)
+
+
+@contextmanager
+def ordinary_receipt_transaction(conn):
+    """Enclose the actual transaction; reuse its scope through nested savepoints.
+
+    A matched drain inside an arbitrary caller-owned transaction needs that
+    caller to establish this scope before its outer transaction. No-mapping
+    legacy drains do not acquire or require web authority.
+    """
+    existing = _RECEIPT_TRANSACTION.get()
+    if existing is not None and existing[0] is conn:
+        yield
+        return
+    # An IDLE connection lets the following transaction own its real exit.
+    # Never promote an unknown enclosing transaction's savepoint into a commit.
+    owns_exit = conn.info.transaction_status.name == "IDLE"
+    with ExitStack() as leases:
+        token = _RECEIPT_TRANSACTION.set((conn, leases, owns_exit))
+        try:
+            yield
+        finally:
+            _RECEIPT_TRANSACTION.reset(token)
+
+
+def _retain_drain_lease(cur, tenant_id, authority):
+    scope = _RECEIPT_TRANSACTION.get()
+    if scope is None or scope[0] is not cur.connection or not scope[2]:
+        raise Unavailable()
+    scope[1].enter_context(authority.lease(str(tenant_id)))
+
+
 def link_ordinary_receipt(cur, tenant_id, claimed_overflow_id, actual_report_id,
                           authority=AUTHORITY):
     """Called before the queue DELETE, in the actual ordinary-drain transaction."""
@@ -596,33 +639,33 @@ def link_ordinary_receipt(cur, tenant_id, claimed_overflow_id, actual_report_id,
     if fact is None:
         return NO_WEB_MAPPING
     row = dict(zip((c.name for c in cur.description), fact))
+    _retain_drain_lease(cur, tenant_id, authority)
     if (row["state"] == "CLOSED"):
         return KNOWN_CLOSED_NO_LINK
     if row["state"] != "COMMITTED" or row["initial_disposition"] != "queued":
         raise RuntimeError("FD1C_LINEAGE_STATE")
-    with authority.lease(str(tenant_id)):
-        try:
-            authority.eligible(cur, row, admission=False)
-            authority._clock(cur, str(tenant_id), str(row["source_clock_id"]),
-                             row["source_policy_ref"])
-        except Expired:
-            return KNOWN_CLOSED_NO_LINK
-        if row["current_report_id"] is not None:
-            if str(row["current_report_id"]) == str(actual_report_id):
-                return LINKED
-            raise RuntimeError("FD1C_LINEAGE_CONFLICT")
-        association = authority._source_owner(cur, str(tenant_id), str(actual_report_id), claimed_overflow_id)
-        if not isinstance(association, SourceAssociation):
-            raise RuntimeError("FD1C_LINEAGE_POLICY")
-        authority._clock(cur, str(tenant_id), association.clock_id, association.policy_ref)
-        cur.execute("UPDATE spine.member_web_attempts SET current_report_id=%s,"
-                    "source_policy_ref=%s,source_policy_version=%s,source_clock_id=%s "
-                    "WHERE tenant_id=%s AND attempt_id=%s AND current_report_id IS NULL",
-                    (actual_report_id,association.policy_ref,association.policy_version,
-                     association.clock_id,tenant_id,row["attempt_id"]))
-        if cur.rowcount != 1:
-            raise RuntimeError("FD1C_LINEAGE_COUNT")
-        return LINKED
+    try:
+        authority.eligible(cur, row, admission=False)
+        authority._clock(cur, str(tenant_id), str(row["source_clock_id"]),
+                         row["source_policy_ref"])
+    except Expired:
+        return KNOWN_CLOSED_NO_LINK
+    if row["current_report_id"] is not None:
+        if str(row["current_report_id"]) == str(actual_report_id):
+            return LINKED
+        raise RuntimeError("FD1C_LINEAGE_CONFLICT")
+    association = authority._source_owner(cur, str(tenant_id), str(actual_report_id), claimed_overflow_id)
+    if not isinstance(association, SourceAssociation):
+        raise RuntimeError("FD1C_LINEAGE_POLICY")
+    authority._clock(cur, str(tenant_id), association.clock_id, association.policy_ref)
+    cur.execute("UPDATE spine.member_web_attempts SET current_report_id=%s,"
+                "source_policy_ref=%s,source_policy_version=%s,source_clock_id=%s "
+                "WHERE tenant_id=%s AND attempt_id=%s AND current_report_id IS NULL",
+                (actual_report_id,association.policy_ref,association.policy_version,
+                 association.clock_id,tenant_id,row["attempt_id"]))
+    if cur.rowcount != 1:
+        raise RuntimeError("FD1C_LINEAGE_COUNT")
+    return LINKED
 
 
 def erase_attempt(conn, tenant_id, attempt):

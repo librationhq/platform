@@ -1,0 +1,63 @@
+{
+  "actual_tools": [
+    "24b908",
+    "5093b7",
+    "9df01e",
+    "e8cccc",
+    "b59962",
+    "cad627"
+  ],
+  "exact_inverse": "PASS_BOTH_CHANGED_MODULES_TO_PREDECESSOR",
+  "frontend_build_typecheck": "UNRUN",
+  "independent_acceptance": "PENDING",
+  "original_three_records": "BYTE_IDENTICAL",
+  "payload_pins": {
+    "exchange/fd1c-native-reporting-20261005/member_web_attempts.sql": {
+      "bytes": 7952,
+      "sha256": "0fca14eee845834c94d7b2624ffc06df95e27eb00319f2d5e64a3356638a1142"
+    },
+    "packages/spine/api/app.py": {
+      "bytes": 91471,
+      "sha256": "6be79fb3993df21c4769373e9c24335395ffb02734dd621c6382a0a533824e0a"
+    },
+    "packages/spine/api/member_front_door.py": {
+      "bytes": 20143,
+      "sha256": "21d0424429acf505b3b87dd17df5fd8f2079629539443dff240996b6b5b4c59c"
+    },
+    "packages/spine/intake/damper.py": {
+      "bytes": 78823,
+      "sha256": "a2a55e51ce7e0c1515f692227e2077fe6ab690568b6874e90c7e457e887e50f5"
+    },
+    "packages/spine/intake/web_attempts.py": {
+      "bytes": 31275,
+      "sha256": "fb2a092956bfbe45cf5e790b658dec10590025d0e3ef81117f924f2a9c4a22f9"
+    },
+    "web/index.html": {
+      "bytes": 950,
+      "sha256": "f2b5ad72315498702da5a3889ccfd9b48848f3deb30cbeaedef01a5a1ec63a47"
+    },
+    "web/src/ReportPage.tsx": {
+      "bytes": 1036,
+      "sha256": "12d77c419703dda3108c5160090a430729ef0b6c213eced3397d5ed74aae54a7"
+    },
+    "web/src/main.tsx": {
+      "bytes": 889,
+      "sha256": "5600a18e4dcc3b6a4aec194fbcd9ed09e4d9e4d431b40177787ad4182b98e306"
+    },
+    "web/src/router.tsx": {
+      "bytes": 2702,
+      "sha256": "be0fe78847aac19b105a6b18a9163bbefbfb3f12e9c9a9d15614dbb0e91d823b"
+    }
+  },
+  "predecessor_commit": "6afb6538be230431db50323901ffd265063133c3",
+  "preserved_diagnostic": "24b908 stopped after saved web_attempts at a damper literal-indentation assertion; no guard refusal",
+  "python_ast_compile": "PASS_FOUR_MODULES_NO_EXECUTION",
+  "schema_version": 1,
+  "scope": "INERT_SOURCE_ONLY",
+  "sql": "UNRUN",
+  "subject_imports": 0,
+  "subject_tests": "UNRUN",
+  "tracked_diff_check": "PASS_EMPTY",
+  "unchanged_payloads": 7,
+  "unchanged_top_level_functions_classes": "PASS_EXCEPT_DECLARED_F1_F2_F3_BOUNDARIES"
+}

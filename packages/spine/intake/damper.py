@@ -75,7 +75,8 @@ from datetime import datetime
 import psycopg
 
 from packages.spine.intake.intake import PRIORITY_ORDER, intake_report
-from packages.spine.intake.web_attempts import (link_ordinary_receipt, NO_WEB_MAPPING)
+from packages.spine.intake.web_attempts import (
+    link_ordinary_receipt, NO_WEB_MAPPING, ordinary_receipt_transaction)
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -780,7 +781,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # axis as the limiter itself (tenant × channel — never a person)
     # makes the decision serial without a lock table.
     cap = ADMISSION["unverified_per_window"]
-    with conn.transaction():
+    with ordinary_receipt_transaction(conn), conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))
@@ -923,8 +924,9 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     payload behind would keep the reporter's words and contact in a
     table no crypto-shred touches.
     """
-    return _drain_locked(conn, tenant_id=tenant_id,
-                         source_channel=source_channel, limit=limit)
+    with ordinary_receipt_transaction(conn):
+        return _drain_locked(conn, tenant_id=tenant_id,
+                             source_channel=source_channel, limit=limit)
 
 
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
@@ -979,8 +981,8 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         # protects a report the lexicon learned about
                         # while it sat in the queue.
                         intake_priority=priority)
+                    lineage_phase = True
                     with conn.cursor() as cur:
-                        lineage_phase = True
                         linkage = link_ordinary_receipt(
                             cur, tenant_id, overflow_id, out["report_id"])
                         if linkage == NO_WEB_MAPPING:
