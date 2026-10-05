@@ -4719,3 +4719,12 @@ Root chooses an ordinary T2 fixture-source correction. The complete D1 controlle
 Use the exact accepted commit and its tree9c65ce512b7c23bcab09958711f89e5d93a6937c for every materialization read and identity check. Preserve all per-file pins,128 migrations and declared substitution,40 inputs,10 selectors/47 contexts, failure/custody behavior and historical evidence. Refuse missing or wrong objects and failed/malformed Git results; never substitute a ref or change the subject silently. Complete assignment: exchange/session-prepared-2026-09-25/briefs/CODEX-ACT1-D1-IMMUTABLE-SUBJECT-PR308-2026-10-05.md. N challenges this ruling before A edits and independently reviews the actual delta; root verifies the source. Existing acceptance for unchanged components remains scoped to its original bytes.
 
 This authorizes source preparation and a normal local candidate commit only, not D1 dispatch, a runtime grant, new cache/held-source access, source export, main landing, sealed/governance changes or any person-facing promise change. No shared ref is moved and no history is rewritten. Q62–Q66 and all prior specific holds remain. The founder may strike PR308 by number.
+
+
+## PR309 — 2026-10-05 18:41:54 UTC — keep D1 raw execution evidence private
+
+Root chooses an ordinary T2 apparatus custody correction, off real activation. Complete run/acquisition/problem/redacted source reads (7cad82, 94e6c2, 6f046e) show that the current automatic repository result includes absolute native paths and can include full exception traces. Credential redaction is not public disclosure review. No run or new rejected write established this; it is a concrete source finding.
+
+Remove automatic repository result writing. Preserve raw outcomes and original failures in the owned private attempt and qualified private outer streams. Require completed private persistence for zero exit; preserve every witness, failure, capacity, ownership and retirement condition. Later repository evidence needs its own reviewed scope. This neither waives portable evidence nor grants execution or publication. Complete assignment: exchange/session-prepared-2026-09-25/briefs/CODEX-ACT1-D1-PRIVATE-RESULT-PR309-2026-10-05.md. A makes; N challenges the plan and actual change; root verifies source. The founder may strike PR309 by number.
+
+Existing Q62–Q66, ancestry publication, exact source access, prior rejected actions, real-world, sealed and paid-run holds remain. Do not run the existing automatic writer or treat another programme's approval as D1 authority.

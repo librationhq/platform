@@ -1,0 +1,77 @@
+{
+  "purpose": "Present the five existing unanswered scopes to the founder; no permission inferred.",
+  "source_refs": [
+    {
+      "id": "Q62",
+      "file": "QUESTIONS-Q62-QG-VERIFIER-SCOPE-2026-10-05.json",
+      "bytes": 4379,
+      "sha256": "1f39ae254533f97bb51c6760f2c5163189860bb103e7327d62d6bbf6a3c9a84d"
+    },
+    {
+      "id": "Q63",
+      "file": "QUESTIONS-Q63-LEDGER-NORMAL-SOURCE-PROGRAMME-2026-10-05.json",
+      "bytes": 6075,
+      "sha256": "d96968ceb9b35507e35c57c6a30fc733526b28b32b563dc1428ac8eb63e48d51"
+    },
+    {
+      "id": "Q64",
+      "file": "QUESTIONS-Q64-FD1C-UNFINISHED-SOURCE-BACKUP-2026-10-05.json",
+      "bytes": 4786,
+      "sha256": "cfc37183839c97206db583b877346779248b1ec803c44f07289d44f99b6c3096"
+    },
+    {
+      "id": "Q65",
+      "file": "QUESTIONS-Q65-SEVEN-RECORD-BACKUP-2026-10-05.json",
+      "bytes": 4525,
+      "sha256": "5c80a89765f1636b4d07e73cfd784f0c9582156ee99147d4df5d1708789a1d7b"
+    },
+    {
+      "id": "Q66",
+      "file": "QUESTIONS-Q66-ACT-IMAGE-INTEGRITY-ACCEPTANCE-2026-10-05.json",
+      "bytes": 4913,
+      "sha256": "59aebd53133a8f7f5166d66195d63e67ea01563d8128e4136012dcc5355b2aad"
+    }
+  ],
+  "presentation_notes": [
+    "Q64 includes its existing visibility correction and identifies its exact historical checkpoint; newer source is not included.",
+    "No new founder question is established for ordinary qualified D1 root dispatch. Specific holds remain.",
+    "The full scopes remain in the cited saved packets. These presentations do not broaden them."
+  ],
+  "questions": [
+    {
+      "title": "Q62 — Let the route guard use its one remaining held verifier dependency?\n\nYour Q60 approval is settled. The real app import reaches packages/spine/proof/verify.py through two inspected imports. The ordinary dependency review covered 61 modules; this held verifier and its own dependencies remain to be qualified. Exact verifier: blob 038882d9bf97c03563752123702a79a18e4be141 at a77776208b8976c197788c96746cc24d3bf49eb2, 28,822 bytes.\n\nFIRST RECOMMENDATION — authorize the complete first-option scope in the saved Q62 packet: inert source inspection, necessary semantic/dependency review, then unchanged import within the already approved QG baseline, guard repair, regressions and failure-detection/restoration programme. Different review and exact runtime/capture qualification must precede execution; any newly reached held source stops that step. This is the most ambitious prepared road: prove that unusual application routes cannot escape authentication checks.\n\nBenefit to people: stronger protection against unauthorized console access. Cost: restricted repository source is processed and local testing/review takes time. Reading alone proves no protection.\n\nSECOND RECOMMENDATION — authorize the same inert inspection only. This narrows immediate access, but leaves the actual test and repair programme awaiting another release.\n\nAn earlier investigator acquired this held body outside its scope. Its account says no new body was printed, saved, interpreted or executed; the collector stopped. That incident supplies no permission.\n\nThis does not authorize proof/export endpoints, the old held verifier sequence, databases/containers, acquisition, paid/provider/person/account actions, sealed edits, broader gates/CI/landing or deployment. All other holds remain.\n\nExact full terms: exchange/QUESTIONS-Q62-QG-VERIFIER-SCOPE-2026-10-05.json, SHA256 1f39ae254533f97bb51c6760f2c5163189860bb103e7327d62d6bbf6a3c9a84d.",
+      "options": [
+        "Authorize the exact staged QG verifier scope (Recommended)",
+        "Authorize exact inert inspection only"
+      ]
+    },
+    {
+      "title": "Q63 — Let the completion ledger's real checker use its held source dependencies?\n\nThe reviewed input baseline contains 320 candidate rows, 457 conditions and all 53 unresolved holds. These are coverage records, not completed capabilities. Isolated tests passed; the normal checker still needs its purpose-specific source access and actual normal-entry tests.\n\nFIRST RECOMMENDATION — authorize the complete staged programme in the saved Q63 packet. Admit the exact app.py, understand/router.py, proof/verify.py and published verifier blobs listed there; admit the exact archmap.py only if an inspected dependency first proves it necessary. Qualify every actual dependency, cached input, fictional environment and command independently before import. Then run the two normal-call witnesses, three incumbent controls, the specified comparison-omission failure and exact restoration. Preserve assertions, the approved input bindings and earlier valid evidence; no automatic retry.\n\nThis is the most ambitious prepared road: make the normal completion checker expose omitted promises and false completion claims.\n\nBenefit to people and maintainers: a more dependable account of what is and is not proved. Cost: restricted source processing, local tests and review. A passing ledger checker does not establish that the underlying product capabilities work.\n\nSECOND RECOMMENDATION — authorize inert inspection only and retain imports, automated record reads and execution as held. Dependency preparation can finish, but behavioral evidence awaits another release.\n\nThis includes the packet's specific normal automated record reads. It excludes the privacy scanner's 44 held inputs, database/container/SQL actions, dependency acquisition, verifier endpoint/CLI/export execution, paid/model/provider/person/account actions, sealed changes, full gates/CI/landing and future-refusal overrides.\n\nExact full scope and immutable source inventory: exchange/QUESTIONS-Q63-LEDGER-NORMAL-SOURCE-PROGRAMME-2026-10-05.json, SHA256 d96968ceb9b35507e35c57c6a30fc733526b28b32b563dc1428ac8eb63e48d51.",
+      "options": [
+        "Authorize the staged LED normal programme (Recommended)",
+        "Authorize inert inspection only; keep execution held"
+      ]
+    },
+    {
+      "title": "Q64 — Back up the exact reviewed historical reporting-recovery checkpoint?\n\nThe stopped push is commit 286f66db3da32fb9e6c50aa84bfb9848640665e0 to codex/fd1c-witness-recovery-20261005 in librationhq/platform. Independent review checked all ten changed paths, preserved history and absence of private captures, account coordinates, credentials and real person data.\n\nThis exact checkpoint has five documented custody/setup defects and no native passing result. Newer local repairs exist; this permission covers the named historical checkpoint only. It does not declare those defects current in every successor or authorize exporting the newer work.\n\nFIRST RECOMMENDATION — release the exact normal push, verify remote equality, and preserve the reviewed findings and recovery pointer. This is the strongest prepared preservation road: another computer can recover this useful checkpoint while later work is separately qualified.\n\nBenefit: less risk of losing or rebuilding work. Cost: repository access holders receive unfinished source that must remain clearly marked IN_PROGRESS. No acceptance or main merge follows. The repository was last verified private; this does not change its visibility.\n\nSECOND RECOMMENDATION — retain this exact push hold and continue local repairs. That avoids exporting the historical successor now, but its changes remain dependent on this computer.\n\nAutomatic approval review rejected the push because this precise unfinished payload and destination lacked explicit authorization. Your standing rule requires release of that stopped action. This grants no arbitrary-successor backup, runtime, private evidence export, paid/provider/person action, sealed edit, main landing or future-refusal override.\n\nExact terms: exchange/QUESTIONS-Q64-FD1C-UNFINISHED-SOURCE-BACKUP-2026-10-05.json, SHA256 cfc37183839c97206db583b877346779248b1ec803c44f07289d44f99b6c3096, together with its additive VISIBILITY-CORRECTION record.",
+      "options": [
+        "Authorize the exact FD286 backup and recovery pointer (Recommended)",
+        "Keep this exact source push held"
+      ]
+    },
+    {
+      "title": "Q65 — Back up the seven reviewed recovery records stopped by automatic approval?\n\nExact commit: 620ab46ebcb22ae2898ba73b6ee0cfc87cda0523. Exact destination: codex/dl1-ledger-evidence-checkpoint-20261005 in librationhq/platform.\n\nThe seven files contain the Q64 decision packet and visibility correction, independent source/command reviews, an ACT source-result review, relay findings and a recovery pointer. Different review and root checked the complete additions and exact file set. They contain no implementation source, private proposal/capture, account coordinates or held continuation ancestry.\n\nFIRST RECOMMENDATION — authorize the exact normal push and remote equality verification. This is the strongest prepared preservation road: another computer can recover these decisions, observed source facts and known defects.\n\nBenefit: better continuity and less repeated investigation. Cost: inspected technical records become available to the repository's access holders. This proves no working transport, product capability or acceptance floor.\n\nSECOND RECOMMENDATION — retain the clean local commit and keep this push held. Independent work continues, but these records remain dependent on this computer.\n\nAutomatic approval review rejected the exact push for lack of trusted payload-and-destination authorization. Your standing refusal rule requires this release. It does not authorize the separate FD286 source push, later successors, main landing, private evidence, runtime/paid/provider/person actions, sealed changes, history rewriting or future refusals.\n\nExact full terms: exchange/QUESTIONS-Q65-SEVEN-RECORD-BACKUP-2026-10-05.json, SHA256 5c80a89765f1636b4d07e73cfd784f0c9582156ee99147d4df5d1708789a1d7b.",
+      "options": [
+        "Authorize the exact seven-record backup (Recommended)",
+        "Keep the seven-record push held"
+      ]
+    },
+    {
+      "title": "Q66 — Permit the exact private image-integrity record that automatic approval stopped?\n\nThe existing observations and independent reviews join the cached image archive, selected index/manifest/configuration and all 15 layer pairs. Nineteen pure state tests also passed; those tests do not establish native startup.\n\nFIRST RECOMMENDATION — authorize only the proposed IMAGE-INTEGRITY-ACCEPTANCE-PR307.json at its original owner-private location: 5,089 bytes, SHA256 5687ad9741ef4c537d717dc3e7afb3849356fb4fd91ce81061255487c4c7fb71. Recheck the existing inputs and destination absence, save exclusively with private permissions, and require a different checker to inspect the bytes before use. Preserve your answer and the refusal in a reference-only decision record; no new remote publication permission.\n\nThis is the strongest prepared road: the startup programme gains an explicit, independently checked image-identity prerequisite.\n\nBenefit: tests cannot silently rely on a different or incompletely joined image. Cost: one private evidence record and verification. Its acceptance establishes only the specified local image integrity and evidence joins—not registry authenticity, available dynamic libraries, successful startup, SQL behavior, product capability or any acceptance floor.\n\nSECOND RECOMMENDATION — keep this status write held. Existing observations remain preserved and independent work continues, but the native programme lacks its required image admission.\n\nAutomatic approval review rejected this write because ROOT_ACCEPTED_IMAGE_INTEGRITY was a proof/status promotion under a standing hold. No file was written or substitute used. Your explicit release is required.\n\nThis permits no runtime dispatch, additional source access, paid/provider/person action, sealed amendment, main landing, gate bypass or future-refusal override. The startup command still needs its complete review, registered bounds, fresh resources and private capture qualification.\n\nExact full terms: exchange/QUESTIONS-Q66-ACT-IMAGE-INTEGRITY-ACCEPTANCE-2026-10-05.json, SHA256 59aebd53133a8f7f5166d66195d63e67ea01563d8128e4136012dcc5355b2aad.",
+      "options": [
+        "Authorize the exact private image-integrity record (Recommended)",
+        "Keep the status write held"
+      ]
+    }
+  ]
+}

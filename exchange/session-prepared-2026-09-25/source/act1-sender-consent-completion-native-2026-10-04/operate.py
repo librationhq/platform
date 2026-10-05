@@ -669,16 +669,8 @@ def run():
             try: save("RESULT.private.json",r,exclusive=True)
             except BaseException as exc:
                 r["private_persistence_exception"]=problem(exc);r["overall"]="apparatus_error"
-            try:
-                PUBLIC.mkdir(mode=0o700,parents=True)
-                with (PUBLIC/"RESULT.json").open("x") as f:
-                    json.dump(redacted(r),f,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
-                r["public_complete"]=True
-            except BaseException as exc:
-                r["publication_exception"]=problem(exc);r["overall"]="apparatus_error"
-                try: save("publication-failure.json",r,exclusive=True)
-                except BaseException as last:
-                    print(json.dumps(redacted({"publication_failure":problem(exc),"persistence_failure":problem(last)})),file=sys.stderr)
+            else:
+                r["private_complete"]=True
         signal.alarm(0)
     return r
 
@@ -687,11 +679,14 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument("--dispatch",required=True);args=ap.parse_args()
     if args.dispatch!=DISPATCH: ap.error("separate exact root execution dispatch required")
     if Path(__file__).resolve()!=SOURCE/"operate.py": raise ValueError("exact controller source path required")
+    os.umask(0o077)
     for sig in (signal.SIGALRM,signal.SIGINT,signal.SIGTERM): signal.signal(sig,interrupted)
     OP_END=time.monotonic()+7200;END=OP_END;signal.alarm(7200)
     result=run()
-    print(json.dumps(redacted({key:result[key] for key in ("overall","unrun","original_exception","publication_exception") if key in result})))
-    return 0 if result["overall"]=="all_10_pass" and result.get("public_complete") else 2
+    if not result.get("private_complete"):
+        print(json.dumps(redacted(result)),file=sys.stderr)
+    print(json.dumps(redacted({key:result[key] for key in ("overall","unrun","original_exception","private_persistence_exception") if key in result})))
+    return 0 if result["overall"]=="all_10_pass" and result.get("private_complete") else 2
 
 if __name__=="__main__":
     sys.exit(main())

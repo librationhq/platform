@@ -1151,12 +1151,12 @@
       "sha256": "5d7231b71b1287f4f24e59485fc98db38f0275d9f3d3a4223a208d363b5bd118"
     },
     "source/act1-sender-consent-completion-native-2026-10-04/operate.py": {
-      "bytes": 56222,
-      "sha256": "ac12f10d74e758a31f610aa33b6afcce8a1052384c9c59865483b9d6a2f54397"
+      "bytes": 55760,
+      "sha256": "7e9a4820fc763c30e8b48f6b47135fd67890877a96fdcb8c00c26546e7f61c37"
     },
     "source/act1-sender-consent-completion-native-2026-10-04/HANDOFF.md": {
-      "bytes": 12072,
-      "sha256": "019d6cf9fff30c40d2c62114d36628b36d845779a9ac1e90678a79b5f1b68c04"
+      "bytes": 16367,
+      "sha256": "fd89fd2ef126dd1f7e0c8052e5e16308e5578caa6383b60df5776aec052f8e63"
     }
   },
   "self_hash": "returned externally, nonrecursive",
@@ -1285,5 +1285,89 @@
     "counterfactual_scope": "Source reasoning only, no behavioral/native observations; complete failure traces in additive HANDOFF",
     "operate_unified_diff": "--- cf4caefcd/operate.py\n+++ PR308/operate.py\n@@ -441,8 +441,15 @@\n             \"wheels\":[[x[0],x[1],x[2]] for x in WHEELS],\"installed_file_count\":len(receipt[\"site\"])}\n \n def basis():\n-    rc,out,err=command([\"/usr/bin/git\",\"-C\",str(C),\"rev-parse\",\"origin/main\"],limit=10)\n-    if out.decode().strip()!=BASIS: raise ValueError(\"origin/main moved from frozen basis\")\n+    identities = (\n+        ([\"cat-file\", \"-t\", BASIS], b\"commit\\n\"),\n+        ([\"rev-parse\", \"--verify\", BASIS + \"^{commit}\"], (BASIS + \"\\n\").encode(\"ascii\")),\n+        ([\"rev-parse\", \"--verify\", BASIS + \"^{tree}\"], b\"9c65ce512b7c23bcab09958711f89e5d93a6937c\\n\"),\n+    )\n+    for args, expected in identities:\n+        rc, out, err = command([\"/usr/bin/git\", \"-C\", str(C), *args], limit=10)\n+        if rc != 0 or out != expected:\n+            raise ValueError(\"frozen basis commit/type/tree identity mismatch\")\n \n def materialize():\n     basis()\n@@ -450,7 +457,7 @@\n     migrations=ATTEMPT/\"migrations\";migrations.mkdir()\n     applied={};modules={}\n     for path,pin in MANIFEST.items():\n-        rc,b,err=command([\"/usr/bin/git\",\"-C\",str(C),\"show\",\"origin/main:\"+path],limit=10)\n+        rc,b,err=command([\"/usr/bin/git\",\"-C\",str(C),\"show\",BASIS+\":\"+path],limit=10)\n         if [len(b),sha(b)]!=pin: raise ValueError(\"incumbent source mismatch: \"+path)\n         if path.startswith(\"db/migrations/\"):\n             literal=b\"'(computed by the apply harness at apply time)'\"\n",
     "manifest_inverse": "Delete immutable_subject_cure and restore its predecessor operate/HANDOFF output pins; canonical indent=2 plus LF yields exact predecessor manifest."
+  },
+  "private_result_cure": {
+    "maker": "/root/act1_origin_native_maker",
+    "basis_commit": "353cc4a2a349ff5e2b413e968cd322c1aa3f05a9",
+    "basis_tree": "0254a41ea1aeae5879a7f70614a636da3085ddca",
+    "status": "SOURCE_ONLY_UNRUN; different actual review and operation admission owed",
+    "predecessor_files": {
+      "operate.py": {
+        "bytes": 56222,
+        "sha256": "ac12f10d74e758a31f610aa33b6afcce8a1052384c9c59865483b9d6a2f54397"
+      },
+      "MANIFEST.json": {
+        "bytes": 47878,
+        "sha256": "0fa46583fbe0db810e6cb8d8b6c5357c553cdadb8e3ba9eb4ac293b432708bac"
+      },
+      "HANDOFF.md": {
+        "bytes": 12072,
+        "sha256": "019d6cf9fff30c40d2c62114d36628b36d845779a9ac1e90678a79b5f1b68c04"
+      }
+    },
+    "owned_paths": [
+      "operate.py",
+      "MANIFEST.json",
+      "HANDOFF.md"
+    ],
+    "actual_static_checks": {
+      "AST_outside_run_main_equal": true,
+      "exact_source_inverse": true,
+      "in_memory_compile": true,
+      "no_public_result_write": true,
+      "fallback_full_result": true,
+      "umask_after_dispatch_path": true,
+      "inputs": 40,
+      "graph": 158,
+      "migrations": 128,
+      "selectors": 10,
+      "contexts": 47,
+      "overlays": 9,
+      "capacity": {
+        "max_connections": 124,
+        "superuser_reserved_connections": 3,
+        "reserved_connections": 0
+      },
+      "subject_evaluated": false
+    },
+    "source_traces_NOT_RUNTIME": {
+      "passing": "Unchanged all_10_pass determination plus successful private save return sets private_complete; main may return0 only after required output writes return. This is source reasoning, not an executed pass.",
+      "semantic_failure": "Unchanged first-nonpass/effective-disposition path saves full private r; overall differs from all_10_pass and exit2 remains.",
+      "apparatus_failure": "Original exception, child/late-child, case persistence and retirement/cleanup precedence stay unchanged; full private result retains failures and exit2.",
+      "pre_attempt_failure": "run catches original exception with attempt_owned false; no attempt is adopted or created by fallback; main emits complete redacted r to private outer stderr and exits2.",
+      "private_save_failure": "Original r remains intact with added private_persistence_exception; overall becomes apparatus_error; else/private_complete is not reached. Partial file is retained, no overwrite/retry; full redacted r falls back to private outer stderr and exit2.",
+      "outer_capture_failure": "Fallback/summary print failures propagate as nonzero before return0; partial/broken external capture cannot earn complete custody. Captures still require separate root/D command qualification."
+    },
+    "operate_unified_diff": "--- 353cc4a2/operate.py\n+++ PR309/operate.py\n@@ -669,16 +669,8 @@\n             try: save(\"RESULT.private.json\",r,exclusive=True)\n             except BaseException as exc:\n                 r[\"private_persistence_exception\"]=problem(exc);r[\"overall\"]=\"apparatus_error\"\n-            try:\n-                PUBLIC.mkdir(mode=0o700,parents=True)\n-                with (PUBLIC/\"RESULT.json\").open(\"x\") as f:\n-                    json.dump(redacted(r),f,indent=2);f.write(\"\\n\");f.flush();os.fsync(f.fileno())\n-                r[\"public_complete\"]=True\n-            except BaseException as exc:\n-                r[\"publication_exception\"]=problem(exc);r[\"overall\"]=\"apparatus_error\"\n-                try: save(\"publication-failure.json\",r,exclusive=True)\n-                except BaseException as last:\n-                    print(json.dumps(redacted({\"publication_failure\":problem(exc),\"persistence_failure\":problem(last)})),file=sys.stderr)\n+            else:\n+                r[\"private_complete\"]=True\n         signal.alarm(0)\n     return r\n \n@@ -687,11 +679,14 @@\n     ap=argparse.ArgumentParser();ap.add_argument(\"--dispatch\",required=True);args=ap.parse_args()\n     if args.dispatch!=DISPATCH: ap.error(\"separate exact root execution dispatch required\")\n     if Path(__file__).resolve()!=SOURCE/\"operate.py\": raise ValueError(\"exact controller source path required\")\n+    os.umask(0o077)\n     for sig in (signal.SIGALRM,signal.SIGINT,signal.SIGTERM): signal.signal(sig,interrupted)\n     OP_END=time.monotonic()+7200;END=OP_END;signal.alarm(7200)\n     result=run()\n-    print(json.dumps(redacted({key:result[key] for key in (\"overall\",\"unrun\",\"original_exception\",\"publication_exception\") if key in result})))\n-    return 0 if result[\"overall\"]==\"all_10_pass\" and result.get(\"public_complete\") else 2\n+    if not result.get(\"private_complete\"):\n+        print(json.dumps(redacted(result)),file=sys.stderr)\n+    print(json.dumps(redacted({key:result[key] for key in (\"overall\",\"unrun\",\"original_exception\",\"private_persistence_exception\") if key in result})))\n+    return 0 if result[\"overall\"]==\"all_10_pass\" and result.get(\"private_complete\") else 2\n \n if __name__==\"__main__\":\n     sys.exit(main())\n",
+    "manifest_inverse": "Delete private_result_cure and restore its predecessor operate/HANDOFF output pins; canonical indent=2 plus LF yields exact353cc4 manifest.",
+    "external_capture": "Not qualified by source; complete owner-private stdout/stderr/terminal/custody and fault behavior remain root/D command duties."
+  },
+  "private_result_output_scope_correction": {
+    "basis_commit": "19fa37cb0b08ea180a2cef993ecdad49b3b93306",
+    "predecessor_manifest": {
+      "bytes": 53252,
+      "sha256": "323477766ac2e60bc73e5f9b81e2024b8c39ce7a55deb341241dcaf7a114fdf2"
+    },
+    "predecessor_handoff": {
+      "bytes": 15015,
+      "sha256": "dc31606595007346ce92065d65c1869200f875d7eb7e8c0b4426b5eccddc5f08"
+    },
+    "append": {
+      "bytes": 1352,
+      "sha256": "5c3aff98f02e0910841202b3aefac52bcc0d81ca05841507bcdb7a6de7640993"
+    },
+    "unchanged_operate": {
+      "bytes": 55760,
+      "sha256": "7e9a4820fc763c30e8b48f6b47135fd67890877a96fdcb8c00c26546e7f61c37"
+    },
+    "independent_door": {
+      "path": "doors/CODEX-ACT1-D1-PRIVATE-RESULT-IMPLEMENTATION-DOOR-2026-10-05.md",
+      "bytes": 5265,
+      "sha256": "50be3555170edb2c5ca9c3592e0b9211b82b1728469d60ce5df26d17793aa329"
+    },
+    "correction": "Only immediate print-call exceptions propagate before main returns. Buffered output may fail during interpreter shutdown after main returns. Completed actual process terminal and complete owner-private stream capture/durability must be independently established; main return0/private_complete alone are insufficient.",
+    "historical_traces_preserved": true,
+    "status": "RECORD_PRECISION_ONLY; all ten/47 UNRUN; outer custody unqualified",
+    "manifest_inverse": "Delete private_result_output_scope_correction and restore predecessor_handoff as current HANDOFF output pin; canonical indent=2 plus LF yields exact19fa37 manifest."
   }
 }
