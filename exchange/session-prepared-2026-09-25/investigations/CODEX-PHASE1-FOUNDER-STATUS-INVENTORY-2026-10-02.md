@@ -646,3 +646,16 @@ FD five mock custody controls: COMPLETE only at their stated narrow scope; actua
 ACT source repair is UNDERWAY: creation uncertainty/explicit Env changes independently reviewed and locally committed a4ae9e889; all native capability stages and three pure guards still UNRUN. Root/N found final admission could not honestly join differing full stage inputs. Reviewed PR307 at50e5e3f65 now assigns A exact per-stage result composition and real E-profile compatibility; N independently checks. D's capacity failure supplied no review; same-model proposal followup is pending. The next result sought is a qualified runnable fixture, then actual fictional-activation refusal/recovery evidence. Source preparation earns no product GREEN.
 
 Cached configuration07 is a closed accepted metadata observation, not startup or SQL proof. FD's five mock custody controls retain their accepted narrow scope; native13-family and browser/AT remain UNRUN. Main a2eed, backupdb0aee6 and fixture218b2f5 retain their14:16:41 observed identities; no new landing or remote confirmation. Q59–Q61 settled, Q62–Q65 pending, C/excluded ancestry publication held. Sixteen floors and runtime stranger clone remain unproved. Owner/checker/next command details are in the same-time continuation checkpoint; cost remains parked.
+
+
+### Delivery-map update — 2026-10-05 17:35:46 UTC
+
+| Capability / person benefit | Current evidence and status | Owner / checker | Next dependency |
+| --- | --- | --- | --- |
+| Truthful delivery evidence and shared authority records | L12/DL1 already on main a2eed; no new landing | Retained independent reviewers; root integration | Broader integrated journeys and runtime clone remain |
+| Fictional-only activation witnesses | UNDERWAY. Final53-file fixture source188700 independently reviewed;19 pure controls pass; native stages unrun | A source, N independent checks, D commands, root dispatch | Q66 exact acceptance-record stop; complete STARTUP qualification, then BYTE27/SQL and unchanged E baseline |
+| Reporting without JavaScript and honest receipt/retry | Product afb source-backed; fixture1e3 local; five mock custody controls pass. Native13-family/browser/AT unrun | D product, A fixture, N checker | Qualified real fixture and behavioral evidence; Q64 holds exact source backup |
+| Console authorization and complete ledger | QG85ceb and LED24fde source-backed; normal behavioral/binding work incomplete | Existing distinct makers/checkers | Q62/Q63 purpose-specific admission; actual witnesses and applicable gates |
+| Recovery | Main source clone already checked; newer C work local only, private evidence local | Root, different disclosure review | Q65 exact seven-record backup; no blanket successor export authority |
+
+No new GREEN or measured floor. Sixteen floors and a runtime stranger clone remain unproved. Q59–Q61 settled; Q62–Q66 pending. Existing delivery map and latest handoff retain exact pins/holds; no source result is promoted to product acceptance. A checks only whether an existing independent capability is ready to land, without reopening the audit. Cost stays parked.

@@ -1,0 +1,37 @@
+{
+  "question_id": "Q66",
+  "status": "SAVED_PENDING_FOUNDER_ANSWER",
+  "observed_clock_before_save": "2026-10-05 17:31:15 UTC",
+  "question": "Q66 — Release the exact private image-integrity acceptance record that automatic approval stopped?\n\nThe source observations and independent checks exist. The proposed record joins the cached image archive, its selected index/manifest/configuration, all 15 verified layer pairs and the actual source/result reviews. Automatic approval rejected saving it because its status, ROOT_ACCEPTED_IMAGE_INTEGRITY, is a proof/status promotion covered by a standing hold. No file was written; no retry or substitute occurred.\n\nFIRST RECOMMENDATION — authorize only the exact private record, IMAGE-INTEGRITY-ACCEPTANCE-PR307.json, 5,089 bytes, SHA256 5687ad9741ef4c537d717dc3e7afb3849356fb4fd91ce81061255487c4c7fb71, at its originally proposed owner-private location. Root must recheck the existing inputs and absence of the destination, save exclusively with private permissions, and have a different checker inspect the saved bytes before use. Preserve your answer and this refusal in an ordinary reference-only decision record; this grants no new remote publication permission.\n\nThis is the strongest prepared road: the qualified startup programme can rely on one explicit, narrowly accepted image-identity chain. Person/maintainer benefit: tests cannot silently use a different or incompletely joined image. Cost: one private evidence record and independent verification. Its acceptance proves only the specified local image integrity and evidence joins. It proves no registry signature, installed dynamic-library availability, successful startup, SQL behavior, product capability or acceptance floor.\n\nSECOND RECOMMENDATION — retain the status-write hold. Preserve the existing source facts, independent reviews and passing 19 pure state tests. Other work continues, but the native programme cannot satisfy its required image admission.\n\nThe actual startup command still needs its complete independent review, registered bounds, source/resource freshness and private custody before any separately authorized execution. This choice grants no runtime dispatch, additional source access, paid/provider/person action, sealed amendment, main landing, gate bypass or future-refusal override. Q62–Q65 remain separate pending decisions.\n\nReason this needs your judgment: automatic approval specifically rejected this status write. Your instruction requires an explicit release; the underlying observations alone do not lift that hold.",
+  "options": [
+    "Authorize the exact private image-integrity record (Recommended)",
+    "Keep the status write held; continue independent work"
+  ],
+  "proposed_record": {
+    "basename": "IMAGE-INTEGRITY-ACCEPTANCE-PR307.json",
+    "bytes": 5089,
+    "sha256": "5687ad9741ef4c537d717dc3e7afb3849356fb4fd91ce81061255487c4c7fb71",
+    "status": "ROOT_ACCEPTED_IMAGE_INTEGRITY",
+    "location": "Originally proposed owner-private location; concrete coordinates remain private"
+  },
+  "refusal": {
+    "execution": "Rejected before execution; no file written or retry",
+    "verbatim": "This action was rejected due to unacceptable risk.\nReason: The command writes a `ROOT_ACCEPTED_IMAGE_INTEGRITY` status record, which is an acceptance/status promotion not explicitly authorized by the user and conflicts with the standing hold against promoting proof or register metadata, despite the underlying private source facts being reviewed.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval."
+  },
+  "evidence": {
+    "source_commit": "188700cf95d270d21d760ea4afa8f065305ec899",
+    "source_tree": "081dc1d7d0dd6cf8bc814ea61307e3d8187b758e",
+    "metadata_result_door": {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-SELECTED-MANIFEST-METADATA-RESULT-INDEPENDENT-DOOR-2026-10-05.md",
+      "bytes": 4209,
+      "sha256": "0eee4d133ffd1ed20f5bdc48d6fbf46e6a91cc23975be097d070bebd4da47cc3"
+    },
+    "source_door": {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-PR307-CURE-SOURCE-INDEPENDENT-DOOR-2026-10-05.md",
+      "bytes": 8707,
+      "sha256": "86d07bd5a5d07195c4b680807f7619e3c8f0acc9c250ae97bf42bec2d4ea8ef2"
+    },
+    "pure_state_result": "19 selected tests passed; this is separate from native image acceptance or product behavior"
+  },
+  "disclosure_boundary": "No private record body, concrete local coordinates, raw capture, private inventory or account information is included. This packet is a pending question, not acceptance."
+}
