@@ -632,3 +632,10 @@ Integration waits actual capability evidence and applicable gates. Remote record
 FD five mocked custody controls now PASS on actual1e3 source:5tests/0errors/0failures/0skips, originalroot9bc8d6 terminal0, N resultdoor5227/f501398c and root raw/source/custody verification1e153b. Native recovery/DEK/thirteen families/browser remain UNRUN; this earns no product GREEN. Closed raw evidence is private/local. Source exports remain heldQ64; seven-record620 backup heldQ65.
 
 Main/local/GitHub freshly equal a2eed0d, clean; remote evidence backupdb0aee6 and fixture218b2f5 confirmed. A completes one PR306 ACT source package; next N/root source and exact operation review, then qualified startup/peer/genuine SQL before unchanged E baseline. ExistingR244 staged purpose applies, while actual resources/topology/commands and retirement remain to qualify. No new founder numerical-container decision identified. Q62/Q63 still pending; cost parked. Sixteen floors and runtime clone remain unproved.
+
+
+### Delivery-map update — 2026-10-05 15:00:57 UTC
+
+ACT fictional-boundary witnesses: UNDERWAY, no native result. Owner A, independent checks N admission/carrier and D peer/wire/SQL. Initial PR306 source and both complete reviews preserved locally at99c9ffaa38cdd7af06506c75e8eaedd5bb1eadea. Next: cure accepting-door byte validation, actual short-write/backpressure observations, safe original-handle fault retirement and retained identity-negative controls; then independently qualify concrete startup inputs/commands. Person benefit remains reliable evidence that fictional-only activation refuses unsafe conditions. Neither fixture source nor mocked controls prove that product behavior.
+
+FD five mock custody controls: COMPLETE only at their stated narrow scope; actual once-only pass, different result review and local checkpoint3c0dd909. Native thirteen-family recovery and browser/AT remain UNRUN. No additional product, floor, main or runtime-clone acceptance. Q62-Q65 remain pending; Q59-Q61 settled. Backup holds unchanged. Main and remote references retain14:16:41 observation; no new remote or landing claim. Root goal was observed active14:54:06.
