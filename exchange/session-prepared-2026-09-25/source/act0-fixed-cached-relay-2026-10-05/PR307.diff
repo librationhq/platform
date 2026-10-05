@@ -1,0 +1,1200 @@
+--- a/act0_admission.py
++++ b/act0_admission.py
+@@ -1,5 +1,6 @@
+ """PR306 closed inputs. Approval is external; no record is approved here."""
+ import hashlib
++import errno
+ import json
+ import math
+ import re
+@@ -50,137 +51,394 @@
+                       parse_constant=lambda _: (_ for _ in ()).throw(AdmissionRefused('ADMISSION_NONFINITE')))
+ 
+ 
++# PR307: full stage identities stay separate. None of these functions grants dispatch.
++FAULTS = ('reset','refused-connect','nonzero-child','broken-pipe','occupied',
++          'acquisition-failure','capture-failure','stream-acquisition-failure',
++          'diagnostic-failure','interrupted-recovery')
++PROFILE_FIELDS = ('kind','user','tmpfs','readonly','entrypoint','cap_drop','security_opt','command')
++BINDING_FIELDS = ('image_chain','executable','child','transport_sources','host_closure',
++                  'container_suppliers','container_env','profile','queue_bytes','stderr_bytes','join_seconds')
++COMMON = ('image_chain','executable','child','transport_sources','container_env','queue_bytes','stderr_bytes')
++
++
++def identity(value):
++    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
++
++
++def refs(rows):
++    if type(rows) is not list or not rows or len({ref(r)['path'] for r in rows}) != len(rows):
++        raise AdmissionRefused('ADMISSION_CLOSURE')
++    return {r['path']:r for r in rows}
++
++
++def profile(value, purpose):
++    closed(value,PROFILE_FIELDS)
++    paths=value['tmpfs']
++    if (type(paths)is not list or not paths or len(set(paths))!=len(paths)or
++        any(type(p)is not str or not p.startswith('/')or '..'in p.split('/')or ':'in p for p in paths)or
++        '/var/lib/postgresql'not in paths or type(value['readonly'])is not bool):
++        raise AdmissionRefused('ADMISSION_STORAGE')
++    if type(value['command'])is not list or not value['command']or any(type(s)is not str or '\0'in s for s in value['command']):
++        raise AdmissionRefused('ADMISSION_COMMAND')
++    if purpose=='SQL_CAPABILITY':
++        # Exact image-default E operands; empty Config.User is NOT a numeric UID fact.
++        if(value['kind']!='IMAGE_DEFAULT_POSTGRES'or value['user']!=''or value['readonly']is not False or
++           value['entrypoint']!='docker-entrypoint.sh'or value['cap_drop']is not None or
++           value['security_opt']is not None or value['command']!=['-c','max_connections=150']):
++            raise AdmissionRefused('ADMISSION_E_PROFILE')
++    elif purpose in ('STARTUP','BYTE_CAPABILITY'):
++        if(value['kind']!='EXPLICIT_PERL'or type(value['user'])is not str or
++           re.fullmatch('[0-9]+:[0-9]+',value['user'])is None or value['entrypoint']!='/usr/bin/perl'or
++           value['cap_drop']!=['ALL']or value['security_opt']!=['no-new-privileges']):
++            raise AdmissionRefused('ADMISSION_SECURITY')
++    else:raise AdmissionRefused('ADMISSION_PURPOSE')
++    return value
++
++
+ def binding(value, cfg, read_file):
+-    closed(value, ('image_chain','executable','child','host_closure','container_env',
+-                   'profiles','queue_bytes','stderr_bytes','join_seconds'))
+-    chain = closed(value['image_chain'], ('image','platform','index','manifest','config','layers','source_fact'))
+-    if chain['image'] != IMAGE or cfg['image'] != IMAGE or chain['platform'] != 'linux/arm64':
++    closed(value,BINDING_FIELDS)
++    chain=closed(value['image_chain'],('image','platform','index','manifest','config','layers','source_fact','integrity_record'))
++    if chain['image']!=IMAGE or cfg['image']!=IMAGE or chain['platform']!='linux/arm64':
+         raise AdmissionRefused('ADMISSION_IMAGE')
+-    for k in ('index','manifest','config','source_fact'): ref(chain[k])
+-    layers = chain['layers']
+-    if type(layers) is not list or len(layers) != 15:
+-        raise AdmissionRefused('ADMISSION_CHAIN')
++    for k in ('index','manifest','config','source_fact','integrity_record'):ref(chain[k])
++    layers=chain['layers']
++    if type(layers)is not list or len(layers)!=15:raise AdmissionRefused('ADMISSION_CHAIN')
+     for row in layers:
+-        closed(row, ('compressed_sha256','decoded_sha256','compressed_bytes','decoded_bytes'))
+-        for k in ('compressed_sha256','decoded_sha256'):
+-            if type(row[k]) is not str or re.fullmatch('[0-9a-f]{64}',row[k]) is None:
+-                raise AdmissionRefused('ADMISSION_CHAIN')
+-        for k in ('compressed_bytes','decoded_bytes'):
+-            if type(row[k]) is not int or row[k] < 1: raise AdmissionRefused('ADMISSION_CHAIN')
+-    # This chain is externally reviewed cached integrity, not per-file semantic audit.
+-    if value['executable'] != PERL: raise AdmissionRefused('ADMISSION_EXECUTABLE')
+-    raw = read_pin(value['child'],read_file)
+-    if len(raw) > 8192: raise AdmissionRefused('ADMISSION_CHILD_BOUND')
+-    program = raw.decode('ascii')
+-    host = value['host_closure']
+-    if type(host) is not list or not host or len({ref(v)['path'] for v in host}) != len(host):
+-        raise AdmissionRefused('ADMISSION_HOST_CLOSURE')
+-    if cfg['docker'] not in {r['path'] for r in host}:raise AdmissionRefused('ADMISSION_DOCKER_UNBOUND')
+-    for r in host: read_pin(r,read_file)
+-    env = value['container_env']
+-    if type(env) is not list or any(type(s) is not str or '=' not in s or '\0' in s for s in env):
++        closed(row,('compressed_sha256','decoded_sha256'))
++        if any(type(v)is not str or re.fullmatch('[0-9a-f]{64}',v)is None for v in row.values()):
++            raise AdmissionRefused('ADMISSION_CHAIN')
++    proof=loads(read_pin(chain['integrity_record'],read_file))
++    closed(proof,('status','chain','independent_door'))
++    expected={k:v for k,v in chain.items()if k!='integrity_record'}
++    if proof['status']!='ROOT_ACCEPTED_IMAGE_INTEGRITY'or proof['chain']!=expected:
++        raise AdmissionRefused('ADMISSION_INTEGRITY')
++    read_pin(proof['independent_door'],read_file);read_pin(chain['source_fact'],read_file)
++    if value['executable']!=PERL:raise AdmissionRefused('ADMISSION_EXECUTABLE')
++    raw=read_pin(value['child'],read_file)
++    if len(raw)>8192:raise AdmissionRefused('ADMISSION_CHILD_BOUND')
++    transport=closed(value['transport_sources'],('admission','relay','child','capability','launcher','operation_plan'))
++    if transport['child']!=value['child']:raise AdmissionRefused('ADMISSION_CHILD_JOIN')
++    for r in transport.values():read_pin(r,read_file)
++    host=refs(value['host_closure'])
++    if cfg['docker']not in host:raise AdmissionRefused('ADMISSION_DOCKER_UNBOUND')
++    for r in host.values():read_pin(r,read_file)
++    # Image suppliers are source-qualified archive references, NOT host file reads/import traces.
++    boundary=closed(value['container_suppliers'],('image','source_objects','dynamic_dependencies'))
++    if boundary!={'image':IMAGE,'source_objects':[PERL],'dynamic_dependencies':'NOT_ENUMERATED_FIXED_IMAGE_BEHAVIORAL_SCOPE'}:raise AdmissionRefused('ADMISSION_CONTAINER_BOUNDARY')
++    env=value['container_env']
++    if type(env)is not list or not env or any(type(s)is not str or '='not in s or '\0'in s for s in env):
+         raise AdmissionRefused('ADMISSION_CONTAINER_ENV')
+-    names = [s.split('=',1)[0] for s in env]
+-    if len(names) != len(set(names)) or any(n.startswith(('PERL','LD_','DYLD_')) for n in names):
++    names=[s.split('=',1)[0]for s in env]
++    if len(set(names))!=len(names)or any(n.startswith(('PERL','LD_','DYLD_'))for n in names):
+         raise AdmissionRefused('ADMISSION_STARTUP_HOOK')
+-    profiles = closed(value['profiles'], ('STARTUP','BYTE_CAPABILITY','SQL_CAPABILITY'))
+-    for stage,p in profiles.items():
+-        closed(p, ('user','tmpfs','readonly','entrypoint','cap_drop','security_opt','command'))
+-        if type(p['user']) is not str or re.fullmatch('[0-9]+:[0-9]+',p['user']) is None:
+-            raise AdmissionRefused('ADMISSION_USER')
+-        if type(p['tmpfs']) is not list or not p['tmpfs'] or any(type(v) is not str or not v.startswith('/') or '..' in v.split('/') or ':' in v for v in p['tmpfs']):
+-            raise AdmissionRefused('ADMISSION_STORAGE')
+-        if '/var/lib/postgresql'not in p['tmpfs']or len(p['tmpfs']) != len(set(p['tmpfs'])) or type(p['readonly']) is not bool:
+-            raise AdmissionRefused('ADMISSION_STORAGE')
+-        if p['cap_drop'] != ['ALL'] or p['security_opt'] != ['no-new-privileges']:
+-            raise AdmissionRefused('ADMISSION_SECURITY')
+-        if type(p['command']) is not list or any(type(v) is not str or '\0' in v for v in p['command']):
+-            raise AdmissionRefused('ADMISSION_COMMAND')
+-        if stage != 'SQL_CAPABILITY' and p['entrypoint'] != '/usr/bin/perl':
+-            raise AdmissionRefused('ADMISSION_ENTRYPOINT')
+-        if stage == 'SQL_CAPABILITY' and p['entrypoint'] != 'docker-entrypoint.sh':
+-            raise AdmissionRefused('ADMISSION_ENTRYPOINT')
+-    if type(value['queue_bytes']) is not int or value['queue_bytes'] != 65536:
+-        raise AdmissionRefused('ADMISSION_QUEUE')
+-    if type(value['stderr_bytes']) is not int or value['stderr_bytes'] != 4096:
+-        raise AdmissionRefused('ADMISSION_STDERR')
+-    n = value['join_seconds']
+-    if type(n) not in (int,float) or not math.isfinite(n) or n <= 0:
+-        raise AdmissionRefused('ADMISSION_JOIN')
+-    return program
++    profile(value['profile'],cfg['purpose'])
++    if value['queue_bytes']!=65536 or type(value['queue_bytes'])is not int or value['stderr_bytes']!=4096 or type(value['stderr_bytes'])is not int:
++        raise AdmissionRefused('ADMISSION_WIRE_BOUNDS')
++    n=value['join_seconds']
++    if type(n)not in(int,float)or not math.isfinite(n)or n<=0:raise AdmissionRefused('ADMISSION_JOIN')
++    return raw.decode('ascii')
++
++
++def config_fields(purpose):
++    common=('purpose','control','image','docker','client_config_root','docker_host','native_env',
++            'task_root','captures','source_pins','generation','run_id','container','correlation','port','bounds')
++    extra={'STARTUP':(), 'BYTE_CAPABILITY':('peer','transfer_bytes','delay_ms','restoration','fault_retirement'),
++           'SQL_CAPABILITY':('driver','pgdata')}
++    if purpose not in extra:raise AdmissionRefused('ADMISSION_PURPOSE')
++    return common+extra[purpose]
+ 
+ 
+ def bootstrap(record, purpose, cfg, read_file):
+-    closed(record, ('schema_version','status','purpose','binding','operation'))
+-    if (type(record['schema_version']) is not int or record['schema_version'] != 3 or
+-            record['status'] != 'ROOT_APPROVED_BOOTSTRAP' or record['purpose'] != purpose or purpose not in PURPOSES):
++    closed(cfg,config_fields(purpose))
++    closed(record,('schema_version','status','purpose','binding','operation'))
++    if type(record['schema_version'])is not int or record['schema_version']!=4 or record['status']!='ROOT_APPROVED_BOOTSTRAP'or record['purpose']!=purpose:
+         raise AdmissionRefused('BOOTSTRAP_REFUSED')
+-    op = closed(record['operation'], ('source_manifest','resources','captures','bounds','literal_commands','review'))
+-    ref(op['source_manifest']);ref(op['review'])
++    op=closed(record['operation'],('source_manifest','resources','captures','bounds','literal_commands','review'))
+     resources=closed(op['resources'],('container','port','run_id','generation','correlation','control'))
+     captures=closed(op['captures'],('task_root','captures','client_config_root'))
+     if any(resources[k]!=cfg[k]for k in resources)or any(captures[k]!=cfg[k]for k in captures)or op['bounds']!=cfg['bounds']:
+         raise AdmissionRefused('BOOTSTRAP_ACTUAL_BINDING')
+     read_pin(op['source_manifest'],read_file);read_pin(op['review'],read_file)
+-    if type(op['bounds']) is not dict or type(op['literal_commands']) is not list or not op['literal_commands']:
+-        raise AdmissionRefused('BOOTSTRAP_OPERATION_UNBOUND')
++    if type(op['literal_commands'])is not list or not op['literal_commands']:raise AdmissionRefused('BOOTSTRAP_OPERATION_UNBOUND')
++    if len({row['name']for row in op['literal_commands']})!=len(op['literal_commands']):raise AdmissionRefused('BOOTSTRAP_DUPLICATE_COMMAND')
+     for command in op['literal_commands']:
+         closed(command,('name','argv','env','cwd'))
+-        expected_cwd=cfg['captures']+'/absent-acquisition-cwd'if cfg['control']=='acquisition-failure'else cfg['task_root']
+-        if type(command['argv'])is not list or command['env']!=cfg['native_env']or command['cwd']!=expected_cwd:
++        cwd=cfg['captures']+'/absent-acquisition-cwd'if cfg['control']=='acquisition-failure'else cfg['task_root']
++        if type(command['argv'])is not list or command['env']!=cfg['native_env']or command['cwd']!=cwd:
+             raise AdmissionRefused('BOOTSTRAP_COMMAND_BINDING')
+-    return binding(record['binding'],cfg,read_file)
++    program=binding(record['binding'],cfg,read_file)
++    from act0_operation_plan import literal_plan
++    if op['literal_commands']!=literal_plan(cfg,record['binding']):raise AdmissionRefused('BOOTSTRAP_LITERAL_PLAN')
++    source=refs(cfg['source_pins'])
++    if any(source.get(r['path'])!=r for r in record['binding']['transport_sources'].values()):raise AdmissionRefused('BOOTSTRAP_SOURCE_JOIN')
++    p=record['binding']['profile']
++    if purpose=='STARTUP'and p['command']!=['-c','-e',program,cfg['correlation']]:raise AdmissionRefused('STARTUP_COMMAND')
++    if purpose=='BYTE_CAPABILITY':
++        mode=peer_mode(cfg['control'])
++        source=read_pin(cfg['peer'],read_file).decode('ascii')
++        if p['command']!=['-e',source,mode,str(cfg['transfer_bytes']),cfg['correlation'],str(cfg['delay_ms'])]:
++            raise AdmissionRefused('BYTE_COMMAND')
++    return program
++
++
++def peer_mode(control):
++    modes=('client-first','server-first','simultaneous','delayed-reverse','empty','reset','refused-connect')
++    if control=='broken-pipe':return 'server-first'
++    if control in('nonzero-child','interrupted-recovery'):return 'refused-connect'
++    if control=='diagnostic-failure':return 'diagnostic-overflow'
++    return control if control in modes else 'simultaneous'
++
++
++def stage_key(purpose, control):
++    if purpose=='STARTUP'and control=='compile-startup':return 'STARTUP'
++    if purpose=='SQL_CAPABILITY'and control=='genuine-positive-refused-restored':return 'SQL_CAPABILITY'
++    if purpose=='BYTE_CAPABILITY'and control in CONTROLS:return 'BYTE:'+control
++    raise AdmissionRefused('STAGE_PURPOSE_CONTROL')
++
++
++def producer(invocation_ref, invocation, bootstrap_record):
++    # Passed by the pinned child after exact argv/source/environment checks, before operation.
++    return {'invocation':ref(invocation_ref),'input':ref(invocation['bootstrap']),
++            'input_sha256':identity(bootstrap_record),'config_sha256':identity(invocation['config']),
++            'launcher_sha256':identity(invocation['launcher']),
++            'source_pins':invocation['config']['source_pins']}
++
++
++def artifacts(rows, read_file):
++    if type(rows)is not dict or not rows:raise AdmissionRefused('OBSERVATION_ARTIFACTS')
++    return {name:read_pin(r,read_file)for name,r in rows.items()}
++
++
++def fact(rows, name, read_file):
++    if name not in rows:raise AdmissionRefused('OBSERVATION_MISSING:'+name)
++    return loads(read_pin(rows[name],read_file))
++
++
++def native_fault(control, diagnostic, correlation, peer_diagnostic, peer_correlation):
++    # Complete fixed diagnostics; a client/loader/setup nonzero cannot earn the branch.
++    if type(diagnostic)is not bytes or type(peer_diagnostic)is not bytes:raise AdmissionRefused('FAULT_DIAGNOSTIC')
++    c=correlation.encode();p=peer_correlation.encode()
++    start=rb'ACTRELAY1 START '+c+rb' [1-9][0-9]*\n'
++    if control in('refused-connect','nonzero-child','interrupted-recovery'):
++        if re.fullmatch(rb'ACTPEER NO_LISTENER '+p+rb' [1-9][0-9]*\n',peer_diagnostic)is None or diagnostic!=b'ACT_RELAY_CONNECT\n':
++            raise AdmissionRefused('FAULT_BRANCH')
++    elif control=='reset':
++        if re.fullmatch(rb'ACTPEER READY '+p+rb' ([1-9][0-9]*)\nACTPEER RESET '+p+rb' \1\n',peer_diagnostic)is None or re.fullmatch(start+rb'ACT_RELAY_(READ_DB|WRITE_DB|ZERO_WRITE_DB)\n',diagnostic)is None:
++            raise AdmissionRefused('FAULT_BRANCH')
++    elif control=='broken-pipe':
++        if re.match(rb'ACTPEER READY '+p+rb' [1-9][0-9]*\n',peer_diagnostic)is None or re.fullmatch(start+rb'ACT_RELAY_(WRITE_HOST|ZERO_WRITE_HOST)\n',diagnostic)is None:
++            raise AdmissionRefused('FAULT_BRANCH')
++    else:raise AdmissionRefused('FAULT_BRANCH_PURPOSE')
++
++
++def check_observation(observation, invocation, inp, terminal, read_file):
++    closed(observation,('schema_version','status','purpose','control','producer','creation','commands','artifacts','fault','acceptance'))
++    cfg=invocation['config'];purpose=cfg['purpose'];control=cfg['control']
++    if(observation['schema_version']!=4 or type(observation['schema_version'])is not int or
++       observation['status']!='OBSERVED_STAGE_NOT_ACCEPTED'or observation['acceptance']is not False or
++       observation['purpose']!=purpose or observation['control']!=control):raise AdmissionRefused('OBSERVATION_PURPOSE')
++    expected=producer(observation['producer']['invocation'],invocation,inp)
++    if observation['producer']!=expected:raise AdmissionRefused('OBSERVATION_INPUT_IDENTITY')
++    rows=observation['artifacts'];artifacts(rows,read_file)
++    commands=observation['commands']
++    if type(commands)is not list:raise AdmissionRefused('OBSERVATION_COMMANDS')
++    plans=inp['operation']['literal_commands']
++    if len(commands)!=len(plans):raise AdmissionRefused('OBSERVATION_COMMANDS')
++    for cmd,plan in zip(commands,plans):
++        closed(cmd,('name','argv','intent','terminal'))
++        intent=loads(read_pin(cmd['intent'],read_file))
++        expected_argv=[v.replace('{OWNED_ID}',observation['creation']['native_id'])if type(v)is str and observation['creation']['native_id']is not None else v for v in plan['argv']]
++        if cmd['name']!=plan['name']or cmd['argv']!=expected_argv or intent!={'argv':expected_argv,'env':plan['env'],'cwd':plan['cwd'],'stdin_sha256':None,'source':cfg['source_pins']}:raise AdmissionRefused('OBSERVATION_LITERAL_COMMAND')
++        if cmd['terminal']is not None:read_pin(cmd['terminal'],read_file)
++    creation=closed(observation['creation'],('attempted','native_entered','acknowledged','native_id'))
++    if any(type(creation[k])is not bool for k in('attempted','native_entered','acknowledged')):raise AdmissionRefused('CREATION_UNCERTAIN')
++    if not creation['attempted']and(creation['native_entered']or creation['acknowledged']or creation['native_id']is not None):raise AdmissionRefused('CREATION_UNCERTAIN')
++    if creation['native_entered']and(not creation['acknowledged']or type(creation['native_id'])is not str or re.fullmatch('[0-9a-f]{64}',creation['native_id'])is None):
++        raise AdmissionRefused('CREATION_UNCERTAIN')
++    if not creation['native_entered']and(creation['acknowledged']or creation['native_id']is not None):raise AdmissionRefused('CREATION_UNCERTAIN')
++    closed(terminal,('invocation','returncode','timed_out','signals','reaped','stdout','stderr','original_error','raised_error'))
++    if terminal['invocation']!=observation['producer']['invocation']or terminal['timed_out']is not False or terminal['signals']!=[]or terminal['reaped']is not True or type(terminal['returncode'])is not int:
++        raise AdmissionRefused('STAGE_TERMINAL')
++    for k in('stdout','stderr'):read_stream(terminal[k],read_file)
++    if purpose=='BYTE_CAPABILITY'and control in FAULTS:
++        if terminal['returncode']==0 or observation['fault']is None:raise AdmissionRefused('FAULT_PROMOTED')
++        fault=closed(observation['fault'],('class','code','errno','quarantined','retirement','raised_error'))
++        retirement=loads(read_pin(fault['retirement'],read_file))
++        if(fault['quarantined']is not True or retirement.get('status')!='OBSERVED_BOUNDED_FAULT_RETIREMENT_NOT_ACCEPTED'or
++           retirement.get('generation')!=cfg['generation']or retirement.get('quarantine_preserved')is not True or
++           retirement.get('acceptance')is not False or retirement.get('creation')!=creation or
++           retirement.get('primary_class')!=fault['class']or retirement.get('primary_code')!=fault['code']or retirement.get('primary_errno')!=fault['errno']):raise AdmissionRefused('FAULT_RETIREMENT')
++        if retirement.get('removed_ids')!=([creation['native_id']]if creation['native_entered']else []):raise AdmissionRefused('FAULT_REMOVAL_UNKNOWN')
++        if any(r['after']['thread_alive']or r['after']['pending_accepted']or any(c['returncode']is None or c['fault_retired']is not True for c in r['after']['children'])for r in retirement['relays']):raise AdmissionRefused('FAULT_LIVE_OR_UNKNOWN')
++        if terminal['raised_error']!=fault['raised_error']:raise AdmissionRefused('FAULT_RAISED_ERROR')
++        if terminal['original_error']!={k:fault[k]for k in('class','code','errno')}:raise AdmissionRefused('FAULT_ORIGINAL_ERROR')
++        if control in('reset','refused-connect','nonzero-child','broken-pipe','interrupted-recovery'):
++            f=fact(rows,'FAULT.json',read_file)
++            if f['control']!=control or fault['raised_error']!={'class':'CapabilityRefused','code':'EXPECTED_FAULT_QUARANTINE','errno':None}:raise AdmissionRefused('FAULT_CONTROL')
++            ds=loads(read_pin(rows['NATIVE-FAULT-BRANCH.json'],read_file))
++            closed(ds,('control','correlation','child_argv','complete','child_diagnostic','peer_diagnostic','child_returncode','child_source','peer_source'))
++            if ds['complete']is not True or ds['control']!=control or ds['child_source']!=inp['binding']['child']or ds['peer_source']!=cfg['peer']or type(ds['child_returncode'])is not int or ds['child_returncode']==0:raise AdmissionRefused('FAULT_CHILD_JOIN')
++            native_fault(control,read_stream(ds['child_diagnostic'],read_file),ds['correlation'],read_stream(ds['peer_diagnostic'],read_file),cfg['correlation'])
++            argv=[cfg['docker'],'--config',cfg['client_config_root'],'--host',cfg['docker_host'],'exec','-i',creation['native_id'],'/usr/bin/perl','-e',read_pin(inp['binding']['child'],read_file).decode('ascii'),ds['correlation']]
++            if ds['child_argv']!=argv:raise AdmissionRefused('FAULT_CHILD_COMMAND')
++            if control=='interrupted-recovery':
++                cut=fact(rows,'INTERRUPTED-RECOVERY.json',read_file)
++                if not cut['actual_live_command_names']or cut['same_original_Popen_objects']is not True or cut['quarantined']is not True:raise AdmissionRefused('INTERRUPTED_CONTROL')
++        else:
++            expected={'occupied':('CapabilityRefused','EXPECTED_OCCUPIED_QUARANTINE'),'acquisition-failure':('FileNotFoundError','ORIGINAL_NATIVE_ERROR'),'capture-failure':('FileExistsError','ORIGINAL_NATIVE_ERROR'),'stream-acquisition-failure':('FileExistsError','ORIGINAL_NATIVE_ERROR'),'diagnostic-failure':('CapabilityRefused','CAPTURE_BOUND')}
++            if(fault['class'],fault['code'])!=expected[control]:raise AdmissionRefused('FAULT_CONTROL')
++            names={'occupied':'OCCUPIED.json','acquisition-failure':'ACQUISITION-CUT.json','capture-failure':'CAPTURE-CUT.json',
++                   'stream-acquisition-failure':'STREAM-ACQUISITION-CUT.json','diagnostic-failure':'DIAGNOSTIC-CUT.json'}
++            f=fact(rows,names[control],read_file)
++            required={'occupied':('native_exception_class','OSError'), 'acquisition-failure':('native_exception_class','FileNotFoundError'),
++                      'capture-failure':('native_exception_class','FileExistsError'),'stream-acquisition-failure':('native_exception_class','FileExistsError'),
++                      'diagnostic-failure':('actual_bytes',4097)}
++            k,v=required[control]
++            if f.get(k)!=v:raise AdmissionRefused('FAULT_CONTROL')
++            if control=='diagnostic-failure'and(f.get('native_returncode')!=0 or f.get('exact_peer_overflow')is not True or fault['code']!='CAPTURE_BOUND'):raise AdmissionRefused('FAULT_DIAGNOSTIC')
++            if control=='occupied'and f.get('native_errno')!=errno.EADDRINUSE:raise AdmissionRefused('FAULT_OCCUPIED') # qualified macOS host EADDRINUSE, not image errno
++            if control=='acquisition-failure':
++                proofs=[c.get('constructor_reaped')for c in retirement['commands']if c.get('constructor_reaped')is not None]
++                if len(proofs)!=1 or type(proofs[0])is not dict or fault['errno']!=errno.ENOENT:raise AdmissionRefused('FAULT_CONSTRUCTOR')
++                p=proofs[0];source=p['proof']['source']
++                if(source['bytes']!=90781 or source['sha256']!='26b3db4e83c14b624f11907ee81f1fc76d54c3bb56617d6888af60c066d21dcd'or p['errno']!=errno.ENOENT or p['filename']!=cfg['captures']+'/absent-acquisition-cwd'or p['branch']!='_execute_child:1989 after waitpid:1952'or p['original_Popen_retained']is not True or p['native_returncode_not_observed']is not True):raise AdmissionRefused('FAULT_CONSTRUCTOR')
++                read_pin(p['proof']['independent_door'],read_file)
++                read_pin(p['proof']['runtime'],read_file);read_pin(source,read_file)
++            if control=='stream-acquisition-failure'and f.get('Popen_entered')is not False:raise AdmissionRefused('FAULT_PRE_ENTRY')
++            if control=='capture-failure'and(f.get('observed_returncode')!=0 or fault['class']!='FileExistsError'or f.get('same_exception_retained')is not True or f.get('wait_not_replayed')is not True):raise AdmissionRefused('FAULT_CAPTURE')
++        return
++    if terminal['returncode']!=0 or terminal['original_error']is not None or observation['fault']is not None or terminal['raised_error']is not None:raise AdmissionRefused('STAGE_NONZERO')
++    stage=fact(rows,'STAGE-RESULT.json',read_file)
++    if stage['purpose']!=purpose or stage['control']!=control or stage['status']!='OBSERVED_ONLY'or stage['independent_acceptance']is not False or any(e is None or e['returncode']!=0 for e in stage['command_events']):raise AdmissionRefused('STAGE_EVENTS')
++    if purpose=='STARTUP':
++        f=fact(rows,'STARTUP-RESULT.json',read_file)
++        if f['terminal']['returncode']!=0:raise AdmissionRefused('STARTUP_NATIVE')
++    elif purpose=='SQL_CAPABILITY':
++        for name in('SQL-POSITIVE.json','SQL-RESTORED.json'):
++            f=fact(rows,name,read_file)
++            if f['row']!=[42,'postgres','127.0.0.1']or f['actual_driver']!=cfg['driver']:raise AdmissionRefused('SQL_RESULT')
++        if fact(rows,'SQL-NEGATIVE.json',read_file).get('connection_refused')is not True:raise AdmissionRefused('SQL_REFUSAL')
++    else:
++        f=fact(rows,'BYTE-RESULT.json',read_file);size=cfg['transfer_bytes']
++        sent=bytes((i*37+11)%256 for i in range(size));reverse=bytes((i*73+19)%256 for i in range(size))
++        if(f['mode']!=peer_mode(control)or f['counts']!=[size,size,size]or
++           f['sent_sha256']!=hashlib.sha256(sent).hexdigest()or f['peer_received_sha256']!=f['sent_sha256']or
++           f['received_sha256']!=hashlib.sha256(reverse).hexdigest()or f['peer_expected_sha256']!=f['received_sha256']or
++           f['peer_terminal']['returncode']!=0 or f['relay']['terminal']is not True or
++           any(c['retired']is not True or c['acknowledged']is not True or c['returncode']!=0 for c in f['relay']['children'])):raise AdmissionRefused('BYTE_RESULT')
++        events=f['peer_events']
++        if type(events)is not list or len(events)!=len(set(events))or set(events)-{'FIRST_READ','FIRST_WRITE','READ_EOF','WRITE_EOF','DELAY_ENTER','DELAY_EXIT'}or not {'READ_EOF','WRITE_EOF'}<=set(events):raise AdmissionRefused('BYTE_EOF_ORDER')
++        if size and not {'FIRST_READ','FIRST_WRITE'}<=set(events):raise AdmissionRefused('BYTE_EOF_ORDER')
++        if control=='client-first'and size and events.index('READ_EOF')>events.index('FIRST_WRITE'):raise AdmissionRefused('BYTE_EOF_ORDER')
++        if control=='server-first'and size and events.index('WRITE_EOF')>events.index('FIRST_READ'):raise AdmissionRefused('BYTE_EOF_ORDER')
++        if control=='delayed-reverse'and (not {'DELAY_ENTER','DELAY_EXIT'}<=set(events)or events.index('READ_EOF')>events.index('DELAY_ENTER')or events.index('DELAY_ENTER')>events.index('DELAY_EXIT')or size and events.index('DELAY_EXIT')>events.index('FIRST_WRITE')):raise AdmissionRefused('BYTE_EOF_ORDER')
++        if control=='over-queue-slow':
++            obs=[c['observations']for c in f['relay']['children']]
++            if sum(o['short_writes']for o in obs)<1 or sum(o['input_read_pauses']+o['output_read_pauses']for o in obs)<1:raise AdmissionRefused('BYTE_PRESSURE')
++        required={'wrong-owner':'OWNER-CONTROLS.json','wrong-generation':'OWNER-CONTROLS.json','wrong-thread':'OWNER-CONTROLS.json',
++                  'live-witness':'OWNER-CONTROLS.json','overlap-stop':'OVERLAP.json','wrong-image':'IDENTITY-CONTROL.json',
++                  'wrong-label':'IDENTITY-CONTROL.json','wrong-module-pin':'MODULE-CONTROL.json','occupied-container':'CONTAINER-COLLISION.json'}
++        if control in required:
++            proof=fact(rows,required[control],read_file)
++            if control in('wrong-owner','wrong-generation','wrong-thread','live-witness'):
++                codes={'wrong-owner':'WRONG_OWNER','wrong-generation':'WRONG_GENERATION','wrong-thread':'WRONG_OWNER_THREAD','live-witness':'LIVE_WITNESS'}
++                if proof.get('restored_participant_join')is not True or proof['results'][control]['code']!=codes[control]:raise AdmissionRefused('PREDICATE_CONTROL')
++            elif control=='overlap-stop':
++                if proof.get('actual_first_write')is not True or proof.get('writer_alive')is not True or proof['refusal']['code']!='LIVE_WITNESS':raise AdmissionRefused('PREDICATE_CONTROL')
++            elif control in('wrong-image','wrong-label'):
++                if proof.get('control')!=control or proof.get('same_actual_inspection_restored')is not True or proof['refusal']['code']!='OWNERSHIP_MISMATCH':raise AdmissionRefused('PREDICATE_CONTROL')
++            elif control=='wrong-module-pin':
++                if proof.get('same_source_bytes_restored')is not True or proof['refusal']['code']!='ADMISSION_PIN':raise AdmissionRefused('PREDICATE_CONTROL')
++            elif control=='occupied-container':
++                if proof.get('actual_owned_id')!=creation['native_id']or proof.get('only_absence_command_entered')is not True or proof.get('same_created_row_restored')is not True or proof['refusal']['code']!='RESOURCE_OCCUPIED':raise AdmissionRefused('PREDICATE_CONTROL')
++        if control=='restored-positive':
++            r=loads(read_pin(cfg['restoration'],read_file));read_pin(r['independent_door'],read_file)
++            old=loads(read_pin(r['previous_retirement'],read_file))
++            if r['new_generation']!=cfg['generation']or r['previous_generation']==cfg['generation']or old['generation']!=r['previous_generation']or old['quarantine_preserved']is not True:raise AdmissionRefused('RESTORATION_JOIN')
++
++
++def read_stream(value, read_file):
++    # A complete empty stream is legal, unlike a positive-size input record.
++    closed(value,('path','bytes','sha256'))
++    if type(value['bytes'])is not int or value['bytes']<0:raise AdmissionRefused('STREAM_PIN')
++    raw=read_file(value['path'])
++    if type(raw)is not bytes or len(raw)!=value['bytes']or hashlib.sha256(raw).hexdigest()!=value['sha256']:raise AdmissionRefused('STREAM_PIN')
++    return raw
++
++
++def compatible(bindings, invocations=None):
++    first=bindings[0];host={}
++    container=first['container_suppliers']
++    for b in bindings:
++        if any(b[k]!=first[k]for k in COMMON):raise AdmissionRefused('COMMON_TRANSPORT_CHANGED')
++        if b['container_suppliers']!=container:raise AdmissionRefused('IMAGE_BOUNDARY_CHANGED')
++        for path,r in refs(b['host_closure']).items():
++            if path in host and host[path]!=r:raise AdmissionRefused('SHARED_SUPPLIER_CHANGED')
++            host[path]=r
++    hardened=[b['profile']for b in bindings if b['profile']['kind']=='EXPLICIT_PERL']
++    for p in hardened:
++        if any(p[k]!=hardened[0][k]for k in PROFILE_FIELDS if k!='command'):raise AdmissionRefused('HARDENED_PROFILE_CHANGED')
++    if invocations is not None:
++        first=invocations[0]
++        for inv in invocations:
++            if inv['launcher']['runtime']!=first['launcher']['runtime']:raise AdmissionRefused('STAGE_RUNTIME_CHANGED')
++            a=inv['config']['native_env'];b=first['config']['native_env']
++            if {k:v for k,v in a.items()if k!='TMPDIR'}!={k:v for k,v in b.items()if k!='TMPDIR'}:raise AdmissionRefused('STAGE_HOST_ENV_CHANGED')
++    # Purpose roles are explicitly distinct; final E role is matched to genuine SQL below.
++    return host,container
++
++
++def _operational(record, cfg, read_file):
++    closed(record,('schema_version','status','purpose','binding','e_sources','e_host_closure','e_container_suppliers','entries'))
++    if type(record['schema_version'])is not int or record['schema_version']!=4 or record['status']!='ROOT_APPROVED_OPERATIONAL'or record['purpose']!='ACT_E_TRANSPORT':raise AdmissionRefused('FINAL_ADMISSION_REFUSED')
++    entries=record['entries']
++    expected={'STARTUP','SQL_CAPABILITY'}|{'BYTE:'+c for c in CONTROLS}
++    if type(entries)is not list or len(entries)!=len(expected):raise AdmissionRefused('FINAL_RESULTS_INCOMPLETE')
++    keys=[];bindings=[];invocations=[];sql=None;sql_cfg=None
++    for e in entries:
++        closed(e,('key','input','invocation','observation','terminal','acceptance'))
++        inv=loads(read_pin(e['invocation'],read_file));closed(inv,('config','bootstrap','launcher'))
++        inp=loads(read_pin(e['input'],read_file));purpose=inv['config']['purpose'];control=inv['config']['control']
++        key=stage_key(purpose,control);keys.append(key)
++        if e['key']!=key or inv['bootstrap']!=e['input']:raise AdmissionRefused('FINAL_PURPOSE_JOIN')
++        bootstrap(inp,purpose,inv['config'],read_file)
++        observed=loads(read_pin(e['observation'],read_file));terminal=loads(read_pin(e['terminal'],read_file))
++        if observed['producer']['invocation']!=e['invocation']:raise AdmissionRefused('OBSERVATION_INPUT_IDENTITY')
++        check_observation(observed,inv,inp,terminal,read_file)
++        accepted=loads(read_pin(e['acceptance'],read_file))
++        closed(accepted,('status','key','input','invocation','observation','terminal','independent_door'))
++        if accepted['status']!='ROOT_ACCEPTED_STAGE'or any(accepted[k]!=e[k]for k in('key','input','invocation','observation','terminal')):raise AdmissionRefused('FINAL_ACCEPTANCE_JOIN')
++        read_pin(accepted['independent_door'],read_file)
++        bindings.append(inp['binding']);invocations.append(inv)
++        if key=='SQL_CAPABILITY':sql=inp['binding'];sql_cfg=inv['config']
++    if set(keys)!=expected or len(keys)!=len(set(keys)):raise AdmissionRefused('FINAL_RESULTS_INCOMPLETE')
++    compatible(bindings,invocations)
++    if record['binding']!=sql:raise AdmissionRefused('E_SQL_PROFILE_UNEXERCISED')
++    # Exact actual E source/closure binding is external to transport behavioral claims.
++    if cfg['transport_host_closure']!=record['e_host_closure']or cfg['transport_container_suppliers']!=record['e_container_suppliers']:raise AdmissionRefused('E_CLOSURE_UNBOUND')
++    if record['e_container_suppliers']!=sql['container_suppliers']:raise AdmissionRefused('E_CONTAINER_SUPPLIER_CHANGED')
++    ehost=refs(record['e_host_closure']);shared,_=compatible(bindings+[record['binding']])
++    for path,r in ehost.items():
++        read_pin(r,read_file)
++        if path in shared and shared[path]!=r:raise AdmissionRefused('E_SUPPLIER_CHANGED')
++    if not set(refs(sql['host_closure']))<=set(ehost):raise AdmissionRefused('E_SQL_CLOSURE_MISSING')
++    sources=refs(record['e_sources'])
++    for r in sources.values():read_pin(r,read_file)
++    for role in('admission','relay','child'):
++        r=sql['transport_sources'][role]
++        if sources.get(r['path'])!=r:raise AdmissionRefused('E_TRANSPORT_SOURCE_CHANGED')
++    if {k:v for k,v in cfg['native_env'].items()if k!='TMPDIR'}!={k:v for k,v in sql_cfg['native_env'].items()if k!='TMPDIR'}:raise AdmissionRefused('E_HOST_ENV_CHANGED')
++    if cfg['image']!=IMAGE or cfg['storage']['tmpfs']!=sql['profile']['tmpfs']:raise AdmissionRefused('E_STORAGE_CHANGED')
++    required={'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py','act0_relay.py','act0_relay_child.pl','act0_admission.py'}
++    if set(sources)!={cfg['source_root']+'/'+p for p in required}:raise AdmissionRefused('E_SOURCE_CLOSURE')
++    return read_pin(sql['child'],read_file).decode('ascii')
+ 
+ 
+ def operational(record, cfg, read_file):
+-    closed(record, ('schema_version','status','purpose','binding','results'))
+-    if (type(record['schema_version']) is not int or record['schema_version'] != 3 or
+-            record['status'] != 'ROOT_APPROVED_OPERATIONAL' or record['purpose'] != 'ACT_E_TRANSPORT'):
+-        raise AdmissionRefused('FINAL_ADMISSION_REFUSED')
+-    program = binding(record['binding'],cfg,read_file)
+-    subject = hashlib.sha256(json.dumps(record['binding'],sort_keys=True,separators=(',',':')).encode()).hexdigest()
+-    results = closed(record['results'], ('startup','bytes_faults','sql'))
+-    required = {'startup':('STARTUP',()), 'bytes_faults':('BYTE_CAPABILITY',CONTROLS),
+-                'sql':('SQL_CAPABILITY',('genuine-positive','refused-connection','restored-positive'))}
+-    for kind,r in results.items():
+-        observed = loads(read_pin(r,read_file))
+-        closed(observed, ('status','purpose','binding_sha256','controls','independent_door','limitations'))
+-        purpose, controls = required[kind]
+-        if (observed['status'] != 'ROOT_ACCEPTED_RESULT' or observed['purpose'] != purpose or
+-                observed['binding_sha256'] != subject or observed['controls'] != list(controls)):
+-            raise AdmissionRefused('FINAL_RESULTS_INCOMPLETE')
+-        read_pin(observed['independent_door'],read_file)
+-        if type(observed['limitations']) is not list: raise AdmissionRefused('FINAL_RESULT_SCHEMA')
+-    return program
++    try:return _operational(record,cfg,read_file)
++    except (KeyError,IndexError,TypeError,ValueError,UnicodeError) as exc:
++        raise AdmissionRefused('FINAL_EVIDENCE_SCHEMA') from exc
+ 
+ 
+ def final_door_controls(record, cfg, read_file, adverse_records):
+-    """Future qualification with independently prepared closed final records.
+-    The three adverse records are pinned source inputs, not fabricated exceptions
+-    or edits of accepted doors. No root/different-checker acceptance is issued.
+-    """
+-    closed(adverse_records,('missing','wrong-size','wrong-hash'))
+-    operational(record,cfg,read_file)
+-    good=loads(read_pin(record['results']['startup'],read_file))['independent_door']
+-    raw=read_pin(good,read_file);facts=[]
+-    for name,entry in adverse_records.items():
+-        candidate=loads(read_pin(entry,read_file))
+-        expected=dict(record,results=dict(record['results'],startup=candidate.get('results',{}).get('startup')))
+-        if candidate!=expected:raise AdmissionRefused('FINAL_DOOR_CONTROL_SETUP')
+-        observed=loads(read_pin(record['results']['startup'],read_file))
+-        altered=loads(read_pin(candidate['results']['startup'],read_file))
+-        bad=ref(altered.get('independent_door'))
+-        if altered!=dict(observed,independent_door=bad):raise AdmissionRefused('FINAL_DOOR_CONTROL_SETUP')
+-        if(name=='missing'and(bad['path']==good['path']or bad['bytes']!=good['bytes']or bad['sha256']!=good['sha256'])or
+-           name=='wrong-size'and bad!=dict(good,bytes=good['bytes']+1)or
+-           name=='wrong-hash'and bad!=dict(good,sha256=('0'if good['sha256'][0]!='0'else '1')+good['sha256'][1:])):
+-            raise AdmissionRefused('FINAL_DOOR_CONTROL_SETUP')
+-        try:operational(candidate,cfg,read_file)
+-        except (FileNotFoundError,AdmissionRefused) as exc:
+-            if(name=='missing'and not isinstance(exc,FileNotFoundError)or
+-               name!='missing'and(not isinstance(exc,AdmissionRefused)or str(exc)!='ADMISSION_PIN')):raise
+-            facts.append({'case':name,'actual_exception_class':type(exc).__name__,'record':entry})
+-        else:raise AdmissionRefused('FINAL_DOOR_CONTROL_ACCEPTED')
+-        if read_pin(good,read_file)!=raw:raise AdmissionRefused('FINAL_DOOR_RESTORATION')
+-        operational(record,cfg,read_file)
+-    return {'controls':facts,'same_independent_bytes_restored':True,'acceptance':False}
++    raise AdmissionRefused('HISTORICAL_PR306_CONTROL_SCHEMA; use PR307 consumer witnesses')
+--- a/act0_capability.py
++++ b/act0_capability.py
+@@ -13,7 +13,7 @@
+ import threading
+ import time
+ 
+-from act0_admission import AdmissionRefused, bootstrap, closed, read_pin, loads, CONTROLS, IMAGE
++from act0_admission import AdmissionRefused, bootstrap, closed, read_pin, loads, CONTROLS, IMAGE, config_fields, producer, native_fault, peer_mode
+ from act0_relay import Relay, RelayRefused
+ 
+ class CapabilityRefused(RuntimeError):
+@@ -207,8 +207,8 @@
+         self.generation=cfg['generation'];self.thread=threading.current_thread()
+         self.clients=[];self.db_handles=[];self.fault_retirement_attempted=False
+         self.fault_authorization=None;self.constructor_proof=None
+-        if cfg['fault_retirement']is not None:
+-            auth=loads(read_pin(cfg['fault_retirement'],read_file))
++        if cfg.get('fault_retirement')is not None:
++            auth=loads(read_pin(cfg.get('fault_retirement'),read_file))
+             closed(auth,('status','purpose','control','generation','run_id','container','source_pins','independent_door','constructor_proof'))
+             if(auth['status']!='ROOT_AUTHORIZED_BOUNDED_FAULT_RETIREMENT'or auth['purpose']!=cfg['purpose']or
+                any(auth[k]!=cfg[k]for k in ('control','generation','run_id','container','source_pins'))):
+@@ -280,12 +280,16 @@
+         if image['Id']!=IMAGE or image['Os']!='linux'or image['Architecture']!='arm64'or image['Config']['Volumes']!={'/var/lib/postgresql':{}}:raise CapabilityRefused('IMAGE_CHANGED')
+         args=['create','--pull=never','--platform','linux/arm64','--name',name,
+               '--label','libration.act0.run='+self.cfg['run_id'],'--label','libration.act0.generation='+self.generation,
+-              '--network','none','--user',profile['user'],'--entrypoint',profile['entrypoint'],
+-              '--cap-drop','ALL','--security-opt','no-new-privileges']
+-        if profile['readonly']:args.append('--read-only')
++              '--network','none']
++        if profile['kind']=='EXPLICIT_PERL':
++            args+=['--user',profile['user'],'--entrypoint',profile['entrypoint'],
++                   '--cap-drop','ALL','--security-opt','no-new-privileges']
++            if profile['readonly']:args.append('--read-only')
+         for path in profile['tmpfs']:args+=['--tmpfs',path]
+-        # Every ordered approved value is explicit; actual Env must still match exactly.
+-        for value in self.admission['binding']['container_env']:args+=['--env',value]
++        # SQL deliberately preserves E's image-default creation operands; strict inspection
++        # checks the complete effective profile/Env, never an inferred numeric UID.
++        env=self.admission['binding']['container_env']if profile['kind']=='EXPLICIT_PERL'else ['POSTGRES_PASSWORD=test']
++        for value in env:args+=['--env',value]
+         args+=[IMAGE,*profile['command']]
+         self.creation=dict(attempted=True,native_entered=False,acknowledged=False,native_id=None)
+         raw=self.call('create',*args).ok()
+@@ -418,14 +422,20 @@
+ 
+ def bytes_case(owner,peer_source,mode,size,delay):
+     corr=owner.cfg['correlation']
+-    profile=owner.admission['binding']['profiles']['BYTE_CAPABILITY']
++    profile=owner.admission['binding']['profile']
+     peer_mode=('server-first'if mode=='broken-pipe'else 'refused-connect'if mode in ('nonzero-child','interrupted-recovery')
+                else 'diagnostic-overflow'if mode=='diagnostic-failure'else mode)
+     expected=['-e',peer_source,peer_mode,str(size),corr,str(delay)]
+     if profile['command']!=expected:raise CapabilityRefused('PEER_ARGV_BINDING')
+     native_id=owner.create(profile);peer=owner.attach(native_id)
+     if mode=='diagnostic-failure':
+-        peer.ok() # real native exit; diagnostic capture must fail the existing bound
++        try:peer.ok()
++        except CapabilityRefused as exc:
++            raw=read_capture(owner.root/(peer.name+'.stderr'),4097)
++            if str(exc)!='CAPTURE_BOUND'or raw!=b'X'*4097 or peer.returncode!=0:raise
++            record(owner.root/'DIAGNOSTIC-CUT.json',{'actual_bytes':len(raw),'native_returncode':peer.returncode,
++                'exact_peer_overflow':True,'original_class':type(exc).__name__,'acceptance':False})
++            raise
+         raise CapabilityRefused('DIAGNOSTIC_BOUND_CONTROL_ACCEPTED')
+     marker=rb'ACTPEER '+(b'NO_LISTENER'if peer_mode=='refused-connect'else b'READY')+b' '+corr.encode()+rb' ([1-9][0-9]*)\n'
+     ready(owner,peer,marker)
+@@ -472,6 +482,18 @@
+                     marked=any(b'ACT_RELAY_WRITE_HOST' in bytes(r['stderr']) for r in relay.records)
+                 if not marked:raise CapabilityRefused('BROKEN_PIPE_NOT_OBSERVED')
+         elif not any(r['returncode']is not None and r['returncode']!=0 for r in snapshot['children']):raise CapabilityRefused('NONZERO_NOT_OBSERVED')
++        complete=relay.closed_fault_diagnostics()
++        children=relay.records
++        if len(children)!=1 or len(complete)!=1 or complete[0]['complete']is not True:raise CapabilityRefused('FAULT_CHILD_COUNT')
++        child=children[0];diagnostic=complete[0]['diagnostic']
++        peer_diagnostic=read_capture(owner.root/(peer.name+'.stderr'),4096)
++        # Both correlations are real and intentionally distinct: peer command vs relay uuid.
++        native_fault(mode,diagnostic,child['corr'],peer_diagnostic,corr)
++        exclusive(owner.root/'fault-child-diagnostic.bin',diagnostic)
++        record(owner.root/'NATIVE-FAULT-BRANCH.json',{'control':mode,'correlation':child['corr'],'child_argv':child['argv'],'complete':True,
++            'child_diagnostic':dict(file_pin(owner.root/'fault-child-diagnostic.bin',4096),path=str(owner.root/'fault-child-diagnostic.bin')),
++            'peer_diagnostic':dict(file_pin(owner.root/(peer.name+'.stderr'),4096),path=str(owner.root/(peer.name+'.stderr'))),
++            'child_returncode':child['returncode'],'child_source':owner.admission['binding']['child'],'peer_source':owner.cfg['peer']})
+         record(owner.root/'FAULT.json',{'control':mode,'relay':snapshot,'acceptance':False,'retirement':'QUARANTINED; root independent disposition required'})
+         raise CapabilityRefused('EXPECTED_FAULT_QUARANTINE')
+     sent=bytes((i*37+11)%256 for i in range(size));received=bytearray();errors=[]
+@@ -506,7 +528,8 @@
+         client.close()
+         peer.ok();peer_received=read_capture(owner.root/(peer.name+'.stdout'),262144)
+         peer_diag=read_capture(owner.root/(peer.name+'.stderr'),4096)
+-        m=re.fullmatch(marker+rb'ACTPEER END '+corr.encode()+rb' ([1-9][0-9]*) ([0-9]+) ([0-9]+)\n',peer_diag)
++        events_pattern=rb'(?:ACTPEER EVENT '+corr.encode()+rb' [1-9][0-9]* (?:FIRST_READ|FIRST_WRITE|READ_EOF|WRITE_EOF|DELAY_ENTER|DELAY_EXIT)\n)*'
++        m=re.fullmatch(marker+events_pattern+rb'ACTPEER END '+corr.encode()+rb' ([1-9][0-9]*) ([0-9]+) ([0-9]+)\n',peer_diag)
+         if m is None or m[1]!=m[2]or tuple(map(int,m.groups()[2:]))!=(len(sent),size):raise CapabilityRefused('PEER_COUNTERS')
+         expected_reverse=bytes((i*73+19)%256 for i in range(size))
+         if peer_received!=sent or bytes(received)!=expected_reverse:raise CapabilityRefused('INDEPENDENT_PEER_BYTES')
+@@ -520,6 +543,7 @@
+         exclusive(owner.root/'client-received.bin',bytes(received))
+         record(owner.root/'BYTE-RESULT.json',{'mode':mode,'sent_sha256':sha(sent),'peer_received_sha256':sha(peer_received),
+              'received_sha256':sha(bytes(received)),'peer_expected_sha256':sha(expected_reverse),'counts':[len(sent),len(peer_received),len(received)],
++             'peer_events':[x.decode()for x in re.findall(rb'ACTPEER EVENT '+corr.encode()+rb' [1-9][0-9]* ([A-Z_]+)\n',peer_diag)],
+              'relay':evidence,'peer_terminal':peer.event,'independent_acceptance':False})
+     except BaseException as exc:
+         owner.quarantine(exc);raise
+@@ -527,8 +551,8 @@
+ 
+ def sql_case(owner,driver):
+     # Actual driver binding/import is separately qualified; this function never fabricates a result.
+-    p=owner.admission['binding']['profiles']['SQL_CAPABILITY']
+-    if p['command']!=['postgres','-c','max_connections=20']:raise CapabilityRefused('SQL_PREPARATION_ARGV')
++    p=owner.admission['binding']['profile']
++    if p['command']!=['-c','max_connections=150']:raise CapabilityRefused('SQL_PREPARATION_ARGV')
+     native_id=owner.create(p)
+     owner.call('server-start','start',native_id).ok()
+     owner.verify(owner.inspect(native_id,'server-running'),native_id,p,True)
+@@ -565,7 +589,7 @@
+ 
+ 
+ def startup(owner):
+-    p=owner.admission['binding']['profiles']['STARTUP']
++    p=owner.admission['binding']['profile']
+     if p['command']!=['-c','-e',owner.program,owner.cfg['correlation']]:raise CapabilityRefused('STARTUP_ARGV')
+     native_id=owner.create(p);command=owner.attach(native_id);command.ok()
+     record(owner.root/'STARTUP-RESULT.json',{'terminal':command.event,'scope':'reached fixed BEGIN/use only; deferred branches unproved','independent_acceptance':False})
+@@ -617,7 +641,7 @@
+         except OSError as exc:
+             import errno
+             if exc.errno!=errno.EADDRINUSE:raise
+-            record(owner.root/'OCCUPIED.json',{'native_errno':exc.errno,'relay':probe.evidence(),'independent_acceptance':False})
++            record(owner.root/'OCCUPIED.json',{'native_exception_class':type(exc).__name__,'native_errno':exc.errno,'relay':probe.evidence(),'independent_acceptance':False})
+         else:raise CapabilityRefused('OCCUPIED_ACCEPTED')
+     finally:occupant.close()
+     # Successful occupant closure is not recovery of the failed relay owner.
+@@ -657,19 +681,43 @@
+                 if again is not exc:raise CapabilityRefused('CAPTURE_PRIMARY_REPLACED')
+             else:raise CapabilityRefused('CAPTURE_RETRIED')
+             record(owner.root/'CAPTURE-CUT.json',{'native_exception_class':type(exc).__name__,'observed_returncode':before,
+-                  'event_complete':c.event is not None,'quarantined':owner.quarantined,'retirement':'UNRESOLVED'})
++                  'event_complete':c.event is not None,'same_exception_retained':True,'wait_not_replayed':True,'quarantined':owner.quarantined,'retirement':'UNRESOLVED'})
+             raise
+         raise CapabilityRefused('CAPTURE_CUT_ACCEPTED')
+     raise CapabilityRefused('CUT_UNKNOWN')
+ 
+ 
+-def run(cfg,admission,read_file):
+-    closed(cfg,('purpose','control','image','docker','client_config_root','docker_host','native_env',
+-                'task_root','captures','source_pins','generation','run_id','container','correlation','port',
+-                'bounds','peer','driver','pgdata','transfer_bytes','delay_ms','restoration','fault_retirement'))
++
++def stage_observation(owner, execution, primary=None):
++    closed(execution,('invocation','input','input_sha256','config_sha256','launcher_sha256','source_pins'))
++    rows={}
++    # Exact owned closed files only; no supplier/directory discovery or growing-stream read.
++    for path in owner.root.iterdir():
++        st=path.lstat()
++        if not stat.S_ISREG(st.st_mode)or st.st_uid!=os.getuid()or stat.S_IMODE(st.st_mode)!=0o600:
++            raise CapabilityRefused('OBSERVATION_CUSTODY')
++        if path.suffix not in('.json','.bin','.stdout','.stderr'):continue
++        if path.name=='OBSERVATION.json':raise CapabilityRefused('OBSERVATION_REPEATED')
++        rows[path.name]=dict(file_pin(path,1048576),path=str(path))
++    fault=None
++    if primary is not None:
++        retirement=rows.get('FAULT-RETIREMENT.json')
++        if retirement is None:raise CapabilityRefused('OBSERVATION_RETIREMENT_UNKNOWN')
++        raised=primary;primary=owner.original_error
++        if primary is None:raise CapabilityRefused('OBSERVATION_PRIMARY_MISSING')
++        fault={'class':type(primary).__name__,'code':str(primary)if isinstance(primary,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR',
++               'errno':getattr(primary,'errno',None),'quarantined':owner.quarantined,'retirement':retirement,
++               'raised_error':{'class':type(raised).__name__,'code':str(raised)if isinstance(raised,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR','errno':getattr(raised,'errno',None)}}
++    record(owner.root/'OBSERVATION.json',{'schema_version':4,'status':'OBSERVED_STAGE_NOT_ACCEPTED',
++        'purpose':owner.cfg['purpose'],'control':owner.cfg['control'],'producer':execution,
++        'creation':dict(owner.creation),'commands':[{'name':c.name,'argv':c.argv,
++          'intent':rows[c.name+'-intent.json'],'terminal':rows.get(c.name+'-terminal.json')}for c in owner.commands],'artifacts':rows,'fault':fault,'acceptance':False})
++
++def run(cfg,admission,read_file,execution):
++    closed(cfg,config_fields(cfg.get('purpose')))
+     for key in ('run_id','generation','container'):
+         if type(cfg[key])is not str or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.-]{0,127}',cfg[key])is None:raise CapabilityRefused('RESOURCE_SCHEMA')
+-    for key in ('docker','client_config_root','task_root','captures','pgdata'):
++    for key in ('docker','client_config_root','task_root','captures')+ (('pgdata',)if cfg['purpose']=='SQL_CAPABILITY'else ()):
+         if type(cfg[key])is not str or not Path(cfg[key]).is_absolute()or '..'in Path(cfg[key]).parts:raise CapabilityRefused('RESOURCE_PATH')
+     if cfg['docker_host']!='unix:///var/run/docker.sock' or cfg['image']!=IMAGE:
+         raise CapabilityRefused('FIXED_DOCKER_ENDPOINT')
+@@ -677,7 +725,7 @@
+     if type(cfg['native_env'])is not dict or set(cfg['native_env'])not in ({'PATH','LC_ALL'},{'PATH','LC_ALL','TMPDIR'}) or cfg['native_env'].get('LC_ALL')!='C':
+         raise CapabilityRefused('HOST_ENV')
+     if re.fullmatch('[a-f0-9]{32}',cfg['correlation'])is None:raise CapabilityRefused('CORRELATION')
+-    if type(cfg['transfer_bytes'])is not int or not 0<=cfg['transfer_bytes']<=262144 or type(cfg['delay_ms'])is not int or not 0<=cfg['delay_ms']<=1000:
++    if cfg['purpose']=='BYTE_CAPABILITY'and(type(cfg['transfer_bytes'])is not int or not 0<=cfg['transfer_bytes']<=262144 or type(cfg['delay_ms'])is not int or not 0<=cfg['delay_ms']<=1000):
+         raise CapabilityRefused('TRANSFER_BOUND')
+     if cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']not in CONTROLS:raise CapabilityRefused('CONTROL_UNKNOWN')
+     if cfg['purpose']=='STARTUP'and cfg['control']!='compile-startup':raise CapabilityRefused('CONTROL_PURPOSE')
+@@ -693,10 +741,10 @@
+            closed_fact.get('generation')!=restored['previous_generation']or
+            closed_fact.get('quarantine_preserved')is not True or closed_fact.get('acceptance')is not False):
+             raise CapabilityRefused('RESTORATION_CLOSURE_UNPROVED')
+-    elif cfg['restoration']is not None:raise CapabilityRefused('RESTORATION_WRONG_PURPOSE')
++    elif cfg.get('restoration')is not None:raise CapabilityRefused('RESTORATION_WRONG_PURPOSE')
+     expected_faults=('reset','refused-connect','nonzero-child','broken-pipe','occupied','acquisition-failure','capture-failure','stream-acquisition-failure','diagnostic-failure','interrupted-recovery')
+-    if cfg['control']in expected_faults and cfg['fault_retirement']is None:raise CapabilityRefused('FAULT_ROAD_UNQUALIFIED')
+-    if cfg['control']not in expected_faults and cfg['fault_retirement']is not None:raise CapabilityRefused('FAULT_ROAD_WRONG_PURPOSE')
++    if cfg['control']in expected_faults and cfg.get('fault_retirement')is None:raise CapabilityRefused('FAULT_ROAD_UNQUALIFIED')
++    if cfg['control']not in expected_faults and cfg.get('fault_retirement')is not None:raise CapabilityRefused('FAULT_ROAD_WRONG_PURPOSE')
+     o=Owner(cfg,admission,read_file)
+     try:
+         if cfg['purpose']=='STARTUP':startup(o)
+@@ -719,7 +767,7 @@
+                 record(o.root/'MODULE-CONTROL.json',{'original':target,'wrong_expected_pin':wrong,'refusal':adverse,'same_source_bytes_restored':True,'acceptance':False})
+             if control in ('acquisition-failure','capture-failure','stream-acquisition-failure'):apparatus_cut(o,control)
+             else:
+-                mode=control if control in ('client-first','server-first','simultaneous','delayed-reverse','empty','reset','refused-connect','broken-pipe','nonzero-child','diagnostic-failure','interrupted-recovery')else 'simultaneous'
++                mode=control if control in ('broken-pipe','nonzero-child','interrupted-recovery','diagnostic-failure')else peer_mode(control)
+                 size=cfg['transfer_bytes']
+                 if control=='empty'and size!=0:raise CapabilityRefused('EMPTY_CONTROL_SIZE')
+                 if control in ('all-octets','over-queue-slow')and(size<256 or control=='over-queue-slow'and(size<=65536 or cfg['delay_ms']<1)):raise CapabilityRefused('PATTERN_CONTROL_SIZE')
+@@ -732,6 +780,7 @@
+         record(o.root/'STAGE-RESULT.json',{'purpose':cfg['purpose'],'control':cfg['control'],
+                'command_events':[c.event for c in o.commands],'removed_ids':list(o.removals),
+                'relays':[r.evidence()for r in o.relays],'status':'OBSERVED_ONLY','independent_acceptance':False})
++        stage_observation(o,execution)
+         return 0
+     except BaseException as exc:
+         o.quarantine(exc)
+@@ -754,19 +803,17 @@
+                     'creation':dict(o.creation),'quarantined':True,'acceptance':False})
+                 except BaseException as capture:exc.fault_retirement_capture_error=capture
+                 o.retain()
+-            else:raise # original failure exits nonzero; independent closure review is still required
++            else:
++                try:stage_observation(o,execution,exc)
++                except BaseException as capture:
++                    exc.observation_capture_error=capture;o.retain()
++                raise # preserve original nonzero after independently reviewable closure
+         # No authorization or unproved safe closure retains original owner forever.
+         o.retain()
+         raise
+ 
+ 
+ def main():
+-    import sys
+-    from act0_runner import read_file
+-    if len(sys.argv)!=4:raise CapabilityRefused('INVOCATION_ARGUMENTS')
+-    raw=read_pin({'path':sys.argv[1],'bytes':int(sys.argv[2]),'sha256':sys.argv[3]},read_file)
+-    invocation=loads(raw);closed(invocation,('config','bootstrap'))
+-    admission=loads(read_pin(invocation['bootstrap'],read_file))
+-    return run(invocation['config'],admission,read_file)
++    raise CapabilityRefused('PINNED_NO_SITE_CHILD_REQUIRED')
+ 
+ if __name__=='__main__':raise SystemExit(main())
+--- a/act0_capability_child.py
++++ b/act0_capability_child.py
+@@ -55,7 +55,8 @@
+     # The known platform key's value is neither opened nor serialized.
+     for r in d['config']['source_pins']:pin(r)
+     root=Path(launch['subject_root'])
+-    required={'act0_admission.py','act0_relay.py','act0_runner.py','act0_capability.py','act0_capability_child.py','act0_control_peer.pl','act0_relay_child.pl'}
++    required={'act0_admission.py','act0_relay.py','act0_capability.py','act0_capability_child.py','act0_operation_plan.py','act0_relay_child.pl'}
++    if d['config']['purpose']=='BYTE_CAPABILITY':required.add('act0_control_peer.pl')
+     rows={r['path']:r for r in d['config']['source_pins']}
+     if not {str(root/name)for name in required}<=set(rows):raise ValueError('SUBJECT_CLOSURE')
+     dirs=launch['import_directories']
+@@ -68,6 +69,8 @@
+     import act0_capability
+     if read_file(act0_capability.__file__)!=pin(rows[str(root/'act0_capability.py')]):raise ValueError('IMPORTED_SUBJECT')
+     admission=json.loads(pin(d['bootstrap']),object_pairs_hook=pairs)
+-    return act0_capability.run(d['config'],admission,read_file)
++    from act0_admission import producer
++    r={'path':sys.argv[1],'bytes':int(sys.argv[2]),'sha256':sys.argv[3]}
++    return act0_capability.run(d['config'],admission,read_file,producer(r,d,admission))
+ 
+ if __name__=='__main__':raise SystemExit(main())
+--- a/act0_operation_plan.py
++++ b/act0_operation_plan.py
+@@ -20,16 +20,17 @@
+     if cfg['control']=='capture-failure':
+         add('capture-cut','image','inspect',IMAGE)
+         return commands
+-    profile=binding['profiles'][cfg['purpose']]
++    profile=binding['profile']
+     add('absence','container','ls','--all','--no-trunc','--filter','name=^/'+cfg['container']+'$','--format','{{json .}}')
+     add('image','image','inspect',IMAGE)
+     args=['create','--pull=never','--platform','linux/arm64','--name',cfg['container'],
+-          '--label','libration.act0.run='+cfg['run_id'],'--label','libration.act0.generation='+cfg['generation'],
+-          '--network','none','--user',profile['user'],'--entrypoint',profile['entrypoint'],
+-          '--cap-drop','ALL','--security-opt','no-new-privileges']
+-    if profile['readonly']:args+=['--read-only']
++          '--label','libration.act0.run='+cfg['run_id'],'--label','libration.act0.generation='+cfg['generation'],'--network','none']
++    if profile['kind']=='EXPLICIT_PERL':
++        args+=['--user',profile['user'],'--entrypoint',profile['entrypoint'],'--cap-drop','ALL','--security-opt','no-new-privileges']
++        if profile['readonly']:args+=['--read-only']
+     for path in profile['tmpfs']:args+=['--tmpfs',path]
+-    for value in binding['container_env']:args+=['--env',value]
++    env=binding['container_env']if profile['kind']=='EXPLICIT_PERL'else ['POSTGRES_PASSWORD=test']
++    for value in env:args+=['--env',value]
+     args+=[IMAGE,*profile['command']]
+     add('create',*args);add('created-inspect','container','inspect','{OWNED_ID}')
+     if cfg['control']=='occupied-container':
+--- a/act0_relay.py
++++ b/act0_relay.py
+@@ -282,6 +282,31 @@
+                 raise RelayRefused('RELAY_RETIREMENT_UNCERTAIN')
+ 
+ 
++    def closed_fault_diagnostics(self):
++        """Only original terminal children and a joined exact thread can yield full stderr.
++        This never turns quarantine into success or signals/starts/retire a process.
++        """
++        thread=self.thread
++        if thread is not None:thread.join(self.admission['join_seconds'])
++        with self._lock:
++            if not self.quarantined or thread is not None and thread.is_alive()or self._pending_client is not None:
++                raise RelayRefused('FAULT_DIAGNOSTIC_UNCERTAIN')
++            facts=[]
++            for r in self.records:
++                p=r['proc']
++                if p is None or p.poll()is None:raise RelayRefused('FAULT_CHILD_LIVE')
++                end=time.monotonic()+self.cfg['bounds']['control_seconds']
++                while not r['err_eof']:
++                    raw=self._read(p.stderr.fileno(),STDERR_LIMIT+1-len(r['stderr']))
++                    if raw==b'':r['err_eof']=True;break
++                    if raw is not None:r['stderr'].extend(raw)
++                    if len(r['stderr'])>STDERR_LIMIT:raise RelayRefused('RELAY_STDERR_BOUND')
++                    if time.monotonic()>=end:raise RelayRefused('FAULT_DIAGNOSTIC_UNCERTAIN')
++                    if raw is None:time.sleep(0.005)
++                facts.append({'correlation':r['corr'],'argv':r['argv'],'returncode':p.returncode,
++                              'complete':r['err_eof'],'diagnostic':bytes(r['stderr'])})
++            return facts
++
+     def fault_close(self, authorized):
+         """Exact retained objects only; preserves error/quarantine, never signals.
+         Caller validates its root instruction. A live/uncertain object refuses.
+--- a/act0_control_peer.pl
++++ b/act0_control_peer.pl
+@@ -39,6 +39,7 @@
+ my $flags=fcntl($client,F_GETFL,0);
+ defined($flags) && defined(fcntl($client,F_SETFL,$flags|O_NONBLOCK)) or die "ACTPEER_NONBLOCK\n";
+ my ($sent,$received,$read_eof,$write_eof)=(0,0,0,0);
++sub event { print STDERR "ACTPEER EVENT $corr $$ $_[0]\n"; }
+ my $to_client='';
+ while (!$read_eof || !$write_eof) {
+  if (!length($to_client) && $sent<$send_n) {
+@@ -47,7 +48,7 @@
+  }
+  my $can_send=($mode eq 'server-first'||$mode eq 'simultaneous'||$read_eof);
+  if ($can_send && $sent==$send_n && !length($to_client) && !$write_eof) {
+-  shutdown($client,SHUT_WR) or die "ACTPEER_HALF_CLOSE\n"; $write_eof=1;
++  shutdown($client,SHUT_WR) or die "ACTPEER_HALF_CLOSE\n"; $write_eof=1; event('WRITE_EOF');
+  }
+  my ($rin,$win)=('','');
+  vec($rin,fileno($client),1)=1 if !$read_eof && !($mode eq 'server-first' && !$write_eof);
+@@ -78,7 +79,7 @@
+   my $n=syswrite($client,$to_client);
+   if (!defined($n)) {die "ACTPEER_WRITE\n" unless $!{EINTR}||$!{EAGAIN};}
+   elsif (!$n) {die "ACTPEER_ZERO_WRITE\n";}
+-  else {substr($to_client,0,$n,'');$sent+=$n;}
++  else {event('FIRST_WRITE') if !$sent;substr($to_client,0,$n,'');$sent+=$n;}
+  }
+ }
+ close($client) or die "ACTPEER_CLOSE\n";
+--- a/packages/spine/tests/db_util.py
++++ b/packages/spine/tests/db_util.py
+@@ -198,7 +198,7 @@
+         cfg = _json(raw)
+         _closed(cfg, ('schema_version','run_id','source_root','manifest','task_root','evidence_root',
+                       'client_config_root','docker','docker_host','native_env','image','platform',
+-                      'storage','worker','port','dsn','generations','limits','relay_admission'))
++                      'storage','worker','port','dsn','generations','limits','relay_admission','transport_host_closure','transport_container_suppliers'))
+         if type(cfg['schema_version']) is not int or cfg['schema_version'] != 2:
+             _reject()
+         for k in ('source_root','task_root','evidence_root','client_config_root','docker'):
+@@ -291,6 +291,7 @@
+         self.relay_program = qualify(self.relay_admission, self.cfg, read_file)
+         self._relay_type = Relay
+         self.relays = []
++        self.transport_profile=self.relay_admission['binding']['profile']
+         # Child source must equal the subject manifest, not an unrelated pinned file.
+         child_row = next(r for r in manifest['subjects'] if r['path']=='act0_relay_child.pl')
+         if self.relay_admission['binding']['child'] != dict(child_row,path=str(Path(self.cfg['source_root'])/child_row['path'])):
+@@ -421,6 +422,12 @@
+                 row['HostConfig']['PortBindings'] not in (None,{}) or
+                 any(v not in (None,[]) for v in row['NetworkSettings']['Ports'].values()) or
+                 row['Config']['Env'] != self.relay_admission['binding']['container_env'] or
++                row['Config']['User'] != self.transport_profile['user'] or
++                row['Config']['Entrypoint'] != [self.transport_profile['entrypoint']] or
++                row['Config']['Cmd'] != self.transport_profile['command'] or
++                row['HostConfig']['ReadonlyRootfs'] is not self.transport_profile['readonly'] or
++                row['HostConfig']['CapDrop'] != self.transport_profile['cap_drop'] or
++                row['HostConfig']['SecurityOpt'] != self.transport_profile['security_opt'] or
+                 row['HostConfig']['Tmpfs'] != {v:'' for v in cfg['storage']['tmpfs']} or
+                 row['HostConfig']['Binds'] is not None or
+                 ('Mounts' in row['HostConfig'] and row['HostConfig']['Mounts'] is not None) or
+--- /dev/null
++++ b/test_stage_composition.py
+@@ -0,0 +1,291 @@
++"""Fictional, memory-only PR307 validator witnesses; UNRUN source.
++No fixture is native evidence, root approval, or a real independent accepting door.
++Expected predicates below are manually specified from the brief/fixed wire contract.
++No Owner/Relay/driver/native function is invoked. Actual operational() is the subject.
++"""
++import copy
++import errno
++import hashlib
++import json
++import unittest
++import act0_admission as api
++
++NAMES=('all-octets','over-queue-slow','empty','client-first','server-first','simultaneous',
++ 'delayed-reverse','reset','refused-connect','broken-pipe','nonzero-child','wrong-owner',
++ 'wrong-generation','wrong-thread','occupied','live-witness','overlap-stop','acquisition-failure',
++ 'capture-failure','stream-acquisition-failure','wrong-image','wrong-label','wrong-module-pin',
++ 'occupied-container','diagnostic-failure','interrupted-recovery','restored-positive')
++BAD=('reset','refused-connect','nonzero-child','broken-pipe','occupied','acquisition-failure',
++ 'capture-failure','stream-acquisition-failure','diagnostic-failure','interrupted-recovery')
++
++
++class Fixture:
++    def __init__(self, constructor_source):
++        self.files={};self.serial=0;self.constructor_raw=constructor_source
++        if len(constructor_source)!=90781 or hashlib.sha256(constructor_source).hexdigest()!='26b3db4e83c14b624f11907ee81f1fc76d54c3bb56617d6888af60c066d21dcd':raise ValueError('witness constructor source setup')
++        self.door=self.raw('/fictional/independent-door',b'fictional independent acceptance; not real evidence')
++        self.child=self.raw('/fictional/source/act0_relay_child.pl',b'fictional pinned relay child')
++        roles={'admission':'act0_admission.py','relay':'act0_relay.py','child':'act0_relay_child.pl',
++               'capability':'act0_capability.py','launcher':'act0_capability_child.py','operation_plan':'act0_operation_plan.py'}
++        transport={role:self.child if role=='child'else self.raw('/fictional/source/'+name,('fictional '+name).encode())for role,name in roles.items()}
++        docker=self.raw('/fictional/docker',b'fictional docker source')
++        runtime=self.raw('/fictional/python',b'fictional interpreter')
++        driver=self.raw('/fictional/driver',b'fictional SQL supplier')
++        self.host=[docker,runtime];self.driver=driver
++        suppliers={'image':api.IMAGE,'source_objects':[dict(api.PERL)],'dynamic_dependencies':'NOT_ENUMERATED_FIXED_IMAGE_BEHAVIORAL_SCOPE'}
++        chain={'image':api.IMAGE,'platform':'linux/arm64','index':self.raw('/fictional/index',b'i'),
++               'manifest':self.raw('/fictional/manifest',b'm'),'config':self.raw('/fictional/config',b'c'),
++               'layers':[{'compressed_sha256':format(i+1,'064x'),'decoded_sha256':format(i+101,'064x')}for i in range(15)],
++               'source_fact':self.door}
++        chain['integrity_record']=self.obj({'status':'ROOT_ACCEPTED_IMAGE_INTEGRITY','chain':copy.deepcopy(chain),'independent_door':self.door})
++        common={'image_chain':chain,'executable':dict(api.PERL),'child':self.child,'transport_sources':transport,
++                'host_closure':self.host,'container_suppliers':suppliers,'container_env':['PATH=/usr/bin','POSTGRES_PASSWORD=test'],
++                'queue_bytes':65536,'stderr_bytes':4096,'join_seconds':2}
++        self.entries=[]
++        for purpose,control in [('STARTUP','compile-startup'),('SQL_CAPABILITY','genuine-positive-refused-restored')]+[('BYTE_CAPABILITY',v)for v in NAMES]:
++            self.entries.append(self.stage(purpose,control,copy.deepcopy(common)))
++        sql=self.load(self.entries[1]['input'])['binding']
++        e_sources=[transport[k]for k in('admission','relay','child')]
++        for path in('packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py'):
++            e_sources.append(self.raw('/fictional/source/'+path,('fictional '+path).encode()))
++        self.cfg={'image':api.IMAGE,'docker':docker['path'],'source_root':'/fictional/source',
++                  'native_env':{'PATH':'/usr/bin:/bin','LC_ALL':'C'},'storage':{'tmpfs':['/var/lib/postgresql']},'transport_host_closure':self.host+[driver],
++                  'transport_container_suppliers':suppliers}
++        self.record={'schema_version':4,'status':'ROOT_APPROVED_OPERATIONAL','purpose':'ACT_E_TRANSPORT','binding':sql,
++                     'e_sources':e_sources,'e_host_closure':self.host+[driver],'e_container_suppliers':suppliers,'entries':self.entries}
++
++    def raw(self,path,raw):
++        self.files[path]=raw
++        return {'path':path,'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
++
++    def obj(self,value):
++        self.serial+=1
++        return self.raw('/fictional/record-'+str(self.serial),json.dumps(value,sort_keys=True,allow_nan=False).encode())
++
++    def load(self,r):return json.loads(self.files[r['path']])
++    def read(self,path):
++        if path not in self.files:raise FileNotFoundError(path)
++        return self.files[path]
++
++    def stage(self,purpose,control,b):
++        cfg={'purpose':purpose,'control':control,'image':api.IMAGE,'docker':'/fictional/docker',
++             'client_config_root':'/fictional/config-root','docker_host':'unix:///var/run/docker.sock',
++             'native_env':{'PATH':'/usr/bin:/bin','LC_ALL':'C'},'task_root':'/fictional/task-'+control,
++             'captures':'/fictional/captures-'+control,'source_pins':list(b['transport_sources'].values()),
++             'generation':'fictional-'+control,'run_id':'fictional','container':'fictional-'+control,
++             'correlation':'0'*32,'port':5544,'bounds':{'command_seconds':30,'control_seconds':30,'join_seconds':2}}
++        profile={'kind':'EXPLICIT_PERL','user':'65534:65534','tmpfs':['/var/lib/postgresql'],'readonly':True,
++                 'entrypoint':'/usr/bin/perl','cap_drop':['ALL'],'security_opt':['no-new-privileges'],'command':['-c','-e',self.read(self.child['path']).decode(),'0'*32]}
++        mode=control if control in('client-first','server-first','simultaneous','delayed-reverse','empty','reset','refused-connect')else 'simultaneous'
++        if control=='broken-pipe':mode='server-first'
++        if control in('nonzero-child','interrupted-recovery'):mode='refused-connect'
++        if control=='diagnostic-failure':mode='diagnostic-overflow'
++        if purpose=='BYTE_CAPABILITY':
++            peer=self.raw('/fictional/source/peer.pl',b'fictional pinned peer')
++            size=0 if control=='empty'else 65537 if control=='over-queue-slow'else 256
++            cfg.update(peer=peer,transfer_bytes=size,delay_ms=1,restoration=None,fault_retirement=None)
++            cfg['source_pins'].append(peer)
++            profile['command']=['-e','fictional pinned peer',mode,str(size),'0'*32,'1']
++            if control=='restored-positive':
++                previous=self.obj({'generation':'fictional-old','quarantine_preserved':True})
++                cfg['restoration']=self.obj({'new_generation':cfg['generation'],'previous_generation':'fictional-old','previous_retirement':previous,'independent_door':self.door})
++        if purpose=='SQL_CAPABILITY':
++            cfg.update(driver=self.driver,pgdata='/var/lib/postgresql/18/docker')
++            b['host_closure']=self.host+[self.driver]
++            profile.update(kind='IMAGE_DEFAULT_POSTGRES',user='',readonly=False,entrypoint='docker-entrypoint.sh',cap_drop=None,security_opt=None,command=['-c','max_connections=150'])
++        b['profile']=profile
++        # Independent literal constructor, matching the documented fixed command grammar.
++        prefix=['/fictional/docker','--config',cfg['client_config_root'],'--host',cfg['docker_host']]
++        plans=[]
++        def add(name,args,cwd=None):plans.append({'name':str(len(plans)+1).zfill(4)+'-'+name,'argv':prefix+args,'env':cfg['native_env'],'cwd':cwd or cfg['task_root']})
++        if control in('acquisition-failure','capture-failure','stream-acquisition-failure'):
++            name={'acquisition-failure':'acquisition-cut','capture-failure':'capture-cut','stream-acquisition-failure':'stream-acquisition-cut'}[control]
++            add(name,['image','inspect',api.IMAGE],cfg['captures']+'/absent-acquisition-cwd'if control=='acquisition-failure'else None)
++        else:
++            add('absence',['container','ls','--all','--no-trunc','--filter','name=^/'+cfg['container']+'$','--format','{{json .}}'])
++            add('image',['image','inspect',api.IMAGE])
++            args=['create','--pull=never','--platform','linux/arm64','--name',cfg['container'],'--label','libration.act0.run=fictional','--label','libration.act0.generation='+cfg['generation'],'--network','none']
++            if purpose!='SQL_CAPABILITY':args+=['--user','65534:65534','--entrypoint','/usr/bin/perl','--cap-drop','ALL','--security-opt','no-new-privileges','--read-only']
++            args+=['--tmpfs','/var/lib/postgresql']
++            for env in(b['container_env']if purpose!='SQL_CAPABILITY'else ['POSTGRES_PASSWORD=test']):args+=['--env',env]
++            add('create',args+[api.IMAGE]+profile['command']);add('created-inspect',['container','inspect','{OWNED_ID}'])
++            if control=='occupied-container':add('absence',['container','ls','--all','--no-trunc','--filter','name=^/'+cfg['container']+'$','--format','{{json .}}'])
++            if purpose=='SQL_CAPABILITY':
++                add('server-start',['start','{OWNED_ID}']);add('server-running',['container','inspect','{OWNED_ID}']);add('server-ready',['exec','{OWNED_ID}','pg_isready','-U','postgres'])
++                add('running-inspect',['container','inspect','{OWNED_ID}']);add('running-inspect',['container','inspect','{OWNED_ID}'])
++                add('server-stop',['exec','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t','30'])
++            else:
++                add('attached',['start','-a','{OWNED_ID}'])
++                if purpose=='BYTE_CAPABILITY'and control!='diagnostic-failure':add('running-inspect',['container','inspect','{OWNED_ID}'])
++            fault=control in BAD
++            add('fault-retirement-inspect'if fault else 'retirement-inspect',['container','inspect','{OWNED_ID}'])
++            add('fault-remove'if fault else 'remove',['container','rm','{OWNED_ID}'])
++            add('fault-retired-absence'if fault else 'retired-absence',['container','ls','--all','--no-trunc','--filter','id={OWNED_ID}','--format','{{json .}}'])
++        inp={'schema_version':4,'status':'ROOT_APPROVED_BOOTSTRAP','purpose':purpose,'binding':b,'operation':{
++            'source_manifest':self.door,'resources':{k:cfg[k]for k in('container','port','run_id','generation','correlation','control')},
++            'captures':{k:cfg[k]for k in('task_root','captures','client_config_root')},'bounds':cfg['bounds'],'literal_commands':plans,'review':self.door}}
++        input_ref=self.obj(inp);inv={'config':cfg,'bootstrap':input_ref,'launcher':{'subject_root':'/fictional/source','import_directories':['/fictional/source'],'environment':cfg['native_env'],'runtime':self.host[1]}}
++        invref=self.obj(inv);rows={}
++        def artifact(name,value):rows[name]=self.obj(value);return rows[name]
++        cid='a'*64;entered=control not in('acquisition-failure','capture-failure','stream-acquisition-failure')
++        creation={'attempted':entered,'native_entered':entered,'acknowledged':entered,'native_id':cid if entered else None}
++        events=[];commands=[]
++        for plan in plans:
++            argv=[x.replace('{OWNED_ID}',cid)for x in plan['argv']]
++            intent=self.obj({'argv':argv,'env':plan['env'],'cwd':plan['cwd'],'stdin_sha256':None,'source':cfg['source_pins']})
++            event={'returncode':0};events.append(event)
++            commands.append({'name':plan['name'],'argv':argv,'intent':intent,'terminal':self.obj(event)})
++        artifact('STAGE-RESULT.json',{'purpose':purpose,'control':control,'status':'OBSERVED_ONLY','independent_acceptance':False,'command_events':events})
++        if purpose=='STARTUP':artifact('STARTUP-RESULT.json',{'terminal':{'returncode':0}})
++        elif purpose=='SQL_CAPABILITY':
++            for name in('SQL-POSITIVE.json','SQL-RESTORED.json'):artifact(name,{'row':[42,'postgres','127.0.0.1'],'actual_driver':self.driver})
++            artifact('SQL-NEGATIVE.json',{'connection_refused':True})
++        elif control not in BAD:
++            sent=bytes((i*37+11)%256 for i in range(size));reverse=bytes((i*73+19)%256 for i in range(size))
++            order=['FIRST_READ','READ_EOF','FIRST_WRITE','WRITE_EOF']if control=='client-first'else ['FIRST_WRITE','WRITE_EOF','FIRST_READ','READ_EOF']if control=='server-first'else ['READ_EOF','WRITE_EOF']if not size else ['FIRST_READ','FIRST_WRITE','READ_EOF','WRITE_EOF']
++            if control=='delayed-reverse':order=['FIRST_READ','READ_EOF','DELAY_ENTER','DELAY_EXIT','FIRST_WRITE','WRITE_EOF']
++            artifact('BYTE-RESULT.json',{'mode':mode,'counts':[size]*3,'sent_sha256':hashlib.sha256(sent).hexdigest(),'peer_received_sha256':hashlib.sha256(sent).hexdigest(),
++                'received_sha256':hashlib.sha256(reverse).hexdigest(),'peer_expected_sha256':hashlib.sha256(reverse).hexdigest(),'peer_terminal':{'returncode':0},'peer_events':order,
++                'relay':{'terminal':True,'children':[{'retired':True,'acknowledged':True,'returncode':0,'observations':{'short_writes':1,'input_read_pauses':1,'output_read_pauses':0}}]}})
++            names={'wrong-owner':'OWNER-CONTROLS.json','wrong-generation':'OWNER-CONTROLS.json','wrong-thread':'OWNER-CONTROLS.json','live-witness':'OWNER-CONTROLS.json','overlap-stop':'OVERLAP.json','wrong-image':'IDENTITY-CONTROL.json','wrong-label':'IDENTITY-CONTROL.json','wrong-module-pin':'MODULE-CONTROL.json','occupied-container':'CONTAINER-COLLISION.json'}
++            if control in names:
++                if control in('wrong-owner','wrong-generation','wrong-thread','live-witness'):
++                    code={'wrong-owner':'WRONG_OWNER','wrong-generation':'WRONG_GENERATION','wrong-thread':'WRONG_OWNER_THREAD','live-witness':'LIVE_WITNESS'}[control]
++                    proof={'restored_participant_join':True,'results':{control:{'code':code}}}
++                elif control=='overlap-stop':proof={'actual_first_write':True,'writer_alive':True,'refusal':{'code':'LIVE_WITNESS'}}
++                elif control in('wrong-image','wrong-label'):proof={'control':control,'same_actual_inspection_restored':True,'refusal':{'code':'OWNERSHIP_MISMATCH'}}
++                elif control=='wrong-module-pin':proof={'same_source_bytes_restored':True,'refusal':{'code':'ADMISSION_PIN'}}
++                else:proof={'actual_owned_id':cid,'only_absence_command_entered':True,'same_created_row_restored':True,'refusal':{'code':'RESOURCE_OCCUPIED'}}
++                artifact(names[control],proof)
++        fault=None
++        if control in BAD:
++            fault={'class':'CapabilityRefused','code':'EXPECTED_FAULT_QUARANTINE','errno':None,'quarantined':True}
++            if control=='occupied':fault['code']='EXPECTED_OCCUPIED_QUARANTINE'
++            if control in('acquisition-failure','capture-failure','stream-acquisition-failure'):
++                fault.update({'class':'FileNotFoundError'if control=='acquisition-failure'else 'FileExistsError','code':'ORIGINAL_NATIVE_ERROR'})
++            if control=='diagnostic-failure':fault['code']='CAPTURE_BOUND'
++            ret=artifact('FAULT-RETIREMENT.json',{'status':'OBSERVED_BOUNDED_FAULT_RETIREMENT_NOT_ACCEPTED','generation':cfg['generation'],'quarantine_preserved':True,'acceptance':False,'creation':creation,'primary_class':fault['class'],'primary_code':fault['code'],'primary_errno':fault['errno'],'removed_ids':[cid]if entered else [],'relays':[],'commands':[{'constructor_reaped':None}]})
++            if control=='acquisition-failure':
++                fault['errno']=errno.ENOENT
++                source=self.raw('/fictional/subprocess.py',self.constructor_raw)
++                # Explicit admitted constructor source is supplied by the qualified pure-test loader.
++                self.constructor_source=source
++                proof={'source':source,'runtime':self.host[1],'independent_door':self.door}
++                retirement=self.load(ret);retirement['primary_errno']=errno.ENOENT;retirement['commands']=[{'constructor_reaped':{'proof':proof,'errno':errno.ENOENT,'filename':cfg['captures']+'/absent-acquisition-cwd','branch':'_execute_child:1989 after waitpid:1952','original_Popen_retained':True,'native_returncode_not_observed':True}}]
++                ret=self.obj(retirement)
++            fault['raised_error']={k:fault[k]for k in('class','code','errno')}
++            fault['retirement']=ret
++            if control in('reset','refused-connect','nonzero-child','broken-pipe','interrupted-recovery'):
++                artifact('FAULT.json',{'control':control})
++                peer_diag=(b'ACTPEER READY '+b'0'*32+b' 7\nACTPEER RESET '+b'0'*32+b' 7\n')if control=='reset'else (b'ACTPEER READY '+b'0'*32+b' 7\n')if control=='broken-pipe'else b'ACTPEER NO_LISTENER '+b'0'*32+b' 7\n'
++                diag=b'ACT_RELAY_CONNECT\n'if control in('refused-connect','nonzero-child','interrupted-recovery')else b'ACTRELAY1 START '+b'1'*32+b' 8\n'+(b'ACT_RELAY_READ_DB\n'if control=='reset'else b'ACT_RELAY_WRITE_HOST\n')
++                artifact('NATIVE-FAULT-BRANCH.json',{'control':control,'correlation':'1'*32,'complete':True,
++                    'child_argv':['/fictional/docker','--config',cfg['client_config_root'],'--host',cfg['docker_host'],'exec','-i',cid,'/usr/bin/perl','-e',self.read(self.child['path']).decode(),'1'*32],
++                    'child_diagnostic':self.raw('/fictional/child-diag-'+control,diag),'peer_diagnostic':self.raw('/fictional/peer-diag-'+control,peer_diag),
++                    'child_returncode':1,'child_source':self.child,'peer_source':cfg['peer']})
++                if control=='interrupted-recovery':artifact('INTERRUPTED-RECOVERY.json',{'actual_live_command_names':['0005-attached'],'same_original_Popen_objects':True,'quarantined':True})
++            else:
++                names={'occupied':'OCCUPIED.json','acquisition-failure':'ACQUISITION-CUT.json','capture-failure':'CAPTURE-CUT.json','stream-acquisition-failure':'STREAM-ACQUISITION-CUT.json','diagnostic-failure':'DIAGNOSTIC-CUT.json'}
++                artifact(names[control],{'native_exception_class':'OSError'if control=='occupied'else 'FileNotFoundError'if control=='acquisition-failure'else 'FileExistsError','Popen_entered':False,'observed_returncode':0,'actual_bytes':4097,'native_returncode':0,'same_exception_retained':True,'wait_not_replayed':True,'exact_peer_overflow':True,'native_errno':__import__('errno').EADDRINUSE})
++        # Manual canonical identity expectations, not subject producer() output.
++        digest=lambda v:hashlib.sha256(json.dumps(v,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
++        observation={'schema_version':4,'status':'OBSERVED_STAGE_NOT_ACCEPTED','purpose':purpose,'control':control,'creation':creation,'commands':commands,'artifacts':rows,'fault':fault,'acceptance':False,
++            'producer':{'invocation':invref,'input':input_ref,'input_sha256':digest(inp),'config_sha256':digest(cfg),'launcher_sha256':digest(inv['launcher']),'source_pins':cfg['source_pins']}}
++        obsref=self.obj(observation);empty=self.raw('/fictional/empty',b'')
++        term=self.obj({'invocation':invref,'returncode':1 if fault else 0,'timed_out':False,'signals':[],'reaped':True,'stdout':empty,'stderr':empty,'original_error':{k:fault[k]for k in('class','code','errno')}if fault else None,'raised_error':fault['raised_error']if fault else None})
++        key=purpose if purpose!='BYTE_CAPABILITY'else 'BYTE:'+control
++        entry={'key':key,'input':input_ref,'invocation':invref,'observation':obsref,'terminal':term}
++        entry['acceptance']=self.obj(dict(entry,status='ROOT_ACCEPTED_STAGE',independent_door=self.door))
++        return entry
++
++    def amend(self,index,field,change):
++        e=self.record['entries'][index];value=self.load(e[field]);change(value);e[field]=self.obj(value)
++        a=self.load(e['acceptance']);a[field]=e[field];e['acceptance']=self.obj(a)
++
++
++class StageComposition(unittest.TestCase):
++    constructor_source=None # must be actual admitted bytes supplied by the qualified no-site loader
++    def fixture(self):
++        if type(self.constructor_source)is not bytes:raise ValueError('CONSTRUCTOR_SOURCE_NOT_ADMITTED')
++        return Fixture(self.constructor_source)
++
++    def good(self,f):self.assertEqual(api.operational(f.record,f.cfg,f.read),'fictional pinned relay child')
++    def adverse(self,f,change,code=None):
++        before=copy.deepcopy(f.record);self.good(f);change()
++        with self.assertRaises((api.AdmissionRefused,FileNotFoundError))as caught:api.operational(f.record,f.cfg,f.read)
++        if code:self.assertEqual(str(caught.exception),code)
++        f.record=before;self.good(f)
++
++    def test_distinct_commands_and_minimal_closures(self):
++        f=self.fixture();self.good(f)
++        self.assertNotIn('driver',f.load(f.entries[0]['invocation'])['config'])
++        self.assertNotEqual(f.load(f.entries[0]['input'])['binding']['profile'],f.load(f.entries[1]['input'])['binding']['profile'])
++
++    def test_missing_duplicate_extra_control_and_restoration(self):
++        for variant in('missing','duplicate','extra'):
++            with self.subTest(variant=variant):
++                f=self.fixture()
++                def change():
++                    if variant=='missing':f.record['entries'].pop()
++                    elif variant=='extra':f.record['entries'].append(copy.deepcopy(f.record['entries'][-1]))
++                    else:f.record['entries'][-1]=copy.deepcopy(f.record['entries'][-2])
++                self.adverse(f,change,'FINAL_RESULTS_INCOMPLETE')
++
++    def test_wrong_purpose_and_observed_input_identity(self):
++        for field in('purpose','producer'):
++            f=self.fixture()
++            def change(v):
++                if field=='purpose':v['purpose']='SQL_CAPABILITY'
++                else:v['producer']['config_sha256']='0'*64
++            self.adverse(f,lambda:f.amend(2,'observation',change),'OBSERVATION_PURPOSE'if field=='purpose'else 'OBSERVATION_INPUT_IDENTITY')
++
++    def test_native_failure_cannot_be_promoted(self):
++        f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:reset')
++        self.adverse(f,lambda:f.amend(i,'terminal',lambda v:v.update(returncode=0)),'FAULT_PROMOTED')
++
++    def test_unknown_creation_and_retirement(self):
++        f=self.fixture();self.adverse(f,lambda:f.amend(2,'observation',lambda v:v['creation'].update(acknowledged=False)),'CREATION_UNCERTAIN')
++        f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:reset')
++        self.adverse(f,lambda:f.amend(i,'observation',lambda v:v['fault'].update(quarantined=False)),'FAULT_RETIREMENT')
++
++    def test_missing_or_stale_accepting_door(self):
++        for kind in('missing','stale'):
++            f=self.fixture()
++            def change():
++                a=f.load(f.entries[0]['acceptance']);r=dict(a['independent_door'])
++                if kind=='missing':r['path']='/fictional/absent'
++                else:r['sha256']='0'*64
++                a['independent_door']=r;f.entries[0]['acceptance']=f.obj(a)
++            self.adverse(f,change)
++
++    def test_incompatible_actual_e_profile(self):
++        f=self.fixture();self.adverse(f,lambda:f.record.update(binding=dict(f.record['binding'],profile=dict(f.record['binding']['profile'],command=['-c','max_connections=20']))),'E_SQL_PROFILE_UNEXERCISED')
++
++    def test_changed_common_source_and_unlisted_shared_supplier(self):
++        f=self.fixture();self.good(f)
++        # Direct closed relation is also exercised, without fabricated native output.
++        a=f.load(f.entries[0]['input'])['binding'];b=copy.deepcopy(a)
++        b['transport_sources']['relay']=dict(b['transport_sources']['relay'],sha256='0'*64)
++        with self.assertRaisesRegex(api.AdmissionRefused,'COMMON_TRANSPORT_CHANGED'):api.compatible([a,b])
++        b=copy.deepcopy(a);b['host_closure'][0]['sha256']='0'*64
++        with self.assertRaisesRegex(api.AdmissionRefused,'SHARED_SUPPLIER_CHANGED'):api.compatible([a,b])
++        self.good(f)
++
++    def test_wrong_mode_and_unrelated_diagnostic_refuse(self):
++        f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:client-first')
++        def change(v):
++            r=v['artifacts']['BYTE-RESULT.json'];fact=f.load(r);fact['mode']='server-first';v['artifacts']['BYTE-RESULT.json']=f.obj(fact)
++        self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_RESULT')
++        with self.assertRaisesRegex(api.AdmissionRefused,'FAULT_BRANCH'):
++            api.native_fault('refused-connect',b'Docker executable not found\n','0'*32,b'ACTPEER NO_LISTENER '+b'0'*32+b' 7\n','0'*32)
++
++    def test_false_or_missing_control_artifact_and_restoration(self):
++        for control in('wrong-owner','wrong-generation','wrong-thread','live-witness','overlap-stop','wrong-image','wrong-label','wrong-module-pin','occupied-container'):
++            for missing in(False,True):
++                with self.subTest(control=control,missing=missing):
++                    f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:'+control)
++                    name={'wrong-owner':'OWNER-CONTROLS.json','wrong-generation':'OWNER-CONTROLS.json','wrong-thread':'OWNER-CONTROLS.json','live-witness':'OWNER-CONTROLS.json','overlap-stop':'OVERLAP.json','wrong-image':'IDENTITY-CONTROL.json','wrong-label':'IDENTITY-CONTROL.json','wrong-module-pin':'MODULE-CONTROL.json','occupied-container':'CONTAINER-COLLISION.json'}[control]
++                    def change(v):
++                        if missing:del v['artifacts'][name]
++                        else:v['artifacts'][name]=f.obj({})
++                    self.adverse(f,lambda:f.amend(i,'observation',change))

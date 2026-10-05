@@ -282,6 +282,31 @@ class Relay:
                 raise RelayRefused('RELAY_RETIREMENT_UNCERTAIN')
 
 
+    def closed_fault_diagnostics(self):
+        """Only original terminal children and a joined exact thread can yield full stderr.
+        This never turns quarantine into success or signals/starts/retire a process.
+        """
+        thread=self.thread
+        if thread is not None:thread.join(self.admission['join_seconds'])
+        with self._lock:
+            if not self.quarantined or thread is not None and thread.is_alive()or self._pending_client is not None:
+                raise RelayRefused('FAULT_DIAGNOSTIC_UNCERTAIN')
+            facts=[]
+            for r in self.records:
+                p=r['proc']
+                if p is None or p.poll()is None:raise RelayRefused('FAULT_CHILD_LIVE')
+                end=time.monotonic()+self.cfg['bounds']['control_seconds']
+                while not r['err_eof']:
+                    raw=self._read(p.stderr.fileno(),STDERR_LIMIT+1-len(r['stderr']))
+                    if raw==b'':r['err_eof']=True;break
+                    if raw is not None:r['stderr'].extend(raw)
+                    if len(r['stderr'])>STDERR_LIMIT:raise RelayRefused('RELAY_STDERR_BOUND')
+                    if time.monotonic()>=end:raise RelayRefused('FAULT_DIAGNOSTIC_UNCERTAIN')
+                    if raw is None:time.sleep(0.005)
+                facts.append({'correlation':r['corr'],'argv':r['argv'],'returncode':p.returncode,
+                              'complete':r['err_eof'],'diagnostic':bytes(r['stderr'])})
+            return facts
+
     def fault_close(self, authorized):
         """Exact retained objects only; preserves error/quarantine, never signals.
         Caller validates its root instruction. A live/uncertain object refuses.

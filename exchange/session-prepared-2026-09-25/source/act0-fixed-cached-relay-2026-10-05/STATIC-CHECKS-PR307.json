@@ -1,0 +1,208 @@
+{
+  "E_assertions_and_128_inputs": "no source body edits; exact future input pins still required",
+  "E_create_operand_AST_unchanged": true,
+  "Perl": "source inspected only; no Perl syntax/module/startup execution",
+  "authoring_failures": [],
+  "checks": [
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "act0_admission.py"
+    },
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "act0_capability.py"
+    },
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "act0_capability_child.py"
+    },
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "act0_operation_plan.py"
+    },
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "act0_relay.py"
+    },
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "packages/spine/tests/db_util.py"
+    },
+    {
+      "AST_compile_only": true,
+      "executed": false,
+      "path": "test_stage_composition.py"
+    }
+  ],
+  "independent_source_acceptance": false,
+  "native_or_pure_test_outcomes": "UNRUN",
+  "owned_helper_changed_units": [
+    "select_act_config",
+    "ACTOwner"
+  ],
+  "schema_version": 1,
+  "scope": "source-only",
+  "unchanged_owned_rows": [
+    {
+      "bytes": 3381,
+      "path": "CONTROL-CONTRACT.md",
+      "sha256": "417a5df14b5e6dcc4c7f22e0f8c6b22f61ec0c92b9d054940deefd6d34825d77"
+    },
+    {
+      "bytes": 828,
+      "path": "HELPER-INVERSE.json",
+      "sha256": "2bb32e4623a84700df6d3e969ab427882d3177320ce255c32b558a981d56a5af"
+    },
+    {
+      "bytes": 10134,
+      "path": "HELPER-SOURCE.diff",
+      "sha256": "3f2c261f6c67deb2a77770354cc513f3025288f000b08de6d29817964e4058ae"
+    },
+    {
+      "bytes": 2112,
+      "path": "IMAGE-READER-INVERSE.json",
+      "sha256": "45c5f829ee9917f6099c446db817e4879377ca2787997ecdaeadabefd341275e"
+    },
+    {
+      "bytes": 4209,
+      "path": "OPERATION-PROPOSAL-PR306-R2.json",
+      "sha256": "8d4751cfaa33ac17c2bbd759749bee944b9c6fc2d49fa738464aaf54eae0f2ba"
+    },
+    {
+      "bytes": 4979,
+      "path": "OPERATION-PROPOSAL-PR306-R3.json",
+      "sha256": "ff1ff077f24d0bc9ada76fc7734a2f7f8c82fdf06414c47d93597689293c9797"
+    },
+    {
+      "bytes": 2910,
+      "path": "OPERATION-PROPOSAL-PR306.json",
+      "sha256": "27aaec1fd9046015c25d627d9b5ddb318036c7579b6347163e1b28e0f581b85a"
+    },
+    {
+      "bytes": 11697,
+      "path": "PLAN.md",
+      "sha256": "412febee7b396a66bfb2298d9b592ee2538c2a383bd80a3a7391c6022d234f55"
+    },
+    {
+      "bytes": 18313,
+      "path": "PR306-CONTRACT.md",
+      "sha256": "6ae7c7ec00b3312eda6f7d82743980088c531429a1c04a9ca7fda18c48290cda"
+    },
+    {
+      "bytes": 2982,
+      "path": "PR306-CREATION-ENV-INVERSE.json",
+      "sha256": "f8325b9add9ac6f5e4204c417b9dbcfc794ab94dada8bebbc3614915ecbc3351"
+    },
+    {
+      "bytes": 14756,
+      "path": "PR306-CREATION-ENV.diff",
+      "sha256": "18d47dbbe41f0bae2bb587ce7529dbc8b53e72c0743f714ec0c821cfad561095"
+    },
+    {
+      "bytes": 4010,
+      "path": "PR306-FOUR-CURE-INVERSE.json",
+      "sha256": "a3c8b694a4b95e71e4c6bace37399645e89165a278d5a5e6969d0a026925794f"
+    },
+    {
+      "bytes": 41943,
+      "path": "PR306-FOUR-CURE.diff",
+      "sha256": "3720a7fa21e17a96965f5398cb4eb6119ecd57320b194d822d80a92c016e1049"
+    },
+    {
+      "bytes": 4720,
+      "path": "PR306-INVERSE.json",
+      "sha256": "634e2ecef650b4abd9536baf6e86c996998ce05ff27f55c9da65d08ad8a6e2ed"
+    },
+    {
+      "bytes": 9579,
+      "path": "PR306-SOURCE.diff",
+      "sha256": "1554c56440f7c238302e0eacb4b2b9fdacc2fc181f492bb7b93b7e9770fdc2fb"
+    },
+    {
+      "bytes": 919,
+      "path": "RELAY-CURE-INVERSE.json",
+      "sha256": "94b84ae861140430a6ae7b88f22bae3b2ef3316b665d2606bff754826378c1b1"
+    },
+    {
+      "bytes": 16573,
+      "path": "RELAY-CURE.diff",
+      "sha256": "d5af66285fb05588aea4899b7a4209a972bea4bfee6d0d35efb1ff70324aec35"
+    },
+    {
+      "bytes": 2709,
+      "path": "RUNNER-CURE.diff",
+      "sha256": "411e95f67df87776e381e8e275876d16726aaa790a4294c01818d196825158b1"
+    },
+    {
+      "bytes": 481,
+      "path": "RUNNER-INVERSE.json",
+      "sha256": "06646f2e73788059b67e000fa7fa07f66ec60e185038092aaa06d67d447080da"
+    },
+    {
+      "bytes": 3829,
+      "path": "RUNNER-SOURCE.diff",
+      "sha256": "765741983fcb008600af669223d4670e7fcd101296fbb2a5676f369cfc4c03ce"
+    },
+    {
+      "bytes": 3293,
+      "path": "STATIC-CHECKS-CURE.json",
+      "sha256": "048df0adae0427d50bd81809ab4b5b48ccc95a2f3179b81d865a970ea7f551cb"
+    },
+    {
+      "bytes": 3354,
+      "path": "STATIC-CHECKS-PR306-CREATION-ENV.json",
+      "sha256": "1fb0a0006e644cfa86ca05bd5b8313e36d7b3751902190c97938532f3cdb332f"
+    },
+    {
+      "bytes": 7931,
+      "path": "STATIC-CHECKS-PR306-FOUR-CURE.json",
+      "sha256": "a54570b420ffea32944bf4849805570b8818128eab1c5fca544132177f1949e5"
+    },
+    {
+      "bytes": 3343,
+      "path": "STATIC-CHECKS-PR306.json",
+      "sha256": "b0365f4cb2edbe8b17c6d395a49a58bafaf9f27e17b3adc56b604784f42145a3"
+    },
+    {
+      "bytes": 2018,
+      "path": "STATIC-CHECKS.json",
+      "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
+    },
+    {
+      "bytes": 3978,
+      "path": "act0_relay_child.pl",
+      "sha256": "d557a6cf7c956e1327f3b98e53ddf93affe51a9d629380bc1f17fc2c6aaf5d7d"
+    },
+    {
+      "bytes": 13388,
+      "path": "act0_runner.py",
+      "sha256": "7af6a6d18b0b7b5c434b67577245620eb78f3088f477038dc04a01af0b13e5da"
+    },
+    {
+      "bytes": 28264,
+      "path": "image_perl_reader-r1.py",
+      "sha256": "c6e0a7859f3769746b371d36ec14a5b461dc01304571c820ee34f7b4f92d74e7"
+    },
+    {
+      "bytes": 28398,
+      "path": "image_perl_reader.py",
+      "sha256": "66324b91f90075ac2db4a8c58efffe9308f2d54f4605822bf8d8541787713332"
+    },
+    {
+      "bytes": 30340,
+      "path": "packages/spine/tests/act0_capture.py",
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    {
+      "bytes": 3396,
+      "path": "test_creation_acknowledgement.py",
+      "sha256": "a92a19831e17edfd4ada7f24d0a9df6837e3fb8268890e6b6dddf1dfc66aec2e"
+    }
+  ]
+}

@@ -55,7 +55,8 @@ def main():
     # The known platform key's value is neither opened nor serialized.
     for r in d['config']['source_pins']:pin(r)
     root=Path(launch['subject_root'])
-    required={'act0_admission.py','act0_relay.py','act0_runner.py','act0_capability.py','act0_capability_child.py','act0_control_peer.pl','act0_relay_child.pl'}
+    required={'act0_admission.py','act0_relay.py','act0_capability.py','act0_capability_child.py','act0_operation_plan.py','act0_relay_child.pl'}
+    if d['config']['purpose']=='BYTE_CAPABILITY':required.add('act0_control_peer.pl')
     rows={r['path']:r for r in d['config']['source_pins']}
     if not {str(root/name)for name in required}<=set(rows):raise ValueError('SUBJECT_CLOSURE')
     dirs=launch['import_directories']
@@ -68,6 +69,8 @@ def main():
     import act0_capability
     if read_file(act0_capability.__file__)!=pin(rows[str(root/'act0_capability.py')]):raise ValueError('IMPORTED_SUBJECT')
     admission=json.loads(pin(d['bootstrap']),object_pairs_hook=pairs)
-    return act0_capability.run(d['config'],admission,read_file)
+    from act0_admission import producer
+    r={'path':sys.argv[1],'bytes':int(sys.argv[2]),'sha256':sys.argv[3]}
+    return act0_capability.run(d['config'],admission,read_file,producer(r,d,admission))
 
 if __name__=='__main__':raise SystemExit(main())

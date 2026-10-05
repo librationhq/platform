@@ -1,0 +1,42 @@
+# ACT PR307 stage composition — independent source door, 2026-10-05
+
+**Verdict: NOT READY. Four P1 source findings and one concrete SQL operation-qualification gap remain.** N checked A's immutable e95f01 code / ade3ff complete proposal; N did not author this implementation or its fictional consumer witnesses. This is T1 ordinary record work off activation. It grants no source execution, resource action, final approval, publication, or exemption from any hold.
+
+## Exact reviewed source and preservation
+
+All package paths below are relative to `exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05`.
+
+- MANIFEST.json: 39131 bytes / SHA256 `90f475a90b1bb8942815f54e756de40a9cd7b47717c33fb411f23d9f322369d2`.
+- HANDOFF.md: 25394 / `ad65907844d39b073c3455ddac6c1c95d7410d27d882870cfe1862dba7bb6bd9`.
+- PR307-CONTRACT.md: 13730 / `bdb2f7686a72f7ed1642a29f626fd0f3e51c27db6a144ce5f80630021cfca8d1`.
+- PR307.diff: 94010 / `65f02208ca6bf30bad9f76622e16d10bf05ac116751014f27c6a34e0a4702065`.
+- PR307-INVERSE.json: 4505 / `675e89484881fef101928797c32843eaf0b012a5bc3e93d9df8418a5ad074e45`.
+- STATIC-CHECKS-PR307.json: 6166 / `95cc271fc6f51603591af3cc9791d4ad155a40649364a6c79946d28117445ade`.
+
+Whole admission, capability, no-site child, literal plan, relay, peer and consumer-test source were read in untruncated chunks; the full helper delta was read against the previously reviewed source. Their eight exact pins were independently verified in tool 614858. Seven Python buffers were parsed inertly; no module was imported or evaluated. The helper's original E create operands remain unchanged; the new inspection fields bind the declared exercised SQL profile. Existing unchanged runner, child, readers, prior controls and history were reused at their accepted source scope.
+
+Tool d11c17 mechanically authenticated all 45 companion rows / 46 package files, no deleted predecessor file, and the exact 15 changed paths against `a4ae9e889d43c4b408665a70d3727580932220a3`. Every one of eight unified source deltas reconstructed the complete current bytes in memory; inverse before/after pins matched. The full 22201-byte handoff prefix remains SHA256 `3550e0722be17f95a1d5c1af4a7490e400e179a3cd76322105462430b9d7cc75`; its 3193-byte append is `ce4c109587e18cbcbe8490d7037bf2b133c82689646413e201e708dfa18c0f84`. Complete PR307 contract, inverse, static record and handoff suffix were read. The first combined metadata display was truncated; no semantic whole-display claim rests on it. Subsequent bounded reads and complete mechanical joins supply the stated coverage.
+
+## Four P1 findings
+
+**F1 — complete empty native streams cannot compose.** `act0_capability.py:691–714` includes ordinary zero-byte stdout/stderr/bin captures in observation artifacts. `act0_admission.py:207–209` passes every artifact through read_pin/ref, whose line31 rejects bytes below1. Genuine empty absence stdout or successful command stderr therefore produces ADMISSION_PIN. The fixture's artifacts are positive-size JSON records and miss this real shape. Separate complete stream references, including zero bytes, from positive-size structured inputs; preserve exact digest checks. Add a full-consumer positive containing real-shaped empty streams and a changed-stream refusal/restoration control.
+
+**F2 — collision bytes are mislabeled as an original terminal.** Capture-failure deliberately creates `<command>-terminal.json` before wait; wait raises FileExistsError and `c.event` remains None (`act0_capability.py:673–685`). Observation line714 nevertheless takes the terminal ref from rows.get, so the deliberate collision is labeled as the command's completed terminal. Use the actual original event state to distinguish complete terminal from retained collision evidence; keep both original failure and collision bytes. The consumer must refuse promotion of this incomplete capture, without requiring an invented native event or rerunning wait.
+
+**F3 — required native causal events are absent.** `act0_control_peer.pl:62–75` changes read EOF, receives bytes and sleeps for delayed-reverse, but emits no READ_EOF, FIRST_READ, DELAY_ENTER or DELAY_EXIT. It emits only WRITE_EOF and FIRST_WRITE elsewhere. `act0_admission.py:330–334` requires both EOF events for every positive, FIRST_READ for nonempty transfers and actual delay transitions/order. Successful real peer transfers therefore cannot meet that consumer. Record events at the actual respective transitions, with the original PID/correlation and preserved wire bytes. Do not fabricate events in the result. Contract and handoff currently describe these missing events as implemented; their successor must correct that source claim additively.
+
+**F4 — per-command terminals are not joined to aggregate events.** `act0_admission.py:247–252` merely hash-reads an optional terminal. It neither decodes it nor relates it to the corresponding `STAGE-RESULT.command_events` examined at line312. A positive can therefore have a missing or nonzero command terminal while its aggregate event says0. The consumer fixture's terminal objects are only `{returncode:0}` and cannot exercise the actual full producer shape. Require typed complete terminal/event equality for positives; validate command streams and relevant native code from those original records. Preserve explicit incomplete terminal state and actual fault-closure provenance for genuine acquisition/capture faults. Add full-consumer missing, nonzero and disagreeing terminal mutations, followed by restoration.
+
+Root independently identified F1/F2; N verified them from the actual code. N identified F3/F4 and sent A/root the finite source spans before this door. These are source findings, not observed native failures.
+
+## SQL stop-role qualification gap
+
+The SQL profile deliberately uses image-default Config.User empty string and default entrypoint, preserving E's max_connections150 create behavior. This is not a numeric server UID observation. `sql_case` line588 and literal_plan line44 call `docker exec <CID> pg_ctl ... stop` with no explicit user. The entrypoint's database-service role and the exec role are not established as interchangeable by this source. Bind and qualify the actual service-owner stop role and exact command, or preserve a named operation blocker. Do not infer it from absent image User, run another image acquisition, or silently harden/change E. This is a concrete source/command viability uncertainty, not an asserted native failure or an independently established PostgreSQL source fact.
+
+## Supported design and remaining boundary
+
+The impossible common full-binding equality is replaced by exact purpose-specific full invocation/bootstrap/observation/terminal/acceptance refs, with 29 closed entry keys (STARTUP, SQL and all27 BYTE controls). Shared transport/source/env identity and purpose-specific host closures remain explicit; accepting-door bytes are actually pinned. Bootstrap, observed evidence, external acceptance and final E admission remain distinct. SQL must exercise the actual E default profile; compile and hardened byte evidence cannot qualify a different SQL role. The eight source buffers retain no automatic dispatch or source acceptance.
+
+Named native faults now authenticate fixed child/peer diagnostics and command/source/correlations instead of any unrelated nonzero. Original first-owner error differs explicitly from outward control exception. Unknown creation, live or uncertain participants, incomplete diagnostics and partial retirement remain refusal/retained-custody conditions. These source improvements do not cure F1–F4 or establish a successful native stage.
+
+The ten composition methods and three creation methods are fictional proposed source controls, all UNRUN. Relation-only shared-source negatives remain narrower than a mutated full29-entry corpus. Exact source/runtime/constructor-loader pins, corrected selector/literal command qualification, numeric applicability, fresh custody, root dispatch, actual native STARTUP, BYTE27, SQL, fault/restoration acceptance, final E closure/admission and E's unchanged128 migrations/behavior remain owed. No STARTUP has run. Accepted06 executable and07 image metadata facts retain only their original scopes. Q64/Q65 and all specific source/export/activation holds remain. No native, SQL, socket, container, Perl, test, index, commit or export action was performed by this review.

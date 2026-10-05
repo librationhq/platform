@@ -20,16 +20,17 @@ def literal_plan(cfg, binding):
     if cfg['control']=='capture-failure':
         add('capture-cut','image','inspect',IMAGE)
         return commands
-    profile=binding['profiles'][cfg['purpose']]
+    profile=binding['profile']
     add('absence','container','ls','--all','--no-trunc','--filter','name=^/'+cfg['container']+'$','--format','{{json .}}')
     add('image','image','inspect',IMAGE)
     args=['create','--pull=never','--platform','linux/arm64','--name',cfg['container'],
-          '--label','libration.act0.run='+cfg['run_id'],'--label','libration.act0.generation='+cfg['generation'],
-          '--network','none','--user',profile['user'],'--entrypoint',profile['entrypoint'],
-          '--cap-drop','ALL','--security-opt','no-new-privileges']
-    if profile['readonly']:args+=['--read-only']
+          '--label','libration.act0.run='+cfg['run_id'],'--label','libration.act0.generation='+cfg['generation'],'--network','none']
+    if profile['kind']=='EXPLICIT_PERL':
+        args+=['--user',profile['user'],'--entrypoint',profile['entrypoint'],'--cap-drop','ALL','--security-opt','no-new-privileges']
+        if profile['readonly']:args+=['--read-only']
     for path in profile['tmpfs']:args+=['--tmpfs',path]
-    for value in binding['container_env']:args+=['--env',value]
+    env=binding['container_env']if profile['kind']=='EXPLICIT_PERL'else ['POSTGRES_PASSWORD=test']
+    for value in env:args+=['--env',value]
     args+=[IMAGE,*profile['command']]
     add('create',*args);add('created-inspect','container','inspect','{OWNED_ID}')
     if cfg['control']=='occupied-container':

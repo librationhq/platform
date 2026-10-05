@@ -39,6 +39,7 @@ if ($mode eq 'reset') {
 my $flags=fcntl($client,F_GETFL,0);
 defined($flags) && defined(fcntl($client,F_SETFL,$flags|O_NONBLOCK)) or die "ACTPEER_NONBLOCK\n";
 my ($sent,$received,$read_eof,$write_eof)=(0,0,0,0);
+sub event { print STDERR "ACTPEER EVENT $corr $$ $_[0]\n"; }
 my $to_client='';
 while (!$read_eof || !$write_eof) {
  if (!length($to_client) && $sent<$send_n) {
@@ -47,7 +48,7 @@ while (!$read_eof || !$write_eof) {
  }
  my $can_send=($mode eq 'server-first'||$mode eq 'simultaneous'||$read_eof);
  if ($can_send && $sent==$send_n && !length($to_client) && !$write_eof) {
-  shutdown($client,SHUT_WR) or die "ACTPEER_HALF_CLOSE\n"; $write_eof=1;
+  shutdown($client,SHUT_WR) or die "ACTPEER_HALF_CLOSE\n"; $write_eof=1; event('WRITE_EOF');
  }
  my ($rin,$win)=('','');
  vec($rin,fileno($client),1)=1 if !$read_eof && !($mode eq 'server-first' && !$write_eof);
@@ -78,7 +79,7 @@ while (!$read_eof || !$write_eof) {
   my $n=syswrite($client,$to_client);
   if (!defined($n)) {die "ACTPEER_WRITE\n" unless $!{EINTR}||$!{EAGAIN};}
   elsif (!$n) {die "ACTPEER_ZERO_WRITE\n";}
-  else {substr($to_client,0,$n,'');$sent+=$n;}
+  else {event('FIRST_WRITE') if !$sent;substr($to_client,0,$n,'');$sent+=$n;}
  }
 }
 close($client) or die "ACTPEER_CLOSE\n";

@@ -1,0 +1,44 @@
+{
+  "STARTUP": "single hardened compile profile; no peer/driver/dormant SQL values; eight exact plan commands",
+  "dispatch": false,
+  "future_full_programme": [
+    "STARTUP",
+    "27 separately pinned BYTE controls",
+    "E-profile genuine SQL positive/refused/restored",
+    "different result/retirement acceptance",
+    "root final E admission and unchanged E programme"
+  ],
+  "native_stage_schema": 4,
+  "next_qualified_operands": [
+    "exact frozen source/manifest and different source door",
+    "external accepted chain-integrity record and source fact",
+    "exact purpose host302/runtime/Docker refs",
+    "root bootstrap/command/resource/custody/bounds",
+    "same no-site entry and original terminal/capture road"
+  ],
+  "pure_methods": {
+    "class": "StageComposition",
+    "constructor_source_input": {
+      "bytes": 90781,
+      "sha256": "26b3db4e83c14b624f11907ee81f1fc76d54c3bb56617d6888af60c066d21dcd"
+    },
+    "expected_kind": "fictional closed-consumer/source relation controls",
+    "module": "test_stage_composition",
+    "selectors": [
+      "test_distinct_commands_and_minimal_closures",
+      "test_missing_duplicate_extra_control_and_restoration",
+      "test_wrong_purpose_and_observed_input_identity",
+      "test_native_failure_cannot_be_promoted",
+      "test_unknown_creation_and_retirement",
+      "test_missing_or_stale_accepting_door",
+      "test_incompatible_actual_e_profile",
+      "test_changed_common_source_and_unlisted_shared_supplier",
+      "test_wrong_mode_and_unrelated_diagnostic_refuse",
+      "test_false_or_missing_control_artifact_and_restoration"
+    ]
+  },
+  "schema_version": 1,
+  "source_acceptance": false,
+  "source_export": false,
+  "status": "UNARMED_SOURCE_INTERFACE_ONLY"
+}

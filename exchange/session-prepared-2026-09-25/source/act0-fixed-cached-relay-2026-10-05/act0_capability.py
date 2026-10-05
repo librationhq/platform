@@ -13,7 +13,7 @@ import subprocess
 import threading
 import time
 
-from act0_admission import AdmissionRefused, bootstrap, closed, read_pin, loads, CONTROLS, IMAGE
+from act0_admission import AdmissionRefused, bootstrap, closed, read_pin, loads, CONTROLS, IMAGE, config_fields, producer, native_fault, peer_mode
 from act0_relay import Relay, RelayRefused
 
 class CapabilityRefused(RuntimeError):
@@ -207,8 +207,8 @@ class Owner:
         self.generation=cfg['generation'];self.thread=threading.current_thread()
         self.clients=[];self.db_handles=[];self.fault_retirement_attempted=False
         self.fault_authorization=None;self.constructor_proof=None
-        if cfg['fault_retirement']is not None:
-            auth=loads(read_pin(cfg['fault_retirement'],read_file))
+        if cfg.get('fault_retirement')is not None:
+            auth=loads(read_pin(cfg.get('fault_retirement'),read_file))
             closed(auth,('status','purpose','control','generation','run_id','container','source_pins','independent_door','constructor_proof'))
             if(auth['status']!='ROOT_AUTHORIZED_BOUNDED_FAULT_RETIREMENT'or auth['purpose']!=cfg['purpose']or
                any(auth[k]!=cfg[k]for k in ('control','generation','run_id','container','source_pins'))):
@@ -280,12 +280,16 @@ class Owner:
         if image['Id']!=IMAGE or image['Os']!='linux'or image['Architecture']!='arm64'or image['Config']['Volumes']!={'/var/lib/postgresql':{}}:raise CapabilityRefused('IMAGE_CHANGED')
         args=['create','--pull=never','--platform','linux/arm64','--name',name,
               '--label','libration.act0.run='+self.cfg['run_id'],'--label','libration.act0.generation='+self.generation,
-              '--network','none','--user',profile['user'],'--entrypoint',profile['entrypoint'],
-              '--cap-drop','ALL','--security-opt','no-new-privileges']
-        if profile['readonly']:args.append('--read-only')
+              '--network','none']
+        if profile['kind']=='EXPLICIT_PERL':
+            args+=['--user',profile['user'],'--entrypoint',profile['entrypoint'],
+                   '--cap-drop','ALL','--security-opt','no-new-privileges']
+            if profile['readonly']:args.append('--read-only')
         for path in profile['tmpfs']:args+=['--tmpfs',path]
-        # Every ordered approved value is explicit; actual Env must still match exactly.
-        for value in self.admission['binding']['container_env']:args+=['--env',value]
+        # SQL deliberately preserves E's image-default creation operands; strict inspection
+        # checks the complete effective profile/Env, never an inferred numeric UID.
+        env=self.admission['binding']['container_env']if profile['kind']=='EXPLICIT_PERL'else ['POSTGRES_PASSWORD=test']
+        for value in env:args+=['--env',value]
         args+=[IMAGE,*profile['command']]
         self.creation=dict(attempted=True,native_entered=False,acknowledged=False,native_id=None)
         raw=self.call('create',*args).ok()
@@ -418,14 +422,20 @@ def ready(owner,command,marker):
 
 def bytes_case(owner,peer_source,mode,size,delay):
     corr=owner.cfg['correlation']
-    profile=owner.admission['binding']['profiles']['BYTE_CAPABILITY']
+    profile=owner.admission['binding']['profile']
     peer_mode=('server-first'if mode=='broken-pipe'else 'refused-connect'if mode in ('nonzero-child','interrupted-recovery')
                else 'diagnostic-overflow'if mode=='diagnostic-failure'else mode)
     expected=['-e',peer_source,peer_mode,str(size),corr,str(delay)]
     if profile['command']!=expected:raise CapabilityRefused('PEER_ARGV_BINDING')
     native_id=owner.create(profile);peer=owner.attach(native_id)
     if mode=='diagnostic-failure':
-        peer.ok() # real native exit; diagnostic capture must fail the existing bound
+        try:peer.ok()
+        except CapabilityRefused as exc:
+            raw=read_capture(owner.root/(peer.name+'.stderr'),4097)
+            if str(exc)!='CAPTURE_BOUND'or raw!=b'X'*4097 or peer.returncode!=0:raise
+            record(owner.root/'DIAGNOSTIC-CUT.json',{'actual_bytes':len(raw),'native_returncode':peer.returncode,
+                'exact_peer_overflow':True,'original_class':type(exc).__name__,'acceptance':False})
+            raise
         raise CapabilityRefused('DIAGNOSTIC_BOUND_CONTROL_ACCEPTED')
     marker=rb'ACTPEER '+(b'NO_LISTENER'if peer_mode=='refused-connect'else b'READY')+b' '+corr.encode()+rb' ([1-9][0-9]*)\n'
     ready(owner,peer,marker)
@@ -472,6 +482,18 @@ def bytes_case(owner,peer_source,mode,size,delay):
                     marked=any(b'ACT_RELAY_WRITE_HOST' in bytes(r['stderr']) for r in relay.records)
                 if not marked:raise CapabilityRefused('BROKEN_PIPE_NOT_OBSERVED')
         elif not any(r['returncode']is not None and r['returncode']!=0 for r in snapshot['children']):raise CapabilityRefused('NONZERO_NOT_OBSERVED')
+        complete=relay.closed_fault_diagnostics()
+        children=relay.records
+        if len(children)!=1 or len(complete)!=1 or complete[0]['complete']is not True:raise CapabilityRefused('FAULT_CHILD_COUNT')
+        child=children[0];diagnostic=complete[0]['diagnostic']
+        peer_diagnostic=read_capture(owner.root/(peer.name+'.stderr'),4096)
+        # Both correlations are real and intentionally distinct: peer command vs relay uuid.
+        native_fault(mode,diagnostic,child['corr'],peer_diagnostic,corr)
+        exclusive(owner.root/'fault-child-diagnostic.bin',diagnostic)
+        record(owner.root/'NATIVE-FAULT-BRANCH.json',{'control':mode,'correlation':child['corr'],'child_argv':child['argv'],'complete':True,
+            'child_diagnostic':dict(file_pin(owner.root/'fault-child-diagnostic.bin',4096),path=str(owner.root/'fault-child-diagnostic.bin')),
+            'peer_diagnostic':dict(file_pin(owner.root/(peer.name+'.stderr'),4096),path=str(owner.root/(peer.name+'.stderr'))),
+            'child_returncode':child['returncode'],'child_source':owner.admission['binding']['child'],'peer_source':owner.cfg['peer']})
         record(owner.root/'FAULT.json',{'control':mode,'relay':snapshot,'acceptance':False,'retirement':'QUARANTINED; root independent disposition required'})
         raise CapabilityRefused('EXPECTED_FAULT_QUARANTINE')
     sent=bytes((i*37+11)%256 for i in range(size));received=bytearray();errors=[]
@@ -506,7 +528,8 @@ def bytes_case(owner,peer_source,mode,size,delay):
         client.close()
         peer.ok();peer_received=read_capture(owner.root/(peer.name+'.stdout'),262144)
         peer_diag=read_capture(owner.root/(peer.name+'.stderr'),4096)
-        m=re.fullmatch(marker+rb'ACTPEER END '+corr.encode()+rb' ([1-9][0-9]*) ([0-9]+) ([0-9]+)\n',peer_diag)
+        events_pattern=rb'(?:ACTPEER EVENT '+corr.encode()+rb' [1-9][0-9]* (?:FIRST_READ|FIRST_WRITE|READ_EOF|WRITE_EOF|DELAY_ENTER|DELAY_EXIT)\n)*'
+        m=re.fullmatch(marker+events_pattern+rb'ACTPEER END '+corr.encode()+rb' ([1-9][0-9]*) ([0-9]+) ([0-9]+)\n',peer_diag)
         if m is None or m[1]!=m[2]or tuple(map(int,m.groups()[2:]))!=(len(sent),size):raise CapabilityRefused('PEER_COUNTERS')
         expected_reverse=bytes((i*73+19)%256 for i in range(size))
         if peer_received!=sent or bytes(received)!=expected_reverse:raise CapabilityRefused('INDEPENDENT_PEER_BYTES')
@@ -520,6 +543,7 @@ def bytes_case(owner,peer_source,mode,size,delay):
         exclusive(owner.root/'client-received.bin',bytes(received))
         record(owner.root/'BYTE-RESULT.json',{'mode':mode,'sent_sha256':sha(sent),'peer_received_sha256':sha(peer_received),
              'received_sha256':sha(bytes(received)),'peer_expected_sha256':sha(expected_reverse),'counts':[len(sent),len(peer_received),len(received)],
+             'peer_events':[x.decode()for x in re.findall(rb'ACTPEER EVENT '+corr.encode()+rb' [1-9][0-9]* ([A-Z_]+)\n',peer_diag)],
              'relay':evidence,'peer_terminal':peer.event,'independent_acceptance':False})
     except BaseException as exc:
         owner.quarantine(exc);raise
@@ -527,8 +551,8 @@ def bytes_case(owner,peer_source,mode,size,delay):
 
 def sql_case(owner,driver):
     # Actual driver binding/import is separately qualified; this function never fabricates a result.
-    p=owner.admission['binding']['profiles']['SQL_CAPABILITY']
-    if p['command']!=['postgres','-c','max_connections=20']:raise CapabilityRefused('SQL_PREPARATION_ARGV')
+    p=owner.admission['binding']['profile']
+    if p['command']!=['-c','max_connections=150']:raise CapabilityRefused('SQL_PREPARATION_ARGV')
     native_id=owner.create(p)
     owner.call('server-start','start',native_id).ok()
     owner.verify(owner.inspect(native_id,'server-running'),native_id,p,True)
@@ -565,7 +589,7 @@ def sql_case(owner,driver):
 
 
 def startup(owner):
-    p=owner.admission['binding']['profiles']['STARTUP']
+    p=owner.admission['binding']['profile']
     if p['command']!=['-c','-e',owner.program,owner.cfg['correlation']]:raise CapabilityRefused('STARTUP_ARGV')
     native_id=owner.create(p);command=owner.attach(native_id);command.ok()
     record(owner.root/'STARTUP-RESULT.json',{'terminal':command.event,'scope':'reached fixed BEGIN/use only; deferred branches unproved','independent_acceptance':False})
@@ -617,7 +641,7 @@ def occupied_control(owner,native_id):
         except OSError as exc:
             import errno
             if exc.errno!=errno.EADDRINUSE:raise
-            record(owner.root/'OCCUPIED.json',{'native_errno':exc.errno,'relay':probe.evidence(),'independent_acceptance':False})
+            record(owner.root/'OCCUPIED.json',{'native_exception_class':type(exc).__name__,'native_errno':exc.errno,'relay':probe.evidence(),'independent_acceptance':False})
         else:raise CapabilityRefused('OCCUPIED_ACCEPTED')
     finally:occupant.close()
     # Successful occupant closure is not recovery of the failed relay owner.
@@ -657,19 +681,43 @@ def apparatus_cut(owner,kind):
                 if again is not exc:raise CapabilityRefused('CAPTURE_PRIMARY_REPLACED')
             else:raise CapabilityRefused('CAPTURE_RETRIED')
             record(owner.root/'CAPTURE-CUT.json',{'native_exception_class':type(exc).__name__,'observed_returncode':before,
-                  'event_complete':c.event is not None,'quarantined':owner.quarantined,'retirement':'UNRESOLVED'})
+                  'event_complete':c.event is not None,'same_exception_retained':True,'wait_not_replayed':True,'quarantined':owner.quarantined,'retirement':'UNRESOLVED'})
             raise
         raise CapabilityRefused('CAPTURE_CUT_ACCEPTED')
     raise CapabilityRefused('CUT_UNKNOWN')
 
 
-def run(cfg,admission,read_file):
-    closed(cfg,('purpose','control','image','docker','client_config_root','docker_host','native_env',
-                'task_root','captures','source_pins','generation','run_id','container','correlation','port',
-                'bounds','peer','driver','pgdata','transfer_bytes','delay_ms','restoration','fault_retirement'))
+
+def stage_observation(owner, execution, primary=None):
+    closed(execution,('invocation','input','input_sha256','config_sha256','launcher_sha256','source_pins'))
+    rows={}
+    # Exact owned closed files only; no supplier/directory discovery or growing-stream read.
+    for path in owner.root.iterdir():
+        st=path.lstat()
+        if not stat.S_ISREG(st.st_mode)or st.st_uid!=os.getuid()or stat.S_IMODE(st.st_mode)!=0o600:
+            raise CapabilityRefused('OBSERVATION_CUSTODY')
+        if path.suffix not in('.json','.bin','.stdout','.stderr'):continue
+        if path.name=='OBSERVATION.json':raise CapabilityRefused('OBSERVATION_REPEATED')
+        rows[path.name]=dict(file_pin(path,1048576),path=str(path))
+    fault=None
+    if primary is not None:
+        retirement=rows.get('FAULT-RETIREMENT.json')
+        if retirement is None:raise CapabilityRefused('OBSERVATION_RETIREMENT_UNKNOWN')
+        raised=primary;primary=owner.original_error
+        if primary is None:raise CapabilityRefused('OBSERVATION_PRIMARY_MISSING')
+        fault={'class':type(primary).__name__,'code':str(primary)if isinstance(primary,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR',
+               'errno':getattr(primary,'errno',None),'quarantined':owner.quarantined,'retirement':retirement,
+               'raised_error':{'class':type(raised).__name__,'code':str(raised)if isinstance(raised,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR','errno':getattr(raised,'errno',None)}}
+    record(owner.root/'OBSERVATION.json',{'schema_version':4,'status':'OBSERVED_STAGE_NOT_ACCEPTED',
+        'purpose':owner.cfg['purpose'],'control':owner.cfg['control'],'producer':execution,
+        'creation':dict(owner.creation),'commands':[{'name':c.name,'argv':c.argv,
+          'intent':rows[c.name+'-intent.json'],'terminal':rows.get(c.name+'-terminal.json')}for c in owner.commands],'artifacts':rows,'fault':fault,'acceptance':False})
+
+def run(cfg,admission,read_file,execution):
+    closed(cfg,config_fields(cfg.get('purpose')))
     for key in ('run_id','generation','container'):
         if type(cfg[key])is not str or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.-]{0,127}',cfg[key])is None:raise CapabilityRefused('RESOURCE_SCHEMA')
-    for key in ('docker','client_config_root','task_root','captures','pgdata'):
+    for key in ('docker','client_config_root','task_root','captures')+ (('pgdata',)if cfg['purpose']=='SQL_CAPABILITY'else ()):
         if type(cfg[key])is not str or not Path(cfg[key]).is_absolute()or '..'in Path(cfg[key]).parts:raise CapabilityRefused('RESOURCE_PATH')
     if cfg['docker_host']!='unix:///var/run/docker.sock' or cfg['image']!=IMAGE:
         raise CapabilityRefused('FIXED_DOCKER_ENDPOINT')
@@ -677,7 +725,7 @@ def run(cfg,admission,read_file):
     if type(cfg['native_env'])is not dict or set(cfg['native_env'])not in ({'PATH','LC_ALL'},{'PATH','LC_ALL','TMPDIR'}) or cfg['native_env'].get('LC_ALL')!='C':
         raise CapabilityRefused('HOST_ENV')
     if re.fullmatch('[a-f0-9]{32}',cfg['correlation'])is None:raise CapabilityRefused('CORRELATION')
-    if type(cfg['transfer_bytes'])is not int or not 0<=cfg['transfer_bytes']<=262144 or type(cfg['delay_ms'])is not int or not 0<=cfg['delay_ms']<=1000:
+    if cfg['purpose']=='BYTE_CAPABILITY'and(type(cfg['transfer_bytes'])is not int or not 0<=cfg['transfer_bytes']<=262144 or type(cfg['delay_ms'])is not int or not 0<=cfg['delay_ms']<=1000):
         raise CapabilityRefused('TRANSFER_BOUND')
     if cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']not in CONTROLS:raise CapabilityRefused('CONTROL_UNKNOWN')
     if cfg['purpose']=='STARTUP'and cfg['control']!='compile-startup':raise CapabilityRefused('CONTROL_PURPOSE')
@@ -693,10 +741,10 @@ def run(cfg,admission,read_file):
            closed_fact.get('generation')!=restored['previous_generation']or
            closed_fact.get('quarantine_preserved')is not True or closed_fact.get('acceptance')is not False):
             raise CapabilityRefused('RESTORATION_CLOSURE_UNPROVED')
-    elif cfg['restoration']is not None:raise CapabilityRefused('RESTORATION_WRONG_PURPOSE')
+    elif cfg.get('restoration')is not None:raise CapabilityRefused('RESTORATION_WRONG_PURPOSE')
     expected_faults=('reset','refused-connect','nonzero-child','broken-pipe','occupied','acquisition-failure','capture-failure','stream-acquisition-failure','diagnostic-failure','interrupted-recovery')
-    if cfg['control']in expected_faults and cfg['fault_retirement']is None:raise CapabilityRefused('FAULT_ROAD_UNQUALIFIED')
-    if cfg['control']not in expected_faults and cfg['fault_retirement']is not None:raise CapabilityRefused('FAULT_ROAD_WRONG_PURPOSE')
+    if cfg['control']in expected_faults and cfg.get('fault_retirement')is None:raise CapabilityRefused('FAULT_ROAD_UNQUALIFIED')
+    if cfg['control']not in expected_faults and cfg.get('fault_retirement')is not None:raise CapabilityRefused('FAULT_ROAD_WRONG_PURPOSE')
     o=Owner(cfg,admission,read_file)
     try:
         if cfg['purpose']=='STARTUP':startup(o)
@@ -719,7 +767,7 @@ def run(cfg,admission,read_file):
                 record(o.root/'MODULE-CONTROL.json',{'original':target,'wrong_expected_pin':wrong,'refusal':adverse,'same_source_bytes_restored':True,'acceptance':False})
             if control in ('acquisition-failure','capture-failure','stream-acquisition-failure'):apparatus_cut(o,control)
             else:
-                mode=control if control in ('client-first','server-first','simultaneous','delayed-reverse','empty','reset','refused-connect','broken-pipe','nonzero-child','diagnostic-failure','interrupted-recovery')else 'simultaneous'
+                mode=control if control in ('broken-pipe','nonzero-child','interrupted-recovery','diagnostic-failure')else peer_mode(control)
                 size=cfg['transfer_bytes']
                 if control=='empty'and size!=0:raise CapabilityRefused('EMPTY_CONTROL_SIZE')
                 if control in ('all-octets','over-queue-slow')and(size<256 or control=='over-queue-slow'and(size<=65536 or cfg['delay_ms']<1)):raise CapabilityRefused('PATTERN_CONTROL_SIZE')
@@ -732,6 +780,7 @@ def run(cfg,admission,read_file):
         record(o.root/'STAGE-RESULT.json',{'purpose':cfg['purpose'],'control':cfg['control'],
                'command_events':[c.event for c in o.commands],'removed_ids':list(o.removals),
                'relays':[r.evidence()for r in o.relays],'status':'OBSERVED_ONLY','independent_acceptance':False})
+        stage_observation(o,execution)
         return 0
     except BaseException as exc:
         o.quarantine(exc)
@@ -754,19 +803,17 @@ def run(cfg,admission,read_file):
                     'creation':dict(o.creation),'quarantined':True,'acceptance':False})
                 except BaseException as capture:exc.fault_retirement_capture_error=capture
                 o.retain()
-            else:raise # original failure exits nonzero; independent closure review is still required
+            else:
+                try:stage_observation(o,execution,exc)
+                except BaseException as capture:
+                    exc.observation_capture_error=capture;o.retain()
+                raise # preserve original nonzero after independently reviewable closure
         # No authorization or unproved safe closure retains original owner forever.
         o.retain()
         raise
 
 
 def main():
-    import sys
-    from act0_runner import read_file
-    if len(sys.argv)!=4:raise CapabilityRefused('INVOCATION_ARGUMENTS')
-    raw=read_pin({'path':sys.argv[1],'bytes':int(sys.argv[2]),'sha256':sys.argv[3]},read_file)
-    invocation=loads(raw);closed(invocation,('config','bootstrap'))
-    admission=loads(read_pin(invocation['bootstrap'],read_file))
-    return run(invocation['config'],admission,read_file)
+    raise CapabilityRefused('PINNED_NO_SITE_CHILD_REQUIRED')
 
 if __name__=='__main__':raise SystemExit(main())

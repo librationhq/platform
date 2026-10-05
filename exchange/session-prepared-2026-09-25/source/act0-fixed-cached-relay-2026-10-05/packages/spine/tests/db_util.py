@@ -198,7 +198,7 @@ def select_act_config(environment, *, read_file):
         cfg = _json(raw)
         _closed(cfg, ('schema_version','run_id','source_root','manifest','task_root','evidence_root',
                       'client_config_root','docker','docker_host','native_env','image','platform',
-                      'storage','worker','port','dsn','generations','limits','relay_admission'))
+                      'storage','worker','port','dsn','generations','limits','relay_admission','transport_host_closure','transport_container_suppliers'))
         if type(cfg['schema_version']) is not int or cfg['schema_version'] != 2:
             _reject()
         for k in ('source_root','task_root','evidence_root','client_config_root','docker'):
@@ -291,6 +291,7 @@ class ACTOwner:
         self.relay_program = qualify(self.relay_admission, self.cfg, read_file)
         self._relay_type = Relay
         self.relays = []
+        self.transport_profile=self.relay_admission['binding']['profile']
         # Child source must equal the subject manifest, not an unrelated pinned file.
         child_row = next(r for r in manifest['subjects'] if r['path']=='act0_relay_child.pl')
         if self.relay_admission['binding']['child'] != dict(child_row,path=str(Path(self.cfg['source_root'])/child_row['path'])):
@@ -421,6 +422,12 @@ class ACTOwner:
                 row['HostConfig']['PortBindings'] not in (None,{}) or
                 any(v not in (None,[]) for v in row['NetworkSettings']['Ports'].values()) or
                 row['Config']['Env'] != self.relay_admission['binding']['container_env'] or
+                row['Config']['User'] != self.transport_profile['user'] or
+                row['Config']['Entrypoint'] != [self.transport_profile['entrypoint']] or
+                row['Config']['Cmd'] != self.transport_profile['command'] or
+                row['HostConfig']['ReadonlyRootfs'] is not self.transport_profile['readonly'] or
+                row['HostConfig']['CapDrop'] != self.transport_profile['cap_drop'] or
+                row['HostConfig']['SecurityOpt'] != self.transport_profile['security_opt'] or
                 row['HostConfig']['Tmpfs'] != {v:'' for v in cfg['storage']['tmpfs']} or
                 row['HostConfig']['Binds'] is not None or
                 ('Mounts' in row['HostConfig'] and row['HostConfig']['Mounts'] is not None) or

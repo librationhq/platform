@@ -1,0 +1,127 @@
+{
+  "acceptance": false,
+  "base_commit": "a4ae9e889d43c4b408665a70d3727580932220a3",
+  "code_delta": [
+    {
+      "after": {
+        "bytes": 33887,
+        "path": "act0_admission.py",
+        "sha256": "3f492851a13983542d779a2a8b0992f8640e0b47899a73c088da4ffa2a337ce9"
+      },
+      "before": {
+        "bytes": 11330,
+        "path": "act0_admission.py",
+        "sha256": "8e2fce4d80d0c79a58a7e15b6894e4129ff312e5ff8acc3eda3057e388f2acd1"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "act0_admission.py"
+    },
+    {
+      "after": {
+        "bytes": 55377,
+        "path": "act0_capability.py",
+        "sha256": "4325bd6c3269e105f349b20651d9a78409bf1b8002fd4638e363ce5dfeca597f"
+      },
+      "before": {
+        "bytes": 51653,
+        "path": "act0_capability.py",
+        "sha256": "c938e3940f24784bcd5b65daabd9661bfbe371843350be40992506f0182112f5"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "act0_capability.py"
+    },
+    {
+      "after": {
+        "bytes": 4065,
+        "path": "act0_capability_child.py",
+        "sha256": "3ab0682f5ef4eccd8889e74406ea4327ca4454ac11b9536fb647f9d95208a56c"
+      },
+      "before": {
+        "bytes": 3857,
+        "path": "act0_capability_child.py",
+        "sha256": "1af5bcd6ebdc74ad9b23902389be21a47e895d9794f4e506b16ea287f0f62785"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "act0_capability_child.py"
+    },
+    {
+      "after": {
+        "bytes": 3800,
+        "path": "act0_operation_plan.py",
+        "sha256": "72e52f6f5273f1205b97550712221ae1604f6897f29465f29cc08b5ad46b16ed"
+      },
+      "before": {
+        "bytes": 3700,
+        "path": "act0_operation_plan.py",
+        "sha256": "d0939372ab58bbab7d22f7c00158d35a0b50b150aaceece3bb472fbd844f1d08"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "act0_operation_plan.py"
+    },
+    {
+      "after": {
+        "bytes": 18086,
+        "path": "act0_relay.py",
+        "sha256": "4157b50f623777f816e3ddee29c6110be2ae4a7a6c4c5dce5fc1c47d48e82cd0"
+      },
+      "before": {
+        "bytes": 16606,
+        "path": "act0_relay.py",
+        "sha256": "0ffa7b527fc7b039f77374287ee9b1186333fbc23d90e0e4295fd8176b5949ab"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "act0_relay.py"
+    },
+    {
+      "after": {
+        "bytes": 4020,
+        "path": "act0_control_peer.pl",
+        "sha256": "c09065957bfa6aef5aa4ce24ba2027b24202d150b3ec1d069f684c8658fef267"
+      },
+      "before": {
+        "bytes": 3908,
+        "path": "act0_control_peer.pl",
+        "sha256": "20a7d4e9faa59f5b0eb3b74c27b52c45c38ab200ef40f9dd994792ee46caaddf"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "act0_control_peer.pl"
+    },
+    {
+      "after": {
+        "bytes": 30927,
+        "path": "packages/spine/tests/db_util.py",
+        "sha256": "93c74b4af7876c7318ff80ea3c1c4e5b43b8d569e1057cc60dad04064fb21394"
+      },
+      "before": {
+        "bytes": 30278,
+        "path": "packages/spine/tests/db_util.py",
+        "sha256": "bfd151aea4f8c7d54320ea1e4cbd818bb56caa5467460b0b75f7a36d253cb13a"
+      },
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "packages/spine/tests/db_util.py"
+    },
+    {
+      "after": {
+        "bytes": 25820,
+        "path": "test_stage_composition.py",
+        "sha256": "f889f5e2e24c7bdc06888707cfe641f876d13366286154539d3c8f8a4ade0159"
+      },
+      "before": null,
+      "inverse": "exact original Git blob at base:path; added source absent at base",
+      "path": "test_stage_composition.py"
+    }
+  ],
+  "handback_prefix": {
+    "bytes": 22201,
+    "path": "HANDOFF.md",
+    "sha256": "3550e0722be17f95a1d5c1af4a7490e400e179a3cd76322105462430b9d7cc75"
+  },
+  "inverse_method": "read-only complete diffs compare exact old/new bytes; no patch execution; original source recoverable at base:path",
+  "previous_manifest": {
+    "bytes": 29922,
+    "sha256": "ace1941e785a21c154f6c0ecff4ac746d8fd15c277eab8bf3af2bb14da5cb617"
+  },
+  "schema_version": 1,
+  "scope": "exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05",
+  "unchanged_contract_prefix": "all previous contract files unchanged; PR307 contract is new"
+}
