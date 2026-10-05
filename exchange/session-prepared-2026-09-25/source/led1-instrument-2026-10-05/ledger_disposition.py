@@ -99,7 +99,7 @@ def _relative(path):
     try: path.encode("utf-8", errors="strict")
     except UnicodeError: return False
     p = PurePosixPath(path)
-    return not p.is_absolute() and str(p) == path and all(x not in (".", "..", "~") for x in p.parts)
+    return bool(p.parts) and not p.is_absolute() and str(p) == path and all(x not in (".", "..", "~") for x in p.parts)
 
 
 def _state(value):

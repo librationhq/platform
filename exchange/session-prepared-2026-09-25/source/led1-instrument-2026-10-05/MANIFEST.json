@@ -41,6 +41,13 @@
   },
   "intended_integrated_main": "a2eed0dfb42a3416b5ef437168285d245d555c81",
   "maker": "N instrument maker; A/root different code checkers; D separate witness author",
+  "manifest_history": [
+    {
+      "bytes": 4404,
+      "reason": "Minimal nonempty-parts repair after different source review; prior receipts/history retained.",
+      "sha256": "78754e4e66e397a35826cf5f640468ac08f1d5ef2e61044b1dc66f7302f67447"
+    }
+  ],
   "manifest_self_excluded": true,
   "native_actions": false,
   "next_pure_selection": {
@@ -58,12 +65,16 @@
   },
   "outputs": {
     "HANDOFF.md": {
-      "bytes": 9881,
-      "sha256": "4e0a751cc7315af1dbc7fbb35a303cc7f1525212462770f0d6d3564fb9a469be"
+      "bytes": 10746,
+      "sha256": "5d6220ef461a53f787cae8d83ef4b753ac42bae419c93c70122dd58e19900fa2"
     },
     "STATIC-CHECKS-FINAL.json": {
       "bytes": 1886,
       "sha256": "a0273b4b1562d5d79ceb34743d74919c81a0e7f8fbcf2c87b9fbf24807b712b3"
+    },
+    "STATIC-CHECKS-PATH.json": {
+      "bytes": 1163,
+      "sha256": "e57d96209dc731b1ce1cfe826573a1e07993e29460884650a2ed3c0d29987011"
     },
     "STATIC-CHECKS-REASON.json": {
       "bytes": 1372,
@@ -74,8 +85,8 @@
       "sha256": "ebfdb13c0b93f097757625c86f4d32c3efa6d5460e0a58fafceec190ef670fe0"
     },
     "ledger_disposition.py": {
-      "bytes": 44994,
-      "sha256": "e548cfef685eda65d150e92674cedac62a4d3c8f9a74b3edbeb69fbfe140cc93"
+      "bytes": 45012,
+      "sha256": "4e9f203825dc9a05961460305b8777e43ddce89c90d04242313bcddd4f632082"
     },
     "test_capability_ledger.patch": {
       "bytes": 1603,

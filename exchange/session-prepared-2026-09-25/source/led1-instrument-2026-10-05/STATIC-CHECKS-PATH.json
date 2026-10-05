@@ -1,0 +1,22 @@
+{
+  "exact_delta": "Require bool(p.parts) before existing absolute/canonical/component predicates in _relative. All other source bytes unchanged.",
+  "independent_control": "D separately authors approved source path dot, requiring shaped SCHEMA before any artifact/source _read_fixed call. That control is not executed or accepted by this maker.",
+  "independent_finding": "PurePosixPath(.) has no parts; prior predicate admitted dot and later _read_fixed parts[-1] could raise IndexError after ancestry access. Malformed approved source path must refuse before reads.",
+  "module": {
+    "bytes": 45012,
+    "sha256": "4e9f203825dc9a05961460305b8777e43ddce89c90d04242313bcddd4f632082"
+  },
+  "parent_commit": "cfb1b7cde3bd88f28f82e72666e429d28e1754fe",
+  "previous_module": {
+    "bytes": 44994,
+    "sha256": "e548cfef685eda65d150e92674cedac62a4d3c8f9a74b3edbeb69fbfe140cc93"
+  },
+  "static_checks": {
+    "AST_parse": true,
+    "all_other_AST_unchanged": true,
+    "compile_without_exec": true,
+    "nonempty_parts_predicate_present": true,
+    "subject_evaluation_import_tests_UNRUN": true
+  },
+  "status": "INERT_PATH_CORRECTION_NOT_BEHAVIORAL_ACCEPTANCE"
+}
