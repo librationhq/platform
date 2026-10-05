@@ -35,3 +35,21 @@ Same 120.0-second child wait and 2.0/2.0-second owned-child termination/reap bou
 The original attempt is preserved as apparatus failure before API loading, wrapper0/child2, no executed tests. The separately qualified diagnostic5431/c2bb6abdaf4995a2416817df39d67ece633f4bd1b34ce75e19ea081a7d86817e observed all three supplied values intact and only the named platform locale key in addition. Root1fdf5d/A7f61f9 checked those finite predicates. This does not retrospectively observe the first child's environment or identify the native writer.
 
 R2 uses fresh exclusive custody. Its only executable correction records finite startup/environment predicates and allows that one platform-key name while requiring exact PATH/LC_ALL/TMPDIR values and rejecting every other key before API loading. No platform-key value or unknown name/value is printed or accepted as configuration. All product and witness bytes are unchanged. Independent review, inspected successful fresh preparation and separate exact once-only dispatch precede execution. No automatic retry, changed numeric value, relaxed test assertion, API pass, normal-binding acceptance or expanded authority follows. Every prior hold remains.
+
+
+## Additive exact PS156 registration recovery
+
+Source: exchange/PROVISIONAL_SETTINGS.md. Predecessor source: 86981 bytes / SHA256 56d7b57a77e92edcf68d875ec2e9baf19d8709b71a3504bdbd6dec403396cde1. Full source: 89317 bytes / SHA256 4e80d67a787789d9ca75261ce5b4a54430e82be67b00708b676772bb1c3c15c4. Exact suffix: byte offsets 86981 through 89317 exclusive, 2336 bytes / SHA256 268e64e650d69e61042640d5b011648ba6bc41eb69a4eb826c474b3186f9dd92.
+
+Only that original suffix follows, including its initial newlines. All previous registration recovery bytes remain unchanged. The subsequent actual-result report records the source-check failure; registration alone is not dispatch or OS acceptance.
+
+
+### PS-156 — bounded ACT cached-image source inspection
+
+Registered by root, 2026-10-05 08:08:30 UTC (clock observed). T2 fictional source qualification, off activation. Under the existing ACT R244 programme, apply a 120-second observation/progression boundary to each of the three separately dispatched original native steps; admit at most 1 MiB for each selected JSON object and 64 KiB for the final fixed OS-source body. These are provisional apparatus bounds, not platform acceptance floors or spending/real-use authority. The time boundary does not assert process termination: an unknown/live result stops dependencies and retains original-handle custody without automatic signal, retry, acquisition or cleanup.
+
+Exact proposal INVOCATION-R3.json: 41456 bytes / SHA256 df401efb1ec7c7ec88d45bdb88c1a1a813f857ca994b5e993775a8a4e6fad06d; inert reader 13834 / 089e5fb8f6d643d220857cb846815cf66cf7e06ddf7422e5cc32bf245b479e52; supplier inventory 44983 / f6ffa050be5d2ff5aee7bcdc7b6a3aa58b63d9d38def755e5b644ed4d4c7bb59. N authored; D independently qualified in doors/CODEX-ACT0-IMAGE-OS-SOURCE-R3-INDEPENDENT-DOOR-2026-10-05.md under session-prepared-2026-09-25, 7125 / a50fd54331ee8f220e937ce9ecd69b4fa4b312d4586fb90be5ff24553bf52d6e. Root846e15/bc1b51/65fd87 checked the whole door, finite sparse/link correction, complete common receipt body, all three literal/pin/argument joins and retained limits. The larger proposal display was truncated; no whole-display claim rests on it.
+
+Fresh exact source/runtime/supplier equality, absent exclusive owner-private destination and saved/inspected intent precede each launch. Root must adjudicate actual complete cached identity/platform/provenance before image-save, and actual archive/terminal identities before fixed-source reading. Missing provenance remains unknown. Only the exact cached ACT image and selected fixed OS source are admitted; no container lifecycle, package database, provider, paid run, held-source or executable/transport conclusion follows. Raw commands, captures, archive and selected content remain private. A source refusal is preserved and grants no automatic alternate target.
+
+Registration alone launches nothing. Original failures and all specific holds remain. The founder may strike these provisional bounds; independent operational-data work continues.

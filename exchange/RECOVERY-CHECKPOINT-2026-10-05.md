@@ -207,3 +207,21 @@ Witness ab4b85bebafb7d520503ac96e528bdc6b22e88df and instrument b469ab3a8582b12d
 Exactly these six ordinary record paths are prepared, with original prefixes intact. Private commands, raw captures, absolute local coordinates, held C/5a ancestry, D1 exclusions and ACT raw/design are not copied. The initial copy200cbb saved the exact new result door, then stopped at a missing json import in its reporting statement. Read-only83e989 authenticated that sole partial copy; only the remaining five authorized writes resumed. No guard refusal or source execution occurred.
 
 Q59/Q60 and all specific holds remain. No staging, commit, push, runtime or resource action is performed by this copy step; root independently reviews before publication.
+
+## Additive operational-data review and ACT R3 source-check failure
+
+The frozen operational-data candidate is commit 2301d783e38397233facfa5ec5a4e719be3a9875, tree e604d3d53ffdd4ac642a48988fd3eb336d9cc802. N's mechanical/source-coverage door records preservation and literal-view checks, with incomplete settled-policy association. Root's separate semantic review found three human-cell corrections and required recoverable operative source bindings. The updated maker brief assigns one coherent successor; the original candidate is preserved, local and unaccepted. No ApprovedBaseline, real progression, main integration or floor follows.
+
+Five exact ordinary source records are preserved under exchange/session-prepared-2026-09-25:
+
+- doors/CODEX-LED1-OPERATIONAL-DATA-MECHANICAL-INDEPENDENT-DOOR-2026-10-05.md: 9793 / c2952221a3782d181333137446e2ba80f032056b3bf3c5749e50a0ed475f98d6.
+- briefs/CODEX-LED1-OPERATIONAL-DATA-MAKER-2026-10-05.md: 16205 / 7d80e421348423caf1f4314b7b801ee9296c4f88308a61503134c0d5b07c3a72; prior 8348-byte version remains its exact prefix.
+- investigations/CODEX-ACT0-IMAGE-OS-SOURCE-R3-PREPARATION-2026-10-05.md: 3980 / aa7ae3ed39c700f7f99c96f2c63b963ce5e81dc56f1a2f56fd9ce5f83859e40c.
+- doors/CODEX-ACT0-IMAGE-OS-SOURCE-R3-INDEPENDENT-DOOR-2026-10-05.md: 7125 / a50fd54331ee8f220e937ce9ecd69b4fa4b312d4586fb90be5ff24553bf52d6e.
+- makers/CODEX-ACT0-IMAGE-OS-SOURCE-R3-RESULT-2026-10-05.md: 5636 / 7a63eb02ef5afbb11a1a0a3d06956d104d2094c834e956989d59f7ba117d8070.
+
+ACT R3 completed three separately dispatched native steps: cached identity 0, local archive save 0, fixed source inspector 1. The last stopped with CONFIG_DIGEST_MISMATCH before config decode, layer or OS selection. Root accepted only cached attribution and archive custody. No OS, executable, transport or behavioral fact follows; cause remains unproved. This was the reader's source-check failure, not a harness refusal. No retry, alternate target or cleanup occurred. Raw commands, archive, captures and diagnostics remain private.
+
+The existing PS155 registration recovery record adds only exact PS156 bytes 86981 through 89317 from exchange/PROVISIONAL_SETTINGS.md, with predecessor/full identities. Earlier recovery bytes remain intact. This registration is not a new dispatch.
+
+Selected API12/115 acceptance retains its previous bounded scope and source identities. Q59/Q60, original publication holds, excluded C/5a ancestry and D1/private contents remain unchanged. Exactly seven ordinary paths are prepared here, with no staging, commit, push or runtime by the copy operator. Root independently checks authored reports and actual copies before any publication.
