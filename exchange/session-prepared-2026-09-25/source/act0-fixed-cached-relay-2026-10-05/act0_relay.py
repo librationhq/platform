@@ -87,7 +87,8 @@ class Relay:
         self.quarantined = False
         self.original_error = None
         self._stop = threading.Event()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._pending_client = None
         self._terminal = False
 
     def is_exact_thread(self, t):
@@ -99,6 +100,7 @@ class Relay:
             return {'generation':self.generation,'container_id':self.container_id,
                     'quarantined':self.quarantined,'terminal':self._terminal,
                     'thread_alive':self.thread is not None and self.thread.is_alive(),
+                    'pending_accepted':self._pending_client is not None,
                     'children':[dict(correlation=r['corr'],generation=self.generation,
                        acquired=r['proc'] is not None,returncode=r['returncode'],
                        diagnostic_bytes=len(r['stderr']),diagnostic_sha256=hashlib.sha256(r['stderr']).hexdigest(),
@@ -109,22 +111,23 @@ class Relay:
                        retired=r.get('retired',False)) for r in self.records]}
 
     def start(self):
-        if self.listener is not None or self.thread is not None or self.quarantined:
-            raise RelayRefused('RELAY_NOT_REARMABLE')
-        # This exclusive bind is the decisive host publication fact; no Docker -p.
-        self.listener = socket.socket(socket.AF_INET,socket.SOCK_STREAM)
-        try:
-            self.listener.bind(('127.0.0.1',self.cfg['port']))
-            self.listener.listen()
-            self.listener.setblocking(False)
-            self.thread = threading.Thread(target=self._run,name='act-owned-relay',daemon=False)
-            self.thread.start()
-        except BaseException as exc:
-            self.original_error = exc
-            self.quarantined = True
-            if self.thread is None:
-                self.listener.close()
-            raise
+        with self._lock:
+            if self.listener is not None or self.thread is not None or self.quarantined:
+                raise RelayRefused('RELAY_NOT_REARMABLE')
+            # This exclusive bind is the decisive host publication fact; no Docker -p.
+            self.listener = socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+            try:
+                self.listener.bind(('127.0.0.1',self.cfg['port']))
+                self.listener.listen()
+                self.listener.setblocking(False)
+                self.thread = threading.Thread(target=self._run,name='act-owned-relay',daemon=False)
+                self.thread.start()
+            except BaseException as exc:
+                self.original_error = exc
+                self.quarantined = True
+                if self.thread is None:
+                    self.listener.close()
+                raise
 
     def _acquire(self, client):
         corr = uuid.uuid4().hex
@@ -135,8 +138,10 @@ class Relay:
                  child_read=0,host_written=0,ack=False,retired=False,
                  host_hash=hashlib.sha256(),input_hash=hashlib.sha256(),
                  output_hash=hashlib.sha256(),client_hash=hashlib.sha256())
-        # Register before the irreversible process boundary; retain on any error.
+        # Caller holds _lock and retains _pending_client before fallible preparation.
+        # Transfer custody only after the complete record is registered.
         self.records.append(r)
+        self._pending_client = None
         argv = [self.cfg['docker'],'--config',self.cfg['client_config_root'],
                 '--host',self.cfg['docker_host'],'exec','-i',self.container_id,
                 '/usr/bin/perl','-e',self.program,corr]
@@ -188,108 +193,117 @@ class Relay:
         try:
             with selectors.DefaultSelector() as sel:
                 while True:
-                    for key in list(sel.get_map().values()):
-                        sel.unregister(key.fileobj)
-                    if self._stop.is_set() and self.listener is not None:
-                        self.listener.close(); self.listener = None
-                    if self.listener is not None:
-                        sel.register(self.listener,selectors.EVENT_READ,('accept',None))
-                    for r in self.records:
-                        if r['retired']:
-                            continue
-                        p = r['proc']
-                        if p is None:
-                            raise RelayRefused('RELAY_ACQUISITION_UNCERTAIN')
-                        r['returncode'] = p.poll()  # poll reaps actual native child.
-                        if r['returncode'] is not None and r['returncode'] != 0:
-                            raise RelayRefused('RELAY_CHILD_NONZERO')
-                        if r['host_eof'] and not r['to_child'] and not r['in_closed']:
-                            p.stdin.close(); r['in_closed'] = True
-                        if r['out_eof'] and not r['to_host'] and not r['host_wr_closed']:
-                            r['client'].shutdown(socket.SHUT_WR); r['host_wr_closed']=True
-                        if (r['host_eof'] and r['out_eof'] and r['err_eof'] and
-                            not r['to_host'] and not r['to_child'] and p.returncode is not None):
-                            self._ack(r)
-                            for h in (p.stdin,p.stdout,p.stderr,r['client']):
-                                h.close()
-                            r['retired'] = True
-                            continue
-                        events = 0
-                        if not r['host_eof'] and len(r['to_child']) < QUEUE:
-                            events |= selectors.EVENT_READ
-                        if r['to_host']:
-                            events |= selectors.EVENT_WRITE
-                        if events:
-                            sel.register(r['client'],events,('client',r))
-                        if r['to_child'] and not r['in_closed']:
-                            sel.register(p.stdin,selectors.EVENT_WRITE,('in',r))
-                        if not r['out_eof'] and len(r['to_host']) < QUEUE:
-                            sel.register(p.stdout,selectors.EVENT_READ,('out',r))
-                        if not r['err_eof']:
-                            sel.register(p.stderr,selectors.EVENT_READ,('err',r))
-                    if self._stop.is_set() and all(r['retired'] for r in self.records):
-                        self._terminal = True
-                        return
+                    with self._lock:
+                        for key in list(sel.get_map().values()):
+                            sel.unregister(key.fileobj)
+                        if self._stop.is_set() and self.listener is not None:
+                            self.listener.close(); self.listener = None
+                        if self.listener is not None:
+                            sel.register(self.listener,selectors.EVENT_READ,('accept',None))
+                        for r in self.records:
+                            if r['retired']:
+                                continue
+                            p = r['proc']
+                            if p is None:
+                                raise RelayRefused('RELAY_ACQUISITION_UNCERTAIN')
+                            r['returncode'] = p.poll()  # poll reaps actual native child.
+                            if r['returncode'] is not None and r['returncode'] != 0:
+                                raise RelayRefused('RELAY_CHILD_NONZERO')
+                            if r['host_eof'] and not r['to_child'] and not r['in_closed']:
+                                p.stdin.close(); r['in_closed'] = True
+                            if r['out_eof'] and not r['to_host'] and not r['host_wr_closed']:
+                                r['client'].shutdown(socket.SHUT_WR); r['host_wr_closed']=True
+                            if (r['host_eof'] and r['out_eof'] and r['err_eof'] and
+                                not r['to_host'] and not r['to_child'] and p.returncode is not None):
+                                self._ack(r)
+                                for h in (p.stdin,p.stdout,p.stderr,r['client']):
+                                    h.close()
+                                r['retired'] = True
+                                continue
+                            events = 0
+                            if not r['host_eof'] and len(r['to_child']) < QUEUE:
+                                events |= selectors.EVENT_READ
+                            if r['to_host']:
+                                events |= selectors.EVENT_WRITE
+                            if events:
+                                sel.register(r['client'],events,('client',r))
+                            if r['to_child'] and not r['in_closed']:
+                                sel.register(p.stdin,selectors.EVENT_WRITE,('in',r))
+                            if not r['out_eof'] and len(r['to_host']) < QUEUE:
+                                sel.register(p.stdout,selectors.EVENT_READ,('out',r))
+                            if not r['err_eof']:
+                                sel.register(p.stderr,selectors.EVENT_READ,('err',r))
+                        if self._stop.is_set() and all(r['retired'] for r in self.records):
+                            self._terminal = True
+                            return
                     for key,events in sel.select(0.05):
-                        kind,r = key.data
-                        if kind == 'accept':
-                            with self._lock:
-                                if self._stop.is_set():
-                                    continue
-                                client,_address = self.listener.accept()
-                                self._acquire(client)
-                            continue
-                        if kind == 'client':
-                            if events & selectors.EVENT_READ:
-                                part = self._read(key.fd,QUEUE-len(r['to_child']))
-                                if part == b'': r['host_eof'] = True
+                        with self._lock:
+                            kind,r = key.data
+                            if kind == 'accept':
+                                with self._lock:
+                                    if self._stop.is_set():
+                                        continue
+                                    self._pending_client,_address = self.listener.accept()
+                                    self._acquire(self._pending_client)
+                                continue
+                            if kind == 'client':
+                                if events & selectors.EVENT_READ:
+                                    part = self._read(key.fd,QUEUE-len(r['to_child']))
+                                    if part == b'': r['host_eof'] = True
+                                    elif part is not None:
+                                        r['to_child'].extend(part); r['host_read'] += len(part); r['host_hash'].update(part)
+                                if events & selectors.EVENT_WRITE:
+                                    r['host_written'] += self._write(key.fd,r['to_host'],r['client_hash'])
+                            elif kind == 'in':
+                                r['child_written'] += self._write(key.fd,r['to_child'],r['input_hash'])
+                            elif kind in ('out','err'):
+                                cap = QUEUE-len(r['to_host']) if kind=='out' else STDERR_LIMIT+1-len(r['stderr'])
+                                part = self._read(key.fd,cap)
+                                if part == b'':
+                                    r['out_eof' if kind=='out' else 'err_eof'] = True
                                 elif part is not None:
-                                    r['to_child'].extend(part); r['host_read'] += len(part); r['host_hash'].update(part)
-                            if events & selectors.EVENT_WRITE:
-                                r['host_written'] += self._write(key.fd,r['to_host'],r['client_hash'])
-                        elif kind == 'in':
-                            r['child_written'] += self._write(key.fd,r['to_child'],r['input_hash'])
-                        elif kind in ('out','err'):
-                            cap = QUEUE-len(r['to_host']) if kind=='out' else STDERR_LIMIT+1-len(r['stderr'])
-                            part = self._read(key.fd,cap)
-                            if part == b'':
-                                r['out_eof' if kind=='out' else 'err_eof'] = True
-                            elif part is not None:
-                                if kind=='out':
-                                    r['to_host'].extend(part); r['child_read'] += len(part); r['output_hash'].update(part)
-                                else:
-                                    r['stderr'].extend(part)
-                                    if len(r['stderr']) > STDERR_LIMIT:
-                                        raise RelayRefused('RELAY_STDERR_BOUND')
+                                    if kind=='out':
+                                        r['to_host'].extend(part); r['child_read'] += len(part); r['output_hash'].update(part)
+                                    else:
+                                        r['stderr'].extend(part)
+                                        if len(r['stderr']) > STDERR_LIMIT:
+                                            raise RelayRefused('RELAY_STDERR_BOUND')
         except BaseException as exc:
             # Preserve handles/Popen/socket/queues; no cleanup or synthetic ACK.
-            self.original_error = exc
-            self.quarantined = True
+            with self._lock:
+                self.original_error = exc
+                self.quarantined = True
             # Keep this exact non-daemon owner and Popen originals alive.
             # No socket closure, child signal, replacement launch or removal.
             while True:
-                uncertain = any(r['proc'] is None for r in self.records)
-                live = False
-                for r in self.records:
-                    if r['proc'] is not None:
-                        try:
-                            r['returncode'] = r['proc'].poll()
-                            live = live or r['returncode'] is None
-                        except BaseException:
-                            uncertain = True
-                if not uncertain and not live:
-                    return
+                with self._lock:
+                    uncertain = self._pending_client is not None or any(r['proc'] is None for r in self.records)
+                    live = False
+                    for r in self.records:
+                        if r['proc'] is not None:
+                            try:
+                                r['returncode'] = r['proc'].poll()
+                                live = live or r['returncode'] is None
+                            except BaseException:
+                                uncertain = True
+                    if not uncertain and not live:
+                        return
                 time.sleep(0.05)
 
     def stop(self):
-        if self.quarantined:
-            raise RelayRefused('RELAY_QUARANTINED')
-        self._stop.set()
-        if self.thread is not None:
-            self.thread.join(self.admission['join_seconds'])
-        if self.thread is not None and self.thread.is_alive():
-            self.quarantined = True
-            raise RelayRefused('RELAY_JOIN_UNCERTAIN')
-        if self.quarantined or not self._terminal or any(not r['retired'] for r in self.records):
-            self.quarantined = True
-            raise RelayRefused('RELAY_RETIREMENT_UNCERTAIN')
+        with self._lock:
+            if self.quarantined:
+                raise RelayRefused('RELAY_QUARANTINED')
+            self._stop.set()
+            thread = self.thread
+        # Join outside _lock so the exact worker can earn terminal state.
+        if thread is not None:
+            thread.join(self.admission['join_seconds'])
+        with self._lock:
+            if thread is not None and thread.is_alive():
+                self.quarantined = True
+                raise RelayRefused('RELAY_JOIN_UNCERTAIN')
+            if (self.quarantined or self._pending_client is not None or not self._terminal or
+                    any(not r['retired'] for r in self.records)):
+                self.quarantined = True
+                raise RelayRefused('RELAY_RETIREMENT_UNCERTAIN')

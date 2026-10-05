@@ -1,0 +1,42 @@
+{
+  "schema": "act-relay-cure-inverse-v1",
+  "basis_commit": "b05ad8416eaa111cf48dd8a5dc82728577986b56",
+  "relay_predecessor": {
+    "bytes": 15522,
+    "sha256": "48bfca2a3d8b260135fd860901f598ffe5d75a277c34302b39ceacd7aff063e4"
+  },
+  "runner_predecessor": {
+    "bytes": 13192,
+    "sha256": "5b48e391bd38e695a89c775a434d35fa87925e3081b601fbe16134783150cf05"
+  },
+  "relay_changed_methods": [
+    "__init__",
+    "evidence",
+    "start",
+    "_acquire",
+    "_run",
+    "stop"
+  ],
+  "relay_unchanged_methods": [
+    "is_exact_thread",
+    "_read",
+    "_write",
+    "_ack"
+  ],
+  "runner_changed_function": "run",
+  "runner_whole_identifier_reverse_exact": true,
+  "runner_unchanged_top_AST": [
+    "ACTRunnerRefused",
+    "closed",
+    "read_file",
+    "json_bytes",
+    "pin",
+    "encoded",
+    "save",
+    "load_whole_witness",
+    "real_head",
+    "main"
+  ],
+  "subject_evaluation": false,
+  "UNRUN": true
+}

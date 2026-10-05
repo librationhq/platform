@@ -1,0 +1,43 @@
+--- runner@b05ad841
++++ runner@source-cure
+@@ -173,17 +173,17 @@
+         if case.id() != identity:
+             raise ACTRunnerRefused('ACT_TEST_ID') from None
+         cases.append(case)
+-    owner = None
++    owner_handle = None
+     def participant_alive():
+         # No caller-supplied success/liveness flag. These are current native thread
+         # facts and the actual frozen race participants; unknown liveness refuses.
+         if any(t is not threading.current_thread() and t.is_alive() and
+-               not (owner is not None and owner.relay_thread_is_owned(t))
++               not (owner_handle is not None and owner_handle.relay_thread_is_owned(t))
+                for t in threading.enumerate()):
+             return True
+         return any(t.is_alive() for t in getattr(witness.ActivationEnclosure,'_race_threads',()))
+     helper.bind_act_participants(participant_alive)
+-    owner = helper.prepare_act_owner()
++    owner_handle = helper.prepare_act_owner()
+     registry = [dict(test_id=v,labels=['primary'] if v == collector.E_IDS[0] else [],
+                      phases=list(collector.PHASES) if v == collector.E_IDS[0] else []) for v in selectors]
+     cap = collector.ACTCapture(cfg['evidence_root'],registry=registry,provenance=provenance,read_file=read_file,read_head=real_head)
+@@ -220,8 +220,8 @@
+             failures.append(dict(code='ACT_RETIREMENT_FAILURE',exception_type=type(exc).__name__))
+             cap.observer_boundary_failure(None)
+     result.printErrors()
+-    owner = helper.act_owner_snapshot()
+-    output = dict(schema_version=1,summary=cap.finish(),capture=cap.snapshot(),owner=owner,
++    owner_snapshot = helper.act_owner_snapshot()
++    output = dict(schema_version=1,summary=cap.finish(),capture=cap.snapshot(),owner=owner_snapshot,
+                   unittest=dict(tests_run=result.testsRun,failures=len(result.failures),errors=len(result.errors),
+                                 skipped=len(result.skipped),expected_failures=len(result.expectedFailures),unexpected_successes=len(result.unexpectedSuccesses),
+                                 successful=result.wasSuccessful(),observations=result.observations),failures=failures,
+@@ -229,7 +229,7 @@
+     save(Path(invocation['output']),encoded(output))
+     # The external owner must retain an unresolved live task and supervise process
+     # exit; this runner never kills unrelated processes or retries the test/cleanup.
+-    if output['participants_live'] or owner['state'] == 'QUARANTINED':
++    if output['participants_live'] or owner_snapshot['state'] == 'QUARANTINED':
+         return 2
+     return 0 if output['summary']['decision'] == 'COMPLETE_SUCCESS' and result.wasSuccessful() else 1
+ 

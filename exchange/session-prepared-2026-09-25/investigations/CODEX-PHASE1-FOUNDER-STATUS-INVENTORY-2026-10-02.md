@@ -618,3 +618,10 @@ ACT has an accepted plan and corrected fixed-candidate reader; A makes the relay
 #### Delivery update — 2026-10-05 13:46:12 UTC
 
 ACT06 closed successfully as a source-only observation: the selected cached Perl body and ELF declarations are verified. Startup, module availability and actual transport remain unproved. ACT's17-file implementation is locally frozen and independently reviewed with three required custody/result corrections; A repairs after the FD checkpoint, N checks. D resolves the smallest lawful startup/peer/psycopg qualification; existing helper migrations precede relay startup, so a transport-only claim cannot use that path unchanged. No new programme is armed. Q64's private-repository visibility correction is additive; its exact FD286 export hold remains. Q62/Q63 remain separate. Main, ledger statuses, unmeasured floors and runtime-clone obligations are unchanged.
+
+
+### Delivery-map delta — 2026-10-05 14:09:16 UTC
+
+Main unchanged a2eed0d; no new capability acceptance. FD: A's five-custody repair1e3b3ace is independently source-reviewed by N and root; five mock controls and native DEK/13-family/browser evidence remain unrun. D qualifies only the small mock-state invocation; exact uuid edge unresolved at this clock. ACT: three defects repaired/frozen with N/root source review; root PR306 now selects image-bound isolated startup plus actual byte/fault and genuine SQL proof, with distinct bootstrap/final admission and all custody boundaries. A next owns that complete source programme after root checkpoint; N checks. No native dispatch.
+
+Integration waits actual capability evidence and applicable gates. Remote record backup remains db0aee6; local620ab46 seven-record push rejected before execution, Q65 pending. FD286/1e3 source remains local under Q64. Q62/Q63 pending; Q59/Q60/Q61 settled. These holds do not stop source work. L12/DL1 prior integrated results remain valid at their original scope. Sixteen floors and runtime clone still unproved; no denominator/GREEN inflation.

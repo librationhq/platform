@@ -1,0 +1,100 @@
+{
+  "schema": "act-relay-cure-static-v1",
+  "AST_compile_only": true,
+  "subject_import_or_evaluation": false,
+  "UNRUN": true,
+  "original_static_receipt": {
+    "bytes": 2018,
+    "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
+  },
+  "relay_changed_methods": [
+    "__init__",
+    "evidence",
+    "start",
+    "_acquire",
+    "_run",
+    "stop"
+  ],
+  "runner_exact_identifier_reverse": true,
+  "accepted_handle_before_fallible_preparation": "pending slot assignment directly from accept precedes _acquire; complete record append precedes pending clear and Popen",
+  "synchronization": "shared reentrant lock: start, registration/state sweep, event mutations, catch/poll, stop; _acquire/_ack called only under locked _run. evidence uses same lock. select/join outside lock.",
+  "authoring_errors": [
+    {
+      "tool": "40ce3b",
+      "exit": 1,
+      "error": "AssertionError",
+      "cause": "substring check also matched intended pending-client name",
+      "effects": "before candidate save"
+    },
+    {
+      "tool": "1f5d78",
+      "exit": 1,
+      "error": "AssertionError",
+      "cause": "inverse substring substitution also rewrote unchanged act_owner_snapshot method name",
+      "effects": "before output save; corrected whole-identifier inverse exact"
+    }
+  ],
+  "unchanged_subjects": [
+    {
+      "path": "PLAN.md",
+      "bytes": 11697,
+      "sha256": "412febee7b396a66bfb2298d9b592ee2538c2a383bd80a3a7391c6022d234f55"
+    },
+    {
+      "path": "image_perl_reader-r1.py",
+      "bytes": 28264,
+      "sha256": "c6e0a7859f3769746b371d36ec14a5b461dc01304571c820ee34f7b4f92d74e7"
+    },
+    {
+      "path": "image_perl_reader.py",
+      "bytes": 28398,
+      "sha256": "66324b91f90075ac2db4a8c58efffe9308f2d54f4605822bf8d8541787713332"
+    },
+    {
+      "path": "IMAGE-READER-INVERSE.json",
+      "bytes": 2112,
+      "sha256": "45c5f829ee9917f6099c446db817e4879377ca2787997ecdaeadabefd341275e"
+    },
+    {
+      "path": "act0_relay_child.pl",
+      "bytes": 3978,
+      "sha256": "d557a6cf7c956e1327f3b98e53ddf93affe51a9d629380bc1f17fc2c6aaf5d7d"
+    },
+    {
+      "path": "RUNNER-SOURCE.diff",
+      "bytes": 3829,
+      "sha256": "765741983fcb008600af669223d4670e7fcd101296fbb2a5676f369cfc4c03ce"
+    },
+    {
+      "path": "RUNNER-INVERSE.json",
+      "bytes": 481,
+      "sha256": "06646f2e73788059b67e000fa7fa07f66ec60e185038092aaa06d67d447080da"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 30236,
+      "sha256": "b2a43b31c444e0ebeefc50f8391f4de766045aa94738aaf84d13bba8adb23f05"
+    },
+    {
+      "path": "packages/spine/tests/act0_capture.py",
+      "bytes": 30340,
+      "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+    },
+    {
+      "path": "HELPER-SOURCE.diff",
+      "bytes": 10134,
+      "sha256": "3f2c261f6c67deb2a77770354cc513f3025288f000b08de6d29817964e4058ae"
+    },
+    {
+      "path": "HELPER-INVERSE.json",
+      "bytes": 828,
+      "sha256": "2bb32e4623a84700df6d3e969ab427882d3177320ce255c32b558a981d56a5af"
+    },
+    {
+      "path": "STATIC-CHECKS.json",
+      "bytes": 2018,
+      "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
+    }
+  ],
+  "genuine_controls": "added designs only; no native construction or run"
+}

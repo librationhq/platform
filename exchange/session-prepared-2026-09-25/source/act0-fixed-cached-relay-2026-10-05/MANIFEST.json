@@ -1,6 +1,6 @@
 {
   "schema": "act-fixed-cached-relay-work-manifest-v1",
-  "status": "SOURCE_CHECKPOINT_UNRUN",
+  "status": "SOURCE_CUSTODY_SUCCESSOR_UNRUN",
   "maker": "A",
   "plan_maker": "N",
   "checker": "N implementation / D reader-results / root",
@@ -45,8 +45,8 @@
     },
     {
       "path": "act0_relay.py",
-      "bytes": 15522,
-      "sha256": "48bfca2a3d8b260135fd860901f598ffe5d75a277c34302b39ceacd7aff063e4"
+      "bytes": 16609,
+      "sha256": "44f8fe6447b751ac575ffa1fec2ee5c8f2bb3ff5d3c6c3c97af9a26367613897"
     },
     {
       "path": "act0_relay_child.pl",
@@ -55,8 +55,8 @@
     },
     {
       "path": "act0_runner.py",
-      "bytes": 13192,
-      "sha256": "5b48e391bd38e695a89c775a434d35fa87925e3081b601fbe16134783150cf05"
+      "bytes": 13247,
+      "sha256": "2687d4971763f9563badb7f93d93c7e40a9bb0198c1bba0faff28eb310f320f1"
     },
     {
       "path": "RUNNER-SOURCE.diff",
@@ -95,13 +95,33 @@
     },
     {
       "path": "CONTROL-CONTRACT.md",
-      "bytes": 2193,
-      "sha256": "28c74c0d84919c7fb5daa7aed0dc86d325633cc015747d0dca32f52ef4142285"
+      "bytes": 3381,
+      "sha256": "417a5df14b5e6dcc4c7f22e0f8c6b22f61ec0c92b9d054940deefd6d34825d77"
     },
     {
       "path": "HANDOFF.md",
-      "bytes": 6957,
-      "sha256": "980aad19d7a91e78df24a4d869fe323ee3c019c6d2d25a4c10b67d4b02a304d4"
+      "bytes": 9728,
+      "sha256": "2cb94635e34002836316968991d73550c9ab6fdc54c07ff52ea2393882bb0075"
+    },
+    {
+      "path": "RELAY-CURE.diff",
+      "bytes": 16573,
+      "sha256": "d5af66285fb05588aea4899b7a4209a972bea4bfee6d0d35efb1ff70324aec35"
+    },
+    {
+      "path": "RUNNER-CURE.diff",
+      "bytes": 2709,
+      "sha256": "411e95f67df87776e381e8e275876d16726aaa790a4294c01818d196825158b1"
+    },
+    {
+      "path": "RELAY-CURE-INVERSE.json",
+      "bytes": 919,
+      "sha256": "94b84ae861140430a6ae7b88f22bae3b2ef3316b665d2606bff754826378c1b1"
+    },
+    {
+      "path": "STATIC-CHECKS-CURE.json",
+      "bytes": 3293,
+      "sha256": "048df0adae0427d50bd81809ab4b5b48ccc95a2f3179b81d865a970ea7f551cb"
     }
   ],
   "five_subjects": [
@@ -115,7 +135,10 @@
     "fixed archive target and ELF metadata",
     "network-none helper/config schema2",
     "real duplex child/host and exact thread registry",
-    "runner exact relay source and thread binding"
+    "runner exact relay source and thread binding",
+    "runner distinct handle/snapshot",
+    "pending accepted-socket custody",
+    "shared relay state synchronization"
   ],
   "unchanged": [
     "PLAN fullbytes",
@@ -135,5 +158,101 @@
     "native byte/SQL bridge",
     "later E behavior"
   ],
-  "C_index_commit": "root owns; A made none"
+  "C_index_commit": "root owns; A made none",
+  "history": [
+    {
+      "commit": "b05ad8416eaa111cf48dd8a5dc82728577986b56",
+      "prior_manifest": {
+        "bytes": 4292,
+        "sha256": "a64e772f3ce08944d4bbefd19d25f17c058464cc3ff6c942dee38597132583a0"
+      },
+      "prior_files": [
+        {
+          "path": "PLAN.md",
+          "bytes": 11697,
+          "sha256": "412febee7b396a66bfb2298d9b592ee2538c2a383bd80a3a7391c6022d234f55"
+        },
+        {
+          "path": "image_perl_reader-r1.py",
+          "bytes": 28264,
+          "sha256": "c6e0a7859f3769746b371d36ec14a5b461dc01304571c820ee34f7b4f92d74e7"
+        },
+        {
+          "path": "image_perl_reader.py",
+          "bytes": 28398,
+          "sha256": "66324b91f90075ac2db4a8c58efffe9308f2d54f4605822bf8d8541787713332"
+        },
+        {
+          "path": "IMAGE-READER-INVERSE.json",
+          "bytes": 2112,
+          "sha256": "45c5f829ee9917f6099c446db817e4879377ca2787997ecdaeadabefd341275e"
+        },
+        {
+          "path": "act0_relay.py",
+          "bytes": 15522,
+          "sha256": "48bfca2a3d8b260135fd860901f598ffe5d75a277c34302b39ceacd7aff063e4"
+        },
+        {
+          "path": "act0_relay_child.pl",
+          "bytes": 3978,
+          "sha256": "d557a6cf7c956e1327f3b98e53ddf93affe51a9d629380bc1f17fc2c6aaf5d7d"
+        },
+        {
+          "path": "act0_runner.py",
+          "bytes": 13192,
+          "sha256": "5b48e391bd38e695a89c775a434d35fa87925e3081b601fbe16134783150cf05"
+        },
+        {
+          "path": "RUNNER-SOURCE.diff",
+          "bytes": 3829,
+          "sha256": "765741983fcb008600af669223d4670e7fcd101296fbb2a5676f369cfc4c03ce"
+        },
+        {
+          "path": "RUNNER-INVERSE.json",
+          "bytes": 481,
+          "sha256": "06646f2e73788059b67e000fa7fa07f66ec60e185038092aaa06d67d447080da"
+        },
+        {
+          "path": "packages/spine/tests/db_util.py",
+          "bytes": 30236,
+          "sha256": "b2a43b31c444e0ebeefc50f8391f4de766045aa94738aaf84d13bba8adb23f05"
+        },
+        {
+          "path": "packages/spine/tests/act0_capture.py",
+          "bytes": 30340,
+          "sha256": "0fb77ef07476b405616c2d94bbb4df93a0921326e334e6ebef32f33c47e3c2fd"
+        },
+        {
+          "path": "HELPER-SOURCE.diff",
+          "bytes": 10134,
+          "sha256": "3f2c261f6c67deb2a77770354cc513f3025288f000b08de6d29817964e4058ae"
+        },
+        {
+          "path": "HELPER-INVERSE.json",
+          "bytes": 828,
+          "sha256": "2bb32e4623a84700df6d3e969ab427882d3177320ce255c32b558a981d56a5af"
+        },
+        {
+          "path": "STATIC-CHECKS.json",
+          "bytes": 2018,
+          "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
+        },
+        {
+          "path": "CONTROL-CONTRACT.md",
+          "bytes": 2193,
+          "sha256": "28c74c0d84919c7fb5daa7aed0dc86d325633cc015747d0dca32f52ef4142285"
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 6957,
+          "sha256": "980aad19d7a91e78df24a4d869fe323ee3c019c6d2d25a4c10b67d4b02a304d4"
+        }
+      ],
+      "different_review": {
+        "bytes": 6262,
+        "sha256": "e6e407ee1299e36eaa6e2d701158be37be5cf1e1eb1a497d8a14cf459f4c5f42"
+      },
+      "scope": "three source custody defects only; runtime unrun"
+    }
+  ]
 }

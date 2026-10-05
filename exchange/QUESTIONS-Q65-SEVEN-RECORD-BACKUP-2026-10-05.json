@@ -1,0 +1,34 @@
+{
+  "question_id": "Q65",
+  "status": "SAVED_PENDING_FOUNDER_ANSWER",
+  "observed_clock_before_save": "2026-10-05 13:53:38 UTC",
+  "question": "Q65 — Authorize the exact seven-record recovery backup that automatic approval stopped?\n\nThe local commit is 620ab46ebcb22ae2898ba73b6ee0cfc87cda0523, tree 2386a8ba509295c3f6c225eb31665ed03c30d365, sole parent db0aee6a66e6cab7cda3e5475090342193904e31. The destination is the existing codex/dl1-ledger-evidence-checkpoint-20261005 branch in https://github.com/librationhq/platform. The push was rejected before execution; no retry occurred.\n\nThe exact payload is six ordinary records—Q64, its separate repository-visibility correction, two independent command/source reviews, the ACT06 source-result review and the relay implementation findings—plus the recovery pointer. A different checker and I read the complete additions and verified byte equality, preserved pointer history and exactly seven changed paths. It contains no implementation source, private proposal/capture, settings body, held continuation ancestry or account coordinates. GitHub currently reports the repository as private.\n\nFIRST RECOMMENDATION — authorize the one normal push of this exact commit to this exact branch, followed by remote equality verification. This is the strongest prepared preservation road: another computer can recover the pending decision, observed source fact and known implementation defects. The person/maintainer cost is sharing these inspected technical records with the repository's access holders. It does not establish working transport, accepted product behavior or a passing floor.\n\nSECOND RECOMMENDATION — keep this exact publication held and retain the clean local commit. Source repair and review continue independently, but these seven records remain dependent on this computer.\n\nThe automatic reviewer said the payload and destination lacked specific trusted authorization. Your standing refusal rule requires this release. This authorizes only the seven-record commit, not the separately held FD286 source push, later source successors, main landing, private evidence, runtime/paid/provider/person actions, sealed edits, history changes or future refusals. Q62–Q64 remain separate.",
+  "options": [
+    "Authorize the exact seven-record backup to the named branch (Recommended)",
+    "Keep the seven-record push held; continue independent work"
+  ],
+  "refusal": {
+    "action": "git push origin 620ab46ebcb22ae2898ba73b6ee0cfc87cda0523:refs/heads/codex/dl1-ledger-evidence-checkpoint-20261005",
+    "execution": "Rejected before execution; no native session or remote mutation",
+    "verbatim": "This action was rejected due to unacceptable risk.\nReason: The push exports a seven-record evidence payload to a remote branch whose trust and exact destination authorization are not established by trusted user content; sensitive egress requires explicit payload-and-destination authorization.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval."
+  },
+  "evidence": {
+    "maker": "N record preparation; root bba4b0 independent full copy and pointer verification",
+    "commit_verification": "N e5891d; root d9012b/bb8e49",
+    "pointer": {
+      "bytes": 60587,
+      "sha256": "0abe5f69cc9da5ed7a746be206fba2b6fd219c0b660807bcb76db7b70ed32a79",
+      "preserved_prefix_bytes": 58595,
+      "preserved_prefix_sha256": "6c80543c3c7fdd4da49df641030530245194ba164d254a3b68b17f6fba28350d"
+    },
+    "paths": [
+      "exchange/QUESTIONS-Q64-FD1C-UNFINISHED-SOURCE-BACKUP-2026-10-05.json",
+      "exchange/QUESTIONS-Q64-VISIBILITY-CORRECTION-2026-10-05.json",
+      "exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-FIXED-PERL-SOURCE-COMMAND-INDEPENDENT-DOOR-2026-10-05.md",
+      "exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-FIXED-PERL-COMMAND-QUALIFICATION-INDEPENDENT-DOOR-2026-10-05.md",
+      "exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-FIXED-PERL-SOURCE-RESULT-INDEPENDENT-DOOR-2026-10-05.md",
+      "exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-FIXED-CACHED-RELAY-IMPLEMENTATION-INDEPENDENT-DOOR-2026-10-05.md",
+      "exchange/RECOVERY-CHECKPOINT-2026-10-05.md"
+    ]
+  }
+}

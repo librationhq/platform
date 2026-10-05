@@ -16,3 +16,12 @@ The first reader is source-fact-only. These native controls require an independe
 | Host SQL | Real fictional PostgreSQL preparation and genuine host psycopg/result over listener, connection-refused negative/restored positive; container pg_isready alone cannot pass. |
 
 Retain actual argv/E/source/prelaunch ownership, outer handle, actual byte/control observations, per-child correlation/PID, native terminal and exact retirement. Count summaries alone are insufficient. Setup/apparatus failure is not meaningful red. No forced kill or automatic retry. Actual endpoint/native carrier source construction and its operation bindings remain owed, not claimed implemented by this control contract.
+
+## Custody-cure discriminators (source designs; UNRUN)
+
+- Fail UUID/hash preparation after a genuine accepted connection. Require the exact pending socket owner-held, pending_accepted true, original exception retained, quarantine and no close/signal/removal/replacement. Quarantined generation must refuse reuse.
+- Snapshot concurrently with genuine bounded duplex partial writes and ACK/native exit. Every snapshot is one lock-consistent cut. Final independently joined counters/hashes/EOF/queues/ACK/exit/retirement must agree; intermediate incomplete cuts cannot pass. Acquisition failure retains uncertainty.
+- Keep the exact owner relay thread live while result snapshot is a dictionary. Participant checking still uses owner_handle; every other real participant counts. RESULT must preserve quarantine instead of the former AttributeError.
+- Earn join timeout and later natural completion separately: timeout leaves owner quarantine/removal refusal even if worker later ACKs/closes. No frozen-socket or automatic-recovery assertion.
+
+No native control is built or run by this correction. A mock, stipulated success flag or local count cannot earn these future owned-carrier facts.

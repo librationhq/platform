@@ -33,3 +33,19 @@ CONTROL-CONTRACT.md defines real-byte/fault and genuine host-psycopg discriminat
 The initial reader23-unit description was inaccurate: actual unchanged complete AST count22. D's missing final-hardlink nomination was corrected without target access. Root found START's single dollar caused by my authoring substitution; literal actual Perl PID double-dollar was restored before freeze. Relay import ordering was also corrected before loaded-source comparison. Prior pins remain historical, never current operation bindings. An inert documentation-authoring JavaScript delimiter SyntaxError occurred before any command or save; corrected without effects.
 
 STATIC-CHECKS records AST/compile and exact source comparisons only. Perl was not compiled/evaluated. A performed no C index/commit/push. This checkpoint needs D/root source review before any backup, command or result acceptance.
+
+## Three-finding custody successor (2026-10-05)
+
+Parent b05ad841 source and prior receipts remain history. N implementation door6262/e6e407ee and root confirmed three defects. SOURCE_CUSTODY_SUCCESSOR_UNRUN; no subject operation, index change or commit by A.
+
+Runner keeps owner_handle for participant_alive and uses separate owner_snapshot result data. Whole-identifier inverse recovers all previous runner bytes. Only run changes among existing top-level functions; witness/carrier/selectors are unchanged.
+
+Each accept result is assigned directly to self._pending_client under the shared lock before UUID/hash/queue/argv/Popen preparation. A complete registered record precedes pending-slot clear. Failure retains the pending socket or record, original exception and owner quarantine. evidence includes pending_accepted without handle or wire serialization. Unknown acquisition remains unresolved; no close/signal/removal/replacement is invented.
+
+The shared reentrant lock protects start state, complete selector/state sweeps, each event's counters/hashes/queues/native poll/ACK/retirement, quarantine polling and stop state. evidence uses that lock. Selector wait and bounded thread join occur outside it. Popen acquisition can delay a snapshot while holding the lock; no evidence/deadline success is fabricated. Intermediate snapshots are coherent cuts, not completion claims.
+
+Join timeout latches relay and owner quarantine, refusing removal/reuse. An existing worker may later naturally drain, ACK and close sockets; that does not clear quarantine. The exception branch preserves handles and polls original child status without signals. Prior prose must not be read as freezing all subsequent socket mutation.
+
+RELAY-CURE.diff, RUNNER-CURE.diff, RELAY-CURE-INVERSE and STATIC-CHECKS-CURE preserve the exact delta and old pins. Original static/inverse receipts remain exact. Inert authoring40ce3b returned1/AssertionError before candidate save (substring predicate matched intended pending name); 1f5d78 returned1/AssertionError before output save (inverse substring replaced part of unchanged method name). Corrected whole-identifier reversal is exact. Python parse/compile only, no subject evaluation.
+
+Helper/child/reader/PLAN/capture/admission requirements remain unchanged. No proposed startup-admission alteration is included. Separately reported06 executable metadata is not this package's transport/startup/Socket evidence. CONTROL-CONTRACT adds discriminating designs only. Peer-to-database byte/SQL controls, endpoint/native carrier, wrong-thread/generation/overlap controls, effective environment, complete suppliers/runtime and numeric registration remain unbuilt/unqualified. Different N/root review and separate qualified dispatch remain required.
