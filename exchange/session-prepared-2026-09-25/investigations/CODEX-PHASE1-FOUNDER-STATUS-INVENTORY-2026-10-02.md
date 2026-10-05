@@ -372,3 +372,14 @@ The full active handoff carries exact commit, result and invocation identities. 
 | Recoverable work | New seven-record backupa229c511 verified remotely, earlier466860/c175/d622 backups retained. Original source clone71fde remains source-only evidence. | Root owns preservation; original continuation ancestry/private evidence remain local within holds. Operational stranger reproduction incomplete. |
 
 One overbroad backup verification loop was stopped and disclosed; no source content was published, reached subset unknown. N's replacement check used only the seven selected files and Git metadata. Full incident and exact current evidence are in the latest active handoff. No pending founder question or new platform acceptance.
+
+
+## Delivery delta — 2026-10-05 00:57:51 UTC
+
+- Shared authority records: A2 COMPLETE on main e961009e; exact PR/independent review, main CI and clean local/GitHub equality verified. A1 remains complete. B is next under A/N, from this actual main.
+- Delivery receipts: all five R257 local commands at38504/tree1768 ACCEPTED within scope; two waivers, warnings and original recording/custody failures preserved. Later combined tree/normal landing remain UNDERWAY. D closes attestation; A integrates; N checks.
+- Reporting without JavaScript: D has authored native route/service, SQL draft, app/drain hooks and frontend entry changes on isolated17aecbdb basis. Source freeze/commit and all product runtime witnesses remain owed; existing meaningful incumbent failure is retained. This is unverified implementation, not a working-capability claim.
+- Fictional-only activation: support26 remains accepted; A's finite four-E invocation qualification is underway, native baseline UNRUN. No invented aggregate deadline or forced cleanup.
+- Consent recovery and operational stranger reproduction: still incomplete at their earlier exact scopes. Eight-file D1 export hold remains. No ledger GREEN or measured-floor advancement is inferred.
+
+No prepared founder question is pending. Existing remote backups remain verified; current continuation/private evidence are not thereby exported. The full active handoff carries identities, owners, holds and next actions.
