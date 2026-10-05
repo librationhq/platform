@@ -60,3 +60,5 @@ STATIC-CHECKS-CLEANUP.json records exact previous/successor source identities an
 The source also requires native pg_locks absence of the exact generated 64-bit advisory key on the retained blocker before acquisition; an occupied key is refused without adoption. No global lock or process inventory is claimed.
 
 Authoring failure preserved: cc7c2c native1, line38 AssertionError before staging/commit. A metadata helper stripped the leading porcelain status space and misparsed the first path. Read-only125b47 proved only the seven assigned paths; the corrected parser preserves that space. This was not a guard refusal or subject execution.
+
+Final source-edge correction: an explicit cut release may fail after native unlock but before its capture. A release-attempt latch now refuses any second native unlock, including finalization; the original failure and uncertain lock custody remain quarantined. Source checkpoint0cf536af is preserved as the immediate predecessor. No native release occurred during authoring.

@@ -16,8 +16,8 @@
         "Faults.drain_barrier"
       ],
       "new": {
-        "bytes": 22538,
-        "sha256": "4211c636db6456924e2113cd83f0d2cb6cf211212536c7c99e1a8e6c7422522d"
+        "bytes": 22763,
+        "sha256": "6b796ff95b996943880a5662b3b1d42136eca33966e09559f4e6c60ed2a8912d"
       },
       "new_units": [
         "BarrierCustody.__init__",
@@ -67,8 +67,8 @@
     }
   },
   "handoff_append": {
-    "bytes": 4421,
-    "sha256": "6549495dd68913bfa51987e9c276688b73511bdebf0642b101fb4f2bd8be3636"
+    "bytes": 4797,
+    "sha256": "dceb09eb29fb67af85bca4be311b85d8fb7fe1e9598f5d5a245f1e9da56d3f1b"
   },
   "new_control": {
     "bytes": 3909,
@@ -84,6 +84,14 @@
     "Native setup SQLSTATE22012 after function CREATE before trigger CREATE; rollback/catalog/lock custody",
     "Actual exclusive native-000000 capture collision preserves native primary and refuses complete receipt"
   ],
+  "release_latch_successor": {
+    "preserved_commit": "0cf536af02c97e8a9b06c131aa9d1eb996040ad0",
+    "previous_source": {
+      "bytes": 22538,
+      "sha256": "4211c636db6456924e2113cd83f0d2cb6cf211212536c7c99e1a8e6c7422522d"
+    },
+    "scope": "Release-attempt latch refuses uncertain repeat; AST/compile only, UNRUN"
+  },
   "runtime": "ALL_PRIOR_AND_NEW_CONTROLS_UNRUN",
   "schema_version": 1,
   "scope": "Only named barrier setup/partial native DDL retirement and original error-capture preservation; no complete apparatus claim.",

@@ -1,6 +1,7 @@
 {
   "history": {
     "correction": "Barrier setup custody and error-capture no-mask gaps; prior unconditional HANDOFF claim superseded additively.",
+    "intermediate_cleanup_commit": "0cf536af02c97e8a9b06c131aa9d1eb996040ad0",
     "preserved_commit": "09223641f58162cb6fbc9246236b021ddea36af4",
     "prior_handoff": {
       "bytes": 7998,
@@ -17,8 +18,8 @@
       "sha256": "2a8356e99c8ecef95e81e3dbced129a9bfb308b7a7dfcc9c6f181dfdfcbc8ca6"
     },
     "HANDOFF.md": {
-      "bytes": 12419,
-      "sha256": "e8de0ab22d48a14c1f2874e5f3458efe0162d86e9dd79b49f83ad10b0cd839cb"
+      "bytes": 12795,
+      "sha256": "1cc49f579488d4dc61a683728743046094178a471e41ce2c5862adc6559724df"
     },
     "IN_PROGRESS-MANIFEST.json": {
       "bytes": 4398,
@@ -33,8 +34,8 @@
       "sha256": "02955f353656ba77d5c277163a4bfa8fc96a6b8c3c1a6b670353f01e11526778"
     },
     "STATIC-CHECKS-CLEANUP.json": {
-      "bytes": 4881,
-      "sha256": "dc77e2a7e4bdf2020d808652088fc309260b949781a893af52ce110cae22fa8a"
+      "bytes": 5209,
+      "sha256": "6d1123516586e5e92e7bf139c687c468d684904506aff8c57118b7c452b802b0"
     },
     "__init__.py": {
       "bytes": 84,
@@ -49,8 +50,8 @@
       "sha256": "28948318b2b5ba8ec5536395ddb099cc87f2b1e2822dbd504e659ba9d54755e4"
     },
     "native_faults.py": {
-      "bytes": 22538,
-      "sha256": "4211c636db6456924e2113cd83f0d2cb6cf211212536c7c99e1a8e6c7422522d"
+      "bytes": 22763,
+      "sha256": "6b796ff95b996943880a5662b3b1d42136eca33966e09559f4e6c60ed2a8912d"
     },
     "native_fixture.py": {
       "bytes": 15141,

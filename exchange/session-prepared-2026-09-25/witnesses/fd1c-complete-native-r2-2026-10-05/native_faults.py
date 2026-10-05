@@ -59,6 +59,7 @@ class BarrierCustody:
         self.role = None
         self.blocker_pid = self.f.blocker.info.backend_pid
         self.lock_attempted = self.lock_acquired = self.lock_released = False
+        self.release_attempted = False
         self.setup_attempted = self.retired = False
         self.trigger_signature = None
         self.retirement_error = None
@@ -116,6 +117,9 @@ class BarrierCustody:
             self.cut.allowed.set()
             return
         if self.lock_attempted:
+            if self.release_attempted:
+                raise ApparatusFailure("prior uncertain advisory release; retain custody without retry")
+            self.release_attempted = True
             if self.f.blocker.info.backend_pid != self.blocker_pid:
                 raise ApparatusFailure("barrier blocker identity changed; retain lock custody")
             row = self.f.blocker.execute("SELECT pg_advisory_unlock(%s)", (self.key,)).fetchone()
