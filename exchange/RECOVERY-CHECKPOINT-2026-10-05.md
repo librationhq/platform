@@ -304,3 +304,12 @@ ACT R5 returned native 0 and established only the selected cached Debian12/bookw
 No held bodies, raw/private proposals, captures, configuration, whole continuation ledgers or held ancestry are exported by this checkpoint. Private evidence remains in its separately authorized custody. All new runtime/product/landing/floor and runtime-clone acceptance remains owed. This pointer is navigation and source recovery, not completion evidence.
 
 Scope addition before commit: root selected one further exact ordinary leaf, investigations/CODEX-FD1C-ENVELOPE-CREATION-SOURCE-QUALIFICATION-2026-10-05.json (3209 / 96e98d99473bbf822e4d190fe6c3c526429b7f076588345c6eb97a81a43fd67a), under the prepared record. It qualifies only the named ordinary envelope-creation and registry source spans for the existing fixture assignment, with no held-source override or runtime grant. The completed checkpoint therefore has eleven new leaf copies and this pointer, twelve changed paths total. The preceding ten-copy preparation remains recorded.
+
+
+## ACT plan and FD recovery findings: ordinary source preservation
+
+This checkpoint adds exactly four coordinate-free records: N's ACT PLAN11697/412febee, D's independent plan door8113/3faa7cef, root's source-only disposition3289/ef011e13, and N's FD recovery door10202/4e3f87e7. The ACT plan is accepted for source preparation with all five D conditions; A now owns implementation and D independently checks. Perl/Socket availability, effective startup environment, complete source closure, exact future operations and byte/EOF/exit/retirement bridge remain unproved. No new archive, executable, socket, container or SQL action follows; R5 remains only its selected OS-source fact and00–05 stay closed. Ongoing implementation is excluded from this copy.
+
+FD286f66db3da32fb9e6c50aa84bfb9848640665e0/tree5bc139c17464994bb3a94ec8918e4530303eee5d remains a clean, source-only IN_PROGRESS checkpoint. The independent door records five required custody/erasure corrections, preserved behavioral assertions/history and genuine but UNRUN source controls. It permits honest source preservation, not apparatus readiness or native acceptance; remote preservation of that source is separate and is not established by these record copies.
+
+This adds no baseline approval, binding, product/floor/Phase1 acceptance or runtime result. Q62/Q63 retain their pending purpose-specific status. Original C ancestry/private captures/excluded inputs remain outside this backup; main and previous CI/clone evidence keep their exact earlier scopes.
