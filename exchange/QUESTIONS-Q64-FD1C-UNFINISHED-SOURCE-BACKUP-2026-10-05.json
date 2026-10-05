@@ -1,0 +1,38 @@
+{
+  "question_id": "Q64",
+  "status": "SAVED_PENDING_FOUNDER_ANSWER",
+  "observed_clock_before_save": "2026-10-05 13:14:59 UTC",
+  "question": "Q64 — Back up the exact unfinished reporting-recovery source, with its known defects explicitly preserved?\n\nAutomatic approval review stopped the normal push before execution. The exact local commit is 286f66db3da32fb9e6c50aa84bfb9848640665e0, tree 5bc139c17464994bb3a94ec8918e4530303eee5d; its sole parent 218b2f5c891156bfce3688854229854ba3e82f60 is already backed up. The new branch destination is codex/fd1c-witness-recovery-20261005. No push ran.\n\nA different checker and I verified the exact ten changed paths, clean source/index agreement, preserved assertions and history, and absence of the held continuation ancestry. The checker inspected the complete changed payload and found no private captures, account coordinates, credentials or real person data. Five process-custody and erasure-setup defects remain; all native controls are UNRUN. This is useful unfinished work, not accepted capability.\n\nFIRST RECOMMENDATION — explicitly authorize one normal push of that exact commit to that exact branch, then remote equality verification and an ordinary recovery-pointer update. Keep the independent finding record alongside its recovery references. Preserve all five gaps: no automatic signal after quarantine; unresolved database children must block lifecycle cleanup; complete partial acquisition and once-only terminal evidence; protected fresh-child setup and readiness failures; and genuine pre-erasure source-key registration. This is the most ambitious credible preservation road: another computer can recover the implementation while repairs continue locally.\n\nPerson and maintainer consequences: unfinished source with known defects becomes public, so it must remain clearly marked IN_PROGRESS and must not be used as passing evidence or merged on that basis. Remote backup reduces the risk of losing work or rebuilding it. Publishing this branch performs no test, database, provider or real-person action.\n\nSECOND RECOMMENDATION — keep this exact push held and preserve the local commit plus the already-authorized independent finding records. Continue repairs. This avoids publishing the unfinished successor now, but its source remains dependent on this computer until a later qualified backup is authorized.\n\nThis releases only the refused exact commit/destination backup and limited coordinate-free pointer, not publication of arbitrary successors, main landing, runtime execution, paid runs, held-source access, private evidence, sealed changes, real-world activation or future refusals. ACT implementation and FD repairs continue independently; Q62 and Q63 remain separate.",
+  "options": [
+    "Authorize the exact FD286 branch backup and recovery pointer (Recommended)",
+    "Keep this source push held; continue local repairs"
+  ],
+  "refusal": {
+    "action": "git push origin 286f66db3da32fb9e6c50aa84bfb9848640665e0:refs/heads/codex/fd1c-witness-recovery-20261005",
+    "result": "Rejected before execution; no process session or remote mutation",
+    "verbatim": "This action was rejected due to unacceptable risk.\nReason: This pushes the full unfinished FD286 source to a remote branch; although general instructions support backups, the transcript does not specifically authorize exporting this exact source payload to that destination, and the source remains unaccepted with known custody gaps.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval."
+  },
+  "evidence": {
+    "independent_door": "exchange/session-prepared-2026-09-25/doors/CODEX-FD1C-RECOVERY-SUCCESSOR-INDEPENDENT-DOOR-2026-10-05.md",
+    "independent_door_bytes": 10202,
+    "independent_door_sha256": "4e3f87e70d64d07d7404eb2e11bb7a70eb0d1d2d8ca3b61f3479ff601c9090c8",
+    "root_source_check": "6c601d",
+    "root_headers": "66b9d6",
+    "remote_absence": "0d5140 then016aef; native0; no matching ref",
+    "changed_path_count": 10,
+    "changed_root": "exchange/session-prepared-2026-09-25/witnesses/fd1c-complete-native-r2-2026-10-05/",
+    "changed_files": [
+      "HANDOFF.md",
+      "MANIFEST.json",
+      "STATIC-CHECKS-RECOVERY.json",
+      "fresh_app_child.py",
+      "native_faults.py",
+      "native_fixture.py",
+      "native_lifecycle.py",
+      "native_recovery.py",
+      "normal_mount.py",
+      "test_setup_custody.py"
+    ]
+  },
+  "no_new_execution_authority": true
+}

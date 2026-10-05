@@ -313,3 +313,15 @@ This checkpoint adds exactly four coordinate-free records: N's ACT PLAN11697/412
 FD286f66db3da32fb9e6c50aa84bfb9848640665e0/tree5bc139c17464994bb3a94ec8918e4530303eee5d remains a clean, source-only IN_PROGRESS checkpoint. The independent door records five required custody/erasure corrections, preserved behavioral assertions/history and genuine but UNRUN source controls. It permits honest source preservation, not apparatus readiness or native acceptance; remote preservation of that source is separate and is not established by these record copies.
 
 This adds no baseline approval, binding, product/floor/Phase1 acceptance or runtime result. Q62/Q63 retain their pending purpose-specific status. Original C ancestry/private captures/excluded inputs remain outside this backup; main and previous CI/clone evidence keep their exact earlier scopes.
+
+## ACT06 source fact and unfinished implementation records — 2026-10-05
+
+This checkpoint adds exactly six ordinary records: original Q64, its separate visibility correction, D's fixed-Perl source/command and result doors, N's independent command qualification, and N's implementation findings. Their copied bytes retain their original identities; no implementation source, private proposal, capture, settings body or continuation ancestry is included.
+
+Q64 remains pending for the exact FD286 commit/destination backup. The rejected source push remains held; these record copies neither retry it nor establish source recovery. Repository metadata dc031b then2684ab returned private=true and visibility=private. The separate correction preserves the original question and clarifies remote access holders versus globally public access; no repository visibility change is claimed.
+
+ACT06 terminated native0 and established SOURCE_FACT_ONLY for the fixed cached Perl body and declared ELF names. Root accepted that bounded result (3c7a44/38dae7). It earns no executable operation, Socket/startup, transport, SQL, isolation or E1–E4 proof. Original 00–05 evidence and failures remain preserved.
+
+The 17-file relay implementation remains local and UNRUN. Root accepted N's source findings at a93b79: owner/snapshot shadowing, accepted-socket custody before fallible preparation, and incoherent live snapshots require coherent repair. Endpoint/carrier controls and supplier/environment qualification remain unfinished. No source backup or complete apparatus acceptance follows from these record copies.
+
+PS156 fixed-candidate applicability remains locally recorded at settings98714/1061a996c2d59226df762b273f0c3372cf3f0aa3effd40ebdf6e8813b6d9cf26, including suffix2860/954933d41d27129e11d140200b764c0e9c63b9fdf8995e37536042b585f17d9d. Only those identities are cited here. Q62 and Q63 remain separately pending; no runtime, source-hold, binding, gate, floor or landing authority is inferred.
