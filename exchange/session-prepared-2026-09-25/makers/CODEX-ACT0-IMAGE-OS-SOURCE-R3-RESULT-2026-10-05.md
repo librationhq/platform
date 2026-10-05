@@ -51,3 +51,26 @@ All original handles are terminal; no container, payload, network or volume life
 One reused02 preparation summary key was imprecisely named as archive absence. Its actual absence list excluded image.tar; the complete intent explicitly bound the present archive. That reporting limitation is preserved without altering any original receipt.
 
 The concrete unresolved join is selected config-byte digest versus the captured image Id. Neither corruption nor an image-store/namespace explanation is proved. A separately authorized bounded source-level diagnosis and different review must resolve that join before any correction or later dispatch. No OS, executable, transport, host-driver, E1–E4 behavior, global isolation or product acceptance follows. Original R2, relay and native fixture failures remain intact.
+
+## Additive 03 diagnostic and R4 observation — 2026-10-05
+
+D/Codex records closed source-inspection results only. The original 5636-byte handback (SHA256 7a63eb02ef5afbb11a1a0a3d06956d104d2094c834e956989d59f7ba117d8070) is preserved.
+
+The separately qualified 03 identity diagnostic ended native 2, with a verified image-index observation and unresolved traversal boundary. Its result is 2045 bytes / SHA256 0a71e8fe7f37285ec2a83046fc32446765e6189ddd615faff1cc35df2d4250e5. It did not establish an OS fact. The source reader was then corrected and independently qualified as R4; earlier 00–03 commands were not repeated.
+
+R4 source/operation basis: doors/CODEX-ACT0-IMAGE-OS-SOURCE-R4-INDEPENDENT-DOOR-2026-10-05.md, 4572 bytes / SHA256 e6e2009a9522fb6a6f61c738855ceda712ebd0ebfbb176fa01e7bb097508e3eb. Frozen SOURCE-INSPECTOR-R4.py is 22342 bytes / SHA256 0e17af10b79e880f39db3a93b41ccdc8f9b101f7cc8a82f55ec9770912f4422f; INVOCATION-R4.json is 13097 bytes / SHA256 9e38ea52122310393186a7b3ceebf4d8d11b010675686d15e10bdafc9c01a7b2. Completed PS156 R4 registration is exchange/PROVISIONAL_SETTINGS.md prefix 92985 bytes / SHA256 731fedaa4a16cae39e05bebabdc6221c960beaa7b63cefd4e0226dcfa41f489b, including the 2483-byte suffix after byte 90502. Registered caps are 512 MiB per decoded pass and 2 GiB aggregate, with the existing 120-second observation boundary. They do not establish an exact RSS ceiling or hard interruption of a native library call.
+
+Fresh preparation 312c06 ended native 0: exact 299 supplier pins, source/runtime identities, stable retained archive, closed 00/01/03 records, private ownership/modes and seven future record absences joined. The exact private command is 610 bytes / SHA256 ed9bc96223b6eb308f0a127750116eff94945d859d9f256e7e2fa1b52c0a1fa1; prelaunch intent is 82433 bytes / SHA256 946448d69729ccacd9b74b82721b4268ee99ecfc0dd7454b3aac90d3af171810. Root independently inspected these before separate once-only dispatch.
+
+Actual reader tool ea6295 ended native 1, returning no session handle. Observed tool wait was 0.226981209 seconds; native start/end times remain null. Complete closed stdout records SOURCE_REFUSED / FINAL_PATH_LINK_OR_NONREGULAR for the selected etc/os-release link header. Complete stderr preserves the reader's SourceStop. This is an ordinary own-reader refusal, not a harness or approval rejection. The reader can stop at an intermediate layer before the full overlay; this observation therefore proves neither the final filesystem target nor OS identity. SOURCE-FACT-R4.json is absent. No link follow, alternate target, automatic retry, acquisition, container/payload execution or cleanup occurred.
+
+Closed private evidence uses these relative basenames:
+
+| Record | Bytes | SHA256 |
+|---|---:|---|
+|04-SOURCE-INSPECTION-R4.stdout.bin|266|8f627b9cdf114e91de782269feab0871b55310b8bc68bbff180a2f23f1de27cf|
+|04-SOURCE-INSPECTION-R4.stderr.bin|616|a5c28c98bea394301e94a340b995052830f8913cf688d0b319ace5cc0917ba22|
+|04-SOURCE-INSPECTION-R4.terminal.json|806|27b62d6d5f585a52258f84ccefe50feddbb490a2ab3db06b87caa6b7ec9910f5|
+|04-SOURCE-INSPECTION-R4.tool-receipt.json|961|fe1467dd3c1ec023c5a69332319393fc67344cab8e2d74220a7485e62ff77ce2|
+
+Terminal save c560eb and actual tool-receipt save d479f0 each ended native 0; complete closed-record inspection b3ab2b ended native 0. These successful custody operations do not turn the reader's native 1 into success. Raw commands, local coordinates, archive contents and diagnostic streams remain private. Root adjudication is owed before any further source examination; OS, executable, transport and behavioral qualification remain unproved.

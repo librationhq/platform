@@ -1,0 +1,13 @@
+{
+  "question_id": "Q61",
+  "ruling": "R261",
+  "answer_verbatim": "Authorize the exact four-unit read and brief correction (Recommended)",
+  "source": "Founder response in the live Codex conversation",
+  "record_clock_utc": "2026-10-05 09:37:26 UTC",
+  "answer_time_utc": null,
+  "question_reference": "exchange/QUESTIONS-Q61-LEDGER-POLICY-SOURCE-READ-2026-10-05.json",
+  "question_sha256": "cbf70ea405f01c6272af87fcc71bb744e9f1ea228da22c6bf7b9c926930c0f4d",
+  "selected_option": 1,
+  "scope": "Exact Q61 first recommendation. Four named R222/R223/R224/R230 units from the frozen R30 object may be read locally and the ordinary brief corrected additively. Independent representation qualification precedes dependent data work. No raw-unit publication, embedded destination access, new referenced-draft admission, product/runtime action or other hold release.",
+  "prior_refusal": "Preserved verbatim in the unchanged question record; released only within this exact selected scope."
+}
