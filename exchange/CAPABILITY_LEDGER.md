@@ -102,16 +102,16 @@ The columns are fixed: `id · class · capability · mechanism · witness · flo
 
 ## Counts
 ```text
-rows: 318
+rows: 320
 class loop: 16
 class ac: 104
 class journey: 34
 class integration: 19
 class refusal: 85
-class scope: 60
+class scope: 62
 state GREEN: 57
 state AMBER: 62
-state RED: 161
+state RED: 163
 state WAITS-FOUNDER: 12
 state SCOPE-PHASE-2: 18
 state SCOPE-PHASE-3: 1
@@ -345,7 +345,7 @@ state SUPERSEDED: 1
 | G-A15-confession-order | ac | When guidance harms a person, tell that person first in plain words before institutional explanation, preserve the error permanently like a refusal, and name the human responsible for repair. Measure handled on the person served, not completed paperwork. | — |  | UNMEASURED |  | RED |
 | G-A2-assertions | ac | Enumerate load-bearing assertions and epistemic types in the canonical approval artifact; seal per-assertion human ratification and the claim-class corroboration policy. Refuse dispatch below corroborated-or-ratified, apply bounded approval budgets/sampling, preserve guidance and reporter secrecy, visibly escalate stale approval, and enforce routine quiet hours while harm corrections override them. | — |  | UNMEASURED |  | RED |
 | G-A2-coherence | ac | Before dispatch, compare each recipient's simultaneously active guidance across all cards by route/asset identity; hold contradictory routes/actions for operator reconciliation. Clock the entire approved-to-dispatch interval including worker crashes, and immediately page a bounded named-human escalation for held harm corrections. | — |  | UNMEASURED |  | RED |
-| G-A2-freeze-ceremony | ac | Keep active life-safety corrections available under send-freeze through the selected two-person co-sign ceremony and recorded witness acknowledgment. Every tenant's activation must satisfy independent after-hours coverage or the ratified artifact-bound out-of-band fallback with next-business-day review; a requesting console alone cannot supply its own second witness or summary. | — |  | UNMEASURED |  | RED |
+| G-A2-freeze-ceremony | ac | Keep corrections of active notice content, including life-safety corrections, available under send-freeze through the selected two-person co-sign ceremony and recorded witness acknowledgment. Every tenant's activation must satisfy independent after-hours coverage or the ratified artifact-bound out-of-band fallback with next-business-day review; a requesting console alone cannot supply its own second witness or summary. | — |  | UNMEASURED |  | RED |
 | G-A2.envelope-fence | ac | Before a standing notice flies after living recomputation, make the fence learn and enforce the approved audience band and growth cap. Preserve the sealed recipient set, within-guard narrowing/ratification duties and lawful addition authority; a declared limit without its producer does not discharge the Phase-1 obligation. | — |  | UNMEASURED |  | RED |
 | G-A2.ratification-queue | ac | Turn a within-guard departure into a proposed audience narrowing queued for authorized ratification; retain the standing approval's scope and actual producer/event evidence rather than treating a declared policy or unused table as completion. | — |  | UNMEASURED |  | RED |
 | G-A2.routine-correction | ac | Re-reach a routine correction's current lawful audience through the governed correction producer, retaining approval, audience restraints and true correction state; a correction module's unwired declaration is not delivery. | — |  | UNMEASURED |  | RED |
@@ -398,7 +398,7 @@ state SUPERSEDED: 1
 | R-S7.two-workers | refusal | Restore and exercise the genuine two-process/two-guard race before the Phase-2 worker topology that can reach it; retain the declared Phase-1 unreachability scope and do not substitute a single-process control for the owed witness. | — |  | n/a |  | RED |
 | R-S8.cross-campus-staging | refusal | Refuse staged rows that name another campus's card, with a genuine cross-campus producer/store witness; verification GREEN must not follow from locally valid rows whose tenant/card linkage crosses campuses. | — |  | n/a |  | RED |
 | R-S8.seq-time | refusal | Establish the relation between folded sequence and database recorded_at under concurrent chain-lock waits; preserve the measured-vs-read distinction and do not assume sequence implies increasing recorded time in as-recorded readers/verifiers. | — |  | n/a |  | RED |
-| R-S8.stamp-cap | refusal | Grade freshness on the admitted local authority with the required real sixty-minute run; preserve the selected timestamp ceiling, cadence, authority scope and remaining external-authority activation rather than deriving a measured floor from configured stamps. | — |  | n/a |  | RED |
+| R-S8.stamp-cap | refusal | Preserve R191's widening of freshness grading to the real authorities, superseding R168's local-grading road; a fictional local rehearsal is disclosed separately and is not the measured real-authority floor. Preserve the selected cadence and authority scope, while R233 retires founder spending ceilings. Configured stamps prove no measured floor; quotas, explicit paid approval and actual timestamp-provider activation retain distinct obligations. | — |  | n/a |  | RED |
 | SC-ACT.access-logging | scope | Build lawful access logging at its fake seam with an activation entry; record actual audience viewing honestly, keep protected content/capability secrets out of logs, and do not equate an unused access-event table with a real producer. | — |  | n/a |  | RED |
 | SC-ACT.campus-activation | scope | Register every numerical scope for the fictional campus and seat real values at activation; publish the approving seat's selected name and correction-first notice history only under the seated surface/state. Real seats, words, accounts and capability switches remain explicit activation acts. | — |  | n/a |  | RED |
 | SC-ACT.canonical-format | scope | Version and harden proof canonicalization to RFC8785 before any real record; declare the format in every export, preserve verification of old fictional records under their old format, and expose the fold's current declared gap. | — |  | n/a |  | RED |
@@ -426,7 +426,7 @@ state SUPERSEDED: 1
 | SC-EXAM.hygiene | scope | Perform the named HYG-1 source/test hygiene obligations without removing load-bearing witnesses, weakening gates or hiding skipped evidence; preserve measurement-led correction and independent instrument review. | — |  | n/a |  | RED |
 | SC-EXAM.inspect | scope | Reconcile D-005's promised Inspect harness with actual use through INS-1/WIT-1/EVA-1. Missing use remains engineering debt; any sealed runner change follows its reserved act and cannot silently substitute a weaker harness. | — |  | n/a |  | RED |
 | SC-EXAM.instruments | scope | Restore the removed two-guard controls, witness the 23 omitted hunks and run every relevant sabotage at the unit's end-to-end door. Refresh WS-1/SC-1/SC-2 data ordinarily, but register changed enforcement predicates and obtain the instrument-change review. | — |  | n/a |  | RED |
-| SC-EXAM.outside-reader | scope | Provide independent covenant stewardship and outside reading through the named co-keeper office and its actual appointment/authority process; a declared second seat is not a person already appointed or a completed independent check. | — |  | n/a |  | RED |
+| SC-EXAM.outside-reader | scope | Require an independent outside reader of governance before the first fictional gate, in an office distinct from the Covenant Co-keeper. Preserve independent covenant stewardship, actual appointment and amendment concurrence: from the earlier of an accepted Co-keeper seat or authorization to hold real campus reports/member data (including shadow use), amendment permanently requires more than one human hand; a later vacancy never restores single-hand authority. Declaring the seat appoints nobody. | — |  | n/a |  | RED |
 | SC-EXAM.reconciliation | scope | Preserve the complete 40-block disposition and nine binding placements, reconcile source/evidence collisions through their named plan doors, and retain each unit's remaining act without reopening settled policy or lifting specific holds. | — |  | n/a |  | RED |
 | SC-EXAM.reviewed-bytes | scope | Make the gate refuse a stranger replay source contract whose exact digest is absent from the checker-change register; retain reviewed_base's provenance meaning and every changed file's independently reviewed identity. | — |  | n/a |  | RED |
 | SC-EXAM.stranger | scope | Run the real-clock acceptances and the stranger's clone verification at each applicable landing with exact source/admission evidence; do not replace it by a dependency pin, stale clone or unearned stronger environment claim. | — |  | n/a |  | RED |
@@ -443,6 +443,9 @@ state SUPERSEDED: 1
 | SC-P5.second-campus | scope | Expand to the second campus/adjacent wedges only with declining onboarding cost under the recorded stop rule; begin Perception only after the founder's wedge-proof judgment, retaining the pilot-week baselines. | — |  | n/a |  | SCOPE-PHASE-5 |
 | SC-standing.optouts | scope | Preserve per-channel STOP with truthful scope confirmation, add STOP ALL/text or one own-door act for routine notices on every channel, and leave emergency alerts unaffected. Include first-email opt-out, standing per-channel status and truthful START restoration; check provider-reserved handling and seat all reply sentences. | — |  | n/a |  | RED |
 
+| SC-P1.purpose-policy | scope | Implement the selected prospective six-symbol purpose-review policy and all ten semantic clauses, binding subject facts, reviewed meaning/version, consumers and artifacts. Keep subject separate from lifecycle, urgency, approval, audience, consent and every safety/privacy gate; unknown or mixed purpose is explicit, labels grant no privilege, missing metadata cannot delay lawful immediate safety, and old approvals retain historical meaning. Outward-word seating and real activation remain separate. | — |  | n/a |  | RED |
+| SC-P1.constitution-loading | scope | Prepare the selected bounded constitution root and sealed executable companion as one complete independently reviewed source transition. Preserve every substantive duty, Card, Vision, Check/Why/Registry, historical public snapshot and task/loop/executable loading; enforce all component and combined limits, exact manifests, source pins, omission/readability and public restoration. The dependency pointer, R165 and Python3.14 source/materialization join the final draft; actual sealed seating remains the founder’s separate act. | — |  | n/a |  | RED |
+
 ## Serial data preparation — 2026-10-05
 
 This candidate preserves the original ordered 212 claims and their complete capability, mechanism, witness, floor and evidence cells. It adds 106 still-needed source-derived cells, without using a historical total as a completion denominator. New cells state the required behavior in readable language. The checked map and baseline retain every complete verbatim source condition, selected policy, phase, owner, hold and overlap; the cells do not replace or narrow those conjunctive conditions. Unselected alternatives retained in an authority unit remain historical context. Capability hashes bind each actual extracted UTF-8 cell without decoding. The initial quotation draft and its pins remain in the source support as authoring history.
@@ -458,3 +461,9 @@ The original authoring draft quoted entire authority units in capability cells. 
 ## Universal scanner qualification — 2026-10-05
 
 Accepted cure section5 B1 requires AMBER for the universal scanner promise. R-ALL.person-data retains its complete original capability, mechanism, witnesses, floor and evidence; only the proposed state changes from GREEN to AMBER. Recognized scanner grammar is not proof of every possible input spelling. The original GREEN remains in ORIGINAL-CLAIMS.json and prior source history. This corrects the prepared baseline's retained GREEN without introducing a new promotion or discarding the narrow scanner evidence. Counts above derive from these actual rows.
+
+## Settled-policy and portable-source repair — 2026-10-05
+
+Version 3 remains an unapproved proposal. Preserve version 2, all 421 historical condition words, original 212 claims/IDs and prior counts. R221–R230 now join affected rows with explicit holds and overlap/history relationships: policy choices are settled; source, producer, contract, charter, appointment, seating and real activation remain separate. Two new rows expose purpose policy and constitutional loading. Corrected cells preserve active-notice correction scope, separate outside-reader/Co-keeper offices and R191 real-authority grading. R232/R233 retire cost prerequisite/spending ceilings, not explicit paid approval or specific holds.
+
+Four coordinate-bearing units stay reference-only. Their complete admitted crosswalk is operationally bound with exact detail gaps, not represented as full unavailable amendment/Judge text. Source identities bind named public versions and uniquely equal main units, retaining former identities historically. R28/R155 COULDNOTJUDGE requires all green gates and two nonbuilders reading every landed byte; no cap is raised, byte omitted or obligation split away.

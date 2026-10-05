@@ -316,3 +316,5 @@ SC-P2.voice
 SC-P3.shadow
 SC-P5.second-campus
 SC-standing.optouts
+SC-P1.purpose-policy
+SC-P1.constitution-loading
