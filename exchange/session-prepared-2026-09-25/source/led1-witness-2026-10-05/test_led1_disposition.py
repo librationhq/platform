@@ -156,6 +156,10 @@ class FutureDisposition(unittest.TestCase):
 
     def test_W2_narrow_claims_keep_separate_wire_producer_export(self):
         d = self.positive()
+        # Unsupported disposition prose alone cannot change the checked explanation.
+        self.paired(lambda x: row(x,"R-S7.token").update(
+            reason="Fictional unsupported complete wire producer and export completion."),
+                    {"STATE_MISMATCH"},"R-S7.token")
         for key in FACTS["narrow_green"]:
             self.assertEqual(row(d,key)["proposed_state"], "GREEN")
             def expand(x):
@@ -362,8 +366,8 @@ class FutureNormalCall(unittest.TestCase):
                                  baseline=d["baseline"],source_reader=source_reader)
         with mock.patch.object(inc,"check",return_value=[]) as old_check, \
              mock.patch.object(inc,"_id_refusals",return_value=[]) as old_ids, \
-             mock.patch.object(inc,"load_disposition_inputs",return_value=(supplied,[])) as loader, \
-             mock.patch.object(inc,"validate_disposition",wraps=api.validate_disposition) as spy:
+             mock.patch.object(api,"load_disposition_inputs",return_value=(supplied,[])) as loader, \
+             mock.patch.object(api,"validate_disposition",wraps=api.validate_disposition) as spy:
             self.assertEqual(witness._refusals(d["ledger"],d["ids"]),[])
             old_check.assert_called_once_with(d["ledger"],witness.tree)
             old_ids.assert_called_once_with(d["ledger"],d["ids"])

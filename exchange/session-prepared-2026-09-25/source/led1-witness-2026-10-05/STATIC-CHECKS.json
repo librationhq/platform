@@ -312,10 +312,10 @@
     "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
     "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
   ],
-  "predecessor_commit": "602c5fafd246f3c36220f53fb91802c4092ab0c1",
+  "predecessor_commit": "f41e8513fb825638a791ff7945f9bfa193b9533f",
   "predecessor_record": {
-    "bytes": 3134,
-    "sha256": "b64089abefd5b9a55d9e7c5ff556e8141b4d10c7457c2e3fd9cb57c067d81576"
+    "bytes": 15059,
+    "sha256": "572d2f449f53fb37b8ab5e13cf624a81661a077064cec54a882bfe5a45be4e7d"
   },
   "python_AST_compile_no_exec": {
     "fixture_tools.py": {
@@ -327,13 +327,27 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 24830,
-      "sha256": "2557e6a2806b7e803aa469f15e48454c5601529612a94acc364e092d5bc1b21d"
+      "bytes": 25117,
+      "sha256": "0f2ffe35f033ffe34fa5b4a614a3cc36c4a0afc74fd5bc8a0037c6006e4ede0e"
     }
   },
-  "schema_version": 2,
+  "schema_version": 3,
   "source_proposal_hashes_verified": 7,
   "status": "INERT_SOURCE_CHECKS_ONLY",
   "tests_executed": 0,
-  "tests_executed_this_correction": 0
+  "tests_executed_this_correction": 0,
+  "two_control_successor_checks": {
+    "W4_literal_method": {
+      "bytes": 910,
+      "sha256": "ebe58d4f6848b16c4eb49663349983a2512cfc86c641b91744ca89e1ab407f49"
+    },
+    "all_fixture_goldens_helpers_and_inputs_unchanged": true,
+    "changed_methods": [
+      "FutureDisposition.test_W2_narrow_claims_keep_separate_wire_producer_export",
+      "FutureNormalCall.test_W6_real_normal_callable_comparator_reach"
+    ],
+    "normal_import_excluded_from_API_proposal": true,
+    "other_13_literal_methods_unchanged": true,
+    "runtime_tests": 0
+  }
 }

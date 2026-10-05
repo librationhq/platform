@@ -37,3 +37,7 @@ After actual API/integration and normal-import qualification: remove only the ap
 ## Four-correction coverage delta — 2026-10-05
 
 W1/F2 positives use 196 repaired complete operative anchors, three new paired baseline digests and independently rederived views. W2 promotion has the exact checked version-2 change entry, a map-history removal control, and an unapproved-copy digest claim with the original externally supplied baseline retained. Both have honest positives and exact restoration. W6 uses a qualified real constructor root and actual mode-zero/EACCES-or-EPERM unreadability; a bypassing credential or other OS error is setup ERROR, never a skip/red/pass. It asserts shaped SCHEMA for view, null input and finally restores mode, bytes and the same-interface positive. No successor control has executed. W4 literal method/helper remain unchanged; old 602 evidence does not bind the new whole test module.
+
+## Two-control coverage delta
+
+W2 changes only R-S7.token map row.reason and the derived view against an unchanged approved baseline, requires named STATE_MISMATCH for the row, then restores its positive. FutureNormalCall patches/spies the actual disposition module loader/validator objects, preserving real incumbent callable, parser/comparator arguments, both incumbent terms, changed-view refusal and restoration. Normal imports remain excluded from the proposed 12-method API run. All current-version controls are UNRUN.

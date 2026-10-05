@@ -54,8 +54,8 @@
       "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
     },
     "test_led1_disposition.py": {
-      "bytes": 24830,
-      "sha256": "2557e6a2806b7e803aa469f15e48454c5601529612a94acc364e092d5bc1b21d"
+      "bytes": 25117,
+      "sha256": "0f2ffe35f033ffe34fa5b4a614a3cc36c4a0afc74fd5bc8a0037c6006e4ede0e"
     }
   },
   "pending_operation_checks": [
@@ -65,13 +65,13 @@
     "Different N/root source and actual operation qualification, then exact root dispatch.",
     "Inspect metadata save before launch; retain original handle/terminal and actual no-resource custody."
   ],
-  "predecessor_commit": "602c5fafd246f3c36220f53fb91802c4092ab0c1",
+  "predecessor_commit": "f41e8513fb825638a791ff7945f9bfa193b9533f",
   "predecessor_record": {
-    "bytes": 5380,
-    "sha256": "d42c8e656e0138223c6126880c8f55618547a0eb54318d1118d9b1a9a773489a"
+    "bytes": 6082,
+    "sha256": "5e625ef9a941a25e5e27b56650a049cb10f1f6f75c4f96d5c0fd423c860625f7"
   },
   "runtime_admission": null,
-  "schema_version": 2,
+  "schema_version": 3,
   "selection": [
     "IncumbentPrefix.test_W4_paired_append_loss"
   ],
@@ -162,5 +162,6 @@
     "stat"
   ],
   "stopping_rule": "Any refusal or setup/input/runtime drift stops; no automatic retry or alternative import/loading.",
-  "tty": false
+  "tty": false,
+  "two_control_successor": "False-reason named consistency refusal and actual module mock seam fixed; this record remains a historical W4 placeholder, not the pending 12-method executable API programme."
 }
