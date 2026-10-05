@@ -51,3 +51,84 @@ The existing next-unit report sections 93–97 preserve broader S1–S12, real c
 ## Reading/check limits
 
 Reused delivery-map/handoff tails, existing plan/source/result records and exact named source metadata. Tool metadata checks6b6f86/adcc2d/df09d0/7ccd84/852123 established the branch, payload objects/history, fixed graph equality, input locations and retained backup ancestry without source execution. Some initial aggregate report displays and filename filters were truncated/overbroad; no whole-reading claim relies on them. This report does not repeat accepted behavioral evidence or independently accept A's support. No private evidence input, held product body, supplier acquisition, resource query, Git write, fetch or push occurred.
+
+## Independent full-input portability precision
+
+N's distinct bounded check confirms the payload/158-object/eight-file/three-record facts above, and identifies one necessary precision in the proposed package: the unchanged controller consumes all 40 pinned inputs. Nine product payloads plus eight D1 files and the three missing C records do not by themselves materialize that closure. Twenty-six additional pinned retained records/fixtures must also be lawfully materialized at their exact identities, or receive an explicitly reviewed portability adaptation. Source-branch custody and historical remote ancestry do not establish fresh-main clone sufficiency. The same next integration maker owns this finite full40-input closure, with a nonbuilder checking it; no new source investigation or implementation occurred for this clarification.
+
+
+## Bounded integration plan — portable store first, dependent sender next
+
+T2 ordinary integration planning, off activation. This append resolves the finite package/portability question; it creates no candidate, migration allocation, command, test result or acceptance. The comparison remains the previously verified main a2eed0dfb42a3416b5ef437168285d245d555c81. Root must fix the actual integration base at dispatch; this report makes no fresh-main observation.
+
+### One complete maker charge, two dependency-ordered product units
+
+The smallest independently useful first unit is **the fixture-declared store and currentness reader**, with its three product payloads and one migration. FIRST-SLICE §1 expressly selects that unit before consumer wiring; §§7/9–11 define its enforceable SQL/reader contract. The six-file sender binding depends on that installed schema, roles, lock guards and reader. It follows as the second product unit after the first lands and the migration queue releases its slot. This is the existing architectural boundary, not a diff-size split or a claim that sender obligations have disappeared.
+
+Assign one integration maker distinct from the checker to prepare this complete dependency-ordered package. Preserve every source branch/commit listed above. Construct each product candidate from the exact root-verified main basis; do not merge continuation or historical witness ancestry wholesale. The maker may stage the later sender source for review, but must not reserve a second live migration number or advertise a nine-payload landing as already qualified.
+
+| Exact product destination | Integration ownership and dependency |
+| --- | --- |
+| db/migrations/01NN_notification_activation_store.sql | First unit; copy the exact staged store payload identified above, then bind the one queue-assigned filename and independently review that naming delta. |
+| packages/spine/activation/authority.py | First unit; exact staged store reader, same source-owned interfaces and fixture-only provenance. |
+| packages/spine/activation/__init__.py | First unit; exact staged package initializer. |
+| db/migrations/01NN_notification_activation_send_binding.sql | Second unit; next separately allocated migration after the landed store migration and current main migrations. |
+| packages/spine/notify/send.py | Second unit; exact staged sender payload, preserving ordinary outcomes, immutable origins and the actual STOP transaction contract. |
+| packages/spine/notify/dispatch.py | Second unit; exact staged owned-phase sender payload. |
+| packages/spine/notify/entry.py | Second unit; exact fixed local acknowledgement road; no provider fallback. |
+| packages/spine/notify/locking.py | Second unit; exact staged native-preserving parent-first lock path. |
+| packages/spine/tenancy.py | Second unit; exact staged shared native-preserving assertion, retaining incumbent public behavior elsewhere. |
+
+All nine bytes/blob/source-commit identities remain the preceding table's inputs; this append does not substitute a new payload. The integration maker owns installation, exact changed-range manifest and explicit necessary portability changes. Any semantic defect goes back to a separately commissioned product repair and nonbuilder review, never a witness relaxation.
+
+### Migration slot and installed-source obligations
+
+Keep both historical 01NN overlays unchanged. Root's single integration queue allocates only the active store migration. Verify its actual creator, post-0116 default privileges, explicit grants/revokes, invoker/definer ownership, FORCE RLS, fixed function/search-path/attachment closure, immutable guards and future-object controls on the integrated schema. No old migration rewrite, runtime LOGIN authority seating, provider mode or real tenant activation is part of this unit.
+
+After store landing, root verifies the landed tree and current migration list, releases the prior slot and allocates the sender supplement. Sender origin/admission/consent functions and triggers must resolve against that exact store installation. Verify its actual ACL/default/FK/trigger behavior and selected direct-DML native-role controls; preserving a SQL filename or overlay digest alone is insufficient. Store-first ordering follows the actual schema/reader/lock dependencies. Do not combine two supplements into a new speculative SQL file, reserve guessed consecutive numbers, reorder existing migrations, or count old overlay runs as installed-migration evidence.
+
+### Full40 portability treatment, with unchanged historical evidence
+
+The frozen f4f0cf2 MANIFEST.inputs is the authoritative 40-row crosswalk. It contains nine overlays, the D1 test and fixture, fifteen custody inputs, twelve earlier witness/support/ordering inputs, and the three missing consent records. Of that set, fourteen are accounted for by the nine payloads, two members of the eight-file D1 package and the three missing records; the other26 are still required by the unchanged controller. Materialize or explicitly adapt every row; no count-based exemption follows from the eight-file package existing.
+
+Use the following finite treatment in the maker's one manifest:
+
+- Preserve the original eight D1 files at f4f0cf2 and all predecessor pins/history. Materialize the exact admitted, disclosure-qualified ordinary record/fixture inputs at repository-relative paths. The three missing C records and the public-safe native result door retain their exact identities above. Do not copy private invocation/results/captures or an unreviewed coordinate-bearing whole record merely to satisfy a historical hash check.
+- Give each of all40 rows an explicit disposition: exact installed body/pin; or retained historical identity plus a newly reviewed portable consumer binding. A reference/digest alone is not an installed input. If a record cannot be lawfully materialized, the adapter must preserve its necessary operative content through an independently checked coordinate-free representation and declared new identity, or mark that precise input unresolved. No silent omission or invented equivalent source.
+- Prefer one narrow reviewed successor of the existing controller/fixture/caller, preserving the ten selectors/47 contexts, case assertions, capacity/refusal/cleanup and raw-private result behavior. Derive the repository root from the qualified invocation and take explicit exclusively owned attempt/capture/runtime operands; remove dependence on one maintainer's continuation checkout. Fixed dispatch checks must bind those new exact operands rather than accept ambient paths. This is portability of the existing road, not a new controller or alternate send engine.
+- The portable integrated road authenticates an exact candidate commit/type/tree and materializes its qualified graph by immutable object. It uses the installed payloads and allocated migration filenames with a complete old-overlay-to-installed crosswalk. Preserve the historical f05 subject, 158-object equality and original40 pin set as prior evidence. Any source/path/graph change has an explicit inverse and different review; it cannot reuse the ten/47 result as a pass for that new road.
+- Supply a concrete selected cached-runtime/import/bootstrap map and complete private invocation/capture/terminal/tool-receipt custody before root dispatch. Historical cached paths or a source-branch backup do not make a fresh clone runnable. No acquisition, embedded private locator or held consumer is admitted by this plan.
+
+The first store unit uses its already accepted store source/witness evidence and a reviewed portable installed-source invocation; it does not need to pretend D1's40-input sender controller is a store-only programme. Full40 closure is a prerequisite of the subsequent repeatable D1 road, not a reason to seat sender consumers inside the first unit.
+
+### Evidence reuse and acceptance that remains
+
+Reuse Store53/separate4, sender-origin8/first-entry4, ordering9/11, native R2 cancellation/guard-loss/sender-victim and D1 ten/47 only at their documented source/fixture boundaries. Do not replay settled evidence to inflate counts. Different reviewers decide applicability to the actual installed candidate; new migration/path/interface changes require their implicated controls and integrated programme. D1's natural before/after discrimination remains false; DELETE/TRUNCATE remains ACL-only. No owner-positive DML, disabled guard or synthetic rewrite may manufacture the missing natural discrimination.
+
+The sender unit must carry the complete S1–S12 disposition, including initial no-grant preservation; preflight-to-claim race; SQL origin/coherence and mutation refusals; unrelated-act observation without origin repin; independent durable committed-phase/rollback evidence; ordered revoke/freeze/expiry interruption and row two; resume/deferred head/every-row checks and unchanged clocks; fixed transport refusal; acknowledgement loss/stable uncertainty/no resend; full bad pair/context/isolation/database/principal controls; and actual lock/native-error/cleanup behavior. The ten/47 consent evidence does not discharge this matrix. The second deadlock victim is optional measured strengthening, not an automatic retry target; deterministic rollback and original-error duties are mandatory.
+
+Real API/worker/consumer caller wiring, genuine pool borrow/reset/return, two owned IDLE same-cluster connections, caller outer-transaction compatibility and SEC7b remain separate accepted-contract dependencies. ARCHITECTURE §7.2's transaction/pool obligation must be reconciled with dispatch's IDLE/autocommit owned short phases using actual caller evidence; do not wrap proceed_to_wire in an enclosing caller transaction. Held callers are not admitted by attribution or by a different QG/LED grant. Store-hook/per-hunk discrimination, owned restore/clone/custody-anchor reproduction and the real clock remain at their explicit existing limits. All real gate-owner/human consent, staff/founder ratification, provider/key seating and external reconciliation remain unearned.
+
+### Required records and complete stopping criteria
+
+One maker handback must contain the nine destination/source identities, serial migration decisions, full40 portability crosswalk, preserved input/test/source history, exact source inverses, installed role/creator/attachment/ACL evidence applicability, complete assertion/remaining-duty map, and private-versus-public evidence boundary. Root's existing delivery map, handoff log and acceptance ledger must state the actual stage and limits; no all-sender GREEN follows from this preparation. Any necessary canon reconciliation or verification-register/bound-file update belongs to its explicitly authorized owner and normal independent gate review, not to this report's writer.
+
+No new outward words, template release, campus settings or policy duration is required to install this fictional unit. Preserve the existing 0103/0106 released/signed-word identities and source-owned values. Fixture text remains fictional and is not a seated person-facing variant. Any later new outward wording, real numeric setting, source kind or operator screen uses its existing words/settings/ratification/design ceremony; it cannot be smuggled in as integration bookkeeping. Record exact purpose-specific diagnostic/resource applicability before a new native command, retaining124/3/0 capacity and existing case bounds only where independently applicable; those fixture numbers are not production promises.
+
+The next complete maker assignment is: build the main-based three-path store unit with its serially assigned migration, portable source/witness/record closure and independently reviewable installed-source programme; preserve the dependent six-path sender package and full40 crosswalk for the next released slot. Source preparation stops when all owned deltas and dependencies are frozen with truthful implemented/UNRUN/missing dispositions and a nonbuilder can reproduce the source joins. Runtime stops at the first actual nonpass or unresolved custody under the qualified existing programme. Normal landing additionally requires actual applicable controls/local gate, CI, basis declaration and independent landing reviews under the existing ceremony. A genuinely missing held edge is reported by exact supplier/interface; it does not become an invented founder decision or erase unaffected work. No integration is accepted by this plan.
+
+Read limits for this append: reused the preserved8969 disposition, the exact14429 next-unit record, authenticated first-slice63185 and sender69112 contract branches, and parent plan59279/7b00486e clauses on unit order/acceptance. Read-only Git metadata of the exact f4f0cf2 support MANIFEST recovered the finite40-row path crosswalk. Broad keyword/manifest displays were truncated at777ac9/2d8be7; no completeness claim relies on them, and bounded exact branch/path outputs d68b5b/4dd59e supplied the relied-on facts. No new product/held/private evidence body, source effect, migration allocation, worktree, import/test/resource, Git mutation, fetch or publication occurred.
+
+
+### Input-group arithmetic correction
+
+The crosswalk grouping above has **eleven**, not twelve, earlier witness/support/ordering inputs: first_witness; six ordering records; starting_fixture, starting_caller, starting_controller; and origin_fixture. Thus nine overlays + D1 test/fixture + fifteen custody inputs + eleven earlier inputs + three consent records =40. The exact MANIFEST row inventory and the14 accounted-for/26 remaining partition are unchanged. This corrects only the preceding prose count.
+
+
+### Independent store-first plan disposition
+
+G, who did not author this integration plan or the existing D1 apparatus, independently inspected the first-slice unit/interface clauses and current reader/source obligations. G found the three-payload store/currentness-reader cut READY for bounded source preparation; no inspected sender dependency requires combining the units. Root retains this scoped judgment, not a runtime or landing acceptance.
+
+The maker assignment must fix current main, allocate only one store migration, and preserve the sender supplement for after store landing and queue release. Freeze exact store witness/support/result-door identities rather than relying on Store53/separate4 shorthand. The retained witness handback has53 original methods plus G1/G2/G4 source additions; applicable selector/support adaptation, G3 and M1–M7 contrast duties need explicit dispositions. Installed-source tests must cover creator/default privileges, roles/grants, attachments, currentness, rollback and all implicated controls. Historical overlay evidence cannot establish that installed revision.
+
+D1 ten/47 stays fictional consent evidence; its full40 portability closure belongs to the later sender/D1 road and does not force that controller into the independent store unit. No source edit, migration allocation, new worktree, runtime, binding or landing followed from G's plan review. Use the store-first append above as the operative order; the earlier nine-payload single-candidate suggestion is superseded only on that sequencing point.

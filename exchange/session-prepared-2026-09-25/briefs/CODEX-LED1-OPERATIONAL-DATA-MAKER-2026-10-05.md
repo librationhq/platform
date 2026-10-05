@@ -82,3 +82,36 @@ This corrects only the earlier four-unit read prohibition. The original brief an
 A owns the limited source qualification and proposed complete operative paragraph/section representation, retaining exact original source identity and every governing term. D and root independently verify that representation before the repair mandate is used for subsequent coordinate-free data edits. Identify referenced amendment terms; any newly needed referenced draft first requires its exact lawful source scope to be qualified. Do not publish raw coordinate-bearing units, silently redact, substitute a summary for complete terms or fabricate source identity. No copying of account coordinates or private evidence is permitted. Source access alone supplies no baseline acceptance.
 
 All unrelated holds remain, including Q59/Q60, the old continuation publication hold, product/runtime/database and real-world boundaries. A new guard refusal stops the affected step again. The exact source-reading and brief-correction refusal is released only by R261's specified scope.
+
+
+## PR312 — bounded repair of the actual normal-entry data failure
+
+Observed 2026-10-05 21:46:17 UTC. T2 ordinary data repair, off real activation. A remains data maker; D independently checks the actual data and next normal results; root owns acceptance, external input approval and integration. N authored the instrument and may diagnose it or check independent data facts, but cannot accept its own instrument. The frozen source and native failure remain preserved.
+
+### Exact failure and required correction
+
+The Q63 honest stage ran once on integration candidate24fde9069c25717843d2aabafa5ab96e0dbab8af/tree5bcf1ae7cc55319e6095638dd3a8fff4044cbf72. Original launch8a6f7c reached terminal81c65f, wrapper0/child1, no timeout/signal/parent error and the original child reaped. Actual result134629/5c08de08edac49d85266c5a88eb8d9f860ac222dbd1bb141028514e71bab5e46 stays private. Two methods ran: comparator reach passed; the unchanged three-control wrapper failed at witness436 because incumbent truth1260 returned445 refusals. D independently identified a genuine input/checker failure; final complete result custody review remains his separate duty. Root personally verified the actual failure, complete critical source predicates and data joins at c6afd0,99c8c8,2daa54.
+
+Preserve all320 rows,457 conditions,53 holds, source/selector/policy words, ordered IDs, historical claims, all state/progression/floor values and unchanged checker/witness assertions. Repair only these established data faults:
+
+1. Remove the accidental blank separator inside the sole capability table, placing both required SC-P1 purpose-policy and constitution-loading rows in that same contiguous table. Retain their complete cells and historical versions.
+2. Correct the class cells of G-LS-ask-standing, G-LS-ask-web-door, G-LS-clarify, G-LS-no-reopens and G-LS-sample from ac to loop, as the unchanged ID_CLASS contract requires. Do not invent AC measurements or change their promises.
+3. Recompute the existing Counts block from the complete actual table using inert parsing and the qualified incumbent format. Do not import or execute the incumbent checker merely to generate counts under this source-only assignment.
+4. Qualify each of the212 inherited declarations. The observed entries are one AUTHORITY item per original ID, named DECL:<id>, pinned to the same exact original ledger at2ba82fec95173aebb808250c06770e76537fdaa5/SHA256e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a. Where full original claim/selector/provenance joins support it, classify that declaration AUTHORITY_ONLY. This describes the authority record only; it supplies no runtime, E-star, floor, reserved act or new GREEN. Preserve every existing limitation. If any join fails, report that exact entry rather than guessing or weakening the validator.
+
+Regenerate the affected proposal baseline/map/literal view and exact dependent input hashes with complete correction history. Complete capability text hashes should remain unchanged where text is unchanged. Do not alter instruments, witnesses, approved external-pin records, source snapshots or acceptance rules to make the data pass. The separate independent/root baseline approval and normal binding are still owed for the successor; its own manifest cannot approve itself.
+
+### Owned work and completion
+
+Use the existing clean operational-data worktree at60993d93e91974f09752f9d78cf20726a1532b9a/tree7904f82cddefba78d6452192bca96789cf124aa8. First prove its five owned data outputs equal the corresponding fixed24fde integration inputs, or stop only the discrepant source applicability. Preserve the old branch/commit and create a fresh codex/led1-normal-data-repair-20261006 branch only if absent. Own the same five data outputs and necessary existing support/correction/manifest records from this assignment; no shared instrument or test ownership is added.
+
+Make one normal reviewable local successor with truthful generic author/session attribution, complete changed-path manifest, exact inverse/delta, inert checks and original failure reference. Source edits, required static checks and that local commit are authorized together under the existing ordinary data mandate. No native rerun, omission/restoration, import, resource, acquisition, paid/provider/person/account action, sealed edit, remote publication, main update or future refusal override is granted. D must challenge this finite repair plan before edits; meanwhile A may inspect the exact inputs. The actual integrated successor and invocation must be independently qualified before execution.
+
+
+### PR312 source-basis correction before any edit
+
+The five-output equality premise above is disproved. A's inert checks6a6ce5/e645b8/027ea0 found the ledger and IDs equal, but map JSON, literal view and baseline differ between60993d93 and the actually tested24fde9069c25717843d2aabafa5ab96e0dbab8af. The latter retains baseline version6 and the existing fixed-source-materialization and coordinate-citation histories, including all25 source snapshots. It is the authoritative repair basis; do not rebuild from the older data version.
+
+Preserve the clean60993d93 branch and commit. Create the specified fresh repair branch from exact24fde9069c25717843d2aabafa5ab96e0dbab8af/tree5bcf1ae7cc55319e6095638dd3a8fff4044cbf72 in the same existing operational-data worktree after verifying continued cleanliness and branch absence. This ordinary new-branch checkout preserves both histories; no reset, rewrite, merge or speculative file copy is selected. Owned edits remain only the five data outputs and necessary ordinary support/history. All instrument, witness and other source bytes remain exact24fde.
+
+D's independent finite-plan challenge read the complete new assignment at09af51 and checked actual failures/data at e0fbbd/fff991. The plan is READY with this source-basis correction; no further defect was found. Root releases this exact source repair and normal local commit. Runtime, external baseline approval, binding, publication and all other stated boundaries remain unchanged. Any unsupported declaration join stays explicit; no count or classification alone supplies behavioral proof.

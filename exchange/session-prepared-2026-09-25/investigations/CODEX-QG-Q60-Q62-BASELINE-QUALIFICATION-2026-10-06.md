@@ -64,3 +64,79 @@ The smallest complete next step is N/root's full source/literal/native-startup-b
 ## Preservation
 
 Inert source diagnostics are retained: system Python3.9 AST rejected a supplier's newer match syntax (3bef67), then fixed Python3.14 parsed without evaluating it (7e1c6c). That aggregate display was truncated and is not a whole-source semantic reading. A finite app display overran its1679 lines (08443a); the exact relevant tail was recovered (7404a7). Neither changed source or ran a subject. Closed proposal savec31653 and exact map saves28948c/7e5a33/c98316/bc89be/411b06 succeeded with readback. All37 methods remain UNRUN.
+
+## PR310 authored custody successor — source only
+
+Root released the bounded source cure after different N/root plan review. The brief briefs/CODEX-QG-LED-ABNORMAL-CUSTODY-PR310-2026-10-06.md5640/9897c284eee56c5d8ef6c12a48610e274263109d0d6581a3e5abe072a259bfd4 selects passive original-object custody, independent first-error-preserving capture closure and a literal fsmonitor override. N's original command finding7283/8688a49f and plan review4402/bdc6faef remain independent evidence; this authored successor is not D's acceptance of D's own proposal.
+
+The original ten private proposal files remain byte-identical. New exclusive owner-0600 files in the same owner-0700 archive are:
+
+- PREPARATION-R2.py9399/bf5d70e1cc9e8e0c93404dd6285869a2927447e417b8d870730d66162983196a.
+- SUPERVISION-R2.py16491/caa0c2e3d5183089839344220ba4ab212bf12123b0d9b5214b49284741fafe60.
+- INVOCATION-R2.json16106/a4162adb29b4d26b21b9f0ee17a19b5a2b1f2f6bc97008ede93f6f8387ba2ba5.
+- CUSTODY-R2.json2593/83cf6a9dcd21011198e0547397caad49470da9dd3bd55b2023c019863cebd489.
+- SOURCE-PR310.diff14228/7b88151feff60434891489dccee88010d85f09c8819d26790f1387552c20e209.
+- STATIC-CHECKS-PR310.json807/ed8ff0488746cb6b5c1937a52170cb83db2f8051d6fe8e26be5dd004040a966d.
+- PURE-CHECKS-PR310.py6498/3c4657277fa1c954f664af579ee2b16e706192ed9146030e7816ddde8af8e356.
+
+d3b031 saved and inspected complete exclusive bytes, permissions and all preserved originals. Inert parse/compile and explicit inverses reproduce both original parent sources. Original CHILD,37 selectors,source86,cache/std/runtime/environment,120/2/2 and1MiB classifications remain unchanged; the prospective run enclosure remains absent. No runtime result is inferred from these checks.
+
+Both metadata Git helpers now explicitly force core.fsmonitor=false. Preparation declares and reserves CUSTODY-PENDING.json and LATE-RETIREMENT.json alongside existing outputs. Supervision independently attempts flush, fsync and close on every actually opened capture, retaining first and subsequent phase-specific errors. Later stream/source/result/receipt errors cannot create wrapper success.
+
+After failed bounded wait or signal/reap handling, the original supervisor retains its actual original Popen. It attempts one exclusive pending-custody record and emits only a generic non-sensitive pending indicator. It passively waits on the same object in existing two-second slices, sends no additional signal, launches no helper and performs no PID/global-process adoption. Unexpected immediate wait errors cause a positive passive pause, avoiding a busy poll. Raw streams stay unclassified until actual retirement. On observed late retirement it attempts a separate exclusive late record, keeps the earlier failure and then records terminal/source observations where possible. Even late native zero permanently remains wrapper nonacceptance. This custody obligation does not extend the successful-test budget or prove global/Git-descendant quiescence.
+
+A failed save is preserved as unavailable or partial evidence; no retry, overwrite, alternative destination or public raw diagnostic export is proposed. The original tool session remains root custody while the supervisor holds the child. Native timings stay null; monotonic supervision/late observations have their separate meanings.
+
+A focused six-method pure-check source is proposed, UNRUN. It extracts only three exact byte-pinned repaired helper definitions and exercises them with fake captures, Popen, clock and save callbacks. Controls cover primary-plus-secondary errors and all closure attempts, successful closure without invented errors, same-object error/timeout-to-late-zero custody, pending-save failure, repeated immediate errors with pauses/no new signals, and late-save failure retaining the primary/nonacceptance. No product, guard, native process, actual signal, sleep, SQL, provider or fixture operation is selected. Its exact fixed no-site command is in the private invocation; different source/command review, ordinary observation registration and separate dispatch are owed. The source merely proposes these checks; no test pass is claimed.
+
+N received complete frozen source/literal/diff/custody pins for independent review. Remaining prerequisites are that actual delta review and any exact corrective findings, qualified focused checks if dispatched, QG numerical applicability, fresh source/cache/runtime/custody/absence checks, successful preparation with independent prelaunch review, and separate once-only original37 supervision dispatch. All subject and pure outcomes remain UNRUN. Source/index/main/remote and accepted API/W4 evidence remain unchanged.
+
+## PR310 R3 parent-save correction — authored, UNRUN
+
+D saved the finite private successor at tool bf7c31. This is maker evidence; N/root must independently qualify it. The preceding six mocked custody checks were reported by root as once-only PASS at 47da98; their original source, command and result are preserved, with no replay or wider acceptance. Native preparation and the 37-method subject programme remain UNRUN.
+
+The identical save helper in both parent stages now attempts write, flush, fsync and close independently. A failed fdopen still attempts raw descriptor closure. It raises the original persistence exception with its original primary phase and secondary phase/traceback notes. An incomplete write, close failure or readback drift cannot produce an equality/pin success. No retry or cleanup is added. The child, 37 selections, subject/source/cache/stdlibrary/environment, original-object custody, numerical bounds and future run basename are unchanged.
+
+New exclusive private source records:
+- PREPARATION-R3.py: 10067 / 2651bf5e68376e39270b90ca9267cded6c2cf782dc256bd18a1b41bf8447e820.
+- SUPERVISION-R3.py: 17159 / 4d3bb55e04cfff758649c17df37b1039299595cc359e5f66399854c571a4711e.
+- INVOCATION-R3.json: 17680 / fdb63abbb903fa1f9561b155bdc26d6ae5867686105158c442fc02bbb78b1ab9.
+- CUSTODY-R3.json: 3760 / 482cceb5ed5b013421f64ad6f8aa926ab4f4950d99abfc4c9f0682ce04a15055.
+- SOURCE-PR310-R3.diff: 2370 / 33d09dfaf21f0be93846212ac375b96b457d781ad43ad5de45c2409c312c78e5.
+- INVERSE-PR310-R3.json: 1921 / 61bf889e7f396a3addbed44c68b6c54fe20b1a7fb146e789361fde87395695d4.
+- STATIC-CHECKS-PR310-R3.json: 561 / 7dd47feba9a38b8d4bb4067a7113c303ba55da81fe9781b5726450f6d1728cbe.
+- PURE-SAVE-CHECK-PR310.py: 5425 / ec43740337ff45c8e8792d8c2db165c3f8f4d1bed9035ec5c3409227c1ef35bf.
+
+The distinct one-method pure proposal reads the two exact new source pins, verifies identical helper ASTs, then exercises only that real helper with fake file interfaces. Controls cover simultaneous primary/close failure, all persistence failures, fdopen/raw-close, close-only, incomplete write, readback drift and restored honest saves. It is UNRUN; its proposed 30-second observation applicability and exact command require different qualification and root dispatch.
+
+Complete buffer readback, current-owner 0700/0600 regular single-link custody, exact inverse, inert syntax/compile and literal roundtrips passed. All 17 prior named files remain byte-identical and the future run home remains absent. No subject import, process, native/SQL/provider action or new capture occurred. Fresh preflight, numerical applicability, actual prelaunch inspection and separate root dispatch remain required; no runtime, floor, binding or main acceptance follows.
+
+
+## R4 corrected-source invocation binding — source proposal, UNRUN
+
+A authored only this finite invocation/input successor; A did not build the guard or independent QG witnesses. Root accepted the different source/result door CODEX-QG-Q60-Q62-BASELINE-COMMAND-INDEPENDENT-DOOR-2026-10-06.md34946/SHA2564a1a967c9e6f1cbf5a2084c090a4fd2ce233d4d1c695388abcafad3d48ce4d10. The original once-only37 baseline remains31 passes/six genuine F1 failures; it is not replayed or relabeled. The corrected37 result is entirely UNRUN, expected allpass with zero failures/errors/skips. Omission/restoration controls remain separate obligations, not additional selected execution in R4.
+
+Exact old-to-new binding:
+
+- Candidate85ceb09628bbf344353fc46d4e29077fc06990cd/treeaa7b223de45f795b6419c9634afca5255d5afd1f becomes92abe1a6c129d69fa4c4c57e279bb90c528b42f4/treee25fc17a8d2c263033e4d10fed69ced39da231f6, sole parent85. The original a777 product subject/map remains historical evidence; R4 authenticates92 for the actual programme.
+- Only packages/spine/tests/test_console_route_guard.py changes in the86-row source map:42116/9781be2ebeae43425328776846d52a80f2c616dcc284cb1d7096613d71d44459/blob7aa1ec7e48cc61501ec6bc9c887d653269d8506f becomes42508/ae6064ca7db25aef77715be770dfbb5bd4ac4f45c814c2313382f5af45ef42d4/blobb713c580dc9e79374d98702ef82c15964fd4f435. All other85 rows and all seven witness files are exact. Source-map candidate metadata changes; original witness provenance85 and old map remain preserved.
+- Observed clean raw-NUL index179899/195a2ad3ca5c988db14340898578b895524eb1c0794e7035e1d68ac7c1121865 becomes180272/00b42bfe2fc416e73f39c16f2fd4b39b689c8befd85ed953e1b5f5f776f19576. All86 actual HEAD:index:working blobs/pins agree; nominated source pycs and web/dist are absent.
+- The original baseline-run-20261006-r1 basename becomes corrected-run-20261006-r1 within the same existing QG task naming convention. The new home is absent, including dangling-link refusal; no home was created. Parents bind its argv/result and five owned startup-directory environment paths.
+- Root corrected the impossible original byte-unchanged-child requirement after actual source read49758e: CHILD-R4 changes exactly seven old-run basename occurrences in E and the two runner result operands. Reversal restores every original2262/49a33e663e171da9ddd4e9c0e3b61b1a2a9c88bbc14e6526d4c23ae11d82c182 byte. Every other child byte, startup/TLS/environment refusal and fictional credential is unchanged. No wrapper or new controller was introduced.
+- Preparation reads the new child source basename and materializes the same runtime CHILD.py name; both parents read SOURCE-PINS-R4 and bind new candidate/map/child/run values. Every other helper, including qualified save and passive original-Popen custody, is exact. New parent script operands replace R3 filenames in the two literals; canonical shell quoting roundtrips to the same supplied four outer environment values/fixed Python flags plus the declared new script path. All shell/stdin/cwd/tool/poll settings,37 selectors/assertions,120/2/2 and1MiB classification remain unchanged.
+
+Exclusive owner-private successor pins, relative basenames only:
+
+- INVOCATION-R4.json19617/9beb90496f699f9f129e0aeaab273500b422e6a62f149be6f3f765b21c1db612.
+- CUSTODY-R4.json4985/8378981a73a75fdfb406f5207b6e2a839ac433e77906391e107e6b0e0eee3027.
+- PREPARATION-R4.py10087/79526f1215c12384796c8bbf9316ee502bfe7afe42a0ceb2e8d70b66802cae9a.
+- SUPERVISION-R4.py17176/e91f6cd1e6b24dc8f7dcc9f40671cfbef1b569334b2510cf7aa0892f0b041c25.
+- CHILD-R4.py2269/ad25a9df6812ff42210dbe80d1bea04b6d44eb3b9eb502fe93ed3a154a304dc0.
+- SOURCE-PINS-R4.json24627/ff42bb3d9622a2af2898cdb4cb60b116ec1072a77ce86a47021964523c2d65c4.
+- SOURCE-R4.diff20808/1d899891f6e9fb822163cec4af8af0efcf570901993e6b01109c1fb449e2e99d.
+- INVERSE-R4.json2637/e6968c267a2e97d7cb947dd5a24537dcc237c935f8213521a5d48b581839035a.
+- STATIC-CHECKS-R4.json2682/31025f768b698105fb3b295b1e06df4b0216c35c090049cbfa5207a118b5bd3b.
+
+Save319aa8 and complete readbackec6025 returned native0 for authoring/inert checks only. Custody joins25 preserved plus eight new files and itself,34 exact current-owner0600 regular single-link files under the existing0700 private home. Full parent binding and source inverses, child-E/parent-E equality, seven child-literal inverse, command roundtrips and AST/compile-only checks passed. No helper, subject or native programme was evaluated. One inert metadata assertion02b184 used SHA256 instead of the repository's SHA1 blob encoding; e3c8ba isolated that checker error and corrected a6dc43 passed. No source effect or guard refusal resulted. A coordination send hit an agent-thread limit; it did not dispatch anything or alter the freeze.
+
+All unchanged cached/runtime/370-stdlib/OpenSSL maps are reused at their original pins; no new supplier census or implicit native-startup proof follows. Retained focused-pure fields describe historical proposals/evidence and are not selected for another run. Original R3, original CHILD, original failure and every old source artifact remain preserved. A different checker/root must inspect the complete R4 delta/literals, fresh source/cached inputs/absence/custody and numerical applicability, then independently inspect successful actual preparation before any separate supervision dispatch. Until then corrected37 is unarmed. No new held supplier, paid/provider/database/main/CI/gate, public raw output, floor, normal landing or acceptance claim follows.
