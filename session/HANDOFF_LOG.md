@@ -1807,3 +1807,8 @@ B five original local commands exited0; private custody preserves original clean
 
 
 Update 2026-10-05T02:27:58.112001+00:00: N/root accept B's bounded local result and custody; final attestation/reader/CI/landing are next. N closed the ACT failed-unit result and identified the missed transitive fixture binding; the failure remains unaccepted and no rerun is armed.
+
+
+### 2026-10-05 03:10:37 UTC — active integration checkpoint
+
+B PR322 has eleven passing checks and an exact-head independent records approval; main remains e961 pending normal landing. Combined DL17acd full local programme ended native0; final source/custody acceptance remains stopped on a generated unread CLI identifier, exact reserved resources observed absent. New two-record B evidence backup08743 is remotely verified. ACT focused binding checkpointa1b845 is local; next26 unrun. New LED contract is under final literal-format review. Q59/Q60 are the only prepared unanswered questions; no held step resumed. Full details and next firing are in the latest active section of exchange/HANDOFF-2026-10-01-usage-limit-stop.md and the existing Phase1 delivery map. No new platform GREEN, operational stranger reproduction, private export or main merge is claimed.
