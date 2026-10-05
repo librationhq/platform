@@ -1,0 +1,72 @@
+{
+  "source": "Five direct founder selections in the live Codex conversation",
+  "answer_time_utc": null,
+  "record_clock_utc": "2026-10-05 19:31:51 UTC",
+  "clock_note": "Observed preparation clock, not a reconstructed answer timestamp.",
+  "tier": "T1 ordinary authority record; activation cliff off",
+  "presentation": {
+    "path": "exchange/QUESTIONS-PENDING-Q62-Q66-LIVE-2026-10-06.json",
+    "bytes": 12349,
+    "sha256": "280f52a450c3d7f889054a19086990a19553a49dcf978bc24396c21dfc2045e1"
+  },
+  "decisions": [
+    {
+      "question_id": "Q62",
+      "ruling_id": "R262",
+      "whole_answer": "Authorize the exact staged QG verifier scope (Recommended)",
+      "scope": {
+        "path": "exchange/QUESTIONS-Q62-QG-VERIFIER-SCOPE-2026-10-05.json",
+        "bytes": 4379,
+        "sha256": "1f39ae254533f97bb51c6760f2c5163189860bb103e7327d62d6bbf6a3c9a84d"
+      }
+    },
+    {
+      "question_id": "Q63",
+      "ruling_id": "R263",
+      "whole_answer": "Authorize the staged LED normal programme (Recommended)",
+      "scope": {
+        "path": "exchange/QUESTIONS-Q63-LEDGER-NORMAL-SOURCE-PROGRAMME-2026-10-05.json",
+        "bytes": 6075,
+        "sha256": "d96968ceb9b35507e35c57c6a30fc733526b28b32b563dc1428ac8eb63e48d51"
+      }
+    },
+    {
+      "question_id": "Q64",
+      "ruling_id": "R264",
+      "whole_answer": "Authorize the exact FD286 backup and recovery pointer (Recommended)",
+      "scope": {
+        "path": "exchange/QUESTIONS-Q64-FD1C-UNFINISHED-SOURCE-BACKUP-2026-10-05.json",
+        "bytes": 4786,
+        "sha256": "cfc37183839c97206db583b877346779248b1ec803c44f07289d44f99b6c3096"
+      }
+    },
+    {
+      "question_id": "Q65",
+      "ruling_id": "R265",
+      "whole_answer": "Authorize the exact seven-record backup (Recommended)",
+      "scope": {
+        "path": "exchange/QUESTIONS-Q65-SEVEN-RECORD-BACKUP-2026-10-05.json",
+        "bytes": 4525,
+        "sha256": "5c80a89765f1636b4d07e73cfd784f0c9582156ee99147d4df5d1708789a1d7b"
+      }
+    },
+    {
+      "question_id": "Q66",
+      "ruling_id": "R266",
+      "whole_answer": "Authorize the exact private image-integrity record (Recommended)",
+      "scope": {
+        "path": "exchange/QUESTIONS-Q66-ACT-IMAGE-INTEGRITY-ACCEPTANCE-2026-10-05.json",
+        "bytes": 4913,
+        "sha256": "59aebd53133a8f7f5166d66195d63e67ea01563d8128e4136012dcc5355b2aad"
+      }
+    }
+  ],
+  "q64_additive_scope": {
+    "path": "exchange/QUESTIONS-Q64-VISIBILITY-CORRECTION-2026-10-05.json",
+    "bytes": 1294,
+    "sha256": "ee9b3010040aa363047c3ce28ea465093e5148cd2bdd29babb2a52a6341c0eb1"
+  },
+  "prior_refusals": "The complete prior refusals remain in the unchanged Q64, Q65 and Q66 packets identified above. Only their exact selected scopes are released. No original refusal or historical record is overwritten.",
+  "boundaries": "Q62 and Q63 authorize only their staged purpose-specific programmes after their required independent qualifications. Q64 and Q65 authorize only the exact fixed checkpoint pushes and specified verification. Q66 authorizes only the exact private 5089-byte image-integrity record and different review before use; no new remote publication or runtime permission follows. A selection establishes authority, not successful execution, implementation acceptance, a product capability or any acceptance floor. Every unrelated hold and new-refusal stop remains.",
+  "pending_in_this_batch": []
+}

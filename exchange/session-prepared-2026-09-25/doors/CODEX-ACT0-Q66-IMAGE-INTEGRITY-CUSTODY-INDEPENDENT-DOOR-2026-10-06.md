@@ -1,0 +1,11 @@
+# Q66 exact image-integrity record — independent custody door
+
+PASS at the exact authorized preservation/admission scope. Root authored and saved the record after the founder's Q66 release; N independently checked the saved bytes and existing evidence joins, without creating an alternate status record or repeating an image operation.
+
+IMAGE-INTEGRITY-ACCEPTANCE-PR307.json is exactly 5089 bytes / SHA256 5687ad9741ef4c537d717dc3e7afb3849356fb4fd91ce81061255487c4c7fb71. Observed regular, nonsymlink, current-owner, single-link mode0600 in the admitted current-owner mode0700 directory. The status is ROOT_ACCEPTED_IMAGE_INTEGRITY; its authority is the exact Q66 release, not a new grant inferred by N. Actual byte/custody read 56eca1 and reference checks 559f27 retain the earlier rejected-write history separately.
+
+The source fact is exactly 3222/e084359b4cdde856c11de6bda4091504d0b2c99897547b62ff3eedb580fc500c; the retained 08 result is 4704/c36ad4c446a9807c9a3513e21606f009a0479420bad40d7b54daed3a12078d15. The existing independent selected-manifest result door remains 4209/0eee4d133ffd1ed20f5bdc48d6fbf46e6a91cc23975be097d070bebd4da47cc3. Exact archive, image/platform, selected index/manifest/config and their hash-addressed member identities join these admitted facts. Member identities do not imply separately saved host files.
+
+All fifteen ordered compressed/decoded pairs equal the positional projection of actual 08 descriptors and prior source-fact diffIDs. Its canonical JSON remains 2596 bytes / SHA256 68c578a5930f4577c5970e579e31618968f1871ac6578d9c4db964809db6103b. This joins previously observed identities; it does not newly hash or decompress any layer. The source fact's cached-metadata provenance and supplier/launch limitations remain.
+
+No archive reread, rehash, decompression, extraction, executable/Socket/startup/relay/EOF/isolation/SQL/E test or provider/resource action occurred. This admission record proves neither those behaviors nor a floor or operational readiness. Their source, literal-command, custody and separate native qualification obligations remain. No raw private record, concrete local coordinate or vendor inventory is reproduced here; no index or export action was performed.
