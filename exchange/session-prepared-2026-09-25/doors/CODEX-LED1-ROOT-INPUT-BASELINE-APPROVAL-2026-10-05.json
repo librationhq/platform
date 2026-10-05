@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "decision": "APPROVED_FOR_EXACT_LED1_INPUT_BASELINE_ONLY",
+  "observed_before_save_utc": "2026-10-05 11:54:38 UTC",
+  "issuer": "Accountable root under the founder live continuation mandate",
+  "cliff_status": "Off execution and activation",
+  "tier": "T1 ordinary engineering acceptance record",
+  "candidate_commit": "e9adc55ba0902d671d77064d6422f250f4a27fbf",
+  "candidate_tree": "df2e1c9fe755eb276b2f1a0761666ae37aa1952f",
+  "input_manifest": {
+    "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/APPROVED-INPUTS-PROPOSAL-FINAL.json",
+    "bytes": 7086,
+    "sha256": "ca950a202d907af4004b0db0da6d6a49720fb5f28fac9ba580620bdebe6373fe"
+  },
+  "artifacts": {
+    "baseline": {
+      "bytes": 1546818,
+      "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+      "sha256": "36a4b530ca604989655279dec6737a3853aa221453123b2da41f30f7529397e9"
+    },
+    "map": {
+      "bytes": 1546822,
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+      "sha256": "8372b20f5cfb49f6743913c759be8fe15e031fc1ea35bf4dae8f89df0e4d97c5"
+    },
+    "view": {
+      "bytes": 10342577,
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+      "sha256": "0cad6374c7f077ea3243d44f34cf5fcb3340d66567240add4829506fac4906ed"
+    }
+  },
+  "source_count": 25,
+  "acceptance": "The complete exact external input manifest is approved as the fixed input baseline for the LED1 disposition instrument. This approves its current obligations, recorded claims, explicit unresolved duties and source representations for consistency checking. It is separate from subsequent actual file reads, source installation, executable binding and successful behavior.",
+  "preservation": {
+    "rows": 320,
+    "obligations": 343,
+    "conditions": 457,
+    "typed_overlaps": 51,
+    "pending_holds": 53,
+    "accepted_records": "empty and unchanged",
+    "progression_records": "empty and unchanged",
+    "claim_states": "unchanged",
+    "floors": "no newly measured or accepted floor"
+  },
+  "basis": [
+    "Reuse the accepted initial 106-cell root semantic review; its three named corrections were materialized in f45 and independently checked. Do not repeat the settled audit.",
+    "The independent f45 mechanical/source door preserves all 421 prior conditions and checks 19 current policy additions. The later 609 door preserves all 440 and checks 17 complete Q61 additions with original/derived joins.",
+    "Root whole-source and exact chunk/condition checks closed the four Q61 selected-word gaps. They did not enact those policies or resolve the 53 recorded holds.",
+    "The e9 staged-source door and root actual comparisons preserve all final conditions, rows and unresolved duties, all 25 actual source identities, complete literal rendering and the two explicit citation-only source derivations.",
+    "D separately examined the exact final proposal and found no remaining named semantic or source-completeness gap before this input-only approval. Runtime and binding were expressly excluded."
+  ],
+  "evidence": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-POLICY-REPAIR-INDEPENDENT-DOOR-2026-10-05.md",
+      "bytes": 8271,
+      "sha256": "663c552db593f1ff9b9cf014d3ec7f9498d0046e751ca0cfb534c5925dec6250"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-Q61-ACTUAL-REPAIR-INDEPENDENT-DOOR-2026-10-05.md",
+      "bytes": 7902,
+      "sha256": "e4796b3c68f1eafbcfac5fe488e92ebb49c25017239e9b00febc097e1c9cb574"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-Q61-ROOT-SOURCE-ACCEPTANCE-2026-10-05.md",
+      "bytes": 3112,
+      "sha256": "01f379686b737fe7812941030d77f87a1689affa18637a2d3f4943dcbe445ca4"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-NORMAL-INTEGRATION-STAGED-SOURCE-INDEPENDENT-DOOR-2026-10-05.md",
+      "bytes": 9424,
+      "sha256": "6d6107d29b6b611b9ad6dc9a1b5aa8f54f18d7d5c00defe03b73bc26b559c2dc"
+    }
+  ],
+  "root_evidence_calls": [
+    "e4cc63",
+    "efe799",
+    "a5ea3e",
+    "9c4624",
+    "6ed2cb",
+    "9c2b69",
+    "95cfbb",
+    "9893f3"
+  ],
+  "not_granted": [
+    "No source-access hold is lifted and no whole-source runtime read is authorized by this input approval. Exact purpose-specific reads and actual normal import/Tree/symbol closure still require their applicable authority.",
+    "No automatic input binding occurs. APPROVED_INPUTS remains None until a different maker installs the approved literal manifest and that source change is independently reviewed.",
+    "No hold is resolved or assigned a new authority. Ordinary engineering proof may later receive named-authority acceptance; founder-only acts retain their governing authority.",
+    "No claim state is promoted. This is not a final Phase1 completion denominator, an accepted capability, a measured floor, an enacted contract or Judge grant, a word seating, a real appointment or an activation.",
+    "No act1/R123 physical permission, source-contract rebinding, normal test run, resource use, gate, CI, landing or runtime clone is accepted or authorized by this record.",
+    "Every existing privacy, rejected-action, sealed, paid-run, provider, person, account, activation and deployment hold stands."
+  ],
+  "next": "Independent review of this approval record; a different maker installs only the exact approved inputs and staged normal wiring under a coherent assignment. Root preserves the two-door R123 ceremony and separately qualifies the genuine normal controls and full integration.",
+  "correction_rule": "Append a new dated correction or replacement approval bound to exact changed bytes; never silently replace this record or broaden its source/runtime authority."
+}

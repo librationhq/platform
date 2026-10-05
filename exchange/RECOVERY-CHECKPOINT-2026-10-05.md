@@ -275,3 +275,18 @@ QG's partial startup closure has root/different source qualification. The held p
 This preparation copies exactly seven ordinary records under their original relative names: the Q62 question; FD coherent fixture brief and product-to-witness qualification; FD R2 and R3 independent source doors; Q60 startup source qualification and its independent door. Copied bytes equal the frozen originals. Only this pointer receives an additive suffix; its prior48589-byte prefix remains unchanged.
 
 All other holds and private/local-only limitations remain. No C/5a ancestry, held bodies, excluded D1/raw captures, private proposals/configuration, complete handoff logs or unlisted payloads are exported by this preparation. No staging, commit or push has occurred here. Root/different checker must verify the actual eight-path snapshot before normal backup; this maker does not independently accept its own copies.
+
+
+## Recovery checkpoint — observed 2026-10-05 12:02:43 UTC
+
+T1 ordinary source/evidence preservation, off execution and activation. This timestamp was observed before this save, not measured write time. Main remains a2eed0dfb42a3416b5ef437168285d245d555c81; actual primary checkout and main/origin-main metadata are clean and unchanged at35f483/89e245. No new native operation or main landing occurred here.
+
+Root has verified remote FD productafb178b537779feb751dd827b3aa36538cd56d9c, data60993d93e91974f09752f9d78cf20726a1532b9a, normal staginge9adc55ba0902d671d77064d6422f250f4a27fbf and safe ordinary records737b83cdd6f50c7e39043c797b70b8372cb2cf03 at their source-only scopes. Five new ordinary records copied here retain exact original pins; the historical staged-source door remains9424 bytes unchanged.
+
+Root's input-only LED approval5792/5e4c4e88670e980f78d499725b13dc738353cdb80b94f937c4e75a558a41612c and D's separate review3072/d835307154035c475ad9428b3365757c085140c74078bb358252fb80c514afa3 preserve all53 PENDING holds and empty accepted/progression records. They grant no new source access, runtime/import, installation, binding/act1/R123, gate, CI, landing or claim/floor promotion. APPROVED_INPUTS remains None until a separately reviewed source installation.
+
+FD witness09223641f58162cb6fbc9246236b021ddea36af4 remains local and unaccepted awaiting N/root source review. QG successor85ceb09628bbf344353fc46d4e29077fc06990cd is now source-ready under N's additive review9151/a7b39672d7616a55fbc41699a9c64a9c846ad258a9cccfd150ff1f81a2d4b9af, with original6672-byte review prefix preserved. QG source remains local; all37 methods remain UNRUN and actual runtime/operation/result approval remains owed. The QG successor retains original21 plus16 independent methods, including real-serving explicit empty/None locations and accurate TestClient lifespan wording. Q62 remains unanswered; no held verifier body or downstream closure is admitted by this checkpoint.
+
+ACT finite R5 source preparation only remains unarmed. No rerun of00–04, link follow, archive traversal, new OS/transport fact or native retry is claimed. Prior source/setup/refusal evidence remains intact. All sixteen floors, complete behavioral capability acceptance and operational runtime-clone proof remain owed.
+
+Only the five selected ordinary records and this pointer suffix enter this safe branch. C's original history/held5a ancestry, whole handoff/map/logs, excluded raw inputs, private proposals/configuration/captures and account coordinates remain excluded. Source recovery is distinct from acceptance and runtime reproduction. Root independently checks this normal local record commit before any push.
