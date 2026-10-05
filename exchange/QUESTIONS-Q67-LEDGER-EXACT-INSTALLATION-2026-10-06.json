@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "question_id": "Q67",
+  "status": "UNANSWERED",
+  "observed_before_save_utc": "2026-10-05 22:50:17 UTC",
+  "tier": "T0 authority question and refusal preservation; no person or execution cliff",
+  "question": "Q67 — Release N’s exact stopped ledger-input installation?\n\nThe repaired ledger inputs have passed independent source review and root’s input-only approval. Automatic approval rejected the delegated maker’s executable-source write before execution, citing AGENTS.md’s report-only restriction. Read-only verification confirms the original source and data are unchanged.\n\nFIRST RECOMMENDATION — expressly authorize the same maker N to complete this bounded installation, its records and a normal local commit. This is the strongest credible road to a completion checker that exposes missing obligations and unsupported claims.\n\nThe sole executable change is six values inside APPROVED_INPUTS in tools/ledger_disposition.py: the three repaired input files’ lengths and SHA256 values. Bind the exact 7,086-byte manifest f49bc8929e0a3627b7fca05266d3580c5dce1aeb444d5e7e148651dcb8713a48 and the independently checked 5,961-byte root approval 583782f3944495eb721bd35a53d9735fedc813287a98d8ee08a0398114feacd8. Preserve every other executable byte after the exact inverse, all assertions, the 320-ID pin, the repaired data and all 25 source records.\n\nPermit only the ten listed source/record paths in the saved Q67 packet: the one tool file, the exact approval copy and eight files in the existing binding package. Preserve existing record prefixes and the complete refusal. Require different review and root verification before using the installed result. This explicitly resolves the delegated write boundary for this assignment; changing workers is not a substitute.\n\nThen the existing R7 preparation may resume under its unchanged brief and Q63 boundaries. Its actual commands, source identity, custody and unchanged numerical bounds still require independent/root qualification. This release adds no test scope, resource or automatic retry; it requires no repeat founder approval for ordinary steps already within the approved scope.\n\nPerson and delivery consequence: maintainers can resume the real completion-checker tests without losing obligations or promoting unproved capabilities. An incorrect binding could conceal omissions, so the exact inverse and independent checks are required. The original 445-refusal result remains valid historical evidence.\n\nSECOND RECOMMENDATION — retain the installation hold and keep LED in the ready queue. This preserves the narrower delegated-write boundary, but normal ledger evidence and later completion acceptance remain unfinished. QG route protection and the authority-store integration continue independently under either choice.\n\nEvidence: source ddcd807178c8b8762fb04753aadd410022b6d5db; unchanged tool 53,455 bytes / c9042d1d44bbb89ee408367b106b7df76c32a2f41bd139cda1bea0b8fffc3ee0; independent input/decision door 43,849 bytes / b505e5e7cb1cd4bc0318680f89257ee8f23bb4f6280a03fed. No successor source hash or execution result exists yet.\n\nThis grants no physical act1/R123 binding, sealed edit, held-source expansion, database/container/SQL action, acquisition, paid/provider/person/account action, full gates/CI/landing, remote publication, changed timeout or future-refusal override.\n\nWhy this requires you: the specific refused executable write remains stopped under your standing rule. Automatic approval’s stated reason was: “The action mutates executable source outside the permitted exchange/ reporting area; despite the narrow approved-literal scope and reversibility checks, the trusted user-provided AGENTS.md explicitly makes this session report-only and allows writes only under exchange/.”",
+  "options": [
+    "Authorize N’s exact installation, records and local commit (Recommended)",
+    "Retain the installation hold; continue QG and the store"
+  ],
+  "owned_paths": [
+    "tools/ledger_disposition.py",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-PR312-APPROVAL-2026-10-06.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/APPROVED-INPUTS-PR312.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/INPUT-PROPOSAL-INVERSE.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/STATIC-CHECKS.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/HANDOFF.md",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/SOURCE-LITERAL-INVERSE.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/STATIC-INSTALL.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/SOURCE-LITERAL.diff",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/WORK-MANIFEST.json"
+  ],
+  "refusal_verbatim": "This action was rejected due to unacceptable risk.\nReason: The action mutates executable source outside the permitted exchange/ reporting area; despite the narrow approved-literal scope and reversibility checks, the trusted user-provided AGENTS.md explicitly makes this session report-only and allows writes only under exchange/.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.",
+  "refusal_evidence": {
+    "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/HANDOFF.md",
+    "bytes": 4187,
+    "sha256": "702d2393347ed708b66aa2bff2b12ac590c16080d45b657a3f45c2bb719ee1b9",
+    "preserved_prefix_bytes": 1439
+  },
+  "state": "Refused operation did not execute. Read-only post-check129223 and root whole handback read96790f; only the four original step1 files and its append exist. No successor source hash, source commit or R7 is claimed.",
+  "existing_brief": {
+    "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-PR312-NORMAL-SUCCESSOR-2026-10-06.md",
+    "bytes": 7374,
+    "sha256": "164d85cea0902213585b862db02d44e257e335c466b9a0bcdbb88f34954c9b0b"
+  },
+  "publication": "Local ordinary authority record only. Existing continuation publication hold remains."
+}

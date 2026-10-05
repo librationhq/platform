@@ -11,3 +11,16 @@ If exact historical recovery is impossible from permitted evidence, propose a fi
 Read current tests only at exact source paths as needed, statically, omitting contact-bearing literals. No tests/imports/runtime/containers/Docker/network/provider/paid call, edits/commits/pushes, worktree, agents, secret/private/held source. No re-opening settled founder questions or inventing canon/floor. Guard refusal stops exact step verbatim/no reroute. Return full report with exact recovered IDs/source fingerprints, unrecovered set/count qualifications, proposed next finite plan and any genuine authority conflict supported by evidence. A missing engineering list alone is not a founder fork.
 
 Prepared at recorded clock 2026-10-01 15:25:34 UTC.
+
+
+## Current primary-QG activation — 2026-10-05 23:08:51 UTC
+
+Root activates only the finite source-recovery investigation above for D (GPT-6.1 Sol High requested). It supports closing the current QG unit. T0 read-only investigation, off execution/activation. First locate any later completed exact recovery/admission record through the existing named public records; reuse it if found. Do not repeat a completed investigation.
+
+Use immutable main a2eed0dfb42a3416b5ef437168285d245d555c81 and exact relevant predecessor refs, not moving origin/main or stale C product files. The old f05c expectation and under219 harness designation are historical. This activation is ordinary agent source investigation; it does not run worker219 or lift any worker/source hold. Current QG subject2453785172b5c6eadc893666d677e8ed0015627c supplies only already admitted path metadata unless a complete source read is necessary and lawful.
+
+Named uncertainty: the exact then-current admitted E-star membership needed to classify QG's required sabotage reds/NONE, and whether later preserved evidence already resolves the lost historical names. Smallest sufficient work: follow the named testing doctrine/inventory/disposition and their exact permitted public evidence references, recover every supported ID with its immutable provenance and identify genuinely unresolved membership. No broad capability sweep, guessed names, current-classifier substitution for history, subject import or new apparatus.
+
+Stop when a complete source-supported current set is located, or when permitted references establish a finite unrecovered set and an ordinary recovery/admission proposal under the existing doctrine. Return the ordered table and precise next admission step to root; no self-acceptance and no founder question for an engineering list alone. A later different checker must review any proposed membership/admission. D authored QG witnesses and remains excluded from independent QG final acceptance.
+
+Root owns this brief and C index. D may save only the concise resulting ordinary investigation under the existing QG/INS1 prepared-session investigation area after its exact content is ready; no product/canon edit, runtime, arbitrary private/scratch/chat reading, held-body access, resource, index/commit, publication or permission-rule change. QG's separately qualified native stages retain priority and their existing ownership; A's store source unit remains the sole secondary.
