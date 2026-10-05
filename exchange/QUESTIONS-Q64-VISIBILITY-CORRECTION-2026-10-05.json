@@ -1,0 +1,19 @@
+{
+  "question_id": "Q64",
+  "kind": "APPEND_ONLY_CORRECTION",
+  "observed_clock": "2026-10-05 13:23:44 UTC",
+  "original": {
+    "path": "exchange/QUESTIONS-Q64-FD1C-UNFINISHED-SOURCE-BACKUP-2026-10-05.json",
+    "bytes": 4786,
+    "sha256": "cfc37183839c97206db583b877346779248b1ec803c44f07289d44f99b6c3096"
+  },
+  "correction": "The original question's sentence 'unfinished source with known defects becomes public' is inaccurate for current repository visibility. Fresh GitHub metadata returns private=true and visibility=private. The proposed backup publishes the exact source to the authorized remote repository and its access holders; it does not establish globally public access or change repository visibility. Preserve the original question and this correction together. Exact commit/destination, five readiness defects, hold, first/second options and all execution boundaries remain unchanged. No answer has arrived and no push is authorized by this correction.",
+  "independent_finding": "N5b5d85, followed by root fresh metadata",
+  "actual_command": "gh api repos/librationhq/platform --jq '{private: .private, visibility: .visibility}'",
+  "result": {
+    "private": true,
+    "visibility": "private"
+  },
+  "actual_tool": "dc031b then2684ab; native0",
+  "no_source_push": true
+}
