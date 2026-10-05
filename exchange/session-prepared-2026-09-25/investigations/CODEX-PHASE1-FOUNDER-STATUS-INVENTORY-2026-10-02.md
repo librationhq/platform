@@ -397,3 +397,19 @@ No prepared founder question is pending. Existing remote backups remain verified
 | Work recoverable from another computer | Accepted-evidence branch6296f892 verified remotely; earlier466860/c175/d622 backups retained. Current continuation/private evidence are not thereby exported. | Root preserves reviewed ordinary records separately; never push held continuation ancestry. |
 
 One local programme at a time. Q59 is the sole pending prepared founder decision. Cost remains parked; no requirements, gates or holds are weakened.
+
+
+### 2026-10-05T02:24:42.135618+00:00 — integration progresses; ACT fixture binding failure retained
+
+| Capability / person benefit | State and evidence | Owner / checker | Dependency and next action |
+|---|---|---|---|
+| Shared founder authority / recoverable build decisions | A1 and A2 on main e961; B five local commands native0, final independent closure pending | A integration, D operator / N and root | Same-tree truthful B attestation, actual final reader, CI, normal merge, main CI and local fast-forward |
+| Delivery receipt truth / no false claim of contact | DL1 7acd source composition independently qualified; prior49 targeted methods and old full run retain their own scope; new combined programme UNRUN | A source, assigned operator / N and root | Qualify exact R257 proposal; complete five-command run once, then actual B-main equivalence and final reader/CI/landing |
+| Fictional-campus boundary / prevent activation beyond permitted scope | ACT six-file fixture cure locally committed015d; unit26 run has25 successes/one focused setup error; E baseline still unproved | A maker / N and root | Rebind stale focused fixture, preserve all assertions, qualify and observe successor; only then resume meaningful E baseline |
+| Accessible native reporting / usable help and honest retry | Existing source and native failure evidence preserved; product not accepted | D maker, A witness / N and root | Q59 exact refused edit remains held; other independent review proceeds |
+| Authoritative Phase1 ledger / truthful completion claims | Original Q33 report not saved and exact text unavailable from original maker | Original maker inquiry closed / N and root | New explicitly identified remaining ledger deliverable from saved findings; no claim of original recovery |
+
+All16 floor measurements, complete journeys and operational stranger-clone reproduction remain owed. The only existing fresh source-clone proof is at71fde and is not operational reproduction at e961. Latest safe remote recovery branch is f391dbd; this continuation and private/raw evidence are not published. Q57/Q58 settled; Q59 pending. No acceptance count or percentage is re-derived here.
+
+
+Update 2026-10-05T02:27:58.112001+00:00: B's local result and private custody are now independently/root accepted at6a7/tree6d82; final attestation, actual reader, GitHub CI and normal landing remain. ACT failed-unit review is complete: focusedR1 still used the old transitive fixture; reviews missed that applicability. Only the binding correction is assigned, without weakening assertions or accepting the failed run. Named retirement observations are absence checks, not a global cleanup claim.
