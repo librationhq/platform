@@ -1,0 +1,49 @@
+# LED-1 independent witness source
+
+T2 fictional witness preparation, off activation cliff. D is witness/expectation maker; A prepared the source baseline and writes neither this witness nor its future implementation. N/root must review this package. Every executable witness, API/import integration, first red and sabotage is UNRUN.
+
+## Subject and ownership
+
+Prepared on main 2ba82fec95173aebb808250c06770e76537fdaa5, fresh branch codex/led1-independent-witness-20261005. Own only this exchange directory. The eventual packages/spine/tests/test_led1_disposition.py is untouched. Ledger, IDs, checker, product, register, source binding, sealed files and all original branches are preserved.
+
+This is newly authored witness source. It neither recovers Q33’s unavailable original report nor promotes the real baseline proposal. No cost prerequisite, ceiling or Q22 question is revived; R232/R233/PR270 remain controlling.
+
+## Independent expectations
+
+EXPECTED-FACTS derives the 212 incumbent order from its pinned ordinary ID source, 106 additions from the four literal erratum groups and 331 accounting keys from the independent family formula. Their historical order digests match the contract. None is read from a future candidate map. The source-preparer’s relationship structure supplies the remaining historical home/condition/overlap accounting; it is explicitly an independently prepared input, not a candidate validator output or an acceptance certificate.
+
+The real seven-payload baseline preparation stays PROPOSED_UNAPPROVED. Its 421 composite conditions, 24 snapshots and 644 selected spans are historical preparation facts. In particular its new-row capability hashes bind source anchors, not finished capability cells. The serial actual-base data maker must resolve final source/cell joins, any QG/ACT additions and complete accepted records before a real candidate positive.
+
+The fictional full fixture retains 331 keys and 318 proposed row identities. It has 450 fixture conditions: selected expansions are independently split into individual emergency, language, words, notice and regeneration clauses in SEMANTIC-CLAUSES. These numbers describe synthetic controls, not current completion denominators. Minimal is a complete two-row BLOCK18 map, not the tiny format example. The promotion fixture binds six explicit fictional record bodies and all required record slots; it grants no real admission, behavior, floor, enactment or activation.
+
+All authority text in executable fixtures is fictional. The fixtures retain source-derived relationship structure but replace real source prose, claims and owners with explicitly fictional scope. Each independent source line, selector, condition digest, row cell digest, overlap edge and externally stored baseline digest is frozen. No source discovery or held source projection is used.
+
+## Fixed human view
+
+Minimal/full/promotion views were produced during authoring by an independent fixed-format serializer, before any candidate renderer exists. The witnesses compare real render_map against these frozen bytes. The tiny format-only golden is manually transcribed from the literal F2 contract and separately crosschecked against the authoring convention. Empty containers, order, pointer escaping, null/bool/int/string distinctions, Unicode/bidi/control escapes, bars, quotes, backticks and HTML/entity text have independent supplementary goldens.
+
+The tiny/general trees only check format derivation; they are not schema-valid API positives. Real renderer comparisons use the complete schema-valid maps. Changed Markdown, CRLF, BOM, missing/extra final LF and extra prose have paired unchanged-map/restored controls.
+
+## Coverage and execution seams
+
+CASE-MAP names W1–W6 methods and their exact assertions. Future API methods do not skip an absent implementation: import/constructor/schema/setup failures are errors and cannot be called meaningful reds. The proposed ApprovedBaseline and ApprovedInputManifest fixture object shapes require agreement with the different instrument maker and N/root before future execution. The accepted contract states their semantic duties but does not yet implement Python types. No compatibility or future API readiness is asserted merely by this source freeze.
+
+W4’s fixed loader authenticates the whole incumbent source and ten exact AST assignments/functions. It executes only original parse, _pin and _id_refusals with stdlib re/hashlib/Counter. It does not import the incumbent module, Tree, _symbol, check, live routes, SQL or held consumers. Its honest positive is an ID-interface positive; it does not certify full ledger truth.
+
+The first-red method must first prove parsing and the same-interface honest appended positive, then lose one appended row and ID together. The expected AssertionError names W4_PAIRED_APPEND_LOSS. No expectedFailure decorator, skip, substituted implementation or missing-API red exists.
+
+The enlarged pin is a synthetic explicit argument; no actual checker pin is advanced. Original-prefix deletion/reorder, duplicate, one-sided row/ID loss and LF controls remain. Parse refusals are checked directly rather than assuming _id_refusals preserves parser errors.
+
+FutureNormalCall invokes the actual imported CapabilityLedger._refusals with fixture supply and incumbent-term spies, while the real comparator and validator remain unmocked. It checks exact Markdown/map/parser arguments, changed-view refusal, restoration and retention of both incumbent terms. This isolates operational comparator reach; patched fixture supply/check terms do not qualify Tree or the whole guard. The separately selected real three-method incumbent suite preserves honest/LIES/PLANTED/truth controls without those patches. Both tests require separately qualified actual normal-import closure and final data/baseline bindings.
+
+One-hunk removal of the operational comparator must make the named normal-call changed-view assertion fail; exact restoration must pass. The sabotage itself is a future operation, not executed or claimed by this source preparation.
+
+## Limits and handback
+
+No tests, candidate imports, extraction execution, product runtime, fixtures/resources, scans, network/provider/paid calls, SQL, browser, CI, publication or main landing occurred. Actual floors remain UNMEASURED and missing enumeration is not fabricated. Pure synthetic validator controls do not wait for real measured floors, while affected real claims refuse.
+
+Authoring had a JavaScript quoting SyntaxError before any files existed. A subsequent inert membership assertion found that the independently prepared baseline rows used another order; membership was unchanged and the fictional fixtures now use the independently pinned plan order. Neither event was a guard refusal or test red. Both are preserved here as authoring diagnostics.
+
+Static AST/compile and JSON/edge/hash checks are recorded in STATIC-CHECKS.json. They establish source coherence only, not executable acceptance. A normal local source commit with generic attribution is authorized; N/root review and separately bound runtime/argv/environment/capture/timeout dispatch remain owed. No public private-command packet is created.
+
+Next firing: different N/root source review, then freeze the smallest W4 pure-call native operation with actual interpreter and private custody under RUN-PROPOSAL. Only after that separate dispatch may the first meaningful incumbent red be observed. Future API/loader/normal/sabotage/real candidate/floor/binding/full-gate/CI/clone and final signatures remain UNRUN or unmade.

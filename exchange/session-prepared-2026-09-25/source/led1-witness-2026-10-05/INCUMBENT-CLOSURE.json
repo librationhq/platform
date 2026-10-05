@@ -1,0 +1,66 @@
+{
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "boundary": "Exact original source only; no Tree/_symbol/check/live imports. W4 is ID predicate evidence, not full guard.",
+  "bytes": 70890,
+  "git_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+  "imports": [
+    "ast",
+    "hashlib",
+    "re",
+    "collections.Counter"
+  ],
+  "path": "packages/spine/tests/test_capability_ledger.py",
+  "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+  "units": {
+    "COLON_DELIMITER": {
+      "ast_sha256": "fed51cee304c7bfa34107c50317b2cce5b44cc31863946e7598c50883efb727d",
+      "end_line": 297,
+      "start_line": 297
+    },
+    "COLUMNS": {
+      "ast_sha256": "4d0169f13004b83bca8c7875d3e53339836215bc7bb73b99dcfd45d429fe932d",
+      "end_line": 212,
+      "start_line": 211
+    },
+    "CONTAINER": {
+      "ast_sha256": "dd59bc3bd3a352b8b4f1ee2b08706301a1c46d17f091fcdb44ca3f48e7ae1fc4",
+      "end_line": 304,
+      "start_line": 304
+    },
+    "FENCE_LINE": {
+      "ast_sha256": "e1b494ed31fc6080d20bf531f43aafa743a85b60457a895947e48ff1ebad9a99",
+      "end_line": 293,
+      "start_line": 293
+    },
+    "HEADER": {
+      "ast_sha256": "c3ac00206d1780abf776be10f3919c4b681fbe5fc480e41c40c7e3df5980c557",
+      "end_line": 210,
+      "start_line": 210
+    },
+    "IDS_PINNED": {
+      "ast_sha256": "1f92c29092781f88a90fd64e6ed91d38fd9d4de4ea44a0d6bd8a8770880ee6f1",
+      "end_line": 260,
+      "start_line": 260
+    },
+    "TABLE_TAG": {
+      "ast_sha256": "51c61679ef8fe1ce93ac012a5e66b291e9c897acebb930b8afee07c3ab29c507",
+      "end_line": 294,
+      "start_line": 294
+    },
+    "_id_refusals": {
+      "ast_sha256": "11f7b681b57259678a97e226bd7340d5920b6c0e581fedf94ba26f40c8fc930d",
+      "end_line": 766,
+      "start_line": 751
+    },
+    "_pin": {
+      "ast_sha256": "b9155a1e5a09e8b17ce7d95fd210a2d42742805d528d5bbe4fec059812ee0ba8",
+      "end_line": 748,
+      "start_line": 744
+    },
+    "parse": {
+      "ast_sha256": "23babdd8e87d465fac615e772c04639914de09b3fbd65a1b7fdab56db4c6e4bf",
+      "end_line": 420,
+      "start_line": 342
+    }
+  }
+}

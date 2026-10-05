@@ -1,0 +1,262 @@
+{
+  "all_tests_UNRUN": true,
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "branch": "codex/led1-independent-witness-20261005",
+  "checker": "N/root separate",
+  "first_red_runtime_command_capture_timeout_unbound": true,
+  "future_API_fixture_shapes": "Proposed closed fixture bindings, require different instrument-maker/N/root compatibility review before future execution.",
+  "inputs": {
+    "exchange/CAPABILITY_LEDGER.md": {
+      "bytes": 125260,
+      "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a"
+    },
+    "exchange/CAPABILITY_LEDGER_IDS.txt": {
+      "bytes": 2112,
+      "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b"
+    },
+    "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-INDEPENDENT-WITNESS-MAKER-2026-10-05.md": {
+      "bytes": 7354,
+      "sha256": "e2f24919832fd6c129b47c9810bd29a6eaf79a5869f4c23881bc42915553812d"
+    },
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md": {
+      "bytes": 15576,
+      "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c"
+    },
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-BASELINE-PREPARATION-2026-10-05.md": {
+      "bytes": 5917,
+      "sha256": "4b21ead9e097cc89a6fd4895d8890ff2d474f9f412d19ff612748f6857b2298f"
+    },
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md": {
+      "bytes": 34765,
+      "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143"
+    },
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-ERRATUM-1-2026-10-01.md": {
+      "bytes": 58395,
+      "sha256": "5bfbaa7deefd53b234f4689f3a8e269406f879f26b9adc429d22c66919d30497"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/BASELINE-PROPOSAL.json": {
+      "bytes": 1324927,
+      "sha256": "56020f42fcabbe9e3dd48d01c13fef31a76be2c48777aae018acea477898304a"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/CLAIMS.json": {
+      "bytes": 147648,
+      "sha256": "0930576fa6597abefebc1953089566ae54be277b60c9530b8b0aa2a90bf28e56"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/EXTERNAL-PIN-PROPOSAL.json": {
+      "bytes": 818,
+      "sha256": "8c621ed2093a7037860a4b9511ea5b760087a83f375b224529f6a357e2f215ea"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/MANIFEST.json": {
+      "bytes": 4349,
+      "sha256": "1ef17f3cacba69645fba71a5ada38e61923e07447926e0016a74c2ea453450ad"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/MANUAL-EXPECTED-FACTS.json": {
+      "bytes": 2731,
+      "sha256": "69f1e4e1716a905b765de675eeb54150f5efaf269f92650b2d73a7aeb7669cdb"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/MISSING-SOURCE-AND-ACT-LEDGER.json": {
+      "bytes": 27042,
+      "sha256": "1d17ca030d64fa522ea8165dce57bbc511fd694860f1b15adc461ee1e11a8243"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/SCHEMA.json": {
+      "bytes": 16345,
+      "sha256": "dd7a7993a86546efc9d27476f7acf8b30fc78cb95d29d8ee068b125d01ffe4f3"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/SOURCE-SPANS.json": {
+      "bytes": 517860,
+      "sha256": "545578e935a367bad7b396c5fed384c6cf6b89e43abe9bf9273f03258246558d"
+    },
+    "packages/spine/tests/test_capability_ledger.py": {
+      "bytes": 70890,
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    }
+  },
+  "maker": "D independent witness author",
+  "manifest_self_excluded": true,
+  "method_count": 15,
+  "method_names": [
+    "IncumbentPrefix.test_W4_paired_append_loss",
+    "IncumbentPrefix.test_W4_original_prefix_and_enlarged_pin_controls",
+    "IncumbentPrefix.test_W6_exact_parser_shape_controls",
+    "FutureDisposition.test_W1_independent_inventory_and_full_positive",
+    "FutureDisposition.test_W1_joint_obligation_row_ID_loss",
+    "FutureDisposition.test_W1_each_expansion_condition_and_debt_edge",
+    "FutureDisposition.test_F1_canonical_grammar_membership_and_uniqueness",
+    "FutureDisposition.test_W2_narrow_claims_keep_separate_wire_producer_export",
+    "FutureDisposition.test_W2_checked_later_promotion_and_wrong_records",
+    "FutureDisposition.test_W3_tiers_owners_buildable_and_reserved_acts",
+    "FutureDisposition.test_W5_evidence_admission_floor_and_source_distinctions",
+    "FutureDisposition.test_F2_independent_minimal_full_and_literal_goldens",
+    "FutureDisposition.test_W6_fixed_loader_missing_unreadable_malformed_inputs",
+    "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
+    "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
+  ],
+  "no_actual_baseline_approval": true,
+  "no_public_private_coordinates": true,
+  "normal_import_boundary_unqualified": true,
+  "outputs": {
+    "CASE-MAP.md": {
+      "bytes": 4749,
+      "sha256": "bc0dc01d12614475870996b629f45fb7560a08c100f9f786590b7d9af0167a4a"
+    },
+    "EXPECTED-FACTS.json": {
+      "bytes": 15018,
+      "sha256": "bc935adad304a25f83fd44ef1db594e283398a15dc076581d2ab5149fde0f932"
+    },
+    "HANDOFF.md": {
+      "bytes": 7589,
+      "sha256": "47481ef1828dff4fd55805f4c949001661c8fc1a3d6db90ef88ff63e848c4d34"
+    },
+    "INCUMBENT-CLOSURE.json": {
+      "bytes": 2112,
+      "sha256": "9f0e5a5300af5416f53201efae1b32df6be7a7b8122e765ff8e5872e3bd9169f"
+    },
+    "INPUT-PINS.json": {
+      "bytes": 3117,
+      "sha256": "a8a4f9932e14b623014799012b760de640f89a3072efd5c00fb138eb53ea8262"
+    },
+    "RUN-PROPOSAL.json": {
+      "bytes": 5380,
+      "sha256": "d42c8e656e0138223c6126880c8f55618547a0eb54318d1118d9b1a9a773489a"
+    },
+    "SEMANTIC-CLAUSES.json": {
+      "bytes": 2824,
+      "sha256": "1a876a954389d9ca5e9a90a0b1cddea33c7b2cb2941952a86785689cab5e399e"
+    },
+    "STATIC-CHECKS.json": {
+      "bytes": 3134,
+      "sha256": "b64089abefd5b9a55d9e7c5ff556e8141b4d10c7457c2e3fd9cb57c067d81576"
+    },
+    "fixture_tools.py": {
+      "bytes": 4900,
+      "sha256": "cf02d22a8132e4974e388bb5373f750187a4330fed75929ce7164c66a2ec019b"
+    },
+    "fixtures/fictional-authority.txt": {
+      "bytes": 38449,
+      "sha256": "209cd31ead750c17ddb1d73d3de65a54e67f0f458168aaaaca50ae64f5ffdb4b"
+    },
+    "fixtures/format-0.md": {
+      "bytes": 124,
+      "sha256": "71996b20c372b0a061646590a517c31087ac37b50b5282cf12aebaaddeb5d5c5"
+    },
+    "fixtures/format-1.md": {
+      "bytes": 123,
+      "sha256": "296fe75a02bef0e3404dbf484a47f27370d4bea2857f05ab67318d92c331f73d"
+    },
+    "fixtures/format-2.md": {
+      "bytes": 367,
+      "sha256": "b7f53f203e89a71f604c04855a8807f7344928c6ac3cea5b4e263e19d24a87d5"
+    },
+    "fixtures/format-3.md": {
+      "bytes": 835,
+      "sha256": "c0658f5b5d58fb5653962dd04dc91e2426169db7bc394f880f235a5653449651"
+    },
+    "fixtures/format-cases.json": {
+      "bytes": 169,
+      "sha256": "210e5dd3e70a4d7fea303a137c05ac435122759088dfbda35a78badae80c2c0c"
+    },
+    "fixtures/format-tiny.md": {
+      "bytes": 289,
+      "sha256": "35f5f9c2ca951249e88ea2801e556003e62b838d3398fc4ba7acd4d31d015af2"
+    },
+    "fixtures/full-baseline.json": {
+      "bytes": 583188,
+      "sha256": "a327f776d0c9d5e1bb34cda786be82b32f541cf6d4655dc84e4d52cb3419fb95"
+    },
+    "fixtures/full-ids.txt": {
+      "bytes": 4069,
+      "sha256": "6101e6bc904d4e1d142d8c798e3ed2655f620d24e76309ab0c12d35c50d4e954"
+    },
+    "fixtures/full-ledger.md": {
+      "bytes": 79203,
+      "sha256": "1241a896ca3b16596355f74fef2f1c2108b93701b4835e44c89c2e7baf9d0ebc"
+    },
+    "fixtures/full-map.json": {
+      "bytes": 583192,
+      "sha256": "7245d39aabaff53071697c848d56f44a6f7f9f75d2c425e22c3205fc9261a3b1"
+    },
+    "fixtures/full-map.md": {
+      "bytes": 4536927,
+      "sha256": "e99e38142bffc2782dd9d29c8a59d42c994050be39a0703e079c6cce6f38f95d"
+    },
+    "fixtures/minimal-baseline.json": {
+      "bytes": 4723,
+      "sha256": "3132215772f660901935fd1605f7f49519dbeca7a1c0109ca5c0f5deb69b81d6"
+    },
+    "fixtures/minimal-ids.txt": {
+      "bytes": 42,
+      "sha256": "94abfa71c98eef52be803825c545678861c63496db7bd614e827d381725bce5c"
+    },
+    "fixtures/minimal-ledger.md": {
+      "bytes": 641,
+      "sha256": "90756c5a5b3ec41d7d770a509e30828ae09989f5d6930687d629fba17229af7a"
+    },
+    "fixtures/minimal-map.json": {
+      "bytes": 4727,
+      "sha256": "404d841aadb624f6af5b1562108091b3add183840e76ab38126d254e812458ef"
+    },
+    "fixtures/minimal-map.md": {
+      "bytes": 36408,
+      "sha256": "9a8ee14415e511788f16b83a7c3146c83a6414a2e08eba8e64b6de76b4a19c3b"
+    },
+    "fixtures/promotion-baseline.json": {
+      "bytes": 587558,
+      "sha256": "a1bb4c92a843abc511ccadb1a939dddef8fbd8228e621fbca14f70945a266f7f"
+    },
+    "fixtures/promotion-ids.txt": {
+      "bytes": 4069,
+      "sha256": "6101e6bc904d4e1d142d8c798e3ed2655f620d24e76309ab0c12d35c50d4e954"
+    },
+    "fixtures/promotion-ledger.md": {
+      "bytes": 79203,
+      "sha256": "9c51eec4782c0de97d5ca1389c041e6bca35d654ec86d55a606d7bcfd3f31cac"
+    },
+    "fixtures/promotion-map.json": {
+      "bytes": 583221,
+      "sha256": "194b57481911be6c1cb0084c33a8d2234f8c09c730cb97fdd374aacd85eacf99"
+    },
+    "fixtures/promotion-map.md": {
+      "bytes": 4537075,
+      "sha256": "d20d4b221203de61742a3d88f2e4b837f472dbab13d88f6bb339b0b0971faa97"
+    },
+    "fixtures/records/accepting_door.txt": {
+      "bytes": 105,
+      "sha256": "39551e01b742bdeeda944cae8f43e9ec2b8c3253e8a2cd80f9614f95452f0682"
+    },
+    "fixtures/records/admission.txt": {
+      "bytes": 100,
+      "sha256": "affa39bea34b9282564cbdc12c3b0992731f794c3c378317abb5a6ca38e05763"
+    },
+    "fixtures/records/authority.txt": {
+      "bytes": 100,
+      "sha256": "faaf8f5a7eb946c0b654620f64df1b379af76d5b5f64ec60318d5926307a9d63"
+    },
+    "fixtures/records/floor.txt": {
+      "bytes": 96,
+      "sha256": "2740062efe5d36b70efbea4f534c81e204e1190a7e7e86f2d5c3de0a493a73b5"
+    },
+    "fixtures/records/hold_resolution.txt": {
+      "bytes": 106,
+      "sha256": "703a72b43f7bfa525468ee4c1283a5dad2ded6687213b5622e170cbc4f0f2114"
+    },
+    "fixtures/records/qualification.txt": {
+      "bytes": 104,
+      "sha256": "d4cd9284c3fc497e62aa7f1f4517dc795ddaad31994b5d1d6e0fdaef5aef900b"
+    },
+    "run_w4.py": {
+      "bytes": 727,
+      "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
+    },
+    "test_led1_disposition.py": {
+      "bytes": 21021,
+      "sha256": "3797cdb3618be088ea1b4be019bc669a661b428c3a0aa4836b190865d09943b4"
+    }
+  },
+  "owned_directory": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05",
+  "schema_version": 1,
+  "static_checks": {
+    "bytes": 3134,
+    "sha256": "b64089abefd5b9a55d9e7c5ff556e8141b4d10c7457c2e3fd9cb57c067d81576"
+  },
+  "status": "SOURCE_FREEZE_UNRUN_NOT_SELF_ACCEPTED"
+}

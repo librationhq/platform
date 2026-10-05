@@ -1,0 +1,82 @@
+{
+  "all_executable_status": "UNRUN",
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "candidate_imports": 0,
+  "diagnostics": [
+    "Initial JavaScript quoting SyntaxError before effects.",
+    "Initial row-order assertion before files: preserved source membership, fixtures explicitly reordered to independently pinned erratum order.",
+    "Two stale hold selectors after synthetic clause split found and repaired before freeze."
+  ],
+  "external_resources": 0,
+  "fixtures": [
+    {
+      "all_exact_edges_source_spans_row_digests": true,
+      "baseline_pin": {
+        "bytes": 583188,
+        "sha256": "a327f776d0c9d5e1bb34cda786be82b32f541cf6d4655dc84e4d52cb3419fb95"
+      },
+      "conditions": 450,
+      "fixture": "full",
+      "obligations": 331,
+      "rows": 318
+    },
+    {
+      "all_exact_edges_source_spans_row_digests": true,
+      "baseline_pin": {
+        "bytes": 4723,
+        "sha256": "3132215772f660901935fd1605f7f49519dbeca7a1c0109ca5c0f5deb69b81d6"
+      },
+      "conditions": 4,
+      "fixture": "minimal",
+      "obligations": 1,
+      "rows": 2
+    },
+    {
+      "all_exact_edges_source_spans_row_digests": true,
+      "baseline_pin": {
+        "bytes": 587558,
+        "sha256": "a1bb4c92a843abc511ccadb1a939dddef8fbd8228e621fbca14f70945a266f7f"
+      },
+      "conditions": 450,
+      "fixture": "promotion",
+      "obligations": 331,
+      "rows": 318
+    }
+  ],
+  "json_duplicate_key_strict": true,
+  "method_count": 15,
+  "method_names": [
+    "IncumbentPrefix.test_W4_paired_append_loss",
+    "IncumbentPrefix.test_W4_original_prefix_and_enlarged_pin_controls",
+    "IncumbentPrefix.test_W6_exact_parser_shape_controls",
+    "FutureDisposition.test_W1_independent_inventory_and_full_positive",
+    "FutureDisposition.test_W1_joint_obligation_row_ID_loss",
+    "FutureDisposition.test_W1_each_expansion_condition_and_debt_edge",
+    "FutureDisposition.test_F1_canonical_grammar_membership_and_uniqueness",
+    "FutureDisposition.test_W2_narrow_claims_keep_separate_wire_producer_export",
+    "FutureDisposition.test_W2_checked_later_promotion_and_wrong_records",
+    "FutureDisposition.test_W3_tiers_owners_buildable_and_reserved_acts",
+    "FutureDisposition.test_W5_evidence_admission_floor_and_source_distinctions",
+    "FutureDisposition.test_F2_independent_minimal_full_and_literal_goldens",
+    "FutureDisposition.test_W6_fixed_loader_missing_unreadable_malformed_inputs",
+    "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
+    "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
+  ],
+  "python_AST_compile_no_exec": {
+    "fixture_tools.py": {
+      "bytes": 4900,
+      "sha256": "cf02d22a8132e4974e388bb5373f750187a4330fed75929ce7164c66a2ec019b"
+    },
+    "run_w4.py": {
+      "bytes": 727,
+      "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
+    },
+    "test_led1_disposition.py": {
+      "bytes": 21021,
+      "sha256": "3797cdb3618be088ea1b4be019bc669a661b428c3a0aa4836b190865d09943b4"
+    }
+  },
+  "source_proposal_hashes_verified": 7,
+  "status": "INERT_SOURCE_CHECKS_ONLY",
+  "tests_executed": 0
+}
