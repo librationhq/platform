@@ -1,0 +1,119 @@
+{
+  "authority_inputs": [
+    {
+      "bytes": 4044,
+      "git_blob": null,
+      "id": "OLD_BRIEF",
+      "kind": "current_record",
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-F1-F3-LITERAL-CURE-BRIEF-2026-10-02.md",
+      "ref": null,
+      "sha256": "c5a32a1bbbfcc2d11db1b414a394cf598b1ab7b9b6a64d532c5d43f8a4596234"
+    },
+    {
+      "bytes": 15576,
+      "git_blob": null,
+      "id": "RECHECK",
+      "kind": "current_record",
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+      "ref": null,
+      "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c"
+    },
+    {
+      "bytes": 63265,
+      "git_blob": null,
+      "id": "PLAN",
+      "kind": "current_record",
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+      "ref": null,
+      "sha256": "1efd5f146e474c0ec016d6e6512756f2e9be13652f2d6306d1395eda6fb6d1bf"
+    },
+    {
+      "bytes": 58395,
+      "git_blob": null,
+      "id": "ERRATUM",
+      "kind": "current_record",
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-ERRATUM-1-2026-10-01.md",
+      "ref": null,
+      "sha256": "5bfbaa7deefd53b234f4689f3a8e269406f879f26b9adc429d22c66919d30497"
+    },
+    {
+      "bytes": 34765,
+      "git_blob": null,
+      "id": "CONTRACT",
+      "kind": "current_record",
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "ref": null,
+      "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143"
+    },
+    {
+      "bytes": 5951,
+      "git_blob": null,
+      "id": "NEW_BRIEF",
+      "kind": "current_record",
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "ref": null,
+      "sha256": "5e24e3367e8544056d041e62b2ab621ff1eb8bf4da2a69a3263e7236ec95991b"
+    }
+  ],
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "checks": [
+    "Strict UTF8 JSON parse without subject imports",
+    "unique typed obligations/conditions and exact parent/selector binding",
+    "source-span and condition hashes",
+    "212 row order and original pinned ID join",
+    "331 historical keys retained separately from current denominator",
+    "public outputs contain no concrete local account/private temporary coordinates"
+  ],
+  "conditions": 421,
+  "historical_inventory_keys": 331,
+  "incumbent_claims": 212,
+  "limits": [
+    "Lexical table extraction is preparation only; the normal instrument reuses incumbent parse.",
+    "Whole source units are composite conditions requiring later per-component discrimination.",
+    "Policy selection is not enactment.",
+    "Historical source results remain unverified.",
+    "59 GREEN claim custodian allocations require ordinary independent review."
+  ],
+  "not_done": [
+    "No runtime/tests/imports/JSON-schema library evaluation",
+    "No ledger/checker/canon/map/ID edit or Git mutation",
+    "No real progression or floor certification",
+    "No E-star membership, report ancestry or witness behavior",
+    "No independent baseline acceptance"
+  ],
+  "outputs": {
+    "BASELINE-PROPOSAL.json": {
+      "bytes": 1324927,
+      "sha256": "56020f42fcabbe9e3dd48d01c13fef31a76be2c48777aae018acea477898304a"
+    },
+    "CLAIMS.json": {
+      "bytes": 147648,
+      "sha256": "0930576fa6597abefebc1953089566ae54be277b60c9530b8b0aa2a90bf28e56"
+    },
+    "EXTERNAL-PIN-PROPOSAL.json": {
+      "bytes": 818,
+      "sha256": "8c621ed2093a7037860a4b9511ea5b760087a83f375b224529f6a357e2f215ea"
+    },
+    "MANUAL-EXPECTED-FACTS.json": {
+      "bytes": 2731,
+      "sha256": "69f1e4e1716a905b765de675eeb54150f5efaf269f92650b2d73a7aeb7669cdb"
+    },
+    "MISSING-SOURCE-AND-ACT-LEDGER.json": {
+      "bytes": 27042,
+      "sha256": "1d17ca030d64fa522ea8165dce57bbc511fd694860f1b15adc461ee1e11a8243"
+    },
+    "SCHEMA.json": {
+      "bytes": 16345,
+      "sha256": "dd7a7993a86546efc9d27476f7acf8b30fc78cb95d29d8ee068b125d01ffe4f3"
+    },
+    "SOURCE-SPANS.json": {
+      "bytes": 517860,
+      "sha256": "545578e935a367bad7b396c5fed384c6cf6b89e43abe9bf9273f03258246558d"
+    }
+  },
+  "overlaps": 35,
+  "semantic_spans": 644,
+  "sources": 24,
+  "status": "PROPOSED_SOURCE_ONLY_UNRUN",
+  "target_rows": 318
+}

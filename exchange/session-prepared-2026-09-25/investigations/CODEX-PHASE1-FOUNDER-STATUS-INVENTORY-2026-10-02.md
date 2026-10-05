@@ -445,3 +445,14 @@ Correction to the 03:10:37 UTC LED row: A’s independent suffix review bfe4fd i
 - **Recovery:** safe public branch08743 remains latest verified remote evidence backup. N is preparing four further public evidence copies plus pointer from that safe ancestry; no raw/private/held continuation export.
 
 D owns final DL1 composition; A owns LED baseline; N owns independent results/source review and bounded backup construction; root handles actual landing/synchronization and load-bearing verification. Q59/Q60 await founder choice while these ready tasks proceed. Every floor, integrated journey and operational fresh-clone obligation retains its prior unproved status.
+
+
+### Delivery changes — 2026-10-05 04:03:50 UTC
+
+- **Authority records COMPLETE:** A1, A2 and B are integrated. B main2ba82 passed postmerge CI37259269215; root verified all seven actual checkout revisions and clean local/GitHub equality. This completes shared decisions, not product acceptance.
+- **DL1 UNDERWAY:** normal final708c3c6 retains exactly tested tree7c955; current twelve-path range independently/root bound. Final unchanged reader216637/session64486 is running. Its accepted result precedes normal push/PR, CI, merge and local synchronization.
+- **ACT UNDERWAY:** accepted26 support-unit result remains separate from actual four-E baseline. D next prepares that existing programme with corrected helper and fresh private custody; N checks before execution.
+- **LED UNDERWAY:** A prepares the full permitted source/condition baseline; N checks. Reference-only source coverage preserves any undisclosable context; missing/publicly unavailable conditions remain explicit gaps, never fabricated authority.
+- **Recovery:** safe backup80182 is remotely verified; local7eee preserves latest accepted result doors/checkpoints. Full continuation, raw/private captures and D1 source remain outside that public backup.
+
+Q59/Q60 remain pending; no old question is reopened. Root owns integration; D owns reader/next ACT programme; A owns LED baseline; N independently checks. No new current ledger denominator, integrated floor measurement or operational stranger-clone result.

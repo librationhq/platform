@@ -1,0 +1,624 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "approval_status": {
+      "type": "string"
+    },
+    "base_commit": {
+      "type": "string"
+    },
+    "baseline_version": {
+      "type": "integer"
+    },
+    "change_log": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "authority_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "changed_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "door_record_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "type": "string"
+          },
+          "previous_version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "previous_version",
+          "changed_ids",
+          "authority_ids",
+          "door_record_ids",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "component_tiers": {
+      "type": "array"
+    },
+    "historical_inventory": {
+      "type": "object"
+    },
+    "inventory_bindings": {
+      "type": "array"
+    },
+    "measurement_law_selectors": {
+      "type": "array"
+    },
+    "normal_integration": {
+      "type": "object"
+    },
+    "obligations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "authority_words": {
+                  "type": "string"
+                },
+                "authority_words_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[A-Za-z0-9_.:-]+/c(?:0[1-9]|[1-9][0-9]+)$",
+                  "type": "string"
+                },
+                "row_ids": {
+                  "items": {
+                    "pattern": "^[A-Za-z0-9_.:-]+$",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "selector_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "authority_words",
+                "selector_index",
+                "authority_words_sha256",
+                "row_ids"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "holds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "authority_selector": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "end_line": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "heading": {
+                      "type": "string"
+                    },
+                    "source_id": {
+                      "pattern": "^[A-Za-z0-9_.:-]+$",
+                      "type": "string"
+                    },
+                    "span_sha256": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "start_line": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "source_id",
+                    "heading",
+                    "start_line",
+                    "end_line",
+                    "span_sha256"
+                  ],
+                  "type": "object"
+                },
+                "id": {
+                  "pattern": "^[A-Za-z0-9_.:-]+$",
+                  "type": "string"
+                },
+                "reserved_act": {
+                  "type": "string"
+                },
+                "resolution_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "PENDING",
+                    "RESOLVED_BY_NAMED_AUTHORITY"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "authority_selector",
+                "reserved_act",
+                "status",
+                "resolution_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "type": "string"
+          },
+          "overlap_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "owners": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "row_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "selectors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "end_line": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "source_id": {
+                  "pattern": "^[A-Za-z0-9_.:-]+$",
+                  "type": "string"
+                },
+                "span_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "start_line": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "source_id",
+                "heading",
+                "start_line",
+                "end_line",
+                "span_sha256"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "tier": {
+            "enum": [
+              "P1",
+              "ACT",
+              "EXAM",
+              "LATER"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "selectors",
+          "conditions",
+          "tier",
+          "owners",
+          "row_ids",
+          "holds",
+          "overlap_ids"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "overlaps": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "condition_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "type": "string"
+          },
+          "obligation_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "relationship": {
+            "enum": [
+              "shared_condition",
+              "distinct_conditions_same_row",
+              "partial_overlap"
+            ]
+          },
+          "row_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "obligation_ids",
+          "condition_ids",
+          "row_ids",
+          "relationship",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "progression_policy": {
+      "type": "object"
+    },
+    "rows": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capability_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "condition_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "classification": {
+                  "enum": [
+                    "AUTHORITY_ONLY",
+                    "STATIC_ONLY",
+                    "DECLARED_E_STAR",
+                    "DECLARED_SECURITY_CARVEOUT",
+                    "UNCLASSIFIED",
+                    "MEASURED_FLOOR",
+                    "RESERVED_ACT"
+                  ]
+                },
+                "id": {
+                  "pattern": "^[A-Za-z0-9_.:-]+$",
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "AUTHORITY",
+                    "STATIC_SYMBOL",
+                    "TRACKED_REPORT",
+                    "WITNESS_RECORD",
+                    "ADMISSION_RECORD",
+                    "FLOOR_RECORD",
+                    "DOOR_RECORD",
+                    "RESERVED_ACT_RECORD"
+                  ]
+                },
+                "limitations": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "symbols": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "path",
+                "ref",
+                "sha256",
+                "symbols",
+                "classification",
+                "scope",
+                "limitations"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "floor": {
+            "additionalProperties": false,
+            "properties": {
+              "basis_condition_ids": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "record_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "n/a",
+                  "UNMEASURED",
+                  "MEASURED"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "record_id",
+              "value",
+              "basis_condition_ids"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "type": "string"
+          },
+          "initial_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GREEN",
+                  "AMBER",
+                  "RED",
+                  "WAITS-FOUNDER",
+                  "SCOPE-PHASE-2",
+                  "SCOPE-PHASE-3",
+                  "SCOPE-PHASE-4",
+                  "SCOPE-PHASE-5"
+                ]
+              },
+              {
+                "pattern": "^SUPERSEDED→[A-Za-z0-9_.:-]+$",
+                "type": "string"
+              }
+            ]
+          },
+          "progression_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GREEN",
+                  "AMBER",
+                  "RED",
+                  "WAITS-FOUNDER",
+                  "SCOPE-PHASE-2",
+                  "SCOPE-PHASE-3",
+                  "SCOPE-PHASE-4",
+                  "SCOPE-PHASE-5"
+                ]
+              },
+              {
+                "pattern": "^SUPERSEDED→[A-Za-z0-9_.:-]+$",
+                "type": "string"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reason_code": {
+            "enum": [
+              "KEEP",
+              "LANDED_PARTIAL",
+              "QUALIFICATION_OPEN",
+              "UNBUILT",
+              "WAIT_SUPERSEDED",
+              "GENUINE_RESERVED_ACT",
+              "LATER_SCOPE",
+              "SUPERSEDED",
+              "EARNED_PROMOTION"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "capability_sha256",
+          "condition_ids",
+          "initial_state",
+          "proposed_state",
+          "reason_code",
+          "reason",
+          "evidence",
+          "floor",
+          "progression_id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "LED1-BASELINE-PROPOSAL-V1"
+    },
+    "source_snapshots": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "main_blob",
+              "current_record"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "path",
+          "ref",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "base_commit",
+    "baseline_version",
+    "approval_status",
+    "historical_inventory",
+    "source_snapshots",
+    "obligations",
+    "rows",
+    "overlaps",
+    "inventory_bindings",
+    "component_tiers",
+    "measurement_law_selectors",
+    "progression_policy",
+    "normal_integration",
+    "change_log"
+  ],
+  "title": "LED1 preparation proposal with closed obligation core",
+  "type": "object",
+  "x-semantic-refusals": [
+    "end_line>=start_line and exact span bytes",
+    "condition parent/selector index/authority words/digest exact",
+    "globally unique typed IDs",
+    "no booleans coerced to integers, duplicate keys, nonfinite numbers or unknown core fields",
+    "all overlap/row/condition links complete",
+    "candidate cannot choose external accepted pins",
+    "metadata is not behavior/ancestry/semantic coverage",
+    "all row/evidence/floor/progression fields follow accepted contract closed types; preparation metadata cannot excuse runtime fields"
+  ]
+}
