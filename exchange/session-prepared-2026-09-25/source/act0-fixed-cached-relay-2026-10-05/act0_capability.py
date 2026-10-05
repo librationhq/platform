@@ -43,6 +43,26 @@ def record(path, value):
     exclusive(path,(json.dumps(value,sort_keys=True,allow_nan=False)+'\n').encode())
 
 
+def creation_state(state, containers):
+    """Actual guard shared by normal/fault custody; unit vectors earn no native fact."""
+    if(type(state)is not dict or set(state)!={'attempted','native_entered','acknowledged','native_id'}or
+       any(type(state[k])is not bool for k in ('attempted','native_entered','acknowledged'))or
+       type(containers)is not list):raise CapabilityRefused('CREATION_STATE_INVALID')
+    if not state['attempted']:
+        if state['native_entered']or state['acknowledged']or state['native_id']is not None or containers:
+            raise CapabilityRefused('CREATION_STATE_INVALID')
+        return 'NO_CREATE_ATTEMPT'
+    if not state['native_entered']:
+        if state['acknowledged']or state['native_id']is not None or containers:
+            raise CapabilityRefused('CREATION_STATE_INVALID')
+        return 'PRE_NATIVE_FAILURE'
+    native_id=state['native_id']
+    if(not state['acknowledged']or type(native_id)is not str or
+       re.fullmatch('[0-9a-f]{64}',native_id)is None or containers!=[native_id]):
+        raise CapabilityRefused('CREATION_ACK_UNCERTAIN')
+    return 'ACKNOWLEDGED_ID'
+
+
 class BootstrapRelay(Relay):
     """Distinct control owner; it can never be used by the ordinary E helper."""
     def _accept_admission(self, admission):
@@ -64,6 +84,10 @@ class Command:
         self.proc=None;self.returncode=None;self.event=None;self.error=None
         self.handles=[];self.acquisition_entered=False;self.fault_observed=False;self.constructor_reaped=None;self.constructor_handle=None
         owner.commands.append(self) # before intent/file/process acquisition
+        self.is_creation=name.split('-',1)[1]=='create'
+        if self.is_creation:
+            if not owner.creation['attempted']or owner.creation_command is not None:raise CapabilityRefused('CREATION_ATTEMPT_UNBOUND')
+            owner.creation_command=self # retained before intent, streams or Popen
         try:
             intent = {'argv':argv,'env':owner.cfg['native_env'],'cwd':command_cwd,
                       'stdin_sha256':None if stdin is None else sha(stdin),'source':owner.cfg['source_pins']}
@@ -73,6 +97,7 @@ class Command:
                 f=os.fdopen(os.open(owner.root/(name+'.'+suffix),os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600),'w+b')
                 self.handles.append(f)
             self.acquisition_entered=True
+            if self.is_creation:owner.creation['native_entered']=True # before Popen may create any effect
             self.proc=subprocess.Popen(argv,stdin=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
                       stdout=self.handles[0],stderr=self.handles[1],env=owner.cfg['native_env'],
                       cwd=command_cwd,close_fds=True)
@@ -159,6 +184,8 @@ class Owner:
     def __init__(self,cfg,admission,read_file):
         self.cfg=cfg;self.admission=admission;self.root=Path(cfg['captures'])
         self.commands=[];self.containers=[];self.relays=[];self.actors=[]
+        self.creation=dict(attempted=False,native_entered=False,acknowledged=False,native_id=None)
+        self.creation_command=None
         self.quarantined=False;self.original_error=None;self.removals={}
         self.program=bootstrap(admission,cfg['purpose'],cfg,read_file)
         if len(cfg['source_pins'])<4:raise CapabilityRefused('SOURCE_UNBOUND')
@@ -231,11 +258,24 @@ class Owner:
             h['ReadonlyRootfs'] is not profile['readonly'] or h['CapDrop']!=profile['cap_drop'] or
             h['SecurityOpt']!=profile['security_opt']):raise CapabilityRefused('OWNERSHIP_MISMATCH')
 
+    def ensure_creation_identity(self):
+        state=creation_state(self.creation,self.containers)
+        command=self.creation_command
+        if state=='ACKNOWLEDGED_ID':
+            if(command is None or not any(c is command for c in self.commands)or
+               not command.is_creation or not command.acquisition_entered or command.proc is None or
+               command.event is None or command.event['returncode']!=0):
+                raise CapabilityRefused('CREATION_ACK_UNCERTAIN')
+        elif command is not None and(command.acquisition_entered or command.proc is not None):
+            raise CapabilityRefused('CREATION_STATE_INVALID')
+        return state
+
     def create(self,profile):
         if self.quarantined:raise CapabilityRefused('QUARANTINED_NO_CREATION')
         self.profile=profile
         name=self.cfg['container']
         if self.call('absence','container','ls','--all','--no-trunc','--filter','name=^/'+name+'$','--format','{{json .}}').ok().strip():raise CapabilityRefused('RESOURCE_OCCUPIED')
+        if self.creation['attempted']:raise CapabilityRefused('CREATION_ALREADY_ATTEMPTED')
         image=loads(self.call('image','image','inspect',IMAGE).ok())[0]
         if image['Id']!=IMAGE or image['Os']!='linux'or image['Architecture']!='arm64'or image['Config']['Volumes']!={'/var/lib/postgresql':{}}:raise CapabilityRefused('IMAGE_CHANGED')
         args=['create','--pull=never','--platform','linux/arm64','--name',name,
@@ -244,11 +284,14 @@ class Owner:
               '--cap-drop','ALL','--security-opt','no-new-privileges']
         if profile['readonly']:args.append('--read-only')
         for path in profile['tmpfs']:args+=['--tmpfs',path]
-        # Image env plus this one declared fictional value must equal approved array.
-        args+=['--env','POSTGRES_PASSWORD=test',IMAGE,*profile['command']]
+        # Every ordered approved value is explicit; actual Env must still match exactly.
+        for value in self.admission['binding']['container_env']:args+=['--env',value]
+        args+=[IMAGE,*profile['command']]
+        self.creation=dict(attempted=True,native_entered=False,acknowledged=False,native_id=None)
         raw=self.call('create',*args).ok()
         if re.fullmatch(rb'[0-9a-f]{64}\n',raw)is None:raise CapabilityRefused('CREATION_UNCERTAIN')
         native_id=raw[:-1].decode();self.containers.append(native_id)
+        self.creation.update(acknowledged=True,native_id=native_id) # only after exact full CID retention
         row=self.inspect(native_id,'created-inspect');self.verify(row,native_id,profile,False)
         if self.cfg['control']in ('wrong-image','wrong-label'):
             wrong='sha256:'+('0'if IMAGE[7]!='0'else '1')+IMAGE[8:]
@@ -283,6 +326,7 @@ class Owner:
     def retire(self):
         if self.quarantined:raise CapabilityRefused('QUARANTINED_NO_RETIREMENT')
         if threading.current_thread()is not self.thread:raise CapabilityRefused('WRONG_OWNER_THREAD')
+        self.ensure_creation_identity()
         if any(t is not threading.current_thread() and t.is_alive() and not any(r.is_exact_thread(t) for r in self.relays) for t in threading.enumerate()):raise CapabilityRefused('LIVE_WITNESS')
         if any(c.fileno()!=-1 for c in self.clients):raise CapabilityRefused('LIVE_CLIENT')
         if any(not c.closed for c in self.db_handles):raise CapabilityRefused('LIVE_DRIVER')
@@ -304,12 +348,15 @@ class Owner:
         if self.fault_retirement_attempted:raise CapabilityRefused('FAULT_RETIREMENT_ALREADY_ATTEMPTED')
         self.fault_retirement_attempted=True # any refused/partial attempt is never automatically retried
         primary=self.original_error
+        # Unknown native creation blocks before any closure, capture-close or cleanup effect.
+        creation_status=self.ensure_creation_identity()
         before={'commands':[{'name':c.name,'acquired':c.proc is not None,'returncode':c.returncode,
                  'original_error_class':None if c.error is None else type(c.error).__name__}for c in self.commands],
                 'relays':[r.evidence()for r in self.relays],'primary_class':type(primary).__name__,
                 'primary_code':str(primary)if isinstance(primary,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR',
                 'primary_errno':getattr(primary,'errno',None),
-                'generation':self.generation,'containers':list(self.containers),'quarantined':True}
+                'generation':self.generation,'containers':list(self.containers),'quarantined':True,
+                'creation_status':creation_status,'creation':dict(self.creation)}
         record(self.root/'FAULT-RETIREMENT-INTENT.json',before)
         # The original Popen objects are observed, not substituted or waited again.
         end=time.monotonic()+self.cfg['bounds']['control_seconds']
@@ -345,7 +392,8 @@ class Owner:
         result={'status':'OBSERVED_BOUNDED_FAULT_RETIREMENT_NOT_ACCEPTED','generation':self.generation,
                 'primary_class':type(primary).__name__,'primary_code':before['primary_code'],
                 'primary_errno':before['primary_errno'],'quarantine_preserved':True,'relays':relay_facts,'diagnostics':diagnostics,
-                'commands':command_facts,'removed_ids':list(self.removals),'acceptance':False}
+                'commands':command_facts,'removed_ids':list(self.removals),'acceptance':False,
+                'creation_status':creation_status,'creation':dict(self.creation)}
         record(self.root/'FAULT-RETIREMENT.json',result)
         return result
 
@@ -692,6 +740,7 @@ def run(cfg,admission,read_file):
                    'code':str(exc)if isinstance(exc,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR',
                    'commands':[{'name':c.name,'returncode':c.returncode,'complete':c.event is not None}for c in o.commands],
                    'relays':[r.evidence()for r in o.relays],
+                   'creation':dict(o.creation),
                    'retirement':'QUARANTINED','acceptance':False})
         except BaseException as capture:
             exc.capture_error=capture
@@ -702,7 +751,7 @@ def run(cfg,admission,read_file):
                 exc.fault_retirement_error=recovery
                 try:record(o.root/'FAULT-RETIREMENT-REFUSED.json',{'primary_class':type(exc).__name__,
                     'recovery_class':type(recovery).__name__,'code':str(recovery)if isinstance(recovery,(CapabilityRefused,RelayRefused))else 'ORIGINAL_NATIVE_ERROR',
-                    'quarantined':True,'acceptance':False})
+                    'creation':dict(o.creation),'quarantined':True,'acceptance':False})
                 except BaseException as capture:exc.fault_retirement_capture_error=capture
                 o.retain()
             else:raise # original failure exits nonzero; independent closure review is still required

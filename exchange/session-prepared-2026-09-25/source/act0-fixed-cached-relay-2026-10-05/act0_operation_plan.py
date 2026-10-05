@@ -29,7 +29,8 @@ def literal_plan(cfg, binding):
           '--cap-drop','ALL','--security-opt','no-new-privileges']
     if profile['readonly']:args+=['--read-only']
     for path in profile['tmpfs']:args+=['--tmpfs',path]
-    args+=['--env','POSTGRES_PASSWORD=test',IMAGE,*profile['command']]
+    for value in binding['container_env']:args+=['--env',value]
+    args+=[IMAGE,*profile['command']]
     add('create',*args);add('created-inspect','container','inspect','{OWNED_ID}')
     if cfg['control']=='occupied-container':
         add('absence','container','ls','--all','--no-trunc','--filter','name=^/'+cfg['container']+'$','--format','{{json .}}')

@@ -1,0 +1,115 @@
+{
+  "state": "SOURCE_ONLY_ALL_CONTROLS_UNRUN",
+  "base_commit": "1b867167f21b73f3629fb51a718b3214f4e5875d",
+  "subject_eval": false,
+  "native_operations": false,
+  "source_controls": "three unittest methods are authored pure guard vectors; they do not establish native creation/absence",
+  "files": [
+    {
+      "path": "act0_capability.py",
+      "before": {
+        "bytes": 48521,
+        "sha256": "fac5eb7559b5c0016488bf115775888b3b27c962f9e4ffea8493628a56056f47"
+      },
+      "after": {
+        "bytes": 51653,
+        "sha256": "c938e3940f24784bcd5b65daabd9661bfbe371843350be40992506f0182112f5"
+      },
+      "kind": "modified",
+      "unchanged_units": [
+        "sha",
+        "read_capture",
+        "file_pin",
+        "exclusive",
+        "record",
+        "BootstrapRelay._accept_admission",
+        "Command.wait",
+        "Command.fault_close",
+        "Command.ok",
+        "Owner.quarantine",
+        "Owner.argv",
+        "Owner.call",
+        "Owner.inspect",
+        "Owner.verify",
+        "Owner.attach",
+        "Owner.relay",
+        "Owner.retain",
+        "ready",
+        "bytes_case",
+        "sql_case",
+        "startup",
+        "refusal",
+        "owner_controls",
+        "occupied_control",
+        "apparatus_cut",
+        "main"
+      ],
+      "changed_units": [
+        "Command.__init__",
+        "Owner.__init__",
+        "Owner.create",
+        "Owner.retire",
+        "Owner.retire_fault",
+        "run"
+      ],
+      "added_units": [
+        "creation_state",
+        "Owner.ensure_creation_identity"
+      ],
+      "removed_units": []
+    },
+    {
+      "path": "act0_operation_plan.py",
+      "before": {
+        "bytes": 3669,
+        "sha256": "62feaeee77cd75fc73331193b2af04343eb78d2061eab8bf63d66a24faa38405"
+      },
+      "after": {
+        "bytes": 3700,
+        "sha256": "d0939372ab58bbab7d22f7c00158d35a0b50b150aaceece3bb472fbd844f1d08"
+      },
+      "kind": "modified",
+      "unchanged_units": [],
+      "changed_units": [
+        "literal_plan"
+      ],
+      "added_units": [],
+      "removed_units": []
+    },
+    {
+      "path": "test_creation_acknowledgement.py",
+      "before": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "after": {
+        "bytes": 3396,
+        "sha256": "a92a19831e17edfd4ada7f24d0a9df6837e3fb8268890e6b6dddf1dfc66aec2e"
+      },
+      "kind": "added",
+      "unchanged_units": [],
+      "changed_units": [],
+      "added_units": [
+        "CreationAcknowledgement.owner",
+        "CreationAcknowledgement.state",
+        "CreationAcknowledgement.test_pre_entry_is_distinct_from_unknown_native_creation",
+        "CreationAcknowledgement.test_only_full_recorded_ack_with_original_command_can_close",
+        "CreationAcknowledgement.test_pre_entry_cannot_hide_an_actual_acquired_command"
+      ],
+      "removed_units": []
+    }
+  ],
+  "source_order": {
+    "native_create_entry_before_Popen": true,
+    "attempt_before_native_command": true,
+    "ack_after_fullCID_registry_append": true,
+    "fault_guard_before_any_closure_effect": true,
+    "carrier_plan_fullEnv_loops_equal": true,
+    "actual_inspection_Env_predicate_unchanged": true
+  },
+  "full_diff_memory_reconstruction": [
+    "act0_capability.py",
+    "act0_operation_plan.py",
+    "test_creation_acknowledgement.py"
+  ]
+}
