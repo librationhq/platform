@@ -4755,3 +4755,17 @@ Root owns the separate once-only launch and original process custody; D independ
 Root selects the finite ordinary T2 data repair appended to exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-OPERATIONAL-DATA-MAKER-2026-10-05.md. The actual once-only normal-entry result has445 refusals:17 incumbent table/class/count/ID problems,212 unclassified declarations,212 incompatible evidence classifications and four propagated schema errors. Correct the contiguous320-row table, five G-LS classes and actual counts, then classify each of the212 original pinned authority declarations only after its source/provenance join supports AUTHORITY_ONLY. Preserve every claim, condition, hold, state, floor, progression and original assertion; no proof promotion follows.
 
 A makes the ordinary data successor; D challenges the plan and independently reviews it; root verifies actual bytes and separately approves inputs. N's instrument authorship permits diagnosis but prevents his accepting that instrument. Preserve the actual red, original branches and private evidence. The complete brief states source identities, owned paths, static checks, local commit and required next qualification. No new runtime, changed validator, sealed amendment, paid/real-world action, publication or hold release. The founder may strike PR312 by number.
+
+
+## PR313 — 2026-10-05 22:07:59 UTC — prove both repaired route-location branches
+
+Root selects the remaining ordinary T2 QG witness work appended to exchange/session-prepared-2026-09-25/briefs/CODEX-QG1-F1-COMPLETE-WITNESS-PROGRAMME-MAKER-2026-10-05.md. The independently observed37-pass corrected run covers the dependant branch; the raw empty-leaf branch and individual source-omission/restoration comparisons remain unproved. D supplies actual root/mount raw serving refusals and a lawful raw positive while preserving all37 existing controls; N challenges this plan and the actual source/invocation, and root separately qualifies dispatch. G remains the product maker.
+
+No acceptance scope is narrowed and no new authority is granted. Reuse the existing qualified apparatus and cached environment where unchanged facts apply; preserve original failures, exact restoration and every Q60/Q62 boundary. The full binding/gate/main work remains separate. The founder may strike PR313 by number.
+
+
+## PR314 — 2026-10-05 22:19:10 UTC — integrate the selected authority store before its sender
+
+Root allocates the single active0129 migration slot to the existing store/currentness-reader unit on verified maina2eed0dfb42a3416b5ef437168285d245d555c81. The actual main has128 migrations and fresh open-PR metadata is empty. The complete maker charge is exchange/session-prepared-2026-09-25/briefs/CODEX-ACT1-STORE-INTEGRATION-MAKER-2026-10-06.md. A installs the three exact staged payloads with only explicit normal migration registration, necessary portable installed-source support and a coherent local checkpoint; N challenges the exact plan and independently reviews source. Root owns qualification and later integration.
+
+This follows the independently challenged store-first architecture. The six sender payloads wait for store landing and migration-slot release; no second number is reserved. Historical53 and separate4 results retain their actual overlay boundaries. Installed-source behavior, remaining contrasts, binding, gates/CI/main and clone evidence are still owed. No requirement, held source, runtime, publication, real authority or person promise changes. The founder may strike PR314 by number.

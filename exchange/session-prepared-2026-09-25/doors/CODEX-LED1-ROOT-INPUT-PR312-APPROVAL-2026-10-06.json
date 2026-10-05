@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "decision": "APPROVED_FOR_EXACT_LED1_PR312_INPUT_BASELINE_ONLY",
+  "observed_before_save_utc": "2026-10-05 22:41:38 UTC",
+  "issuer": "Accountable root under the founder live continuation mandate",
+  "cliff_status": "Off execution and activation",
+  "tier": "T1 ordinary engineering input acceptance record",
+  "candidate_commit": "ddcd807178c8b8762fb04753aadd410022b6d5db",
+  "candidate_tree": "e01c0f30a65ea554ae8ef0a1c7833887be9f491e",
+  "predecessor_approval": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-BASELINE-APPROVAL-2026-10-05.json",
+    "bytes": 5792,
+    "sha256": "5e4c4e88670e980f78d499725b13dc738353cdb80b94f937c4e75a558a41612c",
+    "disposition": "Preserved unchanged; it approves only its original input set."
+  },
+  "input_manifest": {
+    "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/APPROVED-INPUTS-PR312.json",
+    "bytes": 7086,
+    "sha256": "f49bc8929e0a3627b7fca05266d3580c5dce1aeb444d5e7e148651dcb8713a48"
+  },
+  "artifacts": {
+    "baseline": {
+      "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+      "bytes": 1552676,
+      "sha256": "caaff3c116bd2cc64d829054dfa95b6bd43913a63d49a0256b92e49f95bab7c2"
+    },
+    "map": {
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+      "bytes": 1552680,
+      "sha256": "d4ca3fdaca145f6fef13b98e39c512d01688fdbf8db49e271bc985acb03fa03c"
+    },
+    "view": {
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+      "bytes": 10408392,
+      "sha256": "154662e63e58c88a5b3d7c8719f05e9b1d45fd62de682251512c347c3144fb7a"
+    }
+  },
+  "source_count": 25,
+  "acceptance": "Approve the complete exact manifest as the new fixed input baseline for consistency checking. Only the three artifact lengths and SHA256 values differ from the previously approved manifest. All artifact paths and all 25 source entries remain exact. This is an input decision, separate from source installation, executable binding and observed successful behavior.",
+  "preservation": {
+    "rows": 320,
+    "obligations": 343,
+    "conditions": 457,
+    "typed_overlaps": 51,
+    "pending_holds": 53,
+    "accepted_records": "empty and unchanged",
+    "progression_records": "empty and unchanged",
+    "claim_states": "unchanged",
+    "floors": "no newly measured or accepted floor"
+  },
+  "basis": [
+    "Reuse the prior complete input-source review and Q61 source qualification at their unchanged scopes; do not repeat or reopen settled policy choices.",
+    "A's ddcd807 data repair has independent D and root review. It removes the structural blank, corrects five row classes, classifies 212 source declarations as AUTHORITY_ONLY, updates declared schema/counts and exact rendering, and records the correction additively.",
+    "AUTHORITY_ONLY identifies the pinned historical declaration. It establishes no runtime evidence, accepted capability, enacted policy, measured floor, hold discharge or new GREEN.",
+    "Root reviewed the whole new manifest, inverse and static handback. Root independently compared every manifest field: exactly six scalar changes across three artifacts, with the full 25-source set unchanged.",
+    "Root joined each new artifact to actual working bytes and the exact ddcd807 Git object; all lengths, SHA256 values and complete byte equality matched. HEAD/tree and clean tracked index/working agreement were observed.",
+    "The original 445-refusal normal result remains the honest historical failure. The repaired inputs and prospective literal have no new normal execution result yet."
+  ],
+  "evidence": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED-Q63-NORMAL-PROGRAMME-INDEPENDENT-DOOR-2026-10-06.md",
+      "bytes": 40720,
+      "sha256": "979853f6046074597568260c7f298267c39db525b8d08d6890ca6b2c14c6248e",
+      "scope": "Preserved prefix covering failed normal result, independent data-source review and conditional successor plan; no future record bytes accepted."
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/INPUT-PROPOSAL-INVERSE.json",
+      "bytes": 1732,
+      "sha256": "0f82f297998d72f2b99a6713bfbac8b4e76a62e204d6eefe3e3803f61956bc6b"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/STATIC-CHECKS.json",
+      "bytes": 1387,
+      "sha256": "5b81f229809fddca6bbb4c3430bdcac224f56253809a4e3e8b350113ddf4290a"
+    }
+  ],
+  "root_evidence_calls": [
+    "d177d2",
+    "1ead7f",
+    "0468f4",
+    "2f203c",
+    "11edd0",
+    "65465c",
+    "8031f0",
+    "6672dc",
+    "58bb90"
+  ],
+  "not_granted": [
+    "No claim state, floor, policy enactment, word seating, appointment or real-world authority is promoted.",
+    "No source-access hold is lifted. Existing purpose-specific source and automated-read grants retain their exact boundaries.",
+    "No literal is installed by this record. The old installed literal remains until a different maker receives the explicit release after independent review of this decision.",
+    "No physical act1/R123 binding, source-contract rebinding, normal execution, database/container/SQL/resource action, paid run, gate, CI, landing or runtime clone is authorized or accepted by this input decision.",
+    "Every specific rejected-action, privacy, sealed-governance, provider, person, account, activation and deployment hold remains. No remote publication is granted."
+  ],
+  "next": "D independently reviews this exact decision and proposal. Then N may install only the approved literal and prepare the minimal qualified R7 successor under the saved PR312 brief. Actual dispatch requires separate independent and root command qualification.",
+  "correction_rule": "Preserve this record. A later correction or input replacement requires a new dated record bound to exact changed bytes; never silently broaden its source or runtime authority."
+}
