@@ -1,0 +1,81 @@
+{
+  "actual_tools": [
+    "18a5a6",
+    "376557",
+    "d10c90"
+  ],
+  "basis_commit": "17aecbdbdeb339509d9fdecf78a4e020fce0dff8",
+  "before_record_source_set": [
+    "packages/spine/api/app.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/api/member_front_door.py",
+    "packages/spine/intake/web_attempts.py",
+    "web/index.html",
+    "web/src/ReportPage.tsx",
+    "web/src/main.tsx",
+    "web/src/router.tsx",
+    "exchange/fd1c-native-reporting-20261005/member_web_attempts.sql"
+  ],
+  "frontend_build_typecheck": "UNRUN",
+  "independent_acceptance": "PENDING",
+  "payload_pins": {
+    "exchange/fd1c-native-reporting-20261005/member_web_attempts.sql": {
+      "bytes": 7952,
+      "sha256": "0fca14eee845834c94d7b2624ffc06df95e27eb00319f2d5e64a3356638a1142"
+    },
+    "packages/spine/api/app.py": {
+      "bytes": 91471,
+      "sha256": "6be79fb3993df21c4769373e9c24335395ffb02734dd621c6382a0a533824e0a"
+    },
+    "packages/spine/api/member_front_door.py": {
+      "bytes": 20143,
+      "sha256": "21d0424429acf505b3b87dd17df5fd8f2079629539443dff240996b6b5b4c59c"
+    },
+    "packages/spine/intake/damper.py": {
+      "bytes": 78703,
+      "sha256": "07175ac96934b78a5bd3fdab27b7bff9de350a4695f85ea9b94141117d812de6"
+    },
+    "packages/spine/intake/web_attempts.py": {
+      "bytes": 29492,
+      "sha256": "9fd7087bde097847f196016af7dc7928004885155600b87f316d579e3f16d8cd"
+    },
+    "web/index.html": {
+      "bytes": 950,
+      "sha256": "f2b5ad72315498702da5a3889ccfd9b48848f3deb30cbeaedef01a5a1ec63a47"
+    },
+    "web/src/ReportPage.tsx": {
+      "bytes": 1036,
+      "sha256": "12d77c419703dda3108c5160090a430729ef0b6c213eced3397d5ed74aae54a7"
+    },
+    "web/src/main.tsx": {
+      "bytes": 889,
+      "sha256": "5600a18e4dcc3b6a4aec194fbcd9ed09e4d9e4d431b40177787ad4182b98e306"
+    },
+    "web/src/router.tsx": {
+      "bytes": 2702,
+      "sha256": "be0fe78847aac19b105a6b18a9163bbefbfb3f12e9c9a9d15614dbb0e91d823b"
+    }
+  },
+  "python_ast_compile": {
+    "packages/spine/api/app.py": "PASS_NO_EXECUTION",
+    "packages/spine/api/member_front_door.py": "PASS_NO_EXECUTION",
+    "packages/spine/intake/damper.py": "PASS_NO_EXECUTION",
+    "packages/spine/intake/web_attempts.py": "PASS_NO_EXECUTION"
+  },
+  "schema_version": 1,
+  "scope": "INERT_SOURCE_ONLY",
+  "sql": "UNRUN",
+  "subject_imports": 0,
+  "subject_tests": "UNRUN",
+  "tracked_diff_check": "PASS_EMPTY",
+  "unchanged_frontend": {
+    "web/src/EmergencyHelp.tsx": {
+      "bytes": 765,
+      "sha256": "c24a35f61ae209271f8553e662746f3056b00526a89e5d3161613a82b3d6cdc1"
+    },
+    "web/src/SafetyLine.tsx": {
+      "bytes": 5697,
+      "sha256": "fa4a06348e36c03268b0faa41f9b407727ab2b137ab953c43afeff6b43ce8318"
+    }
+  }
+}

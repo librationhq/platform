@@ -27,7 +27,7 @@ function Stranded({ what }: { what: string }) {
           The page you asked for is not here — but the numbers above are,
           and a person answers them.
         </p>
-        <a href="/">Go to the report form</a>
+        <a href="/report">Go to the report form</a>
       </main>
     </SafetyFrame>
   )

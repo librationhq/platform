@@ -1654,6 +1654,39 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         return FileResponse(index)
 
 
+# Native member entry is registered before the SPA fallback. Deployment binds
+# an approved, trusted context; absence keeps new issue/admission closed.
+from packages.spine.api.member_front_door import install as install_member_front_door
+from packages.spine.intake.damper import _validate as validate_member_admission
+
+_member_web_context = None
+
+
+def bind_member_web_context(context):
+    from packages.spine.api.member_front_door import TrustedCampusContext
+    if not isinstance(context, TrustedCampusContext):
+        raise ValueError("FD1C_CONTEXT")
+    context.validate()
+    global _member_web_context
+    if _member_web_context is not None:
+        raise ValueError("FD1C_CONTEXT_ALREADY_BOUND")
+    _member_web_context = context
+
+
+def _member_web_producer(conn, *, tenant_id, content_text, reporter_ref, occurred_at):
+    return submit_report(
+        conn, tenant_id=tenant_id, source_channel=MEMBER_WEB_CHANNEL,
+        verification_tier=_witnessed_tier(), content_text=content_text,
+        reporter_ref=reporter_ref, occurred_at=occurred_at,
+        provenance=_server_provenance())
+
+
+install_member_front_door(
+    app, connection=_conn, report_model=ReportIn,
+    admission_validator=validate_member_admission, producer=_member_web_producer,
+    context_provider=lambda: _member_web_context)
+
+
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding
 # a route below this line silently moves it behind the catch-all, where it can
 # never be reached.

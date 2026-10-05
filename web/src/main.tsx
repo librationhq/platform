@@ -7,7 +7,10 @@ import { StandingHelpEnhancement, StandingSafetyPresence } from './SafetyLine'
 
 const standingSafetyPresent = document.getElementById('standing-safety') !== null
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+// Native member documents retain their original form/help; no optional startup
+// replaces them or creates a new attempt. Console SPA mounting stays intact.
+const root = document.getElementById('root')
+if (root && !document.querySelector('[data-member-attempt-form]')) ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <StandingSafetyPresence.Provider value={standingSafetyPresent}>
       <StandingHelpEnhancement router={router} />

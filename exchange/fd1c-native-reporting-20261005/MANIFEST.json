@@ -1,0 +1,78 @@
+{
+  "base_commit": "17aecbdbdeb339509d9fdecf78a4e020fce0dff8",
+  "base_tree": "3c1a401e05b3c24a271dfc00e51289f16618831b",
+  "branch": "codex/fd1c-native-reporting-20261005",
+  "migration_number": "UNALLOCATED_ROOT_OWNS_QUEUE",
+  "payloads": {
+    "exchange/fd1c-native-reporting-20261005/member_web_attempts.sql": {
+      "bytes": 7952,
+      "sha256": "0fca14eee845834c94d7b2624ffc06df95e27eb00319f2d5e64a3356638a1142"
+    },
+    "packages/spine/api/app.py": {
+      "bytes": 91471,
+      "sha256": "6be79fb3993df21c4769373e9c24335395ffb02734dd621c6382a0a533824e0a"
+    },
+    "packages/spine/api/member_front_door.py": {
+      "bytes": 20143,
+      "sha256": "21d0424429acf505b3b87dd17df5fd8f2079629539443dff240996b6b5b4c59c"
+    },
+    "packages/spine/intake/damper.py": {
+      "bytes": 78703,
+      "sha256": "07175ac96934b78a5bd3fdab27b7bff9de350a4695f85ea9b94141117d812de6"
+    },
+    "packages/spine/intake/web_attempts.py": {
+      "bytes": 29492,
+      "sha256": "9fd7087bde097847f196016af7dc7928004885155600b87f316d579e3f16d8cd"
+    },
+    "web/index.html": {
+      "bytes": 950,
+      "sha256": "f2b5ad72315498702da5a3889ccfd9b48848f3deb30cbeaedef01a5a1ec63a47"
+    },
+    "web/src/ReportPage.tsx": {
+      "bytes": 1036,
+      "sha256": "12d77c419703dda3108c5160090a430729ef0b6c213eced3397d5ed74aae54a7"
+    },
+    "web/src/main.tsx": {
+      "bytes": 889,
+      "sha256": "5600a18e4dcc3b6a4aec194fbcd9ed09e4d9e4d431b40177787ad4182b98e306"
+    },
+    "web/src/router.tsx": {
+      "bytes": 2702,
+      "sha256": "be0fe78847aac19b105a6b18a9163bbefbfb3f12e9c9a9d15614dbb0e91d823b"
+    }
+  },
+  "records": {
+    "exchange/fd1c-native-reporting-20261005/HANDOFF.md": {
+      "bytes": 6424,
+      "sha256": "3eb28ac5143aebe4fcab75850a7b60209cc1d0c09294be64d314d5e87a493a8e"
+    },
+    "exchange/fd1c-native-reporting-20261005/STATIC-CHECKS.json": {
+      "bytes": 2721,
+      "sha256": "3995604b645f9c4984d43a212d439b36d28650739ee78a29df4864192b3680ff"
+    }
+  },
+  "retention_generation_key_cleanup_readiness_adapters": "UNBOUND_FAIL_CLOSED",
+  "runtime_status": "UNRUN",
+  "schema_version": 1,
+  "self_excluded": "MANIFEST.json",
+  "source_author": "Codex",
+  "source_session": "01a0f9b4-cce9-7022-bf82-65f379d45d9d",
+  "sql_dependencies": [
+    "0001",
+    "0004",
+    "0007",
+    "0116"
+  ],
+  "status": "LOCAL_SOURCE_CHECKPOINT_UNACCEPTED_ALL_NATIVE_UNRUN",
+  "unchanged_frontend": {
+    "web/src/EmergencyHelp.tsx": {
+      "bytes": 765,
+      "sha256": "c24a35f61ae209271f8553e662746f3056b00526a89e5d3161613a82b3d6cdc1"
+    },
+    "web/src/SafetyLine.tsx": {
+      "bytes": 5697,
+      "sha256": "fa4a06348e36c03268b0faa41f9b407727ab2b137ab953c43afeff6b43ce8318"
+    }
+  },
+  "witness_families": 13
+}
