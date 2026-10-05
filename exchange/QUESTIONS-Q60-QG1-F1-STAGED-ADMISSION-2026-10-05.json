@@ -1,0 +1,41 @@
+{
+  "question": "Q60",
+  "status": "PROPOSED_UNANSWERED",
+  "prepared_at_utc": "2026-10-05 03:06:32 UTC",
+  "tier": "T1 ordinary question record; proposed runtime T2 fictional, off activation cliff",
+  "candidate": "a77776208b8976c197788c96746cc24d3bf49eb2",
+  "tree": "5a44b30c4d53ba75b8f549ae9266513b1fdce457",
+  "public_source_git_blobs": {
+    "packages/spine/tests/test_console_route_guard.py": "7aa1ec7e48cc61501ec6bc9c887d653269d8506f",
+    "packages/spine/api/app.py": "2805a1bf8e4418c5434296624257a0849b9effdc",
+    "packages/spine/api/console_api.py": "3d0ea6118be217506ce9f1eaa8b6297a69f64782",
+    "packages/spine/understand/router.py": "c90063ec6567d444a3491550063700809b5fbece",
+    "packages/spine/api/session.py": "f2227b89c4a112f0c8ae81ebd44e9e6088d9b3c8"
+  },
+  "evidence": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-QG1-INDEPENDENT-INSTRUMENT-DESIGN-REVIEW-2026-10-02.md",
+      "bytes": 11553,
+      "note": "Whole root read d4b4d0; F1 source defect and complete cure obligations."
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-QG1-LOCAL-WITNESS-ENTRY-2026-10-02.md",
+      "bytes": 6821,
+      "sha256": "90c551cb3f8e3d81c02c3232fa4a80d63b4537cd755e4dc67f3960c522feb064",
+      "note": "Whole root read2ded7e; real import precedes fixture substitution."
+    },
+    {
+      "path": "exchange/qg1-product-2026-10-01/source-manifest.json",
+      "ref": "a77776208b8976c197788c96746cc24d3bf49eb2",
+      "bytes": 2748,
+      "sha256": "95d7a49f383eaf49e2a8c08af0388e9c04034e7455ffeb06758a545ad9d26541",
+      "note": "Historical source/witness receipt, not current complete transitive closure or repaired session pin."
+    }
+  ],
+  "question_text": "Q60 — Release the bounded QG route-checker inspection and fictional correction programme?\n\nThe existing checker can omit an unresolved pathless route that carries dependency metadata. That could leave a console endpoint outside the check that requires authentication before a protected read. The independent review found the defect in source; an actual serving bypass has not been demonstrated. Its required witness imports the real app, then console_api, then the held public understand/router module before fixture routes are substituted. A replacement app or copied checker would not prove the required behavior.\n\nFIRST RECOMMENDATION — authorize this staged QG-only programme (the most ambitious credible road).\n\n1. Admit complete public-source inspection of the five named files at the frozen QG candidate a77776208b8976c197788c96746cc24d3bf49eb2, tree5a44b30c4d53ba75b8f549ae9266513b1fdce457, for the actual import, startup, route and refusal contract. Their exact Git blobs are listed in this packet. This includes router's public build_call region. Read only necessary already-admitted ordinary suppliers; imported names do not release another held source. Any additionally held supplier needs its own qualified scope before access. Unexpected sensitive material must not be reproduced into records.\n2. Before any execution, different checker and root qualify the complete actual import/startup closure, pinned interpreter and cached dependencies, literal clean fictional environment, exact existing unittest entry/selectors, transport boundaries, private captures, bounded process handling and retirement. No real provider socket, ambient account/secret/proxy configuration, package acquisition or old launcher is allowed. Missing qualification stops that stage. This permission admits inspection and import of the five exact sources for this purpose; it does not accept an uninspected transitive closure.\n3. Once qualified, complete the real-app fictional F1 baseline, independent witnesses, a different maker's narrowly scoped location-classification correction, relevant regressions, omission sabotage and exact restoration. Establish a meaningful positive console-serving control, unresolved-location refusal and lawful resolving-wrapper positive. Exercise applicable low-priority occurrence/omission controls and preserve existing census, exemption, docket, duplicate, mount, cycle and budget requirements. A setup error is not a meaningful red. Reuse already accepted unchanged D1/D2 evidence. No database/container is authorized by this question; if actually required, stop that dependency for exact qualification rather than start one.\n4. Permit that bounded witness/correction source, necessary ordinary evidence and a normal local commit in the isolated QG worktree. The independent witness author and product/instrument maker must differ; a third checker and root inspect actual source and observations. The source change is confined to location classification in packages/spine/tests/test_console_route_guard.py and its independently authored controls, preserving lawful resolver wrappers. No new exemption or weakened assertion is allowed.\n\nPerson benefit: a protected console surface cannot silently disappear from the authentication census because its route shape is unusual. Cost: additional local fictional test and review work; a mistaken cure could reject a lawful console wrapper or miss a surface, so both positive and refusal behavior must be observed.\n\nSECOND RECOMMENDATION — authorize only stage1's exact source inspection and ordinary source planning; retain native execution and correction holds. This keeps the narrower boundary and lets us finish import qualification, but the actual defect and its proof remain incomplete and require a later release.\n\nBoth roads preserve worker219's stopped action, old-launcher and unrelated held-source/SQL/verifier restrictions, private/vault/transcript/credential restrictions, paid-run and real-person/provider/account/activation/deployment holds. Neither authorizes physical act1, ruling123/binding/register changes, architectural-map generation over held inputs, broader full gates/CI/landing, timeout changes or a future refusal override. Those remain separate existing obligations. No QG capability, floor or GREEN claim is made here.\n\nThis needs your decision because QG's full-app/held-router access and execution hold was expressly retained. Other-purpose DL1, L12 and ACT permissions do not release it. There is no new guard refusal in this inquiry. Delivery-receipt integration, ACT fixture validation and ledger work continue independently. Q59 remains a separate unanswered retry decision.",
+  "options": [
+    "Authorize the staged QG-only programme (Recommended)",
+    "Authorize exact source inspection only"
+  ],
+  "authority_limit": "Proposed only. No answer, access, execution or retry inferred. Root and different checker must finish question review before presentation."
+}
