@@ -1547,6 +1547,26 @@ you are writing a plan, and a plan does not go in this file.
 
 Five pinned S2 ordinary records were prepared with reviewed privacy profiles; both existing main prefixes remain exact. Q39 JSON stays valid with its complete original qualified disclosure preserved in exchange/RETRIEVABLE-2026-10-03-L12-A1.md. A2/B and nine supporting report copies remain. This note grants no unit/floor/clone, held-reader, CI, landing or paid acceptance. The seven-path composition still requires complete independent output and custody review.
 
+## 2026-10-03: L12-A2 prepared ordinary history copies
+
+Thirteen pinned S2 Markdown records were prepared with separately reviewed privacy profiles and detached approvals. A1 record blobs and the complete existing session-note prefix remain exact. Historical pending labels remain history; four selected support reports remain in L12-B. This preparation grants no unit/act/floor/clone, held-reader, paid, gate, CI or landing acceptance. Exact provenance is exchange/RETRIEVABLE-2026-10-03-L12-A2.md; independent outputs, actual complete review size and later permissions remain owed.
+
+## 2026-10-05: L12-A2 current-main source composition
+
+The exact reviewed A2 records are composed with current main under founder Q53 FIRST/R253. All main A1 bytes and the original A2 handoff append remain exact. Only the log and A2 retrievability record gain this integration provenance. No local gates, CI, push, PR or landing have run on this composition; different source review and complete qualified R253 programme remain pending.
+
+## 2026-10-03: L12-B1 ordinary record copies
+
+The exact closed B1 cut preserves prior A1/A2 record bytes, the complete existing session-note prefix and original main docket history. Seven selected B records are split as B1 docket and B2 six new records; historical statuses remain history. This local copy grants no held-reader, unit/act/floor/clone, provider/paid, gate, CI, raw archive or landing acceptance. Exact provenance is exchange/RETRIEVABLE-2026-10-03-L12-B1.md; independent output and full review-size judgments remain owed.
+
+## 2026-10-03: L12-B2 ordinary record copies
+
+The exact closed B2 cut preserves prior A1/A2 record bytes, the complete existing session-note prefix and original main docket history. Seven selected B records are split as B1 docket and B2 six new records; historical statuses remain history. This local copy grants no held-reader, unit/act/floor/clone, provider/paid, gate, CI, raw archive or landing acceptance. Exact provenance is exchange/RETRIEVABLE-2026-10-03-L12-B2.md; independent output and full review-size judgments remain owed.
+
+## 2026-10-05 — L12-B current-main source composition
+
+Preserve the seven reviewed B records, original B1/B2 provenance and complete earlier log entries under Q53 FIRST/R253 and PR303. The fresh landing branch starts from accepted A2 main e961009eafb54edd1fabae40b7c98726bd23cbfa; original B/A2 histories remain locally retained outside its ancestry. Different source review, complete qualified gates, CI and normal landing remain owed.
+
 ## 2026-10-03 — DL1 integration preparation, not landed
 
 Founder Q36/Q37 release: exact six reviewed DL1 commits carried with `-x` on fresh f05; source HEAD `9f281a1aa1f772477c9db5a9b3917b7c89bd40c3`. Exact two test paths equal reviewed tip093314c0; six approved evidence copies published. No current test/DB run or final records commit. D/root qualification and actual local/CI checks remain. The unchanged fictional-register command consumes separately held record SQL and stays stopped without a narrowed selector. No ledger row, floor, E* or binding moves; G-A3 stays RED/UNMEASURED. Ordinary preparation only, no PR/push/merge.
@@ -1575,3 +1595,7 @@ NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions,
 ## 2026-10-05: DL1 current-main integration preparation
 
 The reviewed DL1 source history is composed with main 71fde761 on a fresh feature branch. Both original handoff appends are retained exactly; exchange/DL1-CURRENT-MAIN-INTEGRATION-2026-10-05.md binds the public authority/result references and proposed PR text. The two witness files and seven reports are unchanged. Prior local gates belong to the old DL1 tree; combined-revision review, applicable full gates, CI and normal landing remain pending. No new runtime or capability acceptance follows.
+
+### DL1 A2 plus frozen B source composition — 2026-10-05
+
+Preserved the full accepted A2-main plus frozen B log, then the exact prior DL1 remainder and its historical integration entry. Frozen B6a7 is a source input with gates/CI/landing pending. Q57 FIRST/R257 governs this named composition; PR300 caps the actual inlined landing diff alone. Old38504 local evidence retains its original tree. No new tests, runtime, resources or publication. Different N/root review and full applicable gates remain owed.
