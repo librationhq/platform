@@ -152,3 +152,23 @@ Root concurs with the independent W4 result door (6387 bytes, d6c6e16597ea8bdf72
 The ACT selected executable was absent and its payload never ran. Root and D independently accepted bounded retirement after the exact removal acknowledgement and a new correctly targeted read-only absence query. The original placeholder-filter query and false closure claims remain preserved and explicitly withdrawn. Result door7887/b5f286f1433b9e42f7466ad3fc8b8682a1104f87c6e7bc71f740b58e87d6c5a0 gives the actual joins; operator handback3662/051efb55a09d5db8363fe916ea025f5fe1cbb3b93edcf9960ce165839e7f5bf0 preserves the corrections. Storage evidence is limited to no host binds or persistent-volume configuration and the declared tmpfs coverage; Docker metadata/logging is not an absolute no-persistence proof. N supplied the operation door; D supplied actual result review. No local container programme remains armed. A replacement transport still needs concrete qualification; RET R5 remains unarmed.
 
 Main a2eed, passing CI and source-clone proof retain their prior scopes. Q59/Q60 remain held; sixteen floors and operational stranger reproduction remain unproved. Continue the complete instrument and independent fixture correction, then qualify the remaining transport primitive from actual cached inputs. No original programme is replayed and no held/publication scope expands.
+
+## LED witness corrections and instrument source — source-only update
+
+The exact finite-cure brief, four-finding correction contract and different four-fix witness source door are preserved here:
+
+- exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-WITNESS-FINITE-CURE-2026-10-05.md
+- exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-WITNESS-CORRECTION-CONTRACT-2026-10-05.md
+- exchange/session-prepared-2026-09-25/doors/CODEX-LED1-FOUR-FIX-WITNESS-INDEPENDENT-DOOR-2026-10-05.md
+
+The f41e8513fb825638a791ff7945f9bfa193b9533f witness backup is remotely verified at 15870c. Its four assigned source corrections have a different source review; no successor method is claimed executed. Instrument first freeze cfb1b7cde3bd88f28f82e72666e429d28e1754fe and minimal path repair b469ab3a8582b12d8fd26ff69d4c933de08223fc remain local and UNRUN, pending final source review and backup. D's later successors identified as 4ca and a18f remain local and unreviewed at this checkpoint; six schema controls are ongoing.
+
+The forthcoming API12 programme remains pending qualification and dispatch. No new native run is recorded, and the original meaningful W4 red is not repeated or relabeled. These source records establish no actual operational baseline, binding, full normal-call or Phase1 acceptance. Q59 and Q60 remain held. Main a2eed0dfb42a3416b5ef437168285d245d555c81, its prior CI and accepted source-only clone scope are unchanged; no runtime reproduction follows.
+
+Only these three ordinary record versions and this pointer suffix are copied. Local instrument/witness successor bodies, private proposals/raw evidence and held continuation ancestry are not exported. Original publication and source holds remain.
+
+### Later instrument source review and remote preservation
+
+The preceding local-only instrument observation is historical. A/root subsequently accepted source-ready and disclosure scope at b469ab3a8582b12d8fd26ff69d4c933de08223fc. Root's normal push completed and remote equality was verified at b469 on codex/led1-disposition-instrument-20261005. The exact independent source door is now copied here: exchange/session-prepared-2026-09-25/doors/CODEX-LED1-INSTRUMENT-SOURCE-INDEPENDENT-DOOR-2026-10-05.md (12011 bytes, SHA256 440b02a25cc30969af3c3686eed13d4b63cf97c8f1378da75b9024db849d1e69).
+
+This adds a fourth ordinary record to this checkpoint selection. The staged API/renderer/loader/normal-patch source is remotely recoverable; its runtime remains UNRUN, operational baseline and external binding remain unapproved/unbound, and full normal-call admission and Phase1 acceptance remain owed. Earlier findings, static receipts, witness602/W4 evidence and source holds remain unchanged.
