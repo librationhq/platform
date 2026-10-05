@@ -15,7 +15,7 @@ import unittest
 
 WITNESS_SHA256 = '32163f196525d504b88169e639840daf8380332d3f7231242b5eb0d5d0f0fcd3'
 CARRIER_SHA256 = 'd1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14'
-SOURCE_PATHS = {'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py','act0_relay.py','act0_relay_child.pl'}
+SOURCE_PATHS = {'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py','act0_relay.py','act0_relay_child.pl','act0_admission.py'}
 
 class ACTRunnerRefused(RuntimeError):
     pass
@@ -128,20 +128,21 @@ def run(invocation):
     # closure and host outbound denial remain separate exact dispatch prerequisites.
     if str(Path(__file__).absolute()) != str(source/'act0_runner.py'):
         raise ACTRunnerRefused('ACT_RUNNER_SOURCE_LOCATION') from None
-    if any(k in sys.modules for k in ('packages.spine.tests.db_util','packages.spine.tests.act0_capture','packages.spine.tests.stranger_capture','act0_relay')):
+    if any(k in sys.modules for k in ('packages.spine.tests.db_util','packages.spine.tests.act0_capture','packages.spine.tests.stranger_capture','act0_relay','act0_admission')):
         raise ACTRunnerRefused('ACT_PRELOADED_SUBJECT') from None
     os.environ['SPINE_TEST_ACT_CONFIG'] = invocation['config']['path']
     os.environ['SPINE_TEST_ACT_CONFIG_SHA256'] = invocation['config']['sha256']
     sys.path.insert(0,str(source))
     helper = importlib.import_module('packages.spine.tests.db_util')
     relay_module = importlib.import_module('act0_relay')
+    admission_module = importlib.import_module('act0_admission')
     collector = importlib.import_module('packages.spine.tests.act0_capture')
     carrier = importlib.import_module('packages.spine.tests.stranger_capture')
     manifest_raw = pin(cfg['manifest']); manifest = json_bytes(manifest_raw)
     subject_rows = {r['path']:r for r in manifest['subjects']}
     if set(subject_rows) != SOURCE_PATHS or len(subject_rows) != len(manifest['subjects']):
         raise ACTRunnerRefused('ACT_SOURCE_INVENTORY') from None
-    for relative,module in [('packages/spine/tests/db_util.py',helper),('packages/spine/tests/act0_capture.py',collector),('act0_relay.py',relay_module)]:
+    for relative,module in [('packages/spine/tests/db_util.py',helper),('packages/spine/tests/act0_capture.py',collector),('act0_relay.py',relay_module),('act0_admission.py',admission_module)]:
         if str(Path(module.__file__).absolute()) != str(source/relative) or read_file(module.__file__) != pin(dict(subject_rows[relative],path=str(source/relative))):
             raise ACTRunnerRefused('ACT_LOADED_SOURCE') from None
     if read_file(__file__) != pin(dict(subject_rows['act0_runner.py'],path=str(source/'act0_runner.py'))):

@@ -22,64 +22,20 @@ class RelayRefused(RuntimeError):
 
 
 def qualify(admission, cfg, read_file):
-    # These are external approved operation inputs, never discovered from a candidate.
-    required = {'schema_version','status','image','platform','executable','suppliers',
-                'container_env','child','queue_bytes','stderr_bytes','join_seconds'}
-    if type(admission) is not dict or set(admission) != required:
-        raise RelayRefused('RELAY_ADMISSION_SCHEMA')
-    if type(admission['schema_version']) is not int or admission['schema_version'] != 1:
-        raise RelayRefused('RELAY_ADMISSION_SCHEMA')
-    if admission['status'] != 'APPROVED_SOURCE_AND_STARTUP':
-        raise RelayRefused('RELAY_SUPPLIERS_UNQUALIFIED')
-    if admission['image'] != IMAGE or cfg['image'] != IMAGE or admission['platform'] != 'linux/arm64':
-        raise RelayRefused('RELAY_IMAGE')
-    ex = admission['executable']
-    if type(ex) is not dict or set(ex) != {'path','bytes','sha256'} or ex['path'] != '/usr/bin/perl':
-        raise RelayRefused('RELAY_EXECUTABLE')
-    if type(ex['bytes']) is not int or not 0 < ex['bytes'] <= 8388608 or re.fullmatch('[0-9a-f]{64}',ex['sha256']) is None:
-        raise RelayRefused('RELAY_EXECUTABLE_PIN')
-    rows = admission['suppliers']
-    if type(rows) is not list or not rows or len({r['path'] for r in rows}) != len(rows):
-        raise RelayRefused('RELAY_SUPPLIERS')
-    for r in rows:
-        if type(r) is not dict or set(r) != {'path','bytes','sha256','role'}:
-            raise RelayRefused('RELAY_SUPPLIER_SCHEMA')
-        if type(r['path']) is not str or not r['path'].startswith('/') or '..' in r['path'].split('/'):
-            raise RelayRefused('RELAY_SUPPLIER_PATH')
-        if type(r['bytes']) is not int or not 0 < r['bytes'] <= 1048576 or re.fullmatch('[0-9a-f]{64}',r['sha256']) is None:
-            raise RelayRefused('RELAY_SUPPLIER_PIN')
-    if sum(r['bytes'] for r in rows) > 16777216:
-        raise RelayRefused('RELAY_SUPPLIER_BOUND')
-    if not {'Socket','Fcntl','ELF_LOADER','STARTUP_CLOSURE'} <= {r['role'] for r in rows}:
-        raise RelayRefused('RELAY_SUPPLIER_CLOSURE')
-    env = admission['container_env']
-    if type(env) is not list or any(type(v) is not str or '=' not in v or '\x00' in v for v in env):
-        raise RelayRefused('RELAY_CONTAINER_ENV')
-    names = [v.split('=',1)[0] for v in env]
-    if len(set(names)) != len(names) or any(n.startswith(('PERL','LD_','DYLD_')) for n in names):
-        raise RelayRefused('RELAY_STARTUP_HOOK')
-    # Full Config.Env comparison is required in ACTOwner before any exec.
-    if admission['queue_bytes'] != QUEUE or type(admission['queue_bytes']) is not int:
-        raise RelayRefused('RELAY_QUEUE')
-    if admission['stderr_bytes'] != STDERR_LIMIT or type(admission['stderr_bytes']) is not int:
-        raise RelayRefused('RELAY_STDERR')
-    j = admission['join_seconds']
-    if type(j) not in (int,float) or not 0 < j < float('inf'):
-        raise RelayRefused('RELAY_JOIN_BOUND')
-    c = admission['child']
-    if type(c) is not dict or set(c) != {'path','bytes','sha256'}:
-        raise RelayRefused('RELAY_CHILD_REF')
-    if type(c['path']) is not str or type(c['bytes']) is not int or not 0 < c['bytes'] <= 8192 or type(c['sha256']) is not str or re.fullmatch('[0-9a-f]{64}',c['sha256']) is None:
-        raise RelayRefused('RELAY_CHILD_REF')
-    raw = read_file(c['path'])
-    if type(raw) is not bytes or len(raw) != c['bytes'] or hashlib.sha256(raw).hexdigest() != c['sha256']:
-        raise RelayRefused('RELAY_CHILD_PIN')
-    return raw.decode('ascii')
+    # PR306 final input is separate from every bootstrap stage and historical schema.
+    from act0_admission import operational
+    return operational(admission, cfg, read_file)
 
 
 class Relay:
+    def _accept_admission(self, admission):
+        if (type(admission) is not dict or admission.get('status') != 'ROOT_APPROVED_OPERATIONAL' or
+                admission.get('purpose') != 'ACT_E_TRANSPORT'):
+            raise RelayRefused('FINAL_ADMISSION_REFUSED')
+
     def __init__(self, cfg, admission, program, container_id, generation):
-        self.cfg, self.admission, self.program = cfg, admission, program
+        self._accept_admission(admission)
+        self.cfg, self.admission, self.program = cfg, admission['binding'], program
         self.container_id, self.generation = container_id, generation
         self.listener = None
         self.thread = None

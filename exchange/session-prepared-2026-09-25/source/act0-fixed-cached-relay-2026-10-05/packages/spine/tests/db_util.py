@@ -251,9 +251,9 @@ def select_act_config(environment, *, read_file):
         if type(manifest['schema_version']) is not int or manifest['schema_version'] != 1:
             _reject()
         subjects, migrations = manifest['subjects'], manifest['migrations']
-        if type(subjects) is not list or type(migrations) is not list or len(subjects) != 5 or len(migrations) != 128:
+        if type(subjects) is not list or type(migrations) is not list or len(subjects) != 6 or len(migrations) != 128:
             _reject()
-        expected = {'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py','act0_relay.py','act0_relay_child.pl'}
+        expected = {'packages/spine/tests/db_util.py','packages/spine/tests/act0_capture.py','act0_runner.py','act0_relay.py','act0_relay_child.pl','act0_admission.py'}
         if {r['path'] for r in subjects} != expected:
             _reject()
         for i, row in enumerate(migrations, 1):
@@ -293,7 +293,7 @@ class ACTOwner:
         self.relays = []
         # Child source must equal the subject manifest, not an unrelated pinned file.
         child_row = next(r for r in manifest['subjects'] if r['path']=='act0_relay_child.pl')
-        if self.relay_admission['child'] != dict(child_row,path=str(Path(self.cfg['source_root'])/child_row['path'])):
+        if self.relay_admission['binding']['child'] != dict(child_row,path=str(Path(self.cfg['source_root'])/child_row['path'])):
             _reject()
 
 
@@ -420,7 +420,7 @@ class ACTOwner:
                 row['NetworkSettings']['Networks']['none'].get('IPAddress') not in ('',None) or
                 row['HostConfig']['PortBindings'] not in (None,{}) or
                 any(v not in (None,[]) for v in row['NetworkSettings']['Ports'].values()) or
-                row['Config']['Env'] != self.relay_admission['container_env'] or
+                row['Config']['Env'] != self.relay_admission['binding']['container_env'] or
                 row['HostConfig']['Tmpfs'] != {v:'' for v in cfg['storage']['tmpfs']} or
                 row['HostConfig']['Binds'] is not None or
                 ('Mounts' in row['HostConfig'] and row['HostConfig']['Mounts'] is not None) or
