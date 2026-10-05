@@ -344,3 +344,17 @@ No new main merge, ledger GREEN promotion, measured floor or completed platform 
 ### 2026-10-04 23:36:52 UTC — approvals and custody update
 
 Q57 FIRST/R257 and Q58 FIRST/R258 are recorded in exchange/FOUNDER-RELEASES-Q57-Q58-2026-10-05.json; no prepared founder question remains pending. A2 bounded custody correction passed distinct/root review, with original failures preserved and source/index/working agreement clean. A completes final local-result and attestation work; required PR/CI/landing remain. D prioritizes the exact Q58 backup check and DL1 combined-gate qualification; ACT runtime facts and FD1 maker basis are retained for their next ready slot. Full restoration is the latest active handoff; no new main merge or platform acceptance.
+
+
+## Delivery map — 2026-10-05 00:01:14 UTC
+
+| Capability / person benefit | Current evidence and completion dependency | Owner / independent checker; next action |
+| --- | --- | --- |
+| Shared authoritative decisions prevent inconsistent builds | A1 COMPLETE on main71fde. A2 local gates ACCEPTED, same tested treef838 at2edc7d44, final reader PASS. PR/CI/main acceptance still owed. | A / N; normal single-branch push and exact PR, actual combined CI, root normal merge and local sync. B follows accepted A2 main. |
+| Honest delivery receipt evidence | Old-tree targeted49 and two source checks retained. Actual-main38504/tree1768 full local programme now authorized by R257 and independently/root qualified; no new runtime result yet. | D / N; fresh preparation/resources, five sequential unchanged commands and bounded retirement; review then normal integration. Keep shared base refs stable during execution. |
+| Reporting without JavaScript and honest recovery | Incumbent native form failure ACCEPTED; complete R2 product plan already reviewed. Product correction NOT STARTED. | Next distinct product-maker slot after immediate integration; reuse accepted witness and plan, with N independent review. |
+| Fictional-only activation boundary | Support26 PASS; actual product E1–E4 baseline UNRUN. Cached runtime and existing runner findings retained. | D / N; finish only remaining concrete command binding when integration resources free. |
+| Consent governs recovery | Source and private invocation preserved;10 selectors/47 contexts UNRUN. Eight-file public-export hold retained. | Qualified runtime and independent result remain; no blind export or rerun. |
+| Recovery from another computer | Main source clone verified at71fde; unfinished-work branches46686004 andd622f77d retained. Q58 COMPLETE: exact three-record branchc1751c1 remotely verified, local clean. Operational stranger reproduction remains INCOMPLETE. | Root owns preservation; later local continuation records and private evidence remain distinct from verified remote backups. |
+
+The full active handoff carries exact commit, result and invocation identities. No new main merge, capability GREEN promotion, measured floor or platform journey completion is claimed. No prepared founder question is pending. Cost remains parked; specific holds remain.
