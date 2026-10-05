@@ -625,3 +625,10 @@ ACT06 closed successfully as a source-only observation: the selected cached Perl
 Main unchanged a2eed0d; no new capability acceptance. FD: A's five-custody repair1e3b3ace is independently source-reviewed by N and root; five mock controls and native DEK/13-family/browser evidence remain unrun. D qualifies only the small mock-state invocation; exact uuid edge unresolved at this clock. ACT: three defects repaired/frozen with N/root source review; root PR306 now selects image-bound isolated startup plus actual byte/fault and genuine SQL proof, with distinct bootstrap/final admission and all custody boundaries. A next owns that complete source programme after root checkpoint; N checks. No native dispatch.
 
 Integration waits actual capability evidence and applicable gates. Remote record backup remains db0aee6; local620ab46 seven-record push rejected before execution, Q65 pending. FD286/1e3 source remains local under Q64. Q62/Q63 pending; Q59/Q60/Q61 settled. These holds do not stop source work. L12/DL1 prior integrated results remain valid at their original scope. Sixteen floors and runtime clone still unproved; no denominator/GREEN inflation.
+
+
+### Delivery-map delta — 2026-10-05 14:43:06 UTC
+
+FD five mocked custody controls now PASS on actual1e3 source:5tests/0errors/0failures/0skips, originalroot9bc8d6 terminal0, N resultdoor5227/f501398c and root raw/source/custody verification1e153b. Native recovery/DEK/thirteen families/browser remain UNRUN; this earns no product GREEN. Closed raw evidence is private/local. Source exports remain heldQ64; seven-record620 backup heldQ65.
+
+Main/local/GitHub freshly equal a2eed0d, clean; remote evidence backupdb0aee6 and fixture218b2f5 confirmed. A completes one PR306 ACT source package; next N/root source and exact operation review, then qualified startup/peer/genuine SQL before unchanged E baseline. ExistingR244 staged purpose applies, while actual resources/topology/commands and retirement remain to qualify. No new founder numerical-container decision identified. Q62/Q63 still pending; cost parked. Sixteen floors and runtime clone remain unproved.

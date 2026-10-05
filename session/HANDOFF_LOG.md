@@ -1914,3 +1914,10 @@ Root closed exact ACT06 c6839b/session58487→0c5f81 native0 after inspected com
 Root continues from b05ad841, never exports its held ancestry. FD1e3b3ace has N/root finite source acceptance for five defects;24 payloads match HEAD/index/working, tests remain UNRUN. ACT three-defect cure is frozen and source-reviewed; exact21-file package/old prefixes verified. PR306 now explicitly chooses bounded image/startup/actual byte-fault-SQL qualification; A source owner, N different checker, root controls C index and separate dispatch. Complete brief9057/ea517db1 and full current details are in the latest handoff/map append.
 
 Remote record backup db0aee6 remains last verified. Local620ab46 seven-record push was automatically rejected before execution; Q65 saved/asked and unanswered. Q64 FD286 export also held. No alternate export or repeat. Main a2eed0d unchanged; no new native product/floor/runtime-clone claim. Private and excluded raw custody remain untouched. Q59/Q60/Q61 remain settled; Q62-Q65 remain pending.
+
+
+### 2026-10-05 14:43:06 UTC — closed five mocked controls, ACT source advancing
+
+FD1e3 exact five mocked custody controls ran once9bc8d6 and passed5/0/0/0. N independently accepted bounded result5227/f501398c; root read actual streams/receipts and verified source/custody1e153b. Preserve private nine-file run; native timing unknown, no rerun/product/floor inference. Source/runtime and command doors, PS157 and full current restore detail are in the latest handoff/map append.
+
+Local Ccd06d1e preserves the prior ACT cure and PR306; no C export. Main is clean and local/GitHub equal a2eed0d; db0aee6/218b2f5 remain verified remote backups. Q62-Q65 pending, no newer approvals. A finishes coherent ACT programme source, N/root review before exact staged operation. Specific holds and local-only newer source remain visible. Root's unnecessary prior commit hook override was checked against absent hooks and is not repeated; no history rewrite.
