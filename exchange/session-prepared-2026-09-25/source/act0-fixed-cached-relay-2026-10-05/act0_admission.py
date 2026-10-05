@@ -98,7 +98,9 @@ def profile(value, purpose):
 def member_identity(value, role, archive):
     closed(value,('kind','archive_sha256','member','bytes','sha256'))
     if(value['kind']!='ARCHIVE_MEMBER_IDENTITY'or value['archive_sha256']!=archive or type(value['bytes'])is not int or value['bytes']<1 or type(value['sha256'])is not str or re.fullmatch('[0-9a-f]{64}',value['sha256'])is None):raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
-    expected='index.json'if role=='index'else 'blobs/sha256/'+value['sha256']
+    if role not in('index','manifest','config'):raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
+    # Selected image index, not the top-level archive index.json.
+    expected='blobs/sha256/'+value['sha256']
     if value['member']!=expected:raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
     return value
 

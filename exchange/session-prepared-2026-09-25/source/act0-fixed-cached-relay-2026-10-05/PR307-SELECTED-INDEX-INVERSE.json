@@ -1,0 +1,157 @@
+{
+  "acceptance": false,
+  "base_commit": "a93b9ce17996ac439cc5f67ec30ef112dc9eb46a",
+  "contract_prefix": {
+    "bytes": 21698,
+    "path": "PR307-CONTRACT.md",
+    "sha256": "da48c3791acc44a107e1a8fae9fe721c1532bbc3fe0290945efaf09bff7807d8"
+  },
+  "delta": [
+    {
+      "after": {
+        "bytes": 39488,
+        "path": "act0_admission.py",
+        "sha256": "ec84ac8cd009e4b34a1aaddb62bcb7f34eb0773b602229de69a4e5e0456e5915"
+      },
+      "before": {
+        "bytes": 39356,
+        "path": "act0_admission.py",
+        "sha256": "42fe52461d8ddc2074715a16acb7c54654b16a4b83c52e2a90596f83a9d0e6f6"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            100,
+            103
+          ],
+          "new_span_sha256": "9b7bd4192524756b70be47ab1e268e97e6f088e732f39de7acf9f834663eb08c",
+          "old_lines": [
+            100,
+            101
+          ],
+          "old_span_sha256": "77998a159d7ccfd5bc1257d8fefb18f9c6897109770998a6d58a87e42e016531",
+          "tag": "replace"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "a93b9ce17996ac439cc5f67ec30ef112dc9eb46a:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/act0_admission.py",
+      "path": "act0_admission.py"
+    },
+    {
+      "after": {
+        "bytes": 34855,
+        "path": "test_stage_composition.py",
+        "sha256": "b73c9fdf9a94c39c2f79f1d747509e4eb0f83a6ec5a994f71a5ee34c455af71e"
+      },
+      "before": {
+        "bytes": 34814,
+        "path": "test_stage_composition.py",
+        "sha256": "ede3153b367880fa89ddf4fe172575b5bac7d0224f29000a1a8533992df5a391"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            39,
+            40
+          ],
+          "new_span_sha256": "0c81106b8de2a249168188c8cff77463f8235b5efe0410a00f4f3bcecf1e542b",
+          "old_lines": [
+            39,
+            40
+          ],
+          "old_span_sha256": "83860a66640182f8b0c2d6269c0750d990cbb027ff68f09dd0d1ffce42cb9c78",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            388,
+            396
+          ],
+          "new_span_sha256": "206232ae2836498968fb28dd8b5859e89115113aecb26d521f67a4558a2f7a29",
+          "old_lines": [
+            388,
+            394
+          ],
+          "old_span_sha256": "9037c18f288da039720a75fb48761225bf4328580c3c0638d3eaccc885fa5bc9",
+          "tag": "replace"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "a93b9ce17996ac439cc5f67ec30ef112dc9eb46a:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/test_stage_composition.py",
+      "path": "test_stage_composition.py"
+    },
+    {
+      "after": {
+        "bytes": 23684,
+        "path": "PR307-CONTRACT.md",
+        "sha256": "05a5d109510a31766c46ba94c7f91aaece31fac52f94727390799f56983ab290"
+      },
+      "before": {
+        "bytes": 21698,
+        "path": "PR307-CONTRACT.md",
+        "sha256": "da48c3791acc44a107e1a8fae9fe721c1532bbc3fe0290945efaf09bff7807d8"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            90,
+            96
+          ],
+          "new_span_sha256": "9ac25cfdfac4c35c9766384871dc4a01dd7f28aa0ac18ac241eb26d75b0ef05c",
+          "old_lines": [
+            90,
+            90
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "a93b9ce17996ac439cc5f67ec30ef112dc9eb46a:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/PR307-CONTRACT.md",
+      "path": "PR307-CONTRACT.md"
+    },
+    {
+      "after": {
+        "bytes": 30929,
+        "path": "HANDOFF.md",
+        "sha256": "2f2121d13cb7be9c38c461465087b95f8062108e36b70595cc176abc4e0f0ae5"
+      },
+      "before": {
+        "bytes": 28858,
+        "path": "HANDOFF.md",
+        "sha256": "2831259385cc7d99620d523ff4645b7c5a5755ec312335e6fd4b2065b4774dcd"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            120,
+            128
+          ],
+          "new_span_sha256": "b70ee45ac191409d6610d86d5db162628b5c4db1824d8bec3909e9fa9b16adcf",
+          "old_lines": [
+            120,
+            120
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "a93b9ce17996ac439cc5f67ec30ef112dc9eb46a:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/HANDOFF.md",
+      "path": "HANDOFF.md"
+    }
+  ],
+  "handback_prefix": {
+    "bytes": 28858,
+    "path": "HANDOFF.md",
+    "sha256": "2831259385cc7d99620d523ff4645b7c5a5755ec312335e6fd4b2065b4774dcd"
+  },
+  "inverse_method": "exact old/new bytes and original Git locator; reconstruction checked in memory only",
+  "previous_manifest": {
+    "bytes": 41392,
+    "path": "MANIFEST.json",
+    "sha256": "abd487f7e967d10336a72af738719c12103520b1967b04df9bfc18e6116b15ef"
+  },
+  "schema_version": 1,
+  "scope": "exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05"
+}

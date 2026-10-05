@@ -1,0 +1,71 @@
+--- a/act0_admission.py
++++ b/act0_admission.py
+@@ -98,7 +98,9 @@
+ def member_identity(value, role, archive):
+     closed(value,('kind','archive_sha256','member','bytes','sha256'))
+     if(value['kind']!='ARCHIVE_MEMBER_IDENTITY'or value['archive_sha256']!=archive or type(value['bytes'])is not int or value['bytes']<1 or type(value['sha256'])is not str or re.fullmatch('[0-9a-f]{64}',value['sha256'])is None):raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
+-    expected='index.json'if role=='index'else 'blobs/sha256/'+value['sha256']
++    if role not in('index','manifest','config'):raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
++    # Selected image index, not the top-level archive index.json.
++    expected='blobs/sha256/'+value['sha256']
+     if value['member']!=expected:raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
+     return value
+ 
+--- a/test_stage_composition.py
++++ b/test_stage_composition.py
+@@ -37,7 +37,7 @@
+         def member(role,raw):
+             digest=hashlib.sha256(raw).hexdigest()
+             return {'kind':'ARCHIVE_MEMBER_IDENTITY','archive_sha256':archive['sha256'],
+-                    'member':'index.json'if role=='index'else 'blobs/sha256/'+digest,'bytes':len(raw),'sha256':digest}
++                    'member':'blobs/sha256/'+digest,'bytes':len(raw),'sha256':digest}
+         chain={'archive':archive,'image':api.IMAGE,'platform':'linux/arm64','index':member('index',b'i'),
+                'manifest':member('manifest',b'm'),'config':member('config',b'c'),
+                'layers':[{'compressed_sha256':format(i+1,'064x'),'decoded_sha256':format(i+101,'064x')}for i in range(15)],
+@@ -386,12 +386,14 @@
+ 
+     def test_archive_member_descriptor_refusal_and_restoration(self):
+         f=self.fixture();self.good(f)
+-        chain=f.load(f.entries[0]['input'])['binding']['image_chain'];row=chain['manifest'];archive=chain['archive']['sha256']
+-        for field,value in(('kind','HOST_FILE'),('member','index.json'),('archive_sha256','0'*64),('bytes',0),('sha256','not-a-digest')):
+-            with self.subTest(field=field):
+-                bad=dict(row);bad[field]=value
+-                with self.assertRaisesRegex(api.AdmissionRefused,'ADMISSION_ARCHIVE_MEMBER'):api.member_identity(bad,'manifest',archive)
+-                self.assertEqual(api.member_identity(row,'manifest',archive),row)
++        chain=f.load(f.entries[0]['input'])['binding']['image_chain'];archive=chain['archive']['sha256']
++        for role in('index','manifest','config'):
++            row=chain[role]
++            for field,value in(('kind','HOST_FILE'),('member','index.json'),('archive_sha256','0'*64),('bytes',0),('sha256','not-a-digest')):
++                with self.subTest(role=role,field=field):
++                    bad=dict(row);bad[field]=value
++                    with self.assertRaisesRegex(api.AdmissionRefused,'ADMISSION_ARCHIVE_MEMBER'):api.member_identity(bad,role,archive)
++                    self.assertEqual(api.member_identity(row,role,archive),row)
+         self.good(f)
+ 
+     def test_sql_stop_operand_and_literal_review_restoration(self):
+--- a/PR307-CONTRACT.md
++++ b/PR307-CONTRACT.md
+@@ -88,3 +88,9 @@
+ The original ten selected StageComposition methods remain, with necessary typed fixture access changes only. Six new methods cover empty raw versus empty structured/changed streams; missing/nonzero/disagreeing command event/terminal/aggregate/stream; collision promotion/missing closure/unknown native/different collision; missing peer transition and incorrect delay order; malformed archive descriptor and restoration; missing/extra/wrong SQL role or wrong literal command and restoration. The manual complete fixture includes genuine-shaped empty command stdout/stderr, full ordered terminal events and typed raw artifacts. Expected capture/acquisition cuts instead have INCOMPLETE completion and exact original closure joins; expected faults omit a successful STAGE-RESULT aggregate. These records are entirely fictional, memory-only expectations. Actual90781/26b3 constructor-source bytes must still be independently supplied by the qualified loader; no filesystem discovery or native producer runs inside the fixtures. Descriptor/SQL binding relation negatives invoke the exact consumer relations with honest full-consumer positives before/after; they do not claim a second independently generated native29-stage corpus. Sixteen consumer methods plus the original three creation methods remain UNRUN.
+ 
+ Next work is the different source review of these exact bytes and independent command/custody/registration qualification. STARTUP needs actual image descriptors/integrity record, source/host/runtime/Docker refs and accepting review, with no dormant SQL/peer inputs. Real BYTE27, wire/pressure/branch observations and safe fault/restoration closure, genuine SQL with the named stop operand, actual external result/terminal/acceptance records, final E binding and unchanged E programme remain unearned. Holds/export restrictions persist. No source execution, raw/private coordinates, account material or new supplier read is introduced by this append.
++
++## Selected-image index correction and static-check scope
++
++The50-file intermediate cure is preserved at root commit a93b9ce17996ac439cc5f67ec30ef112dc9eb46a, explicitly UNRUN/NOTREADY on this precise source defect. The preceding archive paragraph incorrectly called the selected index member index.json. Root verified the already retained selected image-index object1609/hash2ba9 separately from the archive's top-level index.json; the arm64 descriptor and config are also hash-addressed blobs. Every index/manifest/config descriptor now requires member exactly blobs/sha256/<its own sha256>, with role restricted to those three. No selected object is confused with the outer index, and no new archive read/traversal/extraction occurs. The fixture uses the correct selected shape; wrong top-level index.json refuses for all three roles, followed by the original valid relation and full-consumer positive restoration. All16 consumer/3creation selectors remain unchanged and UNRUN. This correction changes no stream/terminal/peer/SQL algorithm.
++
++Root's complete staged diff-check on the50-file intermediate exited2 because PR307-CURE.diff contains13 literal single-space blank context lines. They are real unified-diff context syntax, preserved byte-for-byte. A's earlier2d56f3 check returned0 for tracked working changes only and did not include that then-untracked patch file; it was not a claim that the complete staged check passed. Neither source nor Git whitespace settings were rewritten. The new minimal patch likewise retains genuine context syntax; source/static records name such lines rather than labeling them green. This is a disclosed format result, not a guard refusal or native failure. Source remains offered only for different source/command review. The previous proposal's module pin remains historical; the current MANIFEST.current_consumer gives the new exact pin and the unchanged complete selector list. No new operation producer or runtime obligation was added.
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -118,3 +118,11 @@
+ Actual source-authoring facts: an inert comparison found that an initial string replacement missed literal_plan's variadic SQL stop spelling, leaving its old bytes unchanged. The exact line was corrected before freeze to match the actual carrier. A writer script then failed before effects with SyntaxError: EOF while scanning triple-quoted string literal (tool70fb1c); the delimiter was corrected and writer9937d8 completed native0. The subsequent source-only AST/compile readbackf391c3 verified five intended code deltas. These are authoring failures/corrections, not guard refusals or subject tests. No source import/evaluation, Perl, Docker, SQL, socket, archive traversal, runtime/resource action, index/commit or export occurred.
+ 
+ PR307-CURE.diff and PR307-CURE-INVERSE.json bind exact root-baseline blobs/new bytes and preserve all old diff/static files. STATIC-CHECKS-PR307-CURE.json records actual inert checks, retained methods/unchanged files/E create, and exact authoring limits. PR307-CURE-OPERATION-PROPOSAL.json gives the unarmed16-selector interface and minimal stage prerequisites. Full producer/terminal custody remains separately qualified; all actual branch/byte/SQL/retirement/restoration observations and final operational/E admission are unearned. Current source is offered for independent qualification only. Root owns C index/checkpoint; A made no Git mutation. No source-export action around any hold is authorized.
++
++## Selected-index correction after root's50-file preservation — UNRUN
++
++Root preserved the intermediate50 at a93b9ce17996ac439cc5f67ec30ef112dc9eb46a with its explicit known index-member defect. Only admission.member_identity and the matching fictional descriptor positive/adverse loop change here. All three exact archive member descriptors are hash-addressed blobs/sha256/<their digest>, never top-level index.json. The16 existing consumer selectors now reject that wrong root-index pathname for each role and restore the same valid descriptor; original three creation methods stay unchanged. Exact new source pins are recorded in MANIFEST.current_consumer and the minimal inverse/static rows. No selected archive object was read, no role/native fact inferred, and no tests/imports/native/index/export ran. Other F1–F4/SQL source cure bytes remain the preceding reviewed version.
++
++Static disclosure correction: root's complete staged diff-check exited2 on13 literal single-space blank context lines in PR307-CURE.diff (aa29dd). My earlier tracked-only2d56f3 exit0 excluded the then-untracked patch, so it was a narrower check. The13 original patch context lines remain byte-identical and are enumerated in STATIC-CHECKS-PR307-SELECTED-INDEX.json. No whitespace configuration or authority was weakened. The original source writer SyntaxError and missed plan replacement remain preserved in prior handback/static history.
++
++This53-file source checkpoint is frozen for N/root review; it does not accept A's apparatus or earn any19 pure methods, STARTUP, BYTE27, SQL, restoration/fault retirement, final admission or E behavior. D must bind current pins and exact selected-image descriptors into independently reviewed inputs/commands; root owns numeric/custody qualification and a separate once-only dispatch. Proposed named postgres SQL stop remains the existing full-operation-review operand, with actual presence/ownership/stop native0 still unproved. All holds and export boundaries remain. No new operation-proposal file is required for the unchanged19 selectors.

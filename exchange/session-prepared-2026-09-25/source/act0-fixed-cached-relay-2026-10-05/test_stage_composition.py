@@ -37,7 +37,7 @@ class Fixture:
         def member(role,raw):
             digest=hashlib.sha256(raw).hexdigest()
             return {'kind':'ARCHIVE_MEMBER_IDENTITY','archive_sha256':archive['sha256'],
-                    'member':'index.json'if role=='index'else 'blobs/sha256/'+digest,'bytes':len(raw),'sha256':digest}
+                    'member':'blobs/sha256/'+digest,'bytes':len(raw),'sha256':digest}
         chain={'archive':archive,'image':api.IMAGE,'platform':'linux/arm64','index':member('index',b'i'),
                'manifest':member('manifest',b'm'),'config':member('config',b'c'),
                'layers':[{'compressed_sha256':format(i+1,'064x'),'decoded_sha256':format(i+101,'064x')}for i in range(15)],
@@ -386,12 +386,14 @@ class StageComposition(unittest.TestCase):
 
     def test_archive_member_descriptor_refusal_and_restoration(self):
         f=self.fixture();self.good(f)
-        chain=f.load(f.entries[0]['input'])['binding']['image_chain'];row=chain['manifest'];archive=chain['archive']['sha256']
-        for field,value in(('kind','HOST_FILE'),('member','index.json'),('archive_sha256','0'*64),('bytes',0),('sha256','not-a-digest')):
-            with self.subTest(field=field):
-                bad=dict(row);bad[field]=value
-                with self.assertRaisesRegex(api.AdmissionRefused,'ADMISSION_ARCHIVE_MEMBER'):api.member_identity(bad,'manifest',archive)
-                self.assertEqual(api.member_identity(row,'manifest',archive),row)
+        chain=f.load(f.entries[0]['input'])['binding']['image_chain'];archive=chain['archive']['sha256']
+        for role in('index','manifest','config'):
+            row=chain[role]
+            for field,value in(('kind','HOST_FILE'),('member','index.json'),('archive_sha256','0'*64),('bytes',0),('sha256','not-a-digest')):
+                with self.subTest(role=role,field=field):
+                    bad=dict(row);bad[field]=value
+                    with self.assertRaisesRegex(api.AdmissionRefused,'ADMISSION_ARCHIVE_MEMBER'):api.member_identity(bad,role,archive)
+                    self.assertEqual(api.member_identity(row,role,archive),row)
         self.good(f)
 
     def test_sql_stop_operand_and_literal_review_restoration(self):

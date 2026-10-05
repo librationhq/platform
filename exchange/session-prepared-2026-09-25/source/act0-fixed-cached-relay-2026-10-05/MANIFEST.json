@@ -49,6 +49,43 @@
     }
   },
   "checker": "N implementation / D reader-results / root",
+  "current_consumer": {
+    "class": "StageComposition",
+    "constructor_source_input": {
+      "bytes": 90781,
+      "sha256": "26b3db4e83c14b624f11907ee81f1fc76d54c3bb56617d6888af60c066d21dcd"
+    },
+    "module": "test_stage_composition",
+    "module_pin": {
+      "bytes": 34855,
+      "path": "test_stage_composition.py",
+      "sha256": "b73c9fdf9a94c39c2f79f1d747509e4eb0f83a6ec5a994f71a5ee34c455af71e"
+    },
+    "prior_operation_proposal": {
+      "bytes": 2992,
+      "path": "PR307-CURE-OPERATION-PROPOSAL.json",
+      "sha256": "41aabe574067ffd604b711d657cc16e629f294866bee6ded55c970b6e9ecddb1"
+    },
+    "selectors": [
+      "test_distinct_commands_and_minimal_closures",
+      "test_missing_duplicate_extra_control_and_restoration",
+      "test_wrong_purpose_and_observed_input_identity",
+      "test_native_failure_cannot_be_promoted",
+      "test_unknown_creation_and_retirement",
+      "test_missing_or_stale_accepting_door",
+      "test_incompatible_actual_e_profile",
+      "test_changed_common_source_and_unlisted_shared_supplier",
+      "test_wrong_mode_and_unrelated_diagnostic_refuse",
+      "test_false_or_missing_control_artifact_and_restoration",
+      "test_empty_raw_stream_and_nonempty_structured_restoration",
+      "test_command_terminal_missing_nonzero_disagreement_and_restoration",
+      "test_collision_is_incomplete_and_cannot_be_promoted",
+      "test_peer_transition_missing_and_wrong_order_restoration",
+      "test_archive_member_descriptor_refusal_and_restoration",
+      "test_sql_stop_operand_and_literal_review_restoration"
+    ],
+    "status": "UNRUN"
+  },
   "files": [
     {
       "bytes": 3381,
@@ -56,9 +93,9 @@
       "sha256": "417a5df14b5e6dcc4c7f22e0f8c6b22f61ec0c92b9d054940deefd6d34825d77"
     },
     {
-      "bytes": 28858,
+      "bytes": 30929,
       "path": "HANDOFF.md",
-      "sha256": "2831259385cc7d99620d523ff4645b7c5a5755ec312335e6fd4b2065b4774dcd"
+      "sha256": "2f2121d13cb7be9c38c461465087b95f8062108e36b70595cc176abc4e0f0ae5"
     },
     {
       "bytes": 828,
@@ -131,9 +168,9 @@
       "sha256": "1554c56440f7c238302e0eacb4b2b9fdacc2fc181f492bb7b93b7e9770fdc2fb"
     },
     {
-      "bytes": 21698,
+      "bytes": 23684,
       "path": "PR307-CONTRACT.md",
-      "sha256": "da48c3791acc44a107e1a8fae9fe721c1532bbc3fe0290945efaf09bff7807d8"
+      "sha256": "05a5d109510a31766c46ba94c7f91aaece31fac52f94727390799f56983ab290"
     },
     {
       "bytes": 17601,
@@ -159,6 +196,16 @@
       "bytes": 1742,
       "path": "PR307-OPERATION-PROPOSAL.json",
       "sha256": "e2343a60ed5585c78bc3adee27b792f0fd946fb6433e00b91f8e4e2f3abdc345"
+    },
+    {
+      "bytes": 10697,
+      "path": "PR307-SELECTED-INDEX-CURE.diff",
+      "sha256": "6d2a0de12b312e2fbd1ce5c9b05c6c98c06fcbb4602aa007c52a700d7f08a913"
+    },
+    {
+      "bytes": 5274,
+      "path": "PR307-SELECTED-INDEX-INVERSE.json",
+      "sha256": "823bc72a6284309f98f57c5c45915df554cc3775468fdd5dc3576cc1cc73e88d"
     },
     {
       "bytes": 94010,
@@ -216,6 +263,11 @@
       "sha256": "03c401a39e263d9206a2a4f81320270d91a04b7e9b6b8fcf1486358ea6295600"
     },
     {
+      "bytes": 9320,
+      "path": "STATIC-CHECKS-PR307-SELECTED-INDEX.json",
+      "sha256": "7b4b70d0b33209fd8f5fd2612c01dd5289d14e18ba341da527135ba3aeb89d6a"
+    },
+    {
       "bytes": 6166,
       "path": "STATIC-CHECKS-PR307.json",
       "sha256": "95cc271fc6f51603591af3cc9791d4ad155a40649364a6c79946d28117445ade"
@@ -226,9 +278,9 @@
       "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
     },
     {
-      "bytes": 39356,
+      "bytes": 39488,
       "path": "act0_admission.py",
-      "sha256": "42fe52461d8ddc2074715a16acb7c54654b16a4b83c52e2a90596f83a9d0e6f6"
+      "sha256": "ec84ac8cd009e4b34a1aaddb62bcb7f34eb0773b602229de69a4e5e0456e5915"
     },
     {
       "bytes": 56457,
@@ -291,9 +343,9 @@
       "sha256": "a92a19831e17edfd4ada7f24d0a9df6837e3fb8268890e6b6dddf1dfc66aec2e"
     },
     {
-      "bytes": 34814,
+      "bytes": 34855,
       "path": "test_stage_composition.py",
-      "sha256": "ede3153b367880fa89ddf4fe172575b5bac7d0224f29000a1a8533992df5a391"
+      "sha256": "b73c9fdf9a94c39c2f79f1d747509e4eb0f83a6ec5a994f71a5ee34c455af71e"
     }
   ],
   "five_subjects_historical": [
@@ -1100,6 +1152,25 @@
         "sha256": "90f475a90b1bb8942815f54e756de40a9cd7b47717c33fb411f23d9f322369d2"
       },
       "scope": "PR307 four evidence-join cure plus archive-member identity and minimal proposed SQL stop role; native/pure UNRUN"
+    },
+    {
+      "base_commit": "a93b9ce17996ac439cc5f67ec30ef112dc9eb46a",
+      "contract_prefix": {
+        "bytes": 21698,
+        "path": "PR307-CONTRACT.md",
+        "sha256": "da48c3791acc44a107e1a8fae9fe721c1532bbc3fe0290945efaf09bff7807d8"
+      },
+      "handback_prefix": {
+        "bytes": 28858,
+        "path": "HANDOFF.md",
+        "sha256": "2831259385cc7d99620d523ff4645b7c5a5755ec312335e6fd4b2065b4774dcd"
+      },
+      "previous_manifest": {
+        "bytes": 41392,
+        "path": "MANIFEST.json",
+        "sha256": "abd487f7e967d10336a72af738719c12103520b1967b04df9bfc18e6116b15ef"
+      },
+      "scope": "only selected image-index member source/fictional control correction; prior F1–F4 cure retained; UNRUN"
     }
   ],
   "maker": "A",
@@ -1141,7 +1212,8 @@
     "actual peer first-read/read-EOF/delay event transitions",
     "archive-member identity descriptors retaining complete15 hash pairs without host-file projection",
     "proposed SQL named stop operand within existing literal review",
-    "six added fictional consumer/refusal/restoration methods; sixteen total UNRUN"
+    "six added fictional consumer/refusal/restoration methods; sixteen total UNRUN",
+    "selected index/manifest/config all exact hash-addressed archive members; wrong root-index control; no archive read"
   ],
   "status": "SOURCE_CAPABILITY_PREPARATION_UNRUN",
   "unchanged": [
