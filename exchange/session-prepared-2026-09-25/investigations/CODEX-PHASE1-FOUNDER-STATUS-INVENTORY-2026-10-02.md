@@ -516,3 +516,17 @@ Q59/Q60 remain held; unaffected source and review work continues. C/held ancestr
 LED source milestone: final instrumentb469 and final independent witnessab4 passed distinct source/disclosure checks and are remotely verified on their separate normal backup branches. The malformed-path defect and named witness coverage gaps are corrected in source; no successor test has run. D is freezing one12-method API programme, A reviews the actual command, and root retains dispatch/result responsibility. Normal imports, actual baseline/cells/pins, binding and full landing remain later dependencies.
 
 Safe record backup6d24d4ae is remote-equal and clean. Maina2eed's integrated DL1 evidence remains the last main milestone; no new person capability/floor/runtime-clone claim. ACT source proposal is private and unarmed; Q59/Q60 remain held. Source preservation has advanced; behavioral acceptance remains the next measurable step.
+
+
+## Delivery map — observed 2026-10-05 07:50:51 UTC
+
+| Capability and person benefit | Current evidence and location | Owner/checker, dependency and next action |
+|---|---|---|
+| Delivery-receipt truth | COMPLETE at the previously qualified DL1 scope on main a2eed; existing CI/source-only clone evidence unchanged | Root integration; no repeated run or new user-facing behavior claimed |
+| Reliable completion accounting | Selected staged API12/115 subtests PASS, independently accepted A/root; sources b469/ab4 backed | N instrument, D witness/operator, A/root result; real data and normal entry still required before landing |
+| Complete readable Phase 1 ledger | UNDERWAY in A's isolated operational-data branch:106 new cells,421 conditions and existing212 claims; no new GREEN or final denominator acceptance | A maker; N mechanical/source/literal review; D/root semantic acceptance; then external pins, act1/R123, binding, normal controls and full gates |
+| Fictional activation and shared native fixtures | BLOCKED on actual local transport; cached-image source proposal unrun, finite sparse-target/interpreter/literal corrections in progress | N maker, D/root checker; qualify exact source inspection, earn the missing executable/transport fact, then resume authorized native witnesses |
+| Accessible native reporting and complete console guard | Q59/Q60 exact scopes still BLOCKED; earlier evidence preserved | Founder decisions remain pending; unrelated engineering proceeds |
+| Retention/consent and full platform acceptance | Native/integration duties remain unproved; all16 floors UNMEASURED and operational stranger clone owed | Reuse actual qualified fixtures; complete independent journeys/floors on combined main, then reproduce operationally |
+
+Root personally verified actual12-method callbacks/115 subtests, streams, source and owned retirement. The first zero-test apparatus failure remains; R2's environment correction changes no product/test assertion. A's transient capacity error resumed on the same model. Safe recovery remote ca968fda preserves earlier selected records; accepted R2 result backup is being prepared separately. Real-data source remains uncommitted/unbacked at this checkpoint. Cost is parked, no spending ceiling or weakened acceptance added.
