@@ -95,12 +95,22 @@ def profile(value, purpose):
     return value
 
 
+def member_identity(value, role, archive):
+    closed(value,('kind','archive_sha256','member','bytes','sha256'))
+    if(value['kind']!='ARCHIVE_MEMBER_IDENTITY'or value['archive_sha256']!=archive or type(value['bytes'])is not int or value['bytes']<1 or type(value['sha256'])is not str or re.fullmatch('[0-9a-f]{64}',value['sha256'])is None):raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
+    expected='index.json'if role=='index'else 'blobs/sha256/'+value['sha256']
+    if value['member']!=expected:raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
+    return value
+
+
 def binding(value, cfg, read_file):
-    closed(value,BINDING_FIELDS)
-    chain=closed(value['image_chain'],('image','platform','index','manifest','config','layers','source_fact','integrity_record'))
+    closed(value,BINDING_FIELDS+(('sql_service_role',)if cfg['purpose']=='SQL_CAPABILITY'else ()))
+    chain=closed(value['image_chain'],('archive','image','platform','index','manifest','config','layers','source_fact','integrity_record'))
     if chain['image']!=IMAGE or cfg['image']!=IMAGE or chain['platform']!='linux/arm64':
         raise AdmissionRefused('ADMISSION_IMAGE')
-    for k in ('index','manifest','config','source_fact','integrity_record'):ref(chain[k])
+    if chain['archive']!={'bytes':156818432,'sha256':'2e0be6b5d6158faf5bf257dee67b234674c10e27fd3571e460507cb35f1b2700'}:raise AdmissionRefused('ADMISSION_ARCHIVE')
+    for k in('index','manifest','config'):member_identity(chain[k],k,chain['archive']['sha256'])
+    for k in('source_fact','integrity_record'):ref(chain[k])
     layers=chain['layers']
     if type(layers)is not list or len(layers)!=15:raise AdmissionRefused('ADMISSION_CHAIN')
     for row in layers:
@@ -132,6 +142,11 @@ def binding(value, cfg, read_file):
     if len(set(names))!=len(names)or any(n.startswith(('PERL','LD_','DYLD_'))for n in names):
         raise AdmissionRefused('ADMISSION_STARTUP_HOOK')
     profile(value['profile'],cfg['purpose'])
+    if cfg['purpose']=='SQL_CAPABILITY':
+        # Proposed exact operand, authorized by the existing whole literal operation review.
+        # No UID/presence/service ownership is inferred; actual stop must succeed in SQL.
+        role=closed(value['sql_service_role'],('user',))
+        if role['user']!='postgres':raise AdmissionRefused('SQL_STOP_ROLE')
     if value['queue_bytes']!=65536 or type(value['queue_bytes'])is not int or value['stderr_bytes']!=4096 or type(value['stderr_bytes'])is not int:
         raise AdmissionRefused('ADMISSION_WIRE_BOUNDS')
     n=value['join_seconds']
@@ -204,14 +219,57 @@ def producer(invocation_ref, invocation, bootstrap_record):
             'source_pins':invocation['config']['source_pins']}
 
 
+def artifact(value, read_file):
+    closed(value,('kind','ref'))
+    if value['kind']in('STREAM','COLLISION'):return read_stream(value['ref'],read_file)
+    if value['kind']=='STRUCTURED':
+        raw=read_pin(value['ref'],read_file)
+        if type(loads(raw))is not dict:raise AdmissionRefused('OBSERVATION_STRUCTURED')
+        return raw
+    raise AdmissionRefused('OBSERVATION_ARTIFACT_TYPE')
+
+
 def artifacts(rows, read_file):
     if type(rows)is not dict or not rows:raise AdmissionRefused('OBSERVATION_ARTIFACTS')
-    return {name:read_pin(r,read_file)for name,r in rows.items()}
+    return {name:artifact(value,read_file)for name,value in rows.items()}
 
 
 def fact(rows, name, read_file):
     if name not in rows:raise AdmissionRefused('OBSERVATION_MISSING:'+name)
-    return loads(read_pin(rows[name],read_file))
+    if rows[name]['kind']!='STRUCTURED':raise AdmissionRefused('OBSERVATION_ARTIFACT_TYPE')
+    return loads(artifact(rows[name],read_file))
+
+
+def command_event(command, rows, read_file, cfg, allow_incomplete):
+    completion=closed(command['completion'],('state','event','terminal','collision','closure'))
+    if completion['state']=='COMPLETE':
+        if completion['collision']is not None or completion['closure']is not None or completion['terminal']is None:raise AdmissionRefused('COMMAND_EVENT_PROVENANCE')
+        terminal=rows.get(command['name']+'-terminal.json')
+        if terminal is None or terminal['kind']!='STRUCTURED'or terminal['ref']!=completion['terminal']:raise AdmissionRefused('COMMAND_EVENT_PROVENANCE')
+        event=closed(loads(read_pin(completion['terminal'],read_file)),('returncode','streams','monotonic_ns'))
+        if event!=completion['event']or type(event['returncode'])is not int or (event['returncode']!=0 and not(allow_incomplete and command['name'].endswith('-attached'))) or type(event['monotonic_ns'])is not int or event['monotonic_ns']<1:raise AdmissionRefused('COMMAND_EVENT_DISAGREEMENT')
+        closed(event['streams'],('stdout','stderr'))
+        for suffix,r in event['streams'].items():
+            stream=rows.get(command['name']+'.'+suffix)
+            if stream is None or stream['kind']!='STREAM':raise AdmissionRefused('COMMAND_STREAM')
+            expected=dict(stream['ref'],path=command['name']+'.'+suffix)
+            if r!=expected:raise AdmissionRefused('COMMAND_STREAM')
+            read_stream(stream['ref'],read_file)
+        return event
+    if completion['state']!='INCOMPLETE'or not allow_incomplete or completion['event']is not None or completion['terminal']is not None or completion['closure']is None:raise AdmissionRefused('COMMAND_INCOMPLETE')
+    collision=rows.get(command['name']+'-terminal.json')
+    if collision is not None:
+        if collision['kind']!='COLLISION'or collision['ref']!=completion['collision']:raise AdmissionRefused('COMMAND_COLLISION_PROMOTED')
+        read_stream(completion['collision'],read_file)
+    elif completion['collision']is not None:raise AdmissionRefused('COMMAND_COLLISION_UNKNOWN')
+    stored_closure=rows.get(command['name']+'-fault-closure.json')
+    if stored_closure is None or stored_closure['kind']!='STRUCTURED'or stored_closure['ref']!=completion['closure']:raise AdmissionRefused('COMMAND_FAULT_CLOSURE')
+    closure=loads(read_pin(completion['closure'],read_file))
+    if(closure.get('name')!=command['name']or closure.get('original_terminal_complete')is not False or closure.get('semantic_success')is not False):raise AdmissionRefused('COMMAND_FAULT_CLOSURE')
+    code=closure.get('returncode')
+    if code is None and not closure.get('constructor_reaped')and cfg['control']!='stream-acquisition-failure':raise AdmissionRefused('COMMAND_FAULT_LIVE_OR_UNKNOWN')
+    if code is not None and type(code)is not int:raise AdmissionRefused('COMMAND_FAULT_CLOSURE')
+    return None
 
 
 def native_fault(control, diagnostic, correlation, peer_diagnostic, peer_correlation):
@@ -244,12 +302,14 @@ def check_observation(observation, invocation, inp, terminal, read_file):
     if type(commands)is not list:raise AdmissionRefused('OBSERVATION_COMMANDS')
     plans=inp['operation']['literal_commands']
     if len(commands)!=len(plans):raise AdmissionRefused('OBSERVATION_COMMANDS')
+    actual_events=[]
+    expected_fault=cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']in FAULTS
     for cmd,plan in zip(commands,plans):
-        closed(cmd,('name','argv','intent','terminal'))
+        closed(cmd,('name','argv','intent','completion'))
         intent=loads(read_pin(cmd['intent'],read_file))
         expected_argv=[v.replace('{OWNED_ID}',observation['creation']['native_id'])if type(v)is str and observation['creation']['native_id']is not None else v for v in plan['argv']]
         if cmd['name']!=plan['name']or cmd['argv']!=expected_argv or intent!={'argv':expected_argv,'env':plan['env'],'cwd':plan['cwd'],'stdin_sha256':None,'source':cfg['source_pins']}:raise AdmissionRefused('OBSERVATION_LITERAL_COMMAND')
-        if cmd['terminal']is not None:read_pin(cmd['terminal'],read_file)
+        actual_events.append(command_event(cmd,rows,read_file,cfg,expected_fault))
     creation=closed(observation['creation'],('attempted','native_entered','acknowledged','native_id'))
     if any(type(creation[k])is not bool for k in('attempted','native_entered','acknowledged')):raise AdmissionRefused('CREATION_UNCERTAIN')
     if not creation['attempted']and(creation['native_entered']or creation['acknowledged']or creation['native_id']is not None):raise AdmissionRefused('CREATION_UNCERTAIN')
@@ -268,6 +328,15 @@ def check_observation(observation, invocation, inp, terminal, read_file):
            retirement.get('generation')!=cfg['generation']or retirement.get('quarantine_preserved')is not True or
            retirement.get('acceptance')is not False or retirement.get('creation')!=creation or
            retirement.get('primary_class')!=fault['class']or retirement.get('primary_code')!=fault['code']or retirement.get('primary_errno')!=fault['errno']):raise AdmissionRefused('FAULT_RETIREMENT')
+        for cmd in commands:
+            completion=cmd['completion']
+            if completion['state']=='INCOMPLETE':
+                closure=loads(read_pin(completion['closure'],read_file))
+                joined=[c for c in retirement['commands']if c.get('name')==cmd['name']]
+                if len(joined)!=1 or joined[0]!=closure:raise AdmissionRefused('COMMAND_RETIREMENT_JOIN')
+            elif cmd['name']+'-fault-closure.json'in rows:
+                closure=fact(rows,cmd['name']+'-fault-closure.json',read_file)
+                if closure.get('name')!=cmd['name']or closure.get('original_terminal_complete')is not True or closure.get('returncode')!=completion['event']['returncode']:raise AdmissionRefused('COMMAND_RETIREMENT_JOIN')
         if retirement.get('removed_ids')!=([creation['native_id']]if creation['native_entered']else []):raise AdmissionRefused('FAULT_REMOVAL_UNKNOWN')
         if any(r['after']['thread_alive']or r['after']['pending_accepted']or any(c['returncode']is None or c['fault_retired']is not True for c in r['after']['children'])for r in retirement['relays']):raise AdmissionRefused('FAULT_LIVE_OR_UNKNOWN')
         if terminal['raised_error']!=fault['raised_error']:raise AdmissionRefused('FAULT_RAISED_ERROR')
@@ -275,7 +344,7 @@ def check_observation(observation, invocation, inp, terminal, read_file):
         if control in('reset','refused-connect','nonzero-child','broken-pipe','interrupted-recovery'):
             f=fact(rows,'FAULT.json',read_file)
             if f['control']!=control or fault['raised_error']!={'class':'CapabilityRefused','code':'EXPECTED_FAULT_QUARANTINE','errno':None}:raise AdmissionRefused('FAULT_CONTROL')
-            ds=loads(read_pin(rows['NATIVE-FAULT-BRANCH.json'],read_file))
+            ds=fact(rows,'NATIVE-FAULT-BRANCH.json',read_file)
             closed(ds,('control','correlation','child_argv','complete','child_diagnostic','peer_diagnostic','child_returncode','child_source','peer_source'))
             if ds['complete']is not True or ds['control']!=control or ds['child_source']!=inp['binding']['child']or ds['peer_source']!=cfg['peer']or type(ds['child_returncode'])is not int or ds['child_returncode']==0:raise AdmissionRefused('FAULT_CHILD_JOIN')
             native_fault(control,read_stream(ds['child_diagnostic'],read_file),ds['correlation'],read_stream(ds['peer_diagnostic'],read_file),cfg['correlation'])
@@ -309,7 +378,7 @@ def check_observation(observation, invocation, inp, terminal, read_file):
         return
     if terminal['returncode']!=0 or terminal['original_error']is not None or observation['fault']is not None or terminal['raised_error']is not None:raise AdmissionRefused('STAGE_NONZERO')
     stage=fact(rows,'STAGE-RESULT.json',read_file)
-    if stage['purpose']!=purpose or stage['control']!=control or stage['status']!='OBSERVED_ONLY'or stage['independent_acceptance']is not False or any(e is None or e['returncode']!=0 for e in stage['command_events']):raise AdmissionRefused('STAGE_EVENTS')
+    if stage['purpose']!=purpose or stage['control']!=control or stage['status']!='OBSERVED_ONLY'or stage['independent_acceptance']is not False or stage['command_events']!=actual_events or any(e is None or e['returncode']!=0 for e in actual_events):raise AdmissionRefused('STAGE_EVENTS')
     if purpose=='STARTUP':
         f=fact(rows,'STARTUP-RESULT.json',read_file)
         if f['terminal']['returncode']!=0:raise AdmissionRefused('STARTUP_NATIVE')

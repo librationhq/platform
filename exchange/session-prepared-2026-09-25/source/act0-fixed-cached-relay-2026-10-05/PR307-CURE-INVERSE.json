@@ -1,0 +1,559 @@
+{
+  "acceptance": false,
+  "base_commit": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2",
+  "contract_prefix": {
+    "bytes": 13730,
+    "path": "PR307-CONTRACT.md",
+    "sha256": "bdb2f7686a72f7ed1642a29f626fd0f3e51c27db6a144ce5f80630021cfca8d1"
+  },
+  "handback_prefix": {
+    "bytes": 25394,
+    "path": "HANDOFF.md",
+    "sha256": "ad65907844d39b073c3455ddac6c1c95d7410d27d882870cfe1862dba7bb6bd9"
+  },
+  "inverse_method": "read-only exact old/new opcode reconstruction; original Git source locators retained; no patch or subject execution",
+  "previous_manifest": {
+    "bytes": 39131,
+    "path": "MANIFEST.json",
+    "sha256": "90f475a90b1bb8942815f54e756de40a9cd7b47717c33fb411f23d9f322369d2"
+  },
+  "schema_version": 1,
+  "scope": "exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05",
+  "source_delta": [
+    {
+      "after": {
+        "bytes": 39356,
+        "path": "act0_admission.py",
+        "sha256": "42fe52461d8ddc2074715a16acb7c54654b16a4b83c52e2a90596f83a9d0e6f6"
+      },
+      "before": {
+        "bytes": 33887,
+        "path": "act0_admission.py",
+        "sha256": "3f492851a13983542d779a2a8b0992f8640e0b47899a73c088da4ffa2a337ce9"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            97,
+            105
+          ],
+          "new_span_sha256": "974e4c39b8f5df5ec538ed8e16380d9740a641ada7e3faef45fed36ff9e2c0f7",
+          "old_lines": [
+            97,
+            97
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            106,
+            108
+          ],
+          "new_span_sha256": "9b00b39f5921d354b335638dd715a7e4bb65920dfad87f17ae2a388329b98929",
+          "old_lines": [
+            98,
+            100
+          ],
+          "old_span_sha256": "156eca70a7f906e6626cd1990bad12b9b9010398e049f9a2a4db25e3018ddf4b",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            110,
+            113
+          ],
+          "new_span_sha256": "4fc887fdcff2f419417384c5f3a6c6285a205257841d3b802730c34992a8a648",
+          "old_lines": [
+            102,
+            103
+          ],
+          "old_span_sha256": "fe908f565abc852e74de9411d8accc2f399489264a832deb607f07bbd6eb358d",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            144,
+            149
+          ],
+          "new_span_sha256": "00195fef2ff8f1a87594488c92e53354a159de0f795cb2d8a7d49530f9aa9c41",
+          "old_lines": [
+            134,
+            134
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            221,
+            231
+          ],
+          "new_span_sha256": "6bcef750c1e3a83e66b5ec8d2889d06ba458f2535d6506f83039a45475252fb8",
+          "old_lines": [
+            206,
+            206
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            233,
+            234
+          ],
+          "new_span_sha256": "53ab19f74d1e952977d8c8a27fbf6534218ac88a1d3ec66b6db5de1fbaa6a3a3",
+          "old_lines": [
+            208,
+            209
+          ],
+          "old_span_sha256": "cb93d080197cdc7df09a7f19a6f396557bffeb510fc06c61c40a7eb36748f853",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            238,
+            272
+          ],
+          "new_span_sha256": "031c0018919000164484b87b935792e24f0f9e05dd080c6055570257a9b5c0f0",
+          "old_lines": [
+            213,
+            214
+          ],
+          "old_span_sha256": "a2d99ee2e6603fb2c63e2815a1de0c522a948480fc25960a11c4c480a19e360a",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            304,
+            306
+          ],
+          "new_span_sha256": "6cd2b278aa7e2a2b475b88a56303728c97ab4b4b83417e4a60dbe18d82601f6a",
+          "old_lines": [
+            246,
+            246
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            307,
+            308
+          ],
+          "new_span_sha256": "d0ed4ccb215e5b2072d96094be82e4d3cde8f533287a15a22ddde1c37e9d22fb",
+          "old_lines": [
+            247,
+            248
+          ],
+          "old_span_sha256": "eee704bd648654c8389a669f306144073bd91c3722f1caa8abc114d8212e9609",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            311,
+            312
+          ],
+          "new_span_sha256": "64d29a0bdc7a57af4d3075bf763993a648f9e1d18df16071029b0a31587203cd",
+          "old_lines": [
+            251,
+            252
+          ],
+          "old_span_sha256": "3da6122b46c81537320addd438addefef1919c5d2cff600a80c1177cf4bb4c75",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            330,
+            339
+          ],
+          "new_span_sha256": "a510e0d720898b2f53312499c54377fb588890b58de514d32ea389a2e9417a86",
+          "old_lines": [
+            270,
+            270
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            346,
+            347
+          ],
+          "new_span_sha256": "f99463f4ee05c4f725dd23b70877cd3a94c61750aaba3564c7632e98773102b5",
+          "old_lines": [
+            277,
+            278
+          ],
+          "old_span_sha256": "7b8af941ee2055e0533d147800978fe0352be8faddc45bfda2518cf80da24070",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            380,
+            381
+          ],
+          "new_span_sha256": "0eafd78a6ef91a8ad7b772a10d726752adcd7bd581ff158de94516658a2577e5",
+          "old_lines": [
+            311,
+            312
+          ],
+          "old_span_sha256": "e5c3b8f0231c35a666fa41029f771a50b3347095a34f85ae86ebeee9236f207b",
+          "tag": "replace"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/act0_admission.py",
+      "path": "act0_admission.py"
+    },
+    {
+      "after": {
+        "bytes": 56457,
+        "path": "act0_capability.py",
+        "sha256": "f5ddf13ef15e883394af74dc45e269691794e3925d141badfa4d57ab4ca7d85f"
+      },
+      "before": {
+        "bytes": 55377,
+        "path": "act0_capability.py",
+        "sha256": "4325bd6c3269e105f349b20651d9a78409bf1b8002fd4638e363ce5dfeca597f"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            587,
+            588
+          ],
+          "new_span_sha256": "7e4d54fdf4e33c2e9e2fbfafc662f0b784939550f5edd54c12bc69c9a8b02d71",
+          "old_lines": [
+            587,
+            588
+          ],
+          "old_span_sha256": "1d741237d56f183836f05fd6a3e3a518882b71ca0ba4793168f3b9cb2843ba27",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            700,
+            704
+          ],
+          "new_span_sha256": "dcef9acc32fe84981e0df9c34897885be62f31d757beffa462ff07c026ce727f",
+          "old_lines": [
+            700,
+            701
+          ],
+          "old_span_sha256": "952d28dfd06a17eebc2376470383274c0552e4f4acafef5937e1ac4914c3479c",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            706,
+            707
+          ],
+          "new_span_sha256": "6b2b1e8b2250d280a594242945c52a88b5d6dc00a047d1a9a5856de563527037",
+          "old_lines": [
+            703,
+            704
+          ],
+          "old_span_sha256": "363843633c2b0985325156b4ee87afb36e2609b817c9bb3d417218bb6a016922",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            713,
+            724
+          ],
+          "new_span_sha256": "f799feec7fc05e36c066e0de50c2eb6b2fc46a4b60f51bc283baeb26d564b3f0",
+          "old_lines": [
+            710,
+            710
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            726,
+            728
+          ],
+          "new_span_sha256": "690df4bcac39c76a841b53b6a25172147510c607a577bcebdde0f659bfa9034b",
+          "old_lines": [
+            712,
+            714
+          ],
+          "old_span_sha256": "37b2c508fc4973c4cc85f95508eb3cb06b0f610928d5ac9742776c0a2bc3fad2",
+          "tag": "replace"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/act0_capability.py",
+      "path": "act0_capability.py"
+    },
+    {
+      "after": {
+        "bytes": 3845,
+        "path": "act0_operation_plan.py",
+        "sha256": "0234380952bc20d8f1d0bcdadd60b4797242dea14acefbd194c4572fd7d91308"
+      },
+      "before": {
+        "bytes": 3800,
+        "path": "act0_operation_plan.py",
+        "sha256": "72e52f6f5273f1205b97550712221ae1604f6897f29465f29cc08b5ad46b16ed"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            43,
+            44
+          ],
+          "new_span_sha256": "b359adf6a7b607c0e66db778a7044b39827f39d0a8888416b83a643d68e00800",
+          "old_lines": [
+            43,
+            44
+          ],
+          "old_span_sha256": "5f91f3d096d39ad6cf5dbc3df4ad8f8a788f70d165dc2cacae0c47bdc372bf9a",
+          "tag": "replace"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/act0_operation_plan.py",
+      "path": "act0_operation_plan.py"
+    },
+    {
+      "after": {
+        "bytes": 4123,
+        "path": "act0_control_peer.pl",
+        "sha256": "efa8b74be51a8197582105cdaa9b8649c512223fd7f6f304b986493c20dbea1b"
+      },
+      "before": {
+        "bytes": 4020,
+        "path": "act0_control_peer.pl",
+        "sha256": "c09065957bfa6aef5aa4ce24ba2027b24202d150b3ec1d069f684c8658fef267"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            62,
+            64
+          ],
+          "new_span_sha256": "674d294aaa538ac7afe007933293d8c8997650f2dd320827a9f2f08759d89851",
+          "old_lines": [
+            62,
+            64
+          ],
+          "old_span_sha256": "ce2e55fe1f303238b7629ba8e88f061714e46968e5088af94e955ed087757f8a",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            65,
+            66
+          ],
+          "new_span_sha256": "9892852807be738ccc7bfdac4bc50c3e2b548a37724dd134cca637f65d542691",
+          "old_lines": [
+            65,
+            66
+          ],
+          "old_span_sha256": "4440548b35cc436372706346cea9e97952c7d3cb8da8256ae36ad08cf551eda5",
+          "tag": "replace"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/act0_control_peer.pl",
+      "path": "act0_control_peer.pl"
+    },
+    {
+      "after": {
+        "bytes": 34814,
+        "path": "test_stage_composition.py",
+        "sha256": "ede3153b367880fa89ddf4fe172575b5bac7d0224f29000a1a8533992df5a391"
+      },
+      "before": {
+        "bytes": 25820,
+        "path": "test_stage_composition.py",
+        "sha256": "f889f5e2e24c7bdc06888707cfe641f876d13366286154539d3c8f8a4ade0159"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            35,
+            42
+          ],
+          "new_span_sha256": "9ddcc5d02f70d5f07efd3c04b6217f10a597b3ae2e78f24ff8ff42edc18c07bf",
+          "old_lines": [
+            35,
+            37
+          ],
+          "old_span_sha256": "e10998a8d15783d59e6240d4ff49f79b9b0f65fdd3c119e7bd8a9110a05d71dc",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            98,
+            99
+          ],
+          "new_span_sha256": "1b5a7d3b2160d83caa63d2c969976873cbd0a5e31287edf7aa85600d7d134b4f",
+          "old_lines": [
+            93,
+            93
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            121,
+            122
+          ],
+          "new_span_sha256": "80dbb52db56a70e287f8f639075f19fa5fbe88563b10881705126c8197fe4784",
+          "old_lines": [
+            115,
+            116
+          ],
+          "old_span_sha256": "c0effd470141277818777d6ace2f523226c03a9dbfe7e562fe024eb853a0e547",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            134,
+            136
+          ],
+          "new_span_sha256": "db7ee2191ecfc049d2f930506b89c7665e80a1053b2fe4c379a030e60b1ae68c",
+          "old_lines": [
+            128,
+            129
+          ],
+          "old_span_sha256": "01dd1f4ca98fb18fac17de349c2cbcbdb37f70d00b6721a6ec8eb93baec7195d",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            142,
+            166
+          ],
+          "new_span_sha256": "b63cfdc0e87c1923f235f55ec2e7347ca3503cd293546658be6e13e4b5850ab6",
+          "old_lines": [
+            135,
+            138
+          ],
+          "old_span_sha256": "9baa12d1085ebf4d3fc2009b47ceef3fd87df959c5a806b504888a0a04d813bb",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            202,
+            210
+          ],
+          "new_span_sha256": "e839566acab139f32eac1d411ca0ab296f64d422a86d622ae770f8b5df461e96",
+          "old_lines": [
+            174,
+            174
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        },
+        {
+          "new_lines": [
+            312,
+            313
+          ],
+          "new_span_sha256": "4648f418104e2d9b1a22b66533e8443c303927f615e325665dfa24fd15444ceb",
+          "old_lines": [
+            276,
+            277
+          ],
+          "old_span_sha256": "9768dfe983eee3e9a2062d83d8c6ef592d151f6231fc01cf189f0c87a758a14f",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            325,
+            326
+          ],
+          "new_span_sha256": "cf502321c673a86dbf3425d149de1dcd224da0a9ebf8333e52568f893e1a0fe3",
+          "old_lines": [
+            289,
+            290
+          ],
+          "old_span_sha256": "09f18343c8e92f0e730b582a2fe01310d89230e16eaed65e22f40925fdae805c",
+          "tag": "replace"
+        },
+        {
+          "new_lines": [
+            327,
+            407
+          ],
+          "new_span_sha256": "284cf42853e2f65770f1874dfaa6f55e5e2c7bac0030872dd58a064aa5b16d4c",
+          "old_lines": [
+            291,
+            291
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/test_stage_composition.py",
+      "path": "test_stage_composition.py"
+    },
+    {
+      "after": {
+        "bytes": 21698,
+        "path": "PR307-CONTRACT.md",
+        "sha256": "da48c3791acc44a107e1a8fae9fe721c1532bbc3fe0290945efaf09bff7807d8"
+      },
+      "before": {
+        "bytes": 13730,
+        "path": "PR307-CONTRACT.md",
+        "sha256": "bdb2f7686a72f7ed1642a29f626fd0f3e51c27db6a144ce5f80630021cfca8d1"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            60,
+            90
+          ],
+          "new_span_sha256": "0c877a1b8b90c432878294c0858ae04d8a6963b045e505619fcd5be2ac534ecb",
+          "old_lines": [
+            60,
+            60
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/PR307-CONTRACT.md",
+      "path": "PR307-CONTRACT.md"
+    },
+    {
+      "after": {
+        "bytes": 28858,
+        "path": "HANDOFF.md",
+        "sha256": "2831259385cc7d99620d523ff4645b7c5a5755ec312335e6fd4b2065b4774dcd"
+      },
+      "before": {
+        "bytes": 25394,
+        "path": "HANDOFF.md",
+        "sha256": "ad65907844d39b073c3455ddac6c1c95d7410d27d882870cfe1862dba7bb6bd9"
+      },
+      "blocks": [
+        {
+          "new_lines": [
+            108,
+            120
+          ],
+          "new_span_sha256": "f03857de4356861a06119421a74adcd1ad6fe26289c29975fc88ce7e34341baa",
+          "old_lines": [
+            108,
+            108
+          ],
+          "old_span_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tag": "insert"
+        }
+      ],
+      "exact_original_reconstructed_in_memory": true,
+      "original_locator": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2:exchange/session-prepared-2026-09-25/source/act0-fixed-cached-relay-2026-10-05/HANDOFF.md",
+      "path": "HANDOFF.md"
+    }
+  ]
+}

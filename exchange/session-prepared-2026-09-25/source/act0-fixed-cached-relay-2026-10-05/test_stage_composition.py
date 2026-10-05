@@ -33,8 +33,13 @@ class Fixture:
         driver=self.raw('/fictional/driver',b'fictional SQL supplier')
         self.host=[docker,runtime];self.driver=driver
         suppliers={'image':api.IMAGE,'source_objects':[dict(api.PERL)],'dynamic_dependencies':'NOT_ENUMERATED_FIXED_IMAGE_BEHAVIORAL_SCOPE'}
-        chain={'image':api.IMAGE,'platform':'linux/arm64','index':self.raw('/fictional/index',b'i'),
-               'manifest':self.raw('/fictional/manifest',b'm'),'config':self.raw('/fictional/config',b'c'),
+        archive={'bytes':156818432,'sha256':'2e0be6b5d6158faf5bf257dee67b234674c10e27fd3571e460507cb35f1b2700'}
+        def member(role,raw):
+            digest=hashlib.sha256(raw).hexdigest()
+            return {'kind':'ARCHIVE_MEMBER_IDENTITY','archive_sha256':archive['sha256'],
+                    'member':'index.json'if role=='index'else 'blobs/sha256/'+digest,'bytes':len(raw),'sha256':digest}
+        chain={'archive':archive,'image':api.IMAGE,'platform':'linux/arm64','index':member('index',b'i'),
+               'manifest':member('manifest',b'm'),'config':member('config',b'c'),
                'layers':[{'compressed_sha256':format(i+1,'064x'),'decoded_sha256':format(i+101,'064x')}for i in range(15)],
                'source_fact':self.door}
         chain['integrity_record']=self.obj({'status':'ROOT_ACCEPTED_IMAGE_INTEGRITY','chain':copy.deepcopy(chain),'independent_door':self.door})
@@ -91,6 +96,7 @@ class Fixture:
                 cfg['restoration']=self.obj({'new_generation':cfg['generation'],'previous_generation':'fictional-old','previous_retirement':previous,'independent_door':self.door})
         if purpose=='SQL_CAPABILITY':
             cfg.update(driver=self.driver,pgdata='/var/lib/postgresql/18/docker')
+            b['sql_service_role']={'user':'postgres'} # proposed role; not a runtime UID/presence fact
             b['host_closure']=self.host+[self.driver]
             profile.update(kind='IMAGE_DEFAULT_POSTGRES',user='',readonly=False,entrypoint='docker-entrypoint.sh',cap_drop=None,security_opt=None,command=['-c','max_connections=150'])
         b['profile']=profile
@@ -113,7 +119,7 @@ class Fixture:
             if purpose=='SQL_CAPABILITY':
                 add('server-start',['start','{OWNED_ID}']);add('server-running',['container','inspect','{OWNED_ID}']);add('server-ready',['exec','{OWNED_ID}','pg_isready','-U','postgres'])
                 add('running-inspect',['container','inspect','{OWNED_ID}']);add('running-inspect',['container','inspect','{OWNED_ID}'])
-                add('server-stop',['exec','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t','30'])
+                add('server-stop',['exec','--user','postgres','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t','30'])
             else:
                 add('attached',['start','-a','{OWNED_ID}'])
                 if purpose=='BYTE_CAPABILITY'and control!='diagnostic-failure':add('running-inspect',['container','inspect','{OWNED_ID}'])
@@ -126,16 +132,38 @@ class Fixture:
             'captures':{k:cfg[k]for k in('task_root','captures','client_config_root')},'bounds':cfg['bounds'],'literal_commands':plans,'review':self.door}}
         input_ref=self.obj(inp);inv={'config':cfg,'bootstrap':input_ref,'launcher':{'subject_root':'/fictional/source','import_directories':['/fictional/source'],'environment':cfg['native_env'],'runtime':self.host[1]}}
         invref=self.obj(inv);rows={}
-        def artifact(name,value):rows[name]=self.obj(value);return rows[name]
+        def artifact(name,value):
+            r=self.obj(value);rows[name]={'kind':'STRUCTURED','ref':r};return r
         cid='a'*64;entered=control not in('acquisition-failure','capture-failure','stream-acquisition-failure')
         creation={'attempted':entered,'native_entered':entered,'acknowledged':entered,'native_id':cid if entered else None}
         events=[];commands=[]
         for plan in plans:
             argv=[x.replace('{OWNED_ID}',cid)for x in plan['argv']]
             intent=self.obj({'argv':argv,'env':plan['env'],'cwd':plan['cwd'],'stdin_sha256':None,'source':cfg['source_pins']})
-            event={'returncode':0};events.append(event)
-            commands.append({'name':plan['name'],'argv':argv,'intent':intent,'terminal':self.obj(event)})
-        artifact('STAGE-RESULT.json',{'purpose':purpose,'control':control,'status':'OBSERVED_ONLY','independent_acceptance':False,'command_events':events})
+            rows[plan['name']+'-intent.json']={'kind':'STRUCTURED','ref':intent}
+            streams={}
+            for suffix in('stdout','stderr'):
+                r=self.raw('/fictional/'+control+'/'+plan['name']+'.'+suffix,b'')
+                rows[plan['name']+'.'+suffix]={'kind':'STREAM','ref':r}
+                streams[suffix]=dict(r,path=plan['name']+'.'+suffix)
+            event={'returncode':0,'streams':streams,'monotonic_ns':1}
+            terminal_ref=artifact(plan['name']+'-terminal.json',event)
+            completion={'state':'COMPLETE','event':event,'terminal':terminal_ref,'collision':None,'closure':None}
+            if control in('acquisition-failure','capture-failure','stream-acquisition-failure'):
+                collision=None
+                if control=='capture-failure':
+                    collision=self.raw('/fictional/'+control+'/'+plan['name']+'-terminal.json',b'occupied terminal; not native evidence')
+                    rows[plan['name']+'-terminal.json']={'kind':'COLLISION','ref':collision}
+                else:del rows[plan['name']+'-terminal.json']
+                closure={'name':plan['name'],'returncode':0 if control=='capture-failure'else None,
+                         'original_terminal_complete':False,'semantic_success':False,'constructor_reaped':None}
+                closure_ref=artifact(plan['name']+'-fault-closure.json',closure)
+                completion={'state':'INCOMPLETE','event':None,'terminal':None,'collision':collision,'closure':closure_ref}
+                event=None
+            events.append(event)
+            commands.append({'name':plan['name'],'argv':argv,'intent':intent,'completion':completion})
+        if control not in BAD:artifact('STAGE-RESULT.json',{'purpose':purpose,'control':control,'status':'OBSERVED_ONLY','independent_acceptance':False,'command_events':events})
+        else:artifact('STAGE-FAILURE.json',{'exception_class':'fictional retained fault','commands':[{'name':c['name'],'returncode':None if c['completion']['event']is None else c['completion']['event']['returncode'],'complete':c['completion']['event']is not None}for c in commands],'retirement':'QUARANTINED','acceptance':False})
         if purpose=='STARTUP':artifact('STARTUP-RESULT.json',{'terminal':{'returncode':0}})
         elif purpose=='SQL_CAPABILITY':
             for name in('SQL-POSITIVE.json','SQL-RESTORED.json'):artifact(name,{'row':[42,'postgres','127.0.0.1'],'actual_driver':self.driver})
@@ -172,6 +200,14 @@ class Fixture:
                 self.constructor_source=source
                 proof={'source':source,'runtime':self.host[1],'independent_door':self.door}
                 retirement=self.load(ret);retirement['primary_errno']=errno.ENOENT;retirement['commands']=[{'constructor_reaped':{'proof':proof,'errno':errno.ENOENT,'filename':cfg['captures']+'/absent-acquisition-cwd','branch':'_execute_child:1989 after waitpid:1952','original_Popen_retained':True,'native_returncode_not_observed':True}}]
+                closure=self.load(commands[0]['completion']['closure'])
+                closure['constructor_reaped']=retirement['commands'][0]['constructor_reaped']
+                commands[0]['completion']['closure']=artifact(commands[0]['name']+'-fault-closure.json',closure)
+                retirement['commands']=[closure]
+                ret=self.obj(retirement)
+            if control in('capture-failure','stream-acquisition-failure'):
+                retirement=self.load(ret)
+                retirement['commands']=[self.load(commands[0]['completion']['closure'])]
                 ret=self.obj(retirement)
             fault['raised_error']={k:fault[k]for k in('class','code','errno')}
             fault['retirement']=ret
@@ -274,7 +310,7 @@ class StageComposition(unittest.TestCase):
     def test_wrong_mode_and_unrelated_diagnostic_refuse(self):
         f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:client-first')
         def change(v):
-            r=v['artifacts']['BYTE-RESULT.json'];fact=f.load(r);fact['mode']='server-first';v['artifacts']['BYTE-RESULT.json']=f.obj(fact)
+            r=v['artifacts']['BYTE-RESULT.json']['ref'];fact=f.load(r);fact['mode']='server-first';v['artifacts']['BYTE-RESULT.json']={'kind':'STRUCTURED','ref':f.obj(fact)}
         self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_RESULT')
         with self.assertRaisesRegex(api.AdmissionRefused,'FAULT_BRANCH'):
             api.native_fault('refused-connect',b'Docker executable not found\n','0'*32,b'ACTPEER NO_LISTENER '+b'0'*32+b' 7\n','0'*32)
@@ -287,5 +323,85 @@ class StageComposition(unittest.TestCase):
                     name={'wrong-owner':'OWNER-CONTROLS.json','wrong-generation':'OWNER-CONTROLS.json','wrong-thread':'OWNER-CONTROLS.json','live-witness':'OWNER-CONTROLS.json','overlap-stop':'OVERLAP.json','wrong-image':'IDENTITY-CONTROL.json','wrong-label':'IDENTITY-CONTROL.json','wrong-module-pin':'MODULE-CONTROL.json','occupied-container':'CONTAINER-COLLISION.json'}[control]
                     def change(v):
                         if missing:del v['artifacts'][name]
-                        else:v['artifacts'][name]=f.obj({})
+                        else:v['artifacts'][name]={'kind':'STRUCTURED','ref':f.obj({})}
                     self.adverse(f,lambda:f.amend(i,'observation',change))
+
+    def test_empty_raw_stream_and_nonempty_structured_restoration(self):
+        f=self.fixture();self.good(f)
+        obs=f.load(f.entries[0]['observation']);name=obs['commands'][0]['name']
+        self.assertEqual(obs['artifacts'][name+'.stderr']['ref']['bytes'],0)
+        for structured in(False,True):
+            f=self.fixture()
+            def change(v):
+                name=v['commands'][0]['name'];row=v['artifacts'][name+'.stderr']
+                if structured:row['kind']='STRUCTURED'
+                else:row['ref']=dict(row['ref'],sha256='0'*64)
+            self.adverse(f,lambda:f.amend(0,'observation',change),'ADMISSION_PIN'if structured else 'STREAM_PIN')
+
+    def test_command_terminal_missing_nonzero_disagreement_and_restoration(self):
+        for variant in('missing','nonzero','event-disagreement','aggregate-disagreement','stream-disagreement'):
+            with self.subTest(variant=variant):
+                f=self.fixture()
+                def change(v):
+                    cmd=v['commands'][0];completion=cmd['completion'];name=cmd['name']
+                    if variant=='missing':completion['terminal']=None
+                    elif variant=='aggregate-disagreement':
+                        row=v['artifacts']['STAGE-RESULT.json'];body=f.load(row['ref']);body['command_events'][0]['monotonic_ns']=2;row['ref']=f.obj(body)
+                    elif variant=='event-disagreement':completion['event']=dict(completion['event'],monotonic_ns=2)
+                    elif variant=='stream-disagreement':
+                        body=f.load(completion['terminal']);body['streams']['stdout']['bytes']=1
+                        completion['event']=body;completion['terminal']=f.obj(body);v['artifacts'][name+'-terminal.json']['ref']=completion['terminal']
+                    else:
+                        body=f.load(completion['terminal']);body['returncode']=1
+                        completion['event']=body;completion['terminal']=f.obj(body);v['artifacts'][name+'-terminal.json']['ref']=completion['terminal']
+                self.adverse(f,lambda:f.amend(0,'observation',change))
+
+    def test_collision_is_incomplete_and_cannot_be_promoted(self):
+        for variant in('promoted','missing-closure','unknown-native','different-collision'):
+            with self.subTest(variant=variant):
+                f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:capture-failure')
+                self.good(f);original=f.load(f.entries[i]['observation'])
+                self.assertEqual(original['commands'][0]['completion']['state'],'INCOMPLETE')
+                def change(v):
+                    cmd=v['commands'][0];c=cmd['completion'];name=cmd['name']
+                    if variant=='promoted':
+                        c.update(state='COMPLETE',event={'returncode':0},terminal=c['collision'],collision=None,closure=None)
+                    elif variant=='missing-closure':c['closure']=None
+                    elif variant=='different-collision':c['collision']=dict(c['collision'],sha256='0'*64)
+                    else:
+                        body=f.load(c['closure']);body['returncode']=None;c['closure']=f.obj(body)
+                        v['artifacts'][name+'-fault-closure.json']['ref']=c['closure']
+                self.adverse(f,lambda:f.amend(i,'observation',change))
+
+    def test_peer_transition_missing_and_wrong_order_restoration(self):
+        for control,event in(('all-octets','FIRST_READ'),('empty','READ_EOF'),('delayed-reverse','DELAY_ENTER'),('delayed-reverse','DELAY_EXIT')):
+            f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:'+control)
+            def change(v):
+                row=v['artifacts']['BYTE-RESULT.json'];body=f.load(row['ref']);body['peer_events'].remove(event);row['ref']=f.obj(body)
+            self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_EOF_ORDER')
+        f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:delayed-reverse')
+        def change(v):
+            row=v['artifacts']['BYTE-RESULT.json'];body=f.load(row['ref']);body['peer_events']=['FIRST_READ','DELAY_ENTER','READ_EOF','DELAY_EXIT','FIRST_WRITE','WRITE_EOF'];row['ref']=f.obj(body)
+        self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_EOF_ORDER')
+
+    def test_archive_member_descriptor_refusal_and_restoration(self):
+        f=self.fixture();self.good(f)
+        chain=f.load(f.entries[0]['input'])['binding']['image_chain'];row=chain['manifest'];archive=chain['archive']['sha256']
+        for field,value in(('kind','HOST_FILE'),('member','index.json'),('archive_sha256','0'*64),('bytes',0),('sha256','not-a-digest')):
+            with self.subTest(field=field):
+                bad=dict(row);bad[field]=value
+                with self.assertRaisesRegex(api.AdmissionRefused,'ADMISSION_ARCHIVE_MEMBER'):api.member_identity(bad,'manifest',archive)
+                self.assertEqual(api.member_identity(row,'manifest',archive),row)
+        self.good(f)
+
+    def test_sql_stop_operand_and_literal_review_restoration(self):
+        for variant in('missing','extra','wrong-role','wrong-literal'):
+            f=self.fixture();self.good(f);inp=f.load(f.entries[1]['input']);cfg=f.load(f.entries[1]['invocation'])['config'];original=copy.deepcopy(inp)
+            if variant=='missing':del inp['binding']['sql_service_role']['user']
+            elif variant=='extra':inp['binding']['sql_service_role']['uid']=0
+            elif variant=='wrong-role':inp['binding']['sql_service_role']['user']='root'
+            else:
+                cmd=next(c for c in inp['operation']['literal_commands']if c['name'].endswith('-server-stop'))
+                cmd['argv'].remove('--user')
+            with self.assertRaises(api.AdmissionRefused):api.bootstrap(inp,'SQL_CAPABILITY',cfg,f.read)
+            self.assertEqual(api.bootstrap(original,'SQL_CAPABILITY',cfg,f.read),'fictional pinned relay child');self.good(f)

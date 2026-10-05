@@ -60,10 +60,10 @@ while (!$read_eof || !$write_eof) {
   my $n=sysread($client,my $raw,997);
   if (!defined($n)) {die "ACTPEER_READ\n" unless $!{EINTR}||$!{EAGAIN};}
   elsif (!$n) {
-   $read_eof=1;
-   select(undef,undef,undef,$delay/1000) if $mode eq 'delayed-reverse';
+   $read_eof=1; event('READ_EOF');
+   if ($mode eq 'delayed-reverse') { event('DELAY_ENTER'); select(undef,undef,undef,$delay/1000); event('DELAY_EXIT'); }
   } else {
-   $received+=$n;
+   event('FIRST_READ') if !$received; $received+=$n;
    $received<=262144 or die "ACTPEER_RECEIVE_BOUND\n";
    my $offset=0;
    while ($offset<$n) {

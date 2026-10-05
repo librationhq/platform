@@ -41,7 +41,7 @@ def literal_plan(cfg, binding):
         add('server-ready','exec','{OWNED_ID}','pg_isready','-U','postgres')
         add('running-inspect','container','inspect','{OWNED_ID}')
         add('running-inspect','container','inspect','{OWNED_ID}')
-        add('server-stop','exec','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t',str(cfg['bounds']['command_seconds']))
+        add('server-stop','exec','--user',binding['sql_service_role']['user'],'{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t',str(cfg['bounds']['command_seconds']))
     else:
         add('attached','start','-a','{OWNED_ID}')
         if cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']!='diagnostic-failure':add('running-inspect','container','inspect','{OWNED_ID}')

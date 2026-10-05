@@ -21,6 +21,11 @@
       "path": "briefs/CODEX-ACT0-PER-STAGE-EVIDENCE-COMPATIBILITY-PR307-2026-10-05.md",
       "sha256": "e561f067aa7b9b941bc0f8ae77cfb2b0b0451bcf5c1f36df0c9ca26ab52f87f2"
     },
+    "PR307_initial_source_door": {
+      "bytes": 8443,
+      "path": "doors/CODEX-ACT0-PR307-STAGE-COMPOSITION-SOURCE-INDEPENDENT-DOOR-2026-10-05.md",
+      "sha256": "44356f412c935d6eb29e18444abc975c0d732b82d4d68d847e19d43034ba23b4"
+    },
     "PR307_plan_door": {
       "bytes": 5175,
       "path": "doors/CODEX-ACT0-PR307-EVIDENCE-COMPATIBILITY-PLAN-INDEPENDENT-DOOR-2026-10-05.md",
@@ -51,9 +56,9 @@
       "sha256": "417a5df14b5e6dcc4c7f22e0f8c6b22f61ec0c92b9d054940deefd6d34825d77"
     },
     {
-      "bytes": 25394,
+      "bytes": 28858,
       "path": "HANDOFF.md",
-      "sha256": "ad65907844d39b073c3455ddac6c1c95d7410d27d882870cfe1862dba7bb6bd9"
+      "sha256": "2831259385cc7d99620d523ff4645b7c5a5755ec312335e6fd4b2065b4774dcd"
     },
     {
       "bytes": 828,
@@ -126,9 +131,24 @@
       "sha256": "1554c56440f7c238302e0eacb4b2b9fdacc2fc181f492bb7b93b7e9770fdc2fb"
     },
     {
-      "bytes": 13730,
+      "bytes": 21698,
       "path": "PR307-CONTRACT.md",
-      "sha256": "bdb2f7686a72f7ed1642a29f626fd0f3e51c27db6a144ce5f80630021cfca8d1"
+      "sha256": "da48c3791acc44a107e1a8fae9fe721c1532bbc3fe0290945efaf09bff7807d8"
+    },
+    {
+      "bytes": 17601,
+      "path": "PR307-CURE-INVERSE.json",
+      "sha256": "ba0545828881d9f53533cacbdccef0643d9201e37622c9ded5f9dfec04dfa96b"
+    },
+    {
+      "bytes": 2992,
+      "path": "PR307-CURE-OPERATION-PROPOSAL.json",
+      "sha256": "41aabe574067ffd604b711d657cc16e629f294866bee6ded55c970b6e9ecddb1"
+    },
+    {
+      "bytes": 47578,
+      "path": "PR307-CURE.diff",
+      "sha256": "961e3b66a609261db8221f48df9e39331c81b85eec45070944ad12206483122d"
     },
     {
       "bytes": 4505,
@@ -191,6 +211,11 @@
       "sha256": "b0365f4cb2edbe8b17c6d395a49a58bafaf9f27e17b3adc56b604784f42145a3"
     },
     {
+      "bytes": 8557,
+      "path": "STATIC-CHECKS-PR307-CURE.json",
+      "sha256": "03c401a39e263d9206a2a4f81320270d91a04b7e9b6b8fcf1486358ea6295600"
+    },
+    {
       "bytes": 6166,
       "path": "STATIC-CHECKS-PR307.json",
       "sha256": "95cc271fc6f51603591af3cc9791d4ad155a40649364a6c79946d28117445ade"
@@ -201,14 +226,14 @@
       "sha256": "8c1b2878fef538f0ba808a58f76e88c23dfa2065d64c8097616d60b4c6bb34f4"
     },
     {
-      "bytes": 33887,
+      "bytes": 39356,
       "path": "act0_admission.py",
-      "sha256": "3f492851a13983542d779a2a8b0992f8640e0b47899a73c088da4ffa2a337ce9"
+      "sha256": "42fe52461d8ddc2074715a16acb7c54654b16a4b83c52e2a90596f83a9d0e6f6"
     },
     {
-      "bytes": 55377,
+      "bytes": 56457,
       "path": "act0_capability.py",
-      "sha256": "4325bd6c3269e105f349b20651d9a78409bf1b8002fd4638e363ce5dfeca597f"
+      "sha256": "f5ddf13ef15e883394af74dc45e269691794e3925d141badfa4d57ab4ca7d85f"
     },
     {
       "bytes": 4065,
@@ -216,14 +241,14 @@
       "sha256": "3ab0682f5ef4eccd8889e74406ea4327ca4454ac11b9536fb647f9d95208a56c"
     },
     {
-      "bytes": 4020,
+      "bytes": 4123,
       "path": "act0_control_peer.pl",
-      "sha256": "c09065957bfa6aef5aa4ce24ba2027b24202d150b3ec1d069f684c8658fef267"
+      "sha256": "efa8b74be51a8197582105cdaa9b8649c512223fd7f6f304b986493c20dbea1b"
     },
     {
-      "bytes": 3800,
+      "bytes": 3845,
       "path": "act0_operation_plan.py",
-      "sha256": "72e52f6f5273f1205b97550712221ae1604f6897f29465f29cc08b5ad46b16ed"
+      "sha256": "0234380952bc20d8f1d0bcdadd60b4797242dea14acefbd194c4572fd7d91308"
     },
     {
       "bytes": 18086,
@@ -266,9 +291,9 @@
       "sha256": "a92a19831e17edfd4ada7f24d0a9df6837e3fb8268890e6b6dddf1dfc66aec2e"
     },
     {
-      "bytes": 25820,
+      "bytes": 34814,
       "path": "test_stage_composition.py",
-      "sha256": "f889f5e2e24c7bdc06888707cfe641f876d13366286154539d3c8f8a4ade0159"
+      "sha256": "ede3153b367880fa89ddf4fe172575b5bac7d0224f29000a1a8533992df5a391"
     }
   ],
   "five_subjects_historical": [
@@ -1056,6 +1081,25 @@
         "sha256": "ace1941e785a21c154f6c0ecff4ac746d8fd15c277eab8bf3af2bb14da5cb617"
       },
       "scope": "PR307 stage composition; old source/history preserved"
+    },
+    {
+      "base_commit": "8a2ab7355b297c19dbaaf033865900c65b8fdfb2",
+      "contract_prefix": {
+        "bytes": 13730,
+        "path": "PR307-CONTRACT.md",
+        "sha256": "bdb2f7686a72f7ed1642a29f626fd0f3e51c27db6a144ce5f80630021cfca8d1"
+      },
+      "handback_prefix": {
+        "bytes": 25394,
+        "path": "HANDOFF.md",
+        "sha256": "ad65907844d39b073c3455ddac6c1c95d7410d27d882870cfe1862dba7bb6bd9"
+      },
+      "previous_manifest": {
+        "bytes": 39131,
+        "path": "MANIFEST.json",
+        "sha256": "90f475a90b1bb8942815f54e756de40a9cd7b47717c33fb411f23d9f322369d2"
+      },
+      "scope": "PR307 four evidence-join cure plus archive-member identity and minimal proposed SQL stop role; native/pure UNRUN"
     }
   ],
   "maker": "A",
@@ -1091,7 +1135,13 @@
     "exact29 independently accepted evidence entries and closed compatibility",
     "preserved E operands/genuine SQL150/default-profile mapping",
     "complete intended-native diagnostics/causal EOF observations",
-    "ten fictional finite consumer controls UNRUN"
+    "ten fictional finite consumer controls UNRUN",
+    "typed raw/structured/collision artifacts and actual complete event/terminal/stream/aggregate joins",
+    "incomplete fault closure joined to exact original retirement",
+    "actual peer first-read/read-EOF/delay event transitions",
+    "archive-member identity descriptors retaining complete15 hash pairs without host-file projection",
+    "proposed SQL named stop operand within existing literal review",
+    "six added fictional consumer/refusal/restoration methods; sixteen total UNRUN"
   ],
   "status": "SOURCE_CAPABILITY_PREPARATION_UNRUN",
   "unchanged": [
@@ -1116,6 +1166,8 @@
     "three pure creation guard methods; exact native creation/capture/ack fault evidence remains unrun",
     "PR307 fictional consumer methods",
     "actual per-stage input/result/terminal/acceptance values and complete final composition",
-    "source review of authenticated-chain field replacement and profile/input schema successor"
+    "source review of authenticated-chain field replacement and profile/input schema successor",
+    "different source acceptance of PR307 cure",
+    "actual named SQL stop role presence/ownership/native0 outcome; no UID inferred"
   ]
 }

@@ -1,0 +1,471 @@
+--- a/act0_admission.py
++++ b/act0_admission.py
+@@ -95,12 +95,22 @@
+     return value
+ 
+ 
++def member_identity(value, role, archive):
++    closed(value,('kind','archive_sha256','member','bytes','sha256'))
++    if(value['kind']!='ARCHIVE_MEMBER_IDENTITY'or value['archive_sha256']!=archive or type(value['bytes'])is not int or value['bytes']<1 or type(value['sha256'])is not str or re.fullmatch('[0-9a-f]{64}',value['sha256'])is None):raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
++    expected='index.json'if role=='index'else 'blobs/sha256/'+value['sha256']
++    if value['member']!=expected:raise AdmissionRefused('ADMISSION_ARCHIVE_MEMBER')
++    return value
++
++
+ def binding(value, cfg, read_file):
+-    closed(value,BINDING_FIELDS)
+-    chain=closed(value['image_chain'],('image','platform','index','manifest','config','layers','source_fact','integrity_record'))
++    closed(value,BINDING_FIELDS+(('sql_service_role',)if cfg['purpose']=='SQL_CAPABILITY'else ()))
++    chain=closed(value['image_chain'],('archive','image','platform','index','manifest','config','layers','source_fact','integrity_record'))
+     if chain['image']!=IMAGE or cfg['image']!=IMAGE or chain['platform']!='linux/arm64':
+         raise AdmissionRefused('ADMISSION_IMAGE')
+-    for k in ('index','manifest','config','source_fact','integrity_record'):ref(chain[k])
++    if chain['archive']!={'bytes':156818432,'sha256':'2e0be6b5d6158faf5bf257dee67b234674c10e27fd3571e460507cb35f1b2700'}:raise AdmissionRefused('ADMISSION_ARCHIVE')
++    for k in('index','manifest','config'):member_identity(chain[k],k,chain['archive']['sha256'])
++    for k in('source_fact','integrity_record'):ref(chain[k])
+     layers=chain['layers']
+     if type(layers)is not list or len(layers)!=15:raise AdmissionRefused('ADMISSION_CHAIN')
+     for row in layers:
+@@ -132,6 +142,11 @@
+     if len(set(names))!=len(names)or any(n.startswith(('PERL','LD_','DYLD_'))for n in names):
+         raise AdmissionRefused('ADMISSION_STARTUP_HOOK')
+     profile(value['profile'],cfg['purpose'])
++    if cfg['purpose']=='SQL_CAPABILITY':
++        # Proposed exact operand, authorized by the existing whole literal operation review.
++        # No UID/presence/service ownership is inferred; actual stop must succeed in SQL.
++        role=closed(value['sql_service_role'],('user',))
++        if role['user']!='postgres':raise AdmissionRefused('SQL_STOP_ROLE')
+     if value['queue_bytes']!=65536 or type(value['queue_bytes'])is not int or value['stderr_bytes']!=4096 or type(value['stderr_bytes'])is not int:
+         raise AdmissionRefused('ADMISSION_WIRE_BOUNDS')
+     n=value['join_seconds']
+@@ -204,14 +219,57 @@
+             'source_pins':invocation['config']['source_pins']}
+ 
+ 
++def artifact(value, read_file):
++    closed(value,('kind','ref'))
++    if value['kind']in('STREAM','COLLISION'):return read_stream(value['ref'],read_file)
++    if value['kind']=='STRUCTURED':
++        raw=read_pin(value['ref'],read_file)
++        if type(loads(raw))is not dict:raise AdmissionRefused('OBSERVATION_STRUCTURED')
++        return raw
++    raise AdmissionRefused('OBSERVATION_ARTIFACT_TYPE')
++
++
+ def artifacts(rows, read_file):
+     if type(rows)is not dict or not rows:raise AdmissionRefused('OBSERVATION_ARTIFACTS')
+-    return {name:read_pin(r,read_file)for name,r in rows.items()}
++    return {name:artifact(value,read_file)for name,value in rows.items()}
+ 
+ 
+ def fact(rows, name, read_file):
+     if name not in rows:raise AdmissionRefused('OBSERVATION_MISSING:'+name)
+-    return loads(read_pin(rows[name],read_file))
++    if rows[name]['kind']!='STRUCTURED':raise AdmissionRefused('OBSERVATION_ARTIFACT_TYPE')
++    return loads(artifact(rows[name],read_file))
++
++
++def command_event(command, rows, read_file, cfg, allow_incomplete):
++    completion=closed(command['completion'],('state','event','terminal','collision','closure'))
++    if completion['state']=='COMPLETE':
++        if completion['collision']is not None or completion['closure']is not None or completion['terminal']is None:raise AdmissionRefused('COMMAND_EVENT_PROVENANCE')
++        terminal=rows.get(command['name']+'-terminal.json')
++        if terminal is None or terminal['kind']!='STRUCTURED'or terminal['ref']!=completion['terminal']:raise AdmissionRefused('COMMAND_EVENT_PROVENANCE')
++        event=closed(loads(read_pin(completion['terminal'],read_file)),('returncode','streams','monotonic_ns'))
++        if event!=completion['event']or type(event['returncode'])is not int or (event['returncode']!=0 and not(allow_incomplete and command['name'].endswith('-attached'))) or type(event['monotonic_ns'])is not int or event['monotonic_ns']<1:raise AdmissionRefused('COMMAND_EVENT_DISAGREEMENT')
++        closed(event['streams'],('stdout','stderr'))
++        for suffix,r in event['streams'].items():
++            stream=rows.get(command['name']+'.'+suffix)
++            if stream is None or stream['kind']!='STREAM':raise AdmissionRefused('COMMAND_STREAM')
++            expected=dict(stream['ref'],path=command['name']+'.'+suffix)
++            if r!=expected:raise AdmissionRefused('COMMAND_STREAM')
++            read_stream(stream['ref'],read_file)
++        return event
++    if completion['state']!='INCOMPLETE'or not allow_incomplete or completion['event']is not None or completion['terminal']is not None or completion['closure']is None:raise AdmissionRefused('COMMAND_INCOMPLETE')
++    collision=rows.get(command['name']+'-terminal.json')
++    if collision is not None:
++        if collision['kind']!='COLLISION'or collision['ref']!=completion['collision']:raise AdmissionRefused('COMMAND_COLLISION_PROMOTED')
++        read_stream(completion['collision'],read_file)
++    elif completion['collision']is not None:raise AdmissionRefused('COMMAND_COLLISION_UNKNOWN')
++    stored_closure=rows.get(command['name']+'-fault-closure.json')
++    if stored_closure is None or stored_closure['kind']!='STRUCTURED'or stored_closure['ref']!=completion['closure']:raise AdmissionRefused('COMMAND_FAULT_CLOSURE')
++    closure=loads(read_pin(completion['closure'],read_file))
++    if(closure.get('name')!=command['name']or closure.get('original_terminal_complete')is not False or closure.get('semantic_success')is not False):raise AdmissionRefused('COMMAND_FAULT_CLOSURE')
++    code=closure.get('returncode')
++    if code is None and not closure.get('constructor_reaped')and cfg['control']!='stream-acquisition-failure':raise AdmissionRefused('COMMAND_FAULT_LIVE_OR_UNKNOWN')
++    if code is not None and type(code)is not int:raise AdmissionRefused('COMMAND_FAULT_CLOSURE')
++    return None
+ 
+ 
+ def native_fault(control, diagnostic, correlation, peer_diagnostic, peer_correlation):
+@@ -244,12 +302,14 @@
+     if type(commands)is not list:raise AdmissionRefused('OBSERVATION_COMMANDS')
+     plans=inp['operation']['literal_commands']
+     if len(commands)!=len(plans):raise AdmissionRefused('OBSERVATION_COMMANDS')
++    actual_events=[]
++    expected_fault=cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']in FAULTS
+     for cmd,plan in zip(commands,plans):
+-        closed(cmd,('name','argv','intent','terminal'))
++        closed(cmd,('name','argv','intent','completion'))
+         intent=loads(read_pin(cmd['intent'],read_file))
+         expected_argv=[v.replace('{OWNED_ID}',observation['creation']['native_id'])if type(v)is str and observation['creation']['native_id']is not None else v for v in plan['argv']]
+         if cmd['name']!=plan['name']or cmd['argv']!=expected_argv or intent!={'argv':expected_argv,'env':plan['env'],'cwd':plan['cwd'],'stdin_sha256':None,'source':cfg['source_pins']}:raise AdmissionRefused('OBSERVATION_LITERAL_COMMAND')
+-        if cmd['terminal']is not None:read_pin(cmd['terminal'],read_file)
++        actual_events.append(command_event(cmd,rows,read_file,cfg,expected_fault))
+     creation=closed(observation['creation'],('attempted','native_entered','acknowledged','native_id'))
+     if any(type(creation[k])is not bool for k in('attempted','native_entered','acknowledged')):raise AdmissionRefused('CREATION_UNCERTAIN')
+     if not creation['attempted']and(creation['native_entered']or creation['acknowledged']or creation['native_id']is not None):raise AdmissionRefused('CREATION_UNCERTAIN')
+@@ -268,6 +328,15 @@
+            retirement.get('generation')!=cfg['generation']or retirement.get('quarantine_preserved')is not True or
+            retirement.get('acceptance')is not False or retirement.get('creation')!=creation or
+            retirement.get('primary_class')!=fault['class']or retirement.get('primary_code')!=fault['code']or retirement.get('primary_errno')!=fault['errno']):raise AdmissionRefused('FAULT_RETIREMENT')
++        for cmd in commands:
++            completion=cmd['completion']
++            if completion['state']=='INCOMPLETE':
++                closure=loads(read_pin(completion['closure'],read_file))
++                joined=[c for c in retirement['commands']if c.get('name')==cmd['name']]
++                if len(joined)!=1 or joined[0]!=closure:raise AdmissionRefused('COMMAND_RETIREMENT_JOIN')
++            elif cmd['name']+'-fault-closure.json'in rows:
++                closure=fact(rows,cmd['name']+'-fault-closure.json',read_file)
++                if closure.get('name')!=cmd['name']or closure.get('original_terminal_complete')is not True or closure.get('returncode')!=completion['event']['returncode']:raise AdmissionRefused('COMMAND_RETIREMENT_JOIN')
+         if retirement.get('removed_ids')!=([creation['native_id']]if creation['native_entered']else []):raise AdmissionRefused('FAULT_REMOVAL_UNKNOWN')
+         if any(r['after']['thread_alive']or r['after']['pending_accepted']or any(c['returncode']is None or c['fault_retired']is not True for c in r['after']['children'])for r in retirement['relays']):raise AdmissionRefused('FAULT_LIVE_OR_UNKNOWN')
+         if terminal['raised_error']!=fault['raised_error']:raise AdmissionRefused('FAULT_RAISED_ERROR')
+@@ -275,7 +344,7 @@
+         if control in('reset','refused-connect','nonzero-child','broken-pipe','interrupted-recovery'):
+             f=fact(rows,'FAULT.json',read_file)
+             if f['control']!=control or fault['raised_error']!={'class':'CapabilityRefused','code':'EXPECTED_FAULT_QUARANTINE','errno':None}:raise AdmissionRefused('FAULT_CONTROL')
+-            ds=loads(read_pin(rows['NATIVE-FAULT-BRANCH.json'],read_file))
++            ds=fact(rows,'NATIVE-FAULT-BRANCH.json',read_file)
+             closed(ds,('control','correlation','child_argv','complete','child_diagnostic','peer_diagnostic','child_returncode','child_source','peer_source'))
+             if ds['complete']is not True or ds['control']!=control or ds['child_source']!=inp['binding']['child']or ds['peer_source']!=cfg['peer']or type(ds['child_returncode'])is not int or ds['child_returncode']==0:raise AdmissionRefused('FAULT_CHILD_JOIN')
+             native_fault(control,read_stream(ds['child_diagnostic'],read_file),ds['correlation'],read_stream(ds['peer_diagnostic'],read_file),cfg['correlation'])
+@@ -309,7 +378,7 @@
+         return
+     if terminal['returncode']!=0 or terminal['original_error']is not None or observation['fault']is not None or terminal['raised_error']is not None:raise AdmissionRefused('STAGE_NONZERO')
+     stage=fact(rows,'STAGE-RESULT.json',read_file)
+-    if stage['purpose']!=purpose or stage['control']!=control or stage['status']!='OBSERVED_ONLY'or stage['independent_acceptance']is not False or any(e is None or e['returncode']!=0 for e in stage['command_events']):raise AdmissionRefused('STAGE_EVENTS')
++    if stage['purpose']!=purpose or stage['control']!=control or stage['status']!='OBSERVED_ONLY'or stage['independent_acceptance']is not False or stage['command_events']!=actual_events or any(e is None or e['returncode']!=0 for e in actual_events):raise AdmissionRefused('STAGE_EVENTS')
+     if purpose=='STARTUP':
+         f=fact(rows,'STARTUP-RESULT.json',read_file)
+         if f['terminal']['returncode']!=0:raise AdmissionRefused('STARTUP_NATIVE')
+--- a/act0_capability.py
++++ b/act0_capability.py
+@@ -585,7 +585,7 @@
+     # Fresh successor listener after genuine prior retirement; same owned server.
+     r2=owner.relay(native_id);query('SQL-RESTORED');r2.stop()
+     if any(not c.closed for c in owner.db_handles):raise CapabilityRefused('LIVE_DRIVER')
+-    owner.call('server-stop','exec',native_id,'pg_ctl','-D',owner.cfg['pgdata'],'stop','-m','fast','-w','-t',str(owner.cfg['bounds']['command_seconds'])).ok()
++    owner.call('server-stop','exec','--user',owner.admission['binding']['sql_service_role']['user'],native_id,'pg_ctl','-D',owner.cfg['pgdata'],'stop','-m','fast','-w','-t',str(owner.cfg['bounds']['command_seconds'])).ok()
+ 
+ 
+ def startup(owner):
+@@ -698,20 +698,34 @@
+             raise CapabilityRefused('OBSERVATION_CUSTODY')
+         if path.suffix not in('.json','.bin','.stdout','.stderr'):continue
+         if path.name=='OBSERVATION.json':raise CapabilityRefused('OBSERVATION_REPEATED')
+-        rows[path.name]=dict(file_pin(path,1048576),path=str(path))
++        ref=dict(file_pin(path,1048576),path=str(path))
++        command=next((c for c in owner.commands if path.name==c.name+'-terminal.json'),None)
++        kind=('COLLISION'if command is not None and command.event is None else 'STRUCTURED'if path.suffix=='.json'else 'STREAM')
++        rows[path.name]={'kind':kind,'ref':ref}
+     fault=None
+     if primary is not None:
+-        retirement=rows.get('FAULT-RETIREMENT.json')
++        retirement=rows.get('FAULT-RETIREMENT.json',{}).get('ref')
+         if retirement is None:raise CapabilityRefused('OBSERVATION_RETIREMENT_UNKNOWN')
+         raised=primary;primary=owner.original_error
+         if primary is None:raise CapabilityRefused('OBSERVATION_PRIMARY_MISSING')
+         fault={'class':type(primary).__name__,'code':str(primary)if isinstance(primary,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR',
+                'errno':getattr(primary,'errno',None),'quarantined':owner.quarantined,'retirement':retirement,
+                'raised_error':{'class':type(raised).__name__,'code':str(raised)if isinstance(raised,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR','errno':getattr(raised,'errno',None)}}
++    commands=[]
++    for c in owner.commands:
++        stored=rows.get(c.name+'-terminal.json')
++        if c.event is not None:
++            if stored is None or stored['kind']!='STRUCTURED'or loads(read_capture(owner.root/(c.name+'-terminal.json'),1048576))!=c.event:raise CapabilityRefused('OBSERVATION_EVENT_PROVENANCE')
++            completion={'state':'COMPLETE','event':c.event,'terminal':stored['ref'],'collision':None,'closure':None}
++        else:
++            closure=rows.get(c.name+'-fault-closure.json')
++            if closure is None:raise CapabilityRefused('OBSERVATION_COMMAND_CLOSURE_UNKNOWN')
++            completion={'state':'INCOMPLETE','event':None,'terminal':None,'collision':None if stored is None else stored['ref'],'closure':closure['ref']}
++        commands.append({'name':c.name,'argv':c.argv,'intent':rows[c.name+'-intent.json']['ref'],'completion':completion})
+     record(owner.root/'OBSERVATION.json',{'schema_version':4,'status':'OBSERVED_STAGE_NOT_ACCEPTED',
+         'purpose':owner.cfg['purpose'],'control':owner.cfg['control'],'producer':execution,
+-        'creation':dict(owner.creation),'commands':[{'name':c.name,'argv':c.argv,
+-          'intent':rows[c.name+'-intent.json'],'terminal':rows.get(c.name+'-terminal.json')}for c in owner.commands],'artifacts':rows,'fault':fault,'acceptance':False})
++        'creation':dict(owner.creation),'commands':commands,'artifacts':rows,'fault':fault,'acceptance':False})
++
+ 
+ def run(cfg,admission,read_file,execution):
+     closed(cfg,config_fields(cfg.get('purpose')))
+--- a/act0_operation_plan.py
++++ b/act0_operation_plan.py
+@@ -41,7 +41,7 @@
+         add('server-ready','exec','{OWNED_ID}','pg_isready','-U','postgres')
+         add('running-inspect','container','inspect','{OWNED_ID}')
+         add('running-inspect','container','inspect','{OWNED_ID}')
+-        add('server-stop','exec','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t',str(cfg['bounds']['command_seconds']))
++        add('server-stop','exec','--user',binding['sql_service_role']['user'],'{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t',str(cfg['bounds']['command_seconds']))
+     else:
+         add('attached','start','-a','{OWNED_ID}')
+         if cfg['purpose']=='BYTE_CAPABILITY'and cfg['control']!='diagnostic-failure':add('running-inspect','container','inspect','{OWNED_ID}')
+--- a/act0_control_peer.pl
++++ b/act0_control_peer.pl
+@@ -60,10 +60,10 @@
+   my $n=sysread($client,my $raw,997);
+   if (!defined($n)) {die "ACTPEER_READ\n" unless $!{EINTR}||$!{EAGAIN};}
+   elsif (!$n) {
+-   $read_eof=1;
+-   select(undef,undef,undef,$delay/1000) if $mode eq 'delayed-reverse';
++   $read_eof=1; event('READ_EOF');
++   if ($mode eq 'delayed-reverse') { event('DELAY_ENTER'); select(undef,undef,undef,$delay/1000); event('DELAY_EXIT'); }
+   } else {
+-   $received+=$n;
++   event('FIRST_READ') if !$received; $received+=$n;
+    $received<=262144 or die "ACTPEER_RECEIVE_BOUND\n";
+    my $offset=0;
+    while ($offset<$n) {
+--- a/test_stage_composition.py
++++ b/test_stage_composition.py
+@@ -33,8 +33,13 @@
+         driver=self.raw('/fictional/driver',b'fictional SQL supplier')
+         self.host=[docker,runtime];self.driver=driver
+         suppliers={'image':api.IMAGE,'source_objects':[dict(api.PERL)],'dynamic_dependencies':'NOT_ENUMERATED_FIXED_IMAGE_BEHAVIORAL_SCOPE'}
+-        chain={'image':api.IMAGE,'platform':'linux/arm64','index':self.raw('/fictional/index',b'i'),
+-               'manifest':self.raw('/fictional/manifest',b'm'),'config':self.raw('/fictional/config',b'c'),
++        archive={'bytes':156818432,'sha256':'2e0be6b5d6158faf5bf257dee67b234674c10e27fd3571e460507cb35f1b2700'}
++        def member(role,raw):
++            digest=hashlib.sha256(raw).hexdigest()
++            return {'kind':'ARCHIVE_MEMBER_IDENTITY','archive_sha256':archive['sha256'],
++                    'member':'index.json'if role=='index'else 'blobs/sha256/'+digest,'bytes':len(raw),'sha256':digest}
++        chain={'archive':archive,'image':api.IMAGE,'platform':'linux/arm64','index':member('index',b'i'),
++               'manifest':member('manifest',b'm'),'config':member('config',b'c'),
+                'layers':[{'compressed_sha256':format(i+1,'064x'),'decoded_sha256':format(i+101,'064x')}for i in range(15)],
+                'source_fact':self.door}
+         chain['integrity_record']=self.obj({'status':'ROOT_ACCEPTED_IMAGE_INTEGRITY','chain':copy.deepcopy(chain),'independent_door':self.door})
+@@ -91,6 +96,7 @@
+                 cfg['restoration']=self.obj({'new_generation':cfg['generation'],'previous_generation':'fictional-old','previous_retirement':previous,'independent_door':self.door})
+         if purpose=='SQL_CAPABILITY':
+             cfg.update(driver=self.driver,pgdata='/var/lib/postgresql/18/docker')
++            b['sql_service_role']={'user':'postgres'} # proposed role; not a runtime UID/presence fact
+             b['host_closure']=self.host+[self.driver]
+             profile.update(kind='IMAGE_DEFAULT_POSTGRES',user='',readonly=False,entrypoint='docker-entrypoint.sh',cap_drop=None,security_opt=None,command=['-c','max_connections=150'])
+         b['profile']=profile
+@@ -113,7 +119,7 @@
+             if purpose=='SQL_CAPABILITY':
+                 add('server-start',['start','{OWNED_ID}']);add('server-running',['container','inspect','{OWNED_ID}']);add('server-ready',['exec','{OWNED_ID}','pg_isready','-U','postgres'])
+                 add('running-inspect',['container','inspect','{OWNED_ID}']);add('running-inspect',['container','inspect','{OWNED_ID}'])
+-                add('server-stop',['exec','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t','30'])
++                add('server-stop',['exec','--user','postgres','{OWNED_ID}','pg_ctl','-D',cfg['pgdata'],'stop','-m','fast','-w','-t','30'])
+             else:
+                 add('attached',['start','-a','{OWNED_ID}'])
+                 if purpose=='BYTE_CAPABILITY'and control!='diagnostic-failure':add('running-inspect',['container','inspect','{OWNED_ID}'])
+@@ -126,16 +132,38 @@
+             'captures':{k:cfg[k]for k in('task_root','captures','client_config_root')},'bounds':cfg['bounds'],'literal_commands':plans,'review':self.door}}
+         input_ref=self.obj(inp);inv={'config':cfg,'bootstrap':input_ref,'launcher':{'subject_root':'/fictional/source','import_directories':['/fictional/source'],'environment':cfg['native_env'],'runtime':self.host[1]}}
+         invref=self.obj(inv);rows={}
+-        def artifact(name,value):rows[name]=self.obj(value);return rows[name]
++        def artifact(name,value):
++            r=self.obj(value);rows[name]={'kind':'STRUCTURED','ref':r};return r
+         cid='a'*64;entered=control not in('acquisition-failure','capture-failure','stream-acquisition-failure')
+         creation={'attempted':entered,'native_entered':entered,'acknowledged':entered,'native_id':cid if entered else None}
+         events=[];commands=[]
+         for plan in plans:
+             argv=[x.replace('{OWNED_ID}',cid)for x in plan['argv']]
+             intent=self.obj({'argv':argv,'env':plan['env'],'cwd':plan['cwd'],'stdin_sha256':None,'source':cfg['source_pins']})
+-            event={'returncode':0};events.append(event)
+-            commands.append({'name':plan['name'],'argv':argv,'intent':intent,'terminal':self.obj(event)})
+-        artifact('STAGE-RESULT.json',{'purpose':purpose,'control':control,'status':'OBSERVED_ONLY','independent_acceptance':False,'command_events':events})
++            rows[plan['name']+'-intent.json']={'kind':'STRUCTURED','ref':intent}
++            streams={}
++            for suffix in('stdout','stderr'):
++                r=self.raw('/fictional/'+control+'/'+plan['name']+'.'+suffix,b'')
++                rows[plan['name']+'.'+suffix]={'kind':'STREAM','ref':r}
++                streams[suffix]=dict(r,path=plan['name']+'.'+suffix)
++            event={'returncode':0,'streams':streams,'monotonic_ns':1}
++            terminal_ref=artifact(plan['name']+'-terminal.json',event)
++            completion={'state':'COMPLETE','event':event,'terminal':terminal_ref,'collision':None,'closure':None}
++            if control in('acquisition-failure','capture-failure','stream-acquisition-failure'):
++                collision=None
++                if control=='capture-failure':
++                    collision=self.raw('/fictional/'+control+'/'+plan['name']+'-terminal.json',b'occupied terminal; not native evidence')
++                    rows[plan['name']+'-terminal.json']={'kind':'COLLISION','ref':collision}
++                else:del rows[plan['name']+'-terminal.json']
++                closure={'name':plan['name'],'returncode':0 if control=='capture-failure'else None,
++                         'original_terminal_complete':False,'semantic_success':False,'constructor_reaped':None}
++                closure_ref=artifact(plan['name']+'-fault-closure.json',closure)
++                completion={'state':'INCOMPLETE','event':None,'terminal':None,'collision':collision,'closure':closure_ref}
++                event=None
++            events.append(event)
++            commands.append({'name':plan['name'],'argv':argv,'intent':intent,'completion':completion})
++        if control not in BAD:artifact('STAGE-RESULT.json',{'purpose':purpose,'control':control,'status':'OBSERVED_ONLY','independent_acceptance':False,'command_events':events})
++        else:artifact('STAGE-FAILURE.json',{'exception_class':'fictional retained fault','commands':[{'name':c['name'],'returncode':None if c['completion']['event']is None else c['completion']['event']['returncode'],'complete':c['completion']['event']is not None}for c in commands],'retirement':'QUARANTINED','acceptance':False})
+         if purpose=='STARTUP':artifact('STARTUP-RESULT.json',{'terminal':{'returncode':0}})
+         elif purpose=='SQL_CAPABILITY':
+             for name in('SQL-POSITIVE.json','SQL-RESTORED.json'):artifact(name,{'row':[42,'postgres','127.0.0.1'],'actual_driver':self.driver})
+@@ -172,6 +200,14 @@
+                 self.constructor_source=source
+                 proof={'source':source,'runtime':self.host[1],'independent_door':self.door}
+                 retirement=self.load(ret);retirement['primary_errno']=errno.ENOENT;retirement['commands']=[{'constructor_reaped':{'proof':proof,'errno':errno.ENOENT,'filename':cfg['captures']+'/absent-acquisition-cwd','branch':'_execute_child:1989 after waitpid:1952','original_Popen_retained':True,'native_returncode_not_observed':True}}]
++                closure=self.load(commands[0]['completion']['closure'])
++                closure['constructor_reaped']=retirement['commands'][0]['constructor_reaped']
++                commands[0]['completion']['closure']=artifact(commands[0]['name']+'-fault-closure.json',closure)
++                retirement['commands']=[closure]
++                ret=self.obj(retirement)
++            if control in('capture-failure','stream-acquisition-failure'):
++                retirement=self.load(ret)
++                retirement['commands']=[self.load(commands[0]['completion']['closure'])]
+                 ret=self.obj(retirement)
+             fault['raised_error']={k:fault[k]for k in('class','code','errno')}
+             fault['retirement']=ret
+@@ -274,7 +310,7 @@
+     def test_wrong_mode_and_unrelated_diagnostic_refuse(self):
+         f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:client-first')
+         def change(v):
+-            r=v['artifacts']['BYTE-RESULT.json'];fact=f.load(r);fact['mode']='server-first';v['artifacts']['BYTE-RESULT.json']=f.obj(fact)
++            r=v['artifacts']['BYTE-RESULT.json']['ref'];fact=f.load(r);fact['mode']='server-first';v['artifacts']['BYTE-RESULT.json']={'kind':'STRUCTURED','ref':f.obj(fact)}
+         self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_RESULT')
+         with self.assertRaisesRegex(api.AdmissionRefused,'FAULT_BRANCH'):
+             api.native_fault('refused-connect',b'Docker executable not found\n','0'*32,b'ACTPEER NO_LISTENER '+b'0'*32+b' 7\n','0'*32)
+@@ -287,5 +323,85 @@
+                     name={'wrong-owner':'OWNER-CONTROLS.json','wrong-generation':'OWNER-CONTROLS.json','wrong-thread':'OWNER-CONTROLS.json','live-witness':'OWNER-CONTROLS.json','overlap-stop':'OVERLAP.json','wrong-image':'IDENTITY-CONTROL.json','wrong-label':'IDENTITY-CONTROL.json','wrong-module-pin':'MODULE-CONTROL.json','occupied-container':'CONTAINER-COLLISION.json'}[control]
+                     def change(v):
+                         if missing:del v['artifacts'][name]
+-                        else:v['artifacts'][name]=f.obj({})
++                        else:v['artifacts'][name]={'kind':'STRUCTURED','ref':f.obj({})}
+                     self.adverse(f,lambda:f.amend(i,'observation',change))
++
++    def test_empty_raw_stream_and_nonempty_structured_restoration(self):
++        f=self.fixture();self.good(f)
++        obs=f.load(f.entries[0]['observation']);name=obs['commands'][0]['name']
++        self.assertEqual(obs['artifacts'][name+'.stderr']['ref']['bytes'],0)
++        for structured in(False,True):
++            f=self.fixture()
++            def change(v):
++                name=v['commands'][0]['name'];row=v['artifacts'][name+'.stderr']
++                if structured:row['kind']='STRUCTURED'
++                else:row['ref']=dict(row['ref'],sha256='0'*64)
++            self.adverse(f,lambda:f.amend(0,'observation',change),'ADMISSION_PIN'if structured else 'STREAM_PIN')
++
++    def test_command_terminal_missing_nonzero_disagreement_and_restoration(self):
++        for variant in('missing','nonzero','event-disagreement','aggregate-disagreement','stream-disagreement'):
++            with self.subTest(variant=variant):
++                f=self.fixture()
++                def change(v):
++                    cmd=v['commands'][0];completion=cmd['completion'];name=cmd['name']
++                    if variant=='missing':completion['terminal']=None
++                    elif variant=='aggregate-disagreement':
++                        row=v['artifacts']['STAGE-RESULT.json'];body=f.load(row['ref']);body['command_events'][0]['monotonic_ns']=2;row['ref']=f.obj(body)
++                    elif variant=='event-disagreement':completion['event']=dict(completion['event'],monotonic_ns=2)
++                    elif variant=='stream-disagreement':
++                        body=f.load(completion['terminal']);body['streams']['stdout']['bytes']=1
++                        completion['event']=body;completion['terminal']=f.obj(body);v['artifacts'][name+'-terminal.json']['ref']=completion['terminal']
++                    else:
++                        body=f.load(completion['terminal']);body['returncode']=1
++                        completion['event']=body;completion['terminal']=f.obj(body);v['artifacts'][name+'-terminal.json']['ref']=completion['terminal']
++                self.adverse(f,lambda:f.amend(0,'observation',change))
++
++    def test_collision_is_incomplete_and_cannot_be_promoted(self):
++        for variant in('promoted','missing-closure','unknown-native','different-collision'):
++            with self.subTest(variant=variant):
++                f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:capture-failure')
++                self.good(f);original=f.load(f.entries[i]['observation'])
++                self.assertEqual(original['commands'][0]['completion']['state'],'INCOMPLETE')
++                def change(v):
++                    cmd=v['commands'][0];c=cmd['completion'];name=cmd['name']
++                    if variant=='promoted':
++                        c.update(state='COMPLETE',event={'returncode':0},terminal=c['collision'],collision=None,closure=None)
++                    elif variant=='missing-closure':c['closure']=None
++                    elif variant=='different-collision':c['collision']=dict(c['collision'],sha256='0'*64)
++                    else:
++                        body=f.load(c['closure']);body['returncode']=None;c['closure']=f.obj(body)
++                        v['artifacts'][name+'-fault-closure.json']['ref']=c['closure']
++                self.adverse(f,lambda:f.amend(i,'observation',change))
++
++    def test_peer_transition_missing_and_wrong_order_restoration(self):
++        for control,event in(('all-octets','FIRST_READ'),('empty','READ_EOF'),('delayed-reverse','DELAY_ENTER'),('delayed-reverse','DELAY_EXIT')):
++            f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:'+control)
++            def change(v):
++                row=v['artifacts']['BYTE-RESULT.json'];body=f.load(row['ref']);body['peer_events'].remove(event);row['ref']=f.obj(body)
++            self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_EOF_ORDER')
++        f=self.fixture();i=next(i for i,e in enumerate(f.entries)if e['key']=='BYTE:delayed-reverse')
++        def change(v):
++            row=v['artifacts']['BYTE-RESULT.json'];body=f.load(row['ref']);body['peer_events']=['FIRST_READ','DELAY_ENTER','READ_EOF','DELAY_EXIT','FIRST_WRITE','WRITE_EOF'];row['ref']=f.obj(body)
++        self.adverse(f,lambda:f.amend(i,'observation',change),'BYTE_EOF_ORDER')
++
++    def test_archive_member_descriptor_refusal_and_restoration(self):
++        f=self.fixture();self.good(f)
++        chain=f.load(f.entries[0]['input'])['binding']['image_chain'];row=chain['manifest'];archive=chain['archive']['sha256']
++        for field,value in(('kind','HOST_FILE'),('member','index.json'),('archive_sha256','0'*64),('bytes',0),('sha256','not-a-digest')):
++            with self.subTest(field=field):
++                bad=dict(row);bad[field]=value
++                with self.assertRaisesRegex(api.AdmissionRefused,'ADMISSION_ARCHIVE_MEMBER'):api.member_identity(bad,'manifest',archive)
++                self.assertEqual(api.member_identity(row,'manifest',archive),row)
++        self.good(f)
++
++    def test_sql_stop_operand_and_literal_review_restoration(self):
++        for variant in('missing','extra','wrong-role','wrong-literal'):
++            f=self.fixture();self.good(f);inp=f.load(f.entries[1]['input']);cfg=f.load(f.entries[1]['invocation'])['config'];original=copy.deepcopy(inp)
++            if variant=='missing':del inp['binding']['sql_service_role']['user']
++            elif variant=='extra':inp['binding']['sql_service_role']['uid']=0
++            elif variant=='wrong-role':inp['binding']['sql_service_role']['user']='root'
++            else:
++                cmd=next(c for c in inp['operation']['literal_commands']if c['name'].endswith('-server-stop'))
++                cmd['argv'].remove('--user')
++            with self.assertRaises(api.AdmissionRefused):api.bootstrap(inp,'SQL_CAPABILITY',cfg,f.read)
++            self.assertEqual(api.bootstrap(original,'SQL_CAPABILITY',cfg,f.read),'fictional pinned relay child');self.good(f)
+--- a/PR307-CONTRACT.md
++++ b/PR307-CONTRACT.md
+@@ -58,3 +58,33 @@
+ Ten StageComposition methods are fictional memory-only source controls of the actual final consumer. Distinct command/profile/minimal closures compose; missing/duplicate/extra, wrong purpose/input identity/native promotion/unknown creation/retirement/missing-stale door/E profile/false-missing predicate/mode/diagnostic refuse and restore. Common-source/shared-supplier relation negatives call the same compatible relation used by operational, with full consumer positives before/after; they do not yet create a separately modified29-entry full-input corpus. Actual accepted constructor source90781/26b3 bytes must be injected by the qualified no-site test loader. Fixture source/terminals/doors are explicitly fictional; no native/root acceptance is generated. All methods and prior three creation controls are UNRUN. AST/compile-only is not a test pass. Old PR306 final_door_controls schema is explicitly refused; current finite consumer witnesses replace its obsolete input shape while historical files remain.
+ 
+ Next independently ready work is source/command qualification of the exact STARTUP and pure-test inputs, not automatic full final admission. Root must supply exact accepted image integrity record, purpose source/host pins, source review bytes, operation authority/custody/absence/numeric registration and exact original tool/terminal producer; then separately dispatch the qualified single STARTUP. BYTE27, native branch/pressure/EOF observations, genuine SQL under E profile, actual fault/restoration acceptance, complete final entries and E closure/admission remain unearned. Q64/Q65/source export and every specific hold remain. No private/account coordinates or raw invocation/capture are published here.
++
++## PR307 finite source correction after the preserved initial freeze
++
++This append corrects the initial source proposal preserved at 8a2ab7355b297c19dbaaf033865900c65b8fdfb2. N's source door8443/44356f412c935d6eb29e18444abc975c0d732b82d4d68d847e19d43034ba23b4 identified four concrete evidence-join defects and the SQL stop-role uncertainty. Earlier assertions about complete peer events and full terminal joins were source intentions, not established behavior. All original text, diffs and static receipts remain preserved; no original capture is relabeled. Root authorized this finite source cure. A remains maker; different N/root must qualify it. All pure and native tests remain UNRUN.
++
++### Exact archive identities, without pretending to read extracted member files
++
++image_chain adds archive:{bytes:156818432,sha256:2e0be6b5d6158faf5bf257dee67b234674c10e27fd3571e460507cb35f1b2700}. index,manifest,config now each have exactly kind,archive_sha256,member,bytes,sha256. kind is ARCHIVE_MEMBER_IDENTITY; archive_sha256 equals that common archive; bytes is a positive integer and sha256 a64-digit lowercase digest. index.member is index.json; manifest/config.member is blobs/sha256/<its own digest>. These are identity descriptors of accepted retained archive members, never host file refs or permission to traverse/extract. The consumer does not try to open them. The complete15 ordered compressed/decoded SHA pairs remain mandatory. Root supplies actual values from separately authenticated retained evidence; this cure invents none and performs no archive operation. integrity_record,source_fact and independent_door remain real host refs whose exact bytes are read/pinned. integrity_record.chain must equal the entire descriptor/chain value except its own ref. Whole immutable image integrity and the separately source-qualified Perl object remain distinct from unproved dynamic loading/Socket behavior.
++
++### Typed artifacts and actual original command event provenance
++
++Every observation artifact is exactly {kind,ref}. STREAM and COLLISION admit complete zero-length raw bytes with their exact hash; STRUCTURED requires positive-size pinned bytes decoding to a JSON object. An empty JSON/input record is never promoted by stream handling. The producer types a command-terminal pathname COLLISION when that original command has no c.event, regardless of colliding content. It remains raw occupied-path evidence.
++
++Each command now has name,argv,intent,completion. completion has exactly state,event,terminal,collision,closure. COMPLETE requires the original c.event, a STRUCTURED terminal ref, parsed whole equality to that event, native integer returncode and positive monotonic_ns. terminal.streams must name the exact stdout/stderr basenames and match the typed raw refs' length/hash; both complete streams are actually read/pinned. Positive stage aggregates must equal the complete ordered original events, with every native returncode0. A missing terminal, event mismatch, changed aggregate, or nonzero positive command refuses. The producer compares actual terminal bytes to c.event before serializing completion. It never chooses completion solely because a filename exists.
++
++INCOMPLETE has event/terminal:null and a pinned original fault-closure. A terminal collision, when present, must remain the exact COLLISION ref. Its closure must be the named typed structured artifact, retain original_terminal_complete:false and semantic_success:false, and join exactly to the same named original command fact in FAULT-RETIREMENT. Unknown/live command state refuses; constructor-reaped proof is confined to the already qualified acquisition branch, and pre-entry stream failure is confined to its named control. Fault complete events may retain native nonzero only on the intended attached peer command; its control still needs the existing pinned child/peer diagnostics and intended native branch. No Docker-client/setup nonzero becomes a behavioral result. Retirement, original error, quarantine, unknown-creation refusals and once-only original-handle scope are unchanged. A capture collision remains incomplete even when an independently observed native process returned0; no repeat wait, fabricated terminal or successful aggregate is supplied.
++
++### Actual peer transition observations
++
++The fixed peer now emits FIRST_READ immediately before recording its first actual positive sysread, READ_EOF on actual sysread0, and DELAY_ENTER/DELAY_EXIT around the actual delayed-reverse select interval after EOF. Existing FIRST_WRITE/WRITE_EOF and wire algorithms are retained. The consumer still requires appropriate read/write EOF, nonempty first events, and the fixed client-first/server-first/delay causal order. This source correction is not a Perl syntax result, timing/EOF result or byte-proof observation. Those remain actual native stage duties.
++
++### SQL stop operand and scope
++
++SQL-only binding adds sql_service_role:{user:'postgres'} with exact closed shape. This is the root-selected proposed named operand, not a known UID, image-user inference, account lookup or established service-owner presence. Both actual carrier and literal_plan use exec --user postgres <OWNED_ID> pg_ctl -D <pgdata> stop -m fast -w -t <command_seconds>. Existing bootstrap.operation.review binds the whole literal command set; there is no new separate role-audit record and no requirement for a successful SQL run before qualifying the first observation. Actual exec/user/pg_ctl native0 stop is mandatory before SQL success/retirement. Failure is apparatus failure, not the expected genuine connection-refused control. No Docker stop/kill fallback exists. E's existing server create/default profile, migrations and assertions remain unchanged; this transport-stage stop operation is newly proposed and not a claim that old E evidence proved it. Final E compatibility still binds the exact separately observed SQL150 profile and transport closure.
++
++### Sixteen finite fictional source witnesses, without native approval
++
++The original ten selected StageComposition methods remain, with necessary typed fixture access changes only. Six new methods cover empty raw versus empty structured/changed streams; missing/nonzero/disagreeing command event/terminal/aggregate/stream; collision promotion/missing closure/unknown native/different collision; missing peer transition and incorrect delay order; malformed archive descriptor and restoration; missing/extra/wrong SQL role or wrong literal command and restoration. The manual complete fixture includes genuine-shaped empty command stdout/stderr, full ordered terminal events and typed raw artifacts. Expected capture/acquisition cuts instead have INCOMPLETE completion and exact original closure joins; expected faults omit a successful STAGE-RESULT aggregate. These records are entirely fictional, memory-only expectations. Actual90781/26b3 constructor-source bytes must still be independently supplied by the qualified loader; no filesystem discovery or native producer runs inside the fixtures. Descriptor/SQL binding relation negatives invoke the exact consumer relations with honest full-consumer positives before/after; they do not claim a second independently generated native29-stage corpus. Sixteen consumer methods plus the original three creation methods remain UNRUN.
++
++Next work is the different source review of these exact bytes and independent command/custody/registration qualification. STARTUP needs actual image descriptors/integrity record, source/host/runtime/Docker refs and accepting review, with no dormant SQL/peer inputs. Real BYTE27, wire/pressure/branch observations and safe fault/restoration closure, genuine SQL with the named stop operand, actual external result/terminal/acceptance records, final E binding and unchanged E programme remain unearned. Holds/export restrictions persist. No source execution, raw/private coordinates, account material or new supplier read is introduced by this append.
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -106,3 +106,15 @@
+ Ten fictional consumer methods plus prior three creation methods are source, not tests passed. They require actual admitted constructor source bytes as a separate loader input; no test file opens/discovers that supplier. Common-source negatives directly test the relation called by final consumer, with full consumer positives before/after, rather than a new mutated29-entry corpus. Old PR306 control files stay historical and their superseded input API explicitly refuses. Prior metadata1126bd/fixed06 source facts stay narrow; no new image/startup/Socket/wire/SQL/E observation occurred.
+ 
+ AST/compile-only and exact owned inverse/prefix/unchanged-source checks are recorded in STATIC-CHECKS-PR307.json. No subject module was imported/evaluated; no Perl or test run, resource, Docker, socket, SQL, index/commit/export action occurred. A is maker of this successor and its fictional witness; N/root independently review. D may adapt the existing unarmed STARTUP/pure-test producer only after source/interface qualification. All27 controls, real SQL/profile/custody/recovery, external complete final admission, runtime closure and actual E behavior remain unearned. Q64/Q65 and every specific hold remain.
++
++## PR307 four-finding source cure and precise identity/SQL operands — UNRUN
++
++The initial46-file proposal is preserved at root local commit8a2ab7355b297c19dbaaf033865900c65b8fdfb2. N's8443-byte source door44356f412c935d6eb29e18444abc975c0d732b82d4d68d847e19d43034ba23b4 remains the actual prior NOTREADY verdict. This successor changes only admission/capability/literal_plan/peer and the fictional consumer fixture, with additive contract/handback and four new source records. It implements typed empty raw streams/nonempty structured data; original complete event/terminal/stream/aggregate joins; incomplete collision/closure/retirement provenance; actual peer first-read/read-EOF/delay event sites; and exact archive-member descriptors while retaining15 pairs. No native result or prior accepted source failure is concealed.
++
++Root explicitly selected SQL-only {user:'postgres'} as a proposed exact stop operand, qualified within the existing full literal operation.review. Carrier and template now agree on exec --user postgres <OWNED_ID> pg_ctl -D <pgdata> stop -m fast -w -t <command_seconds>. This makes no numeric UID/service-presence statement. Actual successful stop remains required; user/exec/pg_ctl failure is apparatus failure. No prior-success circular prerequisite or separate role audit was added. E create/default profile/assertions/migrations are unchanged.
++
++Sixteen StageComposition selectors retain the original ten and add six focused mutation/restoration controls; original three creation controls are unchanged. Fixture records are fictional, memory-only and not accepting native evidence. Full constructor-source90781/26b3 must be provided by the qualified no-site loader. The typed fixture now includes empty raw command streams and complete terminal records; incomplete acquisition/capture/stream cuts preserve collisions and closure joins instead. Pure/natives remain UNRUN; AST/compile-only checks supply no behavioral acceptance. Different N/root review actual source; D qualifies commands.
++
++Actual source-authoring facts: an inert comparison found that an initial string replacement missed literal_plan's variadic SQL stop spelling, leaving its old bytes unchanged. The exact line was corrected before freeze to match the actual carrier. A writer script then failed before effects with SyntaxError: EOF while scanning triple-quoted string literal (tool70fb1c); the delimiter was corrected and writer9937d8 completed native0. The subsequent source-only AST/compile readbackf391c3 verified five intended code deltas. These are authoring failures/corrections, not guard refusals or subject tests. No source import/evaluation, Perl, Docker, SQL, socket, archive traversal, runtime/resource action, index/commit or export occurred.
++
++PR307-CURE.diff and PR307-CURE-INVERSE.json bind exact root-baseline blobs/new bytes and preserve all old diff/static files. STATIC-CHECKS-PR307-CURE.json records actual inert checks, retained methods/unchanged files/E create, and exact authoring limits. PR307-CURE-OPERATION-PROPOSAL.json gives the unarmed16-selector interface and minimal stage prerequisites. Full producer/terminal custody remains separately qualified; all actual branch/byte/SQL/retirement/restoration observations and final operational/E admission are unearned. Current source is offered for independent qualification only. Root owns C index/checkpoint; A made no Git mutation. No source-export action around any hold is authorized.

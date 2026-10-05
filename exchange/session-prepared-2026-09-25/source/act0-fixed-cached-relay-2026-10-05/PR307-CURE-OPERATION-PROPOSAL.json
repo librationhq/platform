@@ -1,0 +1,73 @@
+{
+  "SQL_stop": {
+    "authorization": "existing exact whole bootstrap.operation.review",
+    "operation": "exec --user postgres OWNED_ID pg_ctl -D pgdata stop -m fast -w -t command_seconds",
+    "presence_UID_service_owner": "UNPROVED",
+    "proposed_user": "postgres",
+    "required_actual_stop": "native0; failures apparatus failure; no fallback"
+  },
+  "STARTUP_prerequisites": [
+    "source/cure independent review",
+    "actual archive member descriptors and mandatory15 compressed/decoded pairs",
+    "external actual accepted integrity/source/door refs",
+    "purpose-specific host/runtime/tool/source pins",
+    "exact root bootstrap/literal/custody/absence/registration",
+    "original qualified no-site child/supervision/terminal custody"
+  ],
+  "all_outcomes": "UNRUN",
+  "consumer": {
+    "class": "StageComposition",
+    "constructor_source_input": {
+      "bytes": 90781,
+      "sha256": "26b3db4e83c14b624f11907ee81f1fc76d54c3bb56617d6888af60c066d21dcd"
+    },
+    "direct_imports": [
+      "copy",
+      "errno",
+      "hashlib",
+      "json",
+      "unittest",
+      "act0_admission"
+    ],
+    "expected_kind": "fictional memory-only actual consumer/refusal/restoration; not native evidence",
+    "module": "test_stage_composition",
+    "module_pin": {
+      "bytes": 34814,
+      "path": "test_stage_composition.py",
+      "sha256": "ede3153b367880fa89ddf4fe172575b5bac7d0224f29000a1a8533992df5a391"
+    },
+    "selectors": [
+      "test_distinct_commands_and_minimal_closures",
+      "test_missing_duplicate_extra_control_and_restoration",
+      "test_wrong_purpose_and_observed_input_identity",
+      "test_native_failure_cannot_be_promoted",
+      "test_unknown_creation_and_retirement",
+      "test_missing_or_stale_accepting_door",
+      "test_incompatible_actual_e_profile",
+      "test_changed_common_source_and_unlisted_shared_supplier",
+      "test_wrong_mode_and_unrelated_diagnostic_refuse",
+      "test_false_or_missing_control_artifact_and_restoration",
+      "test_empty_raw_stream_and_nonempty_structured_restoration",
+      "test_command_terminal_missing_nonzero_disagreement_and_restoration",
+      "test_collision_is_incomplete_and_cannot_be_promoted",
+      "test_peer_transition_missing_and_wrong_order_restoration",
+      "test_archive_member_descriptor_refusal_and_restoration",
+      "test_sql_stop_operand_and_literal_review_restoration"
+    ],
+    "subject_imports": [
+      "act0_operation_plan during bootstrap"
+    ]
+  },
+  "creation_controls": "three original methods unchanged; separately selected by exact loader",
+  "dispatch": false,
+  "future_full_programme": [
+    "STARTUP",
+    "27 BYTE controls with actual branch/wire/order/pressure",
+    "genuine SQL150 profile positive/refused/restored plus actual named-role stop",
+    "different actual result/retirement acceptance",
+    "root final operational input and unchanged E programme"
+  ],
+  "schema_version": 1,
+  "source_export": false,
+  "status": "UNARMED_SOURCE_INTERFACE_ONLY"
+}

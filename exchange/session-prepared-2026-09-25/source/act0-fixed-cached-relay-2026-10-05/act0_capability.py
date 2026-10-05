@@ -585,7 +585,7 @@ def sql_case(owner,driver):
     # Fresh successor listener after genuine prior retirement; same owned server.
     r2=owner.relay(native_id);query('SQL-RESTORED');r2.stop()
     if any(not c.closed for c in owner.db_handles):raise CapabilityRefused('LIVE_DRIVER')
-    owner.call('server-stop','exec',native_id,'pg_ctl','-D',owner.cfg['pgdata'],'stop','-m','fast','-w','-t',str(owner.cfg['bounds']['command_seconds'])).ok()
+    owner.call('server-stop','exec','--user',owner.admission['binding']['sql_service_role']['user'],native_id,'pg_ctl','-D',owner.cfg['pgdata'],'stop','-m','fast','-w','-t',str(owner.cfg['bounds']['command_seconds'])).ok()
 
 
 def startup(owner):
@@ -698,20 +698,34 @@ def stage_observation(owner, execution, primary=None):
             raise CapabilityRefused('OBSERVATION_CUSTODY')
         if path.suffix not in('.json','.bin','.stdout','.stderr'):continue
         if path.name=='OBSERVATION.json':raise CapabilityRefused('OBSERVATION_REPEATED')
-        rows[path.name]=dict(file_pin(path,1048576),path=str(path))
+        ref=dict(file_pin(path,1048576),path=str(path))
+        command=next((c for c in owner.commands if path.name==c.name+'-terminal.json'),None)
+        kind=('COLLISION'if command is not None and command.event is None else 'STRUCTURED'if path.suffix=='.json'else 'STREAM')
+        rows[path.name]={'kind':kind,'ref':ref}
     fault=None
     if primary is not None:
-        retirement=rows.get('FAULT-RETIREMENT.json')
+        retirement=rows.get('FAULT-RETIREMENT.json',{}).get('ref')
         if retirement is None:raise CapabilityRefused('OBSERVATION_RETIREMENT_UNKNOWN')
         raised=primary;primary=owner.original_error
         if primary is None:raise CapabilityRefused('OBSERVATION_PRIMARY_MISSING')
         fault={'class':type(primary).__name__,'code':str(primary)if isinstance(primary,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR',
                'errno':getattr(primary,'errno',None),'quarantined':owner.quarantined,'retirement':retirement,
                'raised_error':{'class':type(raised).__name__,'code':str(raised)if isinstance(raised,(CapabilityRefused,RelayRefused,AdmissionRefused))else 'ORIGINAL_NATIVE_ERROR','errno':getattr(raised,'errno',None)}}
+    commands=[]
+    for c in owner.commands:
+        stored=rows.get(c.name+'-terminal.json')
+        if c.event is not None:
+            if stored is None or stored['kind']!='STRUCTURED'or loads(read_capture(owner.root/(c.name+'-terminal.json'),1048576))!=c.event:raise CapabilityRefused('OBSERVATION_EVENT_PROVENANCE')
+            completion={'state':'COMPLETE','event':c.event,'terminal':stored['ref'],'collision':None,'closure':None}
+        else:
+            closure=rows.get(c.name+'-fault-closure.json')
+            if closure is None:raise CapabilityRefused('OBSERVATION_COMMAND_CLOSURE_UNKNOWN')
+            completion={'state':'INCOMPLETE','event':None,'terminal':None,'collision':None if stored is None else stored['ref'],'closure':closure['ref']}
+        commands.append({'name':c.name,'argv':c.argv,'intent':rows[c.name+'-intent.json']['ref'],'completion':completion})
     record(owner.root/'OBSERVATION.json',{'schema_version':4,'status':'OBSERVED_STAGE_NOT_ACCEPTED',
         'purpose':owner.cfg['purpose'],'control':owner.cfg['control'],'producer':execution,
-        'creation':dict(owner.creation),'commands':[{'name':c.name,'argv':c.argv,
-          'intent':rows[c.name+'-intent.json'],'terminal':rows.get(c.name+'-terminal.json')}for c in owner.commands],'artifacts':rows,'fault':fault,'acceptance':False})
+        'creation':dict(owner.creation),'commands':commands,'artifacts':rows,'fault':fault,'acceptance':False})
+
 
 def run(cfg,admission,read_file,execution):
     closed(cfg,config_fields(cfg.get('purpose')))
