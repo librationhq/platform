@@ -62,3 +62,96 @@ The source also requires native pg_locks absence of the exact generated 64-bit a
 Authoring failure preserved: cc7c2c native1, line38 AssertionError before staging/commit. A metadata helper stripped the leading porcelain status space and misparsed the first path. Read-only125b47 proved only the seven assigned paths; the corrected parser preserves that space. This was not a guard refusal or subject execution.
 
 Final source-edge correction: an explicit cut release may fail after native unlock but before its capture. A release-attempt latch now refuses any second native unlock, including finalization; the original failure and uncertain lock custody remain quarantined. Source checkpoint0cf536af is preserved as the immediate predecessor. No native release occurred during authoring.
+
+
+## Source successor: native recovery consumers and setup custody
+
+T2 source-only work after independently reviewed/backed218b2f5. Preserve all prior
+text and that checkpoint; this append does not turn any unfinished family GREEN.
+
+The actual new native_recovery.py consumer calls pinned pg_dump to a complete
+private custom archive, retaining one Popen and both exclusive0600 streams.
+Restore verifies the same owned database name/OID/system identifier and exact
+archive hash, then calls pinned pg_restore with --clean --if-exists,
+--single-transaction and --exit-on-error against that dedicated database.
+It retains original object owners/ACLs and existing external roles. No generation
+file or key is in the dump. Native identity and single fictional-tenant predicates
+must be earned; unrelated/nonquiescent targets refuse. Installer ownership receipt,
+libpq input source/transport/TLS and executable/version/closure admission remain
+operation prerequisites, not facts earned by this source.
+
+FreshProcessHost now implements the existing restart_normal_server consumer.
+For ordinary-restart and response-loss only, it stops the actual old Authority/
+mount, then launches fresh_app_child.py with the pinned isolated interpreter and
+an exclusive private configuration. That child imports the actual normal app,
+real web/default-drain modules, real native role handles and admitted runtime
+paths; it recreates the same external generation, profile/clocks/current key and
+trusted context. Readiness is emitted only after native role/schema checks and
+actual uvicorn serving start. The child asserts actual web/default-drain AUTHORITY
+identity. Parent DB observers remain observers; subsequent parent lifecycle or
+rebind cannot falsely mutate the fresh child. This is a deliberate scoped serving
+transfer, not a complete cross-process lifecycle interface. Graceful SIGTERM and
+the original handle must earn native termination; expiry/live handles quarantine,
+without forced kill, retry or resource deletion. The complete real normal-app
+startup closure is still a specific admission prerequisite; no import happened.
+
+The lineage fault setup is now inside protected try/finally and its complete DDL
+bundle is one native transaction. Exact generated object absence precedes creation;
+native catalog OIDs/definitions/relations/owners are captured after real setup exit.
+Retirement joins owned actors before checking native transaction IDLE, compares
+the captured catalog signature before dropping only those exact objects, and
+retains uncertainty. Original behavioral errors survive cleanup/capture failures.
+The existing F1 acquisition/query discriminator and actual driver diagnostics are
+unchanged. Constructor records handles before role predicates, wraps fictional
+tenant/clock assembly in a real transaction, and has a primary-error-preserving
+partial stop/close route. Persisted fictional data or uncertain native ownership
+is not silently deleted.
+
+Static evidence is parse/compile-only, source/diff/manifest joins and unchanged
+behavioral-assertion pins. It is not subject execution. No native process, SQL,
+snapshot, restore, generation transition, child import or permission denial ran.
+No new selected methods, deadlines, source policy, provider or external resource
+was introduced. Existing WAIT10/JOIN40 and fictional120/600/4 remain unregistered.
+
+Implemented consumers: dedicated native custom image capture/restore, exact
+two-schedule fresh normal-child/G/context attachment, partial constructor and
+lineage DDL cleanup. Remaining bridges: complete startup/runtime/PG tool and
+private DSN/TLS admission; independent installer/role/schema/clock catalog facts;
+real registered report-content DEK creation; genuine supported browser/AT and
+ten pinned source-variant build/restoration controls; conservative-posture owner;
+coherent full native programme/registration/owned retirement. There is no
+blanket SOURCE_READY or passing thirteen-family claim. Different N/root must
+review this actual source. The smallest next source scope for erasure is the
+ordinary envelope creation/registration unit and its exact registry schema;
+only the previously admitted scrub was read here. Original incumbent GET-red
+and all accepted product source evidence stay at their original scopes.
+
+### Exact newly qualified source-registration seam
+
+Root's ordinary source qualification3209/96e98d99 admits afb178b envelope.py
+complete lines1–46 (2175/c122b166) and 0007's registry150–174
+(1259/6b4a25b7), alongside the already admitted scrub. The lifecycle now calls
+actual ensure_envelope in its caller transaction and independently joins the
+native report/card, registered live DEK, wrapped salt and salt commitment. A
+NULL report reporter uses the scrub's existing literal anonymous sentinel;
+no report field is manufactured. It calls actual shred_envelope, observes
+empty wrapped material/non-null shredded_at, closes the source mapping in the
+same outer lifecycle and verifies preserved report content empty. Read-owner
+source projection closes separately. No salt/key bytes are put in control
+summary fields. This remains dev-identity construction, never KMS or actual
+retention-law/seal acceptance. All source/role/clock/RLS/FK/native positives UNRUN.
+
+Static final joins preserve all original behavioral witness/contract/record/
+cleanup-control objects at218 exactly. One new companion setup method describes
+four genuine native SQLSTATE22012 rollback controls; UNRUN, instrument scope
+only. Source projection closes only after the actual erasure transaction exits
+successfully. git diff --check exit0 is observed for this source checkpoint.
+No new guard refusal or native action occurred. All prerequisite/unfinished
+boundaries above remain; the earlier DEK creation-unbuilt sentence is superseded
+only by the exact source-registration implementation in the following section.
+
+Final source refinements retain raw native handles before wrapper validation,
+and preserve explicit quarantine even if no later cleanup error occurs. A
+lineage target is access-exclusively locked and must contain zero rows before
+owned cleanup; retired is marked only after actual cleanup transaction exit.
+These are source predicates, not observed native facts.

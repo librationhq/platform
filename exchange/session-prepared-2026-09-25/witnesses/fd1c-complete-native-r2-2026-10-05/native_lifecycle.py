@@ -100,6 +100,8 @@ class Lifecycle:
         self.saved_profile = owners.profile
 
     def _start(self):
+        if getattr(self.f.runtime,"process_transfer",False):
+            raise ApparatusFailure("parent lifecycle is unbound after actual process transfer")
         return len(self.f.records.events), []
 
     def _step(self, steps, phase, connection=None, **values):
@@ -141,19 +143,36 @@ class Lifecycle:
                     raise ApparatusFailure("source erasure needs actual admitted report")
                 native = self.f.owner.execute("SELECT card_id,reporter_ref FROM spine.reports "
                     "WHERE tenant_id=%s AND report_id=%s", (self.f.tenant_id, report)).fetchone()
-                if native is None or native[1] is None:
-                    raise ApparatusFailure("actual report/card/person association absent")
-                # Existing real scrub uses registered person/class/card linkage.
-                registry = self.f.owner.execute("SELECT dek_id FROM spine.dek_registry "
+                if native is None or native[0] is None:
+                    raise ApparatusFailure("actual report/card association absent")
+                # The admitted scrub's exact anonymous sentinel matches a NULL
+                # reporter; never manufacture or rewrite report person fields.
+                person="anonymous" if native[1] is None else native[1]
+                dek,salt=self.envelope.ensure_envelope(self.f.owner,
+                    tenant_id=self.f.tenant_id,person_ref=person,
+                    data_class="report_content",card_id=str(native[0]))
+                registry=self.f.owner.execute(
+                    "SELECT dek_id,wrapped_dek,salt_commitment FROM spine.dek_registry "
                     "WHERE tenant_id=%s AND person_ref=%s AND card_id=%s "
                     "AND data_class='report_content' AND shredded_at IS NULL FOR UPDATE",
-                    (self.f.tenant_id, native[1], native[0])).fetchall()
-                if len(registry) != 1:
-                    raise ApparatusFailure("actual registered report-content DEK absent or ambiguous")
-                self.envelope.shred_envelope(self.f.owner, tenant_id=self.f.tenant_id,
-                                            dek_id=str(registry[0][0]))
-                self.api.close_source_mapping(self.f.owner.cursor(), tenant_id=self.f.tenant_id,
-                                              report_id=report)
+                    (self.f.tenant_id,person,native[0])).fetchall()
+                if (len(registry)!=1 or str(registry[0][0])!=dek
+                        or bytes(registry[0][1])!=salt
+                        or bytes(registry[0][2])!=hashlib.sha256(salt).digest()):
+                    raise ApparatusFailure("native report-content envelope/commitment join differs")
+                self._step(steps,"actual-report-content-envelope",self.f.owner,
+                    report_id=str(report),card_id=str(native[0]),dek_id=dek,
+                    person_binding="anonymous-sentinel" if native[1] is None else "actual-reporter",
+                    wrap_mode="dev-identity-not-KMS")
+                self.envelope.shred_envelope(self.f.owner,tenant_id=self.f.tenant_id,dek_id=dek)
+                with self.f.owner.cursor() as cur:
+                    self.api.close_source_mapping(cur,tenant_id=self.f.tenant_id,report_id=report)
+                destroyed=self.f.owner.execute(
+                    "SELECT wrapped_dek,shredded_at FROM spine.dek_registry "
+                    "WHERE tenant_id=%s AND dek_id=%s",(self.f.tenant_id,dek)).fetchone()
+                if destroyed is None or bytes(destroyed[0])!=b"" or destroyed[1] is None:
+                    raise ApparatusFailure("native salt/key-material destruction not earned")
+                self._step(steps,"actual-envelope-destroyed",self.f.owner,dek_id=dek)
                 self._step(steps, "source-scrub-and-close", self.f.owner, report_id=str(report))
                 actual = self.f.owner.execute("SELECT content_text FROM spine.reports "
                     "WHERE tenant_id=%s AND report_id=%s", (self.f.tenant_id, report)).fetchone()
@@ -166,6 +185,8 @@ class Lifecycle:
                 if self.f.owner.last_event is None:
                     raise ApparatusFailure("actual metadata deletion absent")
                 self._step(steps, "metadata-erased", self.f.owner)
+        if source:
+            self.owners.closed_sources.add(str(row["source_clock_id"]))
         return self._receipt("erase", start, steps)
 
     def _policy(self, operation, sql, params):

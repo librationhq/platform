@@ -1,0 +1,70 @@
+{
+  "schema": "fd1c-recovery-source-static-v1",
+  "source_parent": "218b2f5c891156bfce3688854229854ba3e82f60",
+  "native_execution": "UNRUN",
+  "subject_imports": false,
+  "checks": {
+    "assigned_source_parse_compile": [
+      "native_recovery.py",
+      "fresh_app_child.py",
+      "native_faults.py",
+      "native_fixture.py",
+      "native_lifecycle.py",
+      "normal_mount.py"
+    ],
+    "unchanged_witness_assertions": true,
+    "fresh_child_imports_real_normal_app": true,
+    "fresh_child_same_AUTHORITY_join": true,
+    "parent_lifecycle_after_transfer_refuses": true,
+    "dedicated_db_oid_system_identity_required": true,
+    "original_owners_ACLs_restore_preserved": true,
+    "lineage_setup_atomic_and_finally_protected": true,
+    "partial_constructor_error_preserved": true
+  },
+  "limitations": [
+    "No actual process/database evidence exists.",
+    "Complete startup and tool/private-input admission remains unqualified.",
+    "Partial constructor with uncertain state retains handles/quarantine.",
+    "Fresh process transfer is only ordinary-restart/response-loss, not a complete remote lifecycle API.",
+    "No browser/AT/source-variant bridge implemented; registered DEK scrub source is implemented but UNRUN."
+  ],
+  "unchanged_checkpoint_objects": [
+    "test_fd1c_native.py",
+    "test_owned_operation.py",
+    "test_cleanup_custody.py",
+    "native_records.py",
+    "baseline.py",
+    "contracts.py",
+    "__init__.py"
+  ],
+  "static_diff_check": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "qualified_source_reads": [
+    {
+      "basis": "afb178b537779feb751dd827b3aa36538cd56d9c",
+      "path": "packages/spine/store/envelope.py",
+      "lines": [
+        1,
+        46
+      ],
+      "bytes": 2175,
+      "sha256": "c122b166695d3c31e23c3cc06f55a73f64cfa44d1eca44f3c8de283cb69a77f7"
+    },
+    {
+      "basis": "afb178b537779feb751dd827b3aa36538cd56d9c",
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "lines": [
+        150,
+        174
+      ],
+      "bytes": 1259,
+      "sha256": "6b4a25b75cb41043639eb466cb374183eff69c46cb85964dd49020efe441c2db"
+    }
+  ],
+  "controls_UNRUN": {
+    "test_setup_custody.py": "four real SQLSTATE22012 atomic lineage-setup failure cases; no meaningful product red/pass"
+  }
+}

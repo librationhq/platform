@@ -18,8 +18,8 @@
       "sha256": "2a8356e99c8ecef95e81e3dbced129a9bfb308b7a7dfcc9c6f181dfdfcbc8ca6"
     },
     "HANDOFF.md": {
-      "bytes": 12795,
-      "sha256": "1cc49f579488d4dc61a683728743046094178a471e41ce2c5862adc6559724df"
+      "bytes": 19039,
+      "sha256": "5b4377d52f6aeaed69f5a089c728a1ca8950e0e697286460d2cec9ae1fa1d2b6"
     },
     "IN_PROGRESS-MANIFEST.json": {
       "bytes": 4398,
@@ -50,24 +50,24 @@
       "sha256": "28948318b2b5ba8ec5536395ddb099cc87f2b1e2822dbd504e659ba9d54755e4"
     },
     "native_faults.py": {
-      "bytes": 22763,
-      "sha256": "6b796ff95b996943880a5662b3b1d42136eca33966e09559f4e6c60ed2a8912d"
+      "bytes": 27774,
+      "sha256": "6f65f4f470f9876952f59dbb589191dcf904ae0e91fa2b2c50bbbdab051329cc"
     },
     "native_fixture.py": {
-      "bytes": 15141,
-      "sha256": "bc0d662881799163a27b5898a4be42d0bde70e4f5c5d9cfaa346e33e0c81f6be"
+      "bytes": 18155,
+      "sha256": "43eae8e8c34bb3aff34ff273897f02f9429f25a5e2d9059b2b2bbfc3d8d3b69f"
     },
     "native_lifecycle.py": {
-      "bytes": 18247,
-      "sha256": "bb212b9b22ce75b50c88414f09b85d2910b0d00ab62635d063506842b12929df"
+      "bytes": 19771,
+      "sha256": "0c33425678eb83d39b5f0e9effd3f9fb9e107d425f6ec91e34c7fc183731e11d"
     },
     "native_records.py": {
       "bytes": 9893,
       "sha256": "9db5c3f3f82abf23cb6d92b0b9d06ed3c6581f980a2597458a5bf10b7907ff7c"
     },
     "normal_mount.py": {
-      "bytes": 13720,
-      "sha256": "8910be94ef5409ba53848406cf5bc0920661f8069a2430fc9213ba6768d5b682"
+      "bytes": 13908,
+      "sha256": "8072ea25a4d45e72d005ff471d7ace11db47d272e6c1fcfea9b8cd1332dcab16"
     },
     "test_cleanup_custody.py": {
       "bytes": 3909,
@@ -80,6 +80,22 @@
     "test_owned_operation.py": {
       "bytes": 10718,
       "sha256": "f83ce598301cd92dc48c93bea89b60b5c9eaccb22b8ed8791808b8533a037534"
+    },
+    "native_recovery.py": {
+      "bytes": 16091,
+      "sha256": "6122b989817d43de0f73877f72e386f7c936f2a2a495b00e49eccb06af4d2da1"
+    },
+    "fresh_app_child.py": {
+      "bytes": 6523,
+      "sha256": "2c7e20f804e681db2e42571bd1df2eeac8cf29fa9e7158684fc77895e1272fd3"
+    },
+    "STATIC-CHECKS-RECOVERY.json": {
+      "bytes": 2281,
+      "sha256": "e6d69b270e6077b2455c1ce87e01ba3fe920922b2adfcc15ed995e03a6a28c77"
+    },
+    "test_setup_custody.py": {
+      "bytes": 2308,
+      "sha256": "8dd6d9f357d10f92c9d5b7f630a956061b4f64ee8e53931332f4dae25e8c9108"
     }
   },
   "product_basis": "afb178b537779feb751dd827b3aa36538cd56d9c",
@@ -88,5 +104,88 @@
   "schema_version": 1,
   "source_read_scope": "Owned source plus already-admitted product functions/schema units. No held transitive body.",
   "static_checks": "AST parse/compile only; no source module imports or execution",
-  "status": "IN_PROGRESS_CLEANUP_SUCCESSOR_UNACCEPTED"
+  "status": "IN_PROGRESS_CLEANUP_SUCCESSOR_UNACCEPTED",
+  "recovery_successor": {
+    "source_parent": "218b2f5c891156bfce3688854229854ba3e82f60",
+    "prior_manifest": {
+      "size": 3421,
+      "sha256": "d816f923b499b12462e520fd802ee5676322210d1ef822e09483bb6f9a099c40"
+    },
+    "prior_handoff": {
+      "size": 12795,
+      "sha256": "1cc49f579488d4dc61a683728743046094178a471e41ce2c5862adc6559724df"
+    },
+    "status": "IN_PROGRESS_IMPLEMENTED_CONSUMERS_UNRUN",
+    "recovery_sources": {
+      "native_recovery.py": {
+        "size": 16091,
+        "sha256": "6122b989817d43de0f73877f72e386f7c936f2a2a495b00e49eccb06af4d2da1"
+      },
+      "fresh_app_child.py": {
+        "size": 6523,
+        "sha256": "2c7e20f804e681db2e42571bd1df2eeac8cf29fa9e7158684fc77895e1272fd3"
+      },
+      "native_faults.py": {
+        "size": 27402,
+        "sha256": "3705089a87734d38ff8b3ce4db7d9e5a5224600df623cd29e1646d6463f4236c"
+      },
+      "native_fixture.py": {
+        "size": 17270,
+        "sha256": "8880b7dccb9f531dc03861cc0992cf6e9657f5a1c102d7e5940197a1bc92b8dd"
+      },
+      "native_lifecycle.py": {
+        "size": 18404,
+        "sha256": "034bcc59e467c1351b2ea7bd6e4816b747ce28145e5ee8f3f8780b7fa9a9aebf"
+      },
+      "normal_mount.py": {
+        "size": 13908,
+        "sha256": "8072ea25a4d45e72d005ff471d7ace11db47d272e6c1fcfea9b8cd1332dcab16"
+      }
+    },
+    "remaining_native_and_adapter_admission": [
+      "No actual process/database evidence exists.",
+      "Complete startup and tool/private-input admission remains unqualified.",
+      "Partial constructor with uncertain state retains handles/quarantine.",
+      "Fresh process transfer is only ordinary-restart/response-loss, not a complete remote lifecycle API.",
+      "No browser/AT/source-variant bridge implemented; registered DEK scrub source is implemented but UNRUN."
+    ],
+    "current_owned_pins": {
+      "HANDOFF.md": {
+        "size": 19039,
+        "sha256": "5b4377d52f6aeaed69f5a089c728a1ca8950e0e697286460d2cec9ae1fa1d2b6"
+      },
+      "native_faults.py": {
+        "size": 27774,
+        "sha256": "6f65f4f470f9876952f59dbb589191dcf904ae0e91fa2b2c50bbbdab051329cc"
+      },
+      "native_fixture.py": {
+        "size": 18155,
+        "sha256": "43eae8e8c34bb3aff34ff273897f02f9429f25a5e2d9059b2b2bbfc3d8d3b69f"
+      },
+      "native_lifecycle.py": {
+        "size": 19771,
+        "sha256": "0c33425678eb83d39b5f0e9effd3f9fb9e107d425f6ec91e34c7fc183731e11d"
+      },
+      "normal_mount.py": {
+        "size": 13908,
+        "sha256": "8072ea25a4d45e72d005ff471d7ace11db47d272e6c1fcfea9b8cd1332dcab16"
+      },
+      "native_recovery.py": {
+        "size": 16091,
+        "sha256": "6122b989817d43de0f73877f72e386f7c936f2a2a495b00e49eccb06af4d2da1"
+      },
+      "fresh_app_child.py": {
+        "size": 6523,
+        "sha256": "2c7e20f804e681db2e42571bd1df2eeac8cf29fa9e7158684fc77895e1272fd3"
+      },
+      "STATIC-CHECKS-RECOVERY.json": {
+        "size": 2281,
+        "sha256": "e6d69b270e6077b2455c1ce87e01ba3fe920922b2adfcc15ed995e03a6a28c77"
+      },
+      "test_setup_custody.py": {
+        "size": 2308,
+        "sha256": "8dd6d9f357d10f92c9d5b7f630a956061b4f64ee8e53931332f4dae25e8c9108"
+      }
+    }
+  }
 }

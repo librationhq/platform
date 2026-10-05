@@ -161,6 +161,9 @@ class NormalMount:
             {"actual_started": self.server.started, "thread_alive": self.thread.is_alive()})
 
     def stop(self):
+        host=self.f.runtime.host
+        if host is not None and getattr(host,"child",None) is not None and not getattr(host,"terminal",False):
+            host.stop_child(self.f.records)
         if self.server is None or self.thread is None:
             raise ApparatusFailure("no owned server handle")
         self.server.should_exit = True

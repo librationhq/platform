@@ -163,15 +163,113 @@ class BarrierCustody:
             raise ApparatusFailure("barrier retirement catalog not empty")
         self.retired = True
 
+class LineageCustody:
+    """Atomic owned lineage DDL with exact catalog signatures and no adoption."""
+    def __init__(self, faults, name, kind):
+        self.f,self.name,self.kind=faults.f,name,kind
+        self.signature=None
+        self.setup_attempted=False
+        self.retired=False
+        self.retirement_attempted=False
+        self.retirement_error=None
+
+    def catalog(self):
+        name=self.name
+        queries=(
+            ("constraints","SELECT c.oid,c.conrelid,c.confrelid,c.contype,c.condeferrable,"
+             "c.condeferred,pg_get_constraintdef(c.oid) FROM pg_constraint c "
+             "JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='spine' AND c.conname=%s",name),
+            ("tables","SELECT c.oid,r.rolname,c.relkind FROM pg_class c "
+             "JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner "
+             "WHERE n.nspname='spine' AND c.relname=%s",name+"_target"),
+            ("functions","SELECT p.oid,r.rolname,l.lanname,p.prorettype::regtype::text,p.pronargs,p.prosrc "
+             "FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+             "JOIN pg_roles r ON r.oid=p.proowner JOIN pg_language l ON l.oid=p.prolang "
+             "WHERE n.nspname='spine' AND p.proname=%s",name),
+            ("triggers","SELECT t.oid,t.tgrelid,t.tgfoid,t.tgisinternal,pg_get_triggerdef(t.oid) "
+             "FROM pg_trigger t WHERE t.tgname=%s",name))
+        return {key:tuple(tuple(row) for row in self.f.owner.execute(sql,(value,)).fetchall())
+                for key,sql,value in queries}
+
+    def prepare(self):
+        if any(self.catalog().values()):
+            raise ApparatusFailure("generated lineage object already exists; never adopt")
+        self.setup_attempted=True
+        name=self.name
+        with self.f.owner.transaction():
+            if self.kind=="check":
+                self.f.owner.execute("ALTER TABLE spine.member_web_attempts ADD CONSTRAINT "+name+
+                                     " CHECK (current_report_id IS NULL) NOT VALID")
+            elif self.kind in {"foreign-key","transaction-exit"}:
+                self.f.owner.execute("CREATE TABLE spine."+name+"_target "
+                                     "(tenant_id uuid,report_id uuid,PRIMARY KEY(tenant_id,report_id))")
+                self.f.owner.execute("ALTER TABLE spine.member_web_attempts ADD CONSTRAINT "+name+
+                    " FOREIGN KEY (tenant_id,current_report_id) REFERENCES spine."+name+
+                    "_target(tenant_id,report_id)"+
+                    (" DEFERRABLE INITIALLY DEFERRED" if self.kind=="transaction-exit" else ""))
+            elif self.kind=="affected-row":
+                self.f.owner.execute("CREATE FUNCTION spine."+name+
+                    "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$")
+                self.f.owner.execute("CREATE TRIGGER "+name+
+                    " BEFORE UPDATE OF current_report_id ON spine.member_web_attempts "
+                    "FOR EACH ROW EXECUTE FUNCTION spine."+name+"()")
+            else:
+                raise ApparatusFailure("lineage DDL selector is not admitted")
+            signature=self.catalog()
+        # Signature is published only after actual setup transaction exit.
+        self.signature=signature
+
+    def retire(self):
+        if self.retired:
+            return
+        if self.retirement_attempted:
+            raise ApparatusFailure("uncertain lineage retirement cannot be retried")
+        self.retirement_attempted=True
+        try:
+            for worker in self.f.runtime.workers:
+                if worker.is_alive():
+                    worker.join(JOIN)
+            if self.f.live_workers() or any(
+                not c.actual.closed and c.info.transaction_status.name!="IDLE"
+                for c in self.f.runtime.owned_connections):
+                raise ApparatusFailure("lineage actor/transaction live; retain objects")
+            with self.f.owner.transaction():
+                actual=self.catalog()
+                if any(actual.values()):
+                    if self.signature is None or actual!=self.signature:
+                        raise ApparatusFailure("lineage ownership/signature uncertain; retain")
+                    name=self.name
+                    if actual["tables"]:
+                        self.f.owner.execute("LOCK TABLE spine."+name+"_target IN ACCESS EXCLUSIVE MODE")
+                        count=self.f.owner.execute("SELECT count(*) FROM spine."+name+"_target").fetchone()
+                        if count!=(0,):
+                            raise ApparatusFailure("lineage target acquired unexpected rows; retain")
+                    if actual["constraints"]:
+                        self.f.owner.execute("ALTER TABLE spine.member_web_attempts DROP CONSTRAINT "+name)
+                    if actual["triggers"]:
+                        self.f.owner.execute("DROP TRIGGER "+name+" ON spine.member_web_attempts")
+                    if actual["functions"]:
+                        self.f.owner.execute("DROP FUNCTION spine."+name+"()")
+                    if actual["tables"]:
+                        self.f.owner.execute("DROP TABLE spine."+name+"_target")
+            if any(self.catalog().values()):
+                raise ApparatusFailure("lineage objects remain after native retirement")
+            self.retired=True
+        except BaseException as error:
+            self.retirement_error=error
+            self.f.runtime.quarantined=True
+            raise
+
 class Faults:
     def __init__(self, fixture, api, actual_app):
         self.f, self.api, self.app = fixture, api, actual_app
         self._owned = False
         self.pending_barriers = []
+        self.pending_lineages = []
 
     @contextmanager
     def _exclusive(self):
-        if self._owned or any(not b.retired for b in self.pending_barriers):
+        if self._owned or any(not b.retired for b in (*self.pending_barriers,*self.pending_lineages)):
             raise ApparatusFailure("overlapping fixture source cuts")
         self._owned = True
         try:
@@ -189,29 +287,8 @@ class Faults:
             original_intake = self.f.damper.intake_report
             original_cursor = self.f.drainer.before_cursor
             original_exit = self.f.drainer.after_transaction
-            restore = []
-            if kind in ("check", "foreign-key", "transaction-exit"):
-                if kind == "check":
-                    sql = "ALTER TABLE spine.member_web_attempts ADD CONSTRAINT " + name + " CHECK (current_report_id IS NULL) NOT VALID"
-                else:
-                    self.f.owner.execute("CREATE TABLE spine." + name + "_target "
-                                         "(tenant_id uuid,report_id uuid,PRIMARY KEY(tenant_id,report_id))")
-                    sql = ("ALTER TABLE spine.member_web_attempts ADD CONSTRAINT " + name +
-                           " FOREIGN KEY (tenant_id,current_report_id) REFERENCES spine." + name +
-                           "_target(tenant_id,report_id)" +
-                           (" DEFERRABLE INITIALLY DEFERRED" if kind == "transaction-exit" else ""))
-                    restore.append("DROP TABLE spine." + name + "_target")
-                self.f.owner.execute(sql)
-                restore.insert(0, "ALTER TABLE spine.member_web_attempts DROP CONSTRAINT " + name)
-            elif kind == "affected-row":
-                self.f.owner.execute("CREATE FUNCTION spine." + name +
-                    "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$")
-                self.f.owner.execute("CREATE TRIGGER " + name +
-                    " BEFORE UPDATE OF current_report_id ON spine.member_web_attempts "
-                    "FOR EACH ROW EXECUTE FUNCTION spine." + name + "()")
-                restore.extend(["DROP TRIGGER " + name + " ON spine.member_web_attempts",
-                                "DROP FUNCTION spine." + name + "()"])
-            elif kind not in ("lookup", "cursor-acquisition"):
+            custody = None
+            if kind not in {"check","foreign-key","transaction-exit","affected-row","lookup","cursor-acquisition"}:
                 raise ApparatusFailure("unqualified lineage fault selector")
 
             armed = False
@@ -257,25 +334,44 @@ class Faults:
                     cut.observe("transaction-exit", constraint_name=name,
                         original_sqlstate=error.sqlstate,
                         actual_transaction_status=self.f.drainer.info.transaction_status.name)
-            if kind == "transaction-exit":
-                self.f.drainer.after_transaction = after_exit
-            self.f.damper.intake_report = intake
-            if kind == "cursor-acquisition":
-                self.f.drainer.before_cursor = cursor_acquisition
-            else:
-                self.f.damper.link_ordinary_receipt = link
             try:
+                # Protection begins before any DDL or hook installation.
+                if kind in {"check","foreign-key","transaction-exit","affected-row"}:
+                    custody=LineageCustody(self,name,kind)
+                    self.pending_lineages.append(custody)
+                    custody.prepare()
+                if kind == "transaction-exit":
+                    self.f.drainer.after_transaction = after_exit
+                self.f.damper.intake_report = intake
+                if kind == "cursor-acquisition":
+                    self.f.drainer.before_cursor = cursor_acquisition
+                else:
+                    self.f.damper.link_ordinary_receipt = link
                 yield cut
             finally:
+                primary=sys.exc_info()[1]
                 self.f.damper.link_ordinary_receipt = original_link
                 self.f.damper.intake_report = original_intake
                 self.f.drainer.before_cursor = original_cursor
                 self.f.drainer.after_transaction = original_exit
-                # A live worker/transaction forbids premature fixture retirement.
-                if self.f.drainer.info.transaction_status.name != "IDLE":
-                    raise ApparatusFailure("fault retirement while actual transaction remains live")
-                for sql in restore:
-                    self.f.owner.execute(sql)
+                try:
+                    if custody is not None:
+                        custody.retire()
+                    else:
+                        for worker in self.f.runtime.workers:
+                            if worker.is_alive():
+                                worker.join(JOIN)
+                        if self.f.live_workers() or self.f.drainer.info.transaction_status.name!="IDLE":
+                            self.f.runtime.quarantined=True
+                            raise ApparatusFailure("lineage actors remain live; retain handles")
+                except BaseException as cleanup:
+                    self.f.records.error("lineage-retirement",{"kind":kind},cleanup)
+                    if primary is None:
+                        raise
+                    try:
+                        primary.witness_cleanup_error=cleanup
+                    except BaseException:
+                        pass
 
     @contextmanager
     def drain_barrier(self, phase):
@@ -365,7 +461,7 @@ class Faults:
 
     def retire_pending(self):
         # Called before fixture connection closure; unknown prior retirement never retried.
-        for custody in self.pending_barriers:
+        for custody in (*self.pending_barriers,*self.pending_lineages):
             custody.retire()
 
     @contextmanager
