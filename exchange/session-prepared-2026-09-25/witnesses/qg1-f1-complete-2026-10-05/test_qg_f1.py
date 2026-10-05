@@ -105,7 +105,8 @@ class CandidateWrapper(BaseRoute):
 
 class F1IndependentControls(unittest.TestCase):
     def serve(self, path, *, guarded=False):
-        # No lifespan context or remote socket; real app's ASGI request only.
+        # TestClient enters the real app lifespan; requests use its ASGI transport.
+        # Startup/shutdown and their source/runtime effects require qualification.
         with TestClient(guard.app) as client:
             answer = client.get(path)
         self.assertEqual(answer.status_code, 401 if guarded else 200,
@@ -151,6 +152,40 @@ class F1IndependentControls(unittest.TestCase):
             Mount("/console", routes=[opaque])])]
         self.assertFalse(hasattr(opaque, "path"))
         self.pathless_requirement(mounts, "/api/console/qg-owned-inherited")
+
+    def test_F1_root_empty_string_location_is_explicitly_refused(self):
+        path = "/api/console/qg-owned-root-empty_string"
+        opaque = PathlessLeaf(leaf(path))
+        opaque.path = ''
+        self.assertTrue(hasattr(opaque, "path"))
+        self.assertEqual(opaque.path, '')
+        self.pathless_requirement([opaque], path)
+
+    def test_F1_root_none_location_is_explicitly_refused(self):
+        path = "/api/console/qg-owned-root-none"
+        opaque = PathlessLeaf(leaf(path))
+        opaque.path = None
+        self.assertTrue(hasattr(opaque, "path"))
+        self.assertEqual(opaque.path, None)
+        self.pathless_requirement([opaque], path)
+
+    def test_F1_inherited_empty_string_location_is_explicitly_refused(self):
+        opaque = PathlessLeaf(leaf("/qg-owned-inherited-empty_string"))
+        opaque.path = ''
+        self.assertTrue(hasattr(opaque, "path"))
+        self.assertEqual(opaque.path, '')
+        mounts = [Mount("/api", routes=[
+            Mount("/console", routes=[opaque])])]
+        self.pathless_requirement(mounts, "/api/console/qg-owned-inherited-empty_string")
+
+    def test_F1_inherited_none_location_is_explicitly_refused(self):
+        opaque = PathlessLeaf(leaf("/qg-owned-inherited-none"))
+        opaque.path = None
+        self.assertTrue(hasattr(opaque, "path"))
+        self.assertEqual(opaque.path, None)
+        mounts = [Mount("/api", routes=[
+            Mount("/console", routes=[opaque])])]
+        self.pathless_requirement(mounts, "/api/console/qg-owned-inherited-none")
 
     def test_actual_include_resolver_and_dependency_remain_positive(self):
         probe = APIRouter()

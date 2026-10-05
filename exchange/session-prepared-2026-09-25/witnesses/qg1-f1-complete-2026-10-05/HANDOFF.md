@@ -35,3 +35,13 @@ Actual AST parsing/compile checks do not execute source or import any subject. T
 Earlier full-guard display24fca2 was truncated; prior accepted partial source review and bounded actual function/AST reads supply the basis, not a claim of complete new display. D1/D2 accepted historical evidence remains at its true scope; no old target rerun has occurred merely for counts.
 
 No imports/tests, acquisition, provider/account/private configuration, SQL, DB/Docker, resource probe, permission experiment, gate/CI, act1/R123/register, guard correction, sealed/source edit outside this package or push occurred. The local source checkpoint is unaccepted; different source/operation checks and meaningful baseline must precede the separate product cure.
+
+## Independent-review successor: explicit empty locations and lifespan precision
+
+The original 09797f600f87b28a8418d29ebec530d3a244d97c checkpoint and its preceding text remain historical. N's independent source door6672/e0bb407d9c241f6963f3663035d6fd4d06c49efa1e455f1e1fc2004ce281b7ec identified two finite corrections. Root authorized this ordinary source successor.
+
+Four separately selected methods add real-served explicit path='' and path=None leaves at root and inherited mount contexts. They retain the genuine APIRoute delegate/dependant, exact GET200 marker prerequisite and explicit unresolved/refusal assertions. The two original absent-path cases remain literal and selected. Separate methods keep all six location cases observable even when an earlier requirement fails. A repair testing only hasattr(path) cannot satisfy the added requirements. Original21 plus independent16 now makes37 selected methods, all UNRUN; the preceding33-method count is superseded for this successor.
+
+The serve comment now states that with TestClient enters the actual application lifespan. The fixed child and route-table restoration remain unchanged. Actual startup/shutdown closure and the no-DB claim must be qualified before launch; ASGI transport does not excuse lifespan effects. No import or execution occurred. The proposed120/2/2 envelope still needs ordinary QG applicability judgment for the full37-method programme, with no borrowed API registration.
+
+Only test source, programme bindings and owned records change. Inert AST/compile and exact selected-name checks are source checks, not behavior. All prior runtime/held-verifier/custody/source prerequisites remain unresolved at their stated scope. No guard/product correction, supplier acquisition, witness run or future automatic retry is granted.

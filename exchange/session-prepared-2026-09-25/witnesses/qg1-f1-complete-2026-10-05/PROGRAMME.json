@@ -22,6 +22,17 @@
     "exact cached package root",
     "new private RESULT.json"
   ],
+  "correction": {
+    "all_original33_selectors_retained": true,
+    "four_explicit_empty_or_none_serving_cases": [
+      "test_F1_root_empty_string_location_is_explicitly_refused",
+      "test_F1_root_none_location_is_explicitly_refused",
+      "test_F1_inherited_empty_string_location_is_explicitly_refused",
+      "test_F1_inherited_none_location_is_explicitly_refused"
+    ],
+    "predecessor": "09797f600f87b28a8418d29ebec530d3a244d97c",
+    "source_only": true
+  },
   "custody": "owner700 exclusive homes/private600 metadata+streams, inspected prelaunch before launch, original native handle/polls/terminal/source-after joins; no private invocation saved",
   "environment_web_dist": "actual source-relative web/dist presence/mounting owed; no build/copy/acquisition",
   "fixed_child": {
@@ -34,8 +45,8 @@
     "status": "Q62 unanswered; body unread; eager closure below it unknown"
   },
   "independent_source": {
-    "bytes": 13935,
-    "sha256": "25757e24d967ce01642e271bdd5a098dd721b4de79cdd751c80cc14ce16547ea"
+    "bytes": 15562,
+    "sha256": "e3300da0d5f6f4830dc7b66f59b1c69b7872a29af7d60e1d92cc886732475cdf"
   },
   "limits": [
     "No imports/tests/DB/Docker/provider/network/acquisition/guard correction/CI/binding/push",
@@ -44,12 +55,20 @@
   ],
   "meaningful_red": [
     "test_F1_root_pathless_dependant_is_explicitly_refused",
-    "test_F1_mount_prefix_is_not_child_location_evidence"
+    "test_F1_mount_prefix_is_not_child_location_evidence",
+    "test_F1_root_empty_string_location_is_explicitly_refused",
+    "test_F1_root_none_location_is_explicitly_refused",
+    "test_F1_inherited_empty_string_location_is_explicitly_refused",
+    "test_F1_inherited_none_location_is_explicitly_refused"
   ],
   "new_method_names": [
     "test_real_serving_and_concrete_ungated_census_positive",
     "test_F1_root_pathless_dependant_is_explicitly_refused",
     "test_F1_mount_prefix_is_not_child_location_evidence",
+    "test_F1_root_empty_string_location_is_explicitly_refused",
+    "test_F1_root_none_location_is_explicitly_refused",
+    "test_F1_inherited_empty_string_location_is_explicitly_refused",
+    "test_F1_inherited_none_location_is_explicitly_refused",
     "test_actual_include_resolver_and_dependency_remain_positive",
     "test_nonempty_low_priority_serving_census_and_omission_restoration",
     "test_low_priority_duplicate_occurrences_keep_shadow_refusal",
@@ -90,7 +109,7 @@
   "preconditions": "GET200 and exact harmless marker precede named census-refusal assertion. Setup/import/errors/skips/timeouts/no-tests are apparatus failures. Native1 alone is not semantic red.",
   "proposed_bounds": {
     "kill_join_seconds": 2,
-    "reason": "finite diagnostic envelope for33 sequential methods, real app import/TestClient lifespans and10000-occurrence/depth controls; no gate timeout change",
+    "reason": "finite proposed diagnostic envelope for37 sequential methods, real app import/TestClient lifespans and10000-occurrence/depth controls; QG numerical applicability still pending; no gate timeout change",
     "registration": "QG applicability is pending; API PS155 is not borrowed",
     "seconds": 120,
     "terminate_join_seconds": 2
@@ -109,7 +128,7 @@
   ],
   "retirement": "TestClient contexts close; owned route/declaration/lifespan/handler snapshots restore; child reap before owned temp cleanup; no global absence proof",
   "schema_version": 1,
-  "sequence": "21 actual incumbent methods then12 new independent controls, no narrowed discovery",
+  "sequence": "21 actual incumbent methods then16 new independent controls, no narrowed discovery",
   "source_base": "a77776208b8976c197788c96746cc24d3bf49eb2",
   "status": "UNRUN_UNARMED_HELD_EDGE_RUNTIME_QUALIFICATION_OWED",
   "tree": "5a44b30c4d53ba75b8f549ae9266513b1fdce457"

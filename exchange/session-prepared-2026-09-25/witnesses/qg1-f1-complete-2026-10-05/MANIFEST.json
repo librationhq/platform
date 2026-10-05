@@ -1,4 +1,5 @@
 {
+  "all37_unrun": true,
   "base": "a77776208b8976c197788c96746cc24d3bf49eb2",
   "base_tree": "5a44b30c4d53ba75b8f549ae9266513b1fdce457",
   "branch": "codex/qg1-f1-witness-20261005",
@@ -9,24 +10,24 @@
       "sha256": "544fdd4721e9ca63c6f2d2566f9e9b3acab6d4551f6963487c492ca2aee003c3"
     },
     "HANDOFF.md": {
-      "bytes": 7136,
-      "sha256": "01555a52c4ebf3827e2590896f161af4d1d9796f983c3a319a8d1b147835b8d9"
+      "bytes": 8944,
+      "sha256": "ba32bebfc2b01226b11a18935c9b36ef9b363fbbd3941677cd1d65f81c161184"
     },
     "PROGRAMME.json": {
-      "bytes": 6036,
-      "sha256": "6573e69d5db2b12f0fae9d43af62236fdde52e34ae1f032ecb1b6fa7088453fc"
+      "bytes": 7059,
+      "sha256": "5b321cdb7eb5c2e5237879ff4240dbce16fb96a2264757a036fd6839a458e60d"
     },
     "STATIC-CHECKS.json": {
-      "bytes": 825,
-      "sha256": "a1a6de97020a16b295e75476a4075df2e57b4766ed297dc014df11f3b0430c8a"
+      "bytes": 1295,
+      "sha256": "9278a8bdbbd2c413986516a0b40f5dd75ece98db394faafcee56a302ee7892be"
     },
     "run_qg.py": {
       "bytes": 4183,
       "sha256": "19a56b65eca25c2384703801dfbdce40e07ff9c83aa78d50d650f667b6c11752"
     },
     "test_qg_f1.py": {
-      "bytes": 13935,
-      "sha256": "25757e24d967ce01642e271bdd5a098dd721b4de79cdd751c80cc14ce16547ea"
+      "bytes": 15562,
+      "sha256": "e3300da0d5f6f4830dc7b66f59b1c69b7872a29af7d60e1d92cc886732475cdf"
     }
   },
   "guards_products_and_held_sources_unchanged": true,
@@ -36,5 +37,6 @@
   "runtime_edge_pending": "Q62 verifier and actual cached startup/env/native closure; no private runtime literal saved",
   "schema_version": 1,
   "status": "SOURCE_ONLY_UNRUN_UNACCEPTED",
+  "successor_of": "09797f600f87b28a8418d29ebec530d3a244d97c",
   "witness_native_tests": 0
 }
