@@ -1,0 +1,21 @@
+# ACT selected-manifest metadata — independent result door, 2026-10-05
+
+**PASS at selected-manifest metadata scope only.** D authored the fixed reader; N independently qualified its source/literal, root executed it once, and N checked the actual closed result. This is T1 ordinary evidence off activation. It supplies no startup, relay, SQL, E, supplier-presence or new layer-integrity acceptance.
+
+## Actual result and identities
+
+The original root tool e2eea1 completed with native exit0 and no session/continuing handle. Its complete returned JSON reports exactly the fixed 3149-byte selected OCI arm64 manifest, SHA256 `46481fb03d04f9160a2373d305f769eb34040fc866e7bd74b8f5b84a50cc2952`, with15 ordered descriptors. Every descriptor has a SHA256 digest, OCI gzip-layer media type and a positive integer size. No other platform/attestation object, config field, layer payload or decompression was read by this operation. Archive header indexing serves the single fixed-member selection; no filesystem extraction occurred.
+
+The saved-after-execution receipt `08-MANIFEST-METADATA.json` is4704 bytes / SHA256 `c36ad4c446a9807c9a3513e21606f009a0479420bad40d7b54daed3a12078d15`. Its unchanged pre-execution command is4217 / `2d128ac20df4d6dfa4904544c513c7f92930f2700bfcd0b5a51b63e18592e878`; intent1402 / `fb435f15290e588a3b1ea6e505d3f1d789d3585200ce846f6e4d851edc39463f`; reader source3550 / `8f1841eacf046fa523aa72db2a6052771006f68a05c7c57aa318dd1892223d70`. The exact POSIX four-character apostrophe escape is preserved; D's earlier shlex.quote description was corrected additively, with no literal change.
+
+N read the entire actual receipt and returned JSON at4c9a4e and independently joined prior command/intent identities and all15 descriptor fields at5e4b88. Receipt, command and intent are current-owner0600 regular nonlink/singlelink files under the retained current-owner0700 parent. Prior source/literal review9e2940 and saved pre-execution custody444c2a remain applicable. Registration joins the2213-byte PS156 append SHA256 `c21f3435cd11c7f2fce142b792384ef9a6d17a2b7e44c4cc014a3aa194b517e4`; actual root preflight49cd4b is attributed, not independently rerun here.
+
+Complete tool-output bytes2962 / SHA256 `48424df1f095fb95f0d79f6c19084651ba2bc0f7a73dda6acf979f54a900c23d` remain private. The canonical15-descriptor array is2350 / `5c2f58c23120a6252fba4d2c497cf67fcc56b6a72cc224f3af2b2ea4017c8aff`, using UTF-8 JSON with sorted keys, compact comma/colon separators and no final LF. No raw inventory or concrete private coordinates are published in this door.
+
+## Prior evidence join and limits
+
+Archive SHA256 `2e0be6b5d6158faf5bf257dee67b234674c10e27fd3571e460507cb35f1b2700` is explicitly a prior reference; the08 operation did not rehash the archive. Its before/after selected-read custody/stability checks support this observation, not a fresh whole-archive integrity claim.
+
+The existing accepted R5 source fact3190 / `38a0235a157fe0dfb573638f0ff34f1d7de9ab54783a9ad823b7db99d837d4de` names this same selected manifest/archive and15 ordered decoded diffIDs. A positional representation may pair those prior decoded IDs with08's newly observed compressed descriptors. N mechanically checked this identity/order join only: the15 objects `{compressed_sha256,decoded_sha256}` (digest prefixes removed) canonicalize to2596 / `68c578a5930f4577c5970e579e31618968f1871ac6578d9c4db964809db6103b`. This represents separately earned observations;08 did not decompress layers or newly prove those compressed/decoded pairs. Root must compose any authenticated integrity input from the actual accepted prior evidence and this bounded door; the reader produced no approval record.
+
+Before/after tool clocks16:51:23 and16:51:31 UTC are observation clocks. The receipt honestly leaves native start/end/duration null; tool wall metadata is not asserted as native elapsed time. Separate native stdout/stderr descriptors were not exposed and are not inferred from the complete tool-returned output. No prior00–07 stage was rerun. N performed no archive read, subject import, native rerun, resource, SQL, socket, source/index mutation or export. PR307 source defects and every specific hold remain unaffected.
