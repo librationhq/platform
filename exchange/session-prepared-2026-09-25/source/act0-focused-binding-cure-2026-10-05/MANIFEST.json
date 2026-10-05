@@ -1,0 +1,110 @@
+{
+  "author": "A; different N/root adjudicate",
+  "authority": "Root PR304 finite stale transitive fixture binding continuation; no runtime authority",
+  "changed_assignments": [
+    "ORACLE",
+    "ORACLE_BYTES",
+    "ORACLE_SHA256"
+  ],
+  "documentation_history": {
+    "delta": "append exact completed private operation metadata and preserved inert buffer failure; witness bytes unchanged",
+    "prior_handback": {
+      "bytes": 2560,
+      "sha256": "07f3c632ced69f68b23591de3a3671a1efc2f49fb6cc867750c3f795cf6d59a6"
+    },
+    "prior_manifest": {
+      "bytes": 3176,
+      "sha256": "4f465750569a125df3e5ba1d72f2829363b8daae1b8cbd8c52a23cbea7f71b1a"
+    }
+  },
+  "fixture": {
+    "bytes": 58887,
+    "path": "exchange/session-prepared-2026-09-25/source/act0-tmpfs-cure-2026-10-05/test_act0_owned_support.py",
+    "sha256": "d24dc553afac87dccca509fffd63e4985c17fba76bc2a6ffdb543696856e3151"
+  },
+  "limits": [
+    "Original source and failed evidence retained",
+    "No helper/product/E assertion change",
+    "No imports, tests, resources, probes, Git or native retry",
+    "Full successor unit and native acceptance remain unarmed"
+  ],
+  "output_files": {
+    "HANDOFF.md": {
+      "bytes": 3458,
+      "sha256": "29905de833969e37829c3e674ca4a1ea926523cffc53816ee71fadcef277fd38"
+    },
+    "test_act0_support_corrections.py": {
+      "bytes": 18662,
+      "sha256": "4e03389fe4520fdf33b4e9291f39403575d681733e8ce0df1ad120a7eaf236be"
+    }
+  },
+  "predecessor": {
+    "bytes": 18668,
+    "path": "exchange/session-prepared-2026-09-25/witnesses/act0-support-corrections-2026-10-04/test_act0_support_corrections.py",
+    "sha256": "728ba148797bf8ed4bdfeae9cfc1019e790826c2b8ee198b6efee28baf148894"
+  },
+  "preserved_support_source_commit": "015d93187779dc6c30ad01e180e81094cb8ba6ab",
+  "private_unit_proposal": {
+    "bindings_only": [
+      "FOCUSED and its one WITNESS_CLOSURE row at all three levels",
+      "fresh OUT/INNER/SCRATCH/private proposal/admission path",
+      "derived controller/child hash spans"
+    ],
+    "bounds": {
+      "child_wait_seconds": 60,
+      "kill_reap_grace_seconds": 2,
+      "outer_signals_controller": "NONE",
+      "outer_wait_seconds": 90,
+      "term_grace_seconds": 2
+    },
+    "derived_child": {
+      "bytes": 17404,
+      "sha256": "596e865c55a0369fc690d23c851655fc3389efa40c57c6af5fdc6923e341ee5b"
+    },
+    "derived_outer": {
+      "bytes": 14498,
+      "sha256": "61d5d0b7dfbdf464ee894a1b0f15294f5910952d1e739f3c8abdef1c1a962124"
+    },
+    "existing_road": "exchange/session-prepared-2026-09-25/witnesses/act0-support-a2-operation-2026-10-04/RUN-PROPOSAL.md",
+    "frozen_files": {
+      "ADMISSION.json": {
+        "bytes": 583,
+        "sha256": "52754dcc2f7a5a242a85859368b0cc7367eaa813d8df45f1857f0b1e5cf039f5"
+      },
+      "CONTROLLER.py": {
+        "bytes": 31511,
+        "sha256": "9f4e000e346dad70d1c8ef1e60386484bef512465a6c69445ca485dd5b8dd7a0"
+      },
+      "CUSTODY.json": {
+        "bytes": 1172,
+        "sha256": "1e44ca1f39fcf9c9c47c99e14c35ee6ea015d8425310e45e1b781b21fcd60740"
+      },
+      "INVOCATION.json": {
+        "bytes": 21515,
+        "sha256": "efb18754808cff67f9685689cf4a3a0b694e2519824245fd373d849454e48b80"
+      }
+    },
+    "new_reference": "act0-focused-binding-unit-invocation-20261005/INVOCATION.json",
+    "predecessor_pin": "21041/18699537b7b7624fbdd6f075b27d4a004288103546d1ea417f6bd011ac836b9a",
+    "predecessor_reference": "act0-tmpfs-cure-unit-invocation-20261005/INVOCATION.json",
+    "selected_count": 26,
+    "status": "Frozen source/operation proposal; all26 UNRUN pending separate differentN/root qualification and dispatch",
+    "unchanged_subject_root": "exchange/session-prepared-2026-09-25/source/act0-tmpfs-cure-2026-10-05"
+  },
+  "schema": "ACT0-FOCUSED-FIXTURE-BINDING-CURE-v1",
+  "selectors": [
+    "act0_support_corrections_unit.SupportCorrections.test_R1_uncertain_removal_reentry_never_replays",
+    "act0_support_corrections_unit.SupportCorrections.test_R2_real_unittest_subtest_assertion_and_error"
+  ],
+  "static_verification": {
+    "AST_equal_after_only_three_binding_values_normalized": true,
+    "AST_function_nodes": 14,
+    "all_functions_unchanged": true,
+    "compile_only": true,
+    "literal_reverse_equals_predecessor": true,
+    "sibling_path_resolution": "parents[1] at new source package resolves the unchanged corrected fixture sibling",
+    "source_import_or_execution": false
+  },
+  "status": "SOURCE_ONLY_UNRUN",
+  "tier": "T2 off activation cliff"
+}
