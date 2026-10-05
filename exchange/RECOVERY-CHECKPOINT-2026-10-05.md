@@ -78,3 +78,25 @@ B PR322 has normally merged as main 2ba82fec95173aebb808250c06770e76537fdaa5, ex
 The existing fresh-clone source proof remains limited to main 71fde761e0d4fc10600ab48fbc73613ab5d5b6b9; it is not runtime reproduction or proof of these newer main revisions. This checkpoint makes the selected public records recoverable after normal backup publication, not private native captures, local historical commit graphs or private custody. Original refused continuation ancestry, raw D1/private evidence and Q59 account-link export holds remain unchanged. No product, checker, workflow, runtime or main-history change is made here.
 
 DL1 wording clarification: “original false-clean receipt” above means the preserved failed clean-status assertion and the separately labeled later clean=false metadata. No original successful 04 source-postcheck or falsely successful receipt is claimed.
+
+## Final DL1 signatures and current witness work — 2026-10-05 04:48:27 UTC
+
+This adds nine exact newly authored ordinary records, absent from the refused checkpoint. It copies no refused ancestry, private capture, proposal body or local account coordinates.
+
+- `exchange/session-prepared-2026-09-25/doors/CODEX-DL1-PR323-FIRST-INDEPENDENT-LANDING-DOOR-2026-10-05.md` — 8232 bytes; SHA256 `1ed1f7c12ddc95a75c356368312f6540aaeb61df43a91df9347f4e6cb4c9b1b0`.
+- `exchange/session-prepared-2026-09-25/doors/CODEX-DL1-PR323-SECOND-INDEPENDENT-LANDING-DOOR-2026-10-05.md` — 14104 bytes; SHA256 `dcd03a0a74812967efa5ecf9d14377aeb7de26b5dc3498a4f4d8104a490d69d3`.
+- `exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-E-R2-NATIVE-RESULT-INDEPENDENT-DOOR-2026-10-05.md` — 8704 bytes; SHA256 `a9d6c8229a3cff0dfae6b33a4bcd9c9211f387d8ead7f18c485a02fb3406509d`.
+- `exchange/session-prepared-2026-09-25/makers/CODEX-ACT0-E1-E4-R244-R2-OPERATOR-HANDBACK-2026-10-05.md` — 4146 bytes; SHA256 `7e9fb90e866e92119a274f9a24a9f09185fe153911dfb852f04d98bed282a66d`.
+- `exchange/session-prepared-2026-09-25/investigations/CODEX-ACT0-E-R2-HOST-CONNECTION-DIAGNOSIS-2026-10-05.md` — 5965 bytes; SHA256 `5d70f3039d6bcc3ab07393f882e6ba5116d682943c1c2aad317de5632f5cb240`.
+- `exchange/session-prepared-2026-09-25/investigations/CODEX-RET1-U4-R5-FULL-INSTALLATION-INVOCATION-PREPARATION-2026-10-05.md` — 6309 bytes; SHA256 `5afaed78e35b44a4bc04769dd9d3925c36fd0b7909cff75564bec2c1d4414e9f`.
+- `exchange/session-prepared-2026-09-25/briefs/CODEX-DL1-PR323-SECOND-INDEPENDENT-LANDING-DOOR-2026-10-05.md` — 6049 bytes; SHA256 `551408ff01702923e4e7496e6d8b139048ed64d92c79e0fa7179d2bb864f92b8`.
+- `exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-INDEPENDENT-WITNESS-MAKER-2026-10-05.md` — 7354 bytes; SHA256 `e2f24919832fd6c129b47c9810bd29a6eaf79a5869f4c23881bc42915553812d`.
+- `exchange/session-prepared-2026-09-25/doors/CODEX-ACT0-FOCUSED-BINDING-26-RESULT-INDEPENDENT-DOOR-2026-10-05.md` — 6995 bytes; SHA256 `f7ee173bf28aee6868147a03368090931b18061d0a4c03e9a60ef73c6b8764d1`.
+
+The two independent nonbuilder signatures pass for PR323 at head708c3c6f7f4f28a8b7ad359f5b0973cebd9aeaba, base2ba82fec95173aebb808250c06770e76537fdaa5 and tested tree7c955145539935622324d9841ac118f33c43f2e1. Root read both reports and the exact public automated could-not-judge result. All required checks and the advisory code-review job passed; the automated landing door's harness failure supplied no verdict. Standing rules28/155 apply without changing protections. This checkpoint precedes normal landing; no merge is claimed here.
+
+ACT's corrected support26 result passed at its recorded scope. The subsequent four-E native attempt failed in class setup before any method. Bounded retirement was accepted. The retained inspection shows requested loopback publication but empty effective ports; Unix-socket readiness did not prove host connectivity. The source diagnosis is preserved; no new run or transport cure is accepted. RET R5 has a frozen private proposal and remains unarmed. Root is checking whether its internal-network arrangement shares that transport prerequisite before another installation run.
+
+The LED witness assignment is active in its isolated worktree: a separate author prepares complete fictional witnesses and the source-bound first-red proposal. The nine-file real source baseline proposal remains locally preserved at continuationdd89cacf, not remotely copied here or operationally approved. Its106 final cell hashes and all16 measured floors remain owed. Q59/Q60 are still unanswered; their exact scopes stay held.
+
+Main remains2ba at this recording, with B-main CI successful. The older source-clone proof remains limited to71fde; no operational stranger reproduction or new clone is claimed. Private evidence and excluded D1 files retain their custody holds. This normal evidence-branch checkpoint preserves these nine records only; it is not a backup of the full continuation graph or a Phase1 completion claim.
