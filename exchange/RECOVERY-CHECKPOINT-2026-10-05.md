@@ -54,3 +54,13 @@ Local continuation ab871c52bee692593a6199246c8f402ac45adb4b preserves current ow
 The already-settled PR300 correction applies:800000 caps the actual inlined triple-dot PR diff, not the whole private evidence archive. Preserve complete evidence and measure the actual final range. No cap increase, waived review, founder decision or test reduction follows.
 
 Resume from the latest available reviewed records; recover local-only work through its authorized custody, not by treating this pointer as its contents. D operates B, A repairs ACT support, N checks, and root integrates. Q59's specific step stays stopped until answered; unrelated work continues. Cost remains parked and all safety, privacy, sealed, paid and real-use restrictions remain.
+
+## B local-result preservation and current next work — 2026-10-05
+
+The copied independent B result door is `exchange/session-prepared-2026-09-25/doors/CODEX-L12-B-FULL-LOCAL-RESULT-INDEPENDENT-DOOR-2026-10-05.md`: 7611 bytes, SHA256 `2ddf566f96ead1f9a63725493742abbe3fdf189f4e7c4fb6693e3eecbea576d3`. It records the accepted bounded five-command local result, warnings, two waivers, missing inner counts, original failed cleanliness receipt and qualified opaque custody; private raw evidence remains local.
+
+B final branch `codex/l12-b-final-attestation-20261005` is at `ba4a3e8beed71f710b9557affecd5d32b551c367`, with the tested tree unchanged. Normal push succeeded and PR322 exists; required hosted CI and normal landing remain pending at this checkpoint. Main was last verified at `e961009eafb54edd1fabae40b7c98726bd23cbfa`. DL1 source `7acd6493d87c7025edad5a76fb2881c8a25c4f4b` composes the accepted A2 and frozen B records; its new combined gates remain pending and old-revision results retain their scope.
+
+ACT storage-instrumentation source `015d93187779dc6c30ad01e180e81094cb8ba6ab` is preserved locally. Its subsequent 26-selector unit attempt ran 26 with 25 successes and one stale-fixture setup error; this is not four-E product evidence. The focused binding correction is independently source/operation-qualified and UNRUN, with original source and failed evidence retained. LED's original Q33 report remains unavailable and unsaved. Q59's specific source edit remains held; its payload is not included here.
+
+This two-file checkpoint preserves ordinary accepted evidence and navigation only. It copies no current continuation tail, held checkpoint ancestry, source package, private proposal, raw capture or account coordinate. Private custody is not remotely recoverable from public digest references. No product, clone, runtime reproduction, CI or new landing acceptance is inferred.
