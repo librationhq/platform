@@ -498,3 +498,21 @@ Backup confirmations: d07d0a22a629f5b422a00daeedf64caa3467ef59 and602c5fafd246f3
 ### Current work — 2026-10-05T05:55:38.637701+00:00
 
 W4 meaningful red is independently accepted; N is making the complete staged disposition instrument. A is checking the finite fictional selector-heading mismatch before D repairs fixtures. All original witness/source evidence remains preserved. ACT selected executable failed before payload; root/D verified removal acknowledgement plus corrected exact-ID absence, with the initial false closure retained and withdrawn. No native programme is armed; transport cure and RET R5 remain unproved. Main a2eed and prior CI/source-clone facts stand. Q59/Q60 remain held.
+
+
+### Delivery update — 2026-10-05 06:29:23 UTC
+
+- **Integrated main:** a2eed0df retains the completed DL1 witness/evidence milestone and source-only clone proof. No new application behavior or Phase1 completion is claimed.
+- **LED1 instrument:** first complete staged implementation cfb1 is local. Root read its full source; A found one malformed-path defect now with N for repair. External operational baseline/pins remain unbound; no runtime acceptance.
+- **Independent LED witnesses:** four corrections independently accepted as source and remotely backed at f41 on codex/led1-witness-anchors-20261005. Two further controls are local4ca; one malformed-path control follows. D makes, A/root review. One12-method API programme is being qualified; no launch yet.
+- **ACT/RET:** original setup/executable failures and bounded retirement remain recorded. A finite private image-source proposal is unarmed; no transport result or retention proof added.
+- **Next dependency:** frozen instrument and corrected witnesses -> different source/command checks -> actual API results -> serial real ledger/baseline/pins and binding -> normal full-gate integration. Actual person journeys,16floor measurements and operational stranger reproduction remain required.
+
+Q59/Q60 remain held; unaffected source and review work continues. C/held ancestry and sensitive evidence stay local. Main and existing safe backups retain their recorded identities; new local work is not called remotely recoverable until a verified normal push.
+
+
+### Delivery update — 2026-10-05 06:45:03 UTC
+
+LED source milestone: final instrumentb469 and final independent witnessab4 passed distinct source/disclosure checks and are remotely verified on their separate normal backup branches. The malformed-path defect and named witness coverage gaps are corrected in source; no successor test has run. D is freezing one12-method API programme, A reviews the actual command, and root retains dispatch/result responsibility. Normal imports, actual baseline/cells/pins, binding and full landing remain later dependencies.
+
+Safe record backup6d24d4ae is remote-equal and clean. Maina2eed's integrated DL1 evidence remains the last main milestone; no new person capability/floor/runtime-clone claim. ACT source proposal is private and unarmed; Q59/Q60 remain held. Source preservation has advanced; behavioral acceptance remains the next measurable step.
