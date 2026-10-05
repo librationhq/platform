@@ -1,0 +1,41 @@
+{
+  "APPROVED_INPUTS_still_None": true,
+  "accepted_record_manifest": [],
+  "all53PENDING_preserved": true,
+  "all_condition_words_rows_states_evidence_floors_progression_equal_609": true,
+  "api_exact_b469": true,
+  "available_whole_byte_joins": 25,
+  "baseline_version": 6,
+  "conditions": 457,
+  "fixed_new_snapshots": 5,
+  "full320_ID_pin_without_terminalLF": "0aebd07356ad023166db1c4dbb32d626003bc8ffe035ef417745adc289bcfe32",
+  "held5a_not_ancestor": true,
+  "history_609_prefix_equal": true,
+  "holds": 53,
+  "ledger_and_raw_ID_file_equal_609": true,
+  "literal_pointer_type_value_order_equal": true,
+  "literal_view_complete_row_count": 19984,
+  "normal_checker_sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+  "obligations": 343,
+  "overlaps": 51,
+  "progression_records": [],
+  "retained_errors": [
+    "c6fb64 KeyError progression_policy final map-only check; corrected by separate inert verification",
+    "f11b7b partial private redaction mistake plus IndexError; coordinate not persisted in staged/public files",
+    "f7116a label literal_view_rows originally counted two code cells per row; corrected denominator in final receipts"
+  ],
+  "rows": 320,
+  "runtime_binding_gates_push": false,
+  "scope": "Complete inert source/JSON/byte/AST/compile verification; no subject import/execution",
+  "selector_occurrences_actual_anchor_and_span_equal": 510,
+  "source_identity_changes": [
+    "LEDGER",
+    "IDS",
+    "CHECKER",
+    "ERRATUM",
+    "OLD_BRIEF"
+  ],
+  "source_representation_not_approval": true,
+  "source_request_path_ref_digest_joins": 25,
+  "witness_files_exact_ab4": 40
+}

@@ -1,0 +1,38 @@
+{
+  "all_holds_pending": true,
+  "api_unchanged": true,
+  "checker_changed_functions": [
+    "_refusals"
+  ],
+  "checker_changed_literal": "IDS_PINNED full320",
+  "conditions": 457,
+  "exact_available_byte_joins": 23,
+  "full_id_pin": {
+    "boundary": "LF-joined splitlines without terminal LF",
+    "count": 320,
+    "raw_file_bytes": 4117,
+    "raw_file_sha256": "2e2e13b38f3596324ccc04a9ede6ebec6bee57050e89d1b452deef4c84031644",
+    "sha256": "0aebd07356ad023166db1c4dbb32d626003bc8ffe035ef417745adc289bcfe32"
+  },
+  "holds": 53,
+  "input_data": "60993d93e91974f09752f9d78cf20726a1532b9a",
+  "literal_view_bytes": 10337426,
+  "literal_view_rows": 39948,
+  "obligations": 343,
+  "overlaps": 51,
+  "retained_authoring_failure": {
+    "correction": "Check progression_policy only in baseline. No repeated writes or weaker preservation check.",
+    "error": "KeyError progression_policy in final inert map assertion after files saved; no subject execution",
+    "native_exit": 1,
+    "tool": "c6fb64"
+  },
+  "rows": 320,
+  "runtime_or_binding": false,
+  "scope": "Inert source/byte/JSON/AST/compile checks only; no imports or subject execution",
+  "semantic_rows_conditions_policy_exact_609": true,
+  "snapshot_join_count": 25,
+  "unresolved_sources": [
+    "ERRATUM",
+    "OLD_BRIEF"
+  ]
+}

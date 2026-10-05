@@ -1,0 +1,68 @@
+{
+  "approval_manifest_proposal_only": true,
+  "files": [
+    {
+      "bytes": 45012,
+      "destination": "tools/ledger_disposition.py",
+      "sha256": "4e9f203825dc9a05961460305b8777e43ddce89c90d04242313bcddd4f632082",
+      "source": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/install/tools/ledger_disposition.py",
+      "status": "STAGED_UNAPPLIED_APPROVED_INPUTS_NONE"
+    },
+    {
+      "bytes": 71911,
+      "destination": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+      "source": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/install/packages/spine/tests/test_capability_ledger.py",
+      "status": "STAGED_UNAPPLIED_BOUND_SOURCE"
+    },
+    {
+      "destination": "packages/spine/tests/test_capability_ledger.py",
+      "source": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/test_capability_ledger.patch",
+      "status": "Exact alternative patch representation; never install both twice."
+    },
+    {
+      "bytes": 165730,
+      "destination": "exchange/CAPABILITY_LEDGER.md",
+      "sha256": "9e325df19a28bee5bb4ddda08ec3237b865126aae956169dc765f02e1db2a70a",
+      "source": "exchange/CAPABILITY_LEDGER.md",
+      "status": "EXCHANGE_ARTIFACT_STAGED_ONLY_NOT_BASELINE_APPROVAL"
+    },
+    {
+      "bytes": 4117,
+      "destination": "exchange/CAPABILITY_LEDGER_IDS.txt",
+      "sha256": "2e2e13b38f3596324ccc04a9ede6ebec6bee57050e89d1b452deef4c84031644",
+      "source": "exchange/CAPABILITY_LEDGER_IDS.txt",
+      "status": "EXCHANGE_ARTIFACT_STAGED_ONLY_NOT_BASELINE_APPROVAL"
+    },
+    {
+      "bytes": 1546051,
+      "destination": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+      "sha256": "c192579ce357e99141fe65fbbf97c48e1bf1b4f0fd73ed615bf4c376ed8259a0",
+      "source": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+      "status": "EXCHANGE_ARTIFACT_STAGED_ONLY_NOT_BASELINE_APPROVAL"
+    },
+    {
+      "bytes": 1546055,
+      "destination": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+      "sha256": "808e87a8b91f02360dfa341183bafe6a4d646caff41d3e59d0437bc64d7a1fca",
+      "source": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+      "status": "EXCHANGE_ARTIFACT_STAGED_ONLY_NOT_BASELINE_APPROVAL"
+    },
+    {
+      "bytes": 10337426,
+      "destination": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+      "sha256": "b22cf67bc86e3e18c047ac072279dd7eebd9e431b4417652d070eae02da75f91",
+      "source": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+      "status": "EXCHANGE_ARTIFACT_STAGED_ONLY_NOT_BASELINE_APPROVAL"
+    },
+    {
+      "destination": "Same exact relative witness package plus later separately reviewed normal test adapter/install road",
+      "source": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05",
+      "status": "40 ab4 files copied byte-exact; no assertion or fixture authored by integration maker"
+    }
+  ],
+  "no_live_bound_or_sealed_change": true,
+  "projected_SOURCE_DETAIL": "Q61 derived source retained unchanged; no four raw source units copied.",
+  "rollback": "Before binding there is no live effect to roll back. Later root must retain current main checker/register and coordinate all five artifacts/API/normal binding/source snapshots/source-contract/generated architecture restoration using exact final pins. No reset/history rewrite requested.",
+  "status": "UNAPPLIED_SOURCE_ONLY"
+}

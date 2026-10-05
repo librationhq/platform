@@ -1,0 +1,66 @@
+{
+  "exchange/CAPABILITY_LEDGER.md": {
+    "bytes": 125260,
+    "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a"
+  },
+  "exchange/CAPABILITY_LEDGER_IDS.txt": {
+    "bytes": 2112,
+    "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b"
+  },
+  "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-INDEPENDENT-WITNESS-MAKER-2026-10-05.md": {
+    "bytes": 7354,
+    "sha256": "e2f24919832fd6c129b47c9810bd29a6eaf79a5869f4c23881bc42915553812d"
+  },
+  "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md": {
+    "bytes": 15576,
+    "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c"
+  },
+  "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-BASELINE-PREPARATION-2026-10-05.md": {
+    "bytes": 5917,
+    "sha256": "4b21ead9e097cc89a6fd4895d8890ff2d474f9f412d19ff612748f6857b2298f"
+  },
+  "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md": {
+    "bytes": 34765,
+    "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143"
+  },
+  "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-ERRATUM-1-2026-10-01.md": {
+    "bytes": 58395,
+    "sha256": "5bfbaa7deefd53b234f4689f3a8e269406f879f26b9adc429d22c66919d30497"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/BASELINE-PROPOSAL.json": {
+    "bytes": 1324927,
+    "sha256": "56020f42fcabbe9e3dd48d01c13fef31a76be2c48777aae018acea477898304a"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/CLAIMS.json": {
+    "bytes": 147648,
+    "sha256": "0930576fa6597abefebc1953089566ae54be277b60c9530b8b0aa2a90bf28e56"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/EXTERNAL-PIN-PROPOSAL.json": {
+    "bytes": 818,
+    "sha256": "8c621ed2093a7037860a4b9511ea5b760087a83f375b224529f6a357e2f215ea"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/MANIFEST.json": {
+    "bytes": 4349,
+    "sha256": "1ef17f3cacba69645fba71a5ada38e61923e07447926e0016a74c2ea453450ad"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/MANUAL-EXPECTED-FACTS.json": {
+    "bytes": 2731,
+    "sha256": "69f1e4e1716a905b765de675eeb54150f5efaf269f92650b2d73a7aeb7669cdb"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/MISSING-SOURCE-AND-ACT-LEDGER.json": {
+    "bytes": 27042,
+    "sha256": "1d17ca030d64fa522ea8165dce57bbc511fd694860f1b15adc461ee1e11a8243"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/SCHEMA.json": {
+    "bytes": 16345,
+    "sha256": "dd7a7993a86546efc9d27476f7acf8b30fc78cb95d29d8ee068b125d01ffe4f3"
+  },
+  "exchange/session-prepared-2026-09-25/source/led1-baseline-2026-10-05/SOURCE-SPANS.json": {
+    "bytes": 517860,
+    "sha256": "545578e935a367bad7b396c5fed384c6cf6b89e43abe9bf9273f03258246558d"
+  },
+  "packages/spine/tests/test_capability_ledger.py": {
+    "bytes": 70890,
+    "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "APPROVED_INPUTS": "None retained unchanged; no candidate authored approval becomes executable.",
+  "actualacceptedrecordmanifest": [],
+  "actualprogressionrecords": [],
+  "approval_owner": "Root with different source/data checkers; N cannot accept own instrument or integration.",
+  "proposal_only": true,
+  "status": "NOT_APPROVED_NOT_BOUND",
+  "unresolved_source_ids": [
+    "ERRATUM",
+    "OLD_BRIEF"
+  ],
+  "usable_ApprovedBaseline": false
+}

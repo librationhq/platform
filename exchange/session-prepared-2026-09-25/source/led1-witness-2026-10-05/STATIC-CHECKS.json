@@ -1,0 +1,372 @@
+{
+  "all_executable_status": "SUCCESSOR_UNRUN; accepted W4 red remains original 602 only",
+  "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+  "candidate_imports": 0,
+  "current_correction_checks": {
+    "W4_literal_method": {
+      "bytes": 910,
+      "sha256": "ebe58d4f6848b16c4eb49663349983a2512cfc86c641b91744ca89e1ab407f49"
+    },
+    "all_fixture_selectors_span_and_anchor_checked": 1824,
+    "all_other_13_test_methods_literal_equal": true,
+    "changed_methods": [
+      "FutureDisposition.test_W2_checked_later_promotion_and_wrong_records",
+      "FutureDisposition.test_W6_fixed_loader_missing_unreadable_malformed_inputs"
+    ],
+    "fixture_tools_whole_equal_predecessor": true,
+    "heading_replacements": 196,
+    "independent_goldens_rederived": 3,
+    "json_scalar_deltas": {
+      "fixtures/full-baseline.json": {
+        "changed_pointers": [
+          "/obligations/325/selectors/0/heading",
+          "/obligations/325/selectors/1/heading",
+          "/obligations/326/selectors/0/heading",
+          "/obligations/326/selectors/1/heading",
+          "/obligations/326/selectors/2/heading",
+          "/obligations/326/selectors/3/heading",
+          "/obligations/326/selectors/4/heading",
+          "/obligations/326/selectors/5/heading",
+          "/obligations/326/selectors/6/heading",
+          "/obligations/326/selectors/7/heading",
+          "/obligations/326/selectors/8/heading",
+          "/obligations/326/selectors/9/heading",
+          "/obligations/327/selectors/0/heading",
+          "/obligations/327/selectors/1/heading",
+          "/obligations/327/selectors/2/heading",
+          "/obligations/327/selectors/3/heading",
+          "/obligations/327/selectors/4/heading",
+          "/obligations/327/selectors/5/heading",
+          "/obligations/327/selectors/6/heading",
+          "/obligations/327/selectors/7/heading",
+          "/obligations/327/selectors/8/heading",
+          "/obligations/327/selectors/9/heading",
+          "/obligations/327/selectors/10/heading",
+          "/obligations/328/holds/0/authority_selector/heading",
+          "/obligations/328/selectors/0/heading",
+          "/obligations/328/selectors/1/heading",
+          "/obligations/328/selectors/2/heading",
+          "/obligations/328/selectors/3/heading",
+          "/obligations/328/selectors/4/heading",
+          "/obligations/328/selectors/5/heading",
+          "/obligations/328/selectors/6/heading",
+          "/obligations/329/holds/0/authority_selector/heading",
+          "/obligations/329/selectors/0/heading",
+          "/obligations/329/selectors/1/heading",
+          "/obligations/329/selectors/2/heading",
+          "/obligations/329/selectors/3/heading",
+          "/obligations/329/selectors/4/heading",
+          "/obligations/329/selectors/5/heading",
+          "/obligations/329/selectors/6/heading",
+          "/obligations/329/selectors/7/heading",
+          "/obligations/329/selectors/8/heading",
+          "/obligations/329/selectors/9/heading",
+          "/obligations/329/selectors/10/heading",
+          "/obligations/330/selectors/0/heading",
+          "/obligations/330/selectors/1/heading",
+          "/obligations/330/selectors/2/heading",
+          "/obligations/330/selectors/3/heading"
+        ],
+        "headings": 47
+      },
+      "fixtures/full-map.json": {
+        "changed_pointers": [
+          "/baseline_sha256",
+          "/obligations/325/selectors/0/heading",
+          "/obligations/325/selectors/1/heading",
+          "/obligations/326/selectors/0/heading",
+          "/obligations/326/selectors/1/heading",
+          "/obligations/326/selectors/2/heading",
+          "/obligations/326/selectors/3/heading",
+          "/obligations/326/selectors/4/heading",
+          "/obligations/326/selectors/5/heading",
+          "/obligations/326/selectors/6/heading",
+          "/obligations/326/selectors/7/heading",
+          "/obligations/326/selectors/8/heading",
+          "/obligations/326/selectors/9/heading",
+          "/obligations/327/selectors/0/heading",
+          "/obligations/327/selectors/1/heading",
+          "/obligations/327/selectors/2/heading",
+          "/obligations/327/selectors/3/heading",
+          "/obligations/327/selectors/4/heading",
+          "/obligations/327/selectors/5/heading",
+          "/obligations/327/selectors/6/heading",
+          "/obligations/327/selectors/7/heading",
+          "/obligations/327/selectors/8/heading",
+          "/obligations/327/selectors/9/heading",
+          "/obligations/327/selectors/10/heading",
+          "/obligations/328/holds/0/authority_selector/heading",
+          "/obligations/328/selectors/0/heading",
+          "/obligations/328/selectors/1/heading",
+          "/obligations/328/selectors/2/heading",
+          "/obligations/328/selectors/3/heading",
+          "/obligations/328/selectors/4/heading",
+          "/obligations/328/selectors/5/heading",
+          "/obligations/328/selectors/6/heading",
+          "/obligations/329/holds/0/authority_selector/heading",
+          "/obligations/329/selectors/0/heading",
+          "/obligations/329/selectors/1/heading",
+          "/obligations/329/selectors/2/heading",
+          "/obligations/329/selectors/3/heading",
+          "/obligations/329/selectors/4/heading",
+          "/obligations/329/selectors/5/heading",
+          "/obligations/329/selectors/6/heading",
+          "/obligations/329/selectors/7/heading",
+          "/obligations/329/selectors/8/heading",
+          "/obligations/329/selectors/9/heading",
+          "/obligations/329/selectors/10/heading",
+          "/obligations/330/selectors/0/heading",
+          "/obligations/330/selectors/1/heading",
+          "/obligations/330/selectors/2/heading",
+          "/obligations/330/selectors/3/heading"
+        ],
+        "headings": 47
+      },
+      "fixtures/minimal-baseline.json": {
+        "changed_pointers": [
+          "/obligations/0/selectors/0/heading",
+          "/obligations/0/selectors/1/heading",
+          "/obligations/0/selectors/2/heading",
+          "/obligations/0/selectors/3/heading"
+        ],
+        "headings": 4
+      },
+      "fixtures/minimal-map.json": {
+        "changed_pointers": [
+          "/baseline_sha256",
+          "/obligations/0/selectors/0/heading",
+          "/obligations/0/selectors/1/heading",
+          "/obligations/0/selectors/2/heading",
+          "/obligations/0/selectors/3/heading"
+        ],
+        "headings": 4
+      },
+      "fixtures/promotion-baseline.json": {
+        "changed_pointers": [
+          "/change_log",
+          "/obligations/325/selectors/0/heading",
+          "/obligations/325/selectors/1/heading",
+          "/obligations/326/selectors/0/heading",
+          "/obligations/326/selectors/1/heading",
+          "/obligations/326/selectors/2/heading",
+          "/obligations/326/selectors/3/heading",
+          "/obligations/326/selectors/4/heading",
+          "/obligations/326/selectors/5/heading",
+          "/obligations/326/selectors/6/heading",
+          "/obligations/326/selectors/7/heading",
+          "/obligations/326/selectors/8/heading",
+          "/obligations/326/selectors/9/heading",
+          "/obligations/327/selectors/0/heading",
+          "/obligations/327/selectors/1/heading",
+          "/obligations/327/selectors/2/heading",
+          "/obligations/327/selectors/3/heading",
+          "/obligations/327/selectors/4/heading",
+          "/obligations/327/selectors/5/heading",
+          "/obligations/327/selectors/6/heading",
+          "/obligations/327/selectors/7/heading",
+          "/obligations/327/selectors/8/heading",
+          "/obligations/327/selectors/9/heading",
+          "/obligations/327/selectors/10/heading",
+          "/obligations/328/holds/0/authority_selector/heading",
+          "/obligations/328/selectors/0/heading",
+          "/obligations/328/selectors/1/heading",
+          "/obligations/328/selectors/2/heading",
+          "/obligations/328/selectors/3/heading",
+          "/obligations/328/selectors/4/heading",
+          "/obligations/328/selectors/5/heading",
+          "/obligations/328/selectors/6/heading",
+          "/obligations/329/holds/0/authority_selector/heading",
+          "/obligations/329/selectors/0/heading",
+          "/obligations/329/selectors/1/heading",
+          "/obligations/329/selectors/2/heading",
+          "/obligations/329/selectors/3/heading",
+          "/obligations/329/selectors/4/heading",
+          "/obligations/329/selectors/5/heading",
+          "/obligations/329/selectors/6/heading",
+          "/obligations/329/selectors/7/heading",
+          "/obligations/329/selectors/8/heading",
+          "/obligations/329/selectors/9/heading",
+          "/obligations/329/selectors/10/heading",
+          "/obligations/330/selectors/0/heading",
+          "/obligations/330/selectors/1/heading",
+          "/obligations/330/selectors/2/heading",
+          "/obligations/330/selectors/3/heading"
+        ],
+        "headings": 47
+      },
+      "fixtures/promotion-map.json": {
+        "changed_pointers": [
+          "/baseline_sha256",
+          "/change_log",
+          "/obligations/325/selectors/0/heading",
+          "/obligations/325/selectors/1/heading",
+          "/obligations/326/selectors/0/heading",
+          "/obligations/326/selectors/1/heading",
+          "/obligations/326/selectors/2/heading",
+          "/obligations/326/selectors/3/heading",
+          "/obligations/326/selectors/4/heading",
+          "/obligations/326/selectors/5/heading",
+          "/obligations/326/selectors/6/heading",
+          "/obligations/326/selectors/7/heading",
+          "/obligations/326/selectors/8/heading",
+          "/obligations/326/selectors/9/heading",
+          "/obligations/327/selectors/0/heading",
+          "/obligations/327/selectors/1/heading",
+          "/obligations/327/selectors/2/heading",
+          "/obligations/327/selectors/3/heading",
+          "/obligations/327/selectors/4/heading",
+          "/obligations/327/selectors/5/heading",
+          "/obligations/327/selectors/6/heading",
+          "/obligations/327/selectors/7/heading",
+          "/obligations/327/selectors/8/heading",
+          "/obligations/327/selectors/9/heading",
+          "/obligations/327/selectors/10/heading",
+          "/obligations/328/holds/0/authority_selector/heading",
+          "/obligations/328/selectors/0/heading",
+          "/obligations/328/selectors/1/heading",
+          "/obligations/328/selectors/2/heading",
+          "/obligations/328/selectors/3/heading",
+          "/obligations/328/selectors/4/heading",
+          "/obligations/328/selectors/5/heading",
+          "/obligations/328/selectors/6/heading",
+          "/obligations/329/holds/0/authority_selector/heading",
+          "/obligations/329/selectors/0/heading",
+          "/obligations/329/selectors/1/heading",
+          "/obligations/329/selectors/2/heading",
+          "/obligations/329/selectors/3/heading",
+          "/obligations/329/selectors/4/heading",
+          "/obligations/329/selectors/5/heading",
+          "/obligations/329/selectors/6/heading",
+          "/obligations/329/selectors/7/heading",
+          "/obligations/329/selectors/8/heading",
+          "/obligations/329/selectors/9/heading",
+          "/obligations/329/selectors/10/heading",
+          "/obligations/330/selectors/0/heading",
+          "/obligations/330/selectors/1/heading",
+          "/obligations/330/selectors/2/heading",
+          "/obligations/330/selectors/3/heading"
+        ],
+        "headings": 47
+      }
+    },
+    "paired_baseline_digest_checks": 3,
+    "promotion_same_closed_history_entry": true,
+    "temp_root_runtime_qualification": "UNRUN",
+    "unreadable_runtime_permission_prerequisite": "UNRUN; no mode change or OS-open experiment during preparation"
+  },
+  "diagnostics": [
+    "Initial JavaScript quoting SyntaxError before effects.",
+    "Initial row-order assertion before files: preserved source membership, fixtures explicitly reordered to independently pinned erratum order.",
+    "Two stale hold selectors after synthetic clause split found and repaired before freeze.",
+    "ca749e inert comparison KeyError on removed nested unreadable function before writes; comparison restricted to test methods, then all source writes/checks succeeded.",
+    "e2425b inert authoring SyntaxError from a non-ASCII bytes literal before all effects; corrected literal and continued unchanged source scope."
+  ],
+  "empty_path_successor_checks": {
+    "changed_methods": [
+      "FutureDisposition.test_W6_fixed_loader_missing_unreadable_malformed_inputs"
+    ],
+    "fixtures_helpers_and_existing_mode_zero_control_unchanged": true,
+    "other_14_literal_methods_unchanged": true,
+    "runtime_tests": 0
+  },
+  "external_resources": 0,
+  "fixtures": [
+    {
+      "baseline_pin": {
+        "bytes": 4802,
+        "sha256": "3eaa0bf403fba686e02d66757411d5d170cf66e3086c36c147ede13d73adad48"
+      },
+      "conditions": 4,
+      "fixture": "minimal",
+      "obligations": 1,
+      "rows": 2
+    },
+    {
+      "baseline_pin": {
+        "bytes": 584226,
+        "sha256": "852fe566ff9dc6ea5c5522b71e0dfd12d653d0eb271bbffd7363d726aa38770f"
+      },
+      "conditions": 450,
+      "fixture": "full",
+      "obligations": 331,
+      "rows": 318
+    },
+    {
+      "baseline_pin": {
+        "bytes": 589325,
+        "sha256": "4906c2535f4c84285947cfa6519087ff55a6df29d7510f871ee1b8bc1ac3f8df"
+      },
+      "conditions": 450,
+      "fixture": "promotion",
+      "obligations": 331,
+      "rows": 318
+    }
+  ],
+  "json_duplicate_key_strict": true,
+  "method_count": 15,
+  "method_names": [
+    "IncumbentPrefix.test_W4_paired_append_loss",
+    "IncumbentPrefix.test_W4_original_prefix_and_enlarged_pin_controls",
+    "IncumbentPrefix.test_W6_exact_parser_shape_controls",
+    "FutureDisposition.test_W1_independent_inventory_and_full_positive",
+    "FutureDisposition.test_W1_joint_obligation_row_ID_loss",
+    "FutureDisposition.test_W1_each_expansion_condition_and_debt_edge",
+    "FutureDisposition.test_F1_canonical_grammar_membership_and_uniqueness",
+    "FutureDisposition.test_W2_narrow_claims_keep_separate_wire_producer_export",
+    "FutureDisposition.test_W2_checked_later_promotion_and_wrong_records",
+    "FutureDisposition.test_W3_tiers_owners_buildable_and_reserved_acts",
+    "FutureDisposition.test_W5_evidence_admission_floor_and_source_distinctions",
+    "FutureDisposition.test_F2_independent_minimal_full_and_literal_goldens",
+    "FutureDisposition.test_W6_fixed_loader_missing_unreadable_malformed_inputs",
+    "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
+    "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
+  ],
+  "predecessor_commit": "a18f8dfd8df072f70e167a03acc7c4d594f086c7",
+  "predecessor_record": {
+    "bytes": 16058,
+    "sha256": "94f10422e2749bbaadd652525a957499c20fa2da6ea94dc8c1e16f4ea71637d4"
+  },
+  "python_AST_compile_no_exec": {
+    "fixture_tools.py": {
+      "bytes": 4900,
+      "sha256": "cf02d22a8132e4974e388bb5373f750187a4330fed75929ce7164c66a2ec019b"
+    },
+    "run_w4.py": {
+      "bytes": 727,
+      "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
+    },
+    "test_led1_disposition.py": {
+      "bytes": 27422,
+      "sha256": "df5e1549e2357c446f8cf28c98f2cdef110c4cddfd60a3cfcc1be7f5193093ac"
+    }
+  },
+  "schema_version": 5,
+  "six_schema_successor_checks": {
+    "changed_methods": [
+      "FutureDisposition.test_F1_canonical_grammar_membership_and_uniqueness"
+    ],
+    "fixtures_and_helper_unchanged": true,
+    "other_14_literal_methods_unchanged": true,
+    "runtime_tests": 0,
+    "supplied_baseline_unchanged": true,
+    "vector_count": 6
+  },
+  "source_proposal_hashes_verified": 7,
+  "status": "INERT_SOURCE_CHECKS_ONLY",
+  "tests_executed": 0,
+  "tests_executed_this_correction": 0,
+  "two_control_successor_checks": {
+    "W4_literal_method": {
+      "bytes": 910,
+      "sha256": "ebe58d4f6848b16c4eb49663349983a2512cfc86c641b91744ca89e1ab407f49"
+    },
+    "all_fixture_goldens_helpers_and_inputs_unchanged": true,
+    "changed_methods": [
+      "FutureDisposition.test_W2_narrow_claims_keep_separate_wire_producer_export",
+      "FutureNormalCall.test_W6_real_normal_callable_comparator_reach"
+    ],
+    "normal_import_excluded_from_API_proposal": true,
+    "other_13_literal_methods_unchanged": true,
+    "runtime_tests": 0
+  }
+}

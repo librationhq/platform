@@ -1,0 +1,13 @@
+# LED-1 normal integration readiness and staging authority
+
+Maker: N, original instrument maker; this report preserves investigation findings and does not independently accept the integration. T2 source preparation, with actual binding reserved to root.
+
+Immutable inputs: main a2eed0dfb42a3416b5ef437168285d245d555c81, instrument b469ab3a8582b12d8fd26ff69d4c933de08223fc, witnesses ab4b85bebafb7d520503ac96e528bdc6b22e88df, checked data 60993d93e91974f09752f9d78cf20726a1532b9a. Original references are retained; held 5a78d898 is not an ancestor.
+
+The real loader reads three fixed artifacts and every one of 25 whole source snapshots. It compares a source ref but does not retrieve Git history. Old LEDGER, IDS and CHECKER cannot remain at changing live paths; their exact original bytes require fixed snapshots with separately reviewed source-manifest/path rebinding. The current baseline and map have no accepted progression records and retain all 53 PENDING holds. Root Q61 source acceptance closes the selected-word gap, not usable baseline approval, floor measurement, appointments or activation.
+
+Public ceremony citations: CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md sections 3 and 6; CODEX-LED1-PLAN-ERRATUM-1-2026-10-01.md sections 4.4 and 6; main exchange/PRESUMED_RULINGS.md PR167 lines1743-1748. Effective act1 and R123 require recorded refusal first, ordinary source review, a separate written NO to “does this bind unreviewed bytes or weaken the instrument?”, one final digest per changed bound file, register citation and revert path. The effective private permission is uninspected; no new founder hold follows from that fact.
+
+Smallest normal programme: the two unchanged ab4 FutureNormalCall methods, genuine full-candidate truth through the real externally pinned loader, and one-hunk operational comparator omission/failure/exact restoration. The first method supplies fixtures and patches incumbent checks while wrapping the genuine validator; it is not full Tree or guard proof. Preserve the three actual incumbent honest/LIES/PLANTED/truth methods and first-row deletion. Reuse accepted API12/115 and original W4, with no replay. Actual normal-module/Tree/symbol import closure, numeric applicability, fresh custody and dispatch remain owed.
+
+Direct inert evidence: 8fd4b1 confirms 25 source snapshots and empty progression/accepted-record manifests. 3e50ab and2b4a08 read the actual two normal methods; 7719c3 reads actual loader/validator interfaces. Source-only staging may proceed. No test, import, binding, register, architecture generation, gate, CI, push or landing is performed by this assignment.

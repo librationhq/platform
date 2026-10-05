@@ -1,0 +1,41 @@
+{
+  "decision": "Root prefers explicit derived-source byte representation; no Git/runtime adapter added. No new founder publication permission needed merely for already reachable Git objects.",
+  "known_remote_verified_recovery_head": "5f8eb102cd9132896262c91da31651e990b1c882",
+  "objects": [
+    {
+      "blob": "264cdf6ce6ae96b6bd0cacd33a47bb43ff020089",
+      "bytes": 58395,
+      "coordinate_line": 18,
+      "coordinate_line_bytes": 98,
+      "coordinate_line_sha256": "3dd62e80ebf0ce97268f6bec7ba5351cfa62957b53bbc7906044017a2ab40cc7",
+      "id": "ERRATUM",
+      "reachable_from_main_path_history": false,
+      "reachable_from_recovery": true,
+      "representation": "Replace only coordinate citation token; preserve all other original bytes.",
+      "sha256": "5bfbaa7deefd53b234f4689f3a8e269406f879f26b9adc429d22c66919d30497"
+    },
+    {
+      "blob": "7adeef96a3c7944de71b58a33879498821b1ec29",
+      "bytes": 4044,
+      "coordinate_line": 15,
+      "coordinate_line_bytes": 873,
+      "coordinate_line_sha256": "7d4d8f579d92f2e851f2d2fabcdd6b39a59b37b442e8812e7eb6da93ddb77a75",
+      "id": "OLD_BRIEF",
+      "reachable_from_main_path_history": false,
+      "reachable_from_recovery": true,
+      "representation": "Line contains substantive boundaries; retain every byte except C coordinate value. Entire-line removal is forbidden.",
+      "sha256": "c5a32a1bbbfcc2d11db1b414a394cf598b1ab7b9b6a64d532c5d43f8a4596234"
+    }
+  ],
+  "original_commit_ancestor_of_main_a2eed": false,
+  "original_commit_ancestor_of_recovery": true,
+  "original_source_commit": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+  "scope": "Metadata-only reachability of two exact historical sources",
+  "source_observation_errors": [
+    {
+      "error": "Display loop exceeded final OLD_BRIEF line; one unquoted coordinate evaded redaction and appeared in private tool output. No coordinate saved in public staging; do not repeat/reconstruct raw output.",
+      "native_exit": 1,
+      "tool": "f11b7b"
+    }
+  ]
+}

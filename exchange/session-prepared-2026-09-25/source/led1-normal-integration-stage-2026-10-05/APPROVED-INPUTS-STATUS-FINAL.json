@@ -1,0 +1,11 @@
+{
+  "APPROVED_INPUTS": "None remains unchanged",
+  "actualacceptedrecordmanifest": [],
+  "actualprogressionrecords": [],
+  "all25_files_present_hash_equal": true,
+  "different_representation_review_and_root_approval_required": true,
+  "materialization_gap_closed_source_only": true,
+  "proposal_only": true,
+  "status": "NOT_APPROVED_NOT_BOUND",
+  "usable_ApprovedBaseline": false
+}

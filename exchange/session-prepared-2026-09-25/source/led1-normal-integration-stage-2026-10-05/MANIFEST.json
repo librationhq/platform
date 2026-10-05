@@ -1,0 +1,310 @@
+{
+  "active_records": [
+    "INSTALL-MANIFEST-FINAL.json",
+    "SOURCE-MATERIALIZATION-FINAL.json",
+    "SOURCE-REPRESENTATION.json",
+    "APPROVED-INPUTS-PROPOSAL-FINAL.json",
+    "APPROVED-INPUTS-STATUS-FINAL.json",
+    "STATIC-CHECKS-COHERENT-FINAL.json",
+    "NORMAL-PROGRAMME.json",
+    "BINDING-PROPOSAL.json"
+  ],
+  "base_commit": "60993d93e91974f09752f9d78cf20726a1532b9a",
+  "branch": "codex/led1-normal-integration-stage-20261005",
+  "complete_owned_path_count_excluding_manifest": 69,
+  "historical_partial_receipts_retained": true,
+  "intended_main": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "maker": "N; different A/D/root reviewers required",
+  "manifest_history": [
+    {
+      "bytes": 16066,
+      "reason": "Append only observed staged-patch format result to HANDOFF; all other payloads unchanged.",
+      "sha256": "2344da2dfd0c5141d34dbfb7089e7df4cc55d962d6d17b2a533f039d33544b72"
+    }
+  ],
+  "no_held5a_ancestry": true,
+  "no_live_bound_or_sealed_change": true,
+  "no_subject_execution_or_self_acceptance": true,
+  "original_instrument": "b469ab3a8582b12d8fd26ff69d4c933de08223fc",
+  "original_witness": "ab4b85bebafb7d520503ac96e528bdc6b22e88df",
+  "paths": {
+    "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json": {
+      "bytes": 1546818,
+      "sha256": "36a4b530ca604989655279dec6737a3853aa221453123b2da41f30f7529397e9"
+    },
+    "exchange/LEDGER_SOURCE_MAP_2026-10-01.json": {
+      "bytes": 1546822,
+      "sha256": "8372b20f5cfb49f6743913c759be8fe15e031fc1ea35bf4dae8f89df0e4d97c5"
+    },
+    "exchange/LEDGER_SOURCE_MAP_2026-10-01.md": {
+      "bytes": 10342577,
+      "sha256": "0cad6374c7f077ea3243d44f34cf5fcb3340d66567240add4829506fac4906ed"
+    },
+    "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NORMAL-INTEGRATION-READINESS-2026-10-05.md": {
+      "bytes": 2634,
+      "sha256": "2079e9f4545591da4f1d8aafa4d59345ab517226600072f6deb25da4435fb563"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/ACCEPTED-RECORDS-PROPOSAL.json": {
+      "bytes": 159,
+      "sha256": "8ca6ce83653060cd16efbace71ea0a0cec78ef574faa0b83507cdf87c55eff4f"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/APPROVED-INPUTS-PROPOSAL-FINAL.json": {
+      "bytes": 7086,
+      "sha256": "ca950a202d907af4004b0db0da6d6a49720fb5f28fac9ba580620bdebe6373fe"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/APPROVED-INPUTS-PROPOSAL.json": {
+      "bytes": 7075,
+      "sha256": "7a0ca7103f0b892c4b9be26f69785ed3e2b70c6707ceab25d1ae5e31e089460e"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/APPROVED-INPUTS-STATUS-FINAL.json": {
+      "bytes": 383,
+      "sha256": "bfccf5ff913ca1c6300c44f05075966fdefd065841d78a0c2120c96aefa55923"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/APPROVED-INPUTS-STATUS.json": {
+      "bytes": 451,
+      "sha256": "eb1ab22934bd283a95b7383a649437144742165cc406b46bb24851a5e5dcc4d6"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/BINDING-PROPOSAL.json": {
+      "bytes": 3525,
+      "sha256": "24cd5a15716511356b1f87199136fa9d7c2b347b75d2756f956c75ccee8af71a"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/HANDOFF.md": {
+      "bytes": 6516,
+      "sha256": "d43f5c2b107a502f903cffe9758cb22d647cd81e5e6807133e83f539268fb6e9"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/INSTALL-MANIFEST-FINAL.json": {
+      "bytes": 3750,
+      "sha256": "f06816e0b75c40ac1540dfa0fe0acc07f7fedbca9f80aece09addce6a71b3000"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/INSTALL-MANIFEST.json": {
+      "bytes": 3512,
+      "sha256": "f371c56a5f7ef00fa8bd93ab06d7c7084fbf60b7d9453563c4fcccba22af16e8"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/NORMAL-PROGRAMME.json": {
+      "bytes": 3666,
+      "sha256": "7f85bd96ee48a7cc622fa982fcf82df78988410e998bac604d95de5273191b24"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/SOURCE-AVAILABILITY.json": {
+      "bytes": 2007,
+      "sha256": "cd302f7cd9394cf1b7a31cf5b465a8fc5d282d2fdb0f27715cba4cdf186c206f"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/SOURCE-MATERIALIZATION-FINAL.json": {
+      "bytes": 17569,
+      "sha256": "6742ab2dce01663f033141fa1d7c75d760b2af0c6bd4094335c1f478a1b9693b"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/SOURCE-MATERIALIZATION.json": {
+      "bytes": 25696,
+      "sha256": "8f8dfe43a77532cc6ef08f0c0a9200c05b416533b013f84877c83c708a253e60"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/SOURCE-REPRESENTATION.json": {
+      "bytes": 4618,
+      "sha256": "f76d69e53955b1f999211fe2987a688705c156e7213afb54d3e2dfb2f46d77f2"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/STATIC-CHECKS-COHERENT-FINAL.json": {
+      "bytes": 1629,
+      "sha256": "dcd05938a0140e7262dc2d30f2d0a5083b73a8862fbd95d661e6c801a206f20d"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/STATIC-CHECKS-FINAL.json": {
+      "bytes": 1665,
+      "sha256": "c16974b24a76aff3f8295544e109075a9a2e1beca3599e5d21dbe541b64bf560"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/STATIC-CHECKS.json": {
+      "bytes": 1292,
+      "sha256": "a32df7d689380fa27b25142c711ffc4c4b1658c10708bd7ff07536a948dfa2fd"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/install/packages/spine/tests/test_capability_ledger.py": {
+      "bytes": 71911,
+      "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/install/tools/ledger_disposition.py": {
+      "bytes": 45012,
+      "sha256": "4e9f203825dc9a05961460305b8777e43ddce89c90d04242313bcddd4f632082"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/CHECKER.py": {
+      "bytes": 70890,
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md": {
+      "bytes": 58386,
+      "sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/IDS.txt": {
+      "bytes": 2112,
+      "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/LEDGER.md": {
+      "bytes": 125260,
+      "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md": {
+      "bytes": 4035,
+      "sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/test_capability_ledger.patch": {
+      "bytes": 2232,
+      "sha256": "3cffc047bea56d2fc1fb937caf5996a433a220246958818c3ddefc218218ec9c"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/CASE-MAP.md": {
+      "bytes": 6779,
+      "sha256": "14efc1d48cd28381cdfb5524338da98fd00c651627e8ba4d9860701ace9806c1"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/EXPECTED-FACTS.json": {
+      "bytes": 15018,
+      "sha256": "bc935adad304a25f83fd44ef1db594e283398a15dc076581d2ab5149fde0f932"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/HANDOFF.md": {
+      "bytes": 14545,
+      "sha256": "c908ee67bf77e328080dd8f451af9d7bcf8daea31ef6db60a65ea96b820cf30e"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/INCUMBENT-CLOSURE.json": {
+      "bytes": 2112,
+      "sha256": "9f0e5a5300af5416f53201efae1b32df6be7a7b8122e765ff8e5872e3bd9169f"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/INPUT-PINS.json": {
+      "bytes": 3117,
+      "sha256": "a8a4f9932e14b623014799012b760de640f89a3072efd5c00fb138eb53ea8262"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/MANIFEST.json": {
+      "bytes": 11849,
+      "sha256": "e23d71707a20231d91b4a6834a64238aee52d69c3409a7db480b29abbd5bed70"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/RUN-PROPOSAL.json": {
+      "bytes": 6555,
+      "sha256": "d12ec7d59f335e415fbd2d2554b8bf8384ba812b4b428e02c3b88bc30534bedc"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/SEMANTIC-CLAUSES.json": {
+      "bytes": 2824,
+      "sha256": "1a876a954389d9ca5e9a90a0b1cddea33c7b2cb2941952a86785689cab5e399e"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/STATIC-CHECKS.json": {
+      "bytes": 16386,
+      "sha256": "b4a583b99059088df2604140cca9f22eb72da6dc3b4f2e0e1b8c68c7bd2c5e8c"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixture_tools.py": {
+      "bytes": 4900,
+      "sha256": "cf02d22a8132e4974e388bb5373f750187a4330fed75929ce7164c66a2ec019b"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/fictional-authority.txt": {
+      "bytes": 38449,
+      "sha256": "209cd31ead750c17ddb1d73d3de65a54e67f0f458168aaaaca50ae64f5ffdb4b"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/format-0.md": {
+      "bytes": 124,
+      "sha256": "71996b20c372b0a061646590a517c31087ac37b50b5282cf12aebaaddeb5d5c5"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/format-1.md": {
+      "bytes": 123,
+      "sha256": "296fe75a02bef0e3404dbf484a47f27370d4bea2857f05ab67318d92c331f73d"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/format-2.md": {
+      "bytes": 367,
+      "sha256": "b7f53f203e89a71f604c04855a8807f7344928c6ac3cea5b4e263e19d24a87d5"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/format-3.md": {
+      "bytes": 835,
+      "sha256": "c0658f5b5d58fb5653962dd04dc91e2426169db7bc394f880f235a5653449651"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/format-cases.json": {
+      "bytes": 169,
+      "sha256": "210e5dd3e70a4d7fea303a137c05ac435122759088dfbda35a78badae80c2c0c"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/format-tiny.md": {
+      "bytes": 289,
+      "sha256": "35f5f9c2ca951249e88ea2801e556003e62b838d3398fc4ba7acd4d31d015af2"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/full-baseline.json": {
+      "bytes": 584226,
+      "sha256": "852fe566ff9dc6ea5c5522b71e0dfd12d653d0eb271bbffd7363d726aa38770f"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/full-ids.txt": {
+      "bytes": 4069,
+      "sha256": "6101e6bc904d4e1d142d8c798e3ed2655f620d24e76309ab0c12d35c50d4e954"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/full-ledger.md": {
+      "bytes": 79203,
+      "sha256": "1241a896ca3b16596355f74fef2f1c2108b93701b4835e44c89c2e7baf9d0ebc"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/full-map.json": {
+      "bytes": 584230,
+      "sha256": "1d6ba184195d5372f130b396d4e3ee06b2002324ce121820ed1b05fd39e68f61"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/full-map.md": {
+      "bytes": 4543213,
+      "sha256": "ce9661884b102340e2013ece8b8f670812777318a8bfb0644d1b7fc1816f63a9"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/minimal-baseline.json": {
+      "bytes": 4802,
+      "sha256": "3eaa0bf403fba686e02d66757411d5d170cf66e3086c36c147ede13d73adad48"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/minimal-ids.txt": {
+      "bytes": 42,
+      "sha256": "94abfa71c98eef52be803825c545678861c63496db7bd614e827d381725bce5c"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/minimal-ledger.md": {
+      "bytes": 641,
+      "sha256": "90756c5a5b3ec41d7d770a509e30828ae09989f5d6930687d629fba17229af7a"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/minimal-map.json": {
+      "bytes": 4806,
+      "sha256": "1025d43395492270d7cd29cde54eb0f0731b394ab61893320cf45cc2001315c1"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/minimal-map.md": {
+      "bytes": 36899,
+      "sha256": "be6584948e70f0231ca5eef8fec0fb0087fbeda946543411fa215145242a082d"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/promotion-baseline.json": {
+      "bytes": 589325,
+      "sha256": "4906c2535f4c84285947cfa6519087ff55a6df29d7510f871ee1b8bc1ac3f8df"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/promotion-ids.txt": {
+      "bytes": 4069,
+      "sha256": "6101e6bc904d4e1d142d8c798e3ed2655f620d24e76309ab0c12d35c50d4e954"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/promotion-ledger.md": {
+      "bytes": 79203,
+      "sha256": "9c51eec4782c0de97d5ca1389c041e6bca35d654ec86d55a606d7bcfd3f31cac"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/promotion-map.json": {
+      "bytes": 584988,
+      "sha256": "085d1f8851b3569b14dd653eef32b39a75d4b67a9daa2d6bd80b19a3b7528009"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/promotion-map.md": {
+      "bytes": 4548342,
+      "sha256": "be58f15e339b0fc56c06474d571a7441c8063cb79a9da859b17345c1b3e6f069"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/records/accepting_door.txt": {
+      "bytes": 105,
+      "sha256": "39551e01b742bdeeda944cae8f43e9ec2b8c3253e8a2cd80f9614f95452f0682"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/records/admission.txt": {
+      "bytes": 100,
+      "sha256": "affa39bea34b9282564cbdc12c3b0992731f794c3c378317abb5a6ca38e05763"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/records/authority.txt": {
+      "bytes": 100,
+      "sha256": "faaf8f5a7eb946c0b654620f64df1b379af76d5b5f64ec60318d5926307a9d63"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/records/floor.txt": {
+      "bytes": 96,
+      "sha256": "2740062efe5d36b70efbea4f534c81e204e1190a7e7e86f2d5c3de0a493a73b5"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/records/hold_resolution.txt": {
+      "bytes": 106,
+      "sha256": "703a72b43f7bfa525468ee4c1283a5dad2ded6687213b5622e170cbc4f0f2114"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/fixtures/records/qualification.txt": {
+      "bytes": 104,
+      "sha256": "d4cd9284c3fc497e62aa7f1f4517dc795ddaad31994b5d1d6e0fdaef5aef900b"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/run_w4.py": {
+      "bytes": 727,
+      "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/test_led1_disposition.py": {
+      "bytes": 27422,
+      "sha256": "df5e1549e2357c446f8cf28c98f2cdef110c4cddfd60a3cfcc1be7f5193093ac"
+    }
+  },
+  "schema_version": 1,
+  "status": "SOURCE_ONLY_NOT_APPROVED_NOT_BOUND_UNRUN"
+}

@@ -1,0 +1,2 @@
+SC-P1.degraded-banner
+SC-EXAM.instruments

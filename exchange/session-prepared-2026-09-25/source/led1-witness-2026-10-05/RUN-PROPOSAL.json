@@ -1,0 +1,169 @@
+{
+  "all_UNRUN": true,
+  "argv": [
+    "APPROVED_PYTHON",
+    "-I",
+    "-B",
+    "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/run_w4.py"
+  ],
+  "authority": "Explicit independent witness source-preparation brief; native dispatch NOT supplied by this proposal.",
+  "bounded_timeout_seconds": null,
+  "correction_contract": {
+    "bytes": 14650,
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-WITNESS-CORRECTION-CONTRACT-2026-10-05.md",
+    "sha256": "1330e262d3f81d8c8a5e946274e7ae65e01dca35cdc44cb0c5c40190b011ae9d"
+  },
+  "cwd": "qualified isolated LED repository root",
+  "empty_path_successor": "Named-read-free SCHEMA ordering control; API execution proposal remains separately pending and unarmed.",
+  "entry": "exchange/session-prepared-2026-09-25/source/led1-witness-2026-10-05/run_w4.py",
+  "environment": {
+    "LC_ALL": "C",
+    "PATH": "/usr/bin:/bin",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "expected_positive": "same original parse/_id_refusals; 212 exact IDs plus one fictional append; zero parse and ID refusals",
+  "expected_red": "Exactly one unittest AssertionError containing W4_PAIRED_APPEND_LOSS, after successful same-interface positive; native1/errors0/testsRun1; any setup/source/import/timeout problem is not red.",
+  "fixture_dependencies": {
+    "EXPECTED-FACTS.json": {
+      "bytes": 15018,
+      "sha256": "bc935adad304a25f83fd44ef1db594e283398a15dc076581d2ab5149fde0f932"
+    },
+    "INCUMBENT-CLOSURE.json": {
+      "bytes": 2112,
+      "sha256": "9f0e5a5300af5416f53201efae1b32df6be7a7b8122e765ff8e5872e3bd9169f"
+    }
+  },
+  "fresh_private_capture_home": null,
+  "historical_W4": "Original 602 operation and red accepted separately; successor whole test module is unexecuted. This historical placeholder is not a new executable operation.",
+  "login": false,
+  "not_selected": [
+    "FutureDisposition",
+    "FutureNormalCall",
+    "other IncumbentPrefix controls",
+    "normal Tree/_symbol/check/module import",
+    "full guard/oracle/CI",
+    "sabotage"
+  ],
+  "outer_umask": "077 before any shell capture redirect",
+  "owned_python_closure": {
+    "fixture_tools.py": {
+      "bytes": 4900,
+      "sha256": "cf02d22a8132e4974e388bb5373f750187a4330fed75929ce7164c66a2ec019b"
+    },
+    "run_w4.py": {
+      "bytes": 727,
+      "sha256": "b0d41d66dd207d7835e8ebd7cc8d95ddbad145c5748cb2e82fb8e27c4f24af7a"
+    },
+    "test_led1_disposition.py": {
+      "bytes": 27422,
+      "sha256": "df5e1549e2357c446f8cf28c98f2cdef110c4cddfd60a3cfcc1be7f5193093ac"
+    }
+  },
+  "pending_operation_checks": [
+    "Bind actual current interpreter bytes/import suppliers; no guessed version.",
+    "Choose/register finite once-only timeout and supervision; timeout UNKNOWN.",
+    "Freeze exact private clean environment/command/argv/cwd/stdin/tool settings and owner700/600 raw stream/native-exit/source receipts before launch.",
+    "Different N/root source and actual operation qualification, then exact root dispatch.",
+    "Inspect metadata save before launch; retain original handle/terminal and actual no-resource custody."
+  ],
+  "predecessor_commit": "a18f8dfd8df072f70e167a03acc7c4d594f086c7",
+  "predecessor_record": {
+    "bytes": 6420,
+    "sha256": "502dc13bd3d5d0c39b81a30ba60cf335f8787178933a5e70a80651327ee27742"
+  },
+  "runtime_admission": null,
+  "schema_successor": "Six fixed SCHEMA-before-source-reader controls; selection remains 12 for a separately qualified API proposal.",
+  "schema_version": 5,
+  "selection": [
+    "IncumbentPrefix.test_W4_paired_append_loss"
+  ],
+  "source_units": {
+    "base_commit": "2ba82fec95173aebb808250c06770e76537fdaa5",
+    "boundary": "Exact original source only; no Tree/_symbol/check/live imports. W4 is ID predicate evidence, not full guard.",
+    "bytes": 70890,
+    "git_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+    "imports": [
+      "ast",
+      "hashlib",
+      "re",
+      "collections.Counter"
+    ],
+    "path": "packages/spine/tests/test_capability_ledger.py",
+    "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+    "units": {
+      "COLON_DELIMITER": {
+        "ast_sha256": "fed51cee304c7bfa34107c50317b2cce5b44cc31863946e7598c50883efb727d",
+        "end_line": 297,
+        "start_line": 297
+      },
+      "COLUMNS": {
+        "ast_sha256": "4d0169f13004b83bca8c7875d3e53339836215bc7bb73b99dcfd45d429fe932d",
+        "end_line": 212,
+        "start_line": 211
+      },
+      "CONTAINER": {
+        "ast_sha256": "dd59bc3bd3a352b8b4f1ee2b08706301a1c46d17f091fcdb44ca3f48e7ae1fc4",
+        "end_line": 304,
+        "start_line": 304
+      },
+      "FENCE_LINE": {
+        "ast_sha256": "e1b494ed31fc6080d20bf531f43aafa743a85b60457a895947e48ff1ebad9a99",
+        "end_line": 293,
+        "start_line": 293
+      },
+      "HEADER": {
+        "ast_sha256": "c3ac00206d1780abf776be10f3919c4b681fbe5fc480e41c40c7e3df5980c557",
+        "end_line": 210,
+        "start_line": 210
+      },
+      "IDS_PINNED": {
+        "ast_sha256": "1f92c29092781f88a90fd64e6ed91d38fd9d4de4ea44a0d6bd8a8770880ee6f1",
+        "end_line": 260,
+        "start_line": 260
+      },
+      "TABLE_TAG": {
+        "ast_sha256": "51c61679ef8fe1ce93ac012a5e66b291e9c897acebb930b8afee07c3ab29c507",
+        "end_line": 294,
+        "start_line": 294
+      },
+      "_id_refusals": {
+        "ast_sha256": "11f7b681b57259678a97e226bd7340d5920b6c0e581fedf94ba26f40c8fc930d",
+        "end_line": 766,
+        "start_line": 751
+      },
+      "_pin": {
+        "ast_sha256": "b9155a1e5a09e8b17ce7d95fd210a2d42742805d528d5bbe4fec059812ee0ba8",
+        "end_line": 748,
+        "start_line": 744
+      },
+      "parse": {
+        "ast_sha256": "23babdd8e87d465fac615e772c04639914de09b3fbd65a1b7fdab56db4c6e4bf",
+        "end_line": 420,
+        "start_line": 342
+      }
+    }
+  },
+  "status": "SUCCESSOR_SOURCE_BINDING_ONLY_UNRUN_NO_DISPATCH",
+  "stdin": "DEVNULL",
+  "stdlib_closure": [
+    "ast",
+    "copy",
+    "hashlib",
+    "importlib.util",
+    "json",
+    "pathlib",
+    "re",
+    "sys",
+    "tempfile",
+    "unittest",
+    "unittest.mock",
+    "collections.Counter",
+    "their actual admitted stdlib import closure",
+    "errno",
+    "os",
+    "stat"
+  ],
+  "stopping_rule": "Any refusal or setup/input/runtime drift stops; no automatic retry or alternative import/loading.",
+  "tty": false,
+  "two_control_successor": "False-reason named consistency refusal and actual module mock seam fixed; this record remains a historical W4 placeholder, not the pending 12-method executable API programme."
+}

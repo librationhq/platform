@@ -1,0 +1,70 @@
+{
+  "actual_import_edge": "test_capability_ledger imports test_console_route_guard._resolved before tests; Tree calls real resolved routes; _symbol imports exact ledger-declared modules. No stub/alternate importer.",
+  "additional_required_observations": [
+    "Genuine full-candidate truth uses actual normal checker, real loader, externally approved manifest and materialized source bytes. Fixture-supplied loader is not that proof.",
+    "One-hunk operational render-comparison omission causes changed-view normal witness to fail after honest positive; exact restoration then passes. Preserve original sabotage bytes/result.",
+    "Keep all honest, LIES, PLANTED, ID and first-row-deletion controls; preserve old212 prefix and enforce full320 ID pin."
+  ],
+  "incumbent_methods": [
+    "CapabilityLedger.test_the_SELF_CHECK_the_honest_fixture_is_clean",
+    "CapabilityLedger.test_the_SELF_CHECK_every_planted_lie_is_refused_by_name",
+    "CapabilityLedger.test_the_LEDGER_tells_the_truth"
+  ],
+  "named_metadata_units": [
+    {
+      "blob": "d1d747f0b004efcca1f78a8766b2d4803830caa4",
+      "bytes": 33632,
+      "path": "packages/spine/tests/test_console_route_guard.py"
+    },
+    {
+      "blob": "9315abc14cc0a5f6a623e70751bdd88066a68c84",
+      "bytes": 90162,
+      "path": "packages/spine/api/app.py"
+    },
+    {
+      "blob": "568facd1581e90d099c9b7fc30fbd937aef32809",
+      "bytes": 200845,
+      "path": "packages/spine/api/console_api.py"
+    },
+    {
+      "blob": "c90063ec6567d444a3491550063700809b5fbece",
+      "bytes": 10394,
+      "path": "packages/spine/understand/router.py"
+    },
+    {
+      "blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "bytes": 28822,
+      "path": "packages/spine/proof/verify.py"
+    },
+    {
+      "blob": "7a83b97c723c56b6c5f342bd696754b805d75037",
+      "bytes": 202502,
+      "path": "tools/session.py"
+    }
+  ],
+  "normal_selectors": [
+    "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
+    "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
+  ],
+  "remaining_requirements": [
+    "Purpose-specific real normal import/Tree/symbol closure, including explicit held edges. Q60/Q62 purpose grants are not transferred. No held body acquired by staging.",
+    "All25 whole source read scopes and exact projected source path/ref/digests independently qualified",
+    "Root external usable baseline/input-manifest acceptance; no maker label substitutes",
+    "Actual effective act1/R123 final binding, source-contract/ordinary/bypass records",
+    "Existing API R2 carrier rebound by different operator to actual normal closure/source/runtime/env, finite platform-key allowance and fresh private custody",
+    "Root numeric applicability and once-only dispatch; original handles/terminal/source verification; no new supervisor",
+    "Actual final module/shard headroom, full suite/gates, unchanged CI, normal source recovery and independent landing signatures. Oversized diff route remains R28/R155; no omission/cap increase"
+  ],
+  "reused_accepted_evidence": [
+    "Original W4 red unchanged",
+    "API12/115 accepted by A/root; no replay"
+  ],
+  "runtime_invocation": "Not manufactured: exact interpreter/closure/capture/prelaunch literals are owed after actual source/binding is frozen.",
+  "smallest_sabotage_candidate": {
+    "original_line": "    elif map_ok and render_map(map_data) != rendered_map_text:",
+    "path": "tools/ledger_disposition.py",
+    "proposed_temporary_line": "    elif False:",
+    "scope": "Proposal for different operator/root qualification only. No omission written, run or accepted here."
+  },
+  "status": "UNARMED_NO_RUNTIME_AUTHORITY"
+}

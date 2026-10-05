@@ -1,0 +1,107 @@
+{
+  "independent_check_required": true,
+  "no_Git_loader_added": true,
+  "original_coordinate_lines_republished": false,
+  "raw_originals_copied": false,
+  "status": "UNAPPROVED_SOURCE_REPRESENTATION",
+  "whole_source_proof": [
+    {
+      "copied_spans": [
+        {
+          "bytes": 833,
+          "derived_end_exclusive": 833,
+          "derived_start": 0,
+          "original_end_exclusive": 833,
+          "original_start": 0,
+          "sha256": "2e5b67134bfa0006dbad9767cf42780790d34b5a8be0a0e5bd2241a5fb8f3e01"
+        },
+        {
+          "bytes": 57478,
+          "derived_end_exclusive": 58386,
+          "derived_start": 908,
+          "original_end_exclusive": 58395,
+          "original_start": 917,
+          "sha256": "e9543f975f50b66ae45f973b27cffb923030ebba8c024bbd9edc95e218387537"
+        }
+      ],
+      "derived_bytes": 58386,
+      "derived_path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md",
+      "derived_ref": null,
+      "derived_sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40",
+      "id": "ERRATUM",
+      "identity_scope": "New explicit coordinate-free current-record byte identity. Never claimed to be the original Git blob.",
+      "omitted_coordinate_token": {
+        "byte_end_exclusive": 917,
+        "byte_start_inclusive": 833,
+        "bytes": 84,
+        "sha256": "69ab370893a932b6a5449fe6aea55edb1e3d3a55ae7d55c42a0f4121309ac332",
+        "source_line": 18
+      },
+      "original": {
+        "id": "ERRATUM",
+        "kind": "main_blob",
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-ERRATUM-1-2026-10-01.md",
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "5bfbaa7deefd53b234f4689f3a8e269406f879f26b9adc429d22c66919d30497"
+      },
+      "original_blob": "264cdf6ce6ae96b6bd0cacd33a47bb43ff020089",
+      "original_bytes": 58395,
+      "preservation": "All other source bytes, including every governing term on OLD_BRIEF line15, copied exactly. No entire-line omission or semantic summary.",
+      "replacement": {
+        "bytes": 75,
+        "literal": "[coordinate-only checkout citation omitted; see SOURCE-REPRESENTATION.json]",
+        "role": "Visible nonoperative citation marker only.",
+        "sha256": "e9b77c09f4a42f4f90f5de74dfecf691e3c931e98831db4f9e8c52078f3e82cc"
+      }
+    },
+    {
+      "copied_spans": [
+        {
+          "bytes": 3173,
+          "derived_end_exclusive": 3173,
+          "derived_start": 0,
+          "original_end_exclusive": 3173,
+          "original_start": 0,
+          "sha256": "c9f4bca9c09567b0587931e38aec9f6fdf5cc4029fb4141aec6dc24c500fd583"
+        },
+        {
+          "bytes": 787,
+          "derived_end_exclusive": 4035,
+          "derived_start": 3248,
+          "original_end_exclusive": 4044,
+          "original_start": 3257,
+          "sha256": "8aafb5a424a7c3529487647146d06eb0a8470c7087db69b7c3459d33fea96331"
+        }
+      ],
+      "derived_bytes": 4035,
+      "derived_path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md",
+      "derived_ref": null,
+      "derived_sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f",
+      "id": "OLD_BRIEF",
+      "identity_scope": "New explicit coordinate-free current-record byte identity. Never claimed to be the original Git blob.",
+      "omitted_coordinate_token": {
+        "byte_end_exclusive": 3257,
+        "byte_start_inclusive": 3173,
+        "bytes": 84,
+        "sha256": "69ab370893a932b6a5449fe6aea55edb1e3d3a55ae7d55c42a0f4121309ac332",
+        "source_line": 15
+      },
+      "original": {
+        "id": "OLD_BRIEF",
+        "kind": "main_blob",
+        "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-F1-F3-LITERAL-CURE-BRIEF-2026-10-02.md",
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "c5a32a1bbbfcc2d11db1b414a394cf598b1ab7b9b6a64d532c5d43f8a4596234"
+      },
+      "original_blob": "7adeef96a3c7944de71b58a33879498821b1ec29",
+      "original_bytes": 4044,
+      "preservation": "All other source bytes, including every governing term on OLD_BRIEF line15, copied exactly. No entire-line omission or semantic summary.",
+      "replacement": {
+        "bytes": 75,
+        "literal": "[coordinate-only checkout citation omitted; see SOURCE-REPRESENTATION.json]",
+        "role": "Visible nonoperative citation marker only.",
+        "sha256": "e9b77c09f4a42f4f90f5de74dfecf691e3c931e98831db4f9e8c52078f3e82cc"
+      }
+    }
+  ]
+}
