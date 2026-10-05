@@ -1,0 +1,48 @@
+{
+  "admission_limits": [
+    "Only the named new ordinary source units, inert identity/AST/locator acquisition and their declared contexts are admitted to the witness maker. No new held supplier or semantic read of unrelated units follows.",
+    "These two paths are absent from the particular44-reader packet; that check is not an exhaustive finding that all sources are unheld. No source hold for these named ordinary units or refusal is being overruled.",
+    "No import/evaluation, SQL execution, database/resource action, paid/provider/person/account access, private configuration, sealed edit, contract change or new runtime programme is authorized.",
+    "Different checker and root still verify the resulting fixture source and actual native result. No protection is proved by this source qualification."
+  ],
+  "basis": "afb178b537779feb751dd827b3aa36538cd56d9c",
+  "purpose": "Complete the actual fictional report-content DEK association and positive scrub witness under the existing complete FD1c fixture brief.",
+  "root_evidence": [
+    "be2420 public blob and specific reader-packet membership",
+    "13ba42 inert AST declaration locator",
+    "d45271 complete creation unit",
+    "0923a5 numeric migration object",
+    "248130 bounded declaration locator",
+    "884f07 complete registry unit"
+  ],
+  "schema_version": 1,
+  "source_facts": [
+    "ensure_envelope returns existing live dek_id/salt or creates it in the caller transaction; actual native source uses secrets.token_bytes(32) and sha256 salt commitment.",
+    "The current wrap mode is explicitly dev-identity/unwrapped, not a KMS or real key-ceremony claim.",
+    "Registry binds tenant/person/class/card; NULLS NOT DISTINCT uniqueness and tenant-card foreign key remain. FORCE RLS and current_tenant policy must be exercised by the actual fixture.",
+    "Prior registered report_content scrub empties content while retaining report identity; no physical-report deletion or new retention policy follows."
+  ],
+  "source_units": [
+    {
+      "blob": "08dbc2f1007e73a24f6ea8549e84bd359337a637",
+      "bytes": 10417,
+      "existing_scope": "_CONTENT_OF_CLASS62-81 and shred_envelope84-189 retain their prior admission",
+      "new_semantic_span": "LF-inclusive lines 1 through 46: complete wrap-mode comments, imports, ensure_envelope and content_commitment",
+      "path": "packages/spine/store/envelope.py",
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382",
+      "span_bytes": 2175,
+      "span_sha256": "c122b166695d3c31e23c3cc06f55a73f64cfa44d1eca44f3c8de283cb69a77f7"
+    },
+    {
+      "blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "bytes": 11927,
+      "new_semantic_span": "LF-inclusive lines150 through174: complete dek_registry declaration, constraints and RLS policy",
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "span_bytes": 1259,
+      "span_sha256": "6b4a25b75cb41043639eb466cb374183eff69c46cb85964dd49020efe441c2db"
+    }
+  ],
+  "status": "BOUNDED_ORDINARY_SOURCE_READ_QUALIFIED_NO_RUNTIME",
+  "tier": "T2 fictional witness source; execution/activation off"
+}

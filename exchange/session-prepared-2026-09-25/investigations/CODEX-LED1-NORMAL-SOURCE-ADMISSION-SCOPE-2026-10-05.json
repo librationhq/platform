@@ -1,0 +1,2073 @@
+{
+  "GREEN_potential_whole_evidence_reads": [
+    {
+      "blob": "e06b9774c799b38f39463b6faaab030c05d29747",
+      "bytes": 38018,
+      "ledger_rows": [
+        "R-ALL.roles"
+      ],
+      "mode": "100644",
+      "path": "evals/records/door-page-lane-2026-08-28.md",
+      "type": "blob"
+    },
+    {
+      "blob": "888385f517bdcf256c7d3a8a19597b50d32922f0",
+      "bytes": 41007,
+      "ledger_rows": [
+        "R-S7.epoch",
+        "R-S7.token"
+      ],
+      "mode": "100644",
+      "path": "evals/records/redoor-d122-2026-08-24.md",
+      "type": "blob"
+    },
+    {
+      "blob": "cb4c0e38cbfb5561b503811c985a258bd7a942e7",
+      "bytes": 26862,
+      "ledger_rows": [
+        "R-OP.census"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/census-head-options-2026-09-26/DOOR-4605.md",
+      "type": "blob"
+    },
+    {
+      "blob": "c7111110d83d8391229ccd8870821ca097e2a396",
+      "bytes": 16207,
+      "ledger_rows": [
+        "I-5",
+        "L-S1",
+        "L-S3",
+        "L-S4",
+        "L-S5",
+        "R-S8.egress"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md",
+      "type": "blob"
+    },
+    {
+      "blob": "76240aa5c67ed77d2ae8f154823c584b430641b8",
+      "bytes": 37463,
+      "ledger_rows": [
+        "L-S4"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/journey2-2026-09-24/DOOR-4426.md",
+      "type": "blob"
+    },
+    {
+      "blob": "a6bb1edf026318b59c25a6ed90f8670e16a033fd",
+      "bytes": 16909,
+      "ledger_rows": [
+        "I-5"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/n1-local-tsa-2026-09-24/DOOR-4454.md",
+      "type": "blob"
+    },
+    {
+      "blob": "d1e268913491d8f50417c9b2c70db2da0adbe314",
+      "bytes": 32867,
+      "ledger_rows": [
+        "R-S7.epoch",
+        "R-S7.page",
+        "R-S7.stop"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md",
+      "type": "blob"
+    },
+    {
+      "blob": "ebdce87612bf995823b0985cb7c427abf7531552",
+      "bytes": 28363,
+      "ledger_rows": [
+        "I-5",
+        "L-S1",
+        "L-S3",
+        "L-S4",
+        "R-S8.egress"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/p2d-ca-before-egress-2026-09-24/DOOR-4510.md",
+      "type": "blob"
+    },
+    {
+      "blob": "5fe1098c07c58b568ade60c533e98a87a07e415f",
+      "bytes": 40099,
+      "ledger_rows": [
+        "I-5",
+        "L-S1",
+        "L-S3",
+        "L-S4",
+        "L-S5",
+        "L-S7b",
+        "R-ALL.roles",
+        "R-ALL.shield",
+        "R-ALL.tenancy",
+        "R-OP.census",
+        "R-OP.escalation",
+        "R-OP.names",
+        "R-OP.quarantine",
+        "R-OP.text",
+        "R-S1.body",
+        "R-S1.deflection",
+        "R-S1.forged",
+        "R-S1.handoff",
+        "R-S1.oversize",
+        "R-S2.funded-key",
+        "R-S2.malformed",
+        "R-S2.spend",
+        "R-S3.blank",
+        "R-S3.overlay",
+        "R-S3.safety",
+        "R-S3.session",
+        "R-S3.state",
+        "R-S4.lease",
+        "R-S4.packet",
+        "R-S5.attest-code",
+        "R-S5.body",
+        "R-S5.open-escalation",
+        "R-S5.other-seat",
+        "R-S5.seat",
+        "R-S5.second",
+        "R-S5.session",
+        "R-S5.tenant",
+        "R-S7.approve",
+        "R-S7.expired",
+        "R-S7.freeze",
+        "R-S7.instruction",
+        "R-S7.rail",
+        "R-S7.reject",
+        "R-S7.stop",
+        "R-S7.webhook",
+        "R-S7b.discharge",
+        "R-S7b.holds",
+        "R-S7b.reject-draft",
+        "R-S7b.reopen",
+        "R-S8.export-gate"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md",
+      "type": "blob"
+    },
+    {
+      "blob": "2223fb5d7ff239f309c51c7bb30a649ff4a11233",
+      "bytes": 41875,
+      "ledger_rows": [
+        "R-ALL.roles",
+        "R-ALL.tenancy"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/rls-probe-2026-09-25/DOOR-4563.md",
+      "type": "blob"
+    },
+    {
+      "blob": "72ebfa001738bddca41bb03a2b8af55f966eb7a0",
+      "bytes": 21123,
+      "ledger_rows": [
+        "R-OP.census"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/route-guard-duplicates-2026-09-26/BYPASS-4620.md",
+      "type": "blob"
+    },
+    {
+      "blob": "47156e7e768c12045829374afbe1ad1155346468",
+      "bytes": 17008,
+      "ledger_rows": [
+        "R-OP.census"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/route-guard-duplicates-2026-09-26/DOOR-4619.md",
+      "type": "blob"
+    },
+    {
+      "blob": "d72c21adddcade2bbce7ff1dbd1c9cad1fa1fc48",
+      "bytes": 32348,
+      "ledger_rows": [
+        "L-S7b",
+        "R-S7b.reject-draft"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/u11d-protect-complete-2026-09-24/DOOR-4450.md",
+      "type": "blob"
+    },
+    {
+      "blob": "79694799c9570e7d69c9a4f4b917dc46ee314328",
+      "bytes": 30241,
+      "ledger_rows": [
+        "L-S1",
+        "L-S3"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/u11e-terminal-organ-2026-09-24/DOOR-4470.md",
+      "type": "blob"
+    },
+    {
+      "blob": "92e0e28102b7e8263b9f858c34fe06f5c05b50a9",
+      "bytes": 43789,
+      "ledger_rows": [
+        "R-S7b.reopen"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/u11g-reopen-guard-2026-09-24/DOOR-4471.md",
+      "type": "blob"
+    },
+    {
+      "blob": "8178b2b96bb583de4ec62ad661133bd6250154c8",
+      "bytes": 20846,
+      "ledger_rows": [
+        "R-S1.sms-stop"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md",
+      "type": "blob"
+    },
+    {
+      "blob": "c18d1e3df42c8be846fdbcf5406f9c9b2ed39783",
+      "bytes": 34197,
+      "ledger_rows": [
+        "R-ALL.shield",
+        "R-OP.reason",
+        "R-OP.session",
+        "R-S1.body",
+        "R-S1.deflection",
+        "R-S1.forged",
+        "R-S1.handoff",
+        "R-S1.oversize",
+        "R-S7.webhook"
+      ],
+      "mode": "100644",
+      "path": "evidence/doors/u2g-console-text-2026-09-24/DOOR-4472.md",
+      "type": "blob"
+    }
+  ],
+  "artifact_reads": {
+    "baseline": {
+      "bytes": 1546818,
+      "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+      "sha256": "36a4b530ca604989655279dec6737a3853aa221453123b2da41f30f7529397e9"
+    },
+    "map": {
+      "bytes": 1546822,
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+      "sha256": "8372b20f5cfb49f6743913c759be8fe15e031fc1ea35bf4dae8f89df0e4d97c5"
+    },
+    "view": {
+      "bytes": 10342577,
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+      "sha256": "0cad6374c7f077ea3243d44f34cf5fcb3340d66567240add4829506fac4906ed"
+    }
+  },
+  "candidate": {
+    "commit": "e9adc55ba0902d671d77064d6422f250f4a27fbf",
+    "tree": "df2e1c9fe755eb276b2f1a0761666ae37aa1952f"
+  },
+  "counts": {
+    "GREEN_potential_evidence_files": 17,
+    "annex_scanner_paths": 44,
+    "ledger_rows": 320,
+    "mechanism_modules": 34,
+    "whole_loader_sources": 25,
+    "witness_AST_files": 57
+  },
+  "current_accepted_record_reads": {
+    "count": 0,
+    "reason": "accepted_record_manifest and progression records are empty; all53 holds stay PENDING. Earned floor/progression/resolved-hold paths cannot be granted by inference."
+  },
+  "disclosure": "Relative paths and technical identities only; no source bodies, account coordinates, environment values or private captures reproduced.",
+  "held_scope": {
+    "annex_intersection_with_25_sources_witness_AST_GREEN_evidence": [],
+    "annex_scanner_paths": [
+      "evals/records/the-47-mind-outputs-2026-08-29.sql",
+      "exchange/founder-lane/DIRECTED_DRAFTS.md",
+      "exchange/founder-lane/DIRECTED_FLOORS.md",
+      "exchange/founder-lane/EXAM1_INDEPENDENT.md",
+      "exchange/founder-lane/EXAM2_HORIZON.md",
+      "exchange/sealed-lane/DIRECTED_DRAFTS.md",
+      "exchange/sealed-lane/DIRECTED_FLOORS.md",
+      "exchange/sealed-lane/EXAM1_INDEPENDENT.md",
+      "exchange/sealed-lane/EXAM2_HORIZON.md",
+      "exchange/sealed-lane/ORIENTATION.md",
+      "sheets/A45_NOTICE_TEMPLATES_v2.md",
+      "sheets/AMBER_WORKSHEET.md",
+      "sheets/BOOK_DELTAS_2_FOR_RATIFICATION.md",
+      "sheets/BOOK_DELTAS_3_FOR_RATIFICATION.md",
+      "sheets/BOOK_DELTAS_FOR_RATIFICATION.md",
+      "sheets/BOOK_I_QUESTIONS_SHEET_Q13.md",
+      "sheets/CEREMONY_DIFFS.md",
+      "sheets/DEPLOY_COUNCIL.md",
+      "sheets/DEPLOY_RUNBOOK.md",
+      "sheets/DISPATCH_LANE.md",
+      "sheets/FM16_FOLDIN_SHEET_Q10.md",
+      "sheets/GATE_A_REVIEW_SHEET.md",
+      "sheets/GATE_B_CHECKLIST.md",
+      "sheets/HOLDS_LANE_SENTENCES_FOR_RATIFICATION.md",
+      "sheets/MEASURES_SHEET_Q14.md",
+      "sheets/PAGE_LANE.md",
+      "sheets/Q2_CONSEQUENCES_BRIEF.md",
+      "sheets/README.md",
+      "sheets/ROAD_WALK_HANDOFF_2026-08-29.md",
+      "sheets/SEND_RAIL_REGISTRATIONS.md",
+      "sheets/SENTENCES_FOR_RATIFICATION_2026-08-29.md",
+      "sheets/SESSION_CONTINUITY_LAW_FOR_RATIFICATION.md",
+      "sheets/SITTING1_RIDER_SEED_PENDING.md",
+      "sheets/THE_CONNECTION_TEST_FOR_RATIFICATION.md",
+      "sheets/THE_HOUR_COUNCIL.md",
+      "sheets/THE_ROAD_SITTINGS.md",
+      "sheets/THE_RULING_SITTING.md",
+      "sheets/THE_STOP_COUNCIL.md",
+      "sheets/TRANCHE_2_REVIEW_SHEET.md",
+      "sheets/VAULT_51_ALIGNMENT_CANDIDATE.md",
+      "sheets/VAULT_CURES_SHEET_Q12.md",
+      "sheets/VERIFIER_PUBLICATION.md",
+      "sheets/WORDS_SHEET_Q9_Q16.md",
+      "evidence/doors/r16-part8-2026-09-30/BYPASS-4725.md"
+    ],
+    "known_direct_held": [
+      "packages/spine/api/app.py",
+      "packages/spine/proof/verify.py",
+      "packages/spine/understand/router.py",
+      "verifier/verify_libration_export.py"
+    ],
+    "known_other_held_named_for_dependent_closure_only": [
+      "tools/archmap.py"
+    ],
+    "limits": "The annex is purpose-specific DL1 evidence, not exhaustive admission. Do not read held bodies now. Exact downstream eager edges below held modules remain unqualified; newly discovered explicit held objects require separate exact qualification before acquisition.",
+    "scanner_invoked_by_this_normal_programme": false
+  },
+  "initial_consumers": [
+    {
+      "blob": "d1d747f0b004efcca1f78a8766b2d4803830caa4",
+      "bytes": 33632,
+      "known_held": false,
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_route_guard.py",
+      "type": "blob"
+    },
+    {
+      "blob": "9315abc14cc0a5f6a623e70751bdd88066a68c84",
+      "bytes": 90162,
+      "known_held": true,
+      "mode": "100644",
+      "path": "packages/spine/api/app.py",
+      "type": "blob"
+    },
+    {
+      "blob": "568facd1581e90d099c9b7fc30fbd937aef32809",
+      "bytes": 200845,
+      "known_held": false,
+      "mode": "100644",
+      "path": "packages/spine/api/console_api.py",
+      "type": "blob"
+    },
+    {
+      "blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "bytes": 45653,
+      "known_held": false,
+      "mode": "100644",
+      "path": "packages/spine/api/session.py",
+      "type": "blob"
+    },
+    {
+      "blob": "7a83b97c723c56b6c5f342bd696754b805d75037",
+      "bytes": 202502,
+      "known_held": false,
+      "mode": "100644",
+      "path": "tools/session.py",
+      "type": "blob"
+    },
+    {
+      "blob": "26e2455e49142b38e4daa05378509e4e3cdd76db",
+      "bytes": 142549,
+      "known_held": false,
+      "mode": "100644",
+      "path": "packages/spine/worker.py",
+      "type": "blob"
+    },
+    {
+      "blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "bytes": 18678,
+      "known_held": false,
+      "mode": "100644",
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "type": "blob"
+    }
+  ],
+  "initial_edges": [
+    "normal imports guard._resolved and tools.session wall constants",
+    "Tree constructs resolved real app/console route table, worker AST organs, floors IDs and tracked Git paths",
+    "normal _symbol imports every named mechanism module for all ledger states, then resolves symbol/docstring; it does not call that named function",
+    "normal reads witness modules as AST, not as witness execution",
+    "GREEN evidence uses whole-record text; any short-circuits, so listed set is the complete potential set, not a promise that each is read on every run",
+    "normal _refusals runs incumbent checks and IDs before exact loader and disposition validator"
+  ],
+  "inputs": {
+    "approved_inputs_proposal": {
+      "bytes": 7086,
+      "sha256": "ca950a202d907af4004b0db0da6d6a49720fb5f28fac9ba580620bdebe6373fe"
+    },
+    "held_annex": {
+      "bytes": 10509,
+      "sha256": "d904f4d8de5dd549ff3c582fec8f03970db438d76df57b9ec8b3c4871792ce27"
+    },
+    "install_manifest": {
+      "bytes": 3750,
+      "sha256": "f06816e0b75c40ac1540dfa0fe0acc07f7fedbca9f80aece09addce6a71b3000"
+    },
+    "normal_programme": {
+      "bytes": 3666,
+      "sha256": "7f85bd96ee48a7cc622fa982fcf82df78988410e998bac604d95de5273191b24"
+    }
+  },
+  "mechanism_imports": [
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "0ee6f54f5d8e598820470af9eec3a2866984cfd7",
+      "bytes": 19408,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-8"
+      ],
+      "mode": "100644",
+      "module": "evals.run_evals",
+      "path": "evals/run_evals.py",
+      "symbols": [
+        "GATE_CHECKS"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "9315abc14cc0a5f6a623e70751bdd88066a68c84",
+      "bytes": 90162,
+      "known_held": true,
+      "ledger_rows": [
+        "I-2",
+        "I-4"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.api.app",
+      "path": "packages/spine/api/app.py",
+      "symbols": [
+        "SmsInboundIn",
+        "email_events"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "bytes": 45653,
+      "known_held": false,
+      "ledger_rows": [
+        "I-9",
+        "J-2.interrupted",
+        "R-OP.census",
+        "R-OP.session"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.api.session",
+      "path": "packages/spine/api/session.py",
+      "symbols": [
+        "mint_token",
+        "oidc_start",
+        "require_operator"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "7ca8335bb9bd42ad638f0d565e2102f58344187b",
+      "bytes": 17678,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-16"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.console.quarantine_read",
+      "path": "packages/spine/console/quarantine_read.py",
+      "symbols": [
+        "read_quarantine"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+      "bytes": 78102,
+      "known_held": false,
+      "ledger_rows": [
+        "L-S1"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.intake.damper",
+      "path": "packages/spine/intake/damper.py",
+      "symbols": [
+        "submit_report"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "f748e8076dbb21ee532e5c257ce7ba17f7541e2d",
+      "bytes": 17517,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-14",
+        "J-1.distress"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.intake.tripwire",
+      "path": "packages/spine/intake/tripwire.py",
+      "symbols": [
+        "tripwire_hit"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "dd148895d83b6270ba7190d1567f41cf3962db1c",
+      "bytes": 27289,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-15",
+        "G-A15-b"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.correction",
+      "path": "packages/spine/notify/correction.py",
+      "symbols": [
+        "correction_holds",
+        "reopen_for_correction"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+      "bytes": 62901,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-2",
+        "J-3.stale-approval",
+        "L-S7",
+        "R-S7.epoch",
+        "R-S7.freeze"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.dispatch",
+      "path": "packages/spine/notify/dispatch.py",
+      "symbols": [
+        "current_epoch",
+        "proceed_to_wire"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "3e6e51925861d1680e8eacedbc520013353ae469",
+      "bytes": 17207,
+      "known_held": false,
+      "ledger_rows": [
+        "L-S6"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.draft",
+      "path": "packages/spine/notify/draft.py",
+      "symbols": [
+        "assess_and_draft"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "5652fc5c9a9d7bd5e8390204592658fbcb8397d6",
+      "bytes": 3133,
+      "known_held": false,
+      "ledger_rows": [
+        "I-3"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.email",
+      "path": "packages/spine/notify/email.py",
+      "symbols": [
+        "EmailAdapter"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "d30ba7d88d2d36d9143404500f174fe02925de36",
+      "bytes": 34815,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-1",
+        "L-S7.zero-audience",
+        "L-S7b",
+        "R-S7b.reject-draft"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.lifecycle",
+      "path": "packages/spine/notify/lifecycle.py",
+      "symbols": [
+        "complete_protect",
+        "complete_recalls",
+        "rest_holds"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "bytes": 100466,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-3",
+        "G-J1-b2",
+        "J-3.delivery",
+        "R-S7.ceiling",
+        "R-S7.emergency",
+        "R-S7.stop"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.send",
+      "path": "packages/spine/notify/send.py",
+      "symbols": [
+        "email_stop_token",
+        "record_dlr",
+        "run_send",
+        "stop_email_by_link"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "36ab494c4f61c3b8eb99d5ee56644548369f3615",
+      "bytes": 2506,
+      "known_held": false,
+      "ledger_rows": [
+        "I-1"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.sms",
+      "path": "packages/spine/notify/sms.py",
+      "symbols": [
+        "SmsAdapter"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "b5e3806b267a4e74f86ca62cbe981f18c50b1043",
+      "bytes": 31225,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-7",
+        "J-all.inaccessible"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.templates",
+      "path": "packages/spine/notify/templates.py",
+      "symbols": [
+        "render_body"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "685cd1752eb94dabcd817278bb70c582f5af6039",
+      "bytes": 25480,
+      "known_held": false,
+      "ledger_rows": [
+        "R-S7.token"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.notify.token",
+      "path": "packages/spine/notify/token.py",
+      "symbols": [
+        "load_token"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "42017308d0981257ee1e152aaf76bcc12a349248",
+      "bytes": 16774,
+      "known_held": false,
+      "ledger_rows": [
+        "I-10"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.paging",
+      "path": "packages/spine/paging.py",
+      "symbols": [
+        "sweep_pages"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "f1fca34ef76638890a3b4dcb3132fb3828036781",
+      "bytes": 12848,
+      "known_held": false,
+      "ledger_rows": [
+        "R-ALL.person-data"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.pii",
+      "path": "packages/spine/pii.py",
+      "symbols": [
+        "non_fictional_pii"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "8ca4326afcace5c10327d58c5bb48fba96d2449a",
+      "bytes": 13064,
+      "known_held": false,
+      "ledger_rows": [
+        "I-6",
+        "R-S8.egress"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.proof.tsa",
+      "path": "packages/spine/proof/tsa.py",
+      "symbols": [
+        "verify"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "bytes": 28822,
+      "known_held": true,
+      "ledger_rows": [
+        "AC-12",
+        "L-S8",
+        "R-S8.tamper",
+        "R-S8.truncation"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.proof.verify",
+      "path": "packages/spine/proof/verify.py",
+      "symbols": [
+        "verify_export"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "de3003cb3eaa54b46bfe1eb299939413ab575159",
+      "bytes": 45275,
+      "known_held": false,
+      "ledger_rows": [
+        "G-LS-1"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.ride_back",
+      "path": "packages/spine/ride_back.py",
+      "symbols": [
+        "answer",
+        "approve",
+        "closable",
+        "housekeep",
+        "send_due"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "62e14ea39c696e1aaaee1348fa8802605e95517b",
+      "bytes": 33883,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-11",
+        "L-S3",
+        "R-S7b.holds"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.route.apply",
+      "path": "packages/spine/route/apply.py",
+      "symbols": [
+        "commit_action",
+        "route_card"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "fba54b743461d537d7be4ea4db8c47ded2e61942",
+      "bytes": 10563,
+      "known_held": false,
+      "ledger_rows": [
+        "I-5"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.store.anchor",
+      "path": "packages/spine/store/anchor.py",
+      "symbols": [
+        "local_tsa_signer"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "08dbc2f1007e73a24f6ea8549e84bd359337a637",
+      "bytes": 10417,
+      "known_held": false,
+      "ledger_rows": [
+        "J-all.privacy"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.store.envelope",
+      "path": "packages/spine/store/envelope.py",
+      "symbols": [
+        "shred_envelope"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "1b97189cef7980d7d1cb00163adf6ed4d9b91767",
+      "bytes": 8226,
+      "known_held": false,
+      "ledger_rows": [
+        "R-ALL.tenancy"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.tenancy",
+      "path": "packages/spine/tenancy.py",
+      "symbols": [
+        "assert_session_tenant"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "2a7ca390ec0d051833051aef9aa943ac3ab3917b",
+      "bytes": 161356,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-6",
+        "G-A6-a"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.tests.corpus_harness",
+      "path": "packages/spine/tests/corpus_harness.py",
+      "symbols": [
+        "grade"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "bb4fbb2b517209c437e57beecf51d507e7990ee4",
+      "bytes": 4585,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-4",
+        "R-S1.handoff-state"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.triage.release",
+      "path": "packages/spine/triage/release.py",
+      "symbols": [
+        "confirm_handoff"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "ce37774425b3286a794ad077f73a8fb46dd51e0f",
+      "bytes": 116075,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-5",
+        "L-S2",
+        "R-S2.pin"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.understand.pipeline",
+      "path": "packages/spine/understand/pipeline.py",
+      "symbols": [
+        "run_pipeline"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "c90063ec6567d444a3491550063700809b5fbece",
+      "bytes": 10394,
+      "known_held": true,
+      "ledger_rows": [
+        "I-7"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.understand.router",
+      "path": "packages/spine/understand/router.py",
+      "symbols": [
+        "route_in_force"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "a4b31beb327ffb9704df47d767b9386676bd4fb3",
+      "bytes": 26999,
+      "known_held": false,
+      "ledger_rows": [
+        "L-S5.verify"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.verification",
+      "path": "packages/spine/verification.py",
+      "symbols": [
+        "attest_verification"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "d25178bbcf27b0de4893e62bbb155d5cb4d77328",
+      "bytes": 13401,
+      "known_held": false,
+      "ledger_rows": [
+        "L-S2"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.walk",
+      "path": "packages/spine/walk.py",
+      "symbols": [
+        "understand_and_route"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "26e2455e49142b38e4daa05378509e4e3cdd76db",
+      "bytes": 142549,
+      "known_held": false,
+      "ledger_rows": [
+        "G-J4-d",
+        "J-1.outsider",
+        "J-4"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.worker",
+      "path": "packages/spine/worker.py",
+      "symbols": [
+        "_ratified_claims",
+        "_terminal",
+        "_verdict_errors",
+        "beat",
+        "main",
+        "run_forever"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "fc96aa65c7b52f0d9b2a657d0a5582c27c04901e",
+      "bytes": 47826,
+      "known_held": false,
+      "ledger_rows": [
+        "AC-10",
+        "L-S4",
+        "L-S4.close",
+        "L-S4.machine-done",
+        "R-S4.lease",
+        "R-S4.packet"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.workorder.store",
+      "path": "packages/spine/workorder/store.py",
+      "symbols": [
+        "close_work_order",
+        "draft_work_order"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "7ca67de22d18a9c02e03f3a45fa34b5d5e97464a",
+      "bytes": 2060,
+      "known_held": false,
+      "ledger_rows": [
+        "I-8"
+      ],
+      "mode": "100644",
+      "module": "packages.spine.workorder.stub",
+      "path": "packages/spine/workorder/stub.py",
+      "symbols": [
+        "StubbedVendor"
+      ],
+      "type": "blob"
+    },
+    {
+      "access": "METADATA_ONLY; LED source admission not inferred from another purpose",
+      "blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+      "bytes": 34415,
+      "known_held": true,
+      "ledger_rows": [
+        "I-11",
+        "R-S8.tamper",
+        "R-S8.truncation"
+      ],
+      "mode": "100644",
+      "module": "verifier.verify_libration_export",
+      "path": "verifier/verify_libration_export.py",
+      "symbols": [
+        "main",
+        "verify_export"
+      ],
+      "type": "blob"
+    }
+  ],
+  "normal_programme": {
+    "accepted_reused": [
+      "API12/115",
+      "W4"
+    ],
+    "additional_required_controls": [
+      "genuine externally pinned whole-candidate real-loader truth",
+      "one-hunk comparator omission and exact restoration"
+    ],
+    "incumbent_selectors": [
+      "CapabilityLedger.test_the_SELF_CHECK_the_honest_fixture_is_clean",
+      "CapabilityLedger.test_the_SELF_CHECK_every_planted_lie_is_refused_by_name",
+      "CapabilityLedger.test_the_LEDGER_tells_the_truth"
+    ],
+    "not_replayed": true,
+    "witness_selectors": [
+      "FutureNormalCall.test_W6_real_normal_callable_comparator_reach",
+      "FutureNormalCall.test_W6_original_honest_LIES_PLANTED_and_truth"
+    ]
+  },
+  "remaining_boundaries": [
+    "APPROVED_INPUTS remains None and baseline proposal is not usable approval",
+    "effective act1/R123, separate ordinary door and precise written NO, register/digest/revert and normal binding remain root-owned",
+    "actual invocation/supplier closure and numerical applicability remain unarmed",
+    "physical-source snapshots preserve exact words and explicit derived identities; raw Q61 units and excluded coordinates are not re-read by loader",
+    "the self-check has additional literal fabricated missing-module/symbol cases; these are deliberate refusal controls, not acquisition/fallback authority",
+    "unchanged full gates/CI and eventual landing have separate source consumption and acceptance scope"
+  ],
+  "role": "N, integration maker and source-admission investigator; this is not independent acceptance of N-authored instrument/stage",
+  "schema_version": 1,
+  "scope": "LED normal-programme source admission proposal; inert source and metadata only. No import/runtime/binding/DB/provider/account/secret/proxy/socket/acquisition/full-gate authority inferred.",
+  "source_read_sequence_proposed": [
+    "founder/root exact LED-purpose source admission for named held initial/direct consumers and any expressly named dependent held set, plus whole automated record reads with owner-private raw captures",
+    "inert real import/module-evaluation and necessary startup closure qualification; ordinary necessary suppliers metadata-bound before body; held edges stop dependent step",
+    "different checker qualifies actual source/materialization/usable approved pins, real clean fictional environment, cached supplier/runtime/native closure and literal command",
+    "root separately dispatches once-only unchanged normal selectors plus real-loader/fullguard and omission/restoration controls; no paid/provider/DB/full-gates inferred"
+  ],
+  "whole_loader_source_reads": [
+    {
+      "bytes": 74342,
+      "candidate_metadata": {
+        "blob": "399b28f782b86a9ff328de177275031cb7973fee",
+        "bytes": 74342,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/SETTLE-4834-ledger-and-activation.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "sha256": "d3e3b1ed34b8baef538b252acf054ef91f5098a4ac2034e66c6cc5e6f98d9631",
+      "source_id": "4834"
+    },
+    {
+      "bytes": 159670,
+      "candidate_metadata": {
+        "blob": "6cba1153df5d3c0f84f575e4fece2ede6773890a",
+        "bytes": 159670,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "ARCHITECTURE.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "d98e75456dc76f826bd062edeae056b62b0e46d9d655c27d09479fd72073b2de",
+      "source_id": "ARCH"
+    },
+    {
+      "bytes": 70890,
+      "candidate_metadata": {
+        "blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+        "bytes": 70890,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/CHECKER.py",
+      "ref": null,
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "source_id": "CHECKER"
+    },
+    {
+      "bytes": 34765,
+      "candidate_metadata": {
+        "blob": "5aaf4654825dcf920866708344f0e9882f69a091",
+        "bytes": 34765,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+      "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143",
+      "source_id": "CONTRACT"
+    },
+    {
+      "bytes": 12958,
+      "candidate_metadata": {
+        "blob": "32f3afdf6add5ba1a9dcf7f80fae42bed2885257",
+        "bytes": 12958,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/SETTLE-4836-DISPOSITION-2026-10-01.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "sha256": "65fc468aeb5341ac12a768c99f016e3d6bc0dea2c323d07e1c77bf3fa15e2840",
+      "source_id": "DISPOSITION"
+    },
+    {
+      "bytes": 30206,
+      "candidate_metadata": {
+        "blob": "8d958654641796ad261a9cf931eaae272ad07913",
+        "bytes": 30206,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "sha256": "2278dd10018e6691787e3c30c8859dbf13f4d29547267d8540a78383e992ae95",
+      "source_id": "DRAFT"
+    },
+    {
+      "bytes": 58386,
+      "candidate_metadata": {
+        "blob": "73e03b1d369a92e06a3f78f84bd8196c27fee6e1",
+        "bytes": 58386,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md",
+      "ref": null,
+      "sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40",
+      "source_id": "ERRATUM"
+    },
+    {
+      "bytes": 34446,
+      "candidate_metadata": {
+        "blob": "dacf525a16edf7c27dd89bf0cebbdbfcfb0df369",
+        "bytes": 34446,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "verifier/EXPORT_FORMAT.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5",
+      "source_id": "EXPORT"
+    },
+    {
+      "bytes": 18678,
+      "candidate_metadata": {
+        "blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+        "bytes": 18678,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "source_id": "FLOORS"
+    },
+    {
+      "bytes": 46970,
+      "candidate_metadata": {
+        "blob": "71fb839d27fabe1472df4aa85d57d183d2624a4d",
+        "bytes": 46970,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "FORKS.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37",
+      "source_id": "FORKS"
+    },
+    {
+      "bytes": 65621,
+      "candidate_metadata": {
+        "blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b",
+        "bytes": 65621,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "GROUNDWORK.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "source_id": "GROUND"
+    },
+    {
+      "bytes": 2112,
+      "candidate_metadata": {
+        "blob": "0b360c8dfcc1273b2315fd92a10782250e342833",
+        "bytes": 2112,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/IDS.txt",
+      "ref": null,
+      "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b",
+      "source_id": "IDS"
+    },
+    {
+      "bytes": 125260,
+      "candidate_metadata": {
+        "blob": "35f684272a667d1ec691ea80ee81903144cd0650",
+        "bytes": 125260,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/LEDGER.md",
+      "ref": null,
+      "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a",
+      "source_id": "LEDGER"
+    },
+    {
+      "bytes": 5951,
+      "candidate_metadata": {
+        "blob": "f00a91121a70672311214f383cebb9ed276d530c",
+        "bytes": 5951,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+      "sha256": "5e24e3367e8544056d041e62b2ab621ff1eb8bf4da2a69a3263e7236ec95991b",
+      "source_id": "NEW_BRIEF"
+    },
+    {
+      "bytes": 4035,
+      "candidate_metadata": {
+        "blob": "2251343deed80f24750cedbe3d57f5a3bdb64143",
+        "bytes": 4035,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md",
+      "ref": null,
+      "sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f",
+      "source_id": "OLD_BRIEF"
+    },
+    {
+      "bytes": 63265,
+      "candidate_metadata": {
+        "blob": "ab89ff060e1b0176df0f1abbbf49ee77f403f84d",
+        "bytes": 63265,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "sha256": "1efd5f146e474c0ec016d6e6512756f2e9be13652f2d6306d1395eda6fb6d1bf",
+      "source_id": "PLAN"
+    },
+    {
+      "bytes": 802916,
+      "candidate_metadata": {
+        "blob": "a7d7601a6003e69cf4fd53c7ef6e657f854f9bf1",
+        "bytes": 802916,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "sha256": "03940510585e068238ec7fffdf313a9dd13c4175bc37be90e357a429b49691e8",
+      "source_id": "PRESUMED"
+    },
+    {
+      "bytes": 63765,
+      "candidate_metadata": {
+        "blob": "0b994159b624271f8584993637ccbe73bb431d75",
+        "bytes": 63765,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "sha256": "5c6cc99843030ff5d1174fe1260fa6f23b8949e29c5c4d2a13175e4ae9024637",
+      "source_id": "PROGRAM"
+    },
+    {
+      "bytes": 27089,
+      "candidate_metadata": {
+        "blob": "4abc6666225405d9e0f7038bf4d253a8cf935b07",
+        "bytes": 27089,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/source/led1-operational-data-2026-10-05/Q61-OPERATIVE-SOURCE.md",
+      "ref": "14552d043b850dfaf8a7a4018d903d862f92ec52",
+      "sha256": "016be7dcde4a061d5dfe612edbca2663c6899819e735ea7bc3c3e9a923296307",
+      "source_id": "Q61_OPERATIVE"
+    },
+    {
+      "bytes": 116281,
+      "candidate_metadata": {
+        "blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+        "bytes": 116281,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "source_id": "R24"
+    },
+    {
+      "bytes": 11326,
+      "candidate_metadata": {
+        "blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+        "bytes": 11326,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "source_id": "R25"
+    },
+    {
+      "bytes": 190285,
+      "candidate_metadata": {
+        "blob": "92b0866633f744dc5618fe73ab5bb447eef0c90a",
+        "bytes": 190285,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/RULINGS_2026-09-30.md",
+      "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+      "source_id": "R30"
+    },
+    {
+      "bytes": 15576,
+      "candidate_metadata": {
+        "blob": "5fde0ea440a156e8943580ced180456fca459d42",
+        "bytes": 15576,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c",
+      "source_id": "RECHECK"
+    },
+    {
+      "bytes": 35207,
+      "candidate_metadata": {
+        "blob": "7fabaeb840721f09731fe4c25b503495b43f0a08",
+        "bytes": 35207,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "exchange/SETTLEMENT-2026-10-01.md",
+      "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc",
+      "source_id": "SETTLE"
+    },
+    {
+      "bytes": 24786,
+      "candidate_metadata": {
+        "blob": "822dd7236fdfdcad61e209ada62e7697881423a6",
+        "bytes": 24786,
+        "mode": "100644",
+        "type": "blob"
+      },
+      "path": "1_Vision.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+      "source_id": "VISION"
+    }
+  ],
+  "witness_AST_reads": [
+    {
+      "blob": "55d814bac88f3961d80283f05b5be68281927cf3",
+      "bytes": 28343,
+      "ledger_rows": [
+        "AC-16",
+        "R-ALL.roles"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_access_matrix.py",
+      "type": "blob"
+    },
+    {
+      "blob": "5275af01a53b1d42af6e2306d100e9abc5e3f57a",
+      "bytes": 34340,
+      "ledger_rows": [
+        "AC-16",
+        "R-ALL.shield",
+        "R-S1.body",
+        "R-S1.deflection",
+        "R-S1.forged",
+        "R-S1.handoff",
+        "R-S1.oversize"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_api.py",
+      "type": "blob"
+    },
+    {
+      "blob": "81e4c5423840d22b52dded9f1db3e2fe85bd58f0",
+      "bytes": 52840,
+      "ledger_rows": [
+        "AC-3",
+        "I-4",
+        "R-S7.ceiling",
+        "R-S7.webhook"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_cascade_cancel.py",
+      "type": "blob"
+    },
+    {
+      "blob": "e2e7fa282771fbed5014981815ffc66f10206ba7",
+      "bytes": 16092,
+      "ledger_rows": [
+        "R-S7.stop"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_channel_suppressions.py",
+      "type": "blob"
+    },
+    {
+      "blob": "14a587da020f06729209ab94a1f7769558ff70a1",
+      "bytes": 8159,
+      "ledger_rows": [
+        "R-S7.emergency"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_consent_carveout.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a2cc553f080ccbd5d7f6dd01bfb6e34c149a875a",
+      "bytes": 22461,
+      "ledger_rows": [
+        "R-S7.approve"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_approve.py",
+      "type": "blob"
+    },
+    {
+      "blob": "d07ff7925665d9c4c2d95258cfbd3efae26d16f6",
+      "bytes": 65225,
+      "ledger_rows": [
+        "J-2",
+        "L-S4.close",
+        "L-S4.machine-done",
+        "L-S5",
+        "R-S5.body",
+        "R-S5.other-seat",
+        "R-S5.seat",
+        "R-S5.second",
+        "R-S5.session",
+        "R-S5.tenant"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_dispatch.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a2d7870e32bd96b1d1afd2f85c36220f89c7cf1e",
+      "bytes": 53381,
+      "ledger_rows": [
+        "J-2.unavailable",
+        "R-OP.escalation"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_escalations.py",
+      "type": "blob"
+    },
+    {
+      "blob": "2d516e6aa92a3aa3a31803fd3e26a1713c4a1cc5",
+      "bytes": 30683,
+      "ledger_rows": [
+        "R-S7.freeze"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_freeze.py",
+      "type": "blob"
+    },
+    {
+      "blob": "c5205a85fcaedd3480eede3b93ea81c3dc992502",
+      "bytes": 65877,
+      "ledger_rows": [
+        "AC-4",
+        "J-1.distress",
+        "L-S7b",
+        "R-OP.names",
+        "R-S7b.discharge",
+        "R-S7b.holds",
+        "R-S7b.reopen"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_holds.py",
+      "type": "blob"
+    },
+    {
+      "blob": "516646896d14580ca3f39b903a8f37ed2e3d2680",
+      "bytes": 22004,
+      "ledger_rows": [
+        "R-S7.instruction"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_instruction.py",
+      "type": "blob"
+    },
+    {
+      "blob": "21d476e36e33222fe448425736c5ae85dd787672",
+      "bytes": 40714,
+      "ledger_rows": [
+        "R-S8.export-gate"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_ledger.py",
+      "type": "blob"
+    },
+    {
+      "blob": "8840e692609ea4a7a07f1335c964a7bb9ce4e3b7",
+      "bytes": 70909,
+      "ledger_rows": [
+        "R-OP.quarantine"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_quarantine.py",
+      "type": "blob"
+    },
+    {
+      "blob": "0b1edd568d655cb86315c279a96dc12118735cdf",
+      "bytes": 32041,
+      "ledger_rows": [
+        "R-S7.reject"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_reject.py",
+      "type": "blob"
+    },
+    {
+      "blob": "d1d747f0b004efcca1f78a8766b2d4803830caa4",
+      "bytes": 33632,
+      "ledger_rows": [
+        "R-OP.census"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_route_guard.py",
+      "type": "blob"
+    },
+    {
+      "blob": "312bca959660097a4df13655a7840d994d93d586",
+      "bytes": 26933,
+      "ledger_rows": [
+        "R-OP.text"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_console_text_boundary.py",
+      "type": "blob"
+    },
+    {
+      "blob": "76115a1c0b0f29dbb285857574c3319c7f474d8e",
+      "bytes": 174616,
+      "ledger_rows": [
+        "AC-6",
+        "G-A6-a"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_corpus.py",
+      "type": "blob"
+    },
+    {
+      "blob": "21234496ab272dcbd54811e66817a6b3426f2e69",
+      "bytes": 35562,
+      "ledger_rows": [
+        "AC-2",
+        "R-S7.epoch"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_epoch_hold.py",
+      "type": "blob"
+    },
+    {
+      "blob": "d417fd1ba4d301ccb4ab8e59df4141680f3233cd",
+      "bytes": 96133,
+      "ledger_rows": [
+        "R-ALL.person-data"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_fictional_register.py",
+      "type": "blob"
+    },
+    {
+      "blob": "5480e57d79047f8c1d230a8dbaad4bf1ffbad9b1",
+      "bytes": 40789,
+      "ledger_rows": [
+        "AC-8"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_gate_shards.py",
+      "type": "blob"
+    },
+    {
+      "blob": "183d59ae027d2db99e17033a0fc3fcca1f12a16b",
+      "bytes": 34986,
+      "ledger_rows": [
+        "AC-14"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_intake.py",
+      "type": "blob"
+    },
+    {
+      "blob": "5c3353cafba5c43e048abe8726db3d9305f754b6",
+      "bytes": 47866,
+      "ledger_rows": [
+        "J-1",
+        "J-1.ambiguity",
+        "J-1.distress",
+        "J-1.outsider",
+        "J-all.privacy"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "type": "blob"
+    },
+    {
+      "blob": "2e7695cc76f4ba1695fae7d5b40fdaf0e866df05",
+      "bytes": 50222,
+      "ledger_rows": [
+        "J-1.ambiguity",
+        "J-2",
+        "J-2.interrupted",
+        "J-2.unavailable",
+        "J-all.inaccessible"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "type": "blob"
+    },
+    {
+      "blob": "ccaaa5c98735ca0441564d88f3efed1c0e8e1338",
+      "bytes": 32110,
+      "ledger_rows": [
+        "G-J1-b2",
+        "J-3",
+        "J-3.delivery",
+        "J-3.stale-approval",
+        "J-all.privacy"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "type": "blob"
+    },
+    {
+      "blob": "bed5c0813a5cb7752d99db93ab0c3c97d39c0d5c",
+      "bytes": 33006,
+      "ledger_rows": [
+        "J-4"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "type": "blob"
+    },
+    {
+      "blob": "d3f136d6e9a88eb0132b281e1401339c62f01dda",
+      "bytes": 20337,
+      "ledger_rows": [
+        "J-5",
+        "J-all.privacy",
+        "R-S8.tamper",
+        "R-S8.truncation"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "type": "blob"
+    },
+    {
+      "blob": "dc2aad7f8b1b72296b5fb4564557db7ed7907f29",
+      "bytes": 88387,
+      "ledger_rows": [
+        "AC-1",
+        "R-S7b.reject-draft"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "type": "blob"
+    },
+    {
+      "blob": "4d208c1f75c0a0bfedee975cad1f1d446a3d09d0",
+      "bytes": 160961,
+      "ledger_rows": [
+        "AC-1",
+        "G-A15-b",
+        "I-1",
+        "I-11",
+        "I-3",
+        "I-5",
+        "I-7",
+        "J-1",
+        "J-2",
+        "J-3.stale-approval",
+        "J-4",
+        "J-5",
+        "L-S1",
+        "L-S2",
+        "L-S3",
+        "L-S4",
+        "L-S5",
+        "L-S5.verify",
+        "L-S6",
+        "L-S7",
+        "L-S8",
+        "R-S2.funded-key",
+        "R-S2.malformed",
+        "R-S2.spend",
+        "R-S7.expired",
+        "R-S7.rail"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_living_loop.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a1ab93d4930a628b6aa6ef1f67f51ca381c97c69",
+      "bytes": 67529,
+      "ledger_rows": [
+        "G-J1-b2",
+        "J-3",
+        "J-all.privacy",
+        "R-S7.page"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_notice_page.py",
+      "type": "blob"
+    },
+    {
+      "blob": "1671bb7d079eabfe68d22e24598fe42f673d4a98",
+      "bytes": 39535,
+      "ledger_rows": [
+        "AC-2",
+        "R-S7.epoch"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_notify_dispatch.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a8ea183e7a0c466ccfe4490525377f4a1bd2a537",
+      "bytes": 36452,
+      "ledger_rows": [
+        "R-S7.token"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_notify_token.py",
+      "type": "blob"
+    },
+    {
+      "blob": "f052cf7f7f27336811fb20cfd3e3a9e474a1eb43",
+      "bytes": 30963,
+      "ledger_rows": [
+        "AC-4",
+        "R-S1.handoff-state"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_overlay_release.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a8b3a6cb5b00617e0228e88f7ff54217981e24f7",
+      "bytes": 18338,
+      "ledger_rows": [
+        "I-10"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_paging.py",
+      "type": "blob"
+    },
+    {
+      "blob": "cc1bdd67fa4d3ea8b229468b79950e3ed72b086f",
+      "bytes": 160773,
+      "ledger_rows": [
+        "AC-5",
+        "R-S2.pin"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_pipeline.py",
+      "type": "blob"
+    },
+    {
+      "blob": "d489b46172ec47666f9dea52edda0df3be202e0f",
+      "bytes": 36388,
+      "ledger_rows": [
+        "G-A2-d"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_policy_floors.py",
+      "type": "blob"
+    },
+    {
+      "blob": "590a7e21acdbb433272bf7a3463dd85760f58240",
+      "bytes": 69715,
+      "ledger_rows": [
+        "AC-12",
+        "R-S8.tamper",
+        "R-S8.truncation"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_proof_verify.py",
+      "type": "blob"
+    },
+    {
+      "blob": "47ed237022a865e8089041ff25cb3373422b6c54",
+      "bytes": 38826,
+      "ledger_rows": [
+        "AC-7",
+        "J-all.inaccessible"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_readability_floor.py",
+      "type": "blob"
+    },
+    {
+      "blob": "e6789fbad39f63fd2196d35d567ac224adb760a7",
+      "bytes": 80875,
+      "ledger_rows": [
+        "R-OP.reason"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_reason_visible.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a0094e0cf530abe41fbf8600cc1b780393caa568",
+      "bytes": 25365,
+      "ledger_rows": [
+        "J-3.stale-approval"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_revoked_during_hold.py",
+      "type": "blob"
+    },
+    {
+      "blob": "c16264196afea57e651768a126cf005fa85d177f",
+      "bytes": 19480,
+      "ledger_rows": [
+        "R-ALL.roles",
+        "R-ALL.tenancy"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_rls_probe.py",
+      "type": "blob"
+    },
+    {
+      "blob": "1db292142ad4b8e5fd7f9974e76b794562f2f0b1",
+      "bytes": 62739,
+      "ledger_rows": [
+        "AC-11"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_route_properties.py",
+      "type": "blob"
+    },
+    {
+      "blob": "67f315b8b394bed1f1ff612f76c8cc03b411eebc",
+      "bytes": 28530,
+      "ledger_rows": [
+        "R-S8.immutable"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_schema_immutability.py",
+      "type": "blob"
+    },
+    {
+      "blob": "a289201a89d8ccc301ad0458cec741d8bb755926",
+      "bytes": 57839,
+      "ledger_rows": [
+        "AC-3",
+        "J-3.delivery",
+        "R-S7.ceiling"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_send_worker.py",
+      "type": "blob"
+    },
+    {
+      "blob": "7e526777cae43430fb1f781116f57f4de029f129",
+      "bytes": 23377,
+      "ledger_rows": [
+        "J-2.interrupted",
+        "R-OP.session"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_session.py",
+      "type": "blob"
+    },
+    {
+      "blob": "fa783103401a830571da88757878cf8c5035f2dd",
+      "bytes": 58228,
+      "ledger_rows": [
+        "I-9"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "type": "blob"
+    },
+    {
+      "blob": "3585c3321f2ab1ea41bc2c1d784ac50be33ad579",
+      "bytes": 21633,
+      "ledger_rows": [
+        "I-2",
+        "J-1.distress",
+        "R-S1.sms-body",
+        "R-S1.sms-stop"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_sms_inbound.py",
+      "type": "blob"
+    },
+    {
+      "blob": "ab4da42ff0c34819d8abf33b29ced89e3e7a4989",
+      "bytes": 31478,
+      "ledger_rows": [
+        "R-S5.open-escalation"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_stale_clock.py",
+      "type": "blob"
+    },
+    {
+      "blob": "91af87e486f5ece98401dfde46de8f4e55674320",
+      "bytes": 29421,
+      "ledger_rows": [
+        "AC-15"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_statespec.py",
+      "type": "blob"
+    },
+    {
+      "blob": "10608c2b1e65cd6a6220e16cb46d9b8eafcdf586",
+      "bytes": 18867,
+      "ledger_rows": [
+        "R-S7.emergency",
+        "R-S7.stop"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_stop_during_hold.py",
+      "type": "blob"
+    },
+    {
+      "blob": "5b264a098aafc40ded4438bfff8c1454787c427c",
+      "bytes": 40962,
+      "ledger_rows": [
+        "J-all.privacy",
+        "R-ALL.tenancy"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_tenancy_guard.py",
+      "type": "blob"
+    },
+    {
+      "blob": "1908a814c0bbc4849d5e182f37bea5295b47ca1f",
+      "bytes": 92887,
+      "ledger_rows": [
+        "G-A15-b",
+        "L-S7.zero-audience"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_terminal_organ.py",
+      "type": "blob"
+    },
+    {
+      "blob": "70e4bd5b470d762fc28e6dfdeb22f35c376587f0",
+      "bytes": 57387,
+      "ledger_rows": [
+        "AC-12",
+        "I-11",
+        "J-5",
+        "L-S8",
+        "R-S8.tamper",
+        "R-S8.truncation"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "type": "blob"
+    },
+    {
+      "blob": "238b174f9e78371930cb27bc3ba6d2aa5b28943e",
+      "bytes": 46658,
+      "ledger_rows": [
+        "J-1.ambiguity",
+        "R-S3.blank",
+        "R-S3.overlay",
+        "R-S3.safety",
+        "R-S3.session",
+        "R-S3.state"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_triage_exits.py",
+      "type": "blob"
+    },
+    {
+      "blob": "cd245e38757a0df05b7120df1fe68301c84dc984",
+      "bytes": 35212,
+      "ledger_rows": [
+        "I-6",
+        "R-S8.egress"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_tsa_charter.py",
+      "type": "blob"
+    },
+    {
+      "blob": "33c4ccb412c813e51dcefca4872b80b2c7d565d3",
+      "bytes": 218908,
+      "ledger_rows": [
+        "G-LS-1",
+        "J-1.outsider",
+        "L-S5.verify",
+        "R-S5.attest-code"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_verification.py",
+      "type": "blob"
+    },
+    {
+      "blob": "518523184d1aae46f7f6889e55c6cfa2123348e4",
+      "bytes": 43305,
+      "ledger_rows": [
+        "G-J4-d",
+        "I-5"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_worker_seams.py",
+      "type": "blob"
+    },
+    {
+      "blob": "f99ef0105047fbc3dbc1049038318d9394f01f50",
+      "bytes": 163282,
+      "ledger_rows": [
+        "AC-10",
+        "I-8",
+        "L-S4.machine-done",
+        "R-S4.lease",
+        "R-S4.packet"
+      ],
+      "mode": "100644",
+      "path": "packages/spine/tests/test_workorder.py",
+      "type": "blob"
+    }
+  ]
+}
