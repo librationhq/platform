@@ -383,3 +383,17 @@ One overbroad backup verification loop was stopped and disclosed; no source cont
 - Consent recovery and operational stranger reproduction: still incomplete at their earlier exact scopes. Eight-file D1 export hold remains. No ledger GREEN or measured-floor advancement is inferred.
 
 No prepared founder question is pending. Existing remote backups remain verified; current continuation/private evidence are not thereby exported. The full active handoff carries identities, owners, holds and next actions.
+
+
+## Delivery map — 2026-10-05 01:39:56 UTC
+
+| Capability and person benefit | Actual state | Owner / checker; next dependency |
+| --- | --- | --- |
+| Shared decisions prevent incompatible builds | A1/A2 COMPLETE on clean synchronized main e961. B source6a7aa8c independently reviewed; full local programme allocated, not yet passed. | A source, D operator, N checker, root integration; actual local results then normal PR/CI/main. |
+| Honest delivery receipts | Targeted49 and two source checks plus five full local commands accepted at their original scope. New007f result appendix is untested ordinary record; later-main composition still owed. | A integration / N checker; compose exact A2+B records, verify actual combined revision, normal landing. |
+| Reporting without JavaScript and truthful retry | Product source authored, uncommitted and unverified. Q59 pending after exact two-file guard refusal. | D maker / A witness / N checker; release exact stopped refinement, then freeze and witness all13 families. |
+| Fictional-only activation | Actual four-E attempt ran but setup failed; zero methods/calls, no product baseline. Source/owned-fixture closure verified. | A repairs observed helper/scripted tmpfs mismatch under PR304; N reviews. Qualified unit evidence then a separately bound meaningful baseline. |
+| Consent recovery and stranger reproduction | Prior D1 source/invocation preserved;10selectors/47contexts unrun, eight-file public-export hold. Source clone applies only71fde; operational reproduction incomplete. | Existing runtime and recovery obligations remain; no repeated audit or unsupported completion. |
+| Work recoverable from another computer | Accepted-evidence branch6296f892 verified remotely; earlier466860/c175/d622 backups retained. Current continuation/private evidence are not thereby exported. | Root preserves reviewed ordinary records separately; never push held continuation ancestry. |
+
+One local programme at a time. Q59 is the sole pending prepared founder decision. Cost remains parked; no requirements, gates or holds are weakened.

@@ -1794,3 +1794,8 @@ GitHub main e961009e now contains PR321/A2; complete PR checks and exact tree/me
 ### 2026-10-05 00:57:51 UTC — active integration checkpoint
 
 A2 PR321 is integrated on e961009eafb54edd1fabae40b7c98726bd23cbfa/treef838bc64dfdeb7d6b330e9975d2a8933a74ebdcf: PR checks/independent door, main CI and clean local/remote synchronization verified. DL1 all five local commands passed at38504/tree1768; independent and root custody/source closure completed after a pre-effect numeric precision defect, without reading incidental contents or replaying gates. The later-main composition and normal landing remain owed. A advances ACT qualification and B source; D freezes FD1c product source and DL1 attestation; N checks. Latest active section in exchange/HANDOFF-2026-10-01-usage-limit-stop.md is the restore point. No pending prepared founder question, no Phase1 completion, no relaxed hold. Current continuation ancestry remains held from remote publication.
+
+
+### 2026-10-05 01:39:56 UTC — continue B integration; preserve genuine ACT setup failure
+
+B source6a7aa8c is reviewed, D now owns qualified five-command execution and N checks. ACT original10307 ended2 before tests; source/owned retirement closed, PR304 assigns A a bounded helper/control correction. FD1c exact stopped refinement awaits Q59, while other work advances. Backup6296f892 is remotely verified; main remains synchronized e961. Full current scope, pins, limitations and next actions are in the latest active handoff. This is an active checkpoint, not a pause; no product/floor/stranger completion claim.
