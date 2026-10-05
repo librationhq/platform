@@ -1,0 +1,34 @@
+{
+  "question": "Q62",
+  "status": "PROPOSED_UNANSWERED",
+  "prepared_after_clock": "2026-10-05 10:32:41 UTC",
+  "question_text": "Q62 — Release the one held verifier module needed by the approved route-guard programme?\n\nQ60/R260 is approved. Its real-app import also reaches packages/spine/proof/verify.py through console/ledger.py:78 (_canonical) and proof/export.py:52 (MAX_DEPTH). Root checked both imports. The finite source review has qualified 61 ordinary modules; this verifier is the sole identified held module. Its own dependencies remain uninspected.\n\nExact object: packages/spine/proof/verify.py at a77776208b8976c197788c96746cc24d3bf49eb2, tree 5a44b30c4d53ba75b8f549ae9266513b1fdce457; Git blob 038882d9bf97c03563752123702a79a18e4be141; 28,822 bytes. No other-purpose grant is borrowed.\n\nThe investigator earlier used git show to check guessed import paths and inadvertently acquired twelve new module bodies, including this held file, before qualification. Its direct account reports no new body printed, saved, interpreted or executed. The collector stopped; the incident is preserved. This error supplies no permission for another read or import.\n\nFIRST RECOMMENDATION — authorize this exact module for the staged QG-only programme. This is the most ambitious credible road: test and repair the real authentication census so an unusual route cannot silently escape it.\n\nPermit complete inert byte/AST inspection, semantic review of the module-evaluation/startup contract and necessary imported definitions, then its unchanged Python import within the already-approved Q60 baseline, independent witnesses, narrow guard correction, regressions and fault-detection/restoration programme. The exact verifier blob must remain unchanged at each qualified QG revision. Root and a different checker must first qualify its actual dependencies, the complete runtime/cached inputs, clean fictional environment, selectors, transport limits, private captures and process retirement. A newly reached held source stops its dependent step. This is not permission to run proof/export endpoints or the old held verifier/external-landing sequence.\n\nPerson benefit: the console guard can be proved against the actual app. Cost: this restricted public source is processed, followed by local test and independent-review work; no protection is established merely by reading it.\n\nSECOND RECOMMENDATION — permit the same exact inert source inspection only and retain the import/execution hold. This permits complete dependency qualification with narrower immediate access, but leaves the actual guard proof and repair programme awaiting another release.\n\nBoth choices preserve all database/container, acquisition, paid-run, real provider/person/account, private/vault/transcript/secret, sealed-edit, unrelated SQL/verifier, broader gates/CI/landing and deployment holds. No future refusal override or exemption is granted. Reporting repairs, ledger binding preparation and safe backups continue independently. Your decision is needed only for the specific source-access boundary.",
+  "options": [
+    "Authorize the exact staged QG verifier scope (Recommended)",
+    "Authorize exact inert source inspection only"
+  ],
+  "source": {
+    "ref": "a77776208b8976c197788c96746cc24d3bf49eb2",
+    "tree": "5a44b30c4d53ba75b8f549ae9266513b1fdce457",
+    "path": "packages/spine/proof/verify.py",
+    "blob": "038882d9bf97c03563752123702a79a18e4be141",
+    "bytes": 28822
+  },
+  "evidence": [
+    {
+      "path": "exchange/QUESTIONS-Q60-QG1-F1-STAGED-ADMISSION-2026-10-05.json",
+      "sha256": "146c896f2c011f53496271466e51d7441c01e5e2a6969ed33cece31c996c7040"
+    },
+    {
+      "path": "exchange/ANSWERS-Q59-Q60-RELEASES-2026-10-05.json",
+      "sha256": "a54519c06df440cf6247a29d56778a4379da40870611520c4994a7fecbfce3c5"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-QG1-Q60-SOURCE-ACQUISITION-SCOPE-INCIDENT-2026-10-05.md",
+      "bytes": 3988,
+      "sha256": "3c644af67fa08ff74ed09f0d0581dd028f74b9e226eb775c1c30920339703550"
+    }
+  ],
+  "qualification": "Root19ff83 exact two imports and held-object metadata only. N0f55b0/22855e ordinary closure report is attributed evidence; no complete closure through held verifier claimed.",
+  "limits": "Question only. No permission inferred. Independent review precedes asking."
+}
