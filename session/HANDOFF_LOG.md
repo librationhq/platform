@@ -1554,3 +1554,15 @@ Thirteen pinned S2 Markdown records were prepared with separately reviewed priva
 ## 2026-10-05: L12-A2 current-main source composition
 
 The exact reviewed A2 records are composed with current main under founder Q53 FIRST/R253. All main A1 bytes and the original A2 handoff append remain exact. Only the log and A2 retrievability record gain this integration provenance. No local gates, CI, push, PR or landing have run on this composition; different source review and complete qualified R253 programme remain pending.
+
+## 2026-10-03: L12-B1 ordinary record copies
+
+The exact closed B1 cut preserves prior A1/A2 record bytes, the complete existing session-note prefix and original main docket history. Seven selected B records are split as B1 docket and B2 six new records; historical statuses remain history. This local copy grants no held-reader, unit/act/floor/clone, provider/paid, gate, CI, raw archive or landing acceptance. Exact provenance is exchange/RETRIEVABLE-2026-10-03-L12-B1.md; independent output and full review-size judgments remain owed.
+
+## 2026-10-03: L12-B2 ordinary record copies
+
+The exact closed B2 cut preserves prior A1/A2 record bytes, the complete existing session-note prefix and original main docket history. Seven selected B records are split as B1 docket and B2 six new records; historical statuses remain history. This local copy grants no held-reader, unit/act/floor/clone, provider/paid, gate, CI, raw archive or landing acceptance. Exact provenance is exchange/RETRIEVABLE-2026-10-03-L12-B2.md; independent output and full review-size judgments remain owed.
+
+## 2026-10-05 — L12-B current-main source composition
+
+Preserve the seven reviewed B records, original B1/B2 provenance and complete earlier log entries under Q53 FIRST/R253 and PR303. The fresh landing branch starts from accepted A2 main e961009eafb54edd1fabae40b7c98726bd23cbfa; original B/A2 histories remain locally retained outside its ancestry. Different source review, complete qualified gates, CI and normal landing remain owed.
