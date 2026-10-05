@@ -1,0 +1,25 @@
+{
+  "AST_compile": [
+    "test_qg_f1.py",
+    "run_qg.py"
+  ],
+  "base": "a77776208b8976c197788c96746cc24d3bf49eb2",
+  "existing_DB_resources_or_queries": false,
+  "fixed_total": 33,
+  "guard_working_equals_base": true,
+  "handoff": {
+    "bytes": 7136,
+    "sha256": "01555a52c4ebf3827e2590896f161af4d1d9796f983c3a319a8d1b147835b8d9"
+  },
+  "held_verifier_body_unread": true,
+  "historical_authoring_failure": "86f62d IndentationError before child/programme saves; source corrected a46019",
+  "independent_selectors": 12,
+  "original_selectors": 21,
+  "originals_preserved": true,
+  "private_invocation_saved": false,
+  "required_assertion_failures_decorated_expectedFailure": false,
+  "runtime_ready": false,
+  "schema_version": 1,
+  "subject_import_or_execution": false,
+  "tracked_or_staged_changes_before_records": []
+}

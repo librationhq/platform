@@ -1,0 +1,116 @@
+{
+  "authority": "R260 preparation only at current stage; no runtime armed",
+  "candidate_interpreter": {
+    "QG_startup_stdlib_native_closure": "NOT QUALIFIED",
+    "alias": "DL1 fixedPython3.14.3_1",
+    "bytes": 52448,
+    "evidence": "SOURCE-PREPARATION23260/3a4330a4cafa5169c92d9e03aea51b254b2931fe13a6459cde4a8a0f9b876ccd",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "carrier": "Reuse accepted API-R2 supervision mechanism after exact QG source/env/closure delta review, fresh private prelaunch/captures. No carrier copied or executed here.",
+  "child_argv_contract": [
+    "fixed runtime",
+    "-I",
+    "-S",
+    "-B",
+    "exact run_qg.py",
+    "exact cached package root",
+    "new private RESULT.json"
+  ],
+  "custody": "owner700 exclusive homes/private600 metadata+streams, inspected prelaunch before launch, original native handle/polls/terminal/source-after joins; no private invocation saved",
+  "environment_web_dist": "actual source-relative web/dist presence/mounting owed; no build/copy/acquisition",
+  "fixed_child": {
+    "bytes": 4183,
+    "sha256": "19a56b65eca25c2384703801dfbdce40e07ff9c83aa78d50d650f667b6c11752"
+  },
+  "held_verifier": {
+    "blob": "038882d9bf97c03563752123702a79a18e4be141",
+    "path": "packages/spine/proof/verify.py",
+    "status": "Q62 unanswered; body unread; eager closure below it unknown"
+  },
+  "independent_source": {
+    "bytes": 13935,
+    "sha256": "25757e24d967ce01642e271bdd5a098dd721b4de79cdd751c80cc14ce16547ea"
+  },
+  "limits": [
+    "No imports/tests/DB/Docker/provider/network/acquisition/guard correction/CI/binding/push",
+    "Original21 guard bytes unchanged; D1/D2 evidence retained at original accepted scopes",
+    "Different product maker after meaningful independently judged baseline"
+  ],
+  "meaningful_red": [
+    "test_F1_root_pathless_dependant_is_explicitly_refused",
+    "test_F1_mount_prefix_is_not_child_location_evidence"
+  ],
+  "new_method_names": [
+    "test_real_serving_and_concrete_ungated_census_positive",
+    "test_F1_root_pathless_dependant_is_explicitly_refused",
+    "test_F1_mount_prefix_is_not_child_location_evidence",
+    "test_actual_include_resolver_and_dependency_remain_positive",
+    "test_nonempty_low_priority_serving_census_and_omission_restoration",
+    "test_low_priority_duplicate_occurrences_keep_shadow_refusal",
+    "test_shared_nested_mounts_preserve_each_occurrence",
+    "test_non_console_opaque_reach_is_excluded_but_unknown_reach_refuses",
+    "test_low_priority_cycle_refuses_without_losing_sibling",
+    "test_lazy_low_priority_visit_budget_refuses_remaining_reach",
+    "test_depth_cut_refuses_and_restoration_recovers_positive",
+    "test_route_and_exemption_restoration_on_assertion_failure"
+  ],
+  "original_guard": {
+    "bytes": 42116,
+    "sha256": "9781be2ebeae43425328776846d52a80f2c616dcc284cb1d7096613d71d44459"
+  },
+  "original_method_names": [
+    "test_EVERY_console_route_is_gated_except_the_named_exemptions",
+    "test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED",
+    "test_a_route_gated_ON_THE_INCLUDE_reads_as_GATED",
+    "test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census",
+    "test_a_SHADOWED_DUPLICATE_route_is_REFUSED",
+    "test_the_DOCKET_is_not_a_ratification",
+    "test_only_the_EXACT_FOUR_bootstrap_pairs_are_public",
+    "test_public_and_docket_pins_REFUSE_quiet_data_exemptions",
+    "test_QG_M1_shared_subapp_PUBLIC_first_is_censused_in_both_contexts",
+    "test_QG_M2_shared_subapp_CONSOLE_first_keeps_public_occurrence",
+    "test_QG_M3_nested_mounts_keep_the_effective_console_context",
+    "test_QG_M4_guarded_shared_child_keeps_its_resolved_dependency",
+    "test_QG_M5_repeated_same_route_occurrence_reaches_shadow_refusal",
+    "test_QG_C1_route_list_cycle_refuses_and_keeps_noncyclic_sibling",
+    "test_QG_C2_resolver_cycle_has_an_explicit_refusal",
+    "test_QG_F1_visit_exhaustion_stops_enumeration_and_REFUSES_partial_rows",
+    "test_QG_F2_depth_exhaustion_REFUSES_without_silent_truncation",
+    "test_totality_REFUSES_new_openings_stale_exemptions_and_missing_bootstrap",
+    "test_the_WALK_IS_NOT_VACUOUS",
+    "test_no_exemption_OUTLIVES_the_route_it_was_written_for",
+    "test_every_exemption_carries_a_REASON"
+  ],
+  "preconditions": "GET200 and exact harmless marker precede named census-refusal assertion. Setup/import/errors/skips/timeouts/no-tests are apparatus failures. Native1 alone is not semantic red.",
+  "proposed_bounds": {
+    "kill_join_seconds": 2,
+    "reason": "finite diagnostic envelope for33 sequential methods, real app import/TestClient lifespans and10000-occurrence/depth controls; no gate timeout change",
+    "registration": "QG applicability is pending; API PS155 is not borrowed",
+    "seconds": 120,
+    "terminate_join_seconds": 2
+  },
+  "proposed_clean_environment": [
+    "fixed PATH/LC_ALL=C and new owner-private TMPDIR",
+    "literal fictional signing secret only",
+    "nonempty literal loopback http/https proxy mapping; actual urllib/Darwin source predicate owed",
+    "no inherited config/credentials; finite actual platform-added-key qualification owed"
+  ],
+  "remaining": [
+    "Q62 source admission and actual finite verifier eager closure",
+    "actual selected cached startup/stdlib/native dependency and no ambient proxy/config qualification",
+    "fresh source/index/dist/environment applicability and exact private invocation",
+    "different source/operation review, ordinary numeric registration and root separate dispatch"
+  ],
+  "retirement": "TestClient contexts close; owned route/declaration/lifespan/handler snapshots restore; child reap before owned temp cleanup; no global absence proof",
+  "schema_version": 1,
+  "sequence": "21 actual incumbent methods then12 new independent controls, no narrowed discovery",
+  "source_base": "a77776208b8976c197788c96746cc24d3bf49eb2",
+  "status": "UNRUN_UNARMED_HELD_EDGE_RUNTIME_QUALIFICATION_OWED",
+  "tree": "5a44b30c4d53ba75b8f549ae9266513b1fdce457"
+}
