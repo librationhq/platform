@@ -1151,12 +1151,12 @@
       "sha256": "5d7231b71b1287f4f24e59485fc98db38f0275d9f3d3a4223a208d363b5bd118"
     },
     "source/act1-sender-consent-completion-native-2026-10-04/operate.py": {
-      "bytes": 55902,
-      "sha256": "d86b4523a4958b2caa92bca77b93d5cd43c7f2633295031230b4728ebad67370"
+      "bytes": 56222,
+      "sha256": "ac12f10d74e758a31f610aa33b6afcce8a1052384c9c59865483b9d6a2f54397"
     },
     "source/act1-sender-consent-completion-native-2026-10-04/HANDOFF.md": {
-      "bytes": 9559,
-      "sha256": "5b2dd6f49919ee94af3f54af96cf40a6ebae48abb664dc5ab3ae2125a9eb0fc9"
+      "bytes": 12072,
+      "sha256": "019d6cf9fff30c40d2c62114d36628b36d845779a9ac1e90678a79b5f1b68c04"
     }
   },
   "self_hash": "returned externally, nonrecursive",
@@ -1207,5 +1207,83 @@
     "failure_class": "apparatus_error before seating/test; never behavioral red",
     "witness_and_membership": "unchanged ten selectors/47 contexts; all witness files unchanged",
     "numeric_status": "provisional/unmeasured; root registration before dispatch owed"
+  },
+  "immutable_subject_cure": {
+    "maker": "/root/act1_origin_native_maker",
+    "basis_commit": "cf4caefcd387eb6a2b478eed37bea06634f8f27f",
+    "subject_commit": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b",
+    "subject_tree": "9c65ce512b7c23bcab09958711f89e5d93a6937c",
+    "status": "SOURCE_ONLY_UNRUN; N/root actual delta review owed",
+    "predecessor_files": {
+      "operate.py": {
+        "bytes": 55902,
+        "sha256": "d86b4523a4958b2caa92bca77b93d5cd43c7f2633295031230b4728ebad67370"
+      },
+      "MANIFEST.json": {
+        "bytes": 43849,
+        "sha256": "80f43813760c120c2c444fa2266a60906b59f85f961a0bd827a9d9df14ab224a"
+      },
+      "HANDOFF.md": {
+        "bytes": 9559,
+        "sha256": "5b2dd6f49919ee94af3f54af96cf40a6ebae48abb664dc5ab3ae2125a9eb0fc9"
+      }
+    },
+    "owned_paths": [
+      "operate.py",
+      "MANIFEST.json",
+      "HANDOFF.md"
+    ],
+    "actual_metadata_checks": [
+      {
+        "args": [
+          "cat-file",
+          "-t",
+          "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b"
+        ],
+        "returncode": 0,
+        "stdout": "commit\n",
+        "stderr_bytes": 0
+      },
+      {
+        "args": [
+          "rev-parse",
+          "--verify",
+          "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b^{commit}"
+        ],
+        "returncode": 0,
+        "stdout": "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b\n",
+        "stderr_bytes": 0
+      },
+      {
+        "args": [
+          "rev-parse",
+          "--verify",
+          "f05c1bc6be77437b03643cf3e9b7aac83a8eb36b^{tree}"
+        ],
+        "returncode": 0,
+        "stdout": "9c65ce512b7c23bcab09958711f89e5d93a6937c\n",
+        "stderr_bytes": 0
+      }
+    ],
+    "actual_static_checks": {
+      "AST_outside_two_functions_equal": true,
+      "exact_source_inverse": true,
+      "in_memory_compile": true,
+      "inputs": 40,
+      "graph": 158,
+      "migrations": 128,
+      "selectors": 10,
+      "contexts": 47,
+      "overlays": 9,
+      "capacity": {
+        "max_connections": 124,
+        "superuser_reserved_connections": 3,
+        "reserved_connections": 0
+      },
+      "source_runtime_evaluated": false
+    },
+    "counterfactual_scope": "Source reasoning only, no behavioral/native observations; complete failure traces in additive HANDOFF",
+    "operate_unified_diff": "--- cf4caefcd/operate.py\n+++ PR308/operate.py\n@@ -441,8 +441,15 @@\n             \"wheels\":[[x[0],x[1],x[2]] for x in WHEELS],\"installed_file_count\":len(receipt[\"site\"])}\n \n def basis():\n-    rc,out,err=command([\"/usr/bin/git\",\"-C\",str(C),\"rev-parse\",\"origin/main\"],limit=10)\n-    if out.decode().strip()!=BASIS: raise ValueError(\"origin/main moved from frozen basis\")\n+    identities = (\n+        ([\"cat-file\", \"-t\", BASIS], b\"commit\\n\"),\n+        ([\"rev-parse\", \"--verify\", BASIS + \"^{commit}\"], (BASIS + \"\\n\").encode(\"ascii\")),\n+        ([\"rev-parse\", \"--verify\", BASIS + \"^{tree}\"], b\"9c65ce512b7c23bcab09958711f89e5d93a6937c\\n\"),\n+    )\n+    for args, expected in identities:\n+        rc, out, err = command([\"/usr/bin/git\", \"-C\", str(C), *args], limit=10)\n+        if rc != 0 or out != expected:\n+            raise ValueError(\"frozen basis commit/type/tree identity mismatch\")\n \n def materialize():\n     basis()\n@@ -450,7 +457,7 @@\n     migrations=ATTEMPT/\"migrations\";migrations.mkdir()\n     applied={};modules={}\n     for path,pin in MANIFEST.items():\n-        rc,b,err=command([\"/usr/bin/git\",\"-C\",str(C),\"show\",\"origin/main:\"+path],limit=10)\n+        rc,b,err=command([\"/usr/bin/git\",\"-C\",str(C),\"show\",BASIS+\":\"+path],limit=10)\n         if [len(b),sha(b)]!=pin: raise ValueError(\"incumbent source mismatch: \"+path)\n         if path.startswith(\"db/migrations/\"):\n             literal=b\"'(computed by the apply harness at apply time)'\"\n",
+    "manifest_inverse": "Delete immutable_subject_cure and restore its predecessor operate/HANDOFF output pins; canonical indent=2 plus LF yields exact predecessor manifest."
   }
 }

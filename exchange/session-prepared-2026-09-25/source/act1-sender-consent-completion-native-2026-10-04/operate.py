@@ -441,8 +441,15 @@ def acquisition_identity():
             "wheels":[[x[0],x[1],x[2]] for x in WHEELS],"installed_file_count":len(receipt["site"])}
 
 def basis():
-    rc,out,err=command(["/usr/bin/git","-C",str(C),"rev-parse","origin/main"],limit=10)
-    if out.decode().strip()!=BASIS: raise ValueError("origin/main moved from frozen basis")
+    identities = (
+        (["cat-file", "-t", BASIS], b"commit\n"),
+        (["rev-parse", "--verify", BASIS + "^{commit}"], (BASIS + "\n").encode("ascii")),
+        (["rev-parse", "--verify", BASIS + "^{tree}"], b"9c65ce512b7c23bcab09958711f89e5d93a6937c\n"),
+    )
+    for args, expected in identities:
+        rc, out, err = command(["/usr/bin/git", "-C", str(C), *args], limit=10)
+        if rc != 0 or out != expected:
+            raise ValueError("frozen basis commit/type/tree identity mismatch")
 
 def materialize():
     basis()
@@ -450,7 +457,7 @@ def materialize():
     migrations=ATTEMPT/"migrations";migrations.mkdir()
     applied={};modules={}
     for path,pin in MANIFEST.items():
-        rc,b,err=command(["/usr/bin/git","-C",str(C),"show","origin/main:"+path],limit=10)
+        rc,b,err=command(["/usr/bin/git","-C",str(C),"show",BASIS+":"+path],limit=10)
         if [len(b),sha(b)]!=pin: raise ValueError("incumbent source mismatch: "+path)
         if path.startswith("db/migrations/"):
             literal=b"'(computed by the apply harness at apply time)'"

@@ -666,3 +666,10 @@ No new GREEN or measured floor. Sixteen floors and a runtime stranger clone rema
 No extra branch was shown ready for landing by A's bounded reconciliation. Root confirmed clean local/tracking main a2eed and the clean LED24fde, FDafb and QG85ceb worktrees at 17:43:28UTC; this is not a fresh GitHub observation. The nearest staged ledger candidate still needs Q63 and actual normal binding/gates.
 
 The ACT STARTUP proposal producer is privately saved and independently source-reviewed by N, with root verification. It remains unexecuted and needs actual references, Q66 release, registered bounds and full command/custody qualification. D's separate R254 review is privately preserved; A was correctly excluded as its original author. No product or floor acceptance follows. Checkpoint 6c4de8c44 preserves the19 pure controls and pending Q66. Q59–Q61 remain settled; Q62–Q66 remain unanswered. No new landing or remote backup was performed.
+
+
+### 2026-10-05 18:35:35 UTC — D1 source and runtime preparation update
+
+D1/consent-withdrawal evidence: UNDERWAY, native10/47 still UNRUN. PR308 fixed the stale origin/main dependency without changing the accepted subject or any test; source353cc4a2a349ff5e2b413e968cd322c1aa3f05a9 is locally committed, independently reviewed and exactly installed in C. Three source files changed; five package files and40/158/128/10/47/9/124-3-0 declarations remain unchanged. A maker; N independent checker; root checked actual source and installed equality. Door6884/2754207d73ec262f4970762e2b6d58f77c414668872e056dffc92d2ff7865661.
+
+Existing cached runtime identities were verified without execution. Next: PR309 bounded private-result correction, complete successor command/capture qualification, purpose-specific execution release, then actual native evidence and result review. No new GREEN, merge or runtime-clone claim. Main's last observed a2eed0df remains unchanged; no fresh remote check this interval. Q62–Q66 remain pending; independent source work advanced without borrowing their authority. Detailed cache custody remains private; C and D1 successor remain local-only.
