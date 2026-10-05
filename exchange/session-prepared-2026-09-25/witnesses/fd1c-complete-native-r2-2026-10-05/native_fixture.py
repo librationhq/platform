@@ -93,12 +93,21 @@ class NativeFixture(CaseFixture):
             if self.runtime.authority._active:
                 self.runtime.quarantined=True
                 raise ApparatusFailure("fixture owner still has native participation")
+        if self.runtime.quarantined:
+            raise ApparatusFailure("prior uncertain fixture custody retained; no automatic cleanup")
         self.runtime.authority.stop_and_wait()
         self.runtime.server.stop()
         for connection in self.runtime.owned_connections:
             if not connection.actual.closed and connection.info.transaction_status.name!="IDLE":
                 self.runtime.quarantined=True
                 raise ApparatusFailure("fixture transaction remains live; retain owned native handles")
+        try:
+            self.faults.retire_pending()
+            if self.runtime.records.capture_failures:
+                raise ApparatusFailure("incomplete error capture forbids successful fixture retirement")
+        except BaseException:
+            self.runtime.quarantined = True
+            raise
         for connection in self.runtime.owned_connections:
             if not connection.actual.closed:
                 connection.close()

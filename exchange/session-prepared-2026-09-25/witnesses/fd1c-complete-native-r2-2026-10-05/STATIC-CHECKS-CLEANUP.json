@@ -1,0 +1,139 @@
+{
+  "additional_source_predicate": "Exact blocker PID and advisory key classid/objid absence before acquisition; no occupied lock adoption.",
+  "authoring_failure": {
+    "cause": "Leading porcelain status space stripped by metadata helper; exact read-only status125b47 confirms only owned paths",
+    "chunk": "cc7c2c",
+    "corrected_parser": "Preserve raw subprocess status bytes before line[3:] extraction",
+    "error": "Traceback (most recent call last):\n  File \"<stdin>\", line 38, in <module>\nAssertionError\n",
+    "exit_code": 1,
+    "stage": "Before staging/commit, after source/docs saved"
+  },
+  "changed_source": {
+    "native_faults.py": {
+      "changed_units": [
+        "Faults.__init__",
+        "Faults._exclusive",
+        "Faults.drain_barrier"
+      ],
+      "new": {
+        "bytes": 22538,
+        "sha256": "4211c636db6456924e2113cd83f0d2cb6cf211212536c7c99e1a8e6c7422522d"
+      },
+      "new_units": [
+        "BarrierCustody.__init__",
+        "BarrierCustody.catalog",
+        "BarrierCustody.prepare",
+        "BarrierCustody.release",
+        "BarrierCustody.retire",
+        "Faults.retire_pending"
+      ],
+      "old": {
+        "bytes": 17019,
+        "sha256": "08ead1dee2a20b3c40f3dab76a6381498f610ec904895b050487bfabb2e28eec"
+      },
+      "removed_units": []
+    },
+    "native_fixture.py": {
+      "changed_units": [
+        "NativeFixture.retire"
+      ],
+      "new": {
+        "bytes": 15141,
+        "sha256": "bc0d662881799163a27b5898a4be42d0bde70e4f5c5d9cfaa346e33e0c81f6be"
+      },
+      "new_units": [],
+      "old": {
+        "bytes": 14698,
+        "sha256": "156ab8f7bdfb5c31562577c08d4d535bb60911dab4b66759c02cd4cf8f398e44"
+      },
+      "removed_units": []
+    },
+    "native_records.py": {
+      "changed_units": [
+        "Records.__init__",
+        "Records.error",
+        "Records.receipt"
+      ],
+      "new": {
+        "bytes": 9893,
+        "sha256": "9db5c3f3f82abf23cb6d92b0b9d06ed3c6581f980a2597458a5bf10b7907ff7c"
+      },
+      "new_units": [],
+      "old": {
+        "bytes": 9226,
+        "sha256": "b862600d454c0a820e0dedd44b388fa79e94bdd25be61fb7038d0ee73ecd1503"
+      },
+      "removed_units": []
+    }
+  },
+  "handoff_append": {
+    "bytes": 4421,
+    "sha256": "6549495dd68913bfa51987e9c276688b73511bdebf0642b101fb4f2bd8be3636"
+  },
+  "new_control": {
+    "bytes": 3909,
+    "sha256": "2f9179f095cba0dcc8b93641b005f83e2f797ec32aaaf0ceb79799864d91d3c9"
+  },
+  "original_handoff": {
+    "bytes": 7998,
+    "sha256": "52b7b40eb5e02acac143cf5806d92b9ba26335c667b048c4f2253cd98881cd2d"
+  },
+  "original_handoff_prefix_equal": true,
+  "preserved_parent": "09223641f58162cb6fbc9246236b021ddea36af4",
+  "reasoned_controls": [
+    "Native setup SQLSTATE22012 after function CREATE before trigger CREATE; rollback/catalog/lock custody",
+    "Actual exclusive native-000000 capture collision preserves native primary and refuses complete receipt"
+  ],
+  "runtime": "ALL_PRIOR_AND_NEW_CONTROLS_UNRUN",
+  "schema_version": 1,
+  "scope": "Only named barrier setup/partial native DDL retirement and original error-capture preservation; no complete apparatus claim.",
+  "static": "AST parse and compile only; no source evaluation/import, SQL or native execution.",
+  "status": "IN_PROGRESS_SOURCE_ONLY_UNRUN",
+  "subject": "afb178b537779feb751dd827b3aa36538cd56d9c",
+  "unchanged_owned_files": {
+    "COVERAGE.json": {
+      "bytes": 779,
+      "sha256": "2a8356e99c8ecef95e81e3dbced129a9bfb308b7a7dfcc9c6f181dfdfcbc8ca6"
+    },
+    "IN_PROGRESS-MANIFEST.json": {
+      "bytes": 4398,
+      "sha256": "7697ffc128ad73315f5f12addbd8e16a65520116498ef0650944d8f0c912dc20"
+    },
+    "IN_PROGRESS.md": {
+      "bytes": 1110,
+      "sha256": "61289c29aa9be47ebbca2923014d4d5b9de83217d0a111891e36cf2310def0ce"
+    },
+    "SOURCE-HISTORY.json": {
+      "bytes": 2084,
+      "sha256": "02955f353656ba77d5c277163a4bfa8fc96a6b8c3c1a6b670353f01e11526778"
+    },
+    "__init__.py": {
+      "bytes": 84,
+      "sha256": "2ea68997ef947968e40d67935a363c7355790d2682de765cd6c8b955db6e23d7"
+    },
+    "baseline.py": {
+      "bytes": 13981,
+      "sha256": "d748c6ce87af9fc2e4cb2229e82a5bd7612a2cd78b32181dc8125f9b474126f7"
+    },
+    "contracts.py": {
+      "bytes": 6892,
+      "sha256": "28948318b2b5ba8ec5536395ddb099cc87f2b1e2822dbd504e659ba9d54755e4"
+    },
+    "native_lifecycle.py": {
+      "bytes": 18247,
+      "sha256": "bb212b9b22ce75b50c88414f09b85d2910b0d00ab62635d063506842b12929df"
+    },
+    "normal_mount.py": {
+      "bytes": 13720,
+      "sha256": "8910be94ef5409ba53848406cf5bc0920661f8069a2430fc9213ba6768d5b682"
+    },
+    "test_fd1c_native.py": {
+      "bytes": 90026,
+      "sha256": "eac8050fb63f494ff70b23b3381612e098e26eb33e5e6e0613d483f190c9b597"
+    },
+    "test_owned_operation.py": {
+      "bytes": 10718,
+      "sha256": "f83ce598301cd92dc48c93bea89b60b5c9eaccb22b8ed8791808b8533a037534"
+    }
+  }
+}

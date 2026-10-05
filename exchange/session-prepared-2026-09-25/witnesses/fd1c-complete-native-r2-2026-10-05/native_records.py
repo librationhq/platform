@@ -65,6 +65,7 @@ class Records:
         self._lock = threading.Lock()
         self.events = []
         self._sequence = 0
+        self.capture_failures = []
 
     def actual(self, tool, call, result):
         with self._lock:
@@ -80,12 +81,25 @@ class Records:
             return len(self.events) - 1
 
     def error(self, tool, call, error):
-        # The live original exception is propagated, not reconstructed from this.
-        return self.actual(tool, call, {"exception_class": type(error).__name__,
-            "sqlstate": getattr(error, "sqlstate", None),
-            "constraint_name": getattr(getattr(error, "diag", None), "constraint_name", None)})
+        # Preserve the live primary exception even if exclusive capture/fsync fails.
+        try:
+            return self.actual(tool, call, {"exception_class": type(error).__name__,
+                "sqlstate": getattr(error, "sqlstate", None),
+                "constraint_name": getattr(getattr(error, "diag", None), "constraint_name", None)})
+        except BaseException as capture_error:
+            with self._lock:
+                self.capture_failures.append((error, capture_error))
+            # Standard driver/behavior exceptions retain the actual secondary object.
+            # A hostile attribute setter cannot turn failed custody into a new primary.
+            try:
+                error.witness_capture_error = capture_error
+            except BaseException:
+                pass
+            return None
 
     def receipt(self, operation, start, steps, pid=None):
+        if self.capture_failures:
+            raise ApparatusFailure("prior error-capture failure; no complete control receipt")
         native = self.events[start:]
         if not native:
             raise ApparatusFailure("operation has no actual native evidence")

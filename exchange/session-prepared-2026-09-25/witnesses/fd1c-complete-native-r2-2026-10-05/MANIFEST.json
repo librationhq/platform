@@ -1,12 +1,24 @@
 {
+  "history": {
+    "correction": "Barrier setup custody and error-capture no-mask gaps; prior unconditional HANDOFF claim superseded additively.",
+    "preserved_commit": "09223641f58162cb6fbc9246236b021ddea36af4",
+    "prior_handoff": {
+      "bytes": 7998,
+      "sha256": "52b7b40eb5e02acac143cf5806d92b9ba26335c667b048c4f2253cd98881cd2d"
+    },
+    "prior_manifest": {
+      "bytes": 2513,
+      "sha256": "2c40f0dc6a3d248de3da85c6b2185c35f7bec04a6a6e0eeec6dc718f2832d23d"
+    }
+  },
   "owned_files": {
     "COVERAGE.json": {
       "bytes": 779,
       "sha256": "2a8356e99c8ecef95e81e3dbced129a9bfb308b7a7dfcc9c6f181dfdfcbc8ca6"
     },
     "HANDOFF.md": {
-      "bytes": 7998,
-      "sha256": "52b7b40eb5e02acac143cf5806d92b9ba26335c667b048c4f2253cd98881cd2d"
+      "bytes": 12419,
+      "sha256": "e8de0ab22d48a14c1f2874e5f3458efe0162d86e9dd79b49f83ad10b0cd839cb"
     },
     "IN_PROGRESS-MANIFEST.json": {
       "bytes": 4398,
@@ -19,6 +31,10 @@
     "SOURCE-HISTORY.json": {
       "bytes": 2084,
       "sha256": "02955f353656ba77d5c277163a4bfa8fc96a6b8c3c1a6b670353f01e11526778"
+    },
+    "STATIC-CHECKS-CLEANUP.json": {
+      "bytes": 4881,
+      "sha256": "dc77e2a7e4bdf2020d808652088fc309260b949781a893af52ce110cae22fa8a"
     },
     "__init__.py": {
       "bytes": 84,
@@ -33,24 +49,28 @@
       "sha256": "28948318b2b5ba8ec5536395ddb099cc87f2b1e2822dbd504e659ba9d54755e4"
     },
     "native_faults.py": {
-      "bytes": 17019,
-      "sha256": "08ead1dee2a20b3c40f3dab76a6381498f610ec904895b050487bfabb2e28eec"
+      "bytes": 22538,
+      "sha256": "4211c636db6456924e2113cd83f0d2cb6cf211212536c7c99e1a8e6c7422522d"
     },
     "native_fixture.py": {
-      "bytes": 14698,
-      "sha256": "156ab8f7bdfb5c31562577c08d4d535bb60911dab4b66759c02cd4cf8f398e44"
+      "bytes": 15141,
+      "sha256": "bc0d662881799163a27b5898a4be42d0bde70e4f5c5d9cfaa346e33e0c81f6be"
     },
     "native_lifecycle.py": {
       "bytes": 18247,
       "sha256": "bb212b9b22ce75b50c88414f09b85d2910b0d00ab62635d063506842b12929df"
     },
     "native_records.py": {
-      "bytes": 9226,
-      "sha256": "b862600d454c0a820e0dedd44b388fa79e94bdd25be61fb7038d0ee73ecd1503"
+      "bytes": 9893,
+      "sha256": "9db5c3f3f82abf23cb6d92b0b9d06ed3c6581f980a2597458a5bf10b7907ff7c"
     },
     "normal_mount.py": {
       "bytes": 13720,
       "sha256": "8910be94ef5409ba53848406cf5bc0920661f8069a2430fc9213ba6768d5b682"
+    },
+    "test_cleanup_custody.py": {
+      "bytes": 3909,
+      "sha256": "2f9179f095cba0dcc8b93641b005f83e2f797ec32aaaf0ceb79799864d91d3c9"
     },
     "test_fd1c_native.py": {
       "bytes": 90026,
@@ -62,10 +82,10 @@
     }
   },
   "product_basis": "afb178b537779feb751dd827b3aa36538cd56d9c",
-  "runtime": "UNRUN",
+  "runtime": "UNRUN; no native instrumentation or product acceptance",
   "safe_parent": "416106a2ade1a8987a5ca6474fb76cb1f44ffa02",
   "schema_version": 1,
   "source_read_scope": "Owned source plus already-admitted product functions/schema units. No held transitive body.",
   "static_checks": "AST parse/compile only; no source module imports or execution",
-  "status": "IN_PROGRESS_SOURCE_CHECKPOINT_UNACCEPTED"
+  "status": "IN_PROGRESS_CLEANUP_SUCCESSOR_UNACCEPTED"
 }

@@ -46,14 +46,128 @@ class Cut:
         return self.f.records.receipt(self.operation, self.start, self.steps,
                                       self.f.drainer.info.backend_pid)
 
+class BarrierCustody:
+    """Exact fixture-owned partial setup ledger; no uncertain object deletion."""
+    def __init__(self, faults, cut, phase):
+        self.faults, self.f, self.cut, self.phase = faults, faults.f, cut, phase
+        self.name = "fd1c_" + uuid4().hex
+        self.key = int(uuid4().int % (2**62))
+        self.relation = "intake_overflow" if phase == "delete" else "member_web_attempts"
+        self.body = (" BEGIN IF " + ("OLD" if phase == "delete" else "NEW") +
+            ".tenant_id='" + self.f.tenant_id + "'::uuid THEN PERFORM pg_advisory_xact_lock(" +
+            str(self.key) + "); END IF; RETURN " + ("OLD" if phase == "delete" else "NEW") + "; END ")
+        self.role = None
+        self.blocker_pid = self.f.blocker.info.backend_pid
+        self.lock_attempted = self.lock_acquired = self.lock_released = False
+        self.setup_attempted = self.retired = False
+        self.trigger_signature = None
+        self.retirement_error = None
+
+    def catalog(self):
+        functions = self.f.owner.execute(
+            "SELECT p.oid,r.rolname,l.lanname,p.prorettype::regtype::text,p.pronargs,p.prosrc "
+            "FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+            "JOIN pg_roles r ON r.oid=p.proowner JOIN pg_language l ON l.oid=p.prolang "
+            "WHERE n.nspname='spine' AND p.proname=%s", (self.name,)).fetchall()
+        triggers = self.f.owner.execute(
+            "SELECT t.oid,t.tgfoid,n.nspname,c.relname,t.tgisinternal,pg_get_triggerdef(t.oid) "
+            "FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE t.tgname=%s",
+            (self.name,)).fetchall()
+        return functions, triggers
+
+    def prepare(self):
+        # Absence/owner qualification precedes every lock or DDL side effect.
+        self.role = self.f.owner.execute("SELECT current_user").fetchone()[0]
+        functions, triggers = self.catalog()
+        if functions or triggers:
+            raise ApparatusFailure("generated barrier name occupied; no adoption")
+        existing_lock = self.f.blocker.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND pid=%s "
+            "AND classid::bigint=%s AND objid::bigint=%s AND objsubid=1",
+            (self.blocker_pid, self.key >> 32, self.key & 0xffffffff)).fetchone()
+        if existing_lock != (0,):
+            raise ApparatusFailure("generated advisory key occupied on owned blocker; no adoption")
+        self.setup_attempted = True
+        self.lock_attempted = True
+        self.f.blocker.execute("SELECT pg_advisory_lock(%s)", (self.key,))
+        self.lock_acquired = True
+        # Real atomic DDL: setup SQL/capture errors inside this transaction roll back.
+        # An uncertain commit or postcommit capture leaves the ledger pending.
+        with self.f.owner.transaction():
+            self.f.owner.execute("CREATE FUNCTION spine." + self.name +
+                "() RETURNS trigger LANGUAGE plpgsql AS $$" + self.body + "$$")
+            if self.phase == "delete":
+                sql = ("CREATE TRIGGER " + self.name + " BEFORE DELETE ON spine.intake_overflow "
+                       "FOR EACH ROW EXECUTE FUNCTION spine." + self.name + "()")
+            else:
+                sql = ("CREATE CONSTRAINT TRIGGER " + self.name +
+                    " AFTER UPDATE ON spine.member_web_attempts DEFERRABLE INITIALLY DEFERRED "
+                    "FOR EACH ROW WHEN (NEW.current_report_id IS DISTINCT FROM OLD.current_report_id "
+                    "AND NEW.current_report_id IS NOT NULL) EXECUTE FUNCTION spine." + self.name + "()")
+            self.f.owner.execute(sql)
+        functions, triggers = self.catalog()
+        if len(functions) != 1 or len(triggers) != 1:
+            raise ApparatusFailure("complete native barrier setup catalog absent")
+        self.trigger_signature = tuple(triggers[0])
+
+    def release(self):
+        if self.lock_released:
+            self.cut.allowed.set()
+            return
+        if self.lock_attempted:
+            if self.f.blocker.info.backend_pid != self.blocker_pid:
+                raise ApparatusFailure("barrier blocker identity changed; retain lock custody")
+            row = self.f.blocker.execute("SELECT pg_advisory_unlock(%s)", (self.key,)).fetchone()
+            if row not in ((True,), (False,)) or (self.lock_acquired and row != (True,)):
+                raise ApparatusFailure("owned advisory release not earned")
+            # False is allowed only after an uncertain acquisition attempt, not known ownership.
+        self.lock_released = True
+        self.cut.allowed.set()
+
+    def retire(self):
+        if self.retired:
+            return
+        if self.retirement_error is not None:
+            raise ApparatusFailure("prior uncertain barrier retirement retained; no automatic retry")
+        if self.f.live_workers() or any(
+                c.info.transaction_status.name != "IDLE"
+                for c in (self.f.owner, self.f.drainer, self.f.blocker)):
+            raise ApparatusFailure("barrier actors/transactions live; retain native inventory")
+        self.release()
+        if not self.setup_attempted:
+            # No side effect was admitted; an occupied generated name is never ours.
+            self.retired = True
+            return
+        with self.f.owner.transaction():
+            functions, triggers = self.catalog()
+            if functions:
+                if len(functions) != 1 or tuple(functions[0][1:]) != (
+                        self.role, "plpgsql", "trigger", 0, self.body):
+                    raise ApparatusFailure("partial barrier function ownership/body differs; retain")
+            if triggers:
+                if (len(triggers) != 1 or not functions or self.trigger_signature is None
+                        or tuple(triggers[0]) != self.trigger_signature
+                        or triggers[0][1] != functions[0][0]
+                        or tuple(triggers[0][2:5]) != ("spine", self.relation, False)):
+                    raise ApparatusFailure("barrier trigger ownership/signature uncertain; retain")
+                self.f.owner.execute("DROP TRIGGER " + self.name + " ON spine." + self.relation)
+            if functions:
+                self.f.owner.execute("DROP FUNCTION spine." + self.name + "()")
+        functions, triggers = self.catalog()
+        if functions or triggers:
+            raise ApparatusFailure("barrier retirement catalog not empty")
+        self.retired = True
+
 class Faults:
     def __init__(self, fixture, api, actual_app):
         self.f, self.api, self.app = fixture, api, actual_app
         self._owned = False
+        self.pending_barriers = []
 
     @contextmanager
     def _exclusive(self):
-        if self._owned:
+        if self._owned or any(not b.retired for b in self.pending_barriers):
             raise ApparatusFailure("overlapping fixture source cuts")
         self._owned = True
         try:
@@ -161,101 +275,94 @@ class Faults:
 
     @contextmanager
     def drain_barrier(self, phase):
-        """Pre-helper rendezvous, actual DELETE or deferred commit advisory wait."""
+        """Protect all setup, the live cut, and exact owned partial retirement."""
         if phase not in ("pre-helper", "delete", "transaction-exit"):
             raise ApparatusFailure("unqualified drain barrier phase")
         with self._exclusive():
             cut = Cut(self.f, "drain-barrier-" + phase)
             old = self.f.damper.intake_report
-            key = int(uuid4().int % (2**62))
-            name = "fd1c_" + uuid4().hex
+            custody = None
             def intake(*args, **kwargs):
                 out = old(*args, **kwargs)
                 if inspect.currentframe().f_back.f_code is self.f.damper._drain_locked.__code__:
                     cut.rendezvous("pre-helper", args[0])
                 return out
-            if phase == "pre-helper":
-                self.f.damper.intake_report = intake
-            else:
-                self.f.blocker.execute("SELECT pg_advisory_lock(%s)", (key,))
-                if phase == "delete":
-                    self.f.owner.execute("CREATE FUNCTION spine." + name +
-                        "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
-                        "IF OLD.tenant_id='" + self.f.tenant_id + "'::uuid THEN "
-                        "PERFORM pg_advisory_xact_lock(" + str(key) + "); END IF; RETURN OLD; END $$")
-                    self.f.owner.execute("CREATE TRIGGER " + name +
-                        " BEFORE DELETE ON spine.intake_overflow FOR EACH ROW EXECUTE FUNCTION spine." + name + "()")
-                else:
-                    self.f.owner.execute("CREATE FUNCTION spine." + name +
-                        "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
-                        "IF NEW.tenant_id='" + self.f.tenant_id + "'::uuid THEN "
-                        "PERFORM pg_advisory_xact_lock(" + str(key) + "); END IF; RETURN NEW; END $$")
-                    self.f.owner.execute("CREATE CONSTRAINT TRIGGER " + name +
-                        " AFTER UPDATE ON spine.member_web_attempts DEFERRABLE INITIALLY DEFERRED "
-                        "FOR EACH ROW WHEN (NEW.current_report_id IS DISTINCT FROM OLD.current_report_id "
-                        "AND NEW.current_report_id IS NOT NULL) EXECUTE FUNCTION spine." + name + "()")
-                def release():
-                    if cut.allowed.is_set():
-                        return
-                    result=self.f.blocker.execute("SELECT pg_advisory_unlock(%s)",(key,)).fetchone()
-                    if result!=(True,):
-                        raise ApparatusFailure("owned advisory release was not earned")
-                    cut.allowed.set()
-                cut.release = release
-                def wait_native_delete(bound):
-                    deadline = time.monotonic() + bound
-                    while time.monotonic() < deadline:
-                        row = self.f.observer.execute(
-                            "SELECT pid,backend_xid::text,wait_event_type,wait_event,"
-                            "pg_blocking_pids(pid),query FROM pg_stat_activity WHERE pid=%s",
-                            (self.f.drainer.info.backend_pid,)).fetchone()
-                        if (row and row[2] == "Lock" and row[3] == "advisory"
-                                and self.f.blocker.info.backend_pid in row[4]
-                                and (phase != "transaction-exit" or row[5].lstrip().upper().startswith("COMMIT"))):
-                            cut.values = {"backend_pid":row[0],"transaction_id":row[1],
-                                "blocking_pid":self.f.blocker.info.backend_pid,
-                                "attempt_id":self.f.selected_attempt,"phase":phase, "actual_backend_query":row[5]}
-                            cut.observe(phase,**{k:v for k,v in cut.values.items() if k!="phase"})
-                            cut.entered.set()
-                            return dict(cut.values)
-                        time.sleep(POLL)
-                    raise ApparatusFailure("actual owned drain/commit advisory-block edge not earned")
-                cut.wait = wait_native_delete
+            # The protected scope starts before hook, advisory acquisition or DDL.
             try:
+                if phase == "pre-helper":
+                    self.f.damper.intake_report = intake
+                else:
+                    custody = BarrierCustody(self, cut, phase)
+                    self.pending_barriers.append(custody)
+                    cut.release = custody.release
+                    custody.prepare()
+                    def wait_native_delete(bound):
+                        deadline = time.monotonic() + bound
+                        while time.monotonic() < deadline:
+                            row = self.f.observer.execute(
+                                "SELECT pid,backend_xid::text,wait_event_type,wait_event,"
+                                "pg_blocking_pids(pid),query FROM pg_stat_activity WHERE pid=%s",
+                                (self.f.drainer.info.backend_pid,)).fetchone()
+                            if (row and row[2] == "Lock" and row[3] == "advisory"
+                                    and self.f.blocker.info.backend_pid in row[4]
+                                    and (phase != "transaction-exit" or row[5].lstrip().upper().startswith("COMMIT"))):
+                                cut.values = {"backend_pid":row[0],"transaction_id":row[1],
+                                    "blocking_pid":self.f.blocker.info.backend_pid,
+                                    "attempt_id":self.f.selected_attempt,"phase":phase,"actual_backend_query":row[5]}
+                                cut.observe(phase,**{k:v for k,v in cut.values.items() if k!="phase"})
+                                cut.entered.set()
+                                return dict(cut.values)
+                            time.sleep(POLL)
+                        raise ApparatusFailure("actual owned drain/commit advisory-block edge not earned")
+                    cut.wait = wait_native_delete
                 yield cut
             finally:
-                original = sys.exc_info()[1]
-                retirement = None
+                primary = sys.exc_info()[1]
+                failures = []
                 try:
-                    cut.release()
-                    # Every actor is an actual handle registered by the witness.
-                    # Release and bounded join precede any trigger retirement,
-                    # including when a real predicate/AssertionError fails.
+                    try:
+                        cut.release()
+                    except BaseException as error:
+                        failures.append(error)
+                    # Always try bounded joins, even if release/capture failed.
                     for worker in self.f.runtime.workers:
-                        if worker.is_alive():
-                            worker.join(JOIN)
-                        self.f.records.actual("threading.Thread.join",
-                            {"name":worker.name,"bound":JOIN},
-                            {"alive_after_join":worker.is_alive()})
+                        try:
+                            if worker.is_alive():
+                                worker.join(JOIN)
+                            self.f.records.actual("threading.Thread.join",
+                                {"name":worker.name,"bound":JOIN},
+                                {"alive_after_join":worker.is_alive()})
+                        except BaseException as error:
+                            failures.append(error)
                     if self.f.live_workers() or self.f.drainer.info.transaction_status.name != "IDLE":
-                        self.f.runtime.quarantined = True
-                        raise ApparatusFailure("owned barrier actors/transaction remain live; retain handles and native trigger")
-                    if phase != "pre-helper":
-                        relation = "spine.intake_overflow" if phase=="delete" else "spine.member_web_attempts"
-                        self.f.owner.execute("DROP TRIGGER " + name + " ON " + relation)
-                        self.f.owner.execute("DROP FUNCTION spine." + name + "()")
-                except BaseException as error:
-                    retirement = error
-                    self.f.records.error("owned-barrier-retirement",{"phase":phase},error)
+                        failures.append(ApparatusFailure("barrier actors/transaction remain live; retain handles/native inventory"))
+                    if not failures and custody is not None:
+                        try:
+                            custody.retire()
+                        except BaseException as error:
+                            failures.append(error)
                 finally:
                     self.f.damper.intake_report = old
-                if retirement is not None:
-                    if original is not None:
-                        # Preserve the original assertion/error and separately
-                        # expose custody failure. This cannot earn acceptance.
-                        original.witness_cleanup_error = retirement
+                if failures:
+                    self.f.runtime.quarantined = True
+                    if custody is not None:
+                        custody.retirement_error = failures[0]
+                    # Safe error capture cannot replace the live original exception.
+                    for error in failures:
+                        self.f.records.error("owned-barrier-retirement", {"phase":phase}, error)
+                    if primary is not None:
+                        try:
+                            primary.witness_cleanup_error = failures[0]
+                            primary.witness_cleanup_errors = tuple(failures)
+                        except BaseException:
+                            pass
                     else:
-                        raise retirement
+                        raise failures[0]
+
+    def retire_pending(self):
+        # Called before fixture connection closure; unknown prior retirement never retried.
+        for custody in self.pending_barriers:
+            custody.retire()
 
     @contextmanager
     def issuer_entropy(self, *, secret):
