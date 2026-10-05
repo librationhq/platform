@@ -1,0 +1,38 @@
+{
+  "API_file": {
+    "bytes": 53455,
+    "path": "tools/ledger_disposition.py",
+    "sha256": "c9042d1d44bbb89ee408367b106b7df76c32a2f41bd139cda1bea0b8fffc3ee0"
+  },
+  "Q63": "ASKED_UNANSWERED; no held source/runtime permission inferred",
+  "accepted_inputs_only": "Exact external root decision approves fixed input baseline; installation does not resolve holds or approve behavior",
+  "no_live_binding_change": true,
+  "normal_file": {
+    "bytes": 71911,
+    "path": "packages/spine/tests/test_capability_ledger.py",
+    "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c"
+  },
+  "required_programme": [
+    "Reuse accepted API12/115 and W4 without replay",
+    "Existing two FutureNormalCall selectors and actual three incumbent methods",
+    "Externally pinned genuine real-loader whole-candidate truth",
+    "One-hunk comparator omission then exact restoration",
+    "Different actual result adjudication and later unchanged gates/CI/landing"
+  ],
+  "root_only_changes": [
+    "stranger_sources.json binding",
+    "required ordinary and focused written-NO R123 doors",
+    "register/citation/revert/digest and coordinated actual source-contract/generated architecture"
+  ],
+  "schema_version": 1,
+  "source_contract_current": {
+    "bytes": 2603,
+    "currently_registered_normal": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+    "installed_normal": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+    "mismatch_expected_not_executed": true,
+    "path": "tools/stranger_sources.json",
+    "sha256": "5ad0f49208a540157adc439c2d2c00d776074dcd4da9e7c72a93548acd16e818",
+    "unchanged": true
+  },
+  "status": "UNAPPLIED_ROOT_OWNED_BINDING_PROPOSAL"
+}

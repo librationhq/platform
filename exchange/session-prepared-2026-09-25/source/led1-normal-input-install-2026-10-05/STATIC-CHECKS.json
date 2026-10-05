@@ -1,0 +1,391 @@
+{
+  "API_literal_equality": true,
+  "API_logic_AST_equal": true,
+  "all25_fixed_paths_ref_objects_and_bytes_match": true,
+  "approved_manifest": {
+    "bytes": 7086,
+    "sha256": "ca950a202d907af4004b0db0da6d6a49720fb5f28fac9ba580620bdebe6373fe"
+  },
+  "artifact_pins": {
+    "baseline": {
+      "bytes": 1546818,
+      "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+      "sha256": "36a4b530ca604989655279dec6737a3853aa221453123b2da41f30f7529397e9"
+    },
+    "map": {
+      "bytes": 1546822,
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+      "sha256": "8372b20f5cfb49f6743913c759be8fe15e031fc1ea35bf4dae8f89df0e4d97c5"
+    },
+    "view": {
+      "bytes": 10342577,
+      "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+      "sha256": "0cad6374c7f077ea3243d44f34cf5fcb3340d66567240add4829506fac4906ed"
+    }
+  },
+  "external_approval": "APPROVED_FOR_EXACT_LED1_INPUT_BASELINE_ONLY",
+  "future": "Different D/root exact source/approval binding review, Q63 source admission and normal runtime closure, root effective act1/R123 two doors/register/digest/revert, genuine normal/sabotage/restoration, full gates/CI and main integration remain separate.",
+  "historical_inert_queries": [
+    {
+      "chunk": "93939a",
+      "error": "KeyError: accepted_record_manifest",
+      "scope": "Wrong assumed top-level field during read-only source-shape query before any mutation."
+    },
+    {
+      "chunk": "473475",
+      "error": "KeyError: progression_policy",
+      "scope": "Wrong assumed map field during read-only source-shape query before any mutation."
+    }
+  ],
+  "inverse_byte_equal": true,
+  "kind": "INERT_SOURCE_CHECKS_ONLY",
+  "normal_byte_equal_reviewed_stage": true,
+  "parent": "e9adc55ba0902d671d77064d6422f250f4a27fbf",
+  "records_and_holds": {
+    "accepted_record_manifest_empty": true,
+    "all53_PENDING": true,
+    "conditions": 457,
+    "holds": 53,
+    "obligations": 343,
+    "overlaps": 51,
+    "progression_records_empty": true
+  },
+  "schema_version": 1,
+  "source_checks": [
+    {
+      "actual_pin": {
+        "bytes": 74342,
+        "sha256": "d3e3b1ed34b8baef538b252acf054ef91f5098a4ac2034e66c6cc5e6f98d9631"
+      },
+      "bytes": 74342,
+      "path": "exchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/SETTLE-4834-ledger-and-activation.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "reference_metadata": "100644 blob 399b28f782b86a9ff328de177275031cb7973fee\texchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/SETTLE-4834-ledger-and-activation.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "d3e3b1ed34b8baef538b252acf054ef91f5098a4ac2034e66c6cc5e6f98d9631",
+      "source_id": "4834"
+    },
+    {
+      "actual_pin": {
+        "bytes": 159670,
+        "sha256": "d98e75456dc76f826bd062edeae056b62b0e46d9d655c27d09479fd72073b2de"
+      },
+      "bytes": 159670,
+      "path": "ARCHITECTURE.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob 6cba1153df5d3c0f84f575e4fece2ede6773890a\tARCHITECTURE.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "d98e75456dc76f826bd062edeae056b62b0e46d9d655c27d09479fd72073b2de",
+      "source_id": "ARCH"
+    },
+    {
+      "actual_pin": {
+        "bytes": 70890,
+        "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+      },
+      "bytes": 70890,
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/CHECKER.py",
+      "ref": null,
+      "reference_metadata": null,
+      "reference_object_equal_candidate": "explicit fixed materialized snapshot; ref None",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "source_id": "CHECKER"
+    },
+    {
+      "actual_pin": {
+        "bytes": 34765,
+        "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143"
+      },
+      "bytes": 34765,
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+      "reference_metadata": "100644 blob 5aaf4654825dcf920866708344f0e9882f69a091\texchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143",
+      "source_id": "CONTRACT"
+    },
+    {
+      "actual_pin": {
+        "bytes": 12958,
+        "sha256": "65fc468aeb5341ac12a768c99f016e3d6bc0dea2c323d07e1c77bf3fa15e2840"
+      },
+      "bytes": 12958,
+      "path": "exchange/SETTLE-4836-DISPOSITION-2026-10-01.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "reference_metadata": "100644 blob 32f3afdf6add5ba1a9dcf7f80fae42bed2885257\texchange/SETTLE-4836-DISPOSITION-2026-10-01.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "65fc468aeb5341ac12a768c99f016e3d6bc0dea2c323d07e1c77bf3fa15e2840",
+      "source_id": "DISPOSITION"
+    },
+    {
+      "actual_pin": {
+        "bytes": 30206,
+        "sha256": "2278dd10018e6691787e3c30c8859dbf13f4d29547267d8540a78383e992ae95"
+      },
+      "bytes": 30206,
+      "path": "exchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "reference_metadata": "100644 blob 8d958654641796ad261a9cf931eaae272ad07913\texchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "2278dd10018e6691787e3c30c8859dbf13f4d29547267d8540a78383e992ae95",
+      "source_id": "DRAFT"
+    },
+    {
+      "actual_pin": {
+        "bytes": 58386,
+        "sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40"
+      },
+      "bytes": 58386,
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md",
+      "ref": null,
+      "reference_metadata": null,
+      "reference_object_equal_candidate": "explicit fixed materialized snapshot; ref None",
+      "sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40",
+      "source_id": "ERRATUM"
+    },
+    {
+      "actual_pin": {
+        "bytes": 34446,
+        "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5"
+      },
+      "bytes": 34446,
+      "path": "verifier/EXPORT_FORMAT.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob dacf525a16edf7c27dd89bf0cebbdbfcfb0df369\tverifier/EXPORT_FORMAT.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5",
+      "source_id": "EXPORT"
+    },
+    {
+      "actual_pin": {
+        "bytes": 18678,
+        "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+      },
+      "bytes": 18678,
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob 63905c0364ffc20aeb7a36cea06c5d2db27e6cc2\texchange/MERGED_FLOORS_PROPOSAL.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "source_id": "FLOORS"
+    },
+    {
+      "actual_pin": {
+        "bytes": 46970,
+        "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37"
+      },
+      "bytes": 46970,
+      "path": "FORKS.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob 71fb839d27fabe1472df4aa85d57d183d2624a4d\tFORKS.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37",
+      "source_id": "FORKS"
+    },
+    {
+      "actual_pin": {
+        "bytes": 65621,
+        "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c"
+      },
+      "bytes": 65621,
+      "path": "GROUNDWORK.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob 2bd168790f887cd3f6bc5c375feb8a122b96c27b\tGROUNDWORK.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "source_id": "GROUND"
+    },
+    {
+      "actual_pin": {
+        "bytes": 2112,
+        "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b"
+      },
+      "bytes": 2112,
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/IDS.txt",
+      "ref": null,
+      "reference_metadata": null,
+      "reference_object_equal_candidate": "explicit fixed materialized snapshot; ref None",
+      "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b",
+      "source_id": "IDS"
+    },
+    {
+      "actual_pin": {
+        "bytes": 125260,
+        "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a"
+      },
+      "bytes": 125260,
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/LEDGER.md",
+      "ref": null,
+      "reference_metadata": null,
+      "reference_object_equal_candidate": "explicit fixed materialized snapshot; ref None",
+      "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a",
+      "source_id": "LEDGER"
+    },
+    {
+      "actual_pin": {
+        "bytes": 5951,
+        "sha256": "5e24e3367e8544056d041e62b2ab621ff1eb8bf4da2a69a3263e7236ec95991b"
+      },
+      "bytes": 5951,
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+      "reference_metadata": "100644 blob f00a91121a70672311214f383cebb9ed276d530c\texchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "5e24e3367e8544056d041e62b2ab621ff1eb8bf4da2a69a3263e7236ec95991b",
+      "source_id": "NEW_BRIEF"
+    },
+    {
+      "actual_pin": {
+        "bytes": 4035,
+        "sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f"
+      },
+      "bytes": 4035,
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md",
+      "ref": null,
+      "reference_metadata": null,
+      "reference_object_equal_candidate": "explicit fixed materialized snapshot; ref None",
+      "sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f",
+      "source_id": "OLD_BRIEF"
+    },
+    {
+      "actual_pin": {
+        "bytes": 63265,
+        "sha256": "1efd5f146e474c0ec016d6e6512756f2e9be13652f2d6306d1395eda6fb6d1bf"
+      },
+      "bytes": 63265,
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "reference_metadata": "100644 blob ab89ff060e1b0176df0f1abbbf49ee77f403f84d\texchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "1efd5f146e474c0ec016d6e6512756f2e9be13652f2d6306d1395eda6fb6d1bf",
+      "source_id": "PLAN"
+    },
+    {
+      "actual_pin": {
+        "bytes": 802916,
+        "sha256": "03940510585e068238ec7fffdf313a9dd13c4175bc37be90e357a429b49691e8"
+      },
+      "bytes": 802916,
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "reference_metadata": "100644 blob a7d7601a6003e69cf4fd53c7ef6e657f854f9bf1\texchange/PRESUMED_RULINGS.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "03940510585e068238ec7fffdf313a9dd13c4175bc37be90e357a429b49691e8",
+      "source_id": "PRESUMED"
+    },
+    {
+      "actual_pin": {
+        "bytes": 63765,
+        "sha256": "5c6cc99843030ff5d1174fe1260fa6f23b8949e29c5c4d2a13175e4ae9024637"
+      },
+      "bytes": 63765,
+      "path": "exchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "reference_metadata": "100644 blob 0b994159b624271f8584993637ccbe73bb431d75\texchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "5c6cc99843030ff5d1174fe1260fa6f23b8949e29c5c4d2a13175e4ae9024637",
+      "source_id": "PROGRAM"
+    },
+    {
+      "actual_pin": {
+        "bytes": 27089,
+        "sha256": "016be7dcde4a061d5dfe612edbca2663c6899819e735ea7bc3c3e9a923296307"
+      },
+      "bytes": 27089,
+      "path": "exchange/session-prepared-2026-09-25/source/led1-operational-data-2026-10-05/Q61-OPERATIVE-SOURCE.md",
+      "ref": "14552d043b850dfaf8a7a4018d903d862f92ec52",
+      "reference_metadata": "100644 blob 4abc6666225405d9e0f7038bf4d253a8cf935b07\texchange/session-prepared-2026-09-25/source/led1-operational-data-2026-10-05/Q61-OPERATIVE-SOURCE.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "016be7dcde4a061d5dfe612edbca2663c6899819e735ea7bc3c3e9a923296307",
+      "source_id": "Q61_OPERATIVE"
+    },
+    {
+      "actual_pin": {
+        "bytes": 116281,
+        "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24"
+      },
+      "bytes": 116281,
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob c53313fe7cf63afbf28b885d46e94bc6e0b37aad\texchange/RULINGS_2026-09-24.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "source_id": "R24"
+    },
+    {
+      "actual_pin": {
+        "bytes": 11326,
+        "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1"
+      },
+      "bytes": 11326,
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob 6b8815514f6fccf7cd0c9c329f8245740d0174cb\texchange/RULINGS_2026-09-25.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "source_id": "R25"
+    },
+    {
+      "actual_pin": {
+        "bytes": 190285,
+        "sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f"
+      },
+      "bytes": 190285,
+      "path": "exchange/RULINGS_2026-09-30.md",
+      "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "reference_metadata": "100644 blob 92b0866633f744dc5618fe73ab5bb447eef0c90a\texchange/RULINGS_2026-09-30.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+      "source_id": "R30"
+    },
+    {
+      "actual_pin": {
+        "bytes": 15576,
+        "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c"
+      },
+      "bytes": 15576,
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+      "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+      "reference_metadata": "100644 blob 5fde0ea440a156e8943580ced180456fca459d42\texchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c",
+      "source_id": "RECHECK"
+    },
+    {
+      "actual_pin": {
+        "bytes": 35207,
+        "sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc"
+      },
+      "bytes": 35207,
+      "path": "exchange/SETTLEMENT-2026-10-01.md",
+      "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "reference_metadata": "100644 blob 7fabaeb840721f09731fe4c25b503495b43f0a08\texchange/SETTLEMENT-2026-10-01.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc",
+      "source_id": "SETTLE"
+    },
+    {
+      "actual_pin": {
+        "bytes": 24786,
+        "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+      },
+      "bytes": 24786,
+      "path": "1_Vision.md",
+      "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+      "reference_metadata": "100644 blob 822dd7236fdfdcad61e209ada62e7697881423a6\t1_Vision.md",
+      "reference_object_equal_candidate": true,
+      "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+      "source_id": "VISION"
+    }
+  ],
+  "source_contract": {
+    "bytes": 2603,
+    "currently_registered_normal": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+    "installed_normal": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+    "mismatch_expected_not_executed": true,
+    "path": "tools/stranger_sources.json",
+    "sha256": "5ad0f49208a540157adc439c2d2c00d776074dcd4da9e7c72a93548acd16e818",
+    "unchanged": true
+  },
+  "subject_imports_or_runtime": false
+}

@@ -257,7 +257,7 @@ SUPERSEDED_ONTO_RED = {
 #: touches data (the ledger and the id file), never the checker; the pin
 #: freezes the 212 ids of 7bd83e50 and advances by a door-read edit.
 IDS = REPO / "exchange" / "CAPABILITY_LEDGER_IDS.txt"
-IDS_PINNED = (212, "d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4")
+IDS_PINNED = (320, "0aebd07356ad023166db1c4dbb32d626003bc8ffe035ef417745adc289bcfe32")
 #: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`,
 #: `HEDGED`, `SUPERSEDED_ONTO_RED` and `IDS_PINNED` only shrink or widen by an
 #: edit to this module that a door must read: "widening any of them is a
@@ -1261,8 +1261,26 @@ class CapabilityLedger(unittest.TestCase):
                          + "\n  ".join(refusals))
 
     def _refusals(self, text: str, ids: str) -> list[str]:
-        """Every refusal the real ledger earns: rules 1–21, then rule 22."""
-        return check(text, self.tree) + _id_refusals(text, ids)
+        """Incumbent refusals plus the externally pinned LED-1 disposition guard."""
+        from tools import ledger_disposition as disposition
+
+        refusals = check(text, self.tree) + _id_refusals(text, ids)
+        inputs, loader_refusals = disposition.load_disposition_inputs(
+            REPO, approved_inputs=disposition.APPROVED_INPUTS)
+        refusals += [disposition.format_refusal(r) for r in loader_refusals]
+        if inputs is not None:
+            refusals += [disposition.format_refusal(r) for r in
+                         disposition.validate_disposition(
+                             ledger_text=text, ids_text=ids,
+                             map_data=inputs.map_data,
+                             rendered_map_text=inputs.rendered_map_text,
+                             baseline=inputs.baseline,
+                             source_reader=inputs.source_reader,
+                             parse_ledger=parse)]
+        elif not loader_refusals:
+            # A broken loader cannot turn absent inputs into an incumbent-only pass.
+            raise RuntimeError("LED1 loader returned neither inputs nor refusals")
+        return refusals
 
 
 if __name__ == "__main__":

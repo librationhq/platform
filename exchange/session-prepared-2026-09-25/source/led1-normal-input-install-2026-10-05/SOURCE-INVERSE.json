@@ -1,0 +1,36 @@
+{
+  "API_AST_equal_after_replacing_only_literal_with_None": true,
+  "approved_literal_equals_external_JSON": true,
+  "delta": {
+    "bytes": 10428,
+    "sha256": "4ea85fd27219fd33b3f63807ee700c64117b73810d08f946743f8b956e821b45"
+  },
+  "installed_API": {
+    "bytes": 53455,
+    "path": "tools/ledger_disposition.py",
+    "sha256": "c9042d1d44bbb89ee408367b106b7df76c32a2f41bd139cda1bea0b8fffc3ee0"
+  },
+  "inverse_byte_equal": true,
+  "normal_copy": {
+    "bytes": 71911,
+    "destination": "packages/spine/tests/test_capability_ledger.py",
+    "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+    "source": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/install/packages/spine/tests/test_capability_ledger.py"
+  },
+  "only_replacement": {
+    "new_assignment_bytes": 8465,
+    "new_assignment_sha256": "22dbbf8be4311879e2347576c2ee5f93191cbe143e5d3408a26d4d6735cee3ce",
+    "original": "APPROVED_INPUTS = None"
+  },
+  "parent_normal": {
+    "bytes": 70890,
+    "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+  },
+  "restoration": "Restore exact parent normal object and remove only newly introduced root API after root-qualified later rollback; no rollback/ref/source action performed here.",
+  "schema_version": 1,
+  "staged_original_API": {
+    "bytes": 45012,
+    "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/install/tools/ledger_disposition.py",
+    "sha256": "4e9f203825dc9a05961460305b8777e43ddce89c90d04242313bcddd4f632082"
+  }
+}

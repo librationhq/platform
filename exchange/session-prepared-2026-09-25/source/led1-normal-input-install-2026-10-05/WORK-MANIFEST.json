@@ -1,0 +1,62 @@
+{
+  "all_existing_source_paths_preserved": true,
+  "expected_stranger_source_mismatch": true,
+  "no_runtime_or_binding_or_push": true,
+  "originals_recoverable": true,
+  "owned_paths": [
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-INPUT-BASELINE-APPROVAL-RECORD-INDEPENDENT-DOOR-2026-10-05.md",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-BASELINE-APPROVAL-2026-10-05.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/BINDING-PROPOSAL.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/HANDOFF.md",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/SOURCE-DELTA.patch",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/SOURCE-INVERSE.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/STATIC-CHECKS.json",
+    "packages/spine/tests/test_capability_ledger.py",
+    "tools/ledger_disposition.py",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/WORK-MANIFEST.json"
+  ],
+  "parent_commit": "e9adc55ba0902d671d77064d6422f250f4a27fbf",
+  "payload_pins": {
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-INPUT-BASELINE-APPROVAL-RECORD-INDEPENDENT-DOOR-2026-10-05.md": {
+      "bytes": 3072,
+      "sha256": "d835307154035c475ad9428b3365757c085140c74078bb358252fb80c514afa3"
+    },
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-BASELINE-APPROVAL-2026-10-05.json": {
+      "bytes": 5792,
+      "sha256": "5e4c4e88670e980f78d499725b13dc738353cdb80b94f937c4e75a558a41612c"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/BINDING-PROPOSAL.json": {
+      "bytes": 1723,
+      "sha256": "087950978a239cda1fe407ef947723b15d33ae876852b422bb77e7c26c1ddc95"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/HANDOFF.md": {
+      "bytes": 3754,
+      "sha256": "7787f3f3aa1c372351f51b2c09a1c879e0a19debc7f3de3db3f7a762b82aa92f"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/SOURCE-DELTA.patch": {
+      "bytes": 10428,
+      "sha256": "4ea85fd27219fd33b3f63807ee700c64117b73810d08f946743f8b956e821b45"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/SOURCE-INVERSE.json": {
+      "bytes": 1586,
+      "sha256": "02b9821e3e6d4ed647c9b640c4265a64d7a6a104f2487461fc3bc6b524283744"
+    },
+    "exchange/session-prepared-2026-09-25/source/led1-normal-input-install-2026-10-05/STATIC-CHECKS.json": {
+      "bytes": 17260,
+      "sha256": "fe0c29ded25fc693e941cecb5e7d74887bfa29ebd65205aa276a886ce6037ee7"
+    },
+    "packages/spine/tests/test_capability_ledger.py": {
+      "bytes": 71911,
+      "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c"
+    },
+    "tools/ledger_disposition.py": {
+      "bytes": 53455,
+      "sha256": "c9042d1d44bbb89ee408367b106b7df76c32a2f41bd139cda1bea0b8fffc3ee0"
+    }
+  },
+  "preserved_original_stage": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05",
+  "role": "N installation maker; different D/root acceptance owed",
+  "safe_recovery_source_only": "c8f6ed005a01ba3af5051d31469799b3057237aa",
+  "schema_version": 1,
+  "tier": "T2 instrument off activation"
+}
