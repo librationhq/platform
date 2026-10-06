@@ -2060,3 +2060,10 @@ PR318 at0d3ae6e34fba58e4381a1abcbfaad1855d7c6d48 has separate source review and 
 PR319 source57233747b1e819dbe3d2328b10c9d0b27970d00e independently/root reviewed; exact five additions preserve1936 parent entries. Once-only twelve-provider frozen-origin observation accepted at finite metadata scope, with original readback assertion preserved and no retry. See comparison report sections19–20 and PS170. Historical3/current8 still UNRUN; D prepares fixed commands, N independently reviews, root qualifies/operates. No new supervisor/census or closed-programme replay.
 
 Preparing normal local five-record C checkpoint from8896f0297d5bc9656b4d5eb4d8b191d66abd5d02; completion is not yet asserted. New QGW source and private evidence local-only. C push remains prohibited. Q69/Q70 pending; store remains secondary. Main last observeda2eed0df, no freshness/merge claim. Exact next action is command qualification then separate pure witness dispatch, with complete original-handle captures and actual result review.
+
+
+## 2026-10-06 21:15:11 UTC — active instruction redesign, QG stop retained
+
+Founder directs one canonical AGENTS.md and coordinated independent migration review before sealed seating. Root orchestrates, A investigates, D makes proposal, N checks. Canon basis remains locally verified main a2eed0dfb42a3416b5ef437168285d245d555c81; fresh fetch Q70 is held. No new session or management system.
+
+QG historical pure command045e4d retired at bootstrap unmatched-provider refusal before witnesses; current-eight unprepared. Comparison report §21 preserves exact source, command, complete private evidence, root transcription/metadata errors and N-accepted additive exact-integer correction. Source57233747 remains clean/local-only. No process/resource running; no retry or new provider access. Resume by qualifying the concrete _blake2 dependency and new command authority. Q69 store and every other hold unchanged. This checkpoint is ordinary local record work, not a capability acceptance, merge or public backup.
