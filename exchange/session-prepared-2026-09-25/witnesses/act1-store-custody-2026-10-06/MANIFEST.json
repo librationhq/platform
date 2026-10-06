@@ -232,22 +232,50 @@
       "sha256": "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
     }
   },
+  "correction": {
+    "handoff_prefix_preserved": true,
+    "predecessor_checkpoint": "6e0aea0aee043da0ef64782c6ff62925a205c9e9",
+    "prior_file_pins": {
+      "HANDOFF.md": {
+        "bytes": 5626,
+        "sha256": "853ebc19e3e48f1021a44e8b44f2e3961d5a76de24975a9f36c21da7a799b021"
+      },
+      "MANIFEST.json": {
+        "bytes": 4688,
+        "sha256": "e16f330f5efeb6d419a41ba9344409f8b4749e4e07e1afa92d320c5f3396e13c"
+      },
+      "PROGRAMME.json": {
+        "bytes": 5626,
+        "sha256": "b81f0a4c031cf02bbf83283cac9e41c459491f7c4df56269c24a3953f0bfcc02"
+      },
+      "STATIC-CHECKS.json": {
+        "bytes": 954,
+        "sha256": "38ff86be16593df734e2073b30f8aa5bdf6220782becea86e04a1c6d4f074b35"
+      },
+      "test_store_custody.py": {
+        "bytes": 17217,
+        "sha256": "3bc6e3ba0cfe97942f2e4daefd6a481b48465f1e6549eec8ba2cafacfc1c810c"
+      }
+    },
+    "selector_contexts_preserved": true,
+    "source_runtime_or_controller_change": false
+  },
   "files": {
     "HANDOFF.md": {
-      "bytes": 5626,
-      "sha256": "853ebc19e3e48f1021a44e8b44f2e3961d5a76de24975a9f36c21da7a799b021"
+      "bytes": 7980,
+      "sha256": "8b4f8f15abbcd9165799d2ffefe1664ec8201b8e9ccc2bbc84f5cb5e23a7dd18"
     },
     "PROGRAMME.json": {
-      "bytes": 5626,
-      "sha256": "b81f0a4c031cf02bbf83283cac9e41c459491f7c4df56269c24a3953f0bfcc02"
+      "bytes": 6498,
+      "sha256": "a86444f0f012c3230e50e7476555a3b1938f518bf7e1e0483ef566c42a814a62"
     },
     "STATIC-CHECKS.json": {
-      "bytes": 954,
-      "sha256": "38ff86be16593df734e2073b30f8aa5bdf6220782becea86e04a1c6d4f074b35"
+      "bytes": 1380,
+      "sha256": "e00ccf7e25f8e7abf820f58ed74ef1f1dacde033f676204924b19307e40acc4d"
     },
     "test_store_custody.py": {
-      "bytes": 17217,
-      "sha256": "3bc6e3ba0cfe97942f2e4daefd6a481b48465f1e6549eec8ba2cafacfc1c810c"
+      "bytes": 20368,
+      "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
     }
   },
   "manifest_self_excluded": true,

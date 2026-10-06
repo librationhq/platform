@@ -15,6 +15,19 @@
   ],
   "cliff": "T2 fictional apparatus off activation",
   "contexts": 18,
+  "correction": {
+    "basis_checkpoint": "6e0aea0aee043da0ef64782c6ff62925a205c9e9",
+    "configured_role_scope": {
+      "contrasts": "installed-store-contrasts-15",
+      "native": "installed-store-56"
+    },
+    "contrast_prerequisites": "Explicit fictional closed matrix/variants packet, genuine checked/json/schema branch, actual matrix/variant result and case-argument identity assertions. No contrast SQL/materialization behavior established.",
+    "main_precision": "All top-level FunctionDefs including main are compiled; main is never invoked.",
+    "preserved_contexts": 18,
+    "preserved_methods": 6,
+    "propagated_exception": "Delegating command spy records the caught exception object and bare re-raises it; targeted create/late fault identity is asserted before missing-custody boundaries.",
+    "status": "SOURCE_ONLY_UNRUN_DIFFERENT_REVIEW_OWED"
+  },
   "future_execution": "No command authored or armed; qualification/numerical/fresh private custody and root dispatch owed.",
   "late_fault_order": [
     "inspect",

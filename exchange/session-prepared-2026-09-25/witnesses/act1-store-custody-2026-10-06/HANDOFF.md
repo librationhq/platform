@@ -32,3 +32,16 @@ Meaningful baseline requires complete selected callbacks/subtests and the specif
 Different source/selection review, exact pure command and current runtime/source closure, private capture/custody preparation, numerical applicability and separate root dispatch remain owed. An independently judged meaningful baseline must precede the distinct controller correction. Witness bytes then stay fixed for repaired evidence. Installed56-method and fifteen-contrast behaviour, real SQL/native custody, ordinary gate/binding/CI, landing and clean-checkout reproduction remain unrun/unearned. Store acceptance does not depend on completing the later sender.
 
 Only this new witness directory is authored; no controller/package manifest, C index, source commit, remote or product acceptance is changed. No raw private bodies or account coordinates are included. No new controller, runtime framework or broad investigation is requested.
+
+
+## Bounded witness corrections after independent review
+
+Original five files are preserved in local-only checkpoint6e0aea0aee043da0ef64782c6ff62925a205c9e9/tree32ac43e3afd29ba64f532e77f2ada6a42315aa49. Root1043b4/1adc5a/56591a and N d1587b/25bbbc found two source weaknesses; neither original nor successor has run. All six method names and18 contexts remain unchanged.
+
+The later-audit control now uses each controller's actual configured SCOPE. For contrasts, an explicitly fictional closed matrix/variants packet and CASES/VARIANTS/INPUTS prerequisites reach genuine checked/json/contrast initialization. The case stand-in asserts the actual ordinal/selector and third-argument object identity. The saved orchestration record must carry the configured scope and actual contrast matrix/variants (or native materialized prerequisite) before the custody boundary assertion. This exercises the actual contrast branch rather than forcing both roles through installed-store-56; it still establishes no native contrast/SQL or materialization behavior.
+
+The delegating command spy now records each caught exception object before a bare re-raise. For targeted create/late-retirement faults, the witness proves the original injected self.first object propagated through the actual command function before judging missing custody. The original serialized create_exception establishes only recorded message/projection, not exception identity. Later assertions remain unearned if a prerequisite or an earlier assertion fails; no result count or all-branches claim follows.
+
+Correction of earlier wording: the pure evaluator compiles every top-level FunctionDef, including main's definition. It invokes only the selected actual owners and explicit dependencies; main is never invoked. The prior statement 'excluding ... main' must be read as no main invocation, not exclusion of its definition. This is an additive disclosure correction, not a broader evaluator or module import.
+
+Whole source AST/compile checks execute no functions/imports and create no pycs. No pure command, runtime/native/SQL/resource/capture operation, controller edit, C index/commit or publication was performed. These five witness-package files are the complete correction scope. Different source review and meaningful baseline remain owed before the separate controller maker proceeds.

@@ -106,6 +106,8 @@ class Fixture:
             raise AssertionError("actual required controller functions are missing")
         self.testcase, self.role = testcase, role
         self.events, self.files, self.directories, self.saved = [], {}, set(), {}
+        self.command_errors = []
+        self.targeted_fault = None
         self.tick, self.fault, self.fault_event_index = 0, None, None
         self.first = RuntimeError("FICTIONAL_ORIGINAL_ACQUISITION_FAILURE")
         self.first_uncertainty = None
@@ -133,7 +135,9 @@ class Fixture:
             "DOCKER": "fictional-docker", "IMAGE": "sha256:" + "b" * 64,
             "DB": "fictional_db", "CREATOR": "fictional_creator", "PORT": 55444,
             "C": "fictional-subject", "BASIS": "c" * 40, "TREE": "d" * 40,
-            "SCOPE": "installed-store-56", "SELECTORS": ["fictional-case"],
+            "SCOPE": ("installed-store-56" if role == "native"
+                      else "installed-store-contrasts-15"),
+            "SELECTORS": ["fictional-case"],
             "DISPATCH": "fictional-custody-state-only",
             "AUTHORITY_REFS": {}, "INPUTS": {}, "BINDING": {"authority_paths": {}},
         }
@@ -150,6 +154,9 @@ class Fixture:
             self.events.append(("command_entry", list(args[0])))
             try:
                 return actual_command(*args, **kwargs)
+            except BaseException as exc:
+                self.command_errors.append(exc)
+                raise
             finally:
                 if self.ns["ACQUISITION_UNCERTAIN"] is not None and self.first_uncertainty is None:
                     self.first_uncertainty = self.ns["ACQUISITION_UNCERTAIN"]
@@ -184,6 +191,7 @@ class Fixture:
                 "rm" if "rm" in argv else "other")
         if self.fault == kind:
             self.fault = None
+            self.targeted_fault = kind
             self.fault_event_index = len(self.events)
             self.fault_sequence = self.ns["SEQ"]
             raise self.first
@@ -222,6 +230,9 @@ class Fixture:
     def assert_no_later_command_or_mutation(self):
         self.testcase.assertIsNotNone(self.fault_event_index,
                                      "fictional acquisition failure was not reached")
+        if self.targeted_fault is not None:
+            self.testcase.assertTrue(any(exc is self.first for exc in self.command_errors),
+                                     "STORE_CUSTODY_ORIGINAL_EXCEPTION_IDENTITY_MISSING")
         later = self.events[self.fault_event_index:]
         self.testcase.assertEqual(
             [e for e in later if e[0] in ("command_entry", "stream_open", "Popen")], [],
@@ -297,6 +308,8 @@ class StoreCustodyControls(unittest.TestCase):
                 f = Fixture(self, role)
                 f.create_case, f.fault = True, "create"
                 result = f.ns["run_case"](1, "fictional-case", {"migrations": []})
+                self.assertTrue(any(exc is f.first for exc in f.command_errors),
+                                "STORE_CUSTODY_ORIGINAL_EXCEPTION_IDENTITY_MISSING")
                 self.assertEqual(result["create_exception"]["message"], str(f.first))
                 self.assertEqual(result["effective_disposition"], "apparatus_error")
                 self.assertFalse(result["retirement"]["retired"])
@@ -311,6 +324,8 @@ class StoreCustodyControls(unittest.TestCase):
                     f.ns["CHILDREN"].append(original)
                     f.fault = fault
                     result = f.ns["retire"](f.cid, f.nonce, True, True)
+                    self.assertTrue(any(exc is f.first for exc in f.command_errors),
+                                    "STORE_CUSTODY_ORIGINAL_EXCEPTION_IDENTITY_MISSING")
                     self.assertFalse(result["retired"],
                                      "STORE_CUSTODY_FALSE_RETIREMENT")
                     self.assertIs(f.ns["CHILDREN"][0], original)
@@ -323,7 +338,34 @@ class StoreCustodyControls(unittest.TestCase):
                 f = Fixture(self, role)
                 unknown = {"sequence": 5, "no_handle": True,
                            "original_exception": {"message": str(f.first)}}
+                materialized = {"migrations": []}
+                f.ns["materialize"] = lambda: materialized
+                fictional_case = {"selector": "fictional-case", "variant": "fictional-clean"}
+                fictional_variants = {"fictional-clean": {"fictional": True}}
+                f.ns["CASES"] = [fictional_case]
+                f.ns["VARIANTS"] = fictional_variants
+                packet = {"matrix": f.ns["CASES"], "variants": fictional_variants}
+                packet_bytes = json.dumps(packet, sort_keys=True).encode()
+                packet_name = "fictional-contrast-packet"
+                f.files[packet_name] = packet_bytes
+                if role == "contrasts":
+                    f.ns["INPUTS"] = {"contrast_manifest": [
+                        packet_name, len(packet_bytes), hashlib.sha256(packet_bytes).hexdigest()]}
+                def fictional_input_path(value):
+                    self.assertEqual(value, packet_name)
+                    f.events.append(("packet_read", value))
+                    return FictionalPath(f, value)
+                f.ns["input_path"] = fictional_input_path
+                case_arguments = []
                 def case_first_becomes_uncertain(*args):
+                    self.assertEqual(args[:2], (1, "fictional-case"))
+                    if role == "contrasts":
+                        self.assertIs(args[2], fictional_case)
+                        self.assertTrue(any(e[0] == "packet_read" for e in f.events),
+                                        "fictional contrast packet initialization not reached")
+                    else:
+                        self.assertIs(args[2], materialized)
+                    case_arguments.append(args)
                     f.ns["ACQUISITION_UNCERTAIN"] = unknown
                     f.first_uncertainty = unknown
                     f.fault_event_index = len(f.events)
@@ -335,7 +377,17 @@ class StoreCustodyControls(unittest.TestCase):
                 f.ns["run_case"] = case_first_becomes_uncertain
                 with self.assertRaises(PassiveObservationReached):
                     f.ns["run"]()
-                self.assertEqual(f.saved["RESULT.private.json"]["overall"], "apparatus_error")
+                saved = f.saved["RESULT.private.json"]
+                self.assertEqual(len(case_arguments), 1,
+                                 "STORE_CUSTODY_CONFIGURED_CASE_PREREQUISITE_MISSING")
+                self.assertEqual(saved["scope"], "installed-store-56" if role == "native"
+                                 else "installed-store-contrasts-15")
+                if role == "contrasts":
+                    self.assertEqual(saved["matrix"], [fictional_case])
+                    self.assertEqual(saved["variants"], fictional_variants)
+                else:
+                    self.assertEqual(saved["materialized"], materialized)
+                self.assertEqual(saved["overall"], "apparatus_error")
                 self.assertEqual(f.saved["RESULT.private.json"]["cases"][0]["original_exception"]["message"],
                                  str(f.first))
                 f.assert_no_later_command_or_mutation()

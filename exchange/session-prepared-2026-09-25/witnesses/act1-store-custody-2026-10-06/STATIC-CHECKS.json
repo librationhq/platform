@@ -4,6 +4,17 @@
   "actual_selector_count": 6,
   "controller_AST_only_no_import": true,
   "controller_full_pins_equal": true,
+  "correction": {
+    "AST_compile_without_evaluation": true,
+    "predecessor": {
+      "bytes": 17217,
+      "sha256": "3bc6e3ba0cfe97942f2e4daefd6a481b48465f1e6549eec8ba2cafacfc1c810c"
+    },
+    "scope_and_exception_identity_checked_before_custody_assertion": true,
+    "six_selector_names_and18contexts_preserved": true,
+    "subject_evaluation_or_command": false,
+    "three_unchanged_test_method_ASTs_equal": true
+  },
   "imports_required_when_separately_run": [
     "ast",
     "copy",
@@ -25,8 +36,8 @@
   "schema_version": 1,
   "subject_runtime_test_execution": false,
   "test_source": {
-    "bytes": 17217,
-    "sha256": "3bc6e3ba0cfe97942f2e4daefd6a481b48465f1e6549eec8ba2cafacfc1c810c"
+    "bytes": 20368,
+    "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
   },
   "whole_FunctionDef_declaration_evaluation_future_only": true
 }
