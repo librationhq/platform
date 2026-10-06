@@ -262,30 +262,35 @@
   },
   "files": {
     "HANDOFF.md": {
-      "bytes": 10757,
-      "sha256": "2174ff2920142b71547b9f8ec2870923c189a0cd814500fce2646f7718ef7105"
+      "bytes": 16493,
+      "sha256": "6f3563f6e715790bce531595cb80bc63d3af43330ce7d2411e03a5ae47db5f83"
     },
     "PROGRAMME.json": {
       "bytes": 6498,
       "sha256": "a86444f0f012c3230e50e7476555a3b1938f518bf7e1e0483ef566c42a814a62"
+    },
+    "PURE-COMMAND-PROPOSAL-REPAIRED.json": {
+      "bytes": 9907,
+      "sha256": "311159ebab988a00ed56ac8eb7f06ac1750ed696ed18d2aa9d10acfd5655d7ff"
     },
     "PURE-COMMAND-PROPOSAL.json": {
       "bytes": 7145,
       "sha256": "12b5a7d6135c11606f48fca848e94080657670f9a9fb2a5bc9b1b98ff4c143f6"
     },
     "STATIC-CHECKS.json": {
-      "bytes": 1728,
-      "sha256": "d39618a8d8dbe9f496ad0df1b0e141e8cee2f51e44b5184e465984eb45243cf2"
+      "bytes": 5559,
+      "sha256": "79734146dae94e2e30ab490f28107417162945269506fdd399cdf98816b5b06a"
     },
     "run_store_custody.py": {
       "bytes": 8787,
-      "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
+      "sha256": "85205418c193b694ab26cc98491b1b05a92cbd04736c5be785ad5ed610558fcc"
     },
     "test_store_custody.py": {
       "bytes": 20368,
       "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
     }
   },
+  "historical_fields_scope": "Existing controller_sources/function spans/correction/pure_loader_proposal/status fields retain the original frozen baseline and source-preparation meaning. Current repaired source is explicitly bound by repaired_binding.",
   "manifest_self_excluded": true,
   "pure_loader_proposal": {
     "current_runtime_numerical_private_command_dispatch_qualification_owed": true,
@@ -295,6 +300,121 @@
     },
     "status": "SOURCE_ONLY_UNRUN",
     "witness_fixed": true
+  },
+  "repaired_binding": {
+    "PS167": {
+      "capture_postterminal_bytes_each": 1048576,
+      "input_JSON_bytes": 16384,
+      "observation_seconds": 30,
+      "reviewed_by": "root",
+      "scope": "Separately source/command-reviewed repair may reuse these numerical meanings after its own exact binding; no automatic rerun.",
+      "span_bytes": 3734,
+      "span_sha256": "eccdff3df80e145fd55bc225a473e6512ac2feff0d35f51cc9b98758946f86a9"
+    },
+    "baseline_history": {
+      "accepted_scope": "Root and independent review accepted meaningful-failure prerequisite only: complete six methods/eighteen contexts, fourteen intended assertion failures, four passing contexts, no errors or skips. No repaired/native/SQL/product acceptance.",
+      "capture_refs_relative_only": {
+        "TERMINAL.json": {
+          "bytes": 3311,
+          "sha256": "081a4586783a13283cfd91ba140286b219bfc48d933a88c57b244abfd460967c"
+        },
+        "TOOL-RECEIPT.json": {
+          "bytes": 699,
+          "sha256": "1b761e9fa6fdd39c230381b06cd4f515789f04bf316d3f9df7fa87706813e28d"
+        },
+        "stderr.bin": {
+          "bytes": 27454,
+          "sha256": "112a4d0d420dd4df081262fe9f7cdc66e2ad3beae2be0dfc44672947b9ed0360"
+        },
+        "stdout.bin": {
+          "bytes": 11453,
+          "sha256": "5ae47250db8095bb67668ceaf7c1b7b27608deb347476769be004f1e79e95189"
+        }
+      },
+      "captures_read_or_copied_here": false,
+      "continuation_source_commit": "f0d1ced9cff05a0fdfd00cadd486ccf3601cc2d0",
+      "fixed_witness": {
+        "bytes": 20368,
+        "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
+      },
+      "loader": {
+        "bytes": 8787,
+        "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
+      },
+      "proposal": {
+        "bytes": 7145,
+        "sha256": "12b5a7d6135c11606f48fca848e94080657670f9a9fb2a5bc9b1b98ff4c143f6"
+      },
+      "result_reference": "CODEX-ACT1-STORE-CUSTODY-CORRECTION-2026-10-06.md, Meaningful baseline and successor ownership",
+      "subject_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+      "subject_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223"
+    },
+    "current_controller_sources": {
+      "contrasts": {
+        "bytes": 65481,
+        "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py",
+        "sha256": "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+      },
+      "native": {
+        "bytes": 59758,
+        "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+        "sha256": "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+      }
+    },
+    "fixed_witness_and_PROGRAMME_original_proposal_preserved": true,
+    "four_scalar_inverse_and_outside_bytes_equal": true,
+    "handoff_prefix": {
+      "bytes": 10757,
+      "sha256": "2174ff2920142b71547b9f8ec2870923c189a0cd814500fce2646f7718ef7105"
+    },
+    "maker": "/root/estar_records_maker",
+    "new_loader": {
+      "bytes": 8787,
+      "sha256": "85205418c193b694ab26cc98491b1b05a92cbd04736c5be785ad5ed610558fcc"
+    },
+    "no_new_private_command_or_result": true,
+    "original_loader": {
+      "bytes": 8787,
+      "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
+    },
+    "prior_file_pins": {
+      "HANDOFF.md": {
+        "bytes": 10757,
+        "sha256": "2174ff2920142b71547b9f8ec2870923c189a0cd814500fce2646f7718ef7105"
+      },
+      "PROGRAMME.json": {
+        "bytes": 6498,
+        "sha256": "a86444f0f012c3230e50e7476555a3b1938f518bf7e1e0483ef566c42a814a62"
+      },
+      "PURE-COMMAND-PROPOSAL.json": {
+        "bytes": 7145,
+        "sha256": "12b5a7d6135c11606f48fca848e94080657670f9a9fb2a5bc9b1b98ff4c143f6"
+      },
+      "STATIC-CHECKS.json": {
+        "bytes": 1728,
+        "sha256": "d39618a8d8dbe9f496ad0df1b0e141e8cee2f51e44b5184e465984eb45243cf2"
+      },
+      "run_store_custody.py": {
+        "bytes": 8787,
+        "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
+      },
+      "test_store_custody.py": {
+        "bytes": 20368,
+        "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
+      }
+    },
+    "prior_manifest": {
+      "bytes": 6267,
+      "sha256": "35b439fe09cb5639e617ca8fc1884fb379d18c4c6189b32d9e625c37393f888a"
+    },
+    "root_index_checkpoint_owner": true,
+    "source_review_pending": true,
+    "status": "SOURCE_ONLY_UNRUN_PENDING_INDEPENDENT_SOURCE_COMMAND_REVIEW",
+    "subject": {
+      "commit": "4ca108ee518189759f058b3c6414dc6e68b8e294",
+      "parent": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+      "tree": "5dc2addd22795e5083333f31a060e7a4f50a9b8e"
+    }
   },
   "root_index_owner": true,
   "schema_version": 1,

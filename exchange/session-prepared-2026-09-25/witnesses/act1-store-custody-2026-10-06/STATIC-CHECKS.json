@@ -15,6 +15,7 @@
     "subject_evaluation_or_command": false,
     "three_unchanged_test_method_ASTs_equal": true
   },
+  "historical_fields_scope": "All pre-existing fields are retained as original source-preparation observations; the repaired_binding section is the current pin-only qualification. Baseline result references are historical, not re-run here.",
   "imports_required_when_separately_run": [
     "ast",
     "copy",
@@ -44,6 +45,104 @@
     "witness_bytes_fixed": true
   },
   "raw_source_or_private_captures_copied": false,
+  "repaired_binding": {
+    "AST_parse_and_compile_only_no_module_import_or_execution": true,
+    "C_index_checkpoint_owner": "root",
+    "PROGRAMME_bytes_unchanged": {
+      "bytes": 6498,
+      "sha256": "a86444f0f012c3230e50e7476555a3b1938f518bf7e1e0483ef566c42a814a62"
+    },
+    "PS167": {
+      "capture_postterminal_bytes_each": 1048576,
+      "input_JSON_bytes": 16384,
+      "observation_seconds": 30,
+      "reviewed_by": "root",
+      "scope": "Separately source/command-reviewed repair may reuse these numerical meanings after its own exact binding; no automatic rerun.",
+      "span_bytes": 3734,
+      "span_sha256": "eccdff3df80e145fd55bc225a473e6512ac2feff0d35f51cc9b98758946f86a9"
+    },
+    "baseline_proposal_bytes_unchanged": {
+      "bytes": 7145,
+      "sha256": "12b5a7d6135c11606f48fca848e94080657670f9a9fb2a5bc9b1b98ff4c143f6"
+    },
+    "committed_index_working_controller_bytes_equal": true,
+    "exact_inverse_equal": true,
+    "four_scalar_spans": [
+      {
+        "end": 621,
+        "field": "bytes",
+        "new_token": "59758",
+        "old_token": "58937",
+        "role": "native",
+        "start": 616
+      },
+      {
+        "end": 699,
+        "field": "sha256",
+        "new_token": "\"6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356\"",
+        "old_token": "\"dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62\"",
+        "role": "native",
+        "start": 633
+      },
+      {
+        "end": 734,
+        "field": "bytes",
+        "new_token": "65481",
+        "old_token": "64660",
+        "role": "contrasts",
+        "start": 729
+      },
+      {
+        "end": 812,
+        "field": "sha256",
+        "new_token": "\"80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a\"",
+        "old_token": "\"35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941\"",
+        "role": "contrasts",
+        "start": 746
+      }
+    ],
+    "loader_runtime_results_private_read_helpers_environment_schema_Names_and_bounds_byte_unchanged": true,
+    "maker": "/root/estar_records_maker",
+    "new_controller_pins": {
+      "contrasts": {
+        "bytes": 65481,
+        "sha256": "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+      },
+      "native": {
+        "bytes": 59758,
+        "sha256": "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+      }
+    },
+    "new_loader": {
+      "bytes": 8787,
+      "sha256": "85205418c193b694ab26cc98491b1b05a92cbd04736c5be785ad5ed610558fcc"
+    },
+    "no_product_or_controller_edit": true,
+    "normalized_AST_including_positions_equal": true,
+    "original_loader": {
+      "bytes": 8787,
+      "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
+    },
+    "outside_four_scalar_spans_equal": true,
+    "predecessor_static": {
+      "bytes": 1728,
+      "sha256": "d39618a8d8dbe9f496ad0df1b0e141e8cee2f51e44b5184e465984eb45243cf2"
+    },
+    "private_captures_not_acquired": true,
+    "repaired_command_not_instantiated_or_run": true,
+    "repaired_source_review_pending": true,
+    "repaired_subject": {
+      "commit": "4ca108ee518189759f058b3c6414dc6e68b8e294",
+      "parent": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+      "tree": "5dc2addd22795e5083333f31a060e7a4f50a9b8e"
+    },
+    "requested_worker": "gpt-6.1-sol / high; requested, not effective telemetry",
+    "six_selector_order_and18_contexts_preserved_by_fixed_witness": true,
+    "witness_bytes_unchanged": {
+      "bytes": 20368,
+      "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
+    }
+  },
   "schema_version": 1,
   "subject_runtime_test_execution": false,
   "test_source": {

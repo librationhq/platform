@@ -17,8 +17,8 @@ from pathlib import Path
 
 CONTROLLER_RELATIVE = "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06"
 CONTROLLER_PINS = {
-    "native": {"bytes": 58937, "sha256": "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"},
-    "contrasts": {"bytes": 64660, "sha256": "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"},
+    "native": {"bytes": 59758, "sha256": "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"},
+    "contrasts": {"bytes": 65481, "sha256": "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"},
 }
 WITNESS_PIN = {"bytes": 20368, "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"}
 RUNTIME_PIN = {"bytes": 52448, "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"}
