@@ -379,3 +379,41 @@ Current package test script is vitest run --reporter=verbose. Existing React/jsd
 Smallest proposal: operation-local config retaining those settings and explicit qualified web root; one closed pre-transform plugin before React authenticates baseline and selected exact variant, substitutes only ConsoleShell text at its genuine canonical module ID/origin, and refuses unexpected source/query/alias or unconsumed variant. No copied component or general framework.
 
 Still unqualified: cached hook order/module-ID/cache semantics, dependencies and imported source authority, same-variant semantic typecheck, runtime/custody/resources and browser evidence. Existing tsc -b reads baseline disk; Vitest is not semantic type validation. jsdom cannot earn layout/browser floors. Q50/Q57/DL1 and Python guard results grant no UI authority. Stopping criterion reached: seam/gap identified; no further investigation, implementation or launch armed. Independent/root acceptance remains separate.
+
+## 11. API fixture lifecycle — ordinary source findings and unqualified proposal
+
+Tool clock: 2026-10-06 17:31:41 UTC. T1 report, no effect cliff. independent_delivery_door authored this appendix only; root separately read the complete fixture source. Frozen subject remains8459ec51e964304feaf6403fbd3a87dca8bb285d/treef6fee80453680c682d14db786bf80b2129336cd3. No executable source, binder, fixture or command is changed or accepted here.
+
+### Exact existing inputs
+
+- packages/spine/api/app.py:90574/bec586bfcfdfee4e46da3f53943efbf68b67b840a687845ff7c23bca3236134b; A1-queue and A2-evidence.
+- packages/spine/api/console_api.py:201384/477a5509009f757c7c8a95ff0343760bc9c09f38f7509bba715843eb6ced23c7; A3-posture and A4-notices.
+- packages/spine/tests/test_session.py:32558/76ca45929ddc3700caf642d88feac4415bba5c5ade7d2d12aadf2593fb226fae.
+- packages/spine/tests/db_util.py:3843/1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673; blobef0a37a89084d7ffb2a5a3367fadbe41826e9873. Complete inert read; no import/evaluation.
+- Existing four API variants and their full conditions remain in witnesses/qg1-remaining-comparisons-20261006/PROGRAMME.json297216/d0f86387d62ae4daa8831eb74675ba9973b94c7ecb2f10605ffcf78495d930ac and VARIANTS.json98174/9aca0dc3659f639940b6a5d1f135b6dc5b8ad306cd09f03f9221e6556aedf9cb under this prepared session. No hunk/assertion change.
+
+### Three concrete binding/witness gaps
+
+source_bindings.py reconstructs pinned API bytes, but its bound_guard rejects API kinds. The smallest proposed API binding must authenticate only the selected app/console module at its canonical existing origin before normal application import; preserve the actual app/handlers/dependencies/namespace and refuse stale source, pre-imported targets, unknown roles or unconsumed variants. It is unimplemented and unqualified.
+
+The unchanged selected T methods are SessionSeamTest::test_every_data_read_requires_a_live_local_witnessed_session and TheConsoleAuthorizationCensusIsDerived::test_EVERY_console_route_is_gated_except_the_named_exemptions in the two pinned test modules. The matrix's sign-in/whoami200/tenant calibration31–59 does not replace a lawful selected-endpoint positive. Its authentic four-read assertions115–119 occur after the negatives; a separately reviewed same-variant calibration operation must retain those exact assertions before crediting the named refusal fault.
+
+The matrix has42 credential contexts (18 absent-session plus six times four newly guarded reads), four supplied-identity contexts and four removed-session contexts. Preserve flat401/privacy/directory/protected-connection/reader counts and authentic controls, including legitimate missing-card notices404. The API recorder must retain actual credential/path subtest identity. subTest failures continue to later contexts: preserve reached later passes; assertions skipped inside a failed context earn no credit. The existing generic guard subtest event alone is insufficient to identify this matrix.
+
+### Fixture source defects and nominations
+
+Session setUpClass147–158 calls db_util.start_db(), sets DSN/tenant/fictional signing environment and normal-imports the actual app/TestClient; tearDownClass161–162 calls stop_db(). The fixture is ordinary source newly qualified for reading, not a specifically held-read release. No applicable QG execution qualification follows.
+
+Inside db_util: imports are os/subprocess/time/Path5–8. Image10 is mutable pgvector/pgvector:pg18. Worker24 defaults0 without validation; container/port25–27 are deterministic, starting at5501. Migrations29 use a working-tree glob. _run34–36 inherits environment/PATH, captures streams only in memory and defaults timeout120. Startup53 force-removes a named container/volumes without ownership proof and ignores the result. Creation60–65 uses docker run with implicit image-pull possibility, a port publication not explicitly limited to loopback, max_connections150 and timeout600; the returned creation ID is not retained. Readiness66–73 permits60 separately120-bounded calls plus one-second sleeps and two-second warmup, not a60-second overall bound. Each migration74–78 has timeout120. Stop81–82 removes by name and ignores its result. No startup-failure cleanup or stable native ownership/capture record is supplied here. The600 creation limit also conflicts with assuming the existing120 Python-parent road qualifies the entire fixture lifetime.
+
+Metadata only: the declared direct [0-9]*.sql glob selects128 regular100644 blobs in db/migrations at treef0f5ee3e629cfa0cfb60dbf3c0cdd4b41ada3839. Sorted path/mode/type/blob/byte-size JSON (sorted keys, indent2, finalLF) is24973/ea65fb7807ab9c2a4157e6037c477f19e1becd920ca7e208833ec0196a2e4b27. First0001_tenants_and_rls.sql; last0128_the_reporter_is_asked.sql. No SQL body/nested reference was opened; this is not the complete qualified fixture/import closure.
+
+Smallest proposed fixture correction: a reviewed fixture-specific ownership adapter that refuses occupied assigned resources, freezes the exact migration set, qualifies cached executable/daemon/image with no implicit acquisition, limits port publication to loopback, retains actual creation ID/original handles/full native captures, and retires only authenticated owned resources. Preserve primary startup/migration/recording failures; unknown custody stops progression. A worker value alone is insufficient. No adapter is authored here.
+
+### Proposed lifecycle and remaining authority
+
+Unimplemented proposal: corrected matrix+census baseline; A1–A4 in order with each genuine same-variant endpoint positive inspected before its exact T result; then corrected matrix+census restoration. Every execution needs fresh private capture and independent source/command/result review, exact source/index/runtime/fixture qualification and original-handle/resource retirement. No automatic retry or chain, weakened assertions, product replacement or borrowed E-star conclusion.
+
+Q60/Q62 still exclude QG database/container/SQL execution and new source/acquisition/timeout authority (governing brief13846/84997e3b3d386b9d8c683112e148f6986dcc0fa2cbc3c5f82ec74b513a9039c7, especially line73). Store/DL1 and historical actor-specific releases do not transfer. Next precise nominations are the closed fixture/migration/import graph; authenticated cached Docker executable/daemon/image; validated fresh name/port; actual startup/readiness/retirement limits and custody contract; and the reviewed narrow binding/calibration/context recorder. Ordinary read qualification is distinct from any specifically held source, which would require its own identified authority. No additional source read is granted by this appendix.
+
+No API bounds are invented or registered. The existing120/TERM2/KILL-reap2/passive2/1MiB Python values need new purpose applicability and cannot silently qualify DB resources. UI, adopted E-star applicability, local issuer, provider/acquisition, physical act1/R123, full gates/CI, publication and landing remain separate. The four-role proposal is not an execution-ready founder question.
