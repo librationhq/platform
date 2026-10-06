@@ -1,0 +1,116 @@
+{
+  "ast_compile_only": true,
+  "bootstrap_predecessor": {
+    "bytes": 10637,
+    "sha256": "ee15b1d061750a1228544f7e6dc37e82ee90469f45480055e02e3c60da087de3"
+  },
+  "bootstrap_replacements": [
+    {
+      "new": "Inactive repaired-controls entry. Root/A qualification precedes execution.",
+      "old": "Inactive original-profile entry. Root/A qualification precedes execution."
+    },
+    {
+      "new": "WITNESS = 'test_instruction_entry.repaired.r2.py.proposed'",
+      "old": "WITNESS = \"test_instruction_entry.py.proposed\""
+    },
+    {
+      "new": "SELF = 'run_repaired_controls.r1.py.proposed'",
+      "old": "SELF = \"run_frozen_defects.r3.py.proposed\""
+    },
+    {
+      "new": "WITNESS_PIN = {'bytes': 17988, 'sha256': '1006ea9ef89b3a6107771a4369c852b56eaf76bbf81f3e30c83c5be6c2b24156'}",
+      "old": "WITNESS_PIN = {\"bytes\":14768,\"sha256\":\"360ddb77ed7206bdae1d8c66016d69c29404f2a63f26d71cdef773f9d14778b9\"}"
+    },
+    {
+      "new": "SUBJECTS_PIN = {'bytes': 24267, 'sha256': 'a70a145f35e37f2d18e9b3cd4a493f17d45eba5d9c216951b66d46e33cfea1ce'}",
+      "old": "SUBJECTS_PIN = {\"bytes\":24305,\"sha256\":\"a8bd6706971f73f618462c408ad7fda32a0747dfa4051c4b0e1ec1243c9968ca\"}"
+    },
+    {
+      "new": "NAMES = ('test_intact_frozen_entry_and_actual_gate_pass', 'test_nonexact_adapter_bytes_are_refused', 'test_inline_active_import_cycle_and_redirect_are_refused', 'test_new_tracked_claude_rules_refuse_unchanged_root_pair', 'test_existing_missing_duplicate_redirected_and_cyclic_cases', 'test_tracked_override_nested_local_and_case_shadow', 'test_independent_byte_and_line_boundary_contract', 'test_empty_invalid_utf8_and_symlink_roots_are_refused', 'test_literal_code_import_examples_are_refused_by_no_at_constraint', 'test_tracked_claude_directory_symlinks_are_refused_without_target_reads', 'test_declared_tracked_only_limit_and_ordinary_file')",
+      "old": "NAMES = (\"test_intact_frozen_entry_and_actual_gate_pass\",\n         \"test_nonexact_adapter_bytes_are_refused\",\n         \"test_inline_active_import_cycle_and_redirect_are_refused\",\n         \"test_new_tracked_claude_rules_refuse_unchanged_root_pair\")"
+    },
+    {
+      "new": "CONTEXTS = [('test_nonexact_adapter_bytes_are_refused', {'case': 'CRLF adapter'}), ('test_nonexact_adapter_bytes_are_refused', {'case': 'CR adapter'}), ('test_inline_active_import_cycle_and_redirect_are_refused', {'case': 'inline cycle'}), ('test_inline_active_import_cycle_and_redirect_are_refused', {'case': 'inline redirect'}), ('test_new_tracked_claude_rules_refuse_unchanged_root_pair', {'case': '.claude/rules/operations.md'}), ('test_new_tracked_claude_rules_refuse_unchanged_root_pair', {'case': '.claude/rules/python/style.md'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'missing adapter'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'missing canonical'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'duplicate adapter'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'redirected adapter'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'duplicate heading'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'line-leading cycle'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'AGENTS.override.md'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'nested/AGENTS.md'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'nested/CLAUDE.md'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'CLAUDE.local.md'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'bytes boundary'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'bytes boundary plus one'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'lines boundary'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'lines boundary plus one'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'empty canonical'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'invalid UTF8'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'symlink canonical'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'symlink adapter'}), ('test_literal_code_import_examples_are_refused_by_no_at_constraint', {'case': 'inline code'}), ('test_literal_code_import_examples_are_refused_by_no_at_constraint', {'case': 'fenced code'}), ('test_tracked_claude_directory_symlinks_are_refused_without_target_reads', {'case': '.claude/rules'}), ('test_tracked_claude_directory_symlinks_are_refused_without_target_reads', {'case': '.claude'}), ('test_declared_tracked_only_limit_and_ordinary_file', {'case': 'docs/README.md', 'tracked': True}), ('test_declared_tracked_only_limit_and_ordinary_file', {'case': 'AGENTS.override.md', 'tracked': False})]",
+      "old": "CONTEXTS = [(NAMES[1], {\"case\":x}) for x in (\"CRLF adapter\",\"CR adapter\")] + [\n    (NAMES[2], {\"case\":x}) for x in (\"inline cycle\",\"inline redirect\")] + [\n    (NAMES[3], {\"case\":x}) for x in (\".claude/rules/operations.md\",\".claude/rules/python/style.md\")]"
+    },
+    {
+      "new": "read(package/\"REPAIRED-SUBJECTS.json\",SUBJECTS_PIN)",
+      "old": "read(package/\"SUBJECTS.json\",SUBJECTS_PIN)"
+    },
+    {
+      "new": "rows=nomination[\"repaired_subjects\"]",
+      "old": "rows=nomination[\"original_subjects\"]"
+    },
+    {
+      "new": "repaired snapshot mismatch",
+      "old": "original snapshot mismatch"
+    },
+    {
+      "new": "independent_repaired_entry_witness",
+      "old": "independent_original_entry_witness"
+    },
+    {
+      "new": "module.ALL_METHODS!=NAMES",
+      "old": "module.FAULT_METHODS!=NAMES"
+    },
+    {
+      "new": "exact repaired selection differs",
+      "old": "exact original selection differs"
+    },
+    {
+      "new": "\"repaired-controls\")",
+      "old": "\"frozen-defects\")"
+    },
+    {
+      "new": "result.testsRun==11",
+      "old": "result.testsRun==4"
+    },
+    {
+      "new": "    intended=complete and not result.failures and result.wasSuccessful() and all(r[\"status\"]==\"pass\" for r in contexts)",
+      "old": "    intended=complete and len(result.failures)==6 and all(r[\"status\"]==\"failure\" and r[\"type\"]==\"AssertionError\" and \"intended structural refusal missing:\" in r[\"message\"] for r in contexts)"
+    },
+    {
+      "new": "UNADJUDICATED_REPAIRED_STRUCTURAL_RESULT",
+      "old": "UNADJUDICATED_ORIGINAL_STRUCTURAL_RESULT"
+    },
+    {
+      "new": "\"expected_passes_observed\"",
+      "old": "\"expected_faults_observed\""
+    },
+    {
+      "new": "Repaired structural controls only; no policy judgment, live harness/model/loading or migration/landing acceptance",
+      "old": "Structural original defects only; no policy judgment, live harness/model/loading or migration/landing acceptance"
+    },
+    {
+      "new": "return 0 if intended else 2",
+      "old": "return 1 if intended else 2"
+    }
+  ],
+  "bootstrap_successor": {
+    "bytes": 13499,
+    "sha256": "0f86908bfcb1854ad050fcfae66a979e2936c36e88d300754d61a027d4000e0e"
+  },
+  "both_inverses_exact": true,
+  "witness_predecessor": {
+    "bytes": 17663,
+    "sha256": "a67870291287128c3a67d2b48ccc05e89768380f8254fbb6dc9c6acec74b5bff"
+  },
+  "witness_replacements": [
+    {
+      "new": "reason = \"AGENTS.md may not contain at-sign characters; the exact CLAUDE adapter is the sole import\"",
+      "old": "reason = \"AGENTS.md may not\""
+    },
+    {
+      "new": "        elif case.startswith(\".claude/\") or case == \".claude\":\n            reason = \"tracked automatic Claude rule namespace is forbidden, including directory symlinks:\"\n        else: reason = \"tracked instruction surfaces must be exactly root AGENTS.md and CLAUDE.md\"\n",
+      "old": "        else: reason = \"tracked instruction surfaces must be exactly root AGENTS.md and CLAUDE.md\"\n"
+    },
+    {
+      "new": "                # The empty target is owned by this fixture. Verifier controls\n                # read no target policy or follow this link. Ordinary fixture\n                # cleanup may inspect/delete the owned empty target directory.\n",
+      "old": "                # The empty target is owned by this fixture. No target listing,\n                # policy read or traversal is performed by this witness.\n"
+    }
+  ],
+  "witness_successor": {
+    "bytes": 17988,
+    "sha256": "1006ea9ef89b3a6107771a4369c852b56eaf76bbf81f3e30c83c5be6c2b24156"
+  }
+}

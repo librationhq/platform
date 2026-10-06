@@ -1,0 +1,110 @@
+"""The canonical-source/import contract remains inside the existing gate.
+
+The historical mirror test path is retained: statespec_shards.py discovers
+test*.py here. The explicit founder amendment replaces equality/fences with
+one canonical bounded AGENTS source and the exact policy-free Claude adapter.
+This is a structural guard with falsification, not proof of policy meaning,
+independent acceptance, or either harness's effective instruction loading.
+"""
+from __future__ import annotations
+
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+MIRROR_CHECK = REPO / "tools" / "mirror_check.py"
+
+
+def _mirror_check_module():
+    if not MIRROR_CHECK.is_file():
+        raise AssertionError("tools/mirror_check.py is missing; no contract can be checked")
+    spec = importlib.util.spec_from_file_location("mirror_check_for_door_files", MIRROR_CHECK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class DoorFileMirror(unittest.TestCase):
+    def test_both_door_files_exist(self):
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            path = REPO / name
+            self.assertTrue(path.is_file(), name + " is missing")
+            self.assertFalse(path.is_symlink(), name + " must not redirect outside the root")
+
+    def test_the_pair_holds_the_canonical_import_contract(self):
+        failures = _mirror_check_module().verify_mirror(REPO)
+        self.assertEqual([], failures, "\n".join(failures))
+
+
+class MirrorCheckGoesRed(unittest.TestCase):
+    def setUp(self):
+        self.checker = _mirror_check_module()
+        self.good = self.checker.ENTRY_TITLE + "\n\n" + "\n\n".join(
+            h + "\n\nPolicy is reviewed independently."
+            for h in self.checker.REQUIRED_SECTIONS) + "\n"
+
+    def test_a_clean_canonical_source_and_adapter_pass(self):
+        self.assertEqual([], self.checker.check_mirror("@AGENTS.md\n", self.good))
+
+    def test_extra_duplicate_redirected_or_missing_adapter_policy_is_refused(self):
+        for adapter in ("", "@other.md\n", "@AGENTS.md\r\n", "@AGENTS.md\r", "@AGENTS.md\n@AGENTS.md\n",
+                        "@AGENTS.md\nIndependent policy.\n", self.good):
+            with self.subTest(adapter=adapter):
+                self.assertTrue(self.checker.check_mirror(adapter, self.good))
+
+    def test_empty_missing_duplicate_and_mirrored_source_is_refused(self):
+        for entry in ("", self.good.replace(self.checker.REQUIRED_SECTIONS[0], ""),
+                      self.good + "\n" + self.checker.REQUIRED_SECTIONS[0] + "\n",
+                      self.good + "\n## HARNESS BLOCK: CODEX ONLY\n"):
+            with self.subTest(entry=entry):
+                self.assertTrue(self.checker.check_mirror("@AGENTS.md\n", entry))
+
+    def test_cyclic_and_indirect_source_loading_is_refused(self):
+        for import_line in ("@CLAUDE.md", "@elsewhere.md", "  @AGENTS.md",
+                            "See @CLAUDE.md", "Read @other.md", "code @example"):
+            with self.subTest(import_line=import_line):
+                self.assertTrue(self.checker.check_mirror(
+                    "@AGENTS.md\n", self.good + "\n" + import_line + "\n"))
+
+    def test_size_and_line_limits_refuse_truncation_risk(self):
+        for entry in (self.good + "x" * self.checker.ENTRY_BYTES,
+                      self.good + "\n" * self.checker.ENTRY_LINES):
+            with self.subTest(entry=entry):
+                self.assertTrue(self.checker.check_mirror("@AGENTS.md\n", entry))
+
+    def test_invalid_text_is_refused(self):
+        for entry in (self.good + "\x00", self.good + "\ufffd", self.good + "\ud800"):
+            with self.subTest(entry=repr(entry)):
+                self.assertTrue(self.checker.check_mirror("@AGENTS.md\n", entry))
+
+    def test_tracked_override_nested_local_and_duplicate_sources_are_refused(self):
+        pair = ["AGENTS.md", "CLAUDE.md"]
+        self.assertEqual([], self.checker.check_instruction_paths(pair))
+        for path in ("AGENTS.override.md", "nested/AGENTS.md", "nested/CLAUDE.md",
+                     ".claude/CLAUDE.md", "CLAUDE.local.md", "nested/CLAUDE.local.md",
+                     "agents.md", "CLAUDE.md", ".claude/rules/example.md",
+                     "nested/.claude/rules", ".claude", ".claude/rules"):
+            with self.subTest(path=path):
+                self.assertTrue(self.checker.check_instruction_paths(pair + [path]))
+        self.assertTrue(self.checker.check_instruction_paths(["CLAUDE.md"]))
+        self.assertTrue(self.checker.check_instruction_paths(None))
+
+    def test_missing_files_invalid_bytes_and_symlinks_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertTrue(self.checker.verify_mirror(root, ("AGENTS.md", "CLAUDE.md")))
+            (root / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
+            self.assertTrue(self.checker.verify_mirror(root, ("AGENTS.md", "CLAUDE.md")))
+            (root / "AGENTS.md").write_bytes(bytes([255]))
+            self.assertTrue(self.checker.verify_mirror(root, ("AGENTS.md", "CLAUDE.md")))
+            (root / "AGENTS.md").write_text(self.good, encoding="utf-8")
+            self.assertEqual([], self.checker.verify_mirror(root, ("AGENTS.md", "CLAUDE.md")))
+            (root / "AGENTS.md").unlink()
+            (root / "AGENTS.md").symlink_to("missing.md")
+            self.assertTrue(self.checker.verify_mirror(root, ("AGENTS.md", "CLAUDE.md")))
+
+
+if __name__ == "__main__":
+    unittest.main()

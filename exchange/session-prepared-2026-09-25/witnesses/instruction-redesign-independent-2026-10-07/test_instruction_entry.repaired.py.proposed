@@ -1,0 +1,297 @@
+"""Inactive independent structural witness. No model or policy judgment proof.
+
+Root/A must review this apparatus and qualify its explicit local Git/fixture
+operations before evaluating any code. This author does not accept its tests.
+"""
+import contextlib
+import hashlib
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+
+TARGETS = ("AGENTS.md", "CLAUDE.md", "tools/mirror_check.py",
+           "packages/spine/tests/test_door_files.py")
+ORIGINAL_PINS = {
+    "AGENTS.md": {"bytes": 9504, "sha256": "34b82bf3cf06b0e35c1c6e537e5c104b0491e68df5a4c64b70e078ce035995c6"},
+    "CLAUDE.md": {"bytes": 11, "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"},
+    "tools/mirror_check.py": {"bytes": 6143, "sha256": "5733184a83fc4de90d5a4607b6fb0d18b44e6712d6f0b1f8cbfc36aaf6bebc65"},
+    "packages/spine/tests/test_door_files.py": {"bytes": 5372, "sha256": "8f827289b5b5a5fde5cdbe8452245a0994d9e07c8a9db11ff7462fcdcade7335"},
+}
+GIT_ENVIRONMENT = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+                   "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_TERMINAL_PROMPT": "0"}
+STATE = None
+OBSERVATIONS = []  # Actual future outcomes only, retained for the original caller.
+GIT_RECEIPTS = []
+
+
+def pin(body):
+    return {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+
+
+def module_body(name, body, origin):
+    # Only four independently nominated pure source bodies may reach this seam.
+    module = types.ModuleType(name)
+    module.__file__ = str(origin)
+    exec(compile(body, str(origin), "exec", dont_inherit=True), module.__dict__)
+    return module
+
+
+def git(root, *arguments):
+    # Future native metadata actions: no timeout/signal/retry is selected here.
+    # The exact command review must qualify this stdlib subprocess/error path.
+    argv = ["/usr/bin/git", "-c", "core.fsmonitor=false", *arguments]
+    completed = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    GIT_RECEIPTS.append({"argv": argv, "returncode": completed.returncode,
+                         "stdout": completed.stdout.decode("utf-8", "strict"),
+                         "stderr": completed.stderr.decode("utf-8", "strict")})
+    if completed.returncode:
+        raise RuntimeError("fixture Git setup failed: " + repr(GIT_RECEIPTS[-1]))
+    return completed.stdout
+
+
+@contextlib.contextmanager
+def fixture():
+    if STATE is None:
+        raise RuntimeError("separately reviewed explicit subject/fixture operands required")
+    with tempfile.TemporaryDirectory(prefix="entry-", dir=STATE["fixture_home"]) as home:
+        home = Path(home)
+        template = home / "empty-template"
+        template.mkdir(mode=0o700)
+        root = home / "repo"
+        root.mkdir(mode=0o700)
+        for target, body in STATE["bodies"].items():
+            path = root / target
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+        git(root, "init", "--quiet", "--template=" + str(template))
+        git(root, "add", "--all")
+        checker = module_body("independent_entry_checker", STATE["bodies"]["tools/mirror_check.py"],
+                              root / "tools/mirror_check.py")
+        door = module_body("independent_door_consumer", STATE["bodies"]["packages/spine/tests/test_door_files.py"],
+                           root / "packages/spine/tests/test_door_files.py")
+        yield root, checker, door
+
+
+class CanonicalEntryControls(unittest.TestCase):
+    def observe(self, root, checker, door, case):
+        # No tracked-path injection: both invoke the real Git-backed verifier.
+        failures = checker.verify_mirror(root)
+        gate_error = None
+        try:
+            door.DoorFileMirror("test_the_pair_holds_the_canonical_import_contract").test_the_pair_holds_the_canonical_import_contract()
+        except AssertionError as error:
+            gate_error = error
+        OBSERVATIONS.append({"case": case, "verifier_failures": list(failures),
+            "gate_rejected": gate_error is not None,
+            "gate_error": None if gate_error is None else str(gate_error),
+            "pair_pins": {name: pin((root / name).read_bytes()) for name in ("AGENTS.md", "CLAUDE.md")
+                          if (root / name).is_file() and not (root / name).is_symlink()}})
+        return failures, gate_error
+
+    def require_valid(self, root, checker, door, case):
+        failures, error = self.observe(root, checker, door, case)
+        self.assertEqual([], failures, "positive prerequisite: " + case)
+        self.assertIsNone(error, "actual gate positive prerequisite: " + case)
+
+    def require_refusal(self, root, checker, door, case):
+        # Named structural reasons must reach both real verifier and gate.
+        # A Git metadata/setup failure is incomplete and earns no refusal credit.
+        if case in ("CRLF adapter", "CR adapter", "duplicate adapter", "redirected adapter"):
+            reason = "CLAUDE.md must be exactly"
+        elif case in ("inline cycle", "inline redirect", "line-leading cycle", "inline code", "fenced code"):
+            reason = "AGENTS.md may not"
+        elif case in ("missing adapter", "missing canonical", "symlink canonical", "symlink adapter"):
+            name = "CLAUDE.md" if case in ("missing adapter", "symlink adapter") else "AGENTS.md"
+            reason = name + ": missing or not a regular nonsymlink root file"
+        elif case == "duplicate heading": reason = "AGENTS.md requires exactly one"
+        elif case == "bytes boundary plus one": reason = "AGENTS.md exceeds the 10240-byte entry budget"
+        elif case == "lines boundary plus one": reason = "AGENTS.md exceeds the 200-line entry budget"
+        elif case == "empty canonical": reason = "AGENTS.md is empty"
+        elif case == "invalid UTF8": reason = "AGENTS.md: unreadable UTF-8:"
+        else: reason = "tracked instruction surfaces must be exactly root AGENTS.md and CLAUDE.md"
+        # Both actual paths have completed before the named intended first fault.
+        failures, error = self.observe(root, checker, door, case)
+        self.assertTrue(failures, "intended structural refusal missing: " + case)
+        self.assertIsNotNone(error, "actual gate failed to propagate refusal: " + case)
+        OBSERVATIONS[-1]["expected_structural_reason"] = reason
+        incomplete = ("filenames unavailable", "invalid tracked filename", "duplicate tracked filename")
+        self.assertFalse(any(token in failure for failure in failures for token in incomplete),
+                         "metadata/setup refusal is not structural credit: " + case)
+        self.assertTrue(any(reason in failure for failure in failures),
+                        "named structural reason differs: " + case)
+        self.assertIn(reason, str(error), "actual gate structural reason differs: " + case)
+
+    def test_intact_frozen_entry_and_actual_gate_pass(self):
+        with fixture() as (root, checker, door):
+            self.require_valid(root, checker, door, "intact nominated entry")
+
+    def test_nonexact_adapter_bytes_are_refused(self):
+        for label, body in (("CRLF adapter", b"@AGENTS.md\r\n"),
+                            ("CR adapter", b"@AGENTS.md\r")):
+            with self.subTest(case=label), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, label + " baseline")
+                (root / "CLAUDE.md").write_bytes(body)
+                self.require_refusal(root, checker, door, label)
+
+    def test_inline_active_import_cycle_and_redirect_are_refused(self):
+        for label, text in (("inline cycle", "See @CLAUDE.md"),
+                            ("inline redirect", "See @other-instructions.md")):
+            with self.subTest(case=label), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, label + " baseline")
+                (root / "AGENTS.md").write_bytes(STATE["bodies"]["AGENTS.md"] + b"\n" + text.encode() + b"\n")
+                self.require_refusal(root, checker, door, label)
+
+    def test_new_tracked_claude_rules_refuse_unchanged_root_pair(self):
+        for relative in (".claude/rules/operations.md", ".claude/rules/python/style.md"):
+            with self.subTest(case=relative), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, relative + " baseline")
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"# Inert shadow-policy fixture\n")
+                git(root, "add", "--all")
+                for name in ("AGENTS.md", "CLAUDE.md"):
+                    self.assertEqual(STATE["bodies"][name], (root / name).read_bytes())
+                self.require_refusal(root, checker, door, relative)
+
+    def test_existing_missing_duplicate_redirected_and_cyclic_cases(self):
+        cases = ("missing adapter", "missing canonical", "duplicate adapter", "redirected adapter",
+                 "duplicate heading", "line-leading cycle")
+        for case in cases:
+            with self.subTest(case=case), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, case + " baseline")
+                if case == "missing adapter": (root / "CLAUDE.md").unlink()
+                elif case == "missing canonical": (root / "AGENTS.md").unlink()
+                elif case == "duplicate adapter": (root / "CLAUDE.md").write_bytes(b"@AGENTS.md\n@AGENTS.md\n")
+                elif case == "redirected adapter": (root / "CLAUDE.md").write_bytes(b"@elsewhere.md\n")
+                elif case == "duplicate heading": (root / "AGENTS.md").write_bytes(STATE["bodies"]["AGENTS.md"] + b"\n## Roles and bounded assignments\n")
+                else: (root / "AGENTS.md").write_bytes(STATE["bodies"]["AGENTS.md"] + b"\n@CLAUDE.md\n")
+                self.require_refusal(root, checker, door, case)
+
+    def test_tracked_override_nested_local_and_case_shadow(self):
+        for relative in ("AGENTS.override.md", "nested/AGENTS.md", "nested/CLAUDE.md",
+                         "CLAUDE.local.md",):
+            with self.subTest(case=relative), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, relative + " baseline")
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"# Inert shadow-policy fixture\n")
+                git(root, "add", "--all")
+                self.require_refusal(root, checker, door, relative)
+
+    def test_independent_byte_and_line_boundary_contract(self):
+        original = STATE["bodies"]["AGENTS.md"]
+        line_base = original if original.endswith(b"\n") else original + b"\n"
+        lines = len(line_base.decode().splitlines())
+        self.assertLessEqual(len(original), 10240)
+        self.assertLessEqual(lines, 200)
+        cases = (("bytes boundary", original + b"x" * (10240 - len(original)), True),
+                 ("bytes boundary plus one", original + b"x" * (10241 - len(original)), False),
+                 ("lines boundary", line_base + b"\n" * (200 - lines), True),
+                 ("lines boundary plus one", line_base + b"\n" * (201 - lines), False))
+        for case, body, valid in cases:
+            with self.subTest(case=case), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, case + " baseline")
+                (root / "AGENTS.md").write_bytes(body)
+                operation = self.require_valid if valid else self.require_refusal
+                operation(root, checker, door, case)
+
+    def test_empty_invalid_utf8_and_symlink_roots_are_refused(self):
+        for case in ("empty canonical", "invalid UTF8", "symlink canonical", "symlink adapter"):
+            with self.subTest(case=case), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, case + " baseline")
+                if case == "empty canonical": (root / "AGENTS.md").write_bytes(b"")
+                elif case == "invalid UTF8": (root / "AGENTS.md").write_bytes(b"\xff")
+                else:
+                    name = "AGENTS.md" if case == "symlink canonical" else "CLAUDE.md"
+                    (root / "actual-source.txt").write_bytes(STATE["bodies"][name])
+                    (root / name).unlink()
+                    (root / name).symlink_to("actual-source.txt")
+                self.require_refusal(root, checker, door, case)
+
+    def test_literal_code_import_examples_are_refused_by_no_at_constraint(self):
+        for case, text in (("inline code", "Example: `See @CLAUDE.md`"),
+                           ("fenced code", "```text\nSee @CLAUDE.md\n```")):
+            with self.subTest(case=case), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, case + " baseline")
+                (root / "AGENTS.md").write_bytes(STATE["bodies"]["AGENTS.md"] + b"\n" + text.encode() + b"\n")
+                self.require_refusal(root, checker, door, case)
+
+    def test_tracked_claude_directory_symlinks_are_refused_without_target_reads(self):
+        for relative in (".claude/rules", ".claude"):
+            with self.subTest(case=relative), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, relative + " baseline")
+                # The empty target is owned by this fixture. No target listing,
+                # policy read or traversal is performed by this witness.
+                target = root.parent / "unread-owned-policy-directory"
+                target.mkdir(mode=0o700)
+                link = root / relative
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(target, target_is_directory=True)
+                self.assertTrue(stat.S_ISLNK(os.lstat(link).st_mode))
+                git(root, "add", "--all")
+                for name in ("AGENTS.md", "CLAUDE.md"):
+                    self.assertEqual(STATE["bodies"][name], (root / name).read_bytes())
+                self.require_refusal(root, checker, door, relative)
+
+    def test_declared_tracked_only_limit_and_ordinary_file(self):
+        for relative, tracked in (("docs/README.md", True), ("AGENTS.override.md", False)):
+            with self.subTest(case=relative, tracked=tracked), fixture() as (root, checker, door):
+                self.require_valid(root, checker, door, relative + " baseline")
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"# Inert scope-limit fixture\n")
+                if tracked: git(root, "add", "--all")
+                self.require_valid(root, checker, door, relative + " declared metadata limit")
+                # Passing this structural predicate proves no live untracked/global loading fact.
+
+
+FAULT_METHODS = ("test_intact_frozen_entry_and_actual_gate_pass",
+                 "test_nonexact_adapter_bytes_are_refused",
+                 "test_inline_active_import_cycle_and_redirect_are_refused",
+                 "test_new_tracked_claude_rules_refuse_unchanged_root_pair")
+ALL_METHODS = FAULT_METHODS + (
+    "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+    "test_tracked_override_nested_local_and_case_shadow",
+    "test_independent_byte_and_line_boundary_contract",
+    "test_empty_invalid_utf8_and_symlink_roots_are_refused",
+    "test_literal_code_import_examples_are_refused_by_no_at_constraint",
+    "test_tracked_claude_directory_symlinks_are_refused_without_target_reads",
+    "test_declared_tracked_only_limit_and_ordinary_file")
+
+
+def build_suite(subject_bodies, subject_pins, fixture_home, selection):
+    """Explicit independently qualified nomination; no implicit current source."""
+    global STATE
+    if STATE is not None:
+        raise RuntimeError("one fresh reviewed witness process; no automatic next profile")
+    if selection != "repaired-controls":
+        raise ValueError("explicit profile required")
+    if type(subject_bodies) is not dict or type(subject_pins) is not dict or set(subject_bodies) != set(TARGETS) or set(subject_pins) != set(TARGETS):
+        raise ValueError("exact four-source nomination required")
+    if any(type(body) is not bytes or pin(body) != subject_pins[name] for name, body in subject_bodies.items()):
+        raise ValueError("nominated source bytes differ")
+    if subject_pins == ORIGINAL_PINS:
+        raise ValueError("original defect subject cannot qualify repaired controls")
+    if not sys.flags.dont_write_bytecode:
+        raise ValueError("no-bytecode qualification required")
+    if any(os.environ.get(key) != value for key, value in GIT_ENVIRONMENT.items()):
+        raise ValueError("isolated native Git configuration required")
+    home = Path(fixture_home)
+    status = os.lstat(home)
+    if not home.is_absolute() or home.resolve() != home or not stat.S_ISDIR(status.st_mode) or status.st_uid != os.getuid() or stat.S_IMODE(status.st_mode) != 0o700:
+        raise ValueError("fresh canonical owner-private fixture home required")
+    with os.scandir(home) as entries:
+        if next(entries, None) is not None: raise ValueError("nonempty fixture home; no adoption")
+    STATE = {"bodies": dict(subject_bodies), "fixture_home": str(home), "selection": selection}
+    names = ALL_METHODS
+    return unittest.TestSuite(CanonicalEntryControls(name) for name in names)
+
+
+if __name__ == "__main__":
+    raise SystemExit("Inactive: apparatus, effects, source, runtime, command and custody review required")

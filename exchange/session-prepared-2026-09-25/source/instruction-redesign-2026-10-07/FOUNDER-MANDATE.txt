@@ -1,0 +1,69 @@
+LIBRATION — REDESIGN THE REPOSITORY INSTRUCTIONS AT THEIR ROOT
+I want us to resolve the recurring problems around AGENTS.md and CLAUDE.md at their source.
+I care deeply about Libration, the people who may depend on it, and the work we are putting into it. Our instructions should help that care become dependable capability. They should support sound judgment, protect people, preserve useful work, and make careful engineering easier to complete.
+Redesign these instructions from first principles. Establish one authoritative, concise, effective AGENTS.md shared by Claude Code and Codex, with only the necessary harness-specific differences.
+Use your strongest reasoning and accumulated understanding. Challenge my assumptions and your own. Aim for the best justified design, with a proportionate process that reaches a working result.
+1. Diagnose before redesigning
+Use the current authoritative files, governing requirements, relevant execution evidence, and documented failures to identify:
+* Contradictory, ambiguous, obsolete, or duplicated instructions.
+* Rules that repeatedly cause unnecessary permission requests or prevent already-authorized work.
+* Unclear boundaries between orchestrators, delegated makers, independent checkers, and unattended runs.
+* Instructions that confuse engineering judgment with founder-reserved decisions.
+* Loading, precedence, truncation, or compatibility problems.
+* Historical narrative and task state that obscure current operating instructions.
+* Safeguards that appear reassuring but do not actually prevent the failure they address.
+Distinguish problems caused by file wording from those caused by governance, sandbox enforcement, harness behavior, or agent mistakes. Editing AGENTS.md cannot, by itself, change those other systems.
+Keep the investigation finite. Reuse established evidence. Every additional investigation must resolve a concrete uncertainty that affects the redesign.
+2. Design for capable, accountable autonomy
+The file should make it straightforward for an agent to understand:
+1. What Libration is trying to achieve.
+2. Which sources govern its work and how to load them.
+3. What authority its current role holds.
+4. What it may decide and execute independently.
+5. What genuinely requires the founder’s judgment.
+6. How to implement, verify, integrate, and preserve work.
+7. What to do when evidence is missing, instructions conflict, or an action is refused.
+Remove avoidable friction within the agent’s actual authority. Make complete, bounded assignments possible without repeated approval for routine steps already covered.
+Preserve meaningful safeguards for safety, dignity, privacy, accessibility, security, independent verification, and truthful reporting. Do not silently weaken promises, acceptance criteria, specific holds, or founder-reserved authority.
+Where a binding restriction itself needs improvement, propose its exact replacement and consequences through the proper amendment process.
+3. Keep the file small, clear, and useful
+Write in simple, direct language. Every instruction must earn its place.
+Prefer:
+* Clear defaults and explicit exceptions.
+* Observable requirements over slogans.
+* Concrete stop conditions and recovery paths.
+* Stable references to authoritative material.
+* Small, enforceable mechanisms where they prevent recurring mistakes.
+Keep detailed history, changing task status, long procedures, and evidence in their appropriate existing records. Preserve their authority and discoverability without copying them into the entry file.
+Do not create another management system or a new chain of prerequisites. Choose a justified size budget based on actual loading limits and necessary content; do not compress away important meaning merely to hit a number.
+4. Establish one shared source of instructions
+Verify how the installed Claude Code and Codex versions actually discover and apply repository instructions. Use official documentation where needed. Do not assume native AGENTS.md support or equivalent loading behavior without checking.
+The target is one canonical AGENTS.md, with no separately maintained duplicate policy.
+If either harness requires an adapter, use the smallest supported adapter that points to the canonical source. Explain any compatibility limitation before claiming consolidation is complete.
+Inventory and address the affected mechanisms: mirror checks, tests, CI, references, loaders, pins, sealed-source rules, and restoration procedures. Preserve historical evidence. Do not delete CLAUDE.md while a required consumer still depends on it.
+5. Use these model roles
+Harness	Accountable orchestrator	All other agent roles
+Claude Code	Fable-class model, Max reasoning	Opus-class model, High reasoning
+Codex	Astra-class model, Max reasoning	Sol-class model, High reasoning
+Verify available identifiers and effective settings wherever observable. A repository instruction does not itself configure the harness. Report unavailable or unverifiable settings honestly and present the closest supported alternative when necessary.
+All other operating principles are shared across harnesses. Preserve maker–checker separation and platform-wide accountability.
+6. Prove that the redesign works
+Use representative situations drawn from actual failures to evaluate the proposed instructions:
+* A delegated maker completes an authorized implementation and its ordinary records.
+* An independent checker reviews the actual change without accepting their own work.
+* A specific refusal stops only the affected step.
+* A genuine reserved decision reaches the founder with evidence and recommendations.
+* A new session recovers current authority and unfinished work accurately.
+* Either harness loads the required instructions without conflicting or missing material.
+* A completed capability passes its required checks and reaches main through normal procedures.
+Check both directions: the instructions must permit legitimate work and refuse actions outside authority.
+Obtain independent review of the proposal and migration. Do not treat your own authorship as independent acceptance.
+7. Deliver a coherent, reviewable result
+Provide:
+1. A concise diagnosis of the root causes.
+2. Your first recommendation and second-best alternative, including consequential tradeoffs.
+3. The exact proposed AGENTS.md and any minimal adapter.
+4. The complete coordinated migration changes.
+5. Verification evidence, remaining uncertainties, and any exact founder decision still required.
+Do all authorized preparation before requesting a reserved amendment. Keep the final approval concrete and complete.
+Success means future agents can understand their responsibilities quickly, exercise strong judgment within clear authority, avoid the failures we have already learned from, and deliver dependable Libration capabilities with less repeated preparation and fewer unnecessary interruptions.

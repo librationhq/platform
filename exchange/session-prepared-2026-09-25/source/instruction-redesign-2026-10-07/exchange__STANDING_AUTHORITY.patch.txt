@@ -1,0 +1,33 @@
+--- a/exchange/STANDING_AUTHORITY.md
++++ b/exchange/STANDING_AUTHORITY.md
+@@ -344 +344,30 @@
+ the hands below, which he gave in his own words.
++
++
++## Instruction redesign — prospective consistency amendment, NOT ENACTED
++
++The founder's live 2026-10-07 mandate retains TWO required independent nonmaker
++product-landing signoffs. R89's one-review narrowing cannot lower that live
++requirement. Active textual seating remains reserved. R27/R28 judging refusal,
++could-not-judge distinction, prohibited merge modes and prior-basis controls stay.
++
++After reserved seating of the exact instruction composition, R5/LAW3 categorical
++delegated report-only wording is superseded only by the composed E8.12 ordinary
++repository-engineering exception and §21 named maker/local-checkpoint rules.
++The charge must exist before work, be unexpired/unrevoked, and stay within the
++orchestrator's founder-derived authority. No prompt is a computed envelope.
++All reserved powers, specific actor holds, paid/provider and runtime/resource
++boundaries and refusal-release conditions remain; no historical hold is lifted.
++
++R4 shared-body equality is replaced by canonical AGENTS and the exact policy-free
++CLAUDE import plus fixed tracked-source/structural checks. This is a safeguard
++replacement, not a gate deletion: existing discovery, falsifications, source
++claims accounting and instrument bypass review remain. Historical instructions
++and refusal evidence stay attributed and reconstructable.
++
++R6 checkpoint/resume behavior is narrowed prospectively: ordinary status/resume
++are local metadata reads by default, with cached remote freshness explicitly
++unknown. Remote GH/checkpoint probes require an explicit request and actual
++authority; resume append requires an explicit record request and write authority.
++No opt-in releases Q70, another actor's denial, or an existing once-only operation.
++Freeze/stamp, private/global installers, and actual sealed/pin seating stay reserved.

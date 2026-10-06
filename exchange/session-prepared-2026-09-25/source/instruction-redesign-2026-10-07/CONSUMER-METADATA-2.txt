@@ -1,0 +1,21 @@
+{
+  "state": "UNAPPLIED_INTERMEDIATE",
+  "targets": [
+    {
+      "target": "tools/session.py",
+      "candidate": "tools__session.patch.txt",
+      "base_sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60",
+      "post_sha256": "4a1f98f171864da12200b197ca1f4747f84a12b41b64ca86b5b2929cbc30ff3b",
+      "post_bytes": 204886
+    },
+    {
+      "target": "packages/spine/tests/test_session_tool.py",
+      "candidate": "packages__spine__tests__test_session_tool.patch.txt",
+      "base_sha256": "e8b878845aaab5e8bb31117d831e26b11ca67174eac3deb51b46d971d56e4517",
+      "post_sha256": "371bc884aaee38f0e3cc87c94a6bea6351def1405df6315d49f59168f772d73e",
+      "post_bytes": 169568
+    }
+  ],
+  "syntax": "AST parse only; candidate code not executed",
+  "repair_note": "The initial default-resume source draft had an unbound wrote variable; repaired from inspection before any run. Removed universal live-founder stop. Historical effect tests opt in; default no-effect boundary controls added."
+}

@@ -1,0 +1,242 @@
+{
+  "changes": "Four exact D repaired subjects; full source-bound no-@/adapter/namespace reasons; cleanup wording narrowed; same r3 runtime/Git/env/original-object/cleanup mechanics. No new effects, timeout or controller.",
+  "command": "Exact repaired root nonce operand pending; command text renderer unchanged except fixed new SELF. Author cannot accept own apparatus or results.",
+  "custody": "Same clean nine-key environment, owner0700 package/run/tmp/fixtures, root saved exact complete command and0600 exclusive captures/result; no HOME. Passive original Git wait unbounded, setup/error/escape/incomplete recording stops acceptance. Root alone prepares/executes after A/root review.",
+  "exact_contexts": [
+    [
+      "test_nonexact_adapter_bytes_are_refused",
+      {
+        "case": "CRLF adapter"
+      }
+    ],
+    [
+      "test_nonexact_adapter_bytes_are_refused",
+      {
+        "case": "CR adapter"
+      }
+    ],
+    [
+      "test_inline_active_import_cycle_and_redirect_are_refused",
+      {
+        "case": "inline cycle"
+      }
+    ],
+    [
+      "test_inline_active_import_cycle_and_redirect_are_refused",
+      {
+        "case": "inline redirect"
+      }
+    ],
+    [
+      "test_new_tracked_claude_rules_refuse_unchanged_root_pair",
+      {
+        "case": ".claude/rules/operations.md"
+      }
+    ],
+    [
+      "test_new_tracked_claude_rules_refuse_unchanged_root_pair",
+      {
+        "case": ".claude/rules/python/style.md"
+      }
+    ],
+    [
+      "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+      {
+        "case": "missing adapter"
+      }
+    ],
+    [
+      "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+      {
+        "case": "missing canonical"
+      }
+    ],
+    [
+      "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+      {
+        "case": "duplicate adapter"
+      }
+    ],
+    [
+      "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+      {
+        "case": "redirected adapter"
+      }
+    ],
+    [
+      "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+      {
+        "case": "duplicate heading"
+      }
+    ],
+    [
+      "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+      {
+        "case": "line-leading cycle"
+      }
+    ],
+    [
+      "test_tracked_override_nested_local_and_case_shadow",
+      {
+        "case": "AGENTS.override.md"
+      }
+    ],
+    [
+      "test_tracked_override_nested_local_and_case_shadow",
+      {
+        "case": "nested/AGENTS.md"
+      }
+    ],
+    [
+      "test_tracked_override_nested_local_and_case_shadow",
+      {
+        "case": "nested/CLAUDE.md"
+      }
+    ],
+    [
+      "test_tracked_override_nested_local_and_case_shadow",
+      {
+        "case": "CLAUDE.local.md"
+      }
+    ],
+    [
+      "test_independent_byte_and_line_boundary_contract",
+      {
+        "case": "bytes boundary"
+      }
+    ],
+    [
+      "test_independent_byte_and_line_boundary_contract",
+      {
+        "case": "bytes boundary plus one"
+      }
+    ],
+    [
+      "test_independent_byte_and_line_boundary_contract",
+      {
+        "case": "lines boundary"
+      }
+    ],
+    [
+      "test_independent_byte_and_line_boundary_contract",
+      {
+        "case": "lines boundary plus one"
+      }
+    ],
+    [
+      "test_empty_invalid_utf8_and_symlink_roots_are_refused",
+      {
+        "case": "empty canonical"
+      }
+    ],
+    [
+      "test_empty_invalid_utf8_and_symlink_roots_are_refused",
+      {
+        "case": "invalid UTF8"
+      }
+    ],
+    [
+      "test_empty_invalid_utf8_and_symlink_roots_are_refused",
+      {
+        "case": "symlink canonical"
+      }
+    ],
+    [
+      "test_empty_invalid_utf8_and_symlink_roots_are_refused",
+      {
+        "case": "symlink adapter"
+      }
+    ],
+    [
+      "test_literal_code_import_examples_are_refused_by_no_at_constraint",
+      {
+        "case": "inline code"
+      }
+    ],
+    [
+      "test_literal_code_import_examples_are_refused_by_no_at_constraint",
+      {
+        "case": "fenced code"
+      }
+    ],
+    [
+      "test_tracked_claude_directory_symlinks_are_refused_without_target_reads",
+      {
+        "case": ".claude/rules"
+      }
+    ],
+    [
+      "test_tracked_claude_directory_symlinks_are_refused_without_target_reads",
+      {
+        "case": ".claude"
+      }
+    ],
+    [
+      "test_declared_tracked_only_limit_and_ordinary_file",
+      {
+        "case": "docs/README.md",
+        "tracked": true
+      }
+    ],
+    [
+      "test_declared_tracked_only_limit_and_ordinary_file",
+      {
+        "case": "AGENTS.override.md",
+        "tracked": false
+      }
+    ]
+  ],
+  "expected": "11 ordered methods/30 actual passing contexts, zero failures/errors/skips/escape, child0 and all Git retired plus fixtures empty; predictions only, independently adjudicate assertions/captures",
+  "files": {
+    "REPAIRED-BOUND-INVERSE.json": {
+      "bytes": 8569,
+      "sha256": "4794ba5a48be36f150e886fd65128257c0e418c7ed3eba01ca17d6c104524be9"
+    },
+    "REPAIRED-SUBJECTS.json": {
+      "bytes": 24267,
+      "sha256": "a70a145f35e37f2d18e9b3cd4a493f17d45eba5d9c216951b66d46e33cfea1ce"
+    },
+    "run_repaired_controls.r1.py.proposed": {
+      "bytes": 13499,
+      "sha256": "0f86908bfcb1854ad050fcfae66a979e2936c36e88d300754d61a027d4000e0e"
+    },
+    "test_instruction_entry.repaired.r2.py.proposed": {
+      "bytes": 17988,
+      "sha256": "1006ea9ef89b3a6107771a4369c852b56eaf76bbf81f3e30c83c5be6c2b24156"
+    }
+  },
+  "limits": "Fixture helper Git receipts only; actual verifier internally consumes ls-files stdout/stderr. Owned empty symlink targets have no policy reads/following validation but normal cleanup may inspect/remove them. Native TMP cache can remain outside fixtures; do not claim all TMP clean/read/delete it. No policy judgment/live harness/global/ancestor/untracked config/migration/landing proof.",
+  "methods": [
+    "test_intact_frozen_entry_and_actual_gate_pass",
+    "test_nonexact_adapter_bytes_are_refused",
+    "test_inline_active_import_cycle_and_redirect_are_refused",
+    "test_new_tracked_claude_rules_refuse_unchanged_root_pair",
+    "test_existing_missing_duplicate_redirected_and_cyclic_cases",
+    "test_tracked_override_nested_local_and_case_shadow",
+    "test_independent_byte_and_line_boundary_contract",
+    "test_empty_invalid_utf8_and_symlink_roots_are_refused",
+    "test_literal_code_import_examples_are_refused_by_no_at_constraint",
+    "test_tracked_claude_directory_symlinks_are_refused_without_target_reads",
+    "test_declared_tracked_only_limit_and_ordinary_file"
+  ],
+  "original_history": "Every original witness/bootstrap/proposal and initial repaired artifact preserved. Original illustrative fixed r1 path never created/used; actual root original nonce command845/60128064 remains separate evidence.",
+  "status": "INACTIVE_BOUND_REPAIRED_SOURCE_UNRUN_NOT_SELF_ACCEPTED",
+  "subjects": {
+    "AGENTS.md": {
+      "bytes": 9963,
+      "sha256": "fc88b684c258d8a28715dfa436711be3be2b8493df74b2a846b71052b107c084"
+    },
+    "CLAUDE.md": {
+      "bytes": 11,
+      "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+    },
+    "packages/spine/tests/test_door_files.py": {
+      "bytes": 5588,
+      "sha256": "afeb0426be35df21482082a6cc575873b97be7e7748f34d7ac0915745e12afca"
+    },
+    "tools/mirror_check.py": {
+      "bytes": 6572,
+      "sha256": "6b72e620528733d03f1cfcdf26f06e6bfd06236b2bf3279c4fc13728e206a6a8"
+    }
+  }
+}

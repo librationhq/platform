@@ -1,0 +1,69 @@
+{
+  "bootstrap": {
+    "bytes": 10637,
+    "path": "run_frozen_defects.r3.py.proposed",
+    "sha256": "ee15b1d061750a1228544f7e6dc37e82ee90469f45480055e02e3c60da087de3"
+  },
+  "bounds": "No timeout/retry/kill value selected by this author. Original-handle observation/progression and full capture classifications need exact prospective registration for this new instruction-witness purpose. If an original Git object remains live, parent passively waits on that original object; no signal or retry, no dependent next action.",
+  "command_factory": "run_frozen_defects.r3.py.proposed command_for(pinned_runtime, source_package, fresh_run) is pure text; root saves exact rendered COMMAND.txt and independently reviews/readbacks it before launch",
+  "command_template": "umask 077\nset -C\nexec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC TMPDIR=<run>/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 <exact-pinned-runtime> -I -S -B <source-package>/run_frozen_defects.r3.py.proposed <source-package> <run> </dev/null >stdout.bin 2>stderr.bin\n",
+  "correction": "Root297268 OS Git role is canonical root-owned0755 nlink78; bind that exact role and pin only. Single-link remains for all other sources/runtime/captures. Link count is observed environment identity, not a safety guarantee. Stability now checks mode/uid/nlink too.",
+  "custody": "Root/A inspect apparatus and literal; root exclusively prepares dirs and saved complete command; shell noclobber is not NOFOLLOW, so require pre/post private regular0600 single-link captures; RESULT exclusive NOFOLLOW0600. Root retains original exec_command handle and complete streams, verifies native Git retirement/empty fixture root and source/runtime after joins. Native timing null absent observation.",
+  "effects": "Only four frozen candidate snapshots in fresh local Git fixture; native init/add/ls-files, original process observation/wait, owned fixture cleanup and private stdout/stderr/RESULT. Native Git and stdlib error/cleanup semantics require A/root qualification. No new controller or model/provider/network/DB/fetch/remote/commit/source change. No QG authority transfers.",
+  "exact_source_inverse": [
+    [
+      "SELF = \"run_frozen_defects.r2.py.proposed\"",
+      "SELF = \"run_frozen_defects.r3.py.proposed\""
+    ],
+    [
+      "    if not stat.S_ISREG(s.st_mode) or s.st_nlink!=1: raise ValueError(\"regular single-link source required\")",
+      "    native_git = path==Path(\"/usr/bin/git\") and expected==GIT_PIN\n    required_links = 78 if native_git else 1\n    if not stat.S_ISREG(s.st_mode) or s.st_nlink!=required_links: raise ValueError(\"fixed role/link identity mismatch\")\n    if native_git and (s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o755): raise ValueError(\"fixed OS Git ownership/mode mismatch\")"
+    ],
+    [
+      "(\"st_dev\",\"st_ino\",\"st_size\",\"st_mtime_ns\",\"st_ctime_ns\")",
+      "(\"st_dev\",\"st_ino\",\"st_mode\",\"st_uid\",\"st_nlink\",\"st_size\",\"st_mtime_ns\",\"st_ctime_ns\")"
+    ]
+  ],
+  "expected": {
+    "errors": 0,
+    "exit": 1,
+    "intended_AssertionError_subtests": 6,
+    "methods": 4,
+    "skips": 0,
+    "status": "UNOBSERVED_HYPOTHESIS",
+    "subtests": 6
+  },
+  "git": {
+    "bytes": 118640,
+    "observed_role": {
+      "basis": "root read-only preflight297268; regular canonical118640/b8763cf",
+      "mode": "0755",
+      "nlink": 78,
+      "uid": 0
+    },
+    "observed_version": "Apple Git2.50.1 Git-155; root361b78, not a test result",
+    "path": "/usr/bin/git",
+    "sha256": "b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9"
+  },
+  "later_repaired_update": "Separate review-requested inactive successor: code/inline/fenced @ examples become refused under chosen all-@ entry constraint; add real Git-backed .claude/rules and parent .claude directory-symlink controls without following targets. Do not change original4/6 profile or infer final migration acceptance.",
+  "observed_setup_warning": "git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead\n",
+  "predecessor": {
+    "bootstrap": {
+      "bytes": 10357,
+      "sha256": "efdf429dcd409e2e3d5909a601a113e94c0af06713ddad8e489d5c5b559fa159"
+    },
+    "command_proposal": {
+      "bytes": 4188,
+      "sha256": "123e19fa8b9c9ac39bf6305e494930abc3198e3d893702c4b9cb58c20b4b1505"
+    },
+    "status": "Preserved HOME-free r2; unexecuted"
+  },
+  "run_operand": "Fresh exclusive canonical owner0700 local stage; tmp/fixtures separately owner0700 empty; no occupied adoption",
+  "runtime_pin": {
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "schema_version": 1,
+  "source_root_operand": "Exact canonical path of this reviewed witness package; supplied explicitly, never inferred from a global config",
+  "status": "INACTIVE_ORIGINAL_ONLY_UNRUN_NOT_SELF_ACCEPTED"
+}

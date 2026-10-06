@@ -1,0 +1,32 @@
+# windsurf repository adapter
+
+## 1. What loads
+This adapter is a source pointer. The repository policy is in `AGENTS.md`.
+Earlier harness observations remain in the immutable historical adapter; they
+are not current compatibility or authority guarantees.
+
+## 2. Load the repository source
+Read `AGENTS.md` and `START_HERE.md` from the intended checkout, then the
+relevant governing/task sources. If this surface cannot load files, its accountable
+operator supplies their complete text through a supported channel. Record which
+material was actually loaded; a path mention is insufficient.
+
+## 3. Current qualification gaps
+- Automatic instruction discovery for this surface is UNVERIFIED in the redesign;
+  do not assume AGENTS or another boot file was read.
+- Effective precedence, truncation limits and import expansion are UNVERIFIED;
+  explicit complete reading is required before reliance.
+- Current model, reasoning, delegation and unattended execution settings are
+  UNVERIFIED; do not infer a feature or a grant from this adapter.
+- Effective sandbox, tool and resource capabilities are UNVERIFIED; qualify the
+  concrete proposed operation without bypassing a refusal.
+
+## 4. Operating authority
+Roles and authority are defined only by `AGENTS.md` and its governing sources.
+This adapter grants no action or access and supplies no permission workaround.
+
+## 5. Historical evidence
+Prior dated claims and sources remain in
+`git show a2eed0dfb42a3416b5ef437168285d245d555c81:session/harness/windsurf.md`.
+The existing adapter-source check still accounts for every section-3 unit.
+A source marker is a documentation floor, not proof a claim is true.

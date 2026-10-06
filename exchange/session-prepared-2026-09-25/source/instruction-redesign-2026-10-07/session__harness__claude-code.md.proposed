@@ -1,0 +1,30 @@
+# Claude Code repository adapter
+
+## 1. What loads
+Use the supported root `CLAUDE.md` import adapter to load canonical `AGENTS.md`.
+This file records compatibility facts and has no separately maintained policy.
+
+## 2. Load the repository source
+Work from the intended checkout. Read `AGENTS.md`, then `START_HERE.md`
+and relevant governing/task sources. Do not remove `CLAUDE.md` or alter managed
+settings to make a loading claim true. Effective loading must be observed separately.
+
+## 3. Loading facts and limits
+- Claude Code supports native AGENTS discovery, but current/ancestor CLAUDE
+  instruction files suppress that default. Source: https://code.claude.com/docs/en/memory
+- The one-line `@AGENTS.md` import in CLAUDE is supported and deduplicated.
+  Keeping it preserves compatibility and consumers. Source: https://code.claude.com/docs/en/memory
+- Direct AGENTS loading and CLAUDE imports differ for InstructionsLoaded hooks,
+  additional directories and external imports. Source: https://code.claude.com/docs/en/memory
+- Managed and local configuration can affect discovery. This session's effective
+  loading and account/model settings are UNVERIFIED; a repository file does not
+  configure them. Source: https://code.claude.com/docs/en/memory
+
+## 4. Operating authority
+Use `AGENTS.md` and its governing sources. This adapter grants no action or access.
+
+## 5. Verification and historical evidence
+The dated redesign handback records installed-version and official model/effort
+facts, with actual effective settings and native loading still unverified.
+Prior adapter text remains at immutable main
+`a2eed0dfb42a3416b5ef437168285d245d555c81` in git history.

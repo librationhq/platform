@@ -1,0 +1,216 @@
+--- a/packages/spine/tests/test_session_tool.py
++++ b/packages/spine/tests/test_session_tool.py
+@@ -86,2 +86,12 @@
+ # repository nobody had named, and reach real GitHub about it.
++
++
++
++def _card_fixture(mutated=False):
++    """Exact public Card; corruption remains inside its markers."""
++    source=read(os.path.join(_REPO,"3_Engineering.md"))
++    begin,end="<!-- CARD:BEGIN -->","<!-- CARD:END -->"
++    content=source.split(begin,1)[1].split(end,1)[0]
++    if mutated:content+="tampered Card\n"
++    return begin+content+end+"\n"
+ 
+@@ -483,3 +493,3 @@
+     def test_missing_gh_yields_unknown_never_zero(self):
+-        w = session.World(self.tmp, self.tmp, os.path.join(self.tmp, "none.toml"))
++        w = session.World(self.tmp, self.tmp, os.path.join(self.tmp, "none.toml"), allow_remote=True)
+         old = shutil.which
+@@ -754,8 +764,7 @@
+     def test_the_mirror_check_is_wired_and_can_fail(self):
+-        """Founder ruling 4 of 2026-09-05 wants an instrument, not memory. While
+-        it is unwired the row must be RED — an unwired check that prints PASS is
+-        worse than no check. Once wired, it must pass a real pair AND turn red on
+-        a single changed byte, because a check that cannot fail is not a check."""
++        """Drive the actual compatibility row over canonical/import controls."""
++        good = session.ENTRY_TITLE + "\n\n" + "\n\n".join(
++            h + "\n\nIndependently reviewed policy." for h in session.REQUIRED_SECTIONS) + "\n"
+         if not session.MIRROR_CHECK_WIRED:
+-            ok, detail = session.harness_block_mirror("a", "a")
++            ok, detail = session.harness_block_mirror("@AGENTS.md\n", good)
+             self.assertFalse(ok)
+@@ -763,27 +772,14 @@
+             return
+-        head = "# THE DOOR\n\nMirrored pair.\n"
+-        tail = "\n## THE LAWS\n\n1. The vault is READABLE in full.\n"
+-
+-        def doc(label, block, guard=None, end=session.END_LINE, head=head):
+-            guard = session.GUARD.format(label=label) if guard is None else guard
+-            return "%s\n## HARNESS BLOCK: %s ONLY\n%s\n%s\n%s\n%s" % (
+-                head, label, guard, block, end, tail)
+-
+-        c = doc("CLAUDE CODE", "Claude Code does not read AGENTS.md.")
+-        a = doc("CODEX", "Codex does not read CLAUDE.md.")
+-        ok, detail = session.harness_block_mirror(c, a)
+-        self.assertTrue(ok, detail)
+-        # one byte of a body that has just passed
+-        bad_ok, bad_detail = session.harness_block_mirror(c, a.replace("READABLE", "readable"))
+-        self.assertFalse(bad_ok)
+-        self.assertIn("shared body differs", bad_detail)
+-        # and the marker structure itself
+-        for broken, needle in (
+-                (doc("CODEX", "x"), "same harness block label"),
+-                (doc("CLAUDE CODE", "x", end="## END OF HARNESS BLOCK"), "expected exactly one"),
+-                (doc("CLAUDE CODE", "x", guard="*ignore me*"), "must be exactly"),
+-                (doc("CLAUDE CODE", "x", head=head + "\nextra\n"), "different place")):
+-            k_ok, k_detail = session.harness_block_mirror(broken, a)
+-            self.assertFalse(k_ok, needle)
+-            self.assertIn(needle, k_detail)
++        self.assertTrue(session.harness_block_mirror("@AGENTS.md\n", good)[0])
++        for adapter in ("", "@other.md\n", "@AGENTS.md\nExtra policy.\n",
++                        "@AGENTS.md\n@AGENTS.md\n"):
++            ok, detail = session.harness_block_mirror(adapter, good)
++            self.assertFalse(ok, detail)
++        for entry in ("", good + "\n@CLAUDE.md\n",
++                      good.replace(session.REQUIRED_SECTIONS[0], "")):
++            self.assertFalse(session.harness_block_mirror("@AGENTS.md\n", entry)[0])
++        pair = ["AGENTS.md", "CLAUDE.md"]
++        self.assertEqual([], session.check_instruction_paths(pair))
++        self.assertTrue(session.check_instruction_paths(pair + ["nested/AGENTS.md"]))
++
+ 
+@@ -809,3 +805,3 @@
+         src = read(sib)
+-        block = src[src.index("START_RE = re.compile"):src.index("# ---")].rstrip()
++        block = src[src.index("ENTRY_BYTES ="):src.index("# ---")].rstrip()
+         mine = read(session.__file__)
+@@ -1285,3 +1281,3 @@
+         same line."""
+-        self.put("3_Engineering.md", 'CARD_SHA256 = "%s"\n' % ("f" * 64))
++        self.put("3_Engineering.md", _card_fixture(mutated=True))
+         rows, _ = self.rows("PIN")
+@@ -1292,3 +1288,3 @@
+     def test_the_card_pin_is_green_on_the_covenant_value(self):
+-        self.put("3_Engineering.md", 'CARD_SHA256 = "%s"\n' % session.CARD_SHA256)
++        self.put("3_Engineering.md", _card_fixture())
+         rows, _ = self.rows("PIN")
+@@ -1334,3 +1330,3 @@
+     def test_a_value_that_moved_reads_DRIFT(self):
+-        self.put("3_Engineering.md", 'CARD_SHA256 = "%s"\n' % ("f" * 64))
++        self.put("3_Engineering.md", _card_fixture(mutated=True))
+         self.put("1_Vision.md", "not the vision\n")
+@@ -1344,3 +1340,3 @@
+         self.put("3_Engineering.md", "no pin assignment anywhere in here\n")
+-        self.assertIn("carries no CARD_SHA256", self.world().pins["card"]["why"])
++        self.assertIn("Card markers", self.world().pins["card"]["why"])
+ 
+@@ -1349,3 +1345,3 @@
+         with the two values printed in its own detail."""
+-        self.put("3_Engineering.md", 'CARD_SHA256 = "%s"\n' % ("f" * 64))
++        self.put("3_Engineering.md", _card_fixture(mutated=True))
+         self.put("1_Vision.md", "not the vision\n")
+@@ -1390,9 +1386,9 @@
+             self.put(p, "x\n")
+-        self.put("3_Engineering.md", 'CARD_SHA256 = "%s"\n' % session.CARD_SHA256)
++        self.put("3_Engineering.md", _card_fixture())
+         vision = "a stand-in for the vision\n"
+         self.put("1_Vision.md", vision)
+-        head, tail = "# THE DOOR\n\nOne shared body.\n", "\nthe laws\n"
+-        for name, label in (("CLAUDE.md", "CLAUDE CODE"), ("AGENTS.md", "CODEX")):
+-            self.put(name, "%s\n## HARNESS BLOCK: %s ONLY\n%s\nharness text\n%s\n%s"
+-                     % (head, label, session.GUARD.format(label=label), session.END_LINE, tail))
++        self.put("CLAUDE.md", "@AGENTS.md\n")
++        self.put("AGENTS.md", session.ENTRY_TITLE + "\n\n"
++                 + "\n\n".join(h + "\n\nReviewed policy." for h in session.REQUIRED_SECTIONS) + "\n")
++        git(self.repo, "add", "AGENTS.md", "CLAUDE.md")
+         self.put("START_HERE.md", "filled in\n")
+@@ -1469,3 +1465,3 @@
+         with quiet() as buf:
+-            rc = session.cmd_resume(self.world(), Args(harness=harness))
++            rc = session.cmd_resume(self.world(), Args(harness=harness, record_resume=True))
+         return rc, buf.getvalue()
+@@ -1538,3 +1534,3 @@
+         with quiet() as buf:
+-            rc = session.main(["resume", "--repo", self.repo, "--harness", "codex", "--json"])
++            rc = session.main(["resume", "--repo", self.repo, "--harness", "codex", "--json", "--record-resume"])
+         after = read(log)
+@@ -1557,3 +1553,3 @@
+         with quiet() as buf:
+-            rc = session.main(["resume", "--repo", self.repo, "--harness", "codex", "--json"])
++            rc = session.main(["resume", "--repo", self.repo, "--harness", "codex", "--json", "--record-resume"])
+         got = json.loads(buf.getvalue())["handoff_log_entry"]
+@@ -1569,3 +1565,3 @@
+         with quiet() as buf:
+-            session.main(["resume", "--repo", self.repo, "--harness", "codex", "--json"])
++            session.main(["resume", "--repo", self.repo, "--harness", "codex", "--json", "--record-resume"])
+         payload = json.loads(buf.getvalue())
+@@ -2621,3 +2617,3 @@
+         return session.World(repo, os.path.join(self.tmp, "work"),
+-                             os.path.join(repo, "session", "STATE.toml"))
++                             os.path.join(repo, "session", "STATE.toml"), allow_remote=True)
+ 
+@@ -2891,3 +2887,3 @@
+         with quiet() as buf:
+-            rc = session.cmd_resume(self.world(other), Args(harness="claude-code"))
++            rc = session.cmd_resume(self.world(other), Args(harness="claude-code", record_resume=True))
+         body = unwrap(buf.getvalue())
+@@ -2912,3 +2908,3 @@
+         with quiet():
+-            session.cmd_resume(self.world(other), Args(harness="claude-code"))
++            session.cmd_resume(self.world(other), Args(harness="claude-code", record_resume=True))
+         self.assertEqual(read(os.path.join(other, "fix_plan.md")), before)
+@@ -2929,3 +2925,3 @@
+             with quiet() as buf:
+-                session.cmd_resume(self.world(other), Args(harness="claude-code"))
++                session.cmd_resume(self.world(other), Args(harness="claude-code", record_resume=True))
+             body = unwrap(buf.getvalue())
+@@ -2980,3 +2976,3 @@
+         with quiet() as buf:
+-            session.cmd_resume(self.world(other), Args(harness="claude-code", json=True))
++            session.cmd_resume(self.world(other), Args(harness="claude-code", json=True, record_resume=True))
+         payload = json.loads(buf.getvalue())["checkpoints"]
+@@ -3188,2 +3184,52 @@
+ 
++
++class TestLocalRecoveryDefaults(RepoCase):
++    """Carrier paths with explicit inert remote/write boundary traps."""
++    def test_gh_default_refuses_remote_probe_before_native_boundary(self):
++        w=self.world();old=session.sh
++        try:
++            session.sh=lambda *a,**k: (_ for _ in ()).throw(AssertionError("unexpected remote/native probe"))
++            result=w.gh
++            self.assertIsNone(result["prs"])
++            self.assertIn("NOT OBSERVED",result["why"])
++        finally:session.sh=old
++
++    def test_fetch_default_reads_cached_refs_without_fetch(self):
++        class Boundary:
++            is_git_repo=True
++            allow_remote=False
++            repo="fictional-repository"
++            def __init__(self):self.calls=[]
++            def git(self,*args):
++                self.calls.append(args)
++                return 0,("origin\n" if args==("remote",) else "refs/remotes/origin/checkpoint/example\n"),""
++        w=Boundary();old=session.sh
++        try:
++            session.sh=lambda *a,**k: (_ for _ in ()).throw(AssertionError("unexpected fetch"))
++            refs,why=session.fetch_checkpoints(w)
++            self.assertEqual(refs,["refs/remotes/origin/checkpoint/example"])
++            self.assertIn("NOT FETCHED",why)
++            self.assertEqual(w.calls,[("remote",),("for-each-ref","--format=%(refname)","refs/remotes/origin/checkpoint/")])
++        finally:session.sh=old
++
++    def test_default_resume_never_reaches_append_boundary(self):
++        old=session.append_log
++        try:
++            session.append_log=lambda *a,**k: (_ for _ in ()).throw(AssertionError("unrequested write"))
++            with quiet() as buf:
++                session.cmd_resume(self.world(),Args(json=True,record_resume=False))
++            result=json.loads(buf.getvalue())["handoff_log_entry"]
++            self.assertFalse(result["written"])
++            self.assertFalse(result["requested"])
++        finally:session.append_log=old
++
++    def test_effect_flags_are_requests_and_default_off(self):
++        parser=session.build_parser()
++        for command in ("status","resume","verify","doctor","docket","pause"):
++            self.assertFalse(parser.parse_args([command]).remote)
++            self.assertTrue(parser.parse_args([command,"--remote"]).remote)
++        self.assertFalse(parser.parse_args(["resume"]).record_resume)
++        self.assertTrue(parser.parse_args(["resume","--record-resume"]).record_resume)
++
++
+ if __name__ == "__main__":

@@ -1,0 +1,56 @@
+{
+  "state": "PARTIAL_IMMUTABLE_FREEZE_UNAPPLIED",
+  "scope": "Canonical entry/import/tracked-filename structural contract only; whole migration and reserved enactment not accepted",
+  "candidates": [
+    {
+      "target": "AGENTS.md",
+      "candidate": "AGENTS.md.proposed",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_blob": "4b17bcd7d58594ae9eea301ba56a4930bda27ae2",
+      "base_bytes": 16648,
+      "base_sha256": "a817935ff38b11bd49df8f6f841550e71d06cd5d249dde8d5187c4d05d19b9ed",
+      "bytes": 9504,
+      "sha256": "34b82bf3cf06b0e35c1c6e537e5c104b0491e68df5a4c64b70e078ce035995c6"
+    },
+    {
+      "target": "CLAUDE.md",
+      "candidate": "CLAUDE.md.proposed",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_blob": "8366e0ecc05ecb83e666139e563914cab01998c6",
+      "base_bytes": 16557,
+      "base_sha256": "63106eb4245bfbdd7e5296f373bd46243636dc4ceef7968ff9159d16dbbd37f0",
+      "bytes": 11,
+      "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+    },
+    {
+      "target": "tools/mirror_check.py",
+      "candidate": "tools__mirror_check.py.proposed",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_blob": "ee1a11fd8ffb4986e7020d767914304e7ddcd544",
+      "base_bytes": 7351,
+      "base_sha256": "1f1ed6b0a03102258ce000e240e73b9ba22014182e2b5d647824f468bc31f857",
+      "bytes": 6143,
+      "sha256": "5733184a83fc4de90d5a4607b6fb0d18b44e6712d6f0b1f8cbfc36aaf6bebc65"
+    },
+    {
+      "target": "packages/spine/tests/test_door_files.py",
+      "candidate": "packages__spine__tests__test_door_files.py.proposed",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_blob": "816071aea91baa310b4b5980d9758872192dc105",
+      "base_bytes": 8740,
+      "base_sha256": "9e03e4ba3549940d5c728a97043280a47c5d27fd2a52c3dcef6933851f761212",
+      "bytes": 5372,
+      "sha256": "8f827289b5b5a5fde5cdbe8452245a0994d9e07c8a9db11ff7462fcdcade7335"
+    }
+  ],
+  "syntax": "AST parsed only; candidate code not imported/evaluated",
+  "unrun": [
+    "structural falsifications",
+    "actual consumer wiring",
+    "harness loading",
+    "full gates/CI",
+    "restoration",
+    "landing"
+  ],
+  "effective_global_local_configuration": "unverified; no private or untracked body census"
+}

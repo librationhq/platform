@@ -1,0 +1,9 @@
+---
+description: "Load the canonical Libration repository instructions."
+globs:
+alwaysApply: true
+---
+
+Read `AGENTS.md` completely from this checkout, then `START_HERE.md`
+and `session/harness/cursor.md`. This rule is a loader pointer; it adds
+no operating policy and grants no action or access.

@@ -1,0 +1,88 @@
+{
+  "bootstrap": {
+    "bytes": 13499,
+    "path": "run_repaired_controls.r1.py.proposed",
+    "sha256": "0f86908bfcb1854ad050fcfae66a979e2936c36e88d300754d61a027d4000e0e"
+  },
+  "bounds": "No timeout/retry/kill value selected by this author. Original-handle observation/progression and full capture classifications need exact prospective registration for this new instruction-witness purpose. If an original Git object remains live, parent passively waits on that original object; no signal or retry, no dependent next action.",
+  "capture_limits": "Fixture-helper GIT_RECEIPTS includes helper streams. Actual verifier subprocess.run internally consumes ls-files streams; this is not full every-native-call raw capture. Retained owned native TMP cache is outside fixture cleanup claim and not read/hash/deleted. Complete outer stdout/stderr/RESULT remain required.",
+  "command_factory": "run_repaired_controls.r1.py.proposed command_for(pinned_runtime, source_package, fresh_run) is pure text; root selects and exclusively creates fresh nonce operand, saves exact rendered COMMAND.txt and A/root inspect/readback before launch",
+  "command_template": "umask 077\nset -C\nexec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC TMPDIR=<run>/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 <exact-pinned-runtime> -I -S -B <source-package>/run_repaired_controls.r1.py.proposed <source-package> <run> </dev/null >stdout.bin 2>stderr.bin\n",
+  "correction": "Root297268 OS Git role is canonical root-owned0755 nlink78; bind that exact role and pin only. Single-link remains for all other sources/runtime/captures. Link count is observed environment identity, not a safety guarantee. Stability now checks mode/uid/nlink too.",
+  "custody": "Root/A inspect apparatus and literal; root exclusively prepares dirs and saved complete command; shell noclobber is not NOFOLLOW, so require pre/post private regular0600 single-link captures; RESULT exclusive NOFOLLOW0600. Root retains original exec_command handle and complete streams, verifies native Git retirement/empty fixture root and source/runtime after joins. Native timing null absent observation.",
+  "effects": "Only four exact repaired frozen candidate snapshots in fresh local Git fixture; native init/add/ls-files, original process observation/wait, owned fixture cleanup and private stdout/stderr/RESULT. Native Git and stdlib error/cleanup semantics require A/root qualification. No new controller or model/provider/network/DB/fetch/remote/commit/source change. No QG authority transfers.",
+  "exact_source_inverse": [
+    [
+      "SELF = \"run_frozen_defects.r2.py.proposed\"",
+      "SELF = \"run_frozen_defects.r3.py.proposed\""
+    ],
+    [
+      "    if not stat.S_ISREG(s.st_mode) or s.st_nlink!=1: raise ValueError(\"regular single-link source required\")",
+      "    native_git = path==Path(\"/usr/bin/git\") and expected==GIT_PIN\n    required_links = 78 if native_git else 1\n    if not stat.S_ISREG(s.st_mode) or s.st_nlink!=required_links: raise ValueError(\"fixed role/link identity mismatch\")\n    if native_git and (s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o755): raise ValueError(\"fixed OS Git ownership/mode mismatch\")"
+    ],
+    [
+      "(\"st_dev\",\"st_ino\",\"st_size\",\"st_mtime_ns\",\"st_ctime_ns\")",
+      "(\"st_dev\",\"st_ino\",\"st_mode\",\"st_uid\",\"st_nlink\",\"st_size\",\"st_mtime_ns\",\"st_ctime_ns\")"
+    ]
+  ],
+  "expected": {
+    "errors": 0,
+    "escape": null,
+    "exit": 0,
+    "failures": 0,
+    "methods": 11,
+    "skips": 0,
+    "status": "UNOBSERVED_HYPOTHESIS_ALL_ASSERTIONS_AND_CUSTODY_OWED",
+    "subtests": 30
+  },
+  "git": {
+    "bytes": 118640,
+    "observed_role": {
+      "basis": "root read-only preflight297268; regular canonical118640/b8763cf",
+      "mode": "0755",
+      "nlink": 78,
+      "uid": 0
+    },
+    "observed_version": "Apple Git2.50.1 Git-155; root361b78, not a test result",
+    "path": "/usr/bin/git",
+    "sha256": "b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9"
+  },
+  "later_repaired_update": "This proposal selects only the repaired-controls profile. Original four-method/six-fault run and every prior artifact are retained as historical scoped evidence; no repeat or automatic next action.",
+  "numeric_applicability": "No new values selected. Root/A must bind previously qualified instruction-witness observation/capture semantics prospectively to this exact repaired command; QG numerical or operational scope does not transfer.",
+  "observed_setup_warning": "git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead\n",
+  "predecessor": {
+    "original_r3_proposal": {
+      "bytes": 4950,
+      "sha256": "8d4799b17b3a181c47a2cc7fb842f37a3adb03d73bf876233c79a5e0e7d2fe63"
+    },
+    "retained_immutable": true
+  },
+  "run_operand": "Fresh exclusive canonical owner0700 local stage; tmp/fixtures separately owner0700 empty; no occupied adoption",
+  "runtime_pin": {
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "schema_version": 1,
+  "source_checks": "Exact witness/nomination/four reconstructed subject pins, fixed entry and clean environment before source evaluation; root verifies source/runtime/Git including separately observed native shim target before/after. Reason joins require source-defined actual verifier and actual gate outcome; metadata/setup failures cannot earn intended refusal.",
+  "source_root_operand": "Exact previously nominated canonical owner0700 C/P/witnesses/instruction-redesign-independent-2026-10-07 package; caller supplies actual canonical operand. No new source or global discovery.",
+  "status": "INACTIVE_REPAIRED_ONLY_UNRUN_NOT_SELF_ACCEPTED",
+  "subject_nomination": {
+    "bytes": 24267,
+    "path": "REPAIRED-SUBJECTS.json",
+    "sha256": "a70a145f35e37f2d18e9b3cd4a493f17d45eba5d9c216951b66d46e33cfea1ce"
+  },
+  "tool_settings": {
+    "cwd": "root selected fresh nonce run",
+    "login": false,
+    "original_handle_poll_only": true,
+    "sandbox_permissions": "require_escalated",
+    "shell": "/bin/sh",
+    "tty": false,
+    "yield_time_ms": 1000
+  },
+  "witness": {
+    "bytes": 17988,
+    "path": "test_instruction_entry.repaired.r2.py.proposed",
+    "sha256": "1006ea9ef89b3a6107771a4369c852b56eaf76bbf81f3e30c83c5be6c2b24156"
+  }
+}

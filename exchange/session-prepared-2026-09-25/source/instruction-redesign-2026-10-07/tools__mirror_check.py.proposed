@@ -1,0 +1,139 @@
+"""Check the canonical AGENTS source and the policy-free Claude import.
+
+The historical filename and API remain so the existing gate discovery and
+session instrument keep their consumers. This replaces the R4 mirror predicate
+only after the founder enacts the instruction amendment. It checks structure,
+size and the exact import, not policy meaning, effective harness loading, or
+authority to change a sealed file. Historical mirror evidence remains in git.
+"""
+from pathlib import Path
+import re
+import subprocess
+
+ENTRY_BYTES = 10240
+ENTRY_LINES = 200
+ADAPTER_TEXT = "@AGENTS.md\n"
+ENTRY_TITLE = "# Libration repository instructions"
+REQUIRED_SECTIONS = (
+    "## Governing sources", "## Start and recover",
+    "## Roles and bounded assignments", "## Decide and execute",
+    "## Implement, verify, and preserve",
+    "## Missing evidence, conflict, and refusal", "## Harness and model roles",
+)
+
+
+def check_mirror(claude_text, agents_text):
+    """Compatibility API: [] means the canonical-source/import contract holds."""
+    fails = []
+    if claude_text != ADAPTER_TEXT:
+        fails.append("CLAUDE.md must be exactly '@AGENTS.md\\n'; extra, duplicated, "
+                     "redirected or independent policy is refused")
+    if not isinstance(agents_text, str):
+        return fails + ["AGENTS.md must be UTF-8 text"]
+    try:
+        size = len(agents_text.encode("utf-8"))
+    except UnicodeEncodeError:
+        return fails + ["AGENTS.md contains invalid Unicode"]
+    if not agents_text.strip():
+        fails.append("AGENTS.md is empty")
+    if size > ENTRY_BYTES:
+        fails.append("AGENTS.md exceeds the 10240-byte entry budget")
+    if len(agents_text.splitlines()) > ENTRY_LINES:
+        fails.append("AGENTS.md exceeds the 200-line entry budget")
+    lines = agents_text.splitlines()
+    if not lines or lines[0] != ENTRY_TITLE:
+        fails.append("AGENTS.md has no canonical entry title")
+    for heading in REQUIRED_SECTIONS:
+        if lines.count(heading) != 1:
+            fails.append("AGENTS.md requires exactly one " + heading)
+    if "\r" in agents_text:
+        fails.append("AGENTS.md requires literal LF line endings")
+    if "\x00" in agents_text or "\ufffd" in agents_text:
+        fails.append("AGENTS.md contains NUL or a replacement character")
+    if "@" in agents_text:
+        fails.append("AGENTS.md may not contain at-sign characters; the exact CLAUDE adapter is the sole import")
+    if "## HARNESS BLOCK" in agents_text or "## END HARNESS BLOCK" in agents_text:
+        fails.append("AGENTS.md may not carry the retired mirrored harness blocks")
+    return fails
+
+
+
+def check_instruction_paths(tracked_paths):
+    """Only the two root instruction surfaces may be tracked.
+
+    Mechanical rule pointers are allowed. This checks documented filenames,
+    not global/ancestor settings, untracked/local files or configured fallbacks.
+    """
+    if not isinstance(tracked_paths, (list, tuple)):
+        return ["tracked instruction filenames unavailable"]
+    if any(not isinstance(p, str) for p in tracked_paths):
+        return ["invalid tracked filename"]
+    if len(set(tracked_paths)) != len(tracked_paths):
+        return ["duplicate tracked filename"]
+    wanted = {"AGENTS.md", "CLAUDE.md"}
+    shadows = {"agents.md", "agents.override.md", "claude.md", "claude.local.md"}
+    surfaces = {p for p in tracked_paths if p.rsplit("/", 1)[-1].casefold() in shadows}
+    automatic = {p for p in tracked_paths if any(
+        part.casefold() == ".claude" and (i == len(p.split("/")) - 1 or
+        p.split("/")[i + 1].casefold() == "rules")
+        for i, part in enumerate(p.split("/")))}
+    if automatic:
+        return ["tracked automatic Claude rule namespace is forbidden, including directory symlinks: " + repr(sorted(automatic))]
+    if surfaces != wanted:
+        return ["tracked instruction surfaces must be exactly root AGENTS.md and "
+                "CLAUDE.md; found " + repr(sorted(surfaces))]
+    return []
+
+
+def verify_mirror(repo_root=".", tracked_paths=None):
+    """Read only the two fixed regular root files; refuse missing/symlink/UTF-8 errors."""
+    root = Path(repo_root)
+    if tracked_paths is None:
+        try:
+            result = subprocess.run(
+                ["git", "-c", "core.fsmonitor=false", "ls-files", "-z"],
+                cwd=root, capture_output=True, check=True)
+            tracked_paths = result.stdout.decode("utf-8").split(chr(0))
+            if tracked_paths and tracked_paths[-1] == "":
+                tracked_paths.pop()
+        except (OSError, UnicodeError, subprocess.CalledProcessError):
+            return ["tracked instruction filenames unavailable; verification incomplete"]
+    texts, fails = {}, check_instruction_paths(tracked_paths)
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            fails.append(name + ": missing or not a regular nonsymlink root file")
+            continue
+        try:
+            texts[name] = path.read_bytes().decode("utf-8", errors="strict")
+        except (OSError, UnicodeError) as error:
+            fails.append(name + ": unreadable UTF-8: " + type(error).__name__)
+    return fails or check_mirror(texts["CLAUDE.md"], texts["AGENTS.md"])
+
+# --- finite pure falsifications; no native loading claim ---
+
+
+def _selftest():
+    good = ENTRY_TITLE + "\n\n" + "\n\n".join(
+        h + "\n\nSubstantive policy belongs in the independently reviewed entry."
+        for h in REQUIRED_SECTIONS) + "\n"
+    assert check_mirror(ADAPTER_TEXT, good) == []
+    assert check_instruction_paths(["AGENTS.md", "CLAUDE.md"]) == []
+    for shadow in ("AGENTS.override.md", "child/AGENTS.md", "child/CLAUDE.md",
+                   ".claude/CLAUDE.md", "CLAUDE.local.md"):
+        assert check_instruction_paths(["AGENTS.md", "CLAUDE.md", shadow])
+    for adapter in ("", "@elsewhere.md\n", ADAPTER_TEXT * 2,
+                    ADAPTER_TEXT + "Independent permission.\n", good):
+        assert check_mirror(adapter, good)
+    for entry in ("", good.replace(REQUIRED_SECTIONS[0], ""),
+                  good + "\n@CLAUDE.md\n", good + "\n## HARNESS BLOCK: CODEX ONLY\n",
+                  good + "x" * ENTRY_BYTES, good + "\n" * ENTRY_LINES,
+                  good + "\x00", good + "\ufffd",
+                  good.replace(REQUIRED_SECTIONS[1], REQUIRED_SECTIONS[0])):
+        assert check_mirror(ADAPTER_TEXT, entry)
+    return True
+
+
+if __name__ == "__main__":
+    _selftest()
+    print("canonical-source/import pure falsifications passed; native loading unproved")

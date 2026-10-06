@@ -1,0 +1,41 @@
+# Start here
+
+Read `AGENTS.md` completely. It is the canonical repository instruction source;
+`CLAUDE.md` is only its supported import adapter. Then use this map.
+
+## Orientation and recovery
+- `1_Vision.md`; `3_Engineering.md` §0 Card, relevant body, §18 and §22.
+- `CAMPAIGN_CONTRACT.md`, including its amendments; applicable founder rulings.
+- `exchange/STANDING_AUTHORITY.md`, its dated amendments and the current charge.
+- Newest complete `session/HANDOFF_LOG.md` and `fix_plan.md` tail entries,
+  then `fix_plan.md`'s Now goal; `session/STATE.toml` is recorded state,
+  not an authority grant.
+- Your `session/harness/` adapter records loading facts and admitted gaps.
+
+Reconcile the current task and holds with actual local source and branch state.
+Read-only orientation does not require a fetch or a process launcher. Inspect the
+effects and grant before running `tools/session.py` or any other helper.
+A blocked remote step does not prevent qualified work on an immutable local source.
+
+## Engineering references
+`GROUNDWORK.md` §6 and §7e: committed build scope and capacity.
+`GROUNDWORK_VERIFICATION.md`: claims and verification ledgers.
+`ARCHITECTURE.md`: mechanics; `DECISIONS.md`, `FORKS.md`, `RESEARCH.md`:
+decisions, collisions, and technical evidence.
+
+`exchange/THE_HANDOFF.md` preserves doctrine, judgments, and historical ceremony.
+Read applicable doctrine and current amendments; its retired role, banner, count,
+and identity instructions do not replace the canonical entry.
+`exchange/PRESUMED_RULINGS.md` and dated rulings preserve provenance and limits.
+Specific read/effect holds remain discoverable in the current charge and those records.
+
+## Verification and preservation
+Use the task's approved plan and exact acceptance basis. The normal local landing
+programme is `scripts/land.sh`; CI executes the materialized §22 oracle.
+These references are not permission to execute them. Qualify their effects first.
+The canonical-source/import check stays at `tools/mirror_check.py` and
+`packages/spine/tests/test_door_files.py`; the historical filename is retained.
+
+Append honest continuity state and preserve useful local commits. Distinguish
+uncommitted/local/accepted/executed/landed work. A stamp may be stale; this map
+does not authorize freeze, stamp, restoration, or a historical command replay.

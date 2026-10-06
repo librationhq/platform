@@ -1,0 +1,6 @@
+UNAPPLIED exact copy nomination
+Source: git object a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md
+Destination: exchange/constitution-history/3_Engineering.f05c1bc6.md
+Bytes: 261483
+SHA256: e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e
+Any occupied destination must match every byte or refuse; never overwrite/adopt a mismatch.

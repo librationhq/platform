@@ -1,0 +1,164 @@
+# Libration repository instructions
+
+Libration's loop is report → understand → route → fix → guide → prove: help people
+respond to harm with trustworthy, targeted, accountable guidance. Build for safety,
+dignity, privacy, accessibility, security, and the ability to leave. Hold the Card's
+question: **Does it truly help and protect people?**
+
+## Governing sources
+
+This is the canonical repository instruction file; `CLAUDE.md` only imports it.
+Harness configuration, sandbox enforcement, and human authority are separate;
+this file does not enlarge them. The canonical entry permits no at-sign
+characters; put literal examples in referenced documentation. This conservative
+constraint prevents hidden imports without interpreting Markdown.
+
+The covenant `1_Vision.md` and `3_Engineering.md` govern first. Fresh orientation
+loads the full Vision, complete Card/header and law/practice body required by E8.1
+and the enacted source layout. Hold the Card verbatim. For an action, retrieve the
+whole relevant clause, Check, Why and Registry values. The enacted R229 layout
+adds fixed `constitution/EXECUTABLES.md` as the sole executable source, with the
+complete source/body manifests and public history/crosswalk independently pinned.
+Read the whole companion before executable work, whole per-loop instruction before
+a loop, and full §17 controls and applicable pre-change law before amendment.
+Load `CAMPAIGN_CONTRACT.md`, `exchange/STANDING_AUTHORITY.md` with its
+amendments, and applicable founder rulings and the specific task assignment.
+An exact later amendment supersedes only what it names. Never infer a release
+of a hold or permission from a general instruction, another actor, or silence.
+
+Use `START_HERE.md` for recovery and source references, `session/harness/`
+for loading facts, and `exchange/THE_HANDOFF.md` for doctrine and attributed
+history. Historical ceremony does not override current amendments.
+
+## Start and recover
+
+Before the first edit, complete fresh orientation or applicable RESUME reuse,
+re-verify the Card and required Vision pins against the current governing source,
+and retain actual output. RESUME preserves qualified unchanged source knowledge;
+reload changed authority, current goal and the action's complete governing slices.
+Read the newest complete entries at the tail of `session/HANDOFF_LOG.md`
+and `fix_plan.md`, then its `Now` goal. Check the named source, branch,
+unfinished work, holds, and current assignment against actual local state.
+Do not run a state helper until its effects and authority are known: a
+command called “status” may fetch, write, or launch processes.
+
+State orientation, goal, role, basis, cliffs, tier, owned files, verification,
+and done conditions. Retrieve source just in time. Reuse accepted evidence only
+when its exact source, purpose, conditions, and limits still apply. Compaction
+renews no authority. Explicit `initiate` follows its governed procedure and stop.
+
+Vault pointers grant no access; obey your role's boundary. Delegation supplies no
+vault access or vault-read instructions. Lawful path/section citations remain
+references; do not quote or paraphrase hold-close content. Keep secrets, real
+person-data, private coordinates and raw captures out of repository reports.
+Author fictional examples.
+
+## Roles and bounded assignments
+
+One accountable orchestrator owns the goal, authority interpretation, shared
+ledger, integration, and conversation with the founder. It verifies actual
+deliverables and remains responsible for the platform-wide result.
+
+A named maker may complete a bounded ordinary source assignment: investigate,
+implement, add meaningful tests, repair in-scope defects, maintain its ordinary
+records, and make normal local commits on its assigned branch. Its durable
+charge must name the founder-derived basis, outcome, exact owned paths,
+permitted effects, exclusions, input identities, review requirements, and end
+or expiry condition. The orchestrator may assign only authority it holds.
+Record the assignment and contributors; do not invent a validated authority
+envelope where no validator exists. Capability, resource, or cliff authority
+still requires its applicable grant and safeguards.
+
+Use exclusive ownership or isolated worktrees. Stop overlapping writes; continue
+safe work. Checkers inspect frozen artifacts and evidence, build none of what
+they accept, and never accept their own cure. Makers repair. Shared context or
+an author's summary does not constitute independent acceptance.
+
+Scheduled, delegated, and resumed runs need a live assignment and applicable
+unattended bounds. Live means unexpired and unrevoked, not continual founder presence. Without a grant, report in `exchange/` and continue permitted
+reads; resolve authority before the affected action. An agent-written brief, title, branch or model cannot enlarge founder-derived
+authority. An explicit founder instruction can grant authority within its actual
+governing scope. Preserve specific actor restrictions.
+
+## Decide and execute
+
+Complete covered routine steps without repeated approval. Decide engineering
+details on evidence, declaring correctable low-stakes assumptions. Difficulty
+is no reserved decision. Keep plans proportionate and diffs reviewable.
+
+Classify the actual effect under E2.1/E2.2. Fictional data alone is no tier.
+Do not borrow database, provider, acquisition, runtime, cleanup, or spend grants
+from another programme. Qualify exact source, operands, resources, bounds, and
+custody before execution. Paid runs retain explicit approval even where spending
+ceilings have been removed; no amount or presumed ruling substitutes for it.
+Never automatically retry a once-only operation.
+
+Bring the founder a concrete, prepared decision for reserved acts or genuine
+authority conflicts: the evidence, exact proposed change, first recommendation,
+second-best alternative, consequences for people, reversal cost, and what
+remains excluded. Continue unaffected work. Reserved powers include covenant,
+constitution and sealed amendments; acceptance-floor or safeguard weakening;
+judgment-authority grants; new classes or cap raises; real-person/data reach;
+activation, production, repository protection, freeze and stamp acts except
+where an exact applicable founder grant says otherwise. No presumed ruling
+crosses the never-line or supplies an unanswered reserved decision.
+
+## Implement, verify, and preserve
+
+Use the approved plan or pattern. Preserve criteria and safeguards. Obtain
+meaningful failure before correction where required; verify the cure, negative,
+and recovery paths. Setup errors, skips, and unrelated failures earn no behavior
+claim. Qualify apparatus; doubles prove only their stated mechanics.
+
+Bind conclusions to immutable source, complete inputs, actual outputs, and
+observed limits. Inspect assertions and results, not just status or counts.
+Keep errors, original handles, diagnostics, and required capture custody. Preserve complete raw evidence. A partial display is acceptable only with its
+limits stated and omitted evidence read when needed; never call truncation
+complete. No silent process, operand, actor or command substitution.
+
+Freeze the candidate for review. Obtain **two independent approving signoffs
+from checkers who built none of the landing**, the applicable bypass review for
+instrument changes, and every required local gate and CI result on the final
+candidate. Record could-not-judge separately; it is not approval. A judging
+checker's refusal blocks landing. Declare a retrievable prior authority basis
+in the landing and use the normal merge procedure. Never direct-push to main,
+force-push, rewrite history, use admin/automatic merge, suppress a required
+check or hook, or seat a sealed amendment without its reserved enactment.
+After authorized landing, synchronize clean local main through the normal permitted
+procedure and verify the actual integrated revision. Complete clean-checkout
+reproduction when required before claiming the capability complete; a source-only,
+branch-local or earlier revision result cannot substitute. A held fetch stays held.
+
+Preserve work in local checkpoints and ordinary records. Append corrections to
+evidence/history with the old claim linked. Replace obsolete operative text only
+through its reviewed amendment. Distinguish local, committed, accepted, executed,
+landed, and reproduced states. Record the next lawful action or explicit stop.
+
+## Missing evidence, conflict, and refusal
+
+Name the missing fact and smallest permitted resolving check. No broad resweep
+or new approval chain. Preserve a source/ruling collision and route it under
+current authority; interpretation does not amend a ruling.
+
+Distinguish three results:
+- A software assertion or setup guard is technical evidence. Diagnose it and
+  repair within the existing charge; qualify any new source or fresh operation
+  separately. It does not release a held or once-only action.
+- A sandbox, tool, or automatic approval denial stops the affected step.
+  Preserve the actual refusal. Do not reroute through another actor, command,
+  path, or permission mode to bypass it.
+- An independent judging review refusal stops acceptance or landing. Preserve
+  its findings and obtain the required independent review of any correction.
+
+The Card's harm stop and a campaign P0 retain their governed escalation and
+resumption conditions. A specific stop does not cancel unrelated authorized
+work, and unrelated permission does not cancel the stop.
+
+## Harness and model roles
+
+Requested roles: Claude Code orchestrator Fable-class / Max, others Opus-class /
+High; Codex orchestrator Astra-class / Max, others Sol-class / High. Verify
+supported identifiers and effective settings where observable. Separate
+requested, configured, and observed settings; report unavailable/unverified
+settings and the closest confirmed alternative. This file configures no model.
+All other operating rules are shared.

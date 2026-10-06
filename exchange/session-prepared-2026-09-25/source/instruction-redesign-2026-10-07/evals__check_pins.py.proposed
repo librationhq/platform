@@ -1,0 +1,717 @@
+#!/usr/bin/env python3
+"""check_pins.py — the canon-pins gate (Build Phase 1's first testable unit; D-009/D-076).
+
+Real checks only (E3.3): the Vision pin, the §19 mission-contract pin
+(E19.1/E19.7 — the campaign's agent-unwritable anchor, D-077), and the
+presence of the canonical file set. Workspace gates (tests, typecheck, lint,
+build) join GATES as D-009 items 2–4 create the surfaces they run against.
+"""
+from __future__ import annotations
+import hashlib, json, os, re, sys
+
+# Changes ONLY when 1_Vision.md is amended through the covenant's own process;
+# re-seat here in the same act that re-seats the constitution's pin (E4.1).
+VISION_SHA256 = "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+
+# The §19 campaign mission contract (CAMPAIGN_CONTRACT.md, seated 2026-07-31,
+# D-077; Amendment 1 = v1.20's START MANIFEST, D-078). Founder-amendment-only
+# (E19.7 v1.20); re-pinned here in the same act as each written amendment.
+# History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → da40bbda…
+# (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22
+# constant below, FO-1 order 4) → this value (Amendment 2, the software buildout
+# sequence, 2026-09-24, ruling 66). Post-act shas recorded in the append-only D-078.
+CONTRACT_SHA256 = '179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1'
+
+# The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
+# — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
+# drift; lowering any floor requires a founder-recorded amendment with
+# evidence (the artifact's own law), re-pinned here in that same act.
+FLOORS_SHA256 = "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+
+CANONICAL = [
+    "constitution/EXECUTABLES.md",
+    "README.md", "GROUNDWORK.md", "GROUNDWORK_VERIFICATION.md",
+    "ARCHITECTURE.md", "DECISIONS.md", "FORKS.md", "RESEARCH.md",
+    "1_Vision.md", "3_Engineering.md", "CAMPAIGN_CONTRACT.md",
+    "fix_plan.md",
+]
+
+# ── §22's CONTENT, not its existence (FO-1 resolution, 2026-08-19) ───────────
+#
+# `3_Engineering.md` sits in CANONICAL above, which only ever asked whether the
+# file EXISTS. Its §22 `EXECUTABLE` blocks — the acceptance-oracle core, the
+# sharded runner, the loop, the CI workflow, the ignore file — were pinned by a
+# RELATION instead: "drift-guarded byte-exact against the canon's §22 on every
+# run". The canon in that sentence was this repo's own traveling copy, so a hand
+# that edited an embedded block and re-materialized its file moved BOTH SIDES of
+# the comparison. The check was structurally incapable of objecting, and did not
+# object five times across two days and 535 lines. A mirror cannot refuse.
+#
+# WHAT THE SEAL ACTUALLY DOES — STATED SMALLER THAN THE FIRST DRAFT, BECAUSE THE
+# FIRST DRAFT WAS FALSE. That draft said "a number nobody inside the loop can
+# move". An independent door DROVE it and returned GREEN: edit a §22 block, move
+# both constants below in the same commit, and this check passes. The overclaim
+# was one commit away from being law. Corrected by the founder's ruling 4 at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`).
+#
+# THE TRUE CLAIM: the seal makes the motion VISIBLE AND REVIEWABLE, not
+# impossible. Moving §22 now costs a SECOND FILE and a DIFFABLE HASH CHANGE that
+# no reviewer can miss, and under E17.1 as amended v1.18 a change moving a §18
+# pin row or a guard constant is SEMANTIC BY DEFINITION — so it is a reviewed
+# act with an arc. That is strictly more than the relation it replaced, which
+# moved both sides of its own comparison and printed green five times. It is not
+# an impossibility proof, and it must never be sold as one.
+#
+# (The stronger claim is available and was considered: seal `check_pins.py`
+# itself, so the constants cannot move unwatched either. The founder did not
+# take it here. It remains its own act, not a debt this one owes.)
+#
+# WHO MAY MOVE IT: the founder, in a written amendment, in the SAME ACT that
+# lands the block change — never this file alone, never a delegate, and never an
+# E8.12 envelope (writes to the constitution are E9.3 actions, envelope-
+# inadmissible forever). He seats it by his own hand in the vault's §18
+# Registry, repo-keyed to `librationhq/platform` — one seal per repo, because
+# each traveler's block set is genuinely its own — and it is mirrored here
+# because CI has no vault: the number must travel inside the enforcement root or
+# the gate cannot run at all. A traveling copy's §22 MAY now evolve; that
+# evolution is lawful only when he re-seals this manifest in the act that lands
+# it. Editing a block without re-sealing is the fork this pin exists to refuse.
+#
+# BOTH CONSTANTS ARE SEALED, and each guards the other. The manifest is the
+# printable evidence §18 carries beside the number so any reader can recompute
+# it; the sha256 is the number he signs. A hand that moves one and not the other
+# breaks the pair — which is the point: a pin that drifts from its subject is
+# exactly as bad as a subject that drifts from its pin.
+CANON_SECTION22_MANIFEST = '111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62  evals/run_evals.py\n581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21  loop.sh\n'
+# THE SEAL'S OWN HISTORY, WHOLE, BECAUSE A NUMBER THAT MOVED TWICE AND SHOWS ONE
+# VALUE IS THE KIND OF RECORD THIS ACT EXISTS TO REFUSE:
+#   fc30223b…  SEALED 2026-08-19 — the set as it stood at tip f4a7001.
+#   e89d9400…  re-sealed in the same act — the amendments move three blocks.
+#              THAT ACT WAS REFUSED by an independent door (four findings), so
+#              this value never became law and is recorded as reached, not held.
+#   e95023b3…  RE-SEALED after the founder's four rulings (amendment 1, vault
+#              `f17bd89`): GATE_CHECKS waived in place rather than deleted, the
+#              unrecorded quotation removed, the third-site attribution
+#              corrected, and this file's own overclaim corrected.
+#   a9a1127f…  RE-SEALED under AMENDMENT 2 (vault `780d9bf`,
+#              `1_Truth/decisions/2026-08-19-amendment-2-the-gate-runs-its-
+#              shards-in-parallel.md`), his ruling *matrix the shards as
+#              parallel CI jobs*, recorded BEFORE the workflow was touched.
+#              TWO blocks move together and neither is meaningful alone: the
+#              workflow gains a six-way shard matrix plus one aggregating
+#              context, and `statespec_shards.py` gains the SPINE_SHARD_INDEX
+#              knob that matrix drives — so CI runs a SLICE OF THIS RUNNER'S
+#              OWN PARTITION rather than a second scheme.
+#              ~~← in force.~~ — DATED CORRECTION 2026-08-29: SUPERSEDED by
+#              `631793ab…` at the foot of this list. The old words are kept
+#              because they were true from 2026-08-19 to 2026-08-29; what was
+#              wrong was leaving them unqualified once the value moved.
+#              (`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 1, F-S2.)
+#              **HOW THIS VALUE WAS PRODUCED, because that is the part a
+#              reader must be able to check:** it is `sha256` of the manifest
+#              printed above, and the manifest is `section22_manifest()` read
+#              off the canon — mechanically derived by the delegated hand,
+#              not chosen. What is HIS and is not done by writing it here is
+#              the SEATING in the vault's §18 Registry; this file is the
+#              mirror CI reads because CI has no vault.
+#              (The list's closing law sentence stood HERE until 2026-08-29,
+#              when appending the entry below left it mid-list, above the
+#              newest value instead of governing it. Restored to the foot of
+#              the list — same words, F-S2.)
+#   631793ab…  RE-SEALED 2026-08-29 — THE BATCHED §22 CEREMONY (CEREMONY_DIFFS.md).
+#              HIS RULING, THIS HAND'S KEYSTROKES, said plainly because the
+#              difference between an exemption and a forgery is whether the
+#              record admits it: he ruled the ceremony (Eighth Council ruling 6,
+#              re-affirmed with the §22 re-seal risk seen; the Ninth Council's
+#              ruling 2 for the web job) and granted a written exemption on
+#              2026-08-29 for the mechanics; this hand executed them under his
+#              live command. THREE FILES MOVED: `.gitignore` (the seal-act of
+#              SITTING ① — `.env`/`*.env`, the funded key's protection promoted
+#              out of one machine-local exclude), `evals/run_evals.py` (the
+#              policy-floors row WIRED in place and its waiver entry REMOVED —
+#              retired, not restyled, because a retire-form left as a dict VALUE
+#              keeps the label waived and the runner filters waived labels out of
+#              execution: the row would have printed a retirement while never
+#              running), and `.github/workflows/ai-code-gates.yml` (the console's
+#              226 witnesses across 9 files wired into CI for the first time, and
+#              `success-condition` taught to REFUSE their red — a job added to
+#              `needs:` whose result no step reads is a decorative gate).
+#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
+#              below and the one CI enforces; every entry above it is history.
+#   ae2e290f…  RE-SEALED 2026-09-24, BY HIS HAND: act 10 of his enacting commit
+#              (by the hand under ruling 98, his words adopted; ruling 93,
+#              exchange/RULINGS_2026-09-24.md). ONE block moves:
+#              `.github/workflows/ai-code-gates.yml` 8212386c… -> 694d3454…,
+#              the six oracle shards gaining the locked Node 22 / `npm ci`
+#              toolchain the web-tests job already uses, for the D10 copy
+#              guard's TypeScript extractor (rulings 70, 92). The other four
+#              blocks and the Card are unchanged. The `631793ab…` entry
+#              above, and its "← IN FORCE", describe the state before this
+#              act and stand unedited; its full value, kept in the tree:
+#              631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983
+#              Bytes prepared 2026-09-14 and read by two doors:
+#              exchange/wording-enactment-2026-09-14/section22-preparation/.
+#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
+#              below and the one CI enforces; every entry above it is history.
+# A §22 change re-seals by his hand, in the same act, or it is a fork.
+
+CANON_SECTION22_SHA256 = '2cd83f5eed6ade45e0897857f972cd1ea80e813b51eb14b4f2e392c00aa56364'
+
+# The canon is read from a FIXED path. No environment override exists anywhere
+# in the oracle any more — `CANON_FILE` removed at all three sites: the two
+# oracle sites under FO-1 order 5, and `loop.sh`, which FO-1 expressly DEFERRED
+# and which is ratified at `1_Truth/decisions/`
+# `2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md` (`f17bd89`).
+# A variable that repoints the reference document is a bypass with no logging.
+CANON_PATH = 'constitution/EXECUTABLES.md'
+
+_BEGIN = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
+_END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
+
+
+CANON_PACKAGE_MANIFEST = '7e3aa6b63d8c3ff5e0fe63895020dc31af4b0e8b3ceaf1d7251ea5847b10af0e  3_Engineering.md\ne59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3  constitution/EXECUTABLES.md\n'
+CANON_PACKAGE_SHA256 = '596a3eb469f59bea03ce2b473c7f5fb60f6de793605d4ee8af6540365fe298e0'
+CARD_SHA256 = 'e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a'
+HISTORY_PATH = 'exchange/constitution-history/3_Engineering.f05c1bc6.md'
+HISTORY_SHA256 = 'e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e'
+CROSSWALK_PATH = 'exchange/constitution-history/R229-CROSSWALK.md'
+CANON_ENACTMENT_PATH = None
+CANON_ENACTMENT_SHA256 = None
+CANON_CROSSWALK_SHA256 = '3b157a420363962f64680d9daddd8b4bddaf1eb9c827befffda9c2dec2c63c60'
+CANON_AUTHORITY_STATE = {'state': 'DRAFT_NOT_ENACTED', 'policy': {'path': 'exchange/RULINGS_2026-09-30.md', 'heading': '229 · BOUNDED CONSTITUTION ROOT AND SEALED EXECUTABLE COMPANION', 'lines': [800, 846], 'instruction_redesign': 'Founder mandate 2026-10-07; inactive composed proposal, no reserved enactment yet'}, 'effective_source': 'main:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md', 'enactment': None}
+
+
+def _strict_section22(text: str) -> dict[str, str]:
+    """Read the complete fixed five-block set; refuse ambiguous structure."""
+    expected = {".github/workflows/ai-code-gates.yml", ".gitignore",
+                "evals/run_evals.py", "evals/statespec_shards.py", "loop.sh"}
+    begin = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
+    blocks, name, state, buf = {}, None, "outside", []
+    fence = chr(96) * 3
+    if not text.endswith("\n") or "\r" in text:
+        raise ValueError("executable source must be UTF-8 with LF endings")
+    for number, line in enumerate(text.split("\n")[:-1], 1):
+        marker = line.lstrip().startswith("<!-- EXECUTABLE")
+        if state == "outside":
+            match = begin.fullmatch(line)
+            if match:
+                name = match.group(1)
+                if name not in expected or name in blocks:
+                    raise ValueError(f"+ {name} APPEARED (unexpected/duplicate executable at {number})")
+                state, buf = "opening", []
+            elif marker:
+                raise ValueError(f"malformed/orphan executable marker at {number}")
+        elif state == "opening":
+            if line != fence:
+                raise ValueError(f"missing exact opening fence at {number}")
+            state = "body"
+        elif state == "body":
+            if line == fence:
+                state = "ending"
+            elif marker or line.startswith(fence):
+                raise ValueError(f"nested marker or malformed fence at {number}")
+            else:
+                buf.append(line)
+        else:
+            if line != f"<!-- EXECUTABLE: {name} END -->" or not buf:
+                raise ValueError(f"mismatched end or empty executable at {number}")
+            blocks[name] = "\n".join(buf) + "\n"
+            name, state = None, "outside"
+    if state != "outside" or set(blocks) != expected:
+        raise ValueError("incomplete executable structure or missing five-block member: " + " | ".join("- " + p + " REMOVED" for p in sorted(expected - set(blocks))))
+    return blocks
+
+def _manifest_members(text, expected):
+    rows = text.splitlines(keepends=True)
+    matches = [re.fullmatch(r"([0-9a-f]{64})  (\S+)\n", row) for row in rows]
+    if not matches or not all(matches):
+        raise ValueError("malformed manifest")
+    members = [(m.group(2), m.group(1)) for m in matches]
+    if members != sorted(members) or len(dict(members)) != len(members):
+        raise ValueError("unsorted or duplicate manifest member")
+    if set(dict(members)) != expected:
+        raise ValueError("missing or unexpected manifest member")
+    return dict(members)
+
+def _physical_lines(data):
+    if not data.endswith(b"\n"):
+        raise ValueError("physical-line input lacks final LF")
+    return [line + b"\n" for line in data.split(b"\n")[:-1]]
+
+def _marked(data, kind):
+    begin = f"<!-- {kind}:BEGIN -->".encode()
+    end = f"<!-- {kind}:END -->".encode()
+    lines = data.split(b"\n")[:-1]
+    if lines.count(begin) != 1 or lines.count(end) != 1:
+        raise ValueError("missing or duplicate fixed-root marker")
+    if lines.index(begin) >= lines.index(end):
+        raise ValueError("reversed fixed-root marker")
+    return data.split(begin, 1)[1].split(end, 1)[0]
+
+def constitution_index(data, expected_sections):
+    lines = data.decode("utf-8").split("\n")[:-1]
+    sections, clauses, fence = [], [], False
+    opening = re.compile(r"^```(?:[A-Za-z][A-Za-z0-9_-]*)?$")
+    for number, line in enumerate(lines, 1):
+        looks_fenced = line.lstrip().startswith(("```", "~~~"))
+        if fence:
+            if line == "```":
+                fence = False
+            elif looks_fenced:
+                raise ValueError(f"unsupported or malformed closing fence at {number}")
+            continue
+        if looks_fenced:
+            if not opening.fullmatch(line):
+                raise ValueError(f"unsupported or malformed opening fence at {number}")
+            fence = True
+            continue
+        section = re.match(r"^## §(\d+) ", line)
+        clause = re.match(r"^\*\*E(\d+\.\d+) ", line)
+        if section:
+            sections.append((section.group(1), number))
+        if clause:
+            clauses.append((clause.group(1), number))
+    if fence:
+        raise ValueError("unclosed code fence")
+    for rows in (sections, clauses):
+        if len({key for key, _ in rows}) != len(rows):
+            raise ValueError("duplicate section or clause ID")
+    if {key for key, _ in sections} != expected_sections:
+        raise ValueError("missing or unexpected section")
+    result = {}
+    for category, rows in (("section", sections), ("clause", clauses)):
+        for key, start in rows:
+            stops = [n for _, n in sections if n > start]
+            if category == "clause":
+                stops += [n for _, n in clauses if n > start]
+            result[f"{category}:{key}"] = [start, min(stops, default=len(lines)+1)-1]
+    return result
+
+def _unique_json(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate crosswalk JSON key")
+        result[key] = value
+    return result
+
+def _destination_spans(layout, start, end):
+    result, offset = [], 0
+    for item in layout:
+        lo, hi = item["span"]
+        first, last = max(start, offset), min(end, offset + hi - lo)
+        if first < last:
+            result.append({"path": item["path"], "span": [lo+first-offset, lo+last-offset]})
+        offset += hi - lo
+    return result
+
+def _validate_crosswalk(raw, sources, history, root_index):
+    if hashlib.sha256(raw).hexdigest() != CANON_CROSSWALK_SHA256:
+        raise ValueError("missing, changed or stale public crosswalk")
+    begin, end = b"# R229 source crosswalk\n\n```json\n", b"\n```\n"
+    if not raw.startswith(begin) or not raw.endswith(end):
+        raise ValueError("malformed crosswalk framing")
+    x = json.loads(raw[len(begin):-len(end)], object_pairs_hook=_unique_json)
+    if set(x) != {"schema", "original", "sources", "authority", "layout", "mapping"}:
+        raise ValueError("crosswalk schema mismatch")
+    if x["schema"] != "R229-CROSSWALK-v1" or x["authority"] != CANON_AUTHORITY_STATE:
+        raise ValueError("wrong crosswalk schema or authority state")
+    state = x["authority"]["state"]
+    if state not in {"DRAFT_NOT_ENACTED", "ENACTED"}:
+        raise ValueError("unknown authority state")
+    act = x["authority"]["enactment"]
+    if state == "DRAFT_NOT_ENACTED" and act is not None:
+        raise ValueError("invented draft enactment")
+    if state == "ENACTED":
+        fields = {"record_path", "record_sha256", "heading", "scope", "reviews", "ceremony"}
+        if not isinstance(act, dict) or set(act) != fields:
+            raise ValueError("incomplete actual amendment/ceremony record")
+        if any(not isinstance(act[k], str) or not act[k] for k in fields - {"reviews"}):
+            raise ValueError("empty actual authority field")
+        if not isinstance(act["reviews"], list) or not act["reviews"]:
+            raise ValueError("missing independent review references")
+        if any(not isinstance(ref, str) or not ref for ref in act["reviews"]):
+            raise ValueError("empty independent review reference")
+        if act["record_path"] != CANON_ENACTMENT_PATH or act["record_sha256"] != CANON_ENACTMENT_SHA256:
+            raise ValueError("actual authority differs from separately frozen record pin")
+    old = _physical_lines(history)
+    original = {"path": HISTORY_PATH, "bytes": len(history), "lines": len(old),
+                "sha256": hashlib.sha256(history).hexdigest()}
+    identities = {p: {"bytes": len(d), "lines": len(_physical_lines(d)),
+                     "sha256": hashlib.sha256(d).hexdigest()} for p, d in sources.items()}
+    if x["original"] != original or x["sources"] != identities:
+        raise ValueError("crosswalk original/current identity mismatch")
+    root = _physical_lines(sources["3_Engineering.md"])
+    companion = _physical_lines(sources["constitution/EXECUTABLES.md"])
+    split = root_index["section:17"][0] - 1
+    layout = [{"path": "3_Engineering.md", "span": [0, split]},
+              {"path": "constitution/EXECUTABLES.md", "span": [0, len(companion)]},
+              {"path": "3_Engineering.md", "span": [split, len(root)]}]
+    if x["layout"] != layout:
+        raise ValueError("crosswalk source layout mismatch")
+    current = root[:split] + companion + root[split:]
+    before_cursor, after_cursor = 0, 0
+    if not isinstance(x["mapping"], list) or not x["mapping"]:
+        raise ValueError("missing complete transformation mapping")
+    for row in x["mapping"]:
+        if set(row) != {"kind", "old", "new", "destinations", "old_sha256", "new_sha256", "basis"}:
+            raise ValueError("malformed crosswalk row")
+        i, j = row["old"]
+        a, b = row["new"]
+        if any(type(n) is not int for n in (i, j, a, b)):
+            raise ValueError("noninteger crosswalk coordinate")
+        if not (i == before_cursor <= j <= len(old) and a == after_cursor <= b <= len(current)):
+            raise ValueError("crosswalk gap, overlap or out-of-range span")
+        kind = row["kind"]
+        shapes = {"equal": i < j and a < b, "replace": i < j and a < b,
+                  "insert": i == j and a < b, "delete": i < j and a == b}
+        if not shapes.get(kind, False) or not isinstance(row["basis"], str) or not row["basis"]:
+            raise ValueError("invalid transformation kind or missing authority declaration")
+        before, after = b"".join(old[i:j]), b"".join(current[a:b])
+        if kind == "equal" and before != after:
+            raise ValueError("preserved span changed")
+        if row["old_sha256"] != hashlib.sha256(before).hexdigest():
+            raise ValueError("old span hash mismatch")
+        if row["new_sha256"] != hashlib.sha256(after).hexdigest():
+            raise ValueError("current span hash mismatch")
+        if row["destinations"] != _destination_spans(layout, a, b):
+            raise ValueError("destination span mismatch")
+        before_cursor, after_cursor = j, b
+    if before_cursor != len(old) or after_cursor != len(current):
+        raise ValueError("incomplete old/current coverage")
+    return x
+
+def read_fixed_source(repo_root, relative):
+    """Read fixed repository sources without following symlink components.
+
+    Descriptor walks and endpoint checks detect ordinary drift. A hostile host
+    can replace and restore names or alter this process; exclusive checkout
+    custody and independent review remain necessary.
+    """
+    import stat
+    if (not isinstance(relative, str) or not relative or os.path.isabs(relative)
+            or "\\" in relative or any(p in {"", ".", ".."} for p in relative.split("/"))):
+        raise ValueError("invalid fixed repository source locator")
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise ValueError("nofollow directory reading unavailable")
+    root = os.path.abspath(repo_root)
+    def identity(st):
+        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    def ancestors():
+        rows, cursor = [], os.path.sep
+        for part in root.split(os.path.sep)[1:]:
+            cursor = os.path.join(cursor, part)
+            st = os.lstat(cursor)
+            if not stat.S_ISDIR(st.st_mode):
+                raise ValueError("non-directory or symlink repository ancestor")
+            rows.append((cursor, identity(st)))
+        return rows
+    initial = ancestors()
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    opened, leaf = [], None
+    try:
+        if initial and identity(os.fstat(directory)) != initial[-1][1]:
+            raise ValueError("repository root changed before read")
+        parts = relative.split("/")
+        for part in parts[:-1]:
+            fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            opened.append(directory)
+            directory = fd
+        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("fixed source is not a regular nonsymlink file")
+        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        if identity(os.fstat(leaf)) != identity(before):
+            raise ValueError("fixed source changed before content read")
+        chunks = []
+        while True:
+            chunk = os.read(leaf, 32768)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        if (identity(os.fstat(leaf)) != identity(before) or
+                identity(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) != identity(before)):
+            raise ValueError("fixed source changed during content read")
+        if ancestors() != initial:
+            raise ValueError("repository ancestry changed during content read")
+        return b"".join(chunks)
+    finally:
+        if leaf is not None:
+            os.close(leaf)
+        os.close(directory)
+        for fd in reversed(opened):
+            os.close(fd)
+
+def validated_constitution(repo_root="."):
+    expected = {"3_Engineering.md", "constitution/EXECUTABLES.md"}
+    pins = _manifest_members(CANON_PACKAGE_MANIFEST, expected)
+    if hashlib.sha256(CANON_PACKAGE_MANIFEST.encode()).hexdigest() != CANON_PACKAGE_SHA256:
+        raise ValueError("source-manifest constant mismatch")
+    names = expected | {HISTORY_PATH, CROSSWALK_PATH, "1_Vision.md"}
+    if CANON_AUTHORITY_STATE["state"] == "ENACTED":
+        if not isinstance(CANON_ENACTMENT_PATH, str) or not CANON_ENACTMENT_PATH:
+            raise ValueError("actual public enactment locator is not frozen")
+        if not isinstance(CANON_ENACTMENT_SHA256, str) or not re.fullmatch(r"[0-9a-f]{64}", CANON_ENACTMENT_SHA256):
+            raise ValueError("actual public enactment digest is not frozen")
+        names.add(CANON_ENACTMENT_PATH)
+    captured = {path: read_fixed_source(repo_root, path) for path in sorted(names)}
+    if CANON_AUTHORITY_STATE["state"] == "ENACTED":
+        if hashlib.sha256(captured[CANON_ENACTMENT_PATH]).hexdigest() != CANON_ENACTMENT_SHA256:
+            raise ValueError("actual public enactment record is missing or stale")
+    sources = {path: captured[path] for path in sorted(expected)}
+    limits = {"3_Engineering.md": (1500, 256*1024),
+              "constitution/EXECUTABLES.md": (1500, 96*1024)}
+    for path, data in sources.items():
+        max_lines, max_bytes = limits[path]
+        if hashlib.sha256(data).hexdigest() != pins[path]:
+            raise ValueError(f"missing or stale source: {path}")
+        if not data.endswith(b"\n") or b"\r" in data:
+            raise ValueError("source must use UTF-8 and LF endings")
+        data.decode("utf-8")
+        if len(_physical_lines(data)) > max_lines or len(data) > max_bytes:
+            raise ValueError(f"component budget exceeded: {path}")
+        if any(len(line) > 32*1024 for line in _physical_lines(data)):
+            raise ValueError("physical line exceeds complete-reading chunk")
+    if sum(len(_physical_lines(d)) for d in sources.values()) > 3000:
+        raise ValueError("combined line budget exceeded")
+    if sum(map(len, sources.values())) > 320*1024:
+        raise ValueError("combined byte budget exceeded")
+    if hashlib.sha256(captured["1_Vision.md"]).hexdigest() != VISION_SHA256:
+        raise ValueError("separate Vision pin mismatch")
+    root = sources["3_Engineering.md"]
+    if hashlib.sha256(_marked(root, "CARD")).hexdigest() != CARD_SHA256:
+        raise ValueError("fixed-root Card content mismatch")
+    for marker in ("PER-LOOP-INSTRUCTION", "GOAL-DIGEST"):
+        _marked(root, marker)
+    if b"<!-- EXECUTABLE:" in root:
+        raise ValueError("executable source unexpectedly present in root")
+    blocks = _strict_section22(sources[CANON_PATH].decode("utf-8"))
+    _manifest_members(CANON_SECTION22_MANIFEST, set(blocks))
+    if hashlib.sha256(CANON_SECTION22_MANIFEST.encode()).hexdigest() != CANON_SECTION22_SHA256:
+        raise ValueError("THE PIN AND ITS OWN MANIFEST DISAGREE")
+    seal = "".join(hashlib.sha256(body.encode()).hexdigest()+"  "+path+"\n"
+                   for path, body in sorted(blocks.items()))
+    if seal != CANON_SECTION22_MANIFEST:
+        raise ValueError("§22 HAS MOVED AWAY FROM THE FOUNDER\'S SEAL: " + " | ".join(_manifest_diff(CANON_SECTION22_MANIFEST, seal)))
+    if hashlib.sha256(seal.encode()).hexdigest() != CANON_SECTION22_SHA256:
+        raise ValueError("five-body manifest constant mismatch")
+    indices = {"3_Engineering.md": constitution_index(root, {str(n) for n in range(23)}),
+               CANON_PATH: constitution_index(sources[CANON_PATH], {"22"})}
+    index = {"sources": pins, "entries": indices}
+    history = captured[HISTORY_PATH]
+    if hashlib.sha256(history).hexdigest() != HISTORY_SHA256:
+        raise ValueError("missing or changed exact public history")
+    crosswalk = _validate_crosswalk(captured[CROSSWALK_PATH], sources, history,
+                                   indices["3_Engineering.md"])
+    return {"repo_root": str(repo_root), "captured": captured, "sources": sources, "blocks": blocks,
+            "index": index, "crosswalk": crosswalk}
+
+def assert_snapshot_current(snapshot):
+    for path, captured in snapshot["captured"].items():
+        if read_fixed_source(snapshot.get("repo_root", "."), path) != captured:
+            raise ValueError(f"source changed during materialization: {path}")
+
+def section22_blocks(snapshot=None):
+    return (validated_constitution() if snapshot is None else snapshot)["blocks"]
+
+def section22_manifest(snapshot=None):
+    return "".join(hashlib.sha256(body.encode()).hexdigest()+"  "+path+"\n"
+                   for path, body in sorted(section22_blocks(snapshot).items()))
+
+
+def _manifest_diff(want: str, got: str) -> list[str]:
+    """Which block moved — by path, saying appeared / removed / changed."""
+    w = {ln.split("  ", 1)[1]: ln.split("  ", 1)[0] for ln in want.splitlines() if ln}
+    g = {ln.split("  ", 1)[1]: ln.split("  ", 1)[0] for ln in got.splitlines() if ln}
+    out = []
+    for p in sorted(set(w) | set(g)):
+        if p not in w:
+            out.append(f"    + {p}  APPEARED (unsealed block: {g[p]})")
+        elif p not in g:
+            out.append(f"    - {p}  REMOVED (was sealed at {w[p]})")
+        elif w[p] != g[p]:
+            out.append(f"    ~ {p}  CHANGED  sealed {w[p]}  ->  now {g[p]}")
+    return out
+
+
+def check_section22(snapshot=None) -> bool:
+    """§22's blocks match the founder's sealed manifest, and the pair is intact."""
+    label = "§22 seal"
+    seal = hashlib.sha256(CANON_SECTION22_MANIFEST.encode()).hexdigest()
+    if seal != CANON_SECTION22_SHA256:
+        print(f"• {label}: ✗ THE PIN AND ITS OWN MANIFEST DISAGREE")
+        print(f"  CANON_SECTION22_SHA256 = {CANON_SECTION22_SHA256}")
+        print(f"  sha256(CANON_SECTION22_MANIFEST) = {seal}")
+        print("  One constant was moved without the other. Both are sealed; they")
+        print("  move together in the founder's written amendment or not at all.")
+        return False
+    try:
+        got = section22_manifest(snapshot)
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
+        print(f"• {label}: ✗ source/package refusal: {exc}")
+        return False
+    if got == CANON_SECTION22_MANIFEST:
+        print(f"• {label}: ✓ intact ({len(got.splitlines())} blocks)")
+        return True
+    print(f"• {label}: ✗ §22 HAS MOVED AWAY FROM THE FOUNDER'S SEAL")
+    for line in _manifest_diff(CANON_SECTION22_MANIFEST, got):
+        print(line)
+    print(f"  sealed manifest sha256: {CANON_SECTION22_SHA256}")
+    print(f"  computed              : {hashlib.sha256(got.encode()).hexdigest()}")
+    print("  THE LAWFUL MOTION: the founder re-seals this manifest in the SAME ACT")
+    print("  that lands the block change. Editing the block without re-sealing is")
+    print("  the fork this pin exists to refuse — and moving the pin to match a")
+    print("  change he did not seal is that same fork wearing the pin's clothes.")
+    return False
+
+
+def _pin(path: str, want: str, label: str, hint: str) -> bool:
+    try:
+        h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    except FileNotFoundError:
+        print(f"• {label}: ✗ {path} MISSING")
+        return False
+    if h == want:
+        print(f"• {label}: ✓ intact")
+        return True
+    print(f"• {label}: ✗ MISMATCH {h}")
+    print(f"  {hint}")
+    return False
+
+
+
+READING_CHUNK_BYTES = 32768
+
+
+def validate_reading_receipt(snapshot, receipt, required):
+    """Validate recorded reading coverage, never comprehension or authority.
+
+    The caller supplies the immutable task's required whole indexed entries.
+    Sources/index are regenerated from the qualified snapshot. A receipt must
+    come from actual complete untruncated reads; this predicate cannot prove
+    that origin. Independent reading/omission/loadability evidence is separate.
+    RESUME may reuse an accepted receipt only for these exact unchanged bytes.
+    """
+    if not isinstance(required, list) or not required:
+        raise ValueError("task reading requirements are absent")
+    fields = {"mode", "sources", "index", "required", "reads"}
+    if not isinstance(receipt, dict) or set(receipt) != fields:
+        raise ValueError("missing or malformed reading receipt")
+    if receipt["mode"] not in {"FULL", "TRAVELING", "RESUME"}:
+        raise ValueError("unknown orientation mode")
+    expected_sources = {p: hashlib.sha256(b).hexdigest()
+                        for p, b in snapshot["sources"].items()}
+    expected_sources["1_Vision.md"] = VISION_SHA256
+    if receipt["sources"] != expected_sources or receipt["index"] != snapshot["index"]:
+        raise ValueError("missing or stale source/index reading binding")
+    if receipt["required"] != required:
+        raise ValueError("reading receipt changes task requirements")
+    data = dict(snapshot["sources"])
+    data["1_Vision.md"] = snapshot["captured"]["1_Vision.md"]
+    lines = {p: _physical_lines(b) for p, b in data.items()}
+    offsets = {}
+    for p, rows in lines.items():
+        total, positions = 0, [0]
+        for row in rows:
+            total += len(row)
+            positions.append(total)
+        offsets[p] = positions
+    # Always require the full Vision, header/Card and complete law/practice
+    # sections, goal digest and task-selected whole entries. Registry slices
+    # beyond those selected by the task are not inferred from a role label.
+    root = "3_Engineering.md"
+    idx = snapshot["index"]["entries"][root]
+    demands = {"1_Vision.md": [[0, len(lines["1_Vision.md"])]]}
+    demands[root] = [[0, idx["section:1"][0] - 1]]
+    for n in range(1, 22):
+        if n == 18:
+            continue
+        lo, hi = idx["section:" + str(n)]
+        demands[root].append([lo - 1, hi])
+    root_lines = [b.decode("utf-8").rstrip("\n") for b in lines[root]]
+    gb, ge = "<!-- GOAL-DIGEST:BEGIN -->", "<!-- GOAL-DIGEST:END -->"
+    demands[root].append([root_lines.index(gb), root_lines.index(ge) + 1])
+    for row in required:
+        if not isinstance(row, dict) or set(row) != {"path", "entry"}:
+            raise ValueError("malformed required whole-entry locator")
+        p, key = row["path"], row["entry"]
+        entries = snapshot["index"]["entries"].get(p)
+        if entries is None or key not in entries:
+            raise ValueError("missing required indexed clause/section")
+        lo, hi = entries[key]
+        demands.setdefault(p, []).append([lo - 1, hi])
+    if not isinstance(receipt["reads"], list) or not receipt["reads"]:
+        raise ValueError("no observed reading spans")
+    coverage = {p: [] for p in data}
+    for row in receipt["reads"]:
+        if not isinstance(row, dict) or set(row) != {"path", "line_span", "byte_span", "sha256"}:
+            raise ValueError("malformed reading span")
+        p = row["path"]
+        if p not in data:
+            raise ValueError("unexpected reading source")
+        lo, hi = row["line_span"]
+        first, last = row["byte_span"]
+        if any(type(x) is not int for x in (lo, hi, first, last)):
+            raise ValueError("noninteger reading span")
+        if not (0 <= lo < hi <= len(lines[p])):
+            raise ValueError("out-of-range or empty reading span")
+        if [first, last] != [offsets[p][lo], offsets[p][hi]]:
+            raise ValueError("reading line/byte spans disagree")
+        if last - first > READING_CHUNK_BYTES:
+            raise ValueError("reading chunk exceeds 32 KiB")
+        if hashlib.sha256(data[p][first:last]).hexdigest() != row["sha256"]:
+            raise ValueError("reading chunk identity mismatch")
+        if coverage[p] and lo < coverage[p][-1][1]:
+            raise ValueError("overlapping or out-of-order reading receipt")
+        coverage[p].append([lo, hi])
+    for p, spans in demands.items():
+        for lo, hi in spans:
+            cursor = lo
+            for a, b in coverage[p]:
+                if a <= cursor < b:
+                    cursor = min(hi, b)
+                if cursor == hi:
+                    break
+            if cursor != hi:
+                raise ValueError("missing complete required reading: " + p)
+    assert_snapshot_current(snapshot)
+    return {"complete_recorded_coverage": True, "mode": receipt["mode"],
+            "sources": expected_sources, "index": snapshot["index"],
+            "limit": "Public recorded coverage is not proof of private FULL completion, comprehension, effective harness loading, authority or independent acceptance"}
+
+
+def main(snapshot=None) -> int:
+    try:
+        snapshot = validated_constitution() if snapshot is None else snapshot
+        assert_snapshot_current(snapshot)
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
+        print(f"• constitution package: ✗ {exc}")
+        return 1
+    if snapshot["crosswalk"]["authority"]["state"] != "ENACTED":
+        print("• constitution package: ✗ proposed identity is not enacted authority")
+        return 1
+    ok = _pin(
+        "1_Vision.md", VISION_SHA256, "vision pin",
+        "restore 1_Vision.md verbatim, or re-seat the pin via the covenant's amendment process — never here alone",
+    )
+    ok = _pin(
+        "CAMPAIGN_CONTRACT.md", CONTRACT_SHA256, "contract pin",
+        "the mission contract is founder-amendment-only (E19.7 v1.20); re-pin only with his written amendment (D-077/D-078)",
+    ) and ok
+    ok = _pin(
+        "exchange/MERGED_FLOORS_PROPOSAL.md", FLOORS_SHA256, "floors pin",
+        "the ratified AC floors are a START MANIFEST member (D-058/D-078); lowering a floor requires a founder-recorded amendment with evidence, re-pinned in the same act",
+    ) and ok
+    ok = check_section22(snapshot) and ok
+    missing = [f for f in CANONICAL if not os.path.exists(f)]
+    if missing:
+        print(f"• canonical set: ✗ missing {missing}")
+        ok = False
+    else:
+        print("• canonical set: ✓ all present")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

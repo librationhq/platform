@@ -1,0 +1,38 @@
+{
+  "state": "UNAPPLIED_INTERMEDIATE",
+  "targets": [
+    {
+      "target": "tools/session.py",
+      "candidate": "tools__session.patch.txt",
+      "format": "unified-diff",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_bytes": 202502,
+      "base_sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60",
+      "post_bytes": 204562,
+      "post_sha256": "c0a5489718995763e5171203a558711eadce66a0fd48c12ef33daa7333c5447d"
+    },
+    {
+      "target": "exchange/STANDING_AUTHORITY.md",
+      "candidate": "exchange__STANDING_AUTHORITY.patch.txt",
+      "format": "unified-diff",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_bytes": 23398,
+      "base_sha256": "9eea1bb7e46915dca379607cbf4ed43b3181ac3544e6fbb24472e3f1e6fcf74e",
+      "post_bytes": 25209,
+      "post_sha256": "ba17c135ad287780aa7a0850b3c1bf27aafb0985fd1a6e8b415e25d846ffec10"
+    },
+    {
+      "target": "exchange/THE_HANDOFF.md",
+      "candidate": "exchange__THE_HANDOFF.patch.txt",
+      "format": "unified-diff",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_bytes": 149650,
+      "base_sha256": "c497bff92e9ace0797e6413e31836a1a3ffb487927d734bfbb9593ee45bbaf7c",
+      "post_bytes": 150640,
+      "post_sha256": "07f3b143bcfa78f60f3bf6afa5fa7854a86a3fc3de5e1a9857afb01e8d8faeb3"
+    }
+  ],
+  "recorded_reading_limit": "Cannot prove comprehension or effective harness loading; separate actual witness owed",
+  "partial_checker_dependency": "Exact current partial freeze; root/N named cures must be joined before whole freeze",
+  "native_commands_unrun": true
+}

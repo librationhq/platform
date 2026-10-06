@@ -1,0 +1,902 @@
+{
+  "schema": "INSTRUCTION-REDESIGN-PROPOSAL-v1",
+  "status": "UNAPPLIED_NOT_ENACTED_NOT_ACCEPTED",
+  "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "targets": [
+    {
+      "target": ".claude/hooks/libration-initiate.sh",
+      "candidate": ".claude__hooks__libration-initiate.sh.proposed",
+      "format": "postimage",
+      "mode": "100755",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "906511ed294a3e06edf496985a179b7d23ca6cb6",
+        "bytes": 3601,
+        "sha256": "6f9b31524a9bb9df0045d942de1d2b73b17650a1fbe7ebb4faec301ff1c645da",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 828,
+        "sha256": "a017b210a1b08a4249fff44e1848779438e72498c34be3b44e7cadde99584574"
+      },
+      "postimage": {
+        "bytes": 828,
+        "sha256": "a017b210a1b08a4249fff44e1848779438e72498c34be3b44e7cadde99584574",
+        "lines": 11
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": ".cursor/rules/libration-campaign.mdc",
+      "candidate": ".cursor__rules__libration-campaign.mdc.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "ee01413de7630031a31ebcfb58c68524e50981b5",
+        "bytes": 3423,
+        "sha256": "3dfe7a5cd3099bb487afd23611079feab48be7afc7027af1f3fd6a0babacf6ec",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 296,
+        "sha256": "01381fce8268902b227dbd7346e95b1475d367f38172d6262ce707949db93dcf"
+      },
+      "postimage": {
+        "bytes": 296,
+        "sha256": "01381fce8268902b227dbd7346e95b1475d367f38172d6262ce707949db93dcf",
+        "lines": 9
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": ".devin/rules/libration-campaign.md",
+      "candidate": ".devin__rules__libration-campaign.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "e7cbe5c909ae9dc9a6d6d50ee6aa719bcca02315",
+        "bytes": 887,
+        "sha256": "b5ee66ab667f1419938dcaeca1a376c9f36ad763bdea801faf39f3e190fc86fc",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 223,
+        "sha256": "f6e3c1498560d65a8fb2388e71c0eda88bbd1d571a685c044250f6377d8a610d"
+      },
+      "postimage": {
+        "bytes": 223,
+        "sha256": "f6e3c1498560d65a8fb2388e71c0eda88bbd1d571a685c044250f6377d8a610d",
+        "lines": 7
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": ".github/workflows/ai-code-gates.yml",
+      "candidate": ".github__workflows__ai-code-gates.yml.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "828ac163ad5c336b2a44591654511c0c33b1e5b8",
+        "bytes": 8848,
+        "sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 8866,
+        "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15"
+      },
+      "postimage": {
+        "bytes": 8866,
+        "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15",
+        "lines": 194
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": ".gitignore",
+      "candidate": ".gitignore.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "43c2b8e0e58c70a9786999a30f30a76acad5a391",
+        "bytes": 175,
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 175,
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+      },
+      "postimage": {
+        "bytes": 175,
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac",
+        "lines": 11
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": ".windsurf/rules/libration-campaign.md",
+      "candidate": ".windsurf__rules__libration-campaign.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "e7cbe5c909ae9dc9a6d6d50ee6aa719bcca02315",
+        "bytes": 887,
+        "sha256": "b5ee66ab667f1419938dcaeca1a376c9f36ad763bdea801faf39f3e190fc86fc",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 223,
+        "sha256": "f6e3c1498560d65a8fb2388e71c0eda88bbd1d571a685c044250f6377d8a610d"
+      },
+      "postimage": {
+        "bytes": 223,
+        "sha256": "f6e3c1498560d65a8fb2388e71c0eda88bbd1d571a685c044250f6377d8a610d",
+        "lines": 7
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "3_Engineering.md",
+      "candidate": "3_Engineering.md.r3.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "0917603f2800ae5f87f7f40ac4604c5e0df254f5",
+        "bytes": 261483,
+        "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 213826,
+        "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+      },
+      "postimage": {
+        "bytes": 213826,
+        "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+        "lines": 1111
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "AGENTS.md",
+      "candidate": "AGENTS.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "4b17bcd7d58594ae9eea301ba56a4930bda27ae2",
+        "bytes": 16648,
+        "sha256": "a817935ff38b11bd49df8f6f841550e71d06cd5d249dde8d5187c4d05d19b9ed",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 9963,
+        "sha256": "fc88b684c258d8a28715dfa436711be3be2b8493df74b2a846b71052b107c084"
+      },
+      "postimage": {
+        "bytes": 9963,
+        "sha256": "fc88b684c258d8a28715dfa436711be3be2b8493df74b2a846b71052b107c084",
+        "lines": 164
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "CAMPAIGN_CONTRACT.md",
+      "candidate": "CAMPAIGN_CONTRACT.patch.txt",
+      "format": "unified-diff",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "0117694855a0174a3aa23da72c79725dd147eec9",
+        "bytes": 23902,
+        "sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 4398,
+        "sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa"
+      },
+      "postimage": {
+        "bytes": 28088,
+        "sha256": "179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1",
+        "lines": 289
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "CLAUDE.md",
+      "candidate": "CLAUDE.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "8366e0ecc05ecb83e666139e563914cab01998c6",
+        "bytes": 16557,
+        "sha256": "63106eb4245bfbdd7e5296f373bd46243636dc4ceef7968ff9159d16dbbd37f0",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 11,
+        "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+      },
+      "postimage": {
+        "bytes": 11,
+        "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+        "lines": 1
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "START_HERE.md",
+      "candidate": "START_HERE.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "17fdb2b4df46e96810460f440179e4f7aaca1bad",
+        "bytes": 10074,
+        "sha256": "48a59371618b403e188e26754faeaf07b1d6e36391bb22067e77ed633d818e69",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 2331,
+        "sha256": "cb8e8e2bde3ca0b746e9a4e6cdc69d28efe36dc94b5d10525d482b47cbd7b9c8"
+      },
+      "postimage": {
+        "bytes": 2331,
+        "sha256": "cb8e8e2bde3ca0b746e9a4e6cdc69d28efe36dc94b5d10525d482b47cbd7b9c8",
+        "lines": 41
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "constitution/EXECUTABLES.md",
+      "candidate": "constitution__EXECUTABLES.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": null,
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "absent": true
+      },
+      "candidate_identity": {
+        "bytes": 69289,
+        "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+      },
+      "postimage": {
+        "bytes": 69289,
+        "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3",
+        "lines": 1326
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "evals/check_pins.py",
+      "candidate": "evals__check_pins.py.r3.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "6dcf45a51028fe73606ae4dee892d24ce4bdf0e1",
+        "bytes": 17616,
+        "sha256": "93b66c7a197db67fad2fc3ddeb8a8a3b99a7c853bf74f58034049aee7c9c746b",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 40328,
+        "sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c"
+      },
+      "postimage": {
+        "bytes": 40328,
+        "sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c",
+        "lines": 719
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "evals/run_evals.py",
+      "candidate": "evals__run_evals.py.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "0ee6f54f5d8e598820470af9eec3a2866984cfd7",
+        "bytes": 19408,
+        "sha256": "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 20899,
+        "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62"
+      },
+      "postimage": {
+        "bytes": 20899,
+        "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62",
+        "lines": 362
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "evals/statespec_shards.py",
+      "candidate": "evals__statespec_shards.py.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "26c4e1e4bdca9e1fa1780675437e79c19fe367bb",
+        "bytes": 29014,
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 29014,
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+      },
+      "postimage": {
+        "bytes": 29014,
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+        "lines": 550
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "exchange/STANDING_AUTHORITY.md",
+      "candidate": "exchange__STANDING_AUTHORITY.patch.txt",
+      "format": "unified-diff",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "a2a047d3fad95b24c44659ea4af8ccb774207290",
+        "bytes": 23398,
+        "sha256": "9eea1bb7e46915dca379607cbf4ed43b3181ac3544e6fbb24472e3f1e6fcf74e",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1983,
+        "sha256": "322b67d90f9ec86e1ee8a4d591f2323d723be36682140ee77feda38f1ca30edc"
+      },
+      "postimage": {
+        "bytes": 25209,
+        "sha256": "ba17c135ad287780aa7a0850b3c1bf27aafb0985fd1a6e8b415e25d846ffec10",
+        "lines": 373
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "exchange/THE_HANDOFF.md",
+      "candidate": "exchange__THE_HANDOFF.patch.txt",
+      "format": "unified-diff",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "127cf16ebc21586d9f8172955caac79a88c653bd",
+        "bytes": 149650,
+        "sha256": "c497bff92e9ace0797e6413e31836a1a3ffb487927d734bfbb9593ee45bbaf7c",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1140,
+        "sha256": "893658530deb924a824a4dfbc95fa4f9f2b0e7d2d70eefb318940d8c3ce538bc"
+      },
+      "postimage": {
+        "bytes": 150640,
+        "sha256": "07f3b143bcfa78f60f3bf6afa5fa7854a86a3fc3de5e1a9857afb01e8d8faeb3",
+        "lines": 2575
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "exchange/constitution-history/R229-CROSSWALK.md",
+      "candidate": "exchange__constitution-history__R229-CROSSWALK.md.r3.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": null,
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "absent": true
+      },
+      "candidate_identity": {
+        "bytes": 43017,
+        "sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048"
+      },
+      "postimage": {
+        "bytes": 43017,
+        "sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048",
+        "lines": 1750
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "loop.sh",
+      "candidate": "loop.sh.proposed",
+      "format": "postimage",
+      "mode": "100755",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "f012e310dc16f19bdc95e329f6864b68b18937ff",
+        "bytes": 5231,
+        "sha256": "b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 5368,
+        "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21"
+      },
+      "postimage": {
+        "bytes": 5368,
+        "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21",
+        "lines": 112
+      },
+      "classification": "reserved-source"
+    },
+    {
+      "target": "packages/spine/tests/test_door_files.py",
+      "candidate": "packages__spine__tests__test_door_files.py.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "816071aea91baa310b4b5980d9758872192dc105",
+        "bytes": 8740,
+        "sha256": "9e03e4ba3549940d5c728a97043280a47c5d27fd2a52c3dcef6933851f761212",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 5588,
+        "sha256": "afeb0426be35df21482082a6cc575873b97be7e7748f34d7ac0915745e12afca"
+      },
+      "postimage": {
+        "bytes": 5588,
+        "sha256": "afeb0426be35df21482082a6cc575873b97be7e7748f34d7ac0915745e12afca",
+        "lines": 110
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "packages/spine/tests/test_section22_seal.py",
+      "candidate": "packages__spine__tests__test_section22_seal.r3.patch.txt",
+      "format": "unified-diff",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "388223e1f13676825d4bb2783e955a9d3a10f2a0",
+        "bytes": 31779,
+        "sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 8568,
+        "sha256": "5247e37aaf3a24d64cfa849956bf177743032ba31c7e84662b7c7bf72208eaab"
+      },
+      "postimage": {
+        "bytes": 35832,
+        "sha256": "8d7da8f35a6a3e20a1f7fcfd9623b317a15e47d6a8fa3cc217a6dbb298aa0202",
+        "lines": 620
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "packages/spine/tests/test_session_tool.py",
+      "candidate": "packages__spine__tests__test_session_tool.r2.patch.txt",
+      "format": "unified-diff",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "c2069447a1f6d25d3490c1540d0fdacb0d1cdcaf",
+        "bytes": 167602,
+        "sha256": "e8b878845aaab5e8bb31117d831e26b11ca67174eac3deb51b46d971d56e4517",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 11540,
+        "sha256": "fbe33be92828d1df5bf2041ee594f85d02912a59df1a6b7d9aad12e1d3bebc57"
+      },
+      "postimage": {
+        "bytes": 169603,
+        "sha256": "2d3e766eb75c5f017e3e6e410df27143fe4459834e1340c20fdc4cfa6e920f05",
+        "lines": 3242
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/aider.md",
+      "candidate": "session__harness__aider.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "86e0764180ce64879d1832bf92a403f909afe8b1",
+        "bytes": 6593,
+        "sha256": "fdf65bae6e31a98b8f4895a4512c247a178687bcaaf30794a836fd5be239556c",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1651,
+        "sha256": "213afcf1b63fe1b4421a7dfd174f07dfa7deb35c12d5318e826965357aeb7305"
+      },
+      "postimage": {
+        "bytes": 1651,
+        "sha256": "213afcf1b63fe1b4421a7dfd174f07dfa7deb35c12d5318e826965357aeb7305",
+        "lines": 32
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/bare-terminal.md",
+      "candidate": "session__harness__bare-terminal.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "4a9e6814a9e382dc1b9d786bb3eaba0b648cbb19",
+        "bytes": 7555,
+        "sha256": "69f33fa9a5d6effe8cec44e4f2b224733b52e61c991c0a48ab6a9c71c2adb031",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1667,
+        "sha256": "747f1d231ed71971d768ef49d3ccf22ba54657bf5df55559f030210b837ab086"
+      },
+      "postimage": {
+        "bytes": 1667,
+        "sha256": "747f1d231ed71971d768ef49d3ccf22ba54657bf5df55559f030210b837ab086",
+        "lines": 32
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/claude-code.md",
+      "candidate": "session__harness__claude-code.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "fba5802ad5413db71bd96e50ce134a925f2918e4",
+        "bytes": 6334,
+        "sha256": "190d6b99d607ceaadf3c606cdbb57f1270e76da6bb66b254f1577240d5b89247",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1670,
+        "sha256": "0c5bf388fda03c6f2163a100be7c39ff6709e3473e9a285673dd8c36d152f98f"
+      },
+      "postimage": {
+        "bytes": 1670,
+        "sha256": "0c5bf388fda03c6f2163a100be7c39ff6709e3473e9a285673dd8c36d152f98f",
+        "lines": 30
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/codex.md",
+      "candidate": "session__harness__codex.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "187bd37fca89d97e138c03aaab14aca24d23eee0",
+        "bytes": 7967,
+        "sha256": "7d6394f55cce059d8be25834fbb98cc644d8ab0baec6a6fa2ae02c0c884e41c4",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1883,
+        "sha256": "89913c1944fb14fc7baa14ed5fbb0520b3631f07e79f34b9db8dbd36c5034b31"
+      },
+      "postimage": {
+        "bytes": 1883,
+        "sha256": "89913c1944fb14fc7baa14ed5fbb0520b3631f07e79f34b9db8dbd36c5034b31",
+        "lines": 34
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/copilot.md",
+      "candidate": "session__harness__copilot.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "d322e851555f0a633e7d97b5981985ea6d63da6d",
+        "bytes": 6923,
+        "sha256": "c06aa0236f5a78401484ef978625843f6be20ed53c5b569a91d9cfb59a308d23",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1655,
+        "sha256": "e7cf52cda854df89a92dcd8003c90ab7650219391667eced52c205049e917561"
+      },
+      "postimage": {
+        "bytes": 1655,
+        "sha256": "e7cf52cda854df89a92dcd8003c90ab7650219391667eced52c205049e917561",
+        "lines": 32
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/cursor.md",
+      "candidate": "session__harness__cursor.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "ce6bb1836c746ed4293b4628a889f6317908b254",
+        "bytes": 10559,
+        "sha256": "9ffca2d17147042176dcfcb1556eefe6b1370e34d35d739b450e828d828ae176",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1653,
+        "sha256": "02b265d1bd477f75c27a93ae9c1f694f8f593eacf2c8a6b8b6a3cca13d3b4b57"
+      },
+      "postimage": {
+        "bytes": 1653,
+        "sha256": "02b265d1bd477f75c27a93ae9c1f694f8f593eacf2c8a6b8b6a3cca13d3b4b57",
+        "lines": 32
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/devin.md",
+      "candidate": "session__harness__devin.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "e296df2ee45ae886ec96acf333a60c2b7ab57616",
+        "bytes": 1204,
+        "sha256": "2e8c8fb86f0af466460ab660dc14adec6f9856ced8df7a3166003b458d01b56a",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 319,
+        "sha256": "7950137d249ca3d04ec2e238d8be3675fcca83452d88f5b729dedd79e78cfbcb"
+      },
+      "postimage": {
+        "bytes": 319,
+        "sha256": "7950137d249ca3d04ec2e238d8be3675fcca83452d88f5b729dedd79e78cfbcb",
+        "lines": 6
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/generic.md",
+      "candidate": "session__harness__generic.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "2afe7f478a2d7c12b0fe5d238e8bc489a95cabb1",
+        "bytes": 7259,
+        "sha256": "2ac591cc2646e304a32cc8f08114e997b80bc7905c33c51d9de6c32c39083c3d",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1655,
+        "sha256": "086cb74e98d22a9bbb67bb1e91c88661f09c1f524df93c15dffd3ded16dc31c3"
+      },
+      "postimage": {
+        "bytes": 1655,
+        "sha256": "086cb74e98d22a9bbb67bb1e91c88661f09c1f524df93c15dffd3ded16dc31c3",
+        "lines": 32
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "session/harness/windsurf.md",
+      "candidate": "session__harness__windsurf.md.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "6af0bc8d1b7d0481b400fdae10c31b072e79684b",
+        "bytes": 7184,
+        "sha256": "e6879dbd3c8a157c5ae048f2d97f0574090bfe3438a9e84a227b7b43490c9bee",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 1657,
+        "sha256": "2ba4ef085a6eb6302efb4b63fbb40bcf1f4fc1522f79c57a7e1bc5220fe92ce8"
+      },
+      "postimage": {
+        "bytes": 1657,
+        "sha256": "2ba4ef085a6eb6302efb4b63fbb40bcf1f4fc1522f79c57a7e1bc5220fe92ce8",
+        "lines": 32
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "tools/mirror_check.py",
+      "candidate": "tools__mirror_check.py.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "ee1a11fd8ffb4986e7020d767914304e7ddcd544",
+        "bytes": 7351,
+        "sha256": "1f1ed6b0a03102258ce000e240e73b9ba22014182e2b5d647824f468bc31f857",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 6572,
+        "sha256": "6b72e620528733d03f1cfcdf26f06e6bfd06236b2bf3279c4fc13728e206a6a8"
+      },
+      "postimage": {
+        "bytes": 6572,
+        "sha256": "6b72e620528733d03f1cfcdf26f06e6bfd06236b2bf3279c4fc13728e206a6a8",
+        "lines": 139
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "tools/session.py",
+      "candidate": "tools__session.r3.patch.txt",
+      "format": "unified-diff",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": "7a83b97c723c56b6c5f342bd696754b805d75037",
+        "bytes": 202502,
+        "sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60",
+        "absent": false
+      },
+      "candidate_identity": {
+        "bytes": 28002,
+        "sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965"
+      },
+      "postimage": {
+        "bytes": 208858,
+        "sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2",
+        "lines": 3907
+      },
+      "classification": "coordinated-consumer-or-public-record"
+    },
+    {
+      "target": "exchange/constitution-history/R229-PUBLIC-LAW-CASES.md",
+      "candidate": "exchange__constitution-history__R229-PUBLIC-LAW-CASES.md.r3.proposed",
+      "format": "postimage",
+      "mode": "100644",
+      "base": {
+        "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "blob": null,
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "absent": true
+      },
+      "candidate_identity": {
+        "bytes": 48479,
+        "sha256": "c5a349c61b719002eb64e3a4cfccbb530aa30faa81fbd6f869958a694aecc90d"
+      },
+      "postimage": {
+        "bytes": 48479,
+        "sha256": "c5a349c61b719002eb64e3a4cfccbb530aa30faa81fbd6f869958a694aecc90d",
+        "lines": 352
+      },
+      "classification": "coordinated-portable-public-case-record"
+    }
+  ],
+  "history_copy": {
+    "target": "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+    "source_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "source_path": "3_Engineering.md",
+    "bytes": 261483,
+    "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+    "operation": "exclusive exact public copy at approved enactment; refuse occupied mismatch; historical original remains untouched"
+  },
+  "unchanged_dependencies": [
+    {
+      "path": "1_Vision.md",
+      "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "mode": "100644",
+      "blob": "822dd7236fdfdcad61e209ada62e7697881423a6",
+      "bytes": 24786,
+      "status": "unchanged nominated dependency; no new body read"
+    },
+    {
+      "path": "packages/spine/tests/test_adapter_sources.py",
+      "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "mode": "100644",
+      "blob": "74c6fe23608f2bb731da4ed95460aac305f62ec2",
+      "bytes": 25436,
+      "status": "unchanged nominated dependency; no new body read"
+    },
+    {
+      "path": ".claude/settings.json",
+      "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "mode": "100644",
+      "blob": "1c46b927a57540536ead322bc13ea6ce1876b524",
+      "bytes": 233,
+      "status": "unchanged nominated dependency; no new body read"
+    },
+    {
+      "path": "scripts/land.sh",
+      "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "mode": "100755",
+      "blob": "e0b3f24be1c0833a592e8f4dc00fa5d58e82c802",
+      "bytes": 32928,
+      "status": "unchanged nominated dependency; no new body read"
+    }
+  ],
+  "authority_state": {
+    "state": "DRAFT_NOT_ENACTED",
+    "policy": {
+      "path": "exchange/RULINGS_2026-09-30.md",
+      "heading": "229 · BOUNDED CONSTITUTION ROOT AND SEALED EXECUTABLE COMPANION",
+      "lines": [
+        800,
+        846
+      ],
+      "instruction_redesign": "Founder mandate 2026-10-07; inactive composed proposal, no reserved enactment yet"
+    },
+    "effective_source": "main:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+    "enactment": null
+  },
+  "actual_enactment": null,
+  "source_manifest": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290  3_Engineering.md\ne59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3  constitution/EXECUTABLES.md\n",
+  "source_manifest_sha256": "9db8da1dd55b5b9e430e6324215f1174c54031d64bdb0648257929478a59409b",
+  "five_body_manifest": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62  evals/run_evals.py\n581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21  loop.sh\n",
+  "five_body_manifest_sha256": "2cd83f5eed6ade45e0897857f972cd1ea80e813b51eb14b4f2e392c00aa56364",
+  "enforcement_root_sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c",
+  "observed_author_checks": {
+    "static_ast_parsed": [
+      "evals/check_pins.py",
+      "evals/run_evals.py",
+      "evals/statespec_shards.py",
+      "packages/spine/tests/test_door_files.py",
+      "packages/spine/tests/test_section22_seal.py",
+      "packages/spine/tests/test_session_tool.py",
+      "tools/mirror_check.py",
+      "tools/session.py"
+    ],
+    "exact_postimage_and_reverse_join": true,
+    "public_history_crosswalk_complete": true,
+    "Card_unchanged": true,
+    "five_r3_body_copy_equality": true,
+    "partial_subjects_unchanged": true,
+    "target_code_evaluated": false,
+    "tests_run_by_author": false
+  },
+  "superseded_intermediate_records": [
+    "COMPOSITION-METADATA.txt",
+    "CONSUMER-METADATA.txt",
+    "CONSUMER-METADATA-2.txt",
+    "CONSUMER-FINAL-METADATA.txt",
+    "GOVERNANCE-TRANSFORMS.txt",
+    "SEAL-CONSUMER-METADATA.txt"
+  ],
+  "requested_model_roles": "Claude Fable/Max root and Opus/High others; Codex Astra/Max root and Sol/High others; not configured or observed by this proposal",
+  "native_loading_effective_configuration_full_gates_landing": "UNRUN",
+  "supersedes_manifest": {
+    "name": "FINAL-MANIFEST-r2.txt",
+    "bytes": 31717,
+    "sha256": "43b83d11dcb6d9fc5438ce351d2e195a9ad571cf1c8bd0bc6cd3b6592ab999ea"
+  },
+  "source_findings_resolved_prospectively": [
+    "Withdrawn erroneous static finding: frozen missing-gh control already opted into remote. Exact test successor is byte-identical; default no-remote control stays",
+    "Doctor preserves actual World.gh why instead of looking for nonexistent error key"
+  ],
+  "runtime_or_independent_acceptance": false,
+  "r3_findings": {
+    "case_reference": "E4.5 now identifies exact eight-term r3 source and exact historical LAW01–08 full plan; current answers/source applicability and actual witness evidence remain owed",
+    "fixture_manifest": "Exact one-line literal assignment matched; repr value and existing literal callable substitution preserve arbitrary string payload without escape processing; all test ASTs unchanged",
+    "early_seal_guidance": "Moved-body failure still first; its early refusal now retains the existing founder re-seals guidance. Real ENACTED main0 test remains post-seating evidence; synthetic fixtures cannot confer authority"
+  },
+  "case_source_nomination": {
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-R229-EIGHT-LAW-CASE-WITNESS-PLAN-2026-10-02.md",
+    "bytes": 44912,
+    "sha256": "9b7351598becd5e19bd346ba7b31c8915e7a6fbbf1f9a738de245d1cecd0bc9a",
+    "body_read_by_maker": true,
+    "basis": "Root expressly admitted full bounded original read; complete portable representation preserves all operative bytes except one checkout operand, with current rebinding conditions distinct; historical UNRUN and actual new composed applicability unqualified"
+  }
+}

@@ -1,0 +1,106 @@
+# Instruction redesign — final r3 maker handback
+
+UNAPPLIED / UNRUN source successor. All predecessor files and the four repaired
+structural subjects remain immutable. This supersedes only the source-map and
+case/fixture statements identified below; it does not accept its own cures.
+
+## Complete bound result
+
+FINAL-MANIFEST-r3.txt: 33789 bytes,
+56fb17fdc8579ffa22e9520cc629d272849c5fd5d2fa814722c010f9b20238af.
+INVERSE-PATCHES-r3.txt: 581194 bytes,
+7e4910bff74cf8ec48e06a53a49667eab86eb267d3dc40adccf3250597282abc.
+
+These bind 34 targets: the previous complete migration plus one portable public
+eight-case record. All base blobs, modes, bytes/digests, exact postimages/patches,
+derived source/crosswalk/enforcement/session pins and reverse diffs are provided.
+The predecessor manifest-r2, inverses, source candidates and HANDBACK.txt
+(11710/db5c6aa9b9d8107b79acbcc2201c9d03af5d4965e79e6d203ab120e061829700)
+remain the detailed unchanged recommendation, authority and migration basis.
+FOUNDER-MANDATE.txt6908/05aeaff3a4c3c5f78766ec296a80975e6c98dc2737086e1dfa024f94a1a140d9
+preserves root's direct supplied founder-message transcription, not wire identity.
+
+Changed actual source:
+- Root: 213826/2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290.
+- Crosswalk: 43017/fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048.
+- Enforcement root: 40328/0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c.
+- Session postimage: 208858/523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2.
+- Existing seal-test postimage: 35832/8d7da8f35a6a3e20a1f7fcfd9623b317a15e47d6a8fa3cc217a6dbb298aa0202.
+- Portable case record: 48479/c5a349c61b719002eb64e3a4cfccbb530aa30faa81fbd6f869958a694aecc90d.
+
+## Exact independent findings and proposed cures
+
+A found E4.5 claimed the crosswalk contained eight public-law cases. It does not.
+The corrected Check points to the exact existing r3 §8 eight-term list and the
+coordinated complete portable LAW01–08 record; neither is called completed proof.
+
+Root admitted the complete ordinary original plan44912/9b7351598becd5e19bd346ba7b31c8915e7a6fbbf1f9a738de245d1cecd0bc9a.
+The maker read it completely in three bounded contiguous spans, following no
+embedded destination. The public representation retains all eight reader prompts,
+readsets, fixed expectations, prerequisites, counterexamples, observations,
+common protocol, measurement vector, Appendix A and final C1. Only its one
+machine checkout operand is replaced by a portable placeholder. The exact
+original identity, byte span, removed-span digest and replacement are recorded.
+Reversal of that redaction requires the retained authenticated original; the
+account coordinate is not published in the proposed record or inverse.
+The complete old body is explicitly historical f05/r3 evidence.
+
+Current applicability still requires independent binding, particularly:
+LAW03 ordinary-source exception versus reserved source/pin powers;
+LAW06 the actual derived-index/whole-entry/receipt omission interface;
+LAW08 final source/history/crosswalk/enforcement/contract and draft NULL authority.
+LAW01/02/04/05/07 retain every promised condition with current whole-source spans.
+No old line catalog is presented as the final-current index; original protocols
+and C1 are not narrowed. Independent legal answers and actual law-reader
+case/restoration evidence remain owed. Pure fixture behavior is no substitute.
+
+Git metadata establishes the original plan is absent at base maina2, while C HEAD
+contains blob f86657dcbbb336b907b73ce7f4a13f293011b48d. The new coordinate-free
+destination exchange/constitution-history/R229-PUBLIC-LAW-CASES.md is therefore
+an explicit coordinated new target, not an assumed published input. Lawful
+preservation/publication and landing of that exact record remain prerequisites
+for the eventual installed reference. No remote fetch or publication occurred.
+
+N found the seal fixture still expected a parenthesized multiline manifest.
+The new source uses one repr assignment, so that fixture would fail setup
+before the intended faults. The corrected helper matches that exact single-line
+literal assignment and replaces it with repr(manifest), keeping the existing
+callable literal substitution and one-match assertion. All existing test-method
+ASTs and intended first-fault assertions are unchanged.
+
+N additionally found early moved-body refusal returned before the original T1
+re-seal guidance. The early path now retains the complete original named failure
+and adds the lawful founder re-seals guidance; it still exits1. No assertion was
+weakened and no proposed bytes confer authority. T4's real-tree ENACTED main0
+remains post-seating evidence. Any earlier pure fixture must explicitly bind
+synthetic inert authority; it cannot vest this real DRAFT/NULL proposal.
+
+## Evidence and next boundary
+
+Observed here: exact source read/hash, lossless body representation except the
+one declared operand, AST parsing of the three changed Python postimages,
+inert regex/literal data joins, unchanged existing test-method ASTs, exact
+base/inverse joins and regenerated source/crosswalk/load pins. Card, unchanged
+companion/five-body choices and entry/root/combined budgets remain intact.
+No candidate helper, loader, test, model, native/resource, DB/SQL or restoration
+was evaluated or executed by this author.
+
+The separately accepted structural11-method/30-context/61-observation proof
+remains reusable at its exact scope; those four sources were not changed or
+rerun. Original setup, capture and residue limitations stay on their records.
+A/N/root independently review these actual r3 cures and the complete migration.
+
+The detailed first recommendation remains one canonical entry plus exact
+policy-free adapter and coordinated amendments; second-best is retaining the
+current operative sources until the whole reviewed composition is ready.
+All specific holds, actor/once-only stops, paid/provider approval, requested
+versus effective model distinction, two required landing signoffs, Card/Vision
+and floors remain. Pre-change machinery/whole-arc/open-findings/live-guard/latest
+witness requirements, actual private reading, independent current case binding,
+full gates/CI/native harness loading/effective Max, public-clone restoration,
+reserved exact seating and normal landing/main reproduction are unproved here.
+
+Root must qualify the finite next pure fixture programme before execution;
+the source freezes and prior results create no command or runtime grant.
+No active file, branch, index, commit, push or publication changed. The maker
+stops at this exact frozen handback for different review.

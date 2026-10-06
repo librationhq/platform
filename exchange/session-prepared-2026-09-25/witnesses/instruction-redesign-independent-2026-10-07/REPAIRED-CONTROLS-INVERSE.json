@@ -1,0 +1,46 @@
+{
+  "inert_ast_compile_only": true,
+  "inverse_exact": true,
+  "ordered_replacements": [
+    {
+      "new": "    def require_refusal(self, root, checker, door, case):\n        # Named structural reasons must reach both real verifier and gate.\n        # A Git metadata/setup failure is incomplete and earns no refusal credit.\n        if case in (\"CRLF adapter\", \"CR adapter\", \"duplicate adapter\", \"redirected adapter\"):\n            reason = \"CLAUDE.md must be exactly\"\n        elif case in (\"inline cycle\", \"inline redirect\", \"line-leading cycle\", \"inline code\", \"fenced code\"):\n            reason = \"AGENTS.md may not\"\n        elif case in (\"missing adapter\", \"missing canonical\", \"symlink canonical\", \"symlink adapter\"):\n            name = \"CLAUDE.md\" if case in (\"missing adapter\", \"symlink adapter\") else \"AGENTS.md\"\n            reason = name + \": missing or not a regular nonsymlink root file\"\n        elif case == \"duplicate heading\": reason = \"AGENTS.md requires exactly one\"\n        elif case == \"bytes boundary plus one\": reason = \"AGENTS.md exceeds the 10240-byte entry budget\"\n        elif case == \"lines boundary plus one\": reason = \"AGENTS.md exceeds the 200-line entry budget\"\n        elif case == \"empty canonical\": reason = \"AGENTS.md is empty\"\n        elif case == \"invalid UTF8\": reason = \"AGENTS.md: unreadable UTF-8:\"\n        else: reason = \"tracked instruction surfaces must be exactly root AGENTS.md and CLAUDE.md\"\n",
+      "old": "    def require_refusal(self, root, checker, door, case):\n"
+    },
+    {
+      "new": "        self.assertIsNotNone(error, \"actual gate failed to propagate refusal: \" + case)\n        OBSERVATIONS[-1][\"expected_structural_reason\"] = reason\n        incomplete = (\"filenames unavailable\", \"invalid tracked filename\", \"duplicate tracked filename\")\n        self.assertFalse(any(token in failure for failure in failures for token in incomplete),\n                         \"metadata/setup refusal is not structural credit: \" + case)\n        self.assertTrue(any(reason in failure for failure in failures),\n                        \"named structural reason differs: \" + case)\n        self.assertIn(reason, str(error), \"actual gate structural reason differs: \" + case)\n",
+      "old": "        self.assertIsNotNone(error, \"actual gate failed to propagate refusal: \" + case)\n"
+    },
+    {
+      "new": "def test_literal_code_import_examples_are_refused_by_no_at_constraint(self):",
+      "old": "def test_literal_code_import_examples_are_not_active_imports(self):"
+    },
+    {
+      "new": "                self.require_refusal(root, checker, door, case)\n\n    def test_tracked_claude_directory_symlinks_are_refused_without_target_reads(self):\n        for relative in (\".claude/rules\", \".claude\"):\n            with self.subTest(case=relative), fixture() as (root, checker, door):\n                self.require_valid(root, checker, door, relative + \" baseline\")\n                # The empty target is owned by this fixture. No target listing,\n                # policy read or traversal is performed by this witness.\n                target = root.parent / \"unread-owned-policy-directory\"\n                target.mkdir(mode=0o700)\n                link = root / relative\n                link.parent.mkdir(parents=True, exist_ok=True)\n                link.symlink_to(target, target_is_directory=True)\n                self.assertTrue(stat.S_ISLNK(os.lstat(link).st_mode))\n                git(root, \"add\", \"--all\")\n                for name in (\"AGENTS.md\", \"CLAUDE.md\"):\n                    self.assertEqual(STATE[\"bodies\"][name], (root / name).read_bytes())\n                self.require_refusal(root, checker, door, relative)\n\n    def test_declared_tracked_only_limit_and_ordinary_file",
+      "old": "                self.require_valid(root, checker, door, case)\n\n    def test_declared_tracked_only_limit_and_ordinary_file"
+    },
+    {
+      "new": "    \"test_literal_code_import_examples_are_refused_by_no_at_constraint\",\n    \"test_tracked_claude_directory_symlinks_are_refused_without_target_reads\",\n    \"test_declared_tracked_only_limit_and_ordinary_file\")",
+      "old": "    \"test_literal_code_import_examples_are_not_active_imports\",\n    \"test_declared_tracked_only_limit_and_ordinary_file\")"
+    },
+    {
+      "new": "    if selection != \"repaired-controls\":\n",
+      "old": "    if selection not in (\"frozen-defects\", \"repaired-controls\"):\n"
+    },
+    {
+      "new": "    if subject_pins == ORIGINAL_PINS:\n        raise ValueError(\"original defect subject cannot qualify repaired controls\")\n",
+      "old": "    if selection == \"frozen-defects\" and subject_pins != ORIGINAL_PINS:\n        raise ValueError(\"original immutable partial freeze required for discrimination\")\n"
+    },
+    {
+      "new": "    names = ALL_METHODS\n",
+      "old": "    names = FAULT_METHODS if selection == \"frozen-defects\" else ALL_METHODS\n"
+    }
+  ],
+  "original": {
+    "bytes": 14768,
+    "sha256": "360ddb77ed7206bdae1d8c66016d69c29404f2a63f26d71cdef773f9d14778b9"
+  },
+  "successor": {
+    "bytes": 17663,
+    "sha256": "a67870291287128c3a67d2b48ccc05e89768380f8254fbb6dc9c6acec74b5bff"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "state": "UNAPPLIED_INTERMEDIATE",
+  "target": {
+    "target": "packages/spine/tests/test_section22_seal.py",
+    "candidate": "packages__spine__tests__test_section22_seal.patch.txt",
+    "base_sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0",
+    "post_sha256": "805a7c152b38c7ba7ca3e8405c79d50f0587930550be4caafd03739148ba2e1e",
+    "post_bytes": 35736
+  },
+  "enforcement_root": {
+    "bytes": 40120,
+    "sha256": "b3e4e39e36376a479fd4a9e660d872716dbd17452958fc87d18eee9e42f10faa"
+  },
+  "semantic_scope": "Existing seal assertions rebound to coherent fixed root/companion/history/crosswalk fixtures with explicit inert synthetic authority; independent extractor and named first-fault diagnostics preserved",
+  "actual_seating_row_label_and_authority": "Still PROPOSED/NULL; exact reserved seating transforms remain owed",
+  "code_not_executed": true
+}

@@ -1,0 +1,65 @@
+--- a/CAMPAIGN_CONTRACT.md
++++ b/CAMPAIGN_CONTRACT.md
+@@ -228 +228,62 @@
+   (D1 answer 1, D2 answers 2 and 29, D9 answer 28), landed with the records.
++
++
++## Amendment 3 — repository instruction redesign (PROPOSED, NOT ENACTED)
++
++This exact prospective amendment implements the founder's 2026-10-07 redesign
++mandate only when its recorded reserved enactment adopts the final composed
++source identities. The live mandate already retains both required independent
++landing signoffs; no re-selection is requested. Until seating, this proposal
++does not replace current sealed text or release any held operation.
++
++**Ordinary engineering and responsibility.** The narrow repository-engineering
++exception in the composed constitution's E8.12 and §21 supersedes charter §II's
++single signing hand and §IV's reviewer/report-only phrasing only insofar as a named
++ordinary maker may complete its pre-existing bounded charge, preserve local
++commits and ordinary records on its owned isolated branch. The orchestrator
++retains goal/authority/integration accountability; independent checkers accept
++none of their own authorship or cures. Charge scope and permitted effects must
++exist before work. Local commits confer no landing, resource or reserved power.
++No prose charge is presented as a mechanically computed envelope. The original
++cliff/runtime capability, consumable, expiry, cascade and E9.3 controls survive.
++Test authoring is covered as source work. An already explicitly approved and
++qualified local fictional test programme may be delegated only if its existing
++grant permits this actor/delegation, retaining all original runtime, resources,
++inputs, lifetime, custody, refusal and review requirements. Such a covered
++execution needs no second approval solely because it is delegated. This amendment
++creates, transfers and renews no runtime or actor-specific permission.
++
++**Models and effort.** This prospectively supersedes the charter's LAW0 and
++§II/§IV maximum-for-every-worker/strongest-class defaults only for the requested
++role matrix: Claude Code orchestrator Fable-class/Max and others Opus-class/High;
++Codex orchestrator Astra-class/Max and others Sol-class/High. Deep reasoning,
++verification, independence, adversarial scope and actual model qualification
++remain required. Unavailable/effective settings are disclosed, not fabricated.
++A file does not configure a harness, expand cliff-path model scope, or authorize
++a model call. Paid runs still require explicit approval despite removed ceilings.
++
++**Landing.** Both required independent approving nonmaker signoffs, applicable
++instrument bypass review, green final local gate and required CI, retrievable
++prior basis and normal permitted merge remain required. Could-not-judge is
++recorded, never approval; a judging refusal blocks. After authorized landing
++verify clean local main synchronization and actual integrated revision; complete
++required clean-checkout reproduction. Existing fetch/actor/once-only holds stay.
++
++**Composed START MANIFEST.** The current engineering package after lawful seating
++is exactly fixed root 3_Engineering.md plus constitution/EXECUTABLES.md, with a
++total sorted two-source manifest/hash outside both sources. The Vision and exact
++Card remain separately pinned; the total five-body executable manifest/seal and
++independent check_pins enforcement root remain independent verification surfaces.
++The exact public prior snapshot and current/history crosswalk are pinned and
++required for restoration. This replaces only the old single-file executable home
++in the manifest row. R229/R227/R165/Python3.14 decisions are reused; full source,
++loader, omission, reading, restoration and public-clone proof remains owed.
++Final source/body/crosswalk/enforcement-root/contract pins are derived from actual
++reviewed bytes, recorded together out of band under D-078 and seated only by the
++reserved founder act. This proposed text supplies no actual enactment digest.
++
++All ratified floors, Card/Vision content, reserved gate/seal/setting powers,
++privacy, accessibility, security, specific holds, real-person/data exclusions,
++paid/provider/activation/deploy boundaries and historical evidence remain.
++Replacing an operative instruction under its amendment is distinct from deleting
++or rewriting evidence/history; the old charter/rulings remain attributed history.

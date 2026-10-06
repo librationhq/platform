@@ -1,0 +1,165 @@
+"""Inactive repaired-controls entry. Root/A qualification precedes execution."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import stat
+import subprocess
+import sys
+import traceback
+import types
+import unittest
+
+WITNESS = 'test_instruction_entry.repaired.r2.py.proposed'
+SELF = 'run_repaired_controls.r1.py.proposed'
+WITNESS_PIN = {'bytes': 17988, 'sha256': '1006ea9ef89b3a6107771a4369c852b56eaf76bbf81f3e30c83c5be6c2b24156'}
+SUBJECTS_PIN = {'bytes': 24267, 'sha256': 'a70a145f35e37f2d18e9b3cd4a493f17d45eba5d9c216951b66d46e33cfea1ce'}
+PYTHON_PIN = {"bytes":52448,"sha256":"cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"}
+GIT_PIN = {"bytes":118640,"sha256":"b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9"}
+NAMES = ('test_intact_frozen_entry_and_actual_gate_pass', 'test_nonexact_adapter_bytes_are_refused', 'test_inline_active_import_cycle_and_redirect_are_refused', 'test_new_tracked_claude_rules_refuse_unchanged_root_pair', 'test_existing_missing_duplicate_redirected_and_cyclic_cases', 'test_tracked_override_nested_local_and_case_shadow', 'test_independent_byte_and_line_boundary_contract', 'test_empty_invalid_utf8_and_symlink_roots_are_refused', 'test_literal_code_import_examples_are_refused_by_no_at_constraint', 'test_tracked_claude_directory_symlinks_are_refused_without_target_reads', 'test_declared_tracked_only_limit_and_ordinary_file')
+CONTEXTS = [('test_nonexact_adapter_bytes_are_refused', {'case': 'CRLF adapter'}), ('test_nonexact_adapter_bytes_are_refused', {'case': 'CR adapter'}), ('test_inline_active_import_cycle_and_redirect_are_refused', {'case': 'inline cycle'}), ('test_inline_active_import_cycle_and_redirect_are_refused', {'case': 'inline redirect'}), ('test_new_tracked_claude_rules_refuse_unchanged_root_pair', {'case': '.claude/rules/operations.md'}), ('test_new_tracked_claude_rules_refuse_unchanged_root_pair', {'case': '.claude/rules/python/style.md'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'missing adapter'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'missing canonical'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'duplicate adapter'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'redirected adapter'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'duplicate heading'}), ('test_existing_missing_duplicate_redirected_and_cyclic_cases', {'case': 'line-leading cycle'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'AGENTS.override.md'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'nested/AGENTS.md'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'nested/CLAUDE.md'}), ('test_tracked_override_nested_local_and_case_shadow', {'case': 'CLAUDE.local.md'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'bytes boundary'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'bytes boundary plus one'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'lines boundary'}), ('test_independent_byte_and_line_boundary_contract', {'case': 'lines boundary plus one'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'empty canonical'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'invalid UTF8'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'symlink canonical'}), ('test_empty_invalid_utf8_and_symlink_roots_are_refused', {'case': 'symlink adapter'}), ('test_literal_code_import_examples_are_refused_by_no_at_constraint', {'case': 'inline code'}), ('test_literal_code_import_examples_are_refused_by_no_at_constraint', {'case': 'fenced code'}), ('test_tracked_claude_directory_symlinks_are_refused_without_target_reads', {'case': '.claude/rules'}), ('test_tracked_claude_directory_symlinks_are_refused_without_target_reads', {'case': '.claude'}), ('test_declared_tracked_only_limit_and_ordinary_file', {'case': 'docs/README.md', 'tracked': True}), ('test_declared_tracked_only_limit_and_ordinary_file', {'case': 'AGENTS.override.md', 'tracked': False})]
+PROCESSES = []  # Original real Git objects retained until actual retirement.
+
+
+def pin(body):
+    return {"bytes":len(body),"sha256":hashlib.sha256(body).hexdigest()}
+
+
+def read(path, expected):
+    if not path.is_absolute() or path.resolve()!=path: raise ValueError("canonical source required")
+    s=os.lstat(path)
+    native_git = path==Path("/usr/bin/git") and expected==GIT_PIN
+    required_links = 78 if native_git else 1
+    if not stat.S_ISREG(s.st_mode) or s.st_nlink!=required_links: raise ValueError("fixed role/link identity mismatch")
+    if native_git and (s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o755): raise ValueError("fixed OS Git ownership/mode mismatch")
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+    with os.fdopen(fd,"rb") as f:
+        opened=os.fstat(f.fileno())
+        if (s.st_dev,s.st_ino)!=(opened.st_dev,opened.st_ino): raise ValueError("opened source changed")
+        body=f.read()
+    z=os.lstat(path)
+    if any(getattr(s,k)!=getattr(z,k) for k in ("st_dev","st_ino","st_mode","st_uid","st_nlink","st_size","st_mtime_ns","st_ctime_ns")): raise ValueError("source changed")
+    if pin(body)!=expected: raise ValueError("source pin mismatch")
+    return body
+
+
+def directory(path, empty=False):
+    s=os.lstat(path)
+    if path.resolve()!=path or not stat.S_ISDIR(s.st_mode) or s.st_uid!=os.getuid() or stat.S_IMODE(s.st_mode)!=0o700: raise ValueError("canonical owner0700 directory required")
+    if empty:
+        with os.scandir(path) as entries:
+            if next(entries,None) is not None: raise ValueError("fresh empty directory required")
+
+
+def environment(run):
+    return {"PATH":"/usr/bin:/bin","LC_ALL":"C","LANG":"C","TZ":"UTC",
+            "TMPDIR":str(run/"tmp"),
+            "GIT_CONFIG_NOSYSTEM":"1","GIT_CONFIG_GLOBAL":"/dev/null",
+            "GIT_CONFIG_SYSTEM":"/dev/null","GIT_TERMINAL_PROMPT":"0"}
+
+
+def command_for(runtime, package, run):
+    # Pure text recipe only; root saves/reviews the completely rendered command.
+    values=" ".join(k+"="+shlex.quote(v) for k,v in environment(run).items())
+    argv=" ".join(shlex.quote(str(x)) for x in (runtime,"-I","-S","-B",package/SELF,package,run))
+    return "umask 077\nset -C\nexec /usr/bin/env -i "+values+" "+argv+" </dev/null >stdout.bin 2>stderr.bin\n"
+
+
+class Result(unittest.TextTestResult):
+    def __init__(self,*a,**k):
+        super().__init__(*a,**k);self.events=[];self.contexts=[];self.original_errors=[]
+    def startTest(self,t): self.events.append(["start",t._testMethodName]);super().startTest(t)
+    def stopTest(self,t): self.events.append(["stop",t._testMethodName]);super().stopTest(t)
+    def addSubTest(self,t,s,e):
+        row={"method":t._testMethodName,"parameters":dict(s.params),"status":"pass"}
+        if e:
+            self.original_errors.append(e)
+            row.update(status="failure" if issubclass(e[0],t.failureException) else "error",
+                       type=e[0].__name__,message=str(e[1]),traceback="".join(traceback.format_exception(*e)))
+        self.contexts.append(row);super().addSubTest(t,s,e)
+
+
+def main():
+    if len(sys.argv)!=3 or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode): raise ValueError("exact isolated no-site no-user-site no-bytecode entry required")
+    package=Path(sys.argv[1]);run=Path(sys.argv[2]);directory(package);directory(run)
+    if Path(__file__).resolve()!=package/SELF or Path.cwd().resolve()!=run: raise ValueError("fixed entry/cwd mismatch")
+    for name in ("tmp","fixtures"): directory(run/name,empty=True)
+    if os.path.lexists(run/"RESULT.json"): raise ValueError("occupied result; no adoption")
+    for name in ("stdout.bin","stderr.bin","COMMAND.txt"):
+        s=os.lstat(run/name)
+        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_nlink!=1 or stat.S_IMODE(s.st_mode)!=0o600: raise ValueError("private saved command/capture custody mismatch")
+    for k,v in environment(run).items():
+        if os.environ.get(k)!=v: raise ValueError("explicit clean environment mismatch")
+    if set(os.environ)-set(environment(run))-{"__CF_USER_TEXT_ENCODING"}: raise ValueError("unexpected environment")
+    runtime=Path(sys.executable)
+    read(runtime,PYTHON_PIN);read(Path("/usr/bin/git"),GIT_PIN)
+    saved=(run/"COMMAND.txt").read_bytes()
+    if saved!=command_for(runtime,package,run).encode(): raise ValueError("complete saved command differs")
+    witness=read(package/WITNESS,WITNESS_PIN)
+    nomination=json.loads(read(package/"REPAIRED-SUBJECTS.json",SUBJECTS_PIN))
+    rows=nomination["repaired_subjects"]
+    bodies={name:r["utf8"].encode() for name,r in rows.items()};pins={name:r["pin"] for name,r in rows.items()}
+    if any(pin(bodies[n])!=pins[n] for n in bodies): raise ValueError("repaired snapshot mismatch")
+    original_popen=subprocess.Popen
+    def retain(*a,**kw):
+        argv=a[0] if a else kw.get("args")
+        cwd=Path(kw["cwd"]).resolve()
+        if kw.get("shell") or kw.get("env") is not None or not cwd.is_relative_to(run/"fixtures"): raise ValueError("unqualified Git execution operands")
+        if not isinstance(argv,(list,tuple)) or len(argv)<4 or argv[0] not in ("git","/usr/bin/git") or list(argv[1:3])!=["-c","core.fsmonitor=false"]: raise ValueError("only fixed Git metadata commands allowed")
+        tail=list(argv[3:])
+        legal=tail in (["add","--all"],["ls-files","-z"])
+        if len(tail)==3 and tail[:2]==["init","--quiet"] and tail[2].startswith("--template="):
+            template=Path(tail[2].split("=",1)[1]);legal=template.resolve()==template and template.is_relative_to(run/"fixtures")
+        if not legal: raise ValueError("unqualified Git command")
+        p=original_popen(*a,**kw);PROCESSES.append(p);return p
+    subprocess.Popen=retain  # Observer calls the actual Popen, never a passing stub.
+    module=types.ModuleType("independent_repaired_entry_witness");module.__file__=str(package/WITNESS)
+    result=None;escaped=None
+    def construct(*a,**k):
+        nonlocal result
+        result=Result(*a,**k);return result
+    try:
+        exec(compile(witness,str(package/WITNESS),"exec",dont_inherit=True),module.__dict__)
+        if module.ALL_METHODS!=NAMES: raise ValueError("exact repaired selection differs")
+        suite=module.build_suite(bodies,pins,str(run/"fixtures"),"repaired-controls")
+        if tuple(t._testMethodName for t in suite)!=NAMES: raise ValueError("actual suite differs")
+        returned=unittest.TextTestRunner(stream=sys.stderr,verbosity=2,resultclass=construct).run(suite)
+        if returned is not result: raise ValueError("original result identity differs")
+    except BaseException:
+        escaped=sys.exc_info()
+    # No signals/retry: retain the original parent/object if an exceptional Git
+    # path leaves a live child. Root's observation boundary does not terminate it.
+    for p in PROCESSES:
+        if p.poll() is None:
+            print("Original Git retirement pending; progression stopped",file=sys.stderr,flush=True)
+            p.wait()
+    retired=all(p.poll() is not None for p in PROCESSES)
+    subprocess.Popen=original_popen
+    fixtures_empty=not any((run/"fixtures").iterdir())
+    events=[] if result is None else result.events
+    contexts=[] if result is None else result.contexts
+    expected_events=[e for n in NAMES for e in (["start",n],["stop",n])]
+    complete=bool(result is not None and result.testsRun==11 and events==expected_events and [(r["method"],r["parameters"]) for r in contexts]==CONTEXTS and escaped is None and retired and fixtures_empty and not result.errors and not result.skipped)
+    intended=complete and not result.failures and result.wasSuccessful() and all(r["status"]=="pass" for r in contexts)
+    data={"status":"UNADJUDICATED_REPAIRED_STRUCTURAL_RESULT","complete":complete,
+          "expected_passes_observed":bool(intended),"selectors":list(NAMES),"events":events,
+          "testsRun":0 if result is None else result.testsRun,"contexts":contexts,
+          "failures":[] if result is None else [{"id":t.id(),"traceback":s} for t,s in result.failures],
+          "errors":[] if result is None else [{"id":t.id(),"traceback":s} for t,s in result.errors],
+          "skips":[] if result is None else [(t.id(),s) for t,s in result.skipped],
+          "escaped":None if escaped is None else "".join(traceback.format_exception(*escaped)),
+          "observations":module.OBSERVATIONS if hasattr(module,"OBSERVATIONS") else [],
+          "git_receipts":module.GIT_RECEIPTS if hasattr(module,"GIT_RECEIPTS") else [],
+          "original_git_retired":retired,"git_processes":[{"pid":p.pid,"returncode":p.returncode} for p in PROCESSES],
+          "fixtures_empty":fixtures_empty,"witness_pin":WITNESS_PIN,"subjects_pin":SUBJECTS_PIN,
+          "command_pin":pin(saved),"native_start_end_duration":None,
+          "limits":"Repaired structural controls only; no policy judgment, live harness/model/loading or migration/landing acceptance"}
+    fd=os.open(run/"RESULT.json",os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,"w") as f: json.dump(data,f,sort_keys=True,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
+    print(json.dumps(data,sort_keys=True),flush=True)
+    return 0 if intended else 2
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

@@ -1,0 +1,36 @@
+{
+  "acceptance": "Author built apparatus and cannot accept it. A/root source, exact future rendered command, custody and result reviews remain owed.",
+  "files": {
+    "COMMAND-PROPOSAL.REPAIRED.json": {
+      "bytes": 6414,
+      "sha256": "733c878ad4deb1e2c4e7e9dfbf7f32cc3b17e06b7be5d1c0b8c8d446764f30b5"
+    },
+    "REPAIRED-BOUND-HANDOFF.json": {
+      "bytes": 7456,
+      "sha256": "1c2ff5e7da709dc7b391742172c339184045cefc009e2102376a7852e6a7c7ef"
+    },
+    "REPAIRED-BOUND-INVERSE.json": {
+      "bytes": 8569,
+      "sha256": "4794ba5a48be36f150e886fd65128257c0e418c7ed3eba01ca17d6c104524be9"
+    },
+    "REPAIRED-SUBJECTS.json": {
+      "bytes": 24267,
+      "sha256": "a70a145f35e37f2d18e9b3cd4a493f17d45eba5d9c216951b66d46e33cfea1ce"
+    },
+    "run_repaired_controls.r1.py.proposed": {
+      "bytes": 13499,
+      "sha256": "0f86908bfcb1854ad050fcfae66a979e2936c36e88d300754d61a027d4000e0e"
+    },
+    "test_instruction_entry.repaired.r2.py.proposed": {
+      "bytes": 17988,
+      "sha256": "1006ea9ef89b3a6107771a4369c852b56eaf76bbf81f3e30c83c5be6c2b24156"
+    }
+  },
+  "no_prior_artifact_changed": true,
+  "no_target_execution": true,
+  "original_r3_proposal": {
+    "bytes": 4950,
+    "sha256": "8d4799b17b3a181c47a2cc7fb842f37a3adb03d73bf876233c79a5e0e7d2fe63"
+  },
+  "status": "INACTIVE_REPAIRED_PROPOSAL_UNRUN"
+}

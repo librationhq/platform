@@ -1,0 +1,22 @@
+--- a/exchange/THE_HANDOFF.md
++++ b/exchange/THE_HANDOFF.md
+@@ -1,2 +1,19 @@
+ # THE HANDOFF — the boot package for this campaign
++
++## Current operating-source notice — instruction redesign proposal
++
++UNAPPLIED: after reserved seating, canonical AGENTS.md and its governing
++amendments supply current operating instructions. This file retains attributed
++doctrine and historical ceremony. Its older §§0/4/6/9/10 live-founder-presence,
++delegated-report-only, maker-never-commits, mirrored-harness, approving-identity,
++banner and stale-count clauses are history to the exact extent superseded by
++the composed instruction amendment and dated standing/ruling records.
++They supply no separate role, retry, resource or landing grant.
++
++Recover from the newest whole continuity entries and the actual local source.
++Status/resume default to local metadata recovery in the proposed consumer;
++explicit remote or write requests require their actual authority. Read canonical
++instructions and genuinely qualify orientation before work. No stamp/refreeze,
++historical enactment script or private installer is re-armed by this notice.
++
+ 

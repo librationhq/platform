@@ -1,0 +1,22 @@
+{
+  "state": "UNAPPLIED_SOURCE",
+  "session": {
+    "target": "tools/session.py",
+    "candidate": "tools__session.patch.txt",
+    "base_sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60",
+    "post_sha256": "a7c9e2725916f86277fd000cca4b840288c4ecafc52019987782a9a637af341a",
+    "post_bytes": 208860
+  },
+  "tests": {
+    "target": "packages/spine/tests/test_session_tool.py",
+    "candidate": "packages__spine__tests__test_session_tool.patch.txt",
+    "base_sha256": "e8b878845aaab5e8bb31117d831e26b11ca67174eac3deb51b46d971d56e4517",
+    "post_sha256": "2d3e766eb75c5f017e3e6e410df27143fe4459834e1340c20fdc4cfa6e920f05",
+    "post_bytes": 169603
+  },
+  "orientation_enforcement_root_sha256": "b3e4e39e36376a479fd4a9e660d872716dbd17452958fc87d18eee9e42f10faa",
+  "fixed_read_contract": "Identical descriptor reader; rejects path/symlink/regular-file drift before evaluation. Exclusive source custody remains required; no hostile-host assurance",
+  "remote_requests": "Explicit --remote flag covers every existing affected subcommand; never a permission, Q70 remains stopped; doctor retains its separately qualified native version/resource probes and is not a read-only orientation command",
+  "fold": "Exact repaired tools/mirror_check.py source",
+  "syntax_only_no_target_execution": true
+}

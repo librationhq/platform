@@ -1,0 +1,185 @@
+# Instruction redesign — frozen maker handback
+
+Status: UNAPPLIED ordinary proposal. No active instruction, constitution, contract,
+hook, protection, model setting or gate was changed. No commit or push was made.
+The maker does not independently accept this proposal or its tests.
+
+## Exact final proposal
+
+FINAL-MANIFEST-r2.txt (31717 bytes,
+43b83d11dcb6d9fc5438ce351d2e195a9ad571cf1c8bd0bc6cd3b6592ab999ea)
+is the complete 33-target map. It binds target, portable candidate filename,
+mode, immutable base commit/blob/size/digest and exact postimage/digest.
+INVERSE-PATCHES-r2.txt (529439 bytes,
+4936d000d955c220618a209060e9eb65d0162aab663673282201eef09af4dfa8)
+contains exact reverse diffs; inert replay restored every base byte, including
+empty originals for new files. No inverse is an authorization to restore.
+
+The immutable base is a2eed0dfb42a3416b5ef437168285d245d555c81.
+The new companion and source-layout choices reuse the settled, inactive R229 r3:
+root d010d9ddefebd21e4835dcc3f4e0b7d1d2ff3740afc53229ecc728725c7a5591;
+companion e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3;
+proposal 16c1d96a784940793314618abca7d18469f88f260012c89c99db52a4fe7a7275.
+R229, R227, R165 and Python 3.14 are composed, not re-decided.
+
+FOUNDER-MANDATE.txt (6908/05aeaff3a4c3c5f78766ec296a80975e6c98dc2737086e1dfa024f94a1a140d9)
+is root's direct supplied founder-message transcription, with table tabs and a
+final LF. It is not claimed to authenticate hidden transcript or original wire
+bytes. The latest scheduling steering enlarges no source or effect scope.
+
+## Diagnosis and recommendations
+
+The old door mixed binding law, superseded live-presence/report-only rules,
+changing state, old ceremony and loading assumptions. Mirror equality guarded
+duplicate prose without ensuring actual canonical loading. Status/resume could
+fetch, probe accounts and append during recovery. The hook could direct private
+reading, install behavior and claim orientation. Prose also confused requested
+model roles with configured settings. Governance and harness/sandbox behavior
+caused separate failures; entry wording cannot change those systems.
+
+First recommendation: seat one canonical entry and exact one-line Claude import,
+with the coordinated source/role amendments, conservative structural guard,
+local default recovery and settled R229 composition after the required reviews
+and proof. This removes duplicate policy and grants complete ordinary assignments
+prospectively while retaining explicit permission, holds and independent checks.
+The manual ordinary-source scope comparison is a real risk, disclosed in E8.12;
+exact charges, ownership, expiry/revocation and two landing signoffs constrain it.
+
+Second-best: preserve the current operative sources until this whole package and
+its remaining proofs are ready, then stage the same coordinated amendment.
+This avoids an inconsistent partial enactment but retains recovery friction in
+the meantime. It is not a recommendation to reopen settled R229 choices, release
+holds or retain two separately maintained policies as the final design.
+
+## Exact authority and preservation
+
+The canonical entry supplies purpose, governing sources, full fresh public
+orientation, current-charge recovery, bounded maker/checker roles, reserved
+decisions, verification/landing and affected-step refusal routing. It is
+9963 bytes/164 lines under a justified 10240-byte/200-line structural budget.
+That leaves headroom below Codex's documented default cumulative 32 KiB cap;
+actual effective cap, globals and other injected instructions remain unknown.
+The guard's deliberate no-at-sign rule avoids a Markdown parser. It rejects
+literal examples too; those belong in referenced documents.
+
+The proposed E8.12 exception is explicitly prospective and narrow: ordinary
+repository source/records/test authoring/local preservation, and approved T2
+source-only preparation, may pass down the accountable orchestrator's own spawn
+tree within its actual founder-derived authority. No prose charge is presented
+as a computed envelope. Test execution requires an existing applicable grant
+that permits the actor/delegation and retains its original machinery, inputs,
+resources, consumables, lifetime, custody and refusal limits. No redundant approval
+is needed solely because an already-covered delegatable execution is assigned.
+There is no new or transferred runtime, DB/SQL, provider, acquisition, spend,
+person-data, class/cap, judgment, reserved or actor-specific authority.
+
+E8.1 distinguishes authorized FULL from public TRAVELING and unchanged-source
+RESUME. A reachable vault is not a read grant. The receipt checks public recorded
+coverage only; it cannot prove comprehension, actual private reading, effective
+harness loading or authority. Required public law/practice includes §21; Registry
+and executable work retain complete task-required whole-source demands.
+
+The contract, §21, E16.2/E17.1 role phrases, standing-authority consistency notice
+and historical doctrine pointer are coordinated. Two required independent
+nonmaker product-landing signoffs remain the live founder mandate. Paid-run
+approval remains despite removed ceilings. Card/Vision, floors, cliffs, specific
+holds, Q69/Q70/once-only stops, no-self-acceptance and normal landing controls stay.
+An operative instruction may be replaced only under its amendment; historical
+records, original snapshots, retired scripts and stale bootstrap stamp survive.
+
+## Consumers and safeguards
+
+The existing mirror filename/API, test discovery, MIRROR verify-kind, folded
+session source and assertions are retained with a new canonical-import predicate.
+Exact raw adapter bytes, entry budget/headings, no canonical imports, known
+tracked shadow instruction surfaces and automatic Claude rule namespaces are
+checked, including directory symlinks without target reads. Repository structure
+cannot prove absence of global/ancestor/untracked/settings/plugin overrides.
+
+START_HERE, nine dated harness adapters, three policy-free boot pointers and
+the repository-owned SessionStart reminder route to the canonical source.
+Existing adapter source-claims tests remain unchanged. The hook's new local
+provenance expressly replaces its private installed-master claim; settings
+wiring is unchanged. There is no vault read, self-install, marker or model call.
+
+Status/resume default to local/cached metadata; remote freshness is unknown.
+Remote requests are explicit for all existing affected subcommands, never a
+grant. Resume append is a separate opt-in. Doctor still has its separately
+qualified native version/resource probes and is not an orientation command.
+The stale unconditional resume stop is removed; explicit initiate-and-stop stays.
+
+Orientation authenticates captured enforcement-root bytes before evaluation.
+The enforcement root reads only fixed inputs through nonsymlink ancestor/regular
+file and descriptor checks, before content. Endpoint checks detect ordinary drift.
+They do not defeat a hostile host able to replace/restore names or alter code;
+exclusive custody and independent review remain prerequisites. No new supervisor
+or generalized filesystem policy framework is proposed.
+
+Both fixed executable extractors, five exact materializations, seal tests,
+contract/source/body pins and complete public history crosswalk are coordinated.
+The exact old public source is nominated by HISTORY-COPY.txt, not refrozen.
+The history-copy operation must refuse an occupied mismatch. Public reconstruction,
+omission and reading proof are still distinct from author data checks.
+
+## Actual evidence and limits
+
+Observed by maker: exact source/patch hashes and readback, eight Python postimage
+AST parses, all reverse joins, complete old/current crosswalk span coverage,
+unchanged exact Card, source/body manifest joins, five unchanged r3 body-copy
+identities and all entry/root/companion/combined budgets. These are inert source
+checks, not target evaluation or independent acceptance.
+
+Root/A's accepted original structural programme demonstrated six intended
+missing-refusal assertions after genuine baseline/gate positives, with 42 Git
+objects retired and source/runtime joins. Root later reports repaired programme
+exit0, 11 methods/30 contexts, 61 observations (26 proper refusals/35 positives),
+193 Git objects retired, empty fixtures and exact postjoins. This handback
+attributes those operator/reviewer observations; the maker did not run or
+independently accept them. The original TMPDIR residue limit remains disclosed.
+Separate final verdict records govern the exact result scope.
+
+The original partial subjects and manifest remain immutable. The repaired four
+remain frozen. r2 changes only doctor's nonexistent error lookup to the actual
+why field. The alleged missing-gh regression defect is withdrawn: direct final
+postimage inspection showed its explicit remote opt-in already present. An
+anchor check stopped before writes. The r2 test patch is an unnecessary exact
+copy made under the earlier requested binding before root's later no-copy
+direction arrived; it changes no test and may be excluded from later staging.
+Prior manifests, inverses and intermediate records remain attributed history.
+
+No actual session command, proposed checker, full oracle, CI, real native harness
+loading, model call/Max effectiveness, remote probe, public clone restoration,
+clean-checkout reproduction or main integration was performed by this source
+author. Codex's observed alias creation refusal remains stopped. Software
+predicate refusal, sandbox refusal and independent judgment refusal are distinct.
+
+## Next bounded proof and reserved act
+
+Before any pure fixture execution, root and independent reviewers qualify exact
+source/programme, command, runtime and exclusive custody. Useful remaining finite
+cases are: unchanged canonical positive versus each structural shadow; default
+status/resume native/write boundary traps and explicit opt-in wiring; authenticated
+enforcement-root mismatch/symlink rejection before evaluation; fixed leaf/parent
+symlink rejection before read; complete public coverage versus omitted §21,
+stale sources, gaps/duplicates and missing whole clauses; strict total extractor
+agreement, altered/missing/extra body refusal and public-history reconstruction.
+Use existing test paths and inert temporary fixtures; no product oracle, private
+master, universal harness proof or new controller is authorized by this list.
+
+The reserved decision is the exact coherent amendment and safeguard replacement,
+not a release of old runtime/actor stops. Pre-change E17.1–3/E9.2–3/E16.2–5,
+whole-arc diff, original open findings and their independent dispositions,
+applicable bypass review, live guards/latest witness and unchanged-anchor limits
+must be the actual basis. Unavailable private witness evidence is not fabricated.
+
+The proposal deliberately remains DRAFT_NOT_ENACTED with actual enactment path
+and digest NULL. A real seating must first freeze its public authority record,
+independent reviews and ceremony under actual permission. Then derive, together:
+the dated operative §17 row and Registry re-seal label; the root/companion package
+manifest; actual authority/crosswalk/history pins; contract pin; independent
+enforcement-root pin and session load pin; materialized five-body seal and
+out-of-band D-078 record. Re-review the exact generated seating bytes before
+effect. These transforms are not presently completed or authorized. Historical
+apply/reseat scripts are not reused. Required full gates, CI, normal permitted
+merge, clean local main synchronization, actual integrated revision and required
+clean-checkout reproduction remain later qualified work.

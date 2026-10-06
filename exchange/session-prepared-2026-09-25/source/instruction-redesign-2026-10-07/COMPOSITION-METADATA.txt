@@ -1,0 +1,40 @@
+{
+  "state": "UNAPPLIED",
+  "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "r3_inputs": {
+    "root/3_Engineering.md": {
+      "bytes": 207610,
+      "sha256": "d010d9ddefebd21e4835dcc3f4e0b7d1d2ff3740afc53229ecc728725c7a5591"
+    },
+    "root/constitution/EXECUTABLES.md": {
+      "bytes": 69289,
+      "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+    },
+    "PROPOSAL.md": {
+      "bytes": 95990,
+      "sha256": "16c1d96a784940793314618abca7d18469f88f260012c89c99db52a4fe7a7275"
+    }
+  },
+  "source_manifest": "1d62365c6a43184cba14320f963e7f5e55b1f9563ce93515611c23f9c3fdfea5  3_Engineering.md\ne59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3  constitution/EXECUTABLES.md\n",
+  "source_manifest_sha256": "76d5e76c0b7474a15d9dcadd63916d99776828dfd90be37d17881295f108bc2c",
+  "five_body_manifest": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62  evals/run_evals.py\n581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21  loop.sh\n",
+  "crosswalk_bytes": 43014,
+  "crosswalk_sha256": "a2db1468e1b8ee5cc48157fd30a4988a42ffe1ff93373d717aa2fc03dce905cb",
+  "enforcement_root_bytes": 31819,
+  "enforcement_root_sha256": "2d79e2890e9074e7918acd32658a36801507b4d991713f70dba5ee9145c90350",
+  "contract": [
+    {
+      "target": "CAMPAIGN_CONTRACT.md",
+      "candidate": "CAMPAIGN_CONTRACT.patch.txt",
+      "format": "unified-diff",
+      "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "base_bytes": 23902,
+      "base_sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37",
+      "post_bytes": 27624,
+      "post_sha256": "b847e8aa990c5fed6798fbde8bb9d1732154d5f92e63e71081d84f178c101969"
+    }
+  ],
+  "authority_state": "DRAFT_NOT_ENACTED",
+  "enactment": null,
+  "static_code_not_executed": true
+}

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Proposed repository-owned SessionStart reminder. No private canonical-copy claim.
+# This only emits orientation instructions: no vault probes, hook installation,
+# markers, model configuration, network, or resource acquisition.
+set -u
+ROOT="${CLAUDE_PROJECT_DIR:-.}"
+if [ -f "$ROOT/AGENTS.md" ]; then
+  printf '%s\n' 'LIBRATION ORIENTATION: read canonical AGENTS.md and START_HERE.md from this checkout. Apply the governing E8.1 mode, current assignment and specific holds. Re-verify the Card and relevant state on resume/compaction. This reminder grants no access and does not certify that orientation occurred.'
+else
+  printf '%s\n' 'LIBRATION ORIENTATION BLOCKED: canonical AGENTS.md is missing from the intended checkout. Report the missing source; do not invent or bypass repository instructions.'
+fi

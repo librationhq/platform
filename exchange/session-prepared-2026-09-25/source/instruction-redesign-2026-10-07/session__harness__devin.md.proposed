@@ -1,0 +1,6 @@
+# Devin repository adapter
+
+Read `AGENTS.md` for canonical instructions, `START_HERE.md` for recovery,
+and `session/harness/windsurf.md` for the retained adapter interface.
+This is a named pointer, not a capability claim or separate policy.
+Prior rebrand evidence remains in the immutable main-a2 version of this file.

@@ -1,0 +1,63 @@
+{
+  "bootstrap": {
+    "bytes": 10357,
+    "path": "run_frozen_defects.r2.py.proposed",
+    "sha256": "efdf429dcd409e2e3d5909a601a113e94c0af06713ddad8e489d5c5b559fa159"
+  },
+  "bounds": "No timeout/retry/kill value selected by this author. Original-handle observation/progression and full capture classifications need exact prospective registration for this new instruction-witness purpose. If an original Git object remains live, parent passively waits on that original object; no signal or retry, no dependent next action.",
+  "command_factory": "run_frozen_defects.r2.py.proposed command_for(pinned_runtime, source_package, fresh_run) is pure text; root saves exact rendered COMMAND.txt and independently reviews/readbacks it before launch",
+  "command_template": "umask 077\nset -C\nexec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC TMPDIR=<run>/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 <exact-pinned-runtime> -I -S -B <source-package>/run_frozen_defects.r2.py.proposed <source-package> <run> </dev/null >stdout.bin 2>stderr.bin\n",
+  "correction": "Remove HOME entirely; no system variable repurposed, no home directory needed. Other original4/6 source/error/trace/retirement behavior unchanged.",
+  "custody": "Root/A inspect apparatus and literal; root exclusively prepares dirs and saved complete command; shell noclobber is not NOFOLLOW, so require pre/post private regular0600 single-link captures; RESULT exclusive NOFOLLOW0600. Root retains original exec_command handle and complete streams, verifies native Git retirement/empty fixture root and source/runtime after joins. Native timing null absent observation.",
+  "effects": "Only four frozen candidate snapshots in fresh local Git fixture; native init/add/ls-files, original process observation/wait, owned fixture cleanup and private stdout/stderr/RESULT. Native Git and stdlib error/cleanup semantics require A/root qualification. No new controller or model/provider/network/DB/fetch/remote/commit/source change. No QG authority transfers.",
+  "exact_source_inverse": [
+    [
+      "SELF = \"run_frozen_defects.py.proposed\"",
+      "SELF = \"run_frozen_defects.r2.py.proposed\""
+    ],
+    [
+      "\"HOME\":str(run/\"home\"),\"TMPDIR\":str(run/\"tmp\"),",
+      "\"TMPDIR\":str(run/\"tmp\"),"
+    ],
+    [
+      "for name in (\"home\",\"tmp\",\"fixtures\"):",
+      "for name in (\"tmp\",\"fixtures\"):"
+    ]
+  ],
+  "expected": {
+    "errors": 0,
+    "exit": 1,
+    "intended_AssertionError_subtests": 6,
+    "methods": 4,
+    "skips": 0,
+    "status": "UNOBSERVED_HYPOTHESIS",
+    "subtests": 6
+  },
+  "git": {
+    "bytes": 118640,
+    "observed_version": "Apple Git2.50.1 Git-155; root361b78, not a test result",
+    "path": "/usr/bin/git",
+    "sha256": "b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9"
+  },
+  "later_repaired_update": "Separate review-requested inactive successor: code/inline/fenced @ examples become refused under chosen all-@ entry constraint; add real Git-backed .claude/rules and parent .claude directory-symlink controls without following targets. Do not change original4/6 profile or infer final migration acceptance.",
+  "observed_setup_warning": "git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead\n",
+  "predecessor": {
+    "bootstrap": {
+      "bytes": 10384,
+      "sha256": "c02848367a027c244407fabc313937b5507cce369b7d93e116c76ad0a449778d"
+    },
+    "command_proposal": {
+      "bytes": 3304,
+      "sha256": "59922ddea7b4b7c7d46461cad1e8db1170f2a005ed13b3f89ea6f6de245b022a"
+    },
+    "status": "Preserved inactive predecessor; never executed"
+  },
+  "run_operand": "Fresh exclusive canonical owner0700 local stage; tmp/fixtures separately owner0700 empty; no occupied adoption",
+  "runtime_pin": {
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "schema_version": 1,
+  "source_root_operand": "Exact canonical path of this reviewed witness package; supplied explicitly, never inferred from a global config",
+  "status": "INACTIVE_ORIGINAL_ONLY_UNRUN_NOT_SELF_ACCEPTED"
+}

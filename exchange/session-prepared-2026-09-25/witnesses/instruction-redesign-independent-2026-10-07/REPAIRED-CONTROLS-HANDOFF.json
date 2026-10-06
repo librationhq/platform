@@ -1,0 +1,20 @@
+{
+  "changes": "Only no-@ code-example refusal, two actual Git-tracked owned directory symlinks, explicit reason checks and repaired-only selection. Actual repo verifier/gate paths and all existing fixture logic retained.",
+  "command": "Pending final four product pins; narrow r3 mechanics reuse only after A/root actual source/command/custody review. Original illustrative fixed r1 destination was never created/used; actual original root command845/60128064 used a nonce-selected operand.",
+  "expected_subtest_contexts": 30,
+  "history": "All prior package artifacts remain unchanged.",
+  "independence": "This agent authors this witness and cannot accept its apparatus or observed results. D owns product; A/root review and root alone executes.",
+  "limits": "No test or target evaluation performed. No natural-language judgment, live harness/global/ancestor/untracked loading or full migration/landing proof. No symlink target is read/listed by this witness; owned empty target exists only for directory-link metadata control. Native verifier ls-files consumes its own streams internally; helper receipts do not imply complete per-native-call capture.",
+  "original_witness": {
+    "bytes": 14768,
+    "sha256": "360ddb77ed7206bdae1d8c66016d69c29404f2a63f26d71cdef773f9d14778b9"
+  },
+  "reason_join": "Reason stems remain hypotheses until independently joined to D final frozen checker. Both actual verifier and gate must carry the intended structural reason; metadata/setup-incomplete responses refuse credit.",
+  "selected_methods": 11,
+  "status": "INACTIVE_REPAIRED_SOURCE_PENDING_FROZEN_SUBJECT_AND_COMMAND_REVIEW",
+  "tier": "T2 fictional local structural witness; off person/provider/activation cliffs",
+  "witness": {
+    "bytes": 17663,
+    "sha256": "a67870291287128c3a67d2b48ccc05e89768380f8254fbb6dc9c6acec74b5bff"
+  }
+}

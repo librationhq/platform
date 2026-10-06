@@ -1,0 +1,34 @@
+# Codex repository adapter
+
+## 1. What loads
+Codex discovers repository instructions as documented below. `AGENTS.md` is
+canonical; this adapter records harness facts and does not supply separate policy.
+
+## 2. Load the repository source
+Work from the intended checkout. Read `AGENTS.md`, then `START_HERE.md`
+and the relevant governing/task sources. Do not launch a second session or change
+sandbox/approval settings merely to load instructions. Naming a file is not proof
+the active session read it.
+
+## 3. Loading facts and limits
+- Codex loads global instructions and then directory instructions from the root
+  to the working directory, choosing one file per directory with override/fallback
+  precedence. Source: https://learn.chatgpt.com/docs/agent-configuration/agents-md
+- The documented default cumulative project budget is 32 KiB, and loading occurs
+  at session start. The effective local cap and configuration are UNVERIFIED.
+  Source: https://learn.chatgpt.com/docs/agent-configuration/agents-md
+- Claude-style `@` imports are not a promised Codex loader feature; read necessary
+  files explicitly. Effective loading in this session is UNVERIFIED until observed.
+- Repository model prose does not configure effective model or reasoning settings.
+  Account availability and effective settings are UNVERIFIED; report observed tool
+  identifiers separately from requested roles.
+
+## 4. Operating authority
+All operating policy and roles come from `AGENTS.md` and its governing sources.
+This adapter grants no action or access.
+
+## 5. Verification and historical evidence
+The dated instruction-redesign handback records installed version observations,
+their limits, and official sources. Prior adapter text remains at immutable
+main `a2eed0dfb42a3416b5ef437168285d245d555c81` in git history.
+A successful version command is not a native loading or model availability test.

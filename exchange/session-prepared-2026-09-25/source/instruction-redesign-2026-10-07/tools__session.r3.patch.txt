@@ -1,0 +1,529 @@
+--- a/tools/session.py
++++ b/tools/session.py
+@@ -158,100 +158,50 @@
+ 
+-# ── THE CLAUDE.md / AGENTS.md MIRROR (founder ruling 4 of 2026-09-05) ────────
+-# "The two files become one canonical body with a single marked harness-specific
+-# block each; the rule that they stay identical outside that block is carried in
+-# both files and ENFORCED BY AN INSTRUMENT, not by memory."
+-#
+-# The instrument is a sibling agent's function, to be published at
+-# <campaign>/build/harness/. It was NOT there when this was written, so what
+-# follows is a STUB and its verify row FAILS BY DEFAULT. That is deliberate: an
+-# unwired check that prints PASS is worse than no check, and this way its absence
+-# is loud. Folding in the sibling's function is one edit — replace the body and
+-# set MIRROR_CHECK_WIRED = True.
++# Canonical-source/import check: retained MIRROR API/kind for compatibility.
++# Exact folded source from tools/mirror_check.py; full source equality is tested.
+ MIRROR_CHECK_WIRED = True
+ 
+-# ── FOLDED IN VERBATIM from <campaign>/build/harness/mirror_check.py, written by
+-# the sibling agent to its own specification in harness/MIRROR_SPEC.md. Its own
+-# self-test reads 10 of 10 — one clean pass, eight falsifications each required to
+-# turn red for a named reason, one missing-file case. Nothing below was reworded:
+-# a check you paraphrase is a check you have changed.
+-
+-START_RE = re.compile(r"^## HARNESS BLOCK: ([A-Z0-9][A-Z0-9 .+-]*) ONLY$")
+-END_LINE = "## END HARNESS BLOCK"
+-GUARD = "*If you are not {label}, ignore this block: it is not addressed to you.*"
+-
+-_CLIP = 120
+-
+-
+-def _clip(s):
+-    return s if len(s) <= _CLIP else s[:_CLIP] + "..."
+-
+-
+-def _split(name, text):
+-    """Return (prefix_lines, label, suffix_lines) or None, plus failures."""
+-    lines = text.split("\n")
+-    starts = [(i, m.group(1)) for i, m in
+-              ((i, START_RE.match(l)) for i, l in enumerate(lines)) if m]
+-    ends = [i for i, l in enumerate(lines) if l == END_LINE]
++ENTRY_BYTES = 10240
++ENTRY_LINES = 200
++ADAPTER_TEXT = "@AGENTS.md\n"
++ENTRY_TITLE = "# Libration repository instructions"
++REQUIRED_SECTIONS = (
++    "## Governing sources", "## Start and recover",
++    "## Roles and bounded assignments", "## Decide and execute",
++    "## Implement, verify, and preserve",
++    "## Missing evidence, conflict, and refusal", "## Harness and model roles",
++)
++
++
++def check_mirror(claude_text, agents_text):
++    """Compatibility API: [] means the canonical-source/import contract holds."""
+     fails = []
+-    if len(starts) != 1:
+-        fails.append(
+-            f"{name}: expected exactly one start marker matching "
+-            f"'## HARNESS BLOCK: <LABEL> ONLY', found {len(starts)}")
+-    if len(ends) != 1:
+-        fails.append(
+-            f"{name}: expected exactly one line '{END_LINE}', found {len(ends)}")
+-    if fails:
+-        return None, fails
+-    start, label = starts[0]
+-    end = ends[0]
+-    if end <= start:
+-        return None, [f"{name}: '{END_LINE}' at line {end + 1} does not follow "
+-                      f"the start marker at line {start + 1}"]
+-    guard = GUARD.format(label=label)
+-    if start + 1 >= len(lines) or lines[start + 1] != guard:
+-        found = lines[start + 1] if start + 1 < len(lines) else "<end of file>"
+-        fails.append(f"{name}: line {start + 2} must be exactly {guard!r}, "
+-                     f"found {_clip(found)!r}")
+-    return (lines[:start], label, lines[end + 1:]), fails
+-
+-
+-def check_mirror(claude_text, agents_text):
+-    """Compare the two files outside their harness blocks. [] means it holds."""
+-    c, fails = _split("CLAUDE.md", claude_text)
+-    a, more = _split("AGENTS.md", agents_text)
+-    fails = fails + more
+-    if c is None or a is None:
+-        return fails
+-
+-    c_prefix, c_label, c_suffix = c
+-    a_prefix, a_label, a_suffix = a
+-
+-    if c_label == a_label:
+-        fails.append(
+-            f"both files declare the same harness block label {c_label!r}; each "
+-            f"file carries its own harness's block, so the labels must differ")
+-    if len(c_prefix) != len(a_prefix):
+-        fails.append(
+-            f"the harness block sits at a different place in each file: "
+-            f"{len(c_prefix)} shared lines precede it in CLAUDE.md, "
+-            f"{len(a_prefix)} in AGENTS.md")
+-
+-    c_body = c_prefix + c_suffix
+-    a_body = a_prefix + a_suffix
+-    if c_body == a_body:
+-        return fails
+-
+-    diffs = [i for i in range(max(len(c_body), len(a_body)))
+-             if (c_body[i] if i < len(c_body) else None)
+-             != (a_body[i] if i < len(a_body) else None)]
+-    i = diffs[0]
+-    cl = c_body[i] if i < len(c_body) else "<end of file>"
+-    al = a_body[i] if i < len(a_body) else "<end of file>"
+-    fails.append(
+-        f"the shared body differs on {len(diffs)} line(s); first difference at "
+-        f"shared line {i + 1}:\n"
+-        f"  CLAUDE.md: {_clip(cl)!r}\n"
+-        f"  AGENTS.md: {_clip(al)!r}\n"
+-        f"  ruling 4 of 2026-09-05: an edit to one file is made to the other in "
+-        f"the same change unless it is genuinely harness-specific.")
++    if claude_text != ADAPTER_TEXT:
++        fails.append("CLAUDE.md must be exactly '@AGENTS.md\\n'; extra, duplicated, "
++                     "redirected or independent policy is refused")
++    if not isinstance(agents_text, str):
++        return fails + ["AGENTS.md must be UTF-8 text"]
++    try:
++        size = len(agents_text.encode("utf-8"))
++    except UnicodeEncodeError:
++        return fails + ["AGENTS.md contains invalid Unicode"]
++    if not agents_text.strip():
++        fails.append("AGENTS.md is empty")
++    if size > ENTRY_BYTES:
++        fails.append("AGENTS.md exceeds the 10240-byte entry budget")
++    if len(agents_text.splitlines()) > ENTRY_LINES:
++        fails.append("AGENTS.md exceeds the 200-line entry budget")
++    lines = agents_text.splitlines()
++    if not lines or lines[0] != ENTRY_TITLE:
++        fails.append("AGENTS.md has no canonical entry title")
++    for heading in REQUIRED_SECTIONS:
++        if lines.count(heading) != 1:
++            fails.append("AGENTS.md requires exactly one " + heading)
++    if "\r" in agents_text:
++        fails.append("AGENTS.md requires literal LF line endings")
++    if "\x00" in agents_text or "\ufffd" in agents_text:
++        fails.append("AGENTS.md contains NUL or a replacement character")
++    if "@" in agents_text:
++        fails.append("AGENTS.md may not contain at-sign characters; the exact CLAUDE adapter is the sole import")
++    if "## HARNESS BLOCK" in agents_text or "## END HARNESS BLOCK" in agents_text:
++        fails.append("AGENTS.md may not carry the retired mirrored harness blocks")
+     return fails
+@@ -259,16 +209,54 @@
+ 
+-def verify_mirror(repo_root="."):
+-    """Read the pair from repo_root and check it. [] means the mirror holds."""
++
++def check_instruction_paths(tracked_paths):
++    """Only the two root instruction surfaces may be tracked.
++
++    Mechanical rule pointers are allowed. This checks documented filenames,
++    not global/ancestor settings, untracked/local files or configured fallbacks.
++    """
++    if not isinstance(tracked_paths, (list, tuple)):
++        return ["tracked instruction filenames unavailable"]
++    if any(not isinstance(p, str) for p in tracked_paths):
++        return ["invalid tracked filename"]
++    if len(set(tracked_paths)) != len(tracked_paths):
++        return ["duplicate tracked filename"]
++    wanted = {"AGENTS.md", "CLAUDE.md"}
++    shadows = {"agents.md", "agents.override.md", "claude.md", "claude.local.md"}
++    surfaces = {p for p in tracked_paths if p.rsplit("/", 1)[-1].casefold() in shadows}
++    automatic = {p for p in tracked_paths if any(
++        part.casefold() == ".claude" and (i == len(p.split("/")) - 1 or
++        p.split("/")[i + 1].casefold() == "rules")
++        for i, part in enumerate(p.split("/")))}
++    if automatic:
++        return ["tracked automatic Claude rule namespace is forbidden, including directory symlinks: " + repr(sorted(automatic))]
++    if surfaces != wanted:
++        return ["tracked instruction surfaces must be exactly root AGENTS.md and "
++                "CLAUDE.md; found " + repr(sorted(surfaces))]
++    return []
++
++
++def verify_mirror(repo_root=".", tracked_paths=None):
++    """Read only the two fixed regular root files; refuse missing/symlink/UTF-8 errors."""
+     root = Path(repo_root)
+-    out = []
+-    texts = {}
++    if tracked_paths is None:
++        try:
++            result = subprocess.run(
++                ["git", "-c", "core.fsmonitor=false", "ls-files", "-z"],
++                cwd=root, capture_output=True, check=True)
++            tracked_paths = result.stdout.decode("utf-8").split(chr(0))
++            if tracked_paths and tracked_paths[-1] == "":
++                tracked_paths.pop()
++        except (OSError, UnicodeError, subprocess.CalledProcessError):
++            return ["tracked instruction filenames unavailable; verification incomplete"]
++    texts, fails = {}, check_instruction_paths(tracked_paths)
+     for name in ("CLAUDE.md", "AGENTS.md"):
+-        p = root / name
+-        if not p.is_file():
+-            out.append(f"{name}: not found at {p}")
+-        else:
+-            texts[name] = p.read_text(encoding="utf-8")
+-    if out:
+-        return out
+-    return check_mirror(texts["CLAUDE.md"], texts["AGENTS.md"])
++        path = root / name
++        if path.is_symlink() or not path.is_file():
++            fails.append(name + ": missing or not a regular nonsymlink root file")
++            continue
++        try:
++            texts[name] = path.read_bytes().decode("utf-8", errors="strict")
++        except (OSError, UnicodeError) as error:
++            fails.append(name + ": unreadable UTF-8: " + type(error).__name__)
++    return fails or check_mirror(texts["CLAUDE.md"], texts["AGENTS.md"])
+ 
+@@ -276,9 +264,6 @@
+ def harness_block_mirror(claude_text, agents_text):
+-    """(ok, detail) for one verify row. The work is check_mirror's, above."""
++    if not MIRROR_CHECK_WIRED:
++        return False, "NOT WIRED: canonical-source/import check unavailable"
+     fails = check_mirror(claude_text, agents_text)
+-    if not fails:
+-        return True, ("the shared body is byte-identical and both fences are well formed "
+-                      "(one start marker, one end marker, the guard line, differing labels, "
+-                      "the block at the same offset)")
+-    return False, " | ".join(f.replace("\n", " ") for f in fails)
++    return (False, " | ".join(fails)) if fails else (True, "canonical-source/import structural contract holds; effective loading unproved")
+ 
+@@ -703,3 +688,3 @@
+ 
+-    def __init__(self, repo, work, state_path, harness=None):
++    def __init__(self, repo, work, state_path, harness=None, allow_remote=False):
+         self.repo = repo
+@@ -708,2 +693,3 @@
+         self._harness = harness
++        self.allow_remote = allow_remote
+         self._cache = {}
+@@ -826,2 +812,4 @@
+         missing tool — that mistake cost this campaign a landing."""
++        if not self.allow_remote:
++            return {"ok": False, "prs": None, "authed": None, "why": "remote PR/account state NOT OBSERVED; local-only mode"}
+         def go():
+@@ -869,21 +857,20 @@
+             eng = os.path.join(self.repo, "3_Engineering.md")
+-            got = None
++            got, problem = None, None
+             if os.path.isfile(eng):
+-                with open(guard_path(eng), "r", encoding="utf-8", errors="replace") as fh:
+-                    for line in fh:
+-                        m = re.match(r'\s*CARD_SHA256\s*=\s*"([0-9a-f]{64})"', line)
+-                        if m:
+-                            got = m.group(1)
+-                            break
+-            # ABSENT IS NOT DRIFT. `DRIFT` says a pinned value MOVED; "the file
+-            # the pin lives in is not in this tree" is a different state, and on
+-            # a fresh clone missing its constitution that difference is the whole
+-            # diagnosis. Both stop you; they do not send you to the same place.
+-            out["card"] = {"want": CARD_SHA256, "got": got,
+-                           "ok": got == CARD_SHA256,
+-                           "why": None if got else (
+-                               "3_Engineering.md is not in this tree at all"
+-                               if not os.path.isfile(eng) else
+-                               "3_Engineering.md is here but carries no CARD_SHA256 = \"...\" line"),
+-                           "how": "the CARD_SHA256 = \"...\" assignment in 3_Engineering.md"}
++                try:
++                    with open(guard_path(eng), "rb") as fh:
++                        source = fh.read()
++                    begin, end = b"<!-- CARD:BEGIN -->", b"<!-- CARD:END -->"
++                    lines = source.splitlines()
++                    if lines.count(begin) != 1 or lines.count(end) != 1:
++                        raise ValueError("missing or duplicate Card markers")
++                    if lines.index(begin) >= lines.index(end):
++                        raise ValueError("reversed Card markers")
++                    got = hashlib.sha256(source.split(begin, 1)[1].split(end, 1)[0]).hexdigest()
++                except (OSError, ValueError) as error:
++                    problem = type(error).__name__ + ": " + str(error)
++            out["card"] = {"want": CARD_SHA256, "got": got, "ok": got == CARD_SHA256,
++                           "why": problem or ("3_Engineering.md is not in this tree at all"
++                                             if not os.path.isfile(eng) else None),
++                           "how": "sha256 of exact fixed-root Card marker content"}
+             vis = os.path.join(self.repo, "1_Vision.md")
+@@ -1566,2 +1553,3 @@
+     cp_lines, cp_payload = checkpoint_view(w) if w.repo_exists else ([], None)
++    cp_lines = ["Local metadata recovery only; this status output does not certify orientation."] + cp_lines
+ 
+@@ -1762,9 +1750,111 @@
+ 
++
++def read_fixed_source(repo_root, relative):
++    """Read fixed repository sources without following symlink components.
++
++    Descriptor walks and endpoint checks detect ordinary drift. A hostile host
++    can replace and restore names or alter this process; exclusive checkout
++    custody and independent review remain necessary.
++    """
++    import stat
++    if (not isinstance(relative, str) or not relative or os.path.isabs(relative)
++            or "\\" in relative or any(p in {"", ".", ".."} for p in relative.split("/"))):
++        raise ValueError("invalid fixed repository source locator")
++    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
++        raise ValueError("nofollow directory reading unavailable")
++    root = os.path.abspath(repo_root)
++    def identity(st):
++        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
++    def ancestors():
++        rows, cursor = [], os.path.sep
++        for part in root.split(os.path.sep)[1:]:
++            cursor = os.path.join(cursor, part)
++            st = os.lstat(cursor)
++            if not stat.S_ISDIR(st.st_mode):
++                raise ValueError("non-directory or symlink repository ancestor")
++            rows.append((cursor, identity(st)))
++        return rows
++    initial = ancestors()
++    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
++    opened, leaf = [], None
++    try:
++        if initial and identity(os.fstat(directory)) != initial[-1][1]:
++            raise ValueError("repository root changed before read")
++        parts = relative.split("/")
++        for part in parts[:-1]:
++            fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
++            opened.append(directory)
++            directory = fd
++        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
++        if not stat.S_ISREG(before.st_mode):
++            raise ValueError("fixed source is not a regular nonsymlink file")
++        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
++        if identity(os.fstat(leaf)) != identity(before):
++            raise ValueError("fixed source changed before content read")
++        chunks = []
++        while True:
++            chunk = os.read(leaf, 32768)
++            if not chunk:
++                break
++            chunks.append(chunk)
++        if (identity(os.fstat(leaf)) != identity(before) or
++                identity(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) != identity(before)):
++            raise ValueError("fixed source changed during content read")
++        if ancestors() != initial:
++            raise ValueError("repository ancestry changed during content read")
++        return b"".join(chunks)
++    finally:
++        if leaf is not None:
++            os.close(leaf)
++        os.close(directory)
++        for fd in reversed(opened):
++            os.close(fd)
++
++ORIENTATION_ENFORCEMENT_SHA256 = '0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c'
++
++def cmd_orient(w, args):
++    """Pure source/record join. No fetch, app import, DB, resources or log write.
++
++    Input is the existing state's two flat JSON strings: constitution_required
++    and constitution_reading_receipt. Their authority/provenance must be
++    qualified separately. This predicate refuses mechanical omissions; it
++    cannot establish actual comprehension or effective native loading.
++    """
++    try:
++        path = guard_path(os.path.join(w.repo, "evals", "check_pins.py"))
++        # Authenticate the captured fixed source before evaluating it. No
++        # importlib path loader can re-open an unchecked link target.
++        source = read_fixed_source(w.repo, "evals/check_pins.py")
++        if hashlib.sha256(source).hexdigest() != ORIENTATION_ENFORCEMENT_SHA256:
++            raise ValueError("orientation enforcement-root identity mismatch")
++        module = type(sys)("libration_orientation_pins")
++        module.__file__ = path
++        exec(compile(source, path, "exec"), module.__dict__)
++        if read_fixed_source(w.repo, "evals/check_pins.py") != source:
++            raise ValueError("orientation enforcement root changed during loading")
++        snapshot = module.validated_constitution(w.repo)
++        data = w.state["data"]
++        if not isinstance(data, dict):
++            raise ValueError("state/reading requirements unavailable")
++        required = json.loads(data["constitution_required"], object_pairs_hook=module._unique_json)
++        receipt = json.loads(data["constitution_reading_receipt"], object_pairs_hook=module._unique_json)
++        result = module.validate_reading_receipt(snapshot, receipt, required)
++        if snapshot["crosswalk"]["authority"]["state"] != "ENACTED":
++            raise ValueError("proposed source identity is not enacted authority")
++        module.assert_snapshot_current(snapshot)
++        print(json.dumps({"orientation": "RECORDED_COVERAGE_VERIFIED",
++                          "result": result,
++                          "actual_reading_and_effective_loading": "require separate truthful observation"}, sort_keys=True))
++        return 0
++    except (OSError, UnicodeError, ValueError, KeyError, TypeError, AttributeError) as error:
++        print("NOT ORIENTED: " + type(error).__name__ + ": " + str(error), file=sys.stderr)
++        return 1
++
++
+ def _role_lines(auth):
+     if not auth:
+-        return ["  ROLE      UNKNOWN — the state file's [authority] block is the only place this",
+-                "            is written and it is absent. Until you have read it you are",
+-                "            REPORT-ONLY (CLAUDE.md D-074: \"When in doubt, you are report-only",
+-                "            — stop and ask.\")"]
+-    out, first = [], True
++        return ["  ROLE      UNRESOLVED — read canonical AGENTS.md and the current charge.",
++                "            REPORT-ONLY where no grant exists; stop and ask for the affected",
++                "            action only. Safe permitted source/report work may continue."]
++    out, first = ["  ROLE      RECORDED STATE — not an authority grant; reconcile with canonical sources."], False
+     for key, label in _ROLE_KEYS:
+@@ -1913,19 +2003,8 @@
+ 
+-        # ---- the CLAUDE.md / AGENTS.md mirror (ruling 4 of 2026-09-05) -----
+-        texts, missing = {}, []
+-        for name in ("CLAUDE.md", "AGENTS.md"):
+-            fp = os.path.join(w.repo, name)
+-            if not os.path.isfile(fp):
+-                missing.append(name)
+-                continue
+-            with open(guard_path(fp), "r", encoding="utf-8", errors="replace") as fh:
+-                texts[name] = fh.read()
+-        if missing:
+-            rows.append((False, "MIRROR", "%s is missing, so the two files cannot be compared"
+-                         % " and ".join(missing)))
+-        else:
+-            ok, detail = harness_block_mirror(texts["CLAUDE.md"], texts["AGENTS.md"])
+-            rows.append((ok, "MIRROR",
+-                         "CLAUDE.md and AGENTS.md are identical outside the one marked "
+-                         "harness-specific block (founder ruling 4 of 2026-09-05) — %s" % detail))
++        # The complete tracked namespace and exact raw root bytes are verified
++        # by the same folded function as the gate; no text-mode newline repair.
++        failures = verify_mirror(guard_path(w.repo)) if MIRROR_CHECK_WIRED else ["NOT WIRED"]
++        rows.append((not failures, "MIRROR",
++                     "CLAUDE.md and AGENTS.md canonical-source/import contract — "
++                     + (" | ".join(failures) if failures else "structurally intact")))
+ 
+@@ -1971,3 +2050,3 @@
+       STATE (in flight)       the declared state matches the measured world
+-      MIRROR                  CLAUDE.md == AGENTS.md outside the marked block
++      MIRROR                  canonical source/import and tracked instruction namespace
+       FILL                    no hand-written state file still carries a fill
+@@ -2161,3 +2240,3 @@
+     ("MIRROR", "CLAUDE.md and AGENTS.md",
+-     "the two door files were made to differ by one word outside the harness block"),
++     "the import adapter carries an extra independent policy line"),
+     ("FILL", "__SHA__",
+@@ -2200,9 +2279,6 @@
+         put(ph, "a phantom that appeared\n")
+-    put("3_Engineering.md", 'CARD_SHA256 = "%s"\n' % ("f" * 64))
++    put("3_Engineering.md", "<!-- CARD:BEGIN -->\ncorrupt Card\n<!-- CARD:END -->\n")
+     put("1_Vision.md", "not the vision at all\n")
+-    body = "# THE DOOR\n\nOne shared body.\n"
+-    for name, label, tail in (("CLAUDE.md", "CLAUDE CODE", "\nthe laws\n"),
+-                              ("AGENTS.md", "CODEX", "\nthe LAWS\n")):
+-        put(name, "%s\n## HARNESS BLOCK: %s ONLY\n%s\nharness text\n%s\n%s"
+-            % (body, label, GUARD.format(label=label), END_LINE, tail))
++    put("CLAUDE.md", "@AGENTS.md\nIndependent extra policy.\n")
++    put("AGENTS.md", ENTRY_TITLE + "\n\n" + "\n".join(REQUIRED_SECTIONS) + "\n")
+     put("START_HERE.md", "filled in\n")
+@@ -2319,3 +2395,3 @@
+             c["detail"] = {True: "authenticated", False: "NOT AUTHENTICATED",
+-                           None: "not probed — git answered first"}[gh["authed"]]
++                           None: gh.get("why") or "remote account state NOT OBSERVED"}[gh["authed"]]
+             if gh["authed"] is False:
+@@ -2871,3 +2947,3 @@
+ 
+-# NO PROMPT FROM THE TWO COMMANDS THAT REACH A REMOTE. `status` now fetches on every
++# NO PROMPT FROM EXPLICIT REMOTE PROBES. Historical status fetched on every
+ # run and `subprocess.run` inherits this process's stdin, so a clone whose credentials
+@@ -2907,2 +2983,5 @@
+                     "(`git remote`)")
++    if not getattr(w, "allow_remote", False):
++        rc, out, _ = w.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/checkpoint/")
++        return ([r for r in out.split("\n") if r.strip()] if rc == 0 else []), "NOT FETCHED: cached checkpoint refs only; remote freshness is unknown"
+     rc, _, err = sh(["git", "fetch", "--prune", "origin",
+@@ -2935,3 +3014,3 @@
+     entry THIS TREE DOES NOT HAVE, printed whole, with the command that would
+-    apply it. Read-only: it fetches into remote-tracking refs and writes nothing
++    apply it. Local-only by default; explicit --remote fetches remote-tracking refs and writes nothing
+     in the working tree, and it applies nothing, ever.
+@@ -3551,4 +3630,9 @@
+     ])
+-    log, wrote, err = append_log(w, entry)
+-    written = {"written": wrote, "path": log, "header": entry[1], "error": err}
++    if getattr(args, "record_resume", False):
++        log, wrote, err = append_log(w, entry)
++        written = {"written": wrote, "path": log, "header": entry[1], "error": err}
++    else:
++        written = {"written": False, "path": HANDOFF_LOG, "header": None,
++                   "error": None, "requested": False,
++                   "reason": "local read-only resume; --record-resume was not requested"}
+ 
+@@ -3600,9 +3684,10 @@
+     # confirmation is here, where a reader expects it.
+-    if wrote:
+-        print("Recorded in %s:  %s" % (HANDOFF_LOG, entry[1]))
++    if written["written"]:
++        print("Recorded in %s:  %s" % (HANDOFF_LOG, written["header"]))
++    elif not getattr(args, "record_resume", False):
++        print("Read-only resume: appending a record was not requested.")
+     else:
+-        print("NOT RECORDED — %s. This resume is not in the log; the next hand will not see "
+-              "that you picked the pen up." % err)
++        print("NOT RECORDED — %s." % written["error"])
+     print("")
+-    print("Then STOP and wait for his word. He is present; his word comes first.")
++    print("Qualify orientation and continue only the current unexpired charge. Specific holds remain. An explicit initiate request retains its separate stop.")
+     return rc
+@@ -3676,3 +3761,4 @@
+     for name, fn, helptext in (
+-            ("status", cmd_status, "where we are, what is next, what is in flight"),
++            ("status", cmd_status, "local recorded/cached state; no remote or write by default"),
++            ("orient", cmd_orient, "validate source-bound recorded whole-source reading; no authority grant"),
+             ("verify", cmd_verify, "every check; 0 clean, 1 drift, 2 broken instrument"),
+@@ -3682,3 +3768,3 @@
+                                  "to a checkpoint ref"),
+-            ("resume", cmd_resume, "orientation for the harness you are in")):
++            ("resume", cmd_resume, "local read-only recovery; qualify orientation separately")):
+         sp = sub.add_parser(name, help=helptext)
+@@ -3690,2 +3776,6 @@
+             sp.add_argument(opt, default=argparse.SUPPRESS)
++        if name in ("status", "resume", "verify", "doctor", "docket", "pause"):
++            sp.add_argument("--remote", action="store_true", help="explicitly request remote GH/checkpoint probes; requires actual authority and releases no existing refusal")
++        if name == "resume":
++            sp.add_argument("--record-resume", action="store_true", help="explicitly append a resume record; requires write authority")
+         if name == "verify":
+@@ -3750,3 +3840,3 @@
+                     "the gate never reads it, and `main` remains the only thing that says what "
+-                    "landed. `status` and `resume` fetch these refs and WARN when one carries a "
++                    "landed. Explicit --remote status/resume fetch these refs and WARN when one carries a "
+                     "handoff entry this tree has never seen, printing it WHOLE UP TO A "
+@@ -3805,3 +3895,4 @@
+                            else os.path.join(repo, "session", "STATE.toml"))
+-        w = World(repo, work, state, harness=args.harness)
++        w = World(repo, work, state, harness=args.harness,
++                  allow_remote=getattr(args, "remote", False))
+         return args.fn(w, args)
