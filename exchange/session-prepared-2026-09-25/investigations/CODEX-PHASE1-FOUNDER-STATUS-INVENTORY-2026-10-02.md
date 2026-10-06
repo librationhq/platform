@@ -829,3 +829,30 @@ Stage observations: source charge ready at the clock-observed14:06:18UTC; indepe
 ### 2026-10-06 14:23:54 UTC — QG historical selector nomination resolved
 
 Existing A proposal255022/f83c2ea94eae482628bcbd562ff13a81c1836f0f9fda6fdd40fc838ca9aca667 already holds the121 supported names. Independent door read its exact historical subsection27984/5a0e9c9b7e341ba14600a3e41cf96bc83898fdec1171db2d472f60eb2638bc49; root verified source equality, three recovered rows and all121 lossless identifier rows. The source-maker brief now names the exact retained source, complete conditions and14312/ab43a66b605149c0a447d5be8feba01b87705a1a1dda7fe991aba336fd7b06f4 name projection. No new historical recovery, current Q applicability or runtime is claimed; unknown81 stays unknown. Maker confirmed clean Q and creation of only the assigned new branch, and is preparing source. Q69/Q70 remain pending; no native or remote action.
+
+
+## Current delivery boundary — 2026-10-06 15:10:00 UTC
+
+T1 ordinary record; no product or sealed edit. This is the current view, with original authorities controlling.
+
+- Primary, authority-store: installed native56 and subsequent exact15 remain UNRUN at4ca108ee518189759f058b3c6414dc6e68b8e294. Q69 remains presented/unanswered at this observation. Accepted pure custody6/18 evidence stays at its actual scope. Sender is not a prerequisite for the store.
+- Independent secondary, QG: source-only candidate4a0cbcdf received one five-UI-cleanup finding. Same maker estar_records_maker corrected it at8459ec51e964304feaf6403fbd3a87dca8bb285d/treef6fee80453680c682d14db786bf80b2129336cd3; checker qg_programme_checker and root verified the confined cure. All38 variants/76patches/three new controls remain behaviorally UNRUN. Accepted prior final42 and measured omissions/lifecycle cases remain closed.
+- Current QG action: independent_delivery_door authored the exact three-control corrected command; qg_programme_checker independently reviewed it. Root93f1be privately preserved all eight proposals. Saved-byte/fresh-input qualification and exact ordinary bounds applicability precede root preparation, inspected before separate supervision. No inherited test discovery, old42 replay or automatic next stage.
+- Source/check ownership: maker owns QG branch; it is frozen clean at8459. Root owns C ordinary records and dispatch. Checker authored neither candidate nor command. Four shared slots including root; requested Sol High workers, effective model telemetry remains unobserved.
+- Integration: no new main merge. Q70 exact fetch release remains presented/unanswered; current remote main is unverified. Last verified local/cached maina2eed0dfb42a3416b5ef437168285d245d555c81 is historical source basis only.
+- Recovery: QG4a0/8459 normal local commits and Cafa04b79 preserve source/records locally. QG has no newly authorized remote backup; C ancestry publication remains held. Private proposals/raw evidence remain local. No stranger-clone runtime claim.
+- Timing/rework: source assignment observed14:06:18UTC; original candidate observed by14:36:39; confined source acceptance known by this15:10 observation. Exact stage durations are not reconstructed. One metadata repair batch resolved five UI cleanup descriptions; no assertion weakened or behavior rerun. The command reuses accepted supervision and all98 source-map rows, adding only two actual inputs. Native execution, gates, merge and reproduction timestamps remain absent.
+
+Next executable result: three new corrected controls must actually pass with complete cleanup, captures, immutable source and original-child retirement. Then qualify the remaining guard comparisons. API/UI/E-star, binding, two landing signs and full combined-revision acceptance remain separate obligations. Q69/Q70 do not stop this already-authorized QG work.
+
+
+## 2026-10-06 15:31:59 UTC observed — QG control result accepted
+
+- Capability/person benefit: route-guard verification that can expose overlooked console access paths and preserve reliable test isolation.
+- Stage: three additive corrected controls executed once and independently accepted; this is branch verification, not complete QG or a new person-facing product acceptance.
+- Subject: Source `8459ec51e964304feaf6403fbd3a87dca8bb285d`, tree `f6fee80453680c682d14db786bf80b2129336cd3`; guard `43348/d5ee703e9a093439179665bc75b59e7f54f2be9703fa4e3bb92745df4012d70e`.
+- Ownership: source owner `estar_records_maker`; command author `independent_delivery_door`; independent checker `qg_programme_checker`; root operated the qualified command and personally inspected the result. Separation remains intact.
+- Evidence: the existing QG command door's same-date observed-result entry, RESULT `2396/8c96ff9ef7bf056003cd3c5d252151ce304c6d3ffe95ab1dcc78e220b5ac382b`, exact three passes, no failures/errors/skips, complete retirement and source/runtime agreement. Native timing remains null; receipt saved after execution.
+- Next action: independently qualify the exact remaining guard comparison commands and inspect each actual first fault and restoration. API/UI/E-star, binding and full landing remain owed. Existing final42 and these three controls remain reusable within their actual scope.
+- Independent unit: installed authority-store native56 and exact15 remain UNRUN, awaiting Q69. Fresh repository fetch remains stopped pending Q70. Neither decision is inferred from general continuation.
+- Recovery: QG subject and new continuation entries are local-only. Current record checkpoint is being prepared without publication; held continuation ancestry remains unexported. Main remains last verified `a2eed0dfb42a3416b5ef437168285d245d555c81`; no new remote freshness or main change is claimed.
