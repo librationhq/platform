@@ -133,3 +133,36 @@ Complete changed handoff and repaired proposal were read. Runtime, six-selector/
 Finite process clarification, attributed to root's current observations rather than this checker's query: technical core.hooksPath is unset now; the default hooks directory contains14 regular executable .sample entries and no active hook names or symlinks. Root's narrow tracked-main instruction search found no Git commit-hook obligation. This is current-state evidence only, not retrospective proof of the state at4ca's commit. The maker's unsupported hook override remains a process error; source checkpoint inspectability does not validate normal-commit ceremony or any gate. Future commit commands receive no override from this finding. All required combined gates must pass before landing. This checker acquired no hook bodies, account/config source or new runtime census.
 
 Checkpoint boundary: this door's evidence through this section is finalized for root's exact selected local source checkpoint. The checker stops editing it before root stages. Later command/result review appends wait until that source is committed and independently bound. No publication of C or held ancestry, Q68-local/raw held content, source/test edit, target run/import, helper/fetch or future-refusal override is authorized here.
+
+
+## Repaired command and actual result adjudication — 2026-10-06 13:06:29 UTC
+
+ACCEPTED as passing pure fictional apparatus evidence for the repaired source. This closes the separately qualified six-method/eighteen-context custody rehearsal prerequisite. It does not establish installed56/fifteen contrasts, native/process/SQL/resource retirement, combined gates, normal landing or clone reproduction. All prior source, process and authority limits remain.
+
+The complete proposed quartet was independently read against committed C af8009e95f72cea019ebbf63d7f5c0746fb452b6/tree076fc31013d60b726c83ba05cba1e00a8faf3038 and StoreW4ca108ee518189759f058b3c6414dc6e68b8e294/tree5dc2addd22795e5083333f31a060e7a4f50a9b8e. INPUT and COMMAND message-body identities were independently reconstructed including final LF; full INTENT/CUSTODY source, environment, PS167, original-handle and private stream clauses were checked. Separate actual saved-file review confirmed all four exact identities, real owner0700 enclosure and empty home/tmp, owner0600 stable regular single-link nofollow inputs, and absence of four future output/receipt files before root dispatch:
+
+- INPUT.json539 / af668a232f24ae3aba63888c34a707f01118281028ec6dcd0868d0c884bf3cb6.
+- COMMAND.txt653 / c8719de75268d654cfa334cc90728c98ae868c57c05e9de009eea401fbb7b258.
+- INTENT.json4153 / cb9932378198381ddceb12b94d26baea99782d31a1cef160d5ff57d8a13e5254.
+- CUSTODY-PROPOSAL.json6322 / 9641fe385fc24d2d7266cc571d472bf9138527fdae218e92a9fe54a6b83738b4.
+
+The literal retains fixed canonical Python -I -S -B, exact committed loader/witness/repaired controller pins, closed technical INPUT and six env-i values, /bin/sh loginfalse/ttyfalse, stdin null and relative shell noclobber full captures under the qualified private enclosure. Shell redirection is not O_NOFOLLOW; exclusive enclosure plus before/after ownership/type/link checks supply its custody. Current fixed runtime and the same302 nominated stable-file pins/projection were refreshed without a census. PS167 remains observation/progression30s, input16384 and per-stream postterminal1048576 classification; no kill, truncation, storage quota, retry or new supervisor was introduced.
+
+Complete actual private evidence independently read and authenticated, with stable owner0600 regular single-link nofollow file checks:
+
+- stdout.bin4560 / e6b2ae98612d5377b376afe3ebf9725cdd4d4b5569ff8bca118e6d3332603653.
+- stderr.bin1046 / 506c0216591a2a2fecd33d893252be0a4d8be57b97256cebe70e40a25a03a3cb.
+- TOOL-RECEIPT.json707 / 57534a0bded327b77d9b6257e9ea0be9c3dd92c99dd38f3312ec847d7fa1e1e3.
+- TERMINAL.json2681 / d7c599a0538aaa843746b693e73d8be633454f33cbc6d256ed9089599ef688bb.
+
+Original root dispatch50d6c5 exited0, no session, zero polls and empty outer output. Tool wall_time_seconds is0.139089083. Root's13:01:15/13:01:41UTC clocks bracket tool observations; native start/end/duration remain null. The unittest footer separately reports0.194s, not a derived native duration. Both complete streams are below the registered postterminal classification bound; no overflow or captured error is substituted for acceptance.
+
+Independent exact JSON/stream comparison proves six ordered start/stop pairs, all eighteen ordered native/contrasts/fault contexts PASS, zero failures/errors/skips and complete=true; stderr independently reports all six methods OK. The split is lawful2, prior-unknown2, prior-live2, uncertain-create2, retirement inspect/psql/stop/rm8 and later-basis2:2+2+2+2+8+2=18. The old fourteen failures/four passes remain historical baseline evidence; this is a separately observed repaired result.
+
+Unchanged witness20368/3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181 binds the actual assertion semantics. Prior unknown/live tails now verify unchanged sequence, unknown/original-object identity, caught refusal, no extra children/commands and no wait. Create and all four late-retirement fault paths reach genuine original-exception prerequisites before completing no-later-command/stream/Popen, unchanged fault sequence, first-uncertainty identity/message and no-signal assertions. Configured native materialization or contrasts packet/matrix/variants, exact one case, nonpassing saved result and passive sentinel precede the later-basis assertions. Lawful terminal-state and final-rm contexts remain passing. No early setup failure, skipped context or weakened assertion earns these outcomes.
+
+Scope remains the fixed fictional dependencies and configured once-only functions. The basis control deliberately substitutes an already-failed case collaborator. Startup case-reset guard is source-qualified; no additional dedicated live-reset runtime context is invented. No actual native original-handle lifetime, SQL/provider effects, arbitrary repeated library run API or global cleanup absence is proved. No complete in-memory event dump was emitted beyond the recorded outcomes; claims stay at fixed assertions.
+
+Before releasing the door-only freeze, this checker independently rechecked all nine af8009 checkpoint HEAD:index:working files and both repaired controller buffers, with C index empty and StoreW clean. Root's actual terminal record reports unchanged runtime302/projection and selected input pins after execution. The loader/witness/proposal source remains committed and byte-bound. Only this door now receives the authorized append after terminal; the other eight checkpoint files remain frozen. No C commit occurred during the operation.
+
+The checker executed no target or rerun and authored only this ordinary coordinate-free adjudication. Raw bodies, streams and private coordinates remain private. Next: root may rely on this bounded passing apparatus result while separately qualifying installed execution, its original authority/operands/bounds, discovery, gates/CI/normal landing and reproduction. No broader authority, publication, private cleanup or future-refusal waiver follows.

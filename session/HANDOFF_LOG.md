@@ -2000,3 +2000,10 @@ Two genuine-include interruption controls detected missing lifespan restoration;
 ### 2026-10-06 00:47:51 UTC — Q68 implemented; final42 supported
 
 Root/N accepted only the exact QG final42 programme at48f616b424b3b987b1fb7ffa8be1df3c8b73f6ef: both interruption controls and complete app/namespace cleanup now pass; original failures retained. Actual prep6533a3, separate supervisionc97769/session61354/f59c82; no native process remains. Private TOOL-RECEIPT1957/c75466e5 was saved after execution with native times null. Existing QG door100725/ecffd3a8 holds the full source/command/result joins. No main/CI/floor or remote backup claim. N next reviews the finite E-star proposal; D prepares store pure-source invocation; A remains the different controller maker after a meaningful baseline. See the newest current delivery entry and handoff tail. Goal ACTIVE, C publication hold intact, no settled answer reopened.
+
+
+## 2026-10-06 13:12:40 UTC — active delivery checkpoint
+
+Store repaired pure evidence accepted:4ca108ee + witness-sourceaf8009e95, run50d6c5/exit0, all6methods/18contexts pass. Existing custody door29376/5f6db905a06db185e385f9290a096834a4d91140efdb6abf0d3f949982a8d292 holds exact scope and original failures. Installed56/15, gates/main/clone still owed.
+
+QG final42 preserved; portable E-star records5851311b reviewed/local-only. Next: bounded installed-store authority/qualification and independent QG admitted-set/per-hunk preparation. See newest delivery-map and active-handoff entries for owners, exact subjects, holds and recovery. No new push/merge/remote equality. C held ancestry/private evidence remain unpublished; fetch refusal stopped.
