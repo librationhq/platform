@@ -2054,3 +2054,9 @@ Timing clarification for the preceding entry: at the stated clock observation, t
 ### 2026-10-06 19:57:04 UTC observed - pure witness source ready; fixed loader next
 
 PR318 at0d3ae6e34fba58e4381a1abcbfaad1855d7c6d48 has separate source review and root verification, with behavior UNRUN. PR319 assigns the finite fixed-loader adaptation to independent_delivery_door; qg_programme_checker reviews it. Existing comparison sections16-17, brief and current delivery-map entry retain exact authority, source, map-interface and execution limits. Root is preparing the six-record local checkpoint. No source push, runtime, main change or floor claim. Q69/Q70 remain pending; previously accepted guard programmes must not be replayed.
+
+### 2026-10-06 20:37:30 UTC — active QG checkpoint, no handover or goal stop
+
+PR319 source57233747b1e819dbe3d2328b10c9d0b27970d00e independently/root reviewed; exact five additions preserve1936 parent entries. Once-only twelve-provider frozen-origin observation accepted at finite metadata scope, with original readback assertion preserved and no retry. See comparison report sections19–20 and PS170. Historical3/current8 still UNRUN; D prepares fixed commands, N independently reviews, root qualifies/operates. No new supervisor/census or closed-programme replay.
+
+Preparing normal local five-record C checkpoint from8896f0297d5bc9656b4d5eb4d8b191d66abd5d02; completion is not yet asserted. New QGW source and private evidence local-only. C push remains prohibited. Q69/Q70 pending; store remains secondary. Main last observeda2eed0df, no freshness/merge claim. Exact next action is command qualification then separate pure witness dispatch, with complete original-handle captures and actual result review.
