@@ -358,3 +358,24 @@ This is T2 source-plan correction, off person/provider/activation cliffs. No UI/
 Next action: `qg_programme_checker` inspects the appended proposal; root verifies the load-bearing joins and adjudicates this correction. Only after that different review may root issue the narrow source-maker assignment for these genuinely unmeasured enforcement comparisons and the earlier genuinely needed handler-fixture extension. Existing planted controls are reused; no independent control-for-control programme or repeated baseline is added. Exact executable source, command/runtime/supplier qualification and execution remain separate unearned work.
 
 Actual correction preparation used fixed M/Q Git object reads, inert AST/text/hash extraction of the named guard declarations/pin methods, the named Q UI owner/assertion spans, E doctrine §3/§5/§8.6, and original report line/hash checks. The first combined source display was truncated; bounded exact declaration/method/UI assertion outputs then resolved all relied-on spans. No complete-display claim relies on the truncated output. There was no target import, executable variant, runtime or new guard refusal. The original save/readback encoding error remains disclosed in the earlier handback; it did not change the saved prefix. The append is the sole write, with upfront out-of-root escalation and prefix authentication, followed by independent file readback. No acceptance is claimed.
+
+## 10. UI source-resolution seam — proposal only
+
+Tool clock: 2026-10-06 16:31:59 UTC. T1 ordinary report by estar_records_maker. Read-only basis:8459ec51e964304feaf6403fbd3a87dca8bb285d/treef6fee80453680c682d14db786bf80b2129336cd3. No binding source authored, executed or accepted by this finding.
+
+Exact inspected identities (paths below under web/; bytes/SHA256):
+
+- package.json:699/76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca
+- vitest.config.ts:1758/36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2
+- vite.config.ts:341/8ec6e2c50189bc82dcb1d342287fe6e79e70229cd55a2fd3bc11094317c7f6fc
+- tsconfig.json:331/71c9558571ac71abb8b6ca7152ad5b5962e39560f53597c4b35d1e2f265e6c57
+- src/console/ConsoleShell.tsx:48624/903b73615113d07787108396f3109a2ce8574cb6f1f3c716be30fc2aff2841ab
+- src/console/ConsoleShell.test.tsx:66938/5308d62b05b4619d0f04514c669b53f8a79c4c1a0c8c6bbe8e428a04d987b011
+
+VARIANTS.json under exchange/session-prepared-2026-09-25/witnesses/qg1-remaining-comparisons-20261006 is98174/9aca0dc3659f639940b6a5d1f135b6dc5b8ad306cd09f03f9221e6556aedf9cb. Six unchanged roles:U1-non-in-children, U2-identity-key, U2-card-key, U3-Storm-owner, U4-CaseRoom-owner, U5-ThisSeat-owner. Assertions and source variants remain frozen.
+
+Current package test script is vitest run --reporter=verbose. Existing React/jsdom/test/CSS configuration has no source override; witness imports ./ConsoleShell and production ../router normally. No imported body followed.
+
+Smallest proposal: operation-local config retaining those settings and explicit qualified web root; one closed pre-transform plugin before React authenticates baseline and selected exact variant, substitutes only ConsoleShell text at its genuine canonical module ID/origin, and refuses unexpected source/query/alias or unconsumed variant. No copied component or general framework.
+
+Still unqualified: cached hook order/module-ID/cache semantics, dependencies and imported source authority, same-variant semantic typecheck, runtime/custody/resources and browser evidence. Existing tsc -b reads baseline disk; Vitest is not semantic type validation. jsdom cannot earn layout/browser floors. Q50/Q57/DL1 and Python guard results grant no UI authority. Stopping criterion reached: seam/gap identified; no further investigation, implementation or launch armed. Independent/root acceptance remains separate.

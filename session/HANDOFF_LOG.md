@@ -2026,3 +2026,10 @@ Q69/Q70 remain pending at observation; primary store installed evidence and remo
 ### 2026-10-06 — QG corrected three accepted; remaining guard commands next
 
 Root clock observed `15:31:59 UTC`. Source `8459ec51e964304feaf6403fbd3a87dca8bb285d`; RESULT `2396/8c96ff9ef7bf056003cd3c5d252151ce304c6d3ffe95ab1dcc78e220b5ac382b`. The distinct checker accepted all three actual corrected controls with complete source/runtime/cleanup and original retirement joins. Receipt was written after execution; no native duration is claimed. Continue from the existing QG command door and current Phase1 delivery-map entry. Remaining guard comparison commands are being prepared, not dispatched. Q69/Q70 remain pending; store native56/exact15 and stopped fetch stay unrun. Checkpoint/source local-only; held ancestry stays unexported. No new main, floor or whole-QG acceptance.
+
+
+### 2026-10-06 16:38:24 UTC observed — first QG guard comparison group accepted
+
+GUARD30 stages 01–11 have exact actual results and independent acceptance at their specified scope on 8459ec51e964304feaf6403fbd3a87dca8bb285d. Ten fault roles were detected; the C7 shallow calibration passed. All original children retired with source/runtime and app/namespace cleanup intact. Full result/receipt pins and first-fault limitations are in the existing QG command door. Native timing remains null. Source/command authors and independent checker remain distinct.
+
+Next: prepare and inspect stage 12, then separately supervise it under unchanged PS169; stages 12–30 remain unprepared/unrun, including final restoration. No automatic retry, main/whole-QG/floor/clone claim or remote backup. The UI seam proposal is preserved in the existing report §10 without implementation acceptance. Q69/Q70 remain pending; specific holds and local-only custody remain unchanged. Use the current delivery map and this handoff checkpoint; no orientation or settled audit replay.
