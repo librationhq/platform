@@ -1,0 +1,141 @@
+{
+  "argv_roles": [
+    "exact fixed qualified Python3.14",
+    "-I",
+    "-S",
+    "-B",
+    "exact pinned run_store_custody.py",
+    "exact exclusively saved private INPUT.json"
+  ],
+  "authority": "Existing complete ACT1 store custody correction brief6264/4bd35821d8bba2f07704c96984c4879e2e68371b03494eac64d142cfa45b769f; root source-preparation continuation only, no QG execution-authority borrowing.",
+  "contexts": 18,
+  "controllers": {
+    "contrasts": {
+      "bytes": 64660,
+      "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py",
+      "sha256": "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+    },
+    "native": {
+      "bytes": 58937,
+      "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+      "sha256": "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+    }
+  },
+  "expected_native_exit_contract": {
+    "0": "complete selected suite successful, not product/native custody acceptance",
+    "1": "complete selected suite nonpassing, subject to actual semantic adjudication",
+    "2": "incomplete callback/context coverage; apparatus failure"
+  },
+  "input_failclosed": "Owner0700 private input parent, owner0600 regular single-link INPUT.json, nofollow stable read; exact closed keys; fixed whole witness/controller/runtime hashes; no controller imports/test discovery; exact ordered six methods and18contexts.",
+  "loader": {
+    "bytes": 8787,
+    "relative_path": "exchange/session-prepared-2026-09-25/witnesses/act1-store-custody-2026-10-06/run_store_custody.py",
+    "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
+  },
+  "meaningful_result": "Complete six selectors/18 exact ordered role/fault contexts; full private stdout/stderr and source-after/tool joins. Baseline is meaningful only with original-fault and branch prerequisites before named missing-custody assertions. Some last-endpoint contexts may pass naturally; do not invent all-red counts. Unexpected error/skip/incomplete/overflow/source drift is not an accepted custody red.",
+  "methods": 6,
+  "no_private_save_or_subject_execution": true,
+  "placeholder_rule": "Role placeholders only; no executable literal is instantiated or armed. Root/different review must bind exact private operands and hash full literal before save/dispatch.",
+  "private_capture_proposal": {
+    "absence": "NOT OBSERVED; nothing created",
+    "clock_rules": "Separate actual clock/toolwaits; native start/end/duration null unless observed. Complete terminal/capture/source-after records owner0600 exclusive.",
+    "fresh_basename": "libration-act1-store-custody-pure-run-20261006-r1",
+    "mode": "exclusive owner0700 non-adopted real parent; files0600 no symlink/single-link",
+    "original_handle": "Root executes once with exec_command, retains exact original result/session; polls only that returned session via write_stdin, no new supervisor, subprocess probe, retries or cleanup.",
+    "outputs": "Loader writes JSON summary to stdout and complete unittest traceback stream to stderr only; all raw bytes private, no repository fallback. No RESULT file written by loader.",
+    "owned_subdirectories": [
+      "home",
+      "tmp"
+    ],
+    "records": [
+      "INPUT.json",
+      "COMMAND.txt",
+      "INTENT.json",
+      "stdout.bin",
+      "stderr.bin",
+      "TERMINAL.json",
+      "TOOL-RECEIPT.json"
+    ],
+    "save_order": "Root qualifies and saves exact private input/command/intent before launch; fresh future streams/receipts absence inspected. Existing shell noclobber capture road requires accepted owner-private enclosure and before/after type checks; not represented as O_NOFOLLOW redirection.",
+    "tool_settings": {
+      "login": false,
+      "poll_chars": "",
+      "poll_yield_time_ms": 30000,
+      "sandbox_permissions": "require_escalated",
+      "shell": "/bin/sh",
+      "tty": false,
+      "yield_time_ms": 1000
+    }
+  },
+  "private_input_schema": {
+    "controller_root": "exact qualified StoreW root; no path grant inferred",
+    "environment": {
+      "HOME": "fresh owned empty home",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "PATH": "/usr/bin:/bin",
+      "TMPDIR": "fresh owned empty tmp",
+      "TZ": "UTC"
+    },
+    "runtime": "exact canonical fixed Python input",
+    "schema_version": 1
+  },
+  "proposed_numerics": {
+    "capture_meaning": "Postterminal complete-capture classification only; retain complete overflow, no truncation/quota/extra kill controller. Ordinary registration/applicability owed.",
+    "capture_postterminal_bytes_each": 1048576,
+    "input_JSON_bytes": 16384,
+    "meaning": "Proposed once-only root observation/progression boundary, not kill deadline or product limit. Registration/current-purpose applicability owed.",
+    "observation_seconds": 30
+  },
+  "pure_vs_installed": "Only fictional state/caller sequencing evidence. Installed56 store methods/fifteen contrasts, native/SQL/resource retirement, binding/gates/CI/landing/reproduction remain owed.",
+  "runtime": {
+    "bytes": 52448,
+    "direct_imports": [
+      "ast",
+      "hashlib",
+      "json",
+      "os",
+      "stat",
+      "sys",
+      "types",
+      "unittest",
+      "pathlib"
+    ],
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "qualification_remaining": "Exact nominated inventory/runtime current identity and selected stdlib applicability by different checker/root, with no new broad census.",
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+    "technical_reuse": "Same cached Python/stdlib accepted for FD five mock custody controls and ACT pure19; existing302 supplier inventory is a nomination to current applicability, not a fresh equality claim. No cached third-party package import is needed.",
+    "witness_direct_imports": [
+      "ast",
+      "copy",
+      "hashlib",
+      "json",
+      "traceback",
+      "unittest",
+      "types"
+    ]
+  },
+  "schema_version": 1,
+  "selected_class": "StoreCustodyControls",
+  "selectors": [
+    "test_lawful_retired_state_command_proceeds",
+    "test_prior_unknown_acquisition_refuses_before_mutation",
+    "test_prior_live_original_handle_refuses_before_mutation",
+    "test_uncertain_create_stops_recovery_acquisition",
+    "test_late_retirement_uncertainty_stops_remaining_acquisitions",
+    "test_later_basis_cannot_escape_case_custody"
+  ],
+  "shell_literal_template": "umask 077\nset -C\nexec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC HOME={OWNED_HOME} TMPDIR={OWNED_TMP} {QUALIFIED_PYTHON} -I -S -B {PINNED_LOADER} {PRIVATE_INPUT_JSON} </dev/null >stdout.bin 2>stderr.bin\n",
+  "status": "SOURCE_ONLY_UNRUN_DIFFERENT_COMMAND_REVIEW_OWED",
+  "subject_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+  "subject_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223",
+  "witness": {
+    "bytes": 20368,
+    "relative_path": "exchange/session-prepared-2026-09-25/witnesses/act1-store-custody-2026-10-06/test_store_custody.py",
+    "sha256": "3c6be1bdb0a85a129dbc3df97101c9719cb03a333991e61a602b2fbd759a0181"
+  }
+}

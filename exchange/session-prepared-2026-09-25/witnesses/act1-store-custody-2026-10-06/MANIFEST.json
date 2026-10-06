@@ -262,16 +262,24 @@
   },
   "files": {
     "HANDOFF.md": {
-      "bytes": 7980,
-      "sha256": "8b4f8f15abbcd9165799d2ffefe1664ec8201b8e9ccc2bbc84f5cb5e23a7dd18"
+      "bytes": 10757,
+      "sha256": "2174ff2920142b71547b9f8ec2870923c189a0cd814500fce2646f7718ef7105"
     },
     "PROGRAMME.json": {
       "bytes": 6498,
       "sha256": "a86444f0f012c3230e50e7476555a3b1938f518bf7e1e0483ef566c42a814a62"
     },
+    "PURE-COMMAND-PROPOSAL.json": {
+      "bytes": 7145,
+      "sha256": "12b5a7d6135c11606f48fca848e94080657670f9a9fb2a5bc9b1b98ff4c143f6"
+    },
     "STATIC-CHECKS.json": {
-      "bytes": 1380,
-      "sha256": "e00ccf7e25f8e7abf820f58ed74ef1f1dacde033f676204924b19307e40acc4d"
+      "bytes": 1728,
+      "sha256": "d39618a8d8dbe9f496ad0df1b0e141e8cee2f51e44b5184e465984eb45243cf2"
+    },
+    "run_store_custody.py": {
+      "bytes": 8787,
+      "sha256": "c42ed964997ab52004118929c126a1c1a983ea023afeff5ec13f26f25c2aa803"
     },
     "test_store_custody.py": {
       "bytes": 20368,
@@ -279,6 +287,15 @@
     }
   },
   "manifest_self_excluded": true,
+  "pure_loader_proposal": {
+    "current_runtime_numerical_private_command_dispatch_qualification_owed": true,
+    "handoff_prefix": {
+      "bytes": 7980,
+      "sha256": "8b4f8f15abbcd9165799d2ffefe1664ec8201b8e9ccc2bbc84f5cb5e23a7dd18"
+    },
+    "status": "SOURCE_ONLY_UNRUN",
+    "witness_fixed": true
+  },
   "root_index_owner": true,
   "schema_version": 1,
   "status": "SOURCE_ONLY_UNRUN"
