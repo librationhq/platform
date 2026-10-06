@@ -453,3 +453,81 @@ The reusable public runner already records ordinary callbacks, but its `addSubTe
 No additional source nomination is needed to author this finite source candidate. SQL bodies/nested dependencies, executable/daemon/image admission, resource names/ports and acquisition, native budgets, full runtime applicability/custody and database/SQL operation authority remain missing prerequisites. Metadata-only migration nomination does not admit SQL bodies or operations. Source readiness grants no runtime or acceptance, and no store/DL1 authority transfers.
 
 The next action is the assigned maker's bounded source candidate and normal local handback, followed by independent actual-source review and root's load-bearing adjudication. This plan review performed no target imports/tests, SQL/runtime/resource operation, acquisition, product edit, Git mutation or GUARD30 replay. Accepted final42/remaining3/GUARD30 and current113/historical121/unknown81 retain their exact prior scopes. API/UI/E-star execution, physical binding, full gates/CI, both landing signs, main, clone reproduction and floors remain owed. Q69/Q70 remain unanswered. No push or publication authority follows.
+
+
+## 13. Independent frozen PR317 source review — d6210, held for bounded repair
+
+Clock observed `2026-10-06 18:37:07 UTC`; record observation only. T1 report maintenance of the existing T2 fictional source programme, off person/provider/activation cliffs. Reviewer `qg_programme_checker` authored neither product, witnesses, API apparatus nor commands. Root accepted the three findings below as one repair batch for the original maker under unchanged PR317 scope. This new report appendix still requires root and distinct record review; its author does not accept it.
+
+### Exact candidate and reads
+
+Frozen commit `d6210ec63e51e4f0287837e1a67adae15706bf27`, tree `14486e5921cb16ea7c3d5c820f141f429ca91fa0`, exact parent `8459ec51e964304feaf6403fbd3a87dca8bb285d`. Candidate path: `exchange/session-prepared-2026-09-25/witnesses/qg1-api-comparisons-20261006`. Four complete Python sources, programme, source pins, manifest, static checks and handoff were reviewed at exact identities. SOURCE.diff was verified equal to the complete four actual Python sources. Early working reads were not accepted as a moving candidate: changed record identity stopped a read, and the final runner and records were reviewed again at frozen bytes. This was an inert identity check, not a guard refusal or runtime attempt.
+
+| Decisive candidate source | Bytes / SHA256 |
+|---|---|
+| api_variant_binding.py | 7190/28feee2414d344937a8fe803a5824ea5625535a65c9099bc76ef807e7b13fe7f |
+| owned_db_fixture.py | 16499/5c14b32560b751db22cd526193e24868d114720f591b3f545b2029b6cf695742 |
+| test_api_calibration.py | 2214/5cb4f34fc3dc0f08fdabf0edde50281577607e6d2684c7fa717b1b2f4f59c3ea |
+| run_api_qg.py | 10760/f3f7d926f422152158431da2e3f3e4fe53ce30ba9a7261a8190a96f8538940bf |
+| SOURCE-PINS.json | 43343/f89cb564b50c5940e6ffcd9f39cd65c05068afd045e45194188513fcc10a65dc |
+| MANIFEST.json | 4650/b3c3694bd295f5801b15a2c7bfe7e5628162074742a7a5568e467595e9798cea |
+
+### Three source blockers and smallest corrections
+
+1. **Startup ordering:** candidate `run_api_qg.py`118 imports the application before the test package at119–120, and before original `SessionSeamTest.setUpClass` establishes `SPINE_DATABASE_URL`, `SPINE_TENANT_ID` and `SPINE_SESSION_SECRET` at original149–154. Exact nominated `packages/spine/tests/__init__.py`,3966/ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4, blob24786af8b1d9d6740d6ea303291ad8984b84312c, states its before-fixture contract at19–21 and arms socket connect/connect_ex at82–83. Arm and authenticate that unchanged initializer before app/fixture activity and preserve the exact fixture environment values before application import. Do not assume an unqualified outer carrier already armed protection.
+2. **Unowned metadata capture:** `owned_db_fixture.py`161–165 uses full `container inspect` as its absence check. An occupied proposed name would cause unrelated configuration, environment and mount JSON to be captured before refusal. Limit the nominated existence check to minimal formatted existence/identity evidence while preserving occupied/uncertain-stop semantics; do not inspect an unowned resource's complete metadata.
+3. **Partial result loss:** `run_api_qg.py`133 assigns `result` only after `TextTestRunner.run` returns. An escaping interruption or runner failure leaves `result=None`;150 then discards already recorded callbacks and subtest contexts. Retain the actual `ContextResult` when constructed and preserve its partial structured evidence alongside the operation error. No new result controller is required.
+
+The admitted product-source join found direct DSN access dynamic: `packages/spine/api/app.py`145–146 and `console_api.py`351–352 read the database environment at call time; console `_conn`377–378 likewise reads tenant at call time. No direct top-level environment freeze was found in these two exact admitted modules. Their transitive dependency import-time semantics remain unqualified; no imported names were followed into new source. This finding does not excuse moving application import before the original producer's environment setup.
+
+`api_variant_binding.py`114–155 restores the four explicitly named consumer modules/parent attributes, hooks and import path. PROGRAMME and HANDOFF limit this named scope and hold other dependency/import/cache applicability. No concrete additional stale consumer was established; no universal namespace restoration requirement or claim was invented.
+
+### Verified scope, remaining holds and next action
+
+Independent inert checks verified clean local commit, exact parent/tree, exactly ten added owned files, all1919 outside-prefix entries preserved, original remaining-comparisons branch retained, nine manifest pins, AST parsing, full SOURCE.diff equality, all four frozen role conditions/whole-source substitutions/exact inverses, and the128-row metadata projection24973/ea65fb7807ab9c2a4157e6037c477f19e1becd920ca7e208833ec0196a2e4b27. No SQL body was read. Calibration retains the original expected-status predicate and fixture/login/matrix identities; contextual subtests and partial-setUpClass retirement paths are otherwise faithful source. These checks establish source findings, not behavior or execution qualification.
+
+**Disposition: hold source readiness pending the three-item repair.** Review the successor's changed code/metadata and exact committed scope while reusing unchanged accepted joins. Different-author apparatus witnesses, canonical runtime/import applicability, cached executable/daemon/image/volume/absence semantics, SQL bodies/operation closure, approved resource/private operands, numerical bounds/outer supervision and specific database authority remain owed. No source readiness, apparatus/product behavior or executable qualification is accepted here.
+
+No target imports/tests, native/SQL/resource operations, acquisition, private raw evidence or Git mutation were performed by this source reviewer. Original source/witness/command independence remains. Accepted final42/remaining3/GUARD30 and current113/historical121/unknown81 retain their limits. API/UI/E-star execution, binding, gates/CI, both landing signs, main, clone and floors remain separate. Q69/Q70 remain unanswered. This append grants no runtime, new source expansion, publication or push.
+
+
+## 14. PR317 successor source door and conditional PR318 witness plan
+
+Clock observed `2026-10-06 18:54:30 UTC`; record observation only. T1 append-only report maintenance of the existing T2 fictional programme, off person/provider/activation cliffs. Independent reviewer `qg_programme_checker` authored neither carrier, product, witness source nor commands. Root and a different record reviewer must inspect this new appendix; no self-acceptance follows.
+
+### Frozen 1e2e successor: three findings repaired, two custody paths still held
+
+Reviewed commit `1e2e07e7c306be866d4f947fa39015c0696efe84`, tree `6a94d39edf870df87e70c574753d8e0eac4eda6d`, exact parent `d6210ec63e51e4f0287837e1a67adae15706bf27`. Existing PR317 package remains `exchange/session-prepared-2026-09-25/witnesses/qg1-api-comparisons-20261006`.
+
+Decisive changed source pins: `run_api_qg.py`,13808/0eaebecd2bc2686f20a3b2fa0fc8237f33c3e8fafb73cd8633134a9706dbd293; `owned_db_fixture.py`,16709/f5e99352a3f91970e89e2f5ad77bbea0473099e0332959d84a393a5cb5bba1fd. Binder7190/28feee2414d344937a8fe803a5824ea5625535a65c9099bc76ef807e7b13fe7f and calibration2214/5cb4f34fc3dc0f08fdabf0edde50281577607e6d2684c7fa717b1b2f4f59c3ea remain byte-exact.
+
+The three earlier repairs are supported at source level:
+
+- Runner74–89 authenticates the exact admitted test initializer and actual connect/connect_ex wrapper provenance. At163–172 it arms that guard, imports the original fixture, installs the owned DSN and original three environment values, then imports the bound app. Environment92–117 restores prior values on every exit and groups restoration failures with the primary. App import still precedes native fixture startup; transitive import effects remain unqualified, not presumed safe.
+- Fixture161–168 requests formatted container Id or volume Name only. Occupied/uncertain evidence still refuses; no full unowned configuration/environment/mount inspection is requested.
+- Runner183–190 retains the actual ContextResult at construction, before test dispatch, and checks returned identity. Escaping execution errors retain its partial contexts/events at207 alongside operation errors; no late callback is invented.
+
+Independent checks verified exact clean HEAD/tree/parent, eight confined modifications in the same ten-file package, unchanged binder/calibration and original handoff prefix, nine manifest pins, complete SOURCE.diff equality and AST parsing. SOURCE-PINS changes only by adding the exact initializer3966/ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4. Prior four-variant, original-assertion and128 SQL-metadata findings remain applicable; no SQL bodies or broad source census were repeated. The four named-consumer restoration limit remains honest; no universal namespace claim is introduced.
+
+Two further source blockers were independently confirmed with root and the separate witness assessment:
+
+1. **Original native custody must survive a hold.** Fixture117–140 can leave a live original Popen in its handles;255–256 then refuses further cleanup commands. Runner230 serializes only PIDs and241 returns the dictionary, losing the caller's direct fixture/original-handle custody. Retain an explicit same-process fixture/original-handle hold and prevent normal completion/progression pending exact retirement adjudication. A PID list cannot replace the original object; no adoption, retry or additional automatic signal follows.
+2. **Capture close errors must not mask primary failures.** Fixture117's stream context can raise during close after failures were collected at125–137, skipping capture/receipt attempts141–152 and replacing the primary. Independently catch and accumulate each close error, still attempt truthful complete capture/receipt recording, and preserve primary, retirement, close and recording failures together. Do not fabricate missing capture metadata or successful retirement.
+
+Disposition: source readiness remains held for these two bounded repairs. The earlier three-fix review remains applicable. No new supervisor, universal namespace restoration or source expansion is required.
+
+### Independent conditional PR318 plan door
+
+Complete witness-source brief reviewed: `exchange/session-prepared-2026-09-25/briefs/CODEX-QG-API-APPARATUS-WITNESS-MAKER-2026-10-06.md`,9825/5410c8d3290a5d67dcb8d304e03f34716e0b97df4f49067264c535e85b21b2d6. Complete PR318 suffix reviewed at offset1245509 in `exchange/PRESUMED_RULINGS.md`,1526/8fecebceabf8e5ad38c8833a7cea569a2a0bddd4887a2bdb34583e0b15c33f52. Preserved prefix1245509/b0c709437ffd8e264950cfe3fd07feb1feecf8e16b447403c5399ee383aec11d and resulting full record1247035/93c866a449ac42590e2dc18019cd0fba859c62a360c0a3eda75961a8b3575f40 verified by bounded streaming hashes; no earlier ruling body was reread.
+
+**Support PR318 as a conditional source-only charge; no blocking plan correction found.** Its seven groups map to concrete carrier seams: startup order/environment; closed binding and four named consumers; original calibration identities/four endpoint predicates;50 contextual subtests and partial-result preservation; minimal resource identity/ownership; failed startup/retirement with retained original custody; and process/capture/close/recording error preservation. Tests must exercise those actual implementations with explicit inert boundaries, not merely mirror lines or introduce a general framework.
+
+The exact d6210 runner10760/f3f7d926f422152158431da2e3f3e4fe53ce30ba9a7261a8190a96f8538940bf and fixture16499/5c14b32560b751db22cd526193e24868d114720f591b3f545b2029b6cf695742 are lawful declared historical inputs for the three original defects. Full byte equality, original source origins and comparable prerequisite setup are required; historical reds must reach the intended detection assertion, not an incompatible setup. Reconstructed approximations earn no historical claim.
+
+Editing activation still requires all three conditions: this supporting independent plan door, root's exact independently reviewed carrier-successor nomination resolving the two held paths, and explicit carrier-maker worktree release. Current1e2e is not that accepted successor. Until activation is recorded, witness design may remain in memory only. The witness author owns only the seven-file sibling package; it may not repair the carrier, product, original witnesses, SQL or gates.
+
+independent_delivery_door authors witness code; estar_records_maker remains carrier author; qg_programme_checker independently checks plan/source and later evidence; root verifies decisive assertions and retains operational adjudication. Command/execution review remains separate, and no author accepts its own artifact. Root's ordinary brief is not witness-code authorship.
+
+Pure doubles must disclose their inert import/file/process/client boundaries and enforce zero application import, native/network/socket/Docker/SQL/resource activity in the eventual separately reviewed pure invocation. Their evidence concerns apparatus mechanics only. Repository-relative immutable inputs preserve portability; no private coordinates, raw captures or hidden local suppliers may become witness dependencies. Actual historical reds/corrected passes, enforcement boundary, runtime/standard-library/source closure, private custody, numerical applicability and commands all remain UNRUN and separately qualified.
+
+No tests/imports/native/resource operation, SQL body, acquisition or private capture was executed/read for these doors. No new operational/source-access grant, provider/person/account/paid/sealed action, publication or push follows. Accepted final42/remaining3/GUARD30 remain closed at their original scopes; current113/historical121/unknown81 and API/UI/E-star remain bounded. Q69/Q70, store-before-sender and native serialization persist. Product/SQL/API behavior, physical binding, full gates/CI, both landing signs, main, clone and floors remain owed. Next: inspect the exact bounded custody successor, then record nomination/release before independent witness source authoring.
