@@ -2007,3 +2007,10 @@ Root/N accepted only the exact QG final42 programme at48f616b424b3b987b1fb7ffa8b
 Store repaired pure evidence accepted:4ca108ee + witness-sourceaf8009e95, run50d6c5/exit0, all6methods/18contexts pass. Existing custody door29376/5f6db905a06db185e385f9290a096834a4d91140efdb6abf0d3f949982a8d292 holds exact scope and original failures. Installed56/15, gates/main/clone still owed.
 
 QG final42 preserved; portable E-star records5851311b reviewed/local-only. Next: bounded installed-store authority/qualification and independent QG admitted-set/per-hunk preparation. See newest delivery-map and active-handoff entries for owners, exact subjects, holds and recovery. No new push/merge/remote equality. C held ancestry/private evidence remain unpublished; fetch refusal stopped.
+
+
+## 2026-10-06 14:14:16 UTC — active delivery and question checkpoint
+
+Q69 installed-store lifecycle and Q70 exact-fetch release are independently reviewed, presented and unanswered at this observation. Proposals: local62796ec56ab0ec06cea5fc14f5b5267fca9cea70; exact two-file/HEAD/index/working check7fe251. No fetch, native run, push or main claim.
+
+QG corrected comparison plan95617/9135ed4c1296b09549a92e7f28b48ae1d3dcd749cdc28d6ac88c9f3e461a8de0 and PR316/source charge passed their nonbuilder plan review. estar_records_maker now prepares the coherent new witness-source package; qg_programme_checker reviews. Accepted final42 stays closed. See existing delivery map and latest active handoff for complete ownership, remaining authority and source scope. All new work local-only; held ancestry/private material unpublished.

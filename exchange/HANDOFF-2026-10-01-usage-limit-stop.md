@@ -1953,3 +1953,12 @@ No run resource remains active. New source/evidence is local-only; C held ancest
 
 
 Additive resource-scope correction — 2026-10-06 13:23:18 UTC: “No run resource remains active” in the preceding entry applies only to repaired pure invocation50d6c5, which returned terminal exit0 without a session and acquired no real container/database. It does not establish the state or absence of unrelated processes, containers or other work's resources. Preserve that broader uncertainty.
+
+
+## Active continuation — 2026-10-06 14:14:16 UTC
+
+Primary installed authority-store verification waits on the independently reviewed Q69 selection and actual subsequent qualification; pure repaired6/18 evidence remains accepted, installed56/fixed15 UNRUN. Q70 separately asks release of the stopped one-fetch action; current GitHub main remains unverified. Both selection forms were presented. The exact proposed packets are locally committed at62796ec56ab0ec06cea5fc14f5b5267fca9cea70, parentdb7722a90; no push.
+
+Secondary QG advances under independently reviewed PR316 and briefs/CODEX-QG-REMAINING-COMPARISON-SOURCE-MAKER-2026-10-06.md in the prepared-session directory. estar_records_maker owns the new exchange-only package from fixed Q48 on the absent-new-branch road; qg_programme_checker is independent. Corrected comparison plan95617/9135ed4c1296b09549a92e7f28b48ae1d3dcd749cdc28d6ac88c9f3e461a8de0 preserves final42 and narrows new work to genuine unmeasured comparisons. No source candidate has yet been handed back. independent_delivery_door is nominating existing historical selector inputs, without reconstructing unknown81.
+
+Use the newest existing delivery-map entry for exact stages, owners, pins and next actions. Reconcile live workers before changes. No installed native resource was started by these question/source-preparation steps; no global resource absence is claimed. All new work remains local-only. Preserve held C ancestry, raw private custody and original branches. Every source/privacy/refusal, actor-specific, sealed, paid and real-world hold remains.
