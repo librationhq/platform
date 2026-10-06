@@ -1,0 +1,257 @@
+{
+  "D_own_acceptance": false,
+  "controller_sources": {
+    "contrasts": {
+      "bytes": 64660,
+      "function_spans": {
+        "acquisition_identity": [
+          319,
+          333
+        ],
+        "basis": [
+          335,
+          343
+        ],
+        "captured_files": [
+          423,
+          425
+        ],
+        "checked": [
+          151,
+          155
+        ],
+        "command": [
+          221,
+          257
+        ],
+        "configure": [
+          103,
+          138
+        ],
+        "docker": [
+          259,
+          261
+        ],
+        "ensure_owned": [
+          373,
+          376
+        ],
+        "input_path": [
+          141,
+          144
+        ],
+        "inspect": [
+          279,
+          295
+        ],
+        "interrupted": [
+          188,
+          194
+        ],
+        "main": [
+          609,
+          623
+        ],
+        "materialize": [
+          345,
+          371
+        ],
+        "owned": [
+          297,
+          301
+        ],
+        "problem": [
+          308,
+          314
+        ],
+        "psql": [
+          303,
+          306
+        ],
+        "read_child": [
+          427,
+          433
+        ],
+        "redacted": [
+          176,
+          186
+        ],
+        "remaining": [
+          196,
+          200
+        ],
+        "retire": [
+          378,
+          421
+        ],
+        "run": [
+          541,
+          607
+        ],
+        "run_case": [
+          435,
+          539
+        ],
+        "save": [
+          157,
+          174
+        ],
+        "sha": [
+          148,
+          149
+        ],
+        "site_identity": [
+          263,
+          277
+        ],
+        "source_identity": [
+          316,
+          317
+        ],
+        "terminate": [
+          202,
+          219
+        ]
+      },
+      "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py",
+      "sha256": "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+    },
+    "native": {
+      "bytes": 58937,
+      "function_spans": {
+        "acquisition_identity": [
+          316,
+          330
+        ],
+        "basis": [
+          332,
+          340
+        ],
+        "captured_files": [
+          420,
+          422
+        ],
+        "checked": [
+          148,
+          152
+        ],
+        "command": [
+          218,
+          254
+        ],
+        "configure": [
+          100,
+          135
+        ],
+        "docker": [
+          256,
+          258
+        ],
+        "ensure_owned": [
+          370,
+          373
+        ],
+        "input_path": [
+          138,
+          141
+        ],
+        "inspect": [
+          276,
+          292
+        ],
+        "interrupted": [
+          185,
+          191
+        ],
+        "main": [
+          598,
+          612
+        ],
+        "materialize": [
+          342,
+          368
+        ],
+        "owned": [
+          294,
+          298
+        ],
+        "problem": [
+          305,
+          311
+        ],
+        "psql": [
+          300,
+          303
+        ],
+        "read_child": [
+          424,
+          430
+        ],
+        "redacted": [
+          173,
+          183
+        ],
+        "remaining": [
+          193,
+          197
+        ],
+        "retire": [
+          375,
+          418
+        ],
+        "run": [
+          530,
+          596
+        ],
+        "run_case": [
+          432,
+          528
+        ],
+        "save": [
+          154,
+          171
+        ],
+        "sha": [
+          145,
+          146
+        ],
+        "site_identity": [
+          260,
+          274
+        ],
+        "source_identity": [
+          313,
+          314
+        ],
+        "terminate": [
+          199,
+          216
+        ]
+      },
+      "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+      "sha256": "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+    }
+  },
+  "files": {
+    "HANDOFF.md": {
+      "bytes": 5626,
+      "sha256": "853ebc19e3e48f1021a44e8b44f2e3961d5a76de24975a9f36c21da7a799b021"
+    },
+    "PROGRAMME.json": {
+      "bytes": 5626,
+      "sha256": "b81f0a4c031cf02bbf83283cac9e41c459491f7c4df56269c24a3953f0bfcc02"
+    },
+    "STATIC-CHECKS.json": {
+      "bytes": 954,
+      "sha256": "38ff86be16593df734e2073b30f8aa5bdf6220782becea86e04a1c6d4f074b35"
+    },
+    "test_store_custody.py": {
+      "bytes": 17217,
+      "sha256": "3bc6e3ba0cfe97942f2e4daefd6a481b48465f1e6549eec8ba2cafacfc1c810c"
+    }
+  },
+  "manifest_self_excluded": true,
+  "root_index_owner": true,
+  "schema_version": 1,
+  "status": "SOURCE_ONLY_UNRUN"
+}

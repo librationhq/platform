@@ -1,0 +1,23 @@
+{
+  "question": "Q68",
+  "ruling": "R268",
+  "status": "FOUNDER_FIRST_RECOMMENDATION_SELECTED",
+  "record_clock_utc": "2026-10-06 00:09:19 UTC",
+  "answer_time_utc": null,
+  "answer_verbatim": "Authorize A’s bounded cleanup, records and local commit (Recommended)",
+  "selected_option_verbatim": "Authorize A’s bounded cleanup, records and local commit (Recommended)",
+  "question_reference": {
+    "path": "exchange/QUESTIONS-Q68-QG-LIFECYCLE-MAKER-RELEASE-R2-2026-10-06.json",
+    "bytes": 6155,
+    "sha256": "9f2382a8927f1e15c6aa8ad4255caa4c34eb018ec1997827047fcdc0ea62e700"
+  },
+  "proposal_reference": {
+    "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-QG-LIFECYCLE-REFUSED-EDIT-PROPOSAL-2026-10-06.md",
+    "bytes": 8900,
+    "sha256": "dbbf65a70c2c401d513fb0a1f22be91bd224451352953d35e93f03e58bd0f221"
+  },
+  "actor": "Same maker A, /root/act1_origin_native_maker",
+  "scope": "The founder expressly released the stopped QG two-scope cleanup assignment, its four named ordinary records, absent normal branch and local commit, including independently reviewed corrections within those same scopes. The complete selected question supplies all conditions; this record supplies no independent expansion.",
+  "boundary": "All unrelated holds and future refusals remain. No full gates/CI/main landing, new held-source access, physical binding, sealed amendment, private publication, paid/provider/person/account/activation action is released. Final42 remains separately qualified and unrun; no acceptance inferred.",
+  "presentation_note": "The user-facing form linked the same exact proposal through a local UI link. The portable question reference records the substantive scope; no local account coordinates are copied here."
+}

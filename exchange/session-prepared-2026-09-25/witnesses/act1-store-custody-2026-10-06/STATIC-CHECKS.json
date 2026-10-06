@@ -1,0 +1,32 @@
+{
+  "AST_parse_compile_only": true,
+  "actual_context_count": 18,
+  "actual_selector_count": 6,
+  "controller_AST_only_no_import": true,
+  "controller_full_pins_equal": true,
+  "imports_required_when_separately_run": [
+    "ast",
+    "copy",
+    "hashlib",
+    "json",
+    "traceback",
+    "unittest",
+    "types"
+  ],
+  "no_product_or_controller_bytes_changed": true,
+  "prefreeze_signal_observation_precision": {
+    "delta": "Record every forbidden fictional signal attempt before raising; no subject run.",
+    "predecessor": {
+      "bytes": 17165,
+      "sha256": "8f035d3e582e42eb4958d6189f7153941850538193bc967a724d549ac1c6582c"
+    }
+  },
+  "raw_source_or_private_captures_copied": false,
+  "schema_version": 1,
+  "subject_runtime_test_execution": false,
+  "test_source": {
+    "bytes": 17217,
+    "sha256": "3bc6e3ba0cfe97942f2e4daefd6a481b48465f1e6549eec8ba2cafacfc1c810c"
+  },
+  "whole_FunctionDef_declaration_evaluation_future_only": true
+}

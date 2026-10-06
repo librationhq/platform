@@ -1,0 +1,38 @@
+{
+  "question": "Q68",
+  "reserved_ruling": "R268",
+  "status": "PROPOSED_UNANSWERED",
+  "prepared_clock_utc": "2026-10-06 00:06:30 UTC",
+  "tier": "T2 fictional test-instrument correction, off real-world activation",
+  "source_commit": "6c17b0dc8afbe4dbbc8e49e4aacfaeff8da4661c",
+  "source_tree": "b0aca717f04784aa9d9c3e7ae48599b684c274c8",
+  "maker": "/root/act1_origin_native_maker (A)",
+  "question_text": "Q68 — Release maker A’s stopped route-guard cleanup assignment?\n\nTwo independent checks now demonstrate the defect: after a real route is included and interrupted, the test scopes leave application lifecycle state changed. Both failed at the intended assertion; the run’s final isolation and process cleanup succeeded. The repair is prepared, but no source, branch or commit was changed.\n\nAutomatic approval review rejected the edit because AGENTS.md restricts delegated agents to reports under exchange/, while this action changes executable test source and Git state. Q60 authorized the correction programme; your standing rule still requires an explicit release of this specific refusal.\n\nFIRST RECOMMENDATION — authorize the same maker A to complete the whole bounded correction, its records and a normal local commit. This is the most ambitious prepared road.\n\n• Start from frozen 6c17b0dc8afbe4dbbc8e49e4aacfaeff8da4661c and create the absent branch codex/qg1-lifecycle-cleanup-20261006, preserving existing history.\n• Apply the exact prepared two-scope repair in packages/spine/tests/test_console_route_guard.py: protect the actual include inside try/finally; restore original routes, lifecycle callable and startup/shutdown handlers; restore the helper’s original public/docket dictionaries. The proposed guard is 43,348 bytes, SHA256 d5ee703e9a093439179665bc75b59e7f54f2be9703fa4e3bb92745df4012d70e.\n• Complete HANDOFF.md, WORK-MANIFEST.json, SOURCE.diff and STATIC-CHECKS.json in the existing brief’s named cleanup package, inert checks and the normal local commit. This explicitly releases AGENTS.md’s delegated write boundary for A and these operations only. Necessary corrections requested by the independent review may stay within these same two cleanup scopes and four records; changed proposals require fresh source review.\n• Keep every classification rule, assertion, independent witness and outer cleanup check. D remains the separate witness author; N and root inspect the actual result. Final 42-check execution retains its existing separate command qualification and authority; this answer does not declare it passing.\n\nEvidence: the complete [inert proposal and refusal](exchange/session-prepared-2026-09-25/investigations/CODEX-QG-LIFECYCLE-REFUSED-EDIT-PROPOSAL-2026-10-06.md), 8,900 bytes, SHA256 dbbf65a70c2c401d513fb0a1f22be91bd224451352953d35e93f03e58bd0f221. Root independently reconstructed its exact proposed bytes in memory without changing the source. The separate checker accepted the meaningful failure evidence.\n\nPerson and delivery consequence: reliable route-guard evidence can advance toward protecting console access. The cost is a small code repair and independent verification; faulty cleanup could conceal interference between checks, so both interruption controls and the full restored programme remain required.\n\nSECOND RECOMMENDATION — retain the delegated write hold and reserve this exact edit for your own hand. The protection and acceptance requirements remain, but route-guard completion waits and you inherit mechanical source work.\n\nThe authority-store witness work proceeds independently. This releases no full gates/CI/main landing, new held source, physical binding, sealed edit, private publication, paid run, provider/person/account action, activation or future guard refusal. No AGENTS.md amendment is proposed.",
+  "options": [
+    "Authorize A’s bounded cleanup, records and local commit (Recommended)",
+    "Retain the delegated write hold"
+  ],
+  "evidence": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-QG-LIFECYCLE-REFUSED-EDIT-PROPOSAL-2026-10-06.md",
+      "bytes": 8900,
+      "sha256": "dbbf65a70c2c401d513fb0a1f22be91bd224451352953d35e93f03e58bd0f221"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-QG1-LIFECYCLE-CLEANUP-MAKER-2026-10-06.md",
+      "bytes": 9722,
+      "sha256": "1cb448b902ed534ad8ad75be5144205e697129065fb50f5d7c0892505c988096"
+    }
+  ],
+  "unchanged_source_verified": "Root ec3656; exact guard42508/ae6064ca, clean source/index8dd3dc, requested branch absent",
+  "proposal_only_verification": "Root e47b4e/119a83; no candidate source file written",
+  "complete_refusal": "This action was rejected due to unacceptable risk.\nReason: Although the bounded local branch/edit is reversible and non-runtime, the trusted AGENTS.md explicitly restricts this delegated session to report-only writes under exchange, while this action mutates executable test source and Git state outside that boundary.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.",
+  "authority_limit": "Proposed only; source action remains stopped until founder answers. No future refusal override or wider scope.",
+  "additive_correction": {
+    "prior_reference": "exchange/QUESTIONS-Q68-QG-LIFECYCLE-MAKER-RELEASE-2026-10-06.json",
+    "prior_bytes": 5619,
+    "prior_sha256": "cfd06a9da7819c66d4f3b10351985957a048effa5a102611a90f664a31174bf4",
+    "note": "The original local record included a localized UI link. It remains unchanged and local-only. This portable packet changes that link to the repository-relative proposal reference; no decision condition or option changes."
+  },
+  "independent_proposal_review": "N b90652/f16be7: complete inert proposal READY for exact founder decision; all source/Git actions remain stopped."
+}

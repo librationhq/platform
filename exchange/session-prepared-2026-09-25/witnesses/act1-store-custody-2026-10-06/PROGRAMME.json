@@ -1,0 +1,282 @@
+{
+  "actual_functions": [
+    "command",
+    "docker",
+    "inspect",
+    "owned",
+    "psql",
+    "retire",
+    "run_case",
+    "basis",
+    "run",
+    "remaining",
+    "terminate",
+    "problem"
+  ],
+  "cliff": "T2 fictional apparatus off activation",
+  "contexts": 18,
+  "future_execution": "No command authored or armed; qualification/numerical/fresh private custody and root dispatch owed.",
+  "late_fault_order": [
+    "inspect",
+    "psql",
+    "stop",
+    "rm"
+  ],
+  "loader_required_fields": [
+    "CONTROLLER_BODIES",
+    "CONTROLLER_PINS"
+  ],
+  "maker": "D; distinct controller maker A; N/root review and dispatch",
+  "native_SQL_DB_startup_proven": false,
+  "role_order": [
+    "native",
+    "contrasts"
+  ],
+  "schema_version": 1,
+  "selected_methods": 6,
+  "selector_class": "StoreCustodyControls",
+  "selectors": [
+    "test_lawful_retired_state_command_proceeds",
+    "test_prior_unknown_acquisition_refuses_before_mutation",
+    "test_prior_live_original_handle_refuses_before_mutation",
+    "test_uncertain_create_stops_recovery_acquisition",
+    "test_late_retirement_uncertainty_stops_remaining_acquisitions",
+    "test_later_basis_cannot_escape_case_custody"
+  ],
+  "source_input_rule": "Exactly two whole source bytes and actual independently bound pins. Never import controllers; compile actual FunctionDef units only. Existing pins are baseline source; a future source successor requires separate review and literal rebinding.",
+  "sources": {
+    "contrasts": {
+      "bytes": 64660,
+      "function_spans": {
+        "acquisition_identity": [
+          319,
+          333
+        ],
+        "basis": [
+          335,
+          343
+        ],
+        "captured_files": [
+          423,
+          425
+        ],
+        "checked": [
+          151,
+          155
+        ],
+        "command": [
+          221,
+          257
+        ],
+        "configure": [
+          103,
+          138
+        ],
+        "docker": [
+          259,
+          261
+        ],
+        "ensure_owned": [
+          373,
+          376
+        ],
+        "input_path": [
+          141,
+          144
+        ],
+        "inspect": [
+          279,
+          295
+        ],
+        "interrupted": [
+          188,
+          194
+        ],
+        "main": [
+          609,
+          623
+        ],
+        "materialize": [
+          345,
+          371
+        ],
+        "owned": [
+          297,
+          301
+        ],
+        "problem": [
+          308,
+          314
+        ],
+        "psql": [
+          303,
+          306
+        ],
+        "read_child": [
+          427,
+          433
+        ],
+        "redacted": [
+          176,
+          186
+        ],
+        "remaining": [
+          196,
+          200
+        ],
+        "retire": [
+          378,
+          421
+        ],
+        "run": [
+          541,
+          607
+        ],
+        "run_case": [
+          435,
+          539
+        ],
+        "save": [
+          157,
+          174
+        ],
+        "sha": [
+          148,
+          149
+        ],
+        "site_identity": [
+          263,
+          277
+        ],
+        "source_identity": [
+          316,
+          317
+        ],
+        "terminate": [
+          202,
+          219
+        ]
+      },
+      "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py",
+      "sha256": "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+    },
+    "native": {
+      "bytes": 58937,
+      "function_spans": {
+        "acquisition_identity": [
+          316,
+          330
+        ],
+        "basis": [
+          332,
+          340
+        ],
+        "captured_files": [
+          420,
+          422
+        ],
+        "checked": [
+          148,
+          152
+        ],
+        "command": [
+          218,
+          254
+        ],
+        "configure": [
+          100,
+          135
+        ],
+        "docker": [
+          256,
+          258
+        ],
+        "ensure_owned": [
+          370,
+          373
+        ],
+        "input_path": [
+          138,
+          141
+        ],
+        "inspect": [
+          276,
+          292
+        ],
+        "interrupted": [
+          185,
+          191
+        ],
+        "main": [
+          598,
+          612
+        ],
+        "materialize": [
+          342,
+          368
+        ],
+        "owned": [
+          294,
+          298
+        ],
+        "problem": [
+          305,
+          311
+        ],
+        "psql": [
+          300,
+          303
+        ],
+        "read_child": [
+          424,
+          430
+        ],
+        "redacted": [
+          173,
+          183
+        ],
+        "remaining": [
+          193,
+          197
+        ],
+        "retire": [
+          375,
+          418
+        ],
+        "run": [
+          530,
+          596
+        ],
+        "run_case": [
+          432,
+          528
+        ],
+        "save": [
+          154,
+          171
+        ],
+        "sha": [
+          145,
+          146
+        ],
+        "site_identity": [
+          260,
+          274
+        ],
+        "source_identity": [
+          313,
+          314
+        ],
+        "terminate": [
+          199,
+          216
+        ]
+      },
+      "relative_path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+      "sha256": "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+    }
+  },
+  "status": "SOURCE_ONLY_UNRUN_DIFFERENT_REVIEW_AND_COMMAND_QUALIFICATION_OWED",
+  "subject_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+  "subject_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223"
+}
