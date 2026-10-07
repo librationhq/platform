@@ -1,0 +1,96 @@
+{
+  "schema": "libration.bounded-refusal-release.v1",
+  "question_id": "Q82",
+  "status": "PROPOSED_UNANSWERED_NOT_AUTHORITY",
+  "prepared_at_utc": "2026-10-07T09:56:13Z",
+  "prepared_time_basis": "clock tool observation before authoring; not actual save time",
+  "question": "Q82 \u2014 Let the original checker finish the stopped A2 command review with private output kept private?\n\nThe proposed review was rejected before it read any input because it would have printed three complete private records. The command-checking work and the Git side-effect tests remain unrun.\n\nFIRST RECOMMENDATION \u2014 authorize the same original checker, instruction_cure_maker_r1, to complete one bounded replacement inspection and its evidence record. This is the strongest prepared road.\n\nUse only the independently reviewed r2 inspector (26,925 bytes; SHA256 ce53fb34b9dc6457642e7291e9cc53da2e0fb07842f8c8a25ae1e56359bf6e60), the original three pinned proposal records and the 28 exact source copies named in that inspector. Before running it, a different checker and root must qualify the actual cached Python, isolated invocation, original owned capsule, source identities and absent capture files. No held input may be substituted.\n\nThe checker may create exactly four owner-private files in that original capsule: the actual command record, stdout, stderr and custody record. Save and inspect the command record before launch. Capture complete output privately. Preserve the original refused request and actual wrapper, plus the new actual request, return and inspection facts; do not reconstruct missing observations.\n\nThe inspector checks complete conditions and command identities. Shared output is limited to fixed public wording, public source pins and explicitly reversible role aliases for the two command fields. It must not display private paths, metadata, raw request bodies or diagnostics. Different/root review must confirm this boundary before any ordinary report append. Any incomplete output, unexpected diagnostic, mismatch or new refusal stops acceptance; no automatic retry.\n\nThe original checker then appends its actual bounded verdict to the existing command-review record. Root may preserve an exact disclosure-qualified copy and ordinary local checkpoint. This does not authorize the rejected full-record display, a locator or product test, database/resource creation, cleanup, paid/provider/person action, sealed amendment, main landing or remote publication.\n\nBenefit: the review can determine whether the prepared Git test command is correct while preserving privacy. Cost: one static inspection, private evidence custody and independent review. A successful inspection is not a passing Git test or an accepted instruction amendment. The programme still needs its separate current-runtime checks and final command qualification.\n\nSECOND RECOMMENDATION \u2014 retain the stopped inspection and advance the independent materialization witness. This avoids the new private inspection now, but leaves A2 command acceptance unfinished.\n\nWhy this requires your decision: automatic approval rejected the earlier display, stating that printing all three private proposal payloads may disclose raw operands, local paths or private metadata. Your standing rule requires an explicit release of that stopped step. The exact source was repaired and independently reviewed before this request.",
+  "source_basis": {
+    "continuation_head": "dc6b39a78ff19dea4550fa78dd2c30739fd489b9",
+    "a2_source_door": {
+      "path": "exchange/doors/CODEX-INSTRUCTION-OBSERVATIONAL-GIT-SOURCE-DOOR-2026-10-07.md",
+      "bytes": 14804,
+      "sha256": "3f83b0ce4c397741e8f80b772663ed01812e0c8f7aef80ebca681c8b58a8fbe3"
+    },
+    "a2_runtime_remainder": {
+      "path": "exchange/doors/CODEX-INSTRUCTION-A2-RUNTIME-QUALIFICATION-REMAINDER-2026-10-07.md",
+      "bytes": 5713,
+      "sha256": "6370466954d6ab77486852a190620da9917274a066dad798297c0036b41f5952"
+    },
+    "a2_stopped_door": {
+      "path": "exchange/doors/CODEX-INSTRUCTION-A2-COMMAND-DOOR-2026-10-07.md",
+      "bytes": 4648,
+      "sha256": "15248e780367adeb8d313267dc3cf1f64195d0ee2838014afb9d3dcc4cfc1c66"
+    }
+  },
+  "actor": "/root/instruction_cure_maker_r1",
+  "source_reviewer": "/root/instruction_reader_results_r4_door",
+  "inspector": {
+    "location_role": "CURRENT_TASK",
+    "path": "exchange/INSTRUCTION-A2-COMMAND-INSPECTION-Q82.r2.py.proposed",
+    "bytes": 26925,
+    "sha256": "ce53fb34b9dc6457642e7291e9cc53da2e0fb07842f8c8a25ae1e56359bf6e60",
+    "status": "INACTIVE_UNRUN"
+  },
+  "complete_diff": {
+    "location_role": "CURRENT_TASK",
+    "path": "exchange/INSTRUCTION-A2-COMMAND-INSPECTION-Q82.r2.diff",
+    "bytes": 16363,
+    "sha256": "d2966ea1d07ff15d7466635fcb8202c8bf32ddb66f18701e019931c2d1752de3"
+  },
+  "source_door": {
+    "location_role": "CURRENT_TASK",
+    "path": "exchange/CODEX-Q82-INSPECTION-SOURCE-DOOR-2026-10-07.md",
+    "bytes": 14703,
+    "sha256": "c126e104d427083a3a2dc61ab6bae765224237d80b8e78055f76eba7d7528f44"
+  },
+  "inputs": {
+    "capsule_role": "ORIGINAL_A2_PRIVATE_PREPARATION_CAPSULE",
+    "records": {
+      "PROPOSAL.json": {
+        "bytes": 16265,
+        "sha256": "abacaaa4e53e1c96f0adc701ff4fa58484ffab4b5eaeaf1aa02bc9225b16cb73"
+      },
+      "PREPARATION-REQUEST-RETURN.json": {
+        "bytes": 9221,
+        "sha256": "db39d1a768ad2729b1949caad0a966abfcabee7bd04dcc9b3e0fe8f4c126eda5"
+      },
+      "COMMAND-PROPOSAL.json": {
+        "bytes": 6699,
+        "sha256": "6bf09a5421247c4cd217dce29765753b107b3af8ee305034c51047d216a5b96c"
+      }
+    },
+    "exact_copies": "The r2 inspector EXPECTED_INPUTS fixes all 28 relative paths, byte lengths and SHA256 values: five package files, seven bases, thirteen candidates and three suppliers. No origin dictionary or embedded destination is followed.",
+    "excluded": "COMMAND-PREPARATION-OBSERVATIONS.json and all unnamed records/captures, runtime bodies and fixture bodies are outside inspector input scope."
+  },
+  "inspection_lifecycle": [
+    "Before any use, different/root review of exact literal invocation and current operand identities; source review is not execution authority. Cached Python pin 52448/cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43; actual canonical path and current metadata verified privately. No acquisition. Use explicit /bin/sh, login=false, env-i with fixed PATH/locale, Python -I -S -B and no optimization. Inspector reads its sole qualified capsule operand. Source pin, no symlinks, owners and modes verified.",
+    "Only original capsule and nominated directories: owner0700; admitted files regular, owner0600, one link; original source/input bytes must match. Required output paths absent. Never adopt, remove or replace an occupied resource. The actual invocation remains unexecuted until the exact source/command review and this release are satisfied.",
+    "Exactly four fresh output basenames in the original capsule: COMMAND-INSPECTION-Q82.command, COMMAND-INSPECTION-Q82.stdout.bin, COMMAND-INSPECTION-Q82.stderr.bin and COMMAND-INSPECTION-Q82-CUSTODY.json. Save command record exclusively, verify full equality and inspect its successful return before launch. Shell umask077 and noclobber; streams owner0600; upfront sandbox escalation. Read full actual returns before dependent action.",
+    "One inspector invocation only. Capture stdout and stderr privately, including external startup/tool diagnostics where observable. The script only reads; it does not import or execute candidate product, helpers, fixtures, locator or programme. Mandatory os bootstrap and external interpreter/tool diagnostics are outside the script guarantee and remain private.",
+    "Original checker and root may inspect these exact new captures and actual operation evidence. Emit only the inspector's reviewed fixed public schema after successful exit, empty stderr, complete duplicate-free output and source/operand agreement. Validate no extra output. Any failure remains private with its exact observed facts; no fixture/test credit or automatic retry.",
+    "Custody file preserves complete retained original refused request and rendered wrapper, actual new request/return, full readback identities and observed timings, with unobserved fields null. Do not invent a nested original return. Original author currently retains the request's four actual fields and rendered wrapper; if unavailable stop instead of reconstructing. Final custody save request/return stays external; never claim self-containing future evidence.",
+    "Append verdict, exact input/source identities, limitations and reference-only custody facts to the existing CURRENT_TASK exchange/CODEX-INSTRUCTION-A2-COMMAND-DOOR-2026-10-07.md. Preserve its existing prefix and complete refusal. Root may copy only the reviewed ordinary append into the existing continuation door and make a normal local checkpoint after different review. No raw private coordinates, metadata, streams, command bodies or capture inventory enter shared records; no push."
+  ],
+  "representation_limit": "Complete reviewed coordinate-free condition fields retained; command fields use typed role substitutions whose exact inverse equality is checked. Runtime metadata, original coordinates, timestamps, origin dictionaries and precursor request bodies are deliberately omitted from shared output. This is not a lossless whole-document representation or independent semantic acceptance of the preparation command.",
+  "programme_boundary": "A2 programme remains UNRUN and UNQUALIFIED. A static inspection proves neither current runtime/helper semantics nor actual final xcrun selection. The already-required single final cache-using locator, current runtime/source preflight and full programme command/grant review remain separate; no permission is created by documentary QUALIFIED text.",
+  "retained_holds": "All specific refusals, held sources/private destinations, sealed governance, paid-run/provider/person/account/activation/deployment, future-refusal and publication restrictions remain. Original broad full-record display remains stopped. No role transfer or alternate reader, widening source graph, changed assertions/bounds, runtime fixture, database action, cleanup, acquisition, test, main update or remote publication.",
+  "refusal": {
+    "type": "automatic_approval_before_process_creation",
+    "nested_exec_command_return": "not exposed",
+    "wrapper": "Script error:\nexec_command failed: CreateProcess { message: \"Rejected(\\\"This action was rejected due to unacceptable risk.\\nReason: The read-only hash/permission checks are authorized, but printing all three private proposal JSON payloads is unnecessary and may disclose raw operands, local paths, or private metadata contrary to the bounded command-check scope.\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\\\")\" }"
+  },
+  "root_evidence": [
+    "a39e69 and bd9127: complete r2 source read",
+    "5c3f64: complete diff read and inert AST equality of all eleven full condition fields to retained authoring source",
+    "cb4ac3: complete independent successor source-door read; earlier 0d1b9c read its full original prefix"
+  ],
+  "independent_progress": "A1 materialization command preparation may continue within its unchanged authority. Q73/Q74/Q78/Q79/Q80/Q81 remain separate; prior Q75/Q76/Q77 answers stay settled within scope.",
+  "result_claims": {
+    "inspector_executed": false,
+    "private_inputs_newly_read": false,
+    "programme_run": false,
+    "amendment_enacted": false,
+    "main_landed": false
+  }
+}

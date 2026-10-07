@@ -1,0 +1,232 @@
+--- a/exchange/INSTRUCTION-A2-COMMAND-INSPECTION-Q82.py.proposed
++++ b/exchange/INSTRUCTION-A2-COMMAND-INSPECTION-Q82.r2.py.proposed
+@@ -5,15 +5,16 @@
+ and exactly28 nominated input copies beneath the single qualified original
+ capsule operand. Runtime freshness, locator and programme remain external/unrun.
+ No private request replay, runtime binary read, fixture/capture read or write.
++
++R2 fixes output findings from the complete independent r4 door. Every emitted
++condition/URL equals its entire fixed retained-root literal before emission.
++Only optional imports are inside the guarded entry. Mandatory os bootstrap,
++external interpreter startup and tool diagnostics are outside this finish
++guarantee and require separate interpreter/invocation qualification. The source
++review and Q82 release are prerequisites before any actual use.
+ """
+-import hashlib
+-import json
++# Mandatory finish bootstrap; its failure is an external qualification boundary.
+ import os
+-from pathlib import Path
+-import shlex
+-import stat
+-import sys
+-from urllib.parse import urlparse
+ 
+ RECORDS = {
+     "PROPOSAL.json": {"bytes":16265,"sha256":"abacaaa4e53e1c96f0adc701ff4fa58484ffab4b5eaeaf1aa02bc9225b16cb73"},
+@@ -48,6 +49,9 @@
+ ENV_NAMES = ("PATH","LC_ALL","LANG","TZ","TMPDIR","GIT_CONFIG_NOSYSTEM",
+     "GIT_CONFIG_GLOBAL","GIT_CONFIG_SYSTEM","GIT_TERMINAL_PROMPT")
+ FIXED_FALSE = {"static_inspection":False,"execution_authority":False}
++TERMS = {'proposal_intended_grant_basis': 'Founder instruction-redesign/prove mandate; root separate once-run qualification within admitted source programme; no specific hold release inferred.', 'proposal_qualification_required': ['Different/root exact command and current source/runtime/custody review', 'Single cache-using xcrun --find git under this exact environment immediately before programme dispatch, path and pin join', 'Accepted fixed synchronous-helper retirement basis without universal descendant or helper PID claim', 'Fresh required output absence and source/runtime metadata rechecks', 'Actual exclusive QUALIFICATION.json and COMMAND.txt only after qualification; no permission inferred from this draft'], 'proposal_documented_semantic_inference_sources': ['https://raw.githubusercontent.com/apple-oss-distributions/shell_cmds/main/sh/sh.1', 'https://raw.githubusercontent.com/git/git/master/fsmonitor.c', 'https://raw.githubusercontent.com/git/git/master/run-command.c', 'https://developer.apple.com/library/archive/technotes/tn2339/_index.html'], 'proposal_limits': 'Private preparation only. No proposed source imported/compiled/executed, no locator/test/helper launched, no fixture generated, no source/gate amendment, no new capture read, no network/provider/database/paid action by this preparation, no publication. Prior qualified observations are retained at their exact scopes.', 'preparation_limits': 'Preparation only; no locator or test execution, no qualification or command saved.', 'execution_grant_reference': 'Founder instruction-redesign/prove mandate; root may authorize this single finite source-qualified fictional local programme only after the separate command door and fresh preflight. No specific refusal or hold is released by this proposed document.', 'different_checker_reference': 'exchange/CODEX-INSTRUCTION-A2-COMMAND-DOOR-2026-10-07.md; required READY verdict on these exact proposed qualification bytes and literal commands must exist before installation or dispatch', 'root_reference': 'Root exact command acceptance and fresh source/runtime/resource/custody preflight, with complete actual request/return records retained in this original owned capsule before each dependent action; proposal alone is not acceptance', 'command_ordering': ['different review and root acceptance', 'save exact qualified documentary file and programme/locator metadata and inspect result before dependent action', 'fresh identities/ownership/absence', 'once cache-using locator; preserve actual request/return and qualified path/pin result privately; unexpected diagnostics stop acceptance', 'fresh exact runtime/source/capture preflight under unchanged developer selection', 'one exact finite programme invocation; inspect actual return before any further action'], 'command_output_custody': 'Both locator and programme streams remain owner-private. Do not print raw diagnostic content, local coordinates or runtime inventories in ordinary records. A failed prerequisite does not trigger a test run.', 'command_limits': 'This single private proposal is not QUALIFICATION.json or COMMAND.txt. Its future qualified status is proposed only; neither actual file exists. No locator/test/import/fixture/helper executes and no run is granted by this save.'}
++PUBLIC_PREREQUISITES = {'required_source_door': {'path': 'exchange/doors/CODEX-INSTRUCTION-OBSERVATIONAL-GIT-SOURCE-DOOR-2026-10-07.md', 'bytes': 14804, 'sha256': '3f83b0ce4c397741e8f80b772663ed01812e0c8f7aef80ebca681c8b58a8fbe3'}, 'required_runtime_remainder': {'path': 'exchange/doors/CODEX-INSTRUCTION-A2-RUNTIME-QUALIFICATION-REMAINDER-2026-10-07.md', 'bytes': 5713, 'sha256': '6370466954d6ab77486852a190620da9917274a066dad798297c0036b41f5952'}}
++KNOWN_RETIREMENT_BASIS = 'sole exact owned fsmonitor shell helper uses only two printf builtins, no fork/background/exec; separately qualified Git synchronous callback plus original Git terminal complete pipe capture; no independent helper PID telemetry'
+ 
+ 
+ def require(condition):
+@@ -130,14 +134,6 @@
+     return body,before
+ 
+ 
+-def public_text(value,coordinates):
+-    value=string(value)
+-    # Conditions must survive whole, but no concrete local coordinate may leak.
+-    markers=("/Users/","/home/","/private/","/var/folders/","/tmp/",
+-        "file://","~/","C:\\Users\\")
+-    require(not any(marker in value for marker in markers))
+-    require(not any(coordinate and coordinate in value for coordinate in coordinates))
+-    return value
+ 
+ 
+ def clean_environment(run):
+@@ -180,19 +176,11 @@
+     return symbolic
+ 
+ 
+-def reference(value,name,expected_pin):
+-    exact_object(value,{"path","bytes","sha256"})
+-    require(Path(string(value["path"])).name==name)
+-    same_typed({"bytes":value["bytes"],"sha256":value["sha256"]},expected_pin)
+-
+-
+-def official_url(value):
+-    value=string(value);u=urlparse(value)
+-    require(u.scheme=="https" and not u.username and not u.password and not u.port)
+-    require((u.netloc in ("developer.apple.com","git-scm.com")) or
+-        (u.netloc in ("github.com","raw.githubusercontent.com") and
+-         (u.path.startswith("/git/git/") or u.path.startswith("/apple-oss-distributions/"))))
+-    return value
++def reference(value,expected):
++    # Full fixed public relative path and pin; no basename or dynamic passthrough.
++    same_typed(value,expected)
++
++
+ 
+ 
+ def inspect(capsule):
+@@ -232,7 +220,8 @@
+         body,metadata=fixed_read(path,expected)
+         copies[relative]=body;retained.append((path,expected,metadata))
+     binding=parse(copies["package/BINDINGS.json"])
+-    basis=string(binding["descendant_retirement_basis"])
++    same_typed(binding["descendant_retirement_basis"],KNOWN_RETIREMENT_BASIS)
++    basis=KNOWN_RETIREMENT_BASIS
+     same_typed(proposal["descendant_retirement_basis"],basis)
+     runtime=proposal["runtime_roles_observed"];exact_object(runtime,RUNTIME_PINS)
+     for role,row in runtime.items():
+@@ -243,14 +232,8 @@
+         require(row["metadata"]["size"]==row["pin"]["bytes"])
+     same_typed(runtime["git_shim"]["path"],"/usr/bin/git")
+     same_typed(runtime["shell"]["path"],"/bin/sh")
+-    coordinates=[str(capsule),*roles.values(),*([row["path"] for row in runtime.values()
+-        if row["path"] not in ("/usr/bin/git","/bin/sh")])]
+-    reference(proposal["required_source_door"],
+-        "CODEX-INSTRUCTION-OBSERVATIONAL-GIT-SOURCE-DOOR-2026-10-07.md",
+-        {"bytes":14804,"sha256":"3f83b0ce4c397741e8f80b772663ed01812e0c8f7aef80ebca681c8b58a8fbe3"})
+-    reference(proposal["required_runtime_remainder"],
+-        "CODEX-INSTRUCTION-A2-RUNTIME-QUALIFICATION-REMAINDER-2026-10-07.md",
+-        {"bytes":5713,"sha256":"6370466954d6ab77486852a190620da9917274a066dad798297c0036b41f5952"})
++    for key,expected in PUBLIC_PREREQUISITES.items():
++        reference(proposal[key],expected)
+     locator=proposal["prospective_locator"]
+     same_typed(locator,{"argv":["/usr/bin/xcrun","--find","git"],
+         "env":environment,"shell":"/bin/sh","login":False,"status":"UNRUN_UNQUALIFIED"})
+@@ -279,7 +262,7 @@
+     same_typed(qualification["descendant_retirement_basis"],basis)
+     same_typed(qualification["schedule_reference"],SCHEDULE)
+     for key in ("execution_grant_reference","different_checker_reference","root_reference"):
+-        public_text(qualification[key],coordinates)
++        same_typed(qualification[key],TERMS[key])
+     programme=string(command["programme_command_literal"])
+     actual_locator=string(command["locator_command_literal"])
+     require(pin(programme.encode())["sha256"]==command["programme_command_sha256"])
+@@ -290,32 +273,47 @@
+     same_typed(command["exec_request_shape"],{"shell":"/bin/sh","login":False,
+         "workdir":roles["run"],"tty":False,"sandbox_permissions":"require_escalated",
+         "yield_time_ms":1000,"max_output_tokens":1000})
+-    require(type(command["ordering"]) is list and command["ordering"]
+-        and all(type(value) is str for value in command["ordering"]))
+-    ordering=[public_text(value,coordinates) for value in command["ordering"]]
+-    require(type(proposal["qualification_required"]) is list and proposal["qualification_required"])
+-    requirements=[public_text(value,coordinates) for value in proposal["qualification_required"]]
+-    documents=proposal["documented_semantic_inference_sources"]
+-    require(type(documents) is list and len(documents)==4)
+-    documents=[official_url(value) for value in documents]
++    same_typed(command["ordering"],TERMS["command_ordering"])
++    same_typed(command["output_custody"],TERMS["command_output_custody"])
++    same_typed(command["limits"],TERMS["command_limits"])
++    same_typed(proposal["intended_grant_basis"],TERMS["proposal_intended_grant_basis"])
++    same_typed(proposal["qualification_required"],TERMS["proposal_qualification_required"])
++    same_typed(proposal["documented_semantic_inference_sources"],
++               TERMS["proposal_documented_semantic_inference_sources"])
++    same_typed(proposal["limits"],TERMS["proposal_limits"])
++    same_typed(preparation["limits"],TERMS["preparation_limits"])
++    # Emit fixed validated literals only. Never echo dynamic string or URL fields.
+     public_semantics={
+-        "intended_grant_basis":public_text(proposal["intended_grant_basis"],coordinates),
+-        "qualification_required":requirements,"ordering":ordering,
+-        "output_custody":public_text(command["output_custody"],coordinates),
+-        "command_limits":public_text(command["limits"],coordinates),
+-        "proposal_limits":public_text(proposal["limits"],coordinates),
+-        "preparation_limits":public_text(preparation["limits"],coordinates),
+-        "documented_semantic_inference_sources":documents,
+-        "future_qualification":{key:value for key,value in qualification.items() if key!="runtime_roles"},
+-        "future_runtime_role_aliases":{role:{"path":role.upper(),"pin":row["pin"],
+-            "metadata":"PRIVATE_OMITTED_NOT_RUNTIME_VERIFIED"} for role,row in runtime.items()},
+-        "exec_request_shape":dict(command["exec_request_shape"],workdir="RUN"),
+-        "clean_environment":dict(environment,TMPDIR="RUN/tmp"),
++        "intended_grant_basis":TERMS["proposal_intended_grant_basis"],
++        "qualification_required":TERMS["proposal_qualification_required"],
++        "ordering":TERMS["command_ordering"],
++        "output_custody":TERMS["command_output_custody"],
++        "command_limits":TERMS["command_limits"],
++        "proposal_limits":TERMS["proposal_limits"],
++        "preparation_limits":TERMS["preparation_limits"],
++        "documented_semantic_inference_sources":TERMS["proposal_documented_semantic_inference_sources"],
++        "required_public_prerequisites":PUBLIC_PREREQUISITES,
++        "prerequisite_record_role":"NOMINATED_PUBLIC_REPOSITORY_RELATIVE_RECORDS_FIELDS_ONLY_NOT_OPENED",
++        "operand_role":"ORIGINAL_SEPARATELY_QUALIFIED_CAPSULE_WITH_FIXED_PACKAGE_BASE_CANDIDATES_SUPPLIERS_RUN",
++        "future_qualification":{
++            "status":"QUALIFIED_FOR_SEPARATE_ONCE_RUN",
++            "execution_grant_reference":TERMS["execution_grant_reference"],
++            "different_checker_reference":TERMS["different_checker_reference"],
++            "root_reference":TERMS["root_reference"],
++            "descendant_retirement_basis":KNOWN_RETIREMENT_BASIS,
++            "schedule_reference":SCHEDULE},
++        "future_runtime_role_aliases":{role:{"path":role.upper(),"pin":expected,
++            "metadata":"PRIVATE_OMITTED_NOT_RUNTIME_VERIFIED"} for role,expected in RUNTIME_PINS.items()},
++        "exec_request_shape":{"shell":"/bin/sh","login":False,"workdir":"RUN",
++            "tty":False,"sandbox_permissions":"require_escalated",
++            "yield_time_ms":1000,"max_output_tokens":1000},
++        "clean_environment":clean_environment(Path("RUN")),
+         "programme_command":symbolic_command(programme,"programme",roles,
+             runtime["python"]["path"],environment,BINDING_PIN["sha256"],command["qualification_sha256"]),
+         "locator_command":symbolic_command(actual_locator,"locator",roles,
+             runtime["python"]["path"],environment,BINDING_PIN["sha256"],command["qualification_sha256"]),
+-        "alias_representation_scope":"Exact lossless inverse equality for both complete command fields; complete coordinate-free condition fields retained. Runtime metadata, original paths, timestamps, origin dictionaries and precursor request bodies omitted; no full-document inverse claim.",
++        "alias_representation_scope":"Exact lossless inverse equality for both complete command fields; complete fixed coordinate-free condition fields retained. Runtime metadata, original paths, timestamps, origin dictionaries and precursor request bodies omitted; no full-document inverse claim.",
++        "finish_guarantee_limit":"Mandatory os bootstrap and external interpreter-startup/tool diagnostics require separate qualification; this source does not claim to suppress them.",
+     }
+     # Recheck every admitted file's bytes and named stable metadata before output.
+     for path,expected,before in retained:
+@@ -333,22 +331,39 @@
+         "fresh_runtime_and_one_cache_using_locator":"STILL_REQUIRED_OUTSIDE_STATIC_INSPECTION",
+         "runtime_fixture_programme_acceptance":False,
+         "precursor_request_semantic_review":False,
+-        "status":"STATIC_ONLY_UNRUN_NO_GRANT_Q82_RELEASE_STILL_REQUIRED"}
++        "status":"STATIC_INSPECTION_ONLY_NO_EXECUTION_AUTHORITY"}
+ 
+ 
+ def main():
++    global hashlib,json,Path,shlex,stat,sys
++    # Optional imports and all inspection/serialization errors are guarded.
++    import hashlib
++    import json
++    from pathlib import Path
++    import shlex
++    import stat
++    import sys
+     require(len(sys.argv)==2 and sys.flags.isolated and sys.flags.no_site
+             and sys.flags.no_user_site and sys.flags.dont_write_bytecode)
+-    result=inspect(Path(sys.argv[1]))
+-    print(json.dumps(result,sort_keys=True,indent=2))
+-    return 0
++    return inspect(Path(sys.argv[1]))
++
++
++def guarded_entry():
++    try:
++        result=main()
++        output=(json.dumps(result,sort_keys=True,indent=2)+"\n").encode("utf-8")
++        code=0
++    except BaseException:
++        # Fixed bytes require no optional encoder or exception/string formatting.
++        output=b'{"execution_authority": false, "static_inspection": false}\n'
++        code=1
++    try:
++        if os.write(1,output)!=len(output):
++            os._exit(1)  # A partial public receipt cannot earn success.
++    except BaseException:
++        os._exit(1)
++    os._exit(code)  # No Python shutdown/flush/SystemExit path.
+ 
+ 
+ if __name__=="__main__":
+-    try:
+-        code=main()
+-    except BaseException:
+-        # No exception text, private path, stderr or traceback escapes.
+-        print(json.dumps(FIXED_FALSE,sort_keys=True))
+-        code=1
+-    raise SystemExit(code)
++    guarded_entry()

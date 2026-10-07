@@ -1078,3 +1078,8 @@ Primary instruction arc: corrected A3 root pass awaits Q81 independent-result in
 
 Latest verified local checkpoint33b35f26 preserves18 ordinary paths; private preparation is local-only. Current new refusal records await their next exact checkpoint. No push, main advance, enacted instructions, accepted capability or floor measurement.
 
+
+
+### 2026-10-07T10:25:04Z — instruction arc: first A1 runtime defect, not completion
+
+Primary unchanged: inactive instruction redesign. A1 single actual LOOP_LEAF witness now establishes that the recipe follows the link and changes its referent; one child retired, failed fixture retained. Different result door15311/8ac169866ead07b537c1f1c0018dea909c43377d10ba65cc2dde92dad3dce155 and root366a2b/8cf2a9 agree. Product cure plan underway; no corrected source/test pass yet. A3 corrected root evidence still awaits Q81 independent review. A2 repaired private-inspection proposal Q82 is source/proposal-reviewed and presented, unanswered; no Git programme ran. Full reader/formal/amendment/gate/main/reproduction obligations unchanged. Secondary store remains Q74-held. No platform capability or acceptance floor reached main. Latest ordinary local checkpoint dc6b39a; new evidence/records awaiting next checkpoint; no push. PendingQ73/Q74/Q78-Q82; answeredQ75-Q77 remain settled at scope.

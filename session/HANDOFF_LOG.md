@@ -2158,3 +2158,8 @@ Same-time root-review, delivery-map and handoff entries now distinguish the mean
 
 Current root-review, delivery-map and handoff record fresh A2 private preparation followed by its independent reader's rejected full-payload display. Q82 is preparation only; no retry or native programme. Q81 is presented and unanswered. Verified local checkpoint33b35f26 remains local-only; new ordinary records await exact checkpoint. All publication and specific holds stand.
 
+
+
+### 2026-10-07T10:25:04Z — instruction arc progresses to actual A1 defect
+
+Normal local checkpointdc6b39a (no push). A1 ran once: actual recipe followed leaf link and changed fictional referent; root and different checker established meaningful adverse baseline. One child retired; failed fixture retained. Separate source-cure plan next; Q80 frozen package untouched. Q82 private-command-inspection proposal presented/unanswered; A2 unrun. Q73/Q74/Q78-Q82 pending; existing approvedQ75-Q77 scopes preserved. No product/sealed enactment, main advance or Phase1 completion claim. See current root review and A1 command/result door for exact sources, captures, operator/helper limits and next actions.
