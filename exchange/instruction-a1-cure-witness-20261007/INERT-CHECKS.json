@@ -1,0 +1,15 @@
+{
+  "AST_only": true,
+  "all_incumbent_assertion_ASTs_equal": true,
+  "all_inputs_proposed_no_runtime_execution": true,
+  "companion_index_end1498_and_hash_bound": true,
+  "complete_recipe_extraction_equality": true,
+  "native_stdin_is_exact_recipe_no_model_selection": true,
+  "old_bounds_equal": true,
+  "old_supplier_pins_equal": true,
+  "old_two_cohort_contracts_equal": true,
+  "only_three_selected_candidate_rows_changed": true,
+  "recipe_effects_byte_equal": true,
+  "root_index_entries_sources_equal_historical": true,
+  "seven_bases_thirteen_candidates_sixteen_body_schema_preserved": true
+}

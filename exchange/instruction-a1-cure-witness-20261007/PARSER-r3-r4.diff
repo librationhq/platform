@@ -1,0 +1,79 @@
+--- operation_parser.r3.py.proposed
++++ operation_parser.r4.py.proposed
+@@ -151,6 +151,7 @@
+     opened, open_attempts, closes = {}, {}, []
+     attempted_paths, handle_qualifications = set(), {}
+     preflight_parents, preflight_leaf_counts = set(), {}
++    preflight_parent_counts, absent_parent_preflights = {}, set()
+     visible_failures = []
+     acquisition_order = []
+     qualified_leaves = set()
+@@ -160,15 +161,39 @@
+     bad = False
+     parents = {path: (path.rsplit("/", 1)[0] if "/" in path else ".")
+                for path in DIRECTORIES[1:] + TARGETS}
+-    def qualified_parent(path):
+-        parent = parents[path]
+-        matches = [handle for handle, opened_path in opened.items() if opened_path == parent]
++    def qualified_directory(directory):
++        matches = [handle for handle, opened_path in opened.items()
++                   if opened_path == directory and handle not in closes]
+         need(len(matches) == 1)
+         observations = handle_qualifications.get(matches[0], [])
+         need(observations and observations[-1]["status"] == "returned" and
+              observations[-1]["data"] == {
+-                 "kind": "root" if parent == "." else "parent",
++                 "kind": "root" if directory == "." else "parent",
+                  "expected": "directory", "matched": True})
++    def qualified_parent(path):
++        need(path in parents)
++        qualified_directory(parents[path])
++    def preflight_custody(path, status, data):
++        # Every named or inferred preflight is rooted in the acquired qualifier.
++        qualified_directory(".")
++        parent = parents[path]
++        if parent in opened.values():
++            qualified_directory(parent)
++        else:
++            # Actual recipe named() is not called beneath an absent ancestor.
++            # The prior successful absent observation justifies only absence.
++            ancestors = []
++            cursor = parent
++            while cursor != ".":
++                ancestors.append(cursor)
++                cursor = parents[cursor]
++            need(any(ancestor in absent_parent_preflights for ancestor in ancestors))
++            need(status == "returned" and
++                 data["expected"] == "absent" and data["matched"] is True)
++    if record["events"]:
++        need(type(record["events"][0]) is dict)
++        need(record["events"][0].get("op") == "root_open" and
++             record["events"][0].get("path") == ".")
+     for sequence, event in enumerate(record["events"], 1):
+         exact(event, {"id", "op", "path", "handle", "status", "data", "error"})
+         integer(event["id"], 1); need(event["id"] == sequence)
+@@ -213,7 +238,15 @@
+                 need(path in TARGETS and data["expected"] in ("absent", "regular"))
+             if status == "unknown":
+                 need(data["matched"] is None)
+-            if handle is not None:
++            if handle is None:
++                need(data["kind"] != "root" and path not in opened.values())
++                preflight_custody(path, status, data)
++                if data["kind"] == "parent":
++                    preflight_parent_counts[path] = preflight_parent_counts.get(path, 0) + 1
++                    need(preflight_parent_counts[path] == 1)
++                    if status == "returned" and data["matched"] is True and data["expected"] == "absent":
++                        absent_parent_preflights.add(path)
++            else:
+                 handle_qualifications.setdefault(handle, []).append(event)
+             if data["matched"] is not True:
+                 bad = True
+@@ -341,6 +374,7 @@
+         need(set(opened.values()) == set(DIRECTORIES + TARGETS))
+         need(len(acquisition_order) == len(set(opened.values())))
+         need(preflight_parents == set(DIRECTORIES) - {"."})
++        need(preflight_parent_counts == {path: 1 for path in DIRECTORIES if path != "."})
+         need(preflight_leaf_counts == {path: 1 for path in TARGETS})
+         mode_id = mode_events[0]["id"] if len(mode_events) == 1 else 0
+         final_ids = []

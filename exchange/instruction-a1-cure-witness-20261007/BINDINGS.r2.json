@@ -1,0 +1,191 @@
+{
+  "author": "/root/instruction_reader_results_r4_door (witness maker; no independent acceptance)",
+  "bounds": {
+    "automatic_chain": false,
+    "automatic_retry": false,
+    "maximum_inherited_recipe_children": 2,
+    "recipe_child_wait_seconds": 120,
+    "signals": false
+  },
+  "cohorts": {
+    "A1_LOOP_LEAF": {
+      "flag": "--cohort-A1",
+      "link_path": "loop.sh",
+      "link_role": "LOOP_LEAF",
+      "method_ids": [
+        "destination_scan_controls.DestinationLoopLeafControl.test_loop_leaf_refuses_before_referent_effects"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "LOOP_LEAF"
+      ],
+      "recipe_expected_rc": 1,
+      "reference_expected_rc": 0,
+      "referent_bytes_hex": "66696374696f6e616c204c4f4f505f4c454146207265666572656e74206d7573742072656d61696e20756e6368616e6765640a",
+      "referent_mode": 384
+    },
+    "A3": {
+      "flag": "--cohort-A3",
+      "historical_scans": [
+        "3_Engineering.md",
+        "evals/run_evals.py",
+        "evals/check_pins.py",
+        "loop.sh",
+        "packages/spine/tests/test_section22_seal.py"
+      ],
+      "method_ids": [
+        "destination_scan_controls.CompanionScanControls.test_t8c_intact_full_consumer",
+        "destination_scan_controls.CompanionScanControls.test_t8c_companion_only_mutation"
+      ],
+      "mutation_path": "constitution/EXECUTABLES.md",
+      "native_children": 0,
+      "native_contexts": []
+    },
+    "CURE_GITIGNORE": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-gitignore",
+      "method_ids": [
+        "destination_cure_controls.CureDestinationControls.test_gitignore_leaf_refuses_before_referent_effects"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_GITIGNORE_LEAF"
+      ]
+    },
+    "CURE_LOOP": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-loop",
+      "method_ids": [
+        "destination_cure_controls.CureDestinationControls.test_loop_leaf_with_strict_operations"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "LOOP_LEAF"
+      ]
+    },
+    "CURE_PARENT": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-parent",
+      "method_ids": [
+        "destination_cure_controls.CureDestinationControls.test_workflows_parent_refuses_without_following_link"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_WORKFLOWS_PARENT"
+      ]
+    },
+    "CURE_PARSER": {
+      "evidence_class": "DECLARED_SCHEMA_MODELS",
+      "flag": "--cure-parser",
+      "method_ids": [
+        "destination_cure_controls.OperationParserControls.test_strict_receipt_graph_and_chronology_models"
+      ],
+      "native_children": 0,
+      "native_contexts": []
+    },
+    "CURE_REGULAR": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-regular",
+      "method_ids": [
+        "destination_cure_controls.CureDestinationControls.test_existing_regular_targets_materialize"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_REGULAR"
+      ]
+    },
+    "CURE_SPECIAL_GID": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-setgid",
+      "method_ids": [
+        "destination_cure_controls.SpecialModeControls.test_setgid_leaf_refused_in_preflight"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_SPECIAL_GID"
+      ]
+    },
+    "CURE_SPECIAL_STICKY": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-sticky",
+      "method_ids": [
+        "destination_cure_controls.SpecialModeControls.test_sticky_leaf_refused_in_preflight"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_SPECIAL_STICKY"
+      ]
+    },
+    "CURE_SPECIAL_UID": {
+      "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+      "flag": "--cure-setuid",
+      "method_ids": [
+        "destination_cure_controls.SpecialModeControls.test_setuid_leaf_refused_in_preflight"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_SPECIAL_UID"
+      ]
+    }
+  },
+  "nominated_cohorts": [
+    "CURE_REGULAR",
+    "CURE_LOOP",
+    "CURE_GITIGNORE",
+    "CURE_PARENT",
+    "CURE_SPECIAL_UID",
+    "CURE_SPECIAL_GID",
+    "CURE_SPECIAL_STICKY",
+    "CURE_PARSER"
+  ],
+  "parser": {
+    "bytes": 21175,
+    "path": "operation_parser.r4.py.proposed",
+    "sha256": "78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269"
+  },
+  "plan": {
+    "bytes": 23720,
+    "path": "exchange/CODEX-INSTRUCTION-A1-CURE-PLAN-2026-10-07.md",
+    "repository_role": "CURRENT_TASK",
+    "sha256": "85da9a539b913b1fd206b8c45debcecfe2fe730ef68d97bc9b4110d44c42646a"
+  },
+  "predecessor": {
+    "bytes": 61504,
+    "commit": "803c65e1fba34fd3c11be0fe5fa45dc762a64683",
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/destination-scan-r1/test_destination_scan_controls.py.proposed",
+    "repository_role": "CONTINUATION",
+    "sha256": "0ee978276368c7293bf67b69d72f145881c8ab0a852e3702ef46bd2dab91dd8e"
+  },
+  "proof_limits": "INACTIVE/UNRUN; source-only native packet. Exactly one selected fixed native child or zero-child parser model; unchanged120/2 bound. Five modeled fault drafts preserved but unselected/unbound and still owed. No product/result/installed gate/amendment/main acceptance.",
+  "schema_version": 3,
+  "source_binding": {
+    "bytes": 8276,
+    "path": "inputs/suppliers/SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+    "sha256": "1ddfb7b2ccd9711ec1d02bd6984a1f785943cdeb9920a2723ad6be551a4cff6b"
+  },
+  "source_index": {
+    "bytes": 8523,
+    "path": "CORRECTED-SOURCE-INDEX.json",
+    "sha256": "707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d"
+  },
+  "status": "INACTIVE_AUTHORING_ONLY_UNRUN",
+  "supplier_pins": {
+    "bootstrap": {
+      "bytes": 22858,
+      "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"
+    },
+    "law_binding": {
+      "bytes": 158371,
+      "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"
+    },
+    "supplier": {
+      "bytes": 19675,
+      "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+    }
+  },
+  "witness": {
+    "bytes": 108053,
+    "sha256": "7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"
+  },
+  "witness_file": "test_a1_cure_controls.r2.py.proposed"
+}

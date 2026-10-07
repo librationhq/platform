@@ -1,0 +1,11 @@
+# Loop artifacts — never commit these
+.loop_done
+
+# Bytecode caches
+__pycache__/
+*.pyc
+
+# Session-orientation markers (E8.1 hook; per-machine)
+.claude/.oriented/
+.env
+*.env

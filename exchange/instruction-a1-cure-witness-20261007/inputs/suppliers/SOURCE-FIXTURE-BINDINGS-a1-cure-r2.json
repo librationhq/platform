@@ -1,0 +1,245 @@
+{
+  "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "base_files": {
+    "1_Vision.md": {
+      "bytes": 24786,
+      "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+    },
+    "3_Engineering.md": {
+      "bytes": 261483,
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+    },
+    "CAMPAIGN_CONTRACT.md": {
+      "bytes": 23902,
+      "sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37"
+    },
+    "exchange/MERGED_FLOORS_PROPOSAL.md": {
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+    },
+    "packages/spine/tests/test_section22_seal.py": {
+      "bytes": 31779,
+      "sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0"
+    },
+    "packages/spine/tests/test_session_tool.py": {
+      "bytes": 167602,
+      "sha256": "e8b878845aaab5e8bb31117d831e26b11ca67174eac3deb51b46d971d56e4517"
+    },
+    "tools/session.py": {
+      "bytes": 202502,
+      "sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60"
+    }
+  },
+  "candidate_files": [
+    {
+      "candidate": ".github__workflows__ai-code-gates.yml.proposed",
+      "candidate_identity": {
+        "bytes": 8866,
+        "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 8866,
+        "lines": 194,
+        "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15"
+      },
+      "target": ".github/workflows/ai-code-gates.yml"
+    },
+    {
+      "candidate": ".gitignore.proposed",
+      "candidate_identity": {
+        "bytes": 175,
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 175,
+        "lines": 11,
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+      },
+      "target": ".gitignore"
+    },
+    {
+      "candidate": "3_Engineering.md.r3.proposed",
+      "candidate_identity": {
+        "bytes": 213826,
+        "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 213826,
+        "lines": 1111,
+        "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+      },
+      "target": "3_Engineering.md"
+    },
+    {
+      "candidate": "CAMPAIGN_CONTRACT.patch.txt",
+      "candidate_identity": {
+        "bytes": 4398,
+        "sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa"
+      },
+      "format": "unified-diff",
+      "postimage": {
+        "bytes": 28088,
+        "lines": 289,
+        "sha256": "179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1"
+      },
+      "target": "CAMPAIGN_CONTRACT.md"
+    },
+    {
+      "candidate": "constitution__EXECUTABLES.md.proposed",
+      "candidate_identity": {
+        "bytes": 79099,
+        "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 79099,
+        "lines": 1498,
+        "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
+      },
+      "target": "constitution/EXECUTABLES.md"
+    },
+    {
+      "candidate": "evals__check_pins.py.proposed",
+      "candidate_identity": {
+        "bytes": 40328,
+        "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 40328,
+        "lines": 719,
+        "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+      },
+      "target": "evals/check_pins.py"
+    },
+    {
+      "candidate": "evals__run_evals.py.proposed",
+      "candidate_identity": {
+        "bytes": 20899,
+        "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 20899,
+        "lines": 362,
+        "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62"
+      },
+      "target": "evals/run_evals.py"
+    },
+    {
+      "candidate": "exchange__constitution-history__R229-CROSSWALK.md.proposed",
+      "candidate_identity": {
+        "bytes": 43193,
+        "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 43193,
+        "lines": 1750,
+        "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
+      },
+      "target": "exchange/constitution-history/R229-CROSSWALK.md"
+    },
+    {
+      "candidate": "loop.sh.proposed",
+      "candidate_identity": {
+        "bytes": 5368,
+        "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 5368,
+        "lines": 112,
+        "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21"
+      },
+      "target": "loop.sh"
+    },
+    {
+      "candidate": "packages__spine__tests__test_section22_seal.r3.patch.txt",
+      "candidate_identity": {
+        "bytes": 8568,
+        "sha256": "5247e37aaf3a24d64cfa849956bf177743032ba31c7e84662b7c7bf72208eaab"
+      },
+      "format": "unified-diff",
+      "postimage": {
+        "bytes": 35832,
+        "lines": 620,
+        "sha256": "8d7da8f35a6a3e20a1f7fcfd9623b317a15e47d6a8fa3cc217a6dbb298aa0202"
+      },
+      "target": "packages/spine/tests/test_section22_seal.py"
+    },
+    {
+      "candidate": "packages__spine__tests__test_session_tool.r2.patch.txt",
+      "candidate_identity": {
+        "bytes": 11540,
+        "sha256": "fbe33be92828d1df5bf2041ee594f85d02912a59df1a6b7d9aad12e1d3bebc57"
+      },
+      "format": "unified-diff",
+      "postimage": {
+        "bytes": 169603,
+        "lines": 3242,
+        "sha256": "2d3e766eb75c5f017e3e6e410df27143fe4459834e1340c20fdc4cfa6e920f05"
+      },
+      "target": "packages/spine/tests/test_session_tool.py"
+    },
+    {
+      "candidate": "tools__session.r3.patch.txt",
+      "candidate_identity": {
+        "bytes": 28002,
+        "sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965"
+      },
+      "format": "unified-diff",
+      "postimage": {
+        "bytes": 208858,
+        "lines": 3907,
+        "sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+      },
+      "target": "tools/session.py"
+    },
+    {
+      "candidate": "evals__statespec_shards.py.proposed",
+      "candidate_identity": {
+        "bytes": 29014,
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+      },
+      "format": "postimage",
+      "postimage": {
+        "bytes": 29014,
+        "lines": 550,
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+      },
+      "target": "evals/statespec_shards.py"
+    }
+  ],
+  "candidate_manifest": {
+    "bytes": 42215,
+    "sha256": "a49537442663b3c62838bf7bd4d37df31f1c32d2d319207d8caafb057a3aa702"
+  },
+  "direct_base_targets": {
+    "1_Vision.md": "1_Vision.md",
+    "exchange/MERGED_FLOORS_PROPOSAL.md": "exchange/MERGED_FLOORS_PROPOSAL.md",
+    "exchange/constitution-history/3_Engineering.f05c1bc6.md": "3_Engineering.md"
+  },
+  "predecessor": {
+    "binding": {
+      "bytes": 8316,
+      "sha256": "f85da71dbed43cbefa9b77d6085c7f3de2c08cca3023b08e8676bf6e62022573"
+    },
+    "reason": "Actual snapshot readback precedes source_preserved claim; same assertions/input set and bound.",
+    "witness": {
+      "bytes": 19623,
+      "sha256": "a7fa0feab41dbb2641790680957a714357a9a702516e23c64ba2b3433e273f3b"
+    }
+  },
+  "schema_version": 1,
+  "scope": "Exactly16 public source/data bodies in fresh owned fixtures. Cases/harness/app/provider/DB/full-gate modules excluded. ROOT and actual consumers are fixture copies, never original product paths.",
+  "status": "INACTIVE_EXACT_PUBLIC_SOURCE_BINDING_UNRUN",
+  "witness": {
+    "bytes": 19675,
+    "path": "test_source_fixture_controls.r3.py.proposed",
+    "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+  }
+}

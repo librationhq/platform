@@ -1,0 +1,27 @@
+--- BINDINGS.json
++++ BINDINGS.r2.json
+@@ -139,9 +139,9 @@
+     "CURE_PARSER"
+   ],
+   "parser": {
+-    "bytes": 19377,
+-    "path": "operation_parser.r3.py.proposed",
+-    "sha256": "7d3bf13b904aef97c0bf259f05c91ea4d7d7f15e0c2a1dc5dad3b21e4e4ce2b2"
++    "bytes": 21175,
++    "path": "operation_parser.r4.py.proposed",
++    "sha256": "78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269"
+   },
+   "plan": {
+     "bytes": 23720,
+@@ -184,8 +184,8 @@
+     }
+   },
+   "witness": {
+-    "bytes": 100328,
+-    "sha256": "fc73e093e03d829381df6a91b95a2c3cb9d82812e6246a2eb1c3dcb4600c6593"
++    "bytes": 108053,
++    "sha256": "7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"
+   },
+-  "witness_file": "test_a1_cure_controls.py.proposed"
++  "witness_file": "test_a1_cure_controls.r2.py.proposed"
+ }

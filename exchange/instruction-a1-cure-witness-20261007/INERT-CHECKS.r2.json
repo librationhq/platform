@@ -1,0 +1,11 @@
+{
+  "AST_only_no_source_execution": true,
+  "all34_predecessor_files_exact": true,
+  "all_old_parser_assertion_calls_preserved_in_order": true,
+  "all_other_method_ASTs_equal": true,
+  "binding_exact_inverse_except_witness_parser_nomination": true,
+  "modeled_fault_drafts_pending_unchanged": true,
+  "native_process_bounds_unchanged": true,
+  "seven_native_and_zero_child_parser_contracts_unchanged": true,
+  "source_carrier_and_recipe_unchanged": true
+}

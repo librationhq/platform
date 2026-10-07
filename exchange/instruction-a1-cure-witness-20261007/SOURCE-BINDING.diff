@@ -1,0 +1,79 @@
+--- historical/SOURCE-FIXTURE-BINDINGS-r3.json
++++ inputs/suppliers/SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json
+@@ -90,28 +90,28 @@
+     {
+       "candidate": "constitution__EXECUTABLES.md.proposed",
+       "candidate_identity": {
+-        "bytes": 69289,
+-        "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+-      },
+-      "format": "postimage",
+-      "postimage": {
+-        "bytes": 69289,
+-        "lines": 1326,
+-        "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
++        "bytes": 79099,
++        "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
++      },
++      "format": "postimage",
++      "postimage": {
++        "bytes": 79099,
++        "lines": 1498,
++        "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
+       },
+       "target": "constitution/EXECUTABLES.md"
+     },
+     {
+-      "candidate": "evals__check_pins.py.r3.proposed",
++      "candidate": "evals__check_pins.py.proposed",
+       "candidate_identity": {
+         "bytes": 40328,
+-        "sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c"
++        "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+       },
+       "format": "postimage",
+       "postimage": {
+         "bytes": 40328,
+         "lines": 719,
+-        "sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c"
++        "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+       },
+       "target": "evals/check_pins.py"
+     },
+@@ -130,16 +130,16 @@
+       "target": "evals/run_evals.py"
+     },
+     {
+-      "candidate": "exchange__constitution-history__R229-CROSSWALK.md.r3.proposed",
+-      "candidate_identity": {
+-        "bytes": 43017,
+-        "sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048"
+-      },
+-      "format": "postimage",
+-      "postimage": {
+-        "bytes": 43017,
++      "candidate": "exchange__constitution-history__R229-CROSSWALK.md.proposed",
++      "candidate_identity": {
++        "bytes": 43193,
++        "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
++      },
++      "format": "postimage",
++      "postimage": {
++        "bytes": 43193,
+         "lines": 1750,
+-        "sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048"
++        "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
+       },
+       "target": "exchange/constitution-history/R229-CROSSWALK.md"
+     },
+@@ -215,8 +215,8 @@
+     }
+   ],
+   "candidate_manifest": {
+-    "bytes": 33789,
+-    "sha256": "56fb17fdc8579ffa22e9520cc629d272849c5fd5d2fa814722c010f9b20238af"
++    "bytes": 42215,
++    "sha256": "a49537442663b3c62838bf7bd4d37df31f1c32d2d319207d8caafb057a3aa702"
+   },
+   "direct_base_targets": {
+     "1_Vision.md": "1_Vision.md",

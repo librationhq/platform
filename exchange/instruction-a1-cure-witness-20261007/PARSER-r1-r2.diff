@@ -1,0 +1,149 @@
+--- operation_parser.py.proposed
++++ operation_parser.r2.py.proposed
+@@ -105,6 +105,19 @@
+     need(all(type(body) is bytes for body in bodies.values()))
+     effect_join(effects)
+     streams = (stdout, stderr)
++    # A terminal receipt anywhere must agree with the single actual outcome.
++    completed_prefix = b"materialization completed: "
++    failed_prefix = b"materialization failed in "
++    effects_prefix = b"attempted/completed effects: "
++    counts = {prefix: [sum(line.startswith(prefix) for line in stream.splitlines())
++                      for stream in streams]
++              for prefix in (completed_prefix, failed_prefix, effects_prefix)}
++    if returncode == 0:
++        need(counts[completed_prefix] == [1, 0])
++        need(counts[failed_prefix] == [0, 0] and counts[effects_prefix] == [0, 0])
++    else:
++        need(counts[completed_prefix] == [0, 0])
++        need(counts[failed_prefix] == [0, 1] and counts[effects_prefix] == [0, 1])
+     need(sum(stream.count(PREFIX) for stream in streams) == 1)
+     frames = [(which, line) for which, stream in enumerate(streams)
+               for line in stream.splitlines(keepends=True) if line.startswith(PREFIX)]
+@@ -136,6 +149,9 @@
+         exception({key: primary[key] for key in ("type", "errno")})
+     need(type(record["events"]) is list)
+     opened, open_attempts, closes = {}, {}, []
++    attempted_paths, handle_qualifications = set(), {}
++    preflight_parents, preflight_leaf_counts = set(), {}
++    visible_failures = []
+     acquisition_order = []
+     qualified_leaves = set()
+     truncated, progress, verified = set(), {}, set()
+@@ -159,9 +175,13 @@
+             need(event["error"] is None)
+         if status == "unknown":
+             bad = True
++        if closes:
++            need(op == "close")
+         is_open = op in ("root_open", "parent_open", "leaf_open")
+         if is_open:
+             need(handle is not None and handle not in open_attempts)
++            need((op, path) not in attempted_paths)
++            attempted_paths.add((op, path))
+             open_attempts[handle] = path
+             if status == "returned":
+                 opened[handle] = path; acquisition_order.append(handle)
+@@ -180,10 +200,17 @@
+                 need(path in TARGETS and data["expected"] in ("absent", "regular"))
+             if status == "unknown":
+                 need(data["matched"] is None)
++            if handle is not None:
++                handle_qualifications.setdefault(handle, []).append(event)
+             if data["matched"] is not True:
+                 bad = True
++                if status == "returned":
++                    visible_failures.append((sequence, {"type": "ValueError", "errno": None}))
+             elif status == "returned" and data["kind"] == "leaf" and handle is None:
+                 qualified_leaves.add(path)
++                preflight_leaf_counts[path] = preflight_leaf_counts.get(path, 0) + 1
++            if status == "returned" and data["kind"] == "parent" and handle is None and data["matched"] is True:
++                preflight_parents.add(path)
+         elif op == "root_open":
+             need(path == "." and (data["created"] is False or data["created"] is None))
+             if status == "returned": need(data["created"] is False)
+@@ -191,7 +218,8 @@
+         elif op == "parent_create":
+             need(path in DIRECTORIES and path != "." and handle is None)
+             boolean_or_null(data["created"])
+-            need(qualified_leaves == set(TARGETS))
++            need(qualified_leaves == set(TARGETS) and
++                 preflight_parents == set(DIRECTORIES) - {"."})
+             if status == "returned": need(data["created"] is True)
+         elif op == "parent_open":
+             need(path in DIRECTORIES and path != "." and (data["created"] is False or data["created"] is None))
+@@ -226,6 +254,7 @@
+                     integer(count)
+                     if count == 0 or count > data["requested_bytes"]:
+                         bad = True
++                        visible_failures.append((sequence, {"type": "ValueError", "errno": None}))
+                     if count > 0:
+                         need(data["acknowledged_bytes"] == progress[path] + count)
+                         progress[path] += count
+@@ -249,6 +278,8 @@
+                     verified.add(path); completed_content.add(path)
+                 else:
+                     bad = True
++                    if status == "returned":
++                        visible_failures.append((sequence, {"type": "ValueError", "errno": None}))
+             else:
+                 need(path == "loop.sh" and type(data["mode_entry_index"]) is int and
+                      data["mode_entry_index"] == 0 and effects["mode_attempted"])
+@@ -268,10 +299,57 @@
+     need(bool(effects["mode_attempted"]) == bool(mode_events))
+     failed = [event for event in record["events"] if event["status"] == "failed"]
+     unknown = [event for event in record["events"] if event["status"] == "unknown"]
++    if primary is not None:
++        actual_failure = next(part for part in stderr.splitlines()
++                              if part.startswith(b"materialization failed in "))
++        expected_begin = (b"materialization failed in " + primary["phase"].encode("utf-8") +
++                          b": " + primary["type"].encode("utf-8") + b": ")
++        need(actual_failure.startswith(expected_begin))
+     if failed:
+         need(primary is not None)
++    visible_failures += [(event["id"], event["error"]) for event in failed
++                         if event["op"] != "close"]
++    if visible_failures:
++        first_id, first_error = min(visible_failures, key=lambda row: row[0])
++        need(primary is not None and
++             {key: primary[key] for key in ("type", "errno")} == first_error)
++        need(all(event["op"] == "close" for event in record["events"][first_id:]))
++    elif primary is not None and primary["phase"] == "closure":
++        close_failures = [event for event in failed if event["op"] == "close"]
++        need(close_failures and
++             {key: primary[key] for key in ("type", "errno")} == close_failures[0]["error"])
++    # Prerequisite/source-currentness errors can occur outside journal events.
++    # Receipt agreement is checked; their actual occurrence/chronology requires
++    # source inspection and independent effect/model observations, not inference.
+     if success:
+         need(primary is None and not bad and not failed and not unknown)
++        need(len(opened) == len(DIRECTORIES) + len(TARGETS))
++        need(set(opened.values()) == set(DIRECTORIES + TARGETS))
++        need(len(acquisition_order) == len(set(opened.values())))
++        need(preflight_parents == set(DIRECTORIES) - {"."})
++        need(preflight_leaf_counts == {path: 1 for path in TARGETS})
++        mode_id = mode_events[0]["id"] if len(mode_events) == 1 else 0
++        final_ids = []
++        for handle, path in opened.items():
++            qualifications = handle_qualifications.get(handle, [])
++            need(len(qualifications) == 3)
++            immediate, final_descriptor, final = qualifications
++            opening = next(event for event in record["events"]
++                           if event["handle"] == handle and event["op"].endswith("_open"))
++            need(immediate["id"] == opening["id"] + 1)
++            expected_kind = "root" if path == "." else "parent" if path in DIRECTORIES else "leaf"
++            expected_type = "directory" if path in DIRECTORIES else "regular"
++            for qualification in qualifications:
++                need(qualification["status"] == "returned" and
++                     qualification["data"] == {"kind": expected_kind,
++                                                "expected": expected_type, "matched": True})
++            need(final_descriptor["id"] > mode_id and final["id"] == final_descriptor["id"] + 1)
++            final_ids.append(final["id"])
++        close_ids = [event["id"] for event in record["events"] if event["op"] == "close"]
++        need(close_ids and max(final_ids) < min(close_ids))
++        need([event["path"] for event in record["events"] if event["op"] == "root_open"] == ["."])
++        need(set(event["path"] for event in record["events"] if event["op"] == "parent_open")
++             == set(DIRECTORIES) - {"."})
+         need(verified == set(TARGETS) and len(mode_events) == 1)
+         need(effects["content_completed"] and set(effects["content_completed"]) == set(TARGETS))
+         need(effects["mode_completed"] == ["loop.sh"])

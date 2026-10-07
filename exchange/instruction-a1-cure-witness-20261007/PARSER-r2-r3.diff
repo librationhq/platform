@@ -1,0 +1,46 @@
+--- operation_parser.r2.py.proposed
++++ operation_parser.r3.py.proposed
+@@ -158,6 +158,17 @@
+     attempted_content, completed_content = set(), set()
+     mode_events = []
+     bad = False
++    parents = {path: (path.rsplit("/", 1)[0] if "/" in path else ".")
++               for path in DIRECTORIES[1:] + TARGETS}
++    def qualified_parent(path):
++        parent = parents[path]
++        matches = [handle for handle, opened_path in opened.items() if opened_path == parent]
++        need(len(matches) == 1)
++        observations = handle_qualifications.get(matches[0], [])
++        need(observations and observations[-1]["status"] == "returned" and
++             observations[-1]["data"] == {
++                 "kind": "root" if parent == "." else "parent",
++                 "expected": "directory", "matched": True})
+     for sequence, event in enumerate(record["events"], 1):
+         exact(event, {"id", "op", "path", "handle", "status", "data", "error"})
+         integer(event["id"], 1); need(event["id"] == sequence)
+@@ -179,6 +190,8 @@
+             need(op == "close")
+         is_open = op in ("root_open", "parent_open", "leaf_open")
+         if is_open:
++            if op != "root_open":
++                qualified_parent(path)
+             need(handle is not None and handle not in open_attempts)
+             need((op, path) not in attempted_paths)
+             attempted_paths.add((op, path))
+@@ -216,6 +229,7 @@
+             if status == "returned": need(data["created"] is False)
+             if status == "unknown": need(data["created"] is None)
+         elif op == "parent_create":
++            qualified_parent(path)
+             need(path in DIRECTORIES and path != "." and handle is None)
+             boolean_or_null(data["created"])
+             need(qualified_leaves == set(TARGETS) and
+@@ -311,7 +325,7 @@
+                          if event["op"] != "close"]
+     if visible_failures:
+         first_id, first_error = min(visible_failures, key=lambda row: row[0])
+-        need(primary is not None and
++        need(primary is not None and primary["phase"] != "closure" and
+              {key: primary[key] for key in ("type", "errno")} == first_error)
+         need(all(event["op"] == "close" for event in record["events"][first_id:]))
+     elif primary is not None and primary["phase"] == "closure":

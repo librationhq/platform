@@ -1,0 +1,373 @@
+"""INACTIVE strict reader for the reviewed A1 operation receipt.
+
+This is an independent witness component, not product code or execution authority.
+It reads supplied complete bytes only; it opens no path and launches no process.
+"""
+import json
+import re
+
+PREFIX = b"materialization operations v1: "
+SCHEMA = "LIBRATION-MATERIALIZE-OPERATIONS-v1"
+TARGETS = (".github/workflows/ai-code-gates.yml", ".gitignore",
+           "evals/run_evals.py", "evals/statespec_shards.py", "loop.sh")
+DIRECTORIES = (".", "evals", ".github", ".github/workflows")
+OPS = {
+    "qualify": {"kind", "expected", "matched"},
+    "root_open": {"created"}, "parent_create": {"created"},
+    "parent_open": {"created"}, "leaf_open": {"expected", "created"},
+    "truncate": {"requested_bytes"},
+    "write": {"offset", "requested_bytes", "returned_bytes", "acknowledged_bytes"},
+    "readback": {"expected_bytes", "observed_bytes", "matched"},
+    "mode": {"mode_entry_index"}, "close": set(),
+}
+EFFECT_KEYS = {"directories_attempted", "directories_completed",
+               "content_attempted", "content_completed",
+               "mode_attempted", "mode_completed"}
+
+
+def need(condition):
+    if not condition:
+        raise ValueError("operation receipt or incumbent-effect join differs")
+
+
+def exact(value, keys):
+    need(type(value) is dict and set(value) == set(keys))
+
+
+def integer(value, minimum=0):
+    need(type(value) is int and value >= minimum)
+
+
+def boolean_or_null(value):
+    need(value is None or type(value) is bool)
+
+
+def exception(value):
+    exact(value, {"type", "errno"})
+    need(type(value["type"]) is str and value["type"])
+    need(value["errno"] is None or type(value["errno"]) is int)
+
+
+def unique(rows):
+    result = {}
+    for key, value in rows:
+        need(key not in result)
+        result[key] = value
+    return result
+
+
+def effect_join(effects):
+    """Incumbent recipe_effects stays unchanged; this adds independent joins."""
+    exact(effects, EFFECT_KEYS)
+    need(all(type(value) is list for value in effects.values()))
+    for stem, allowed in (("directories", DIRECTORIES), ("content", TARGETS)):
+        attempted, completed = effects[stem + "_attempted"], effects[stem + "_completed"]
+        need(all(type(path) is str and path in allowed for path in attempted + completed))
+        need(all(completed.count(path) <= attempted.count(path) for path in allowed))
+        if stem == "content":
+            need(len(attempted) == len(set(attempted)))
+            need(len(completed) == len(set(completed)))
+    need(len(effects["mode_attempted"]) <= 1)
+    need(effects["mode_completed"] in ([], ["loop.sh"]))
+    if effects["mode_attempted"]:
+        mode = effects["mode_attempted"][0]
+        exact(mode, {"path", "before", "requested", "chmod_attempted",
+                     "chmod_returned", "observed"})
+        need(mode["path"] == "loop.sh")
+        for key in ("before", "requested", "observed"):
+            value = mode[key]
+            need(value is None or (type(value) is int and 0 <= value <= 0o7777))
+        for key in ("chmod_attempted", "chmod_returned"):
+            need(type(mode[key]) is bool)
+        if mode["requested"] is not None:
+            need(mode["before"] is not None and
+                 mode["requested"] == mode["before"] | 0o111)
+        if mode["chmod_attempted"]:
+            need(mode["requested"] is not None)
+        if mode["chmod_returned"]:
+            need(mode["chmod_attempted"])
+        if effects["mode_completed"]:
+            need(mode["chmod_returned"] and mode["observed"] == mode["requested"])
+    else:
+        need(not effects["mode_completed"])
+
+
+def parse_operations(stdout, stderr, returncode, bodies, effects):
+    """Validate one complete frame after the incumbent outcome receipt.
+
+    bodies is the exact five-byte-buffer map already bound by the witness.
+    Return facts are reported capture facts; external effect observations remain
+    necessary. No missing frame, timing, syscall return or closure is inferred.
+    """
+    need(type(stdout) is bytes and type(stderr) is bytes)
+    need(type(returncode) is int and returncode in (0, 1))
+    exact(bodies, TARGETS)
+    need(all(type(body) is bytes for body in bodies.values()))
+    effect_join(effects)
+    streams = (stdout, stderr)
+    # A terminal receipt anywhere must agree with the single actual outcome.
+    completed_prefix = b"materialization completed: "
+    failed_prefix = b"materialization failed in "
+    effects_prefix = b"attempted/completed effects: "
+    counts = {prefix: [sum(line.startswith(prefix) for line in stream.splitlines())
+                      for stream in streams]
+              for prefix in (completed_prefix, failed_prefix, effects_prefix)}
+    if returncode == 0:
+        need(counts[completed_prefix] == [1, 0])
+        need(counts[failed_prefix] == [0, 0] and counts[effects_prefix] == [0, 0])
+    else:
+        need(counts[completed_prefix] == [0, 0])
+        need(counts[failed_prefix] == [0, 1] and counts[effects_prefix] == [0, 1])
+    need(sum(stream.count(PREFIX) for stream in streams) == 1)
+    frames = [(which, line) for which, stream in enumerate(streams)
+              for line in stream.splitlines(keepends=True) if line.startswith(PREFIX)]
+    need(len(frames) == 1)
+    which, line = frames[0]
+    need(line.endswith(b"\n") and not line.endswith(b"\r\n"))
+    payload = line[len(PREFIX):-1]
+    need(payload and b"\n" not in payload and b"\r" not in payload)
+    record = json.loads(payload.decode("utf-8"), object_pairs_hook=unique)
+    exact(record, {"schema", "outcome", "primary_error", "events"})
+    need(record["schema"] == SCHEMA)
+    need(record["outcome"] in ("success", "incomplete"))
+    success = record["outcome"] == "success"
+    need(success == (returncode == 0) and which == (0 if success else 1))
+    chosen = streams[which]
+    receipt = b"materialization completed: " if success else b"attempted/completed effects: "
+    rows = [part for part in chosen.splitlines(keepends=True) if part.startswith(receipt)]
+    need(len(rows) == 1 and rows[0].endswith(b"\n"))
+    need(chosen.index(rows[0]) < chosen.index(line))
+    need(json.loads(rows[0][len(receipt):].decode("utf-8"), object_pairs_hook=unique) == effects)
+    if not success:
+        need(b"materialization completed: " not in stdout)
+        need(sum(part.startswith(b"materialization failed in ")
+                 for part in stderr.splitlines()) == 1)
+    primary = record["primary_error"]
+    if primary is not None:
+        exact(primary, {"phase", "type", "errno"})
+        need(type(primary["phase"]) is str and primary["phase"])
+        exception({key: primary[key] for key in ("type", "errno")})
+    need(type(record["events"]) is list)
+    opened, open_attempts, closes = {}, {}, []
+    attempted_paths, handle_qualifications = set(), {}
+    preflight_parents, preflight_leaf_counts = set(), {}
+    visible_failures = []
+    acquisition_order = []
+    qualified_leaves = set()
+    truncated, progress, verified = set(), {}, set()
+    attempted_content, completed_content = set(), set()
+    mode_events = []
+    bad = False
+    parents = {path: (path.rsplit("/", 1)[0] if "/" in path else ".")
+               for path in DIRECTORIES[1:] + TARGETS}
+    def qualified_parent(path):
+        parent = parents[path]
+        matches = [handle for handle, opened_path in opened.items() if opened_path == parent]
+        need(len(matches) == 1)
+        observations = handle_qualifications.get(matches[0], [])
+        need(observations and observations[-1]["status"] == "returned" and
+             observations[-1]["data"] == {
+                 "kind": "root" if parent == "." else "parent",
+                 "expected": "directory", "matched": True})
+    for sequence, event in enumerate(record["events"], 1):
+        exact(event, {"id", "op", "path", "handle", "status", "data", "error"})
+        integer(event["id"], 1); need(event["id"] == sequence)
+        op, path, handle, status, data = (event[key] for key in
+                                        ("op", "path", "handle", "status", "data"))
+        need(type(op) is str and op in OPS)
+        need(type(path) is str and path in DIRECTORIES + TARGETS)
+        need(status in ("returned", "failed", "unknown"))
+        exact(data, OPS[op])
+        need(handle is None or (type(handle) is str and
+                                re.fullmatch(r"h[1-9][0-9]*", handle) is not None))
+        if status == "failed":
+            exception(event["error"]); bad = True
+        else:
+            need(event["error"] is None)
+        if status == "unknown":
+            bad = True
+        if closes:
+            need(op == "close")
+        is_open = op in ("root_open", "parent_open", "leaf_open")
+        if is_open:
+            if op != "root_open":
+                qualified_parent(path)
+            need(handle is not None and handle not in open_attempts)
+            need((op, path) not in attempted_paths)
+            attempted_paths.add((op, path))
+            open_attempts[handle] = path
+            if status == "returned":
+                opened[handle] = path; acquisition_order.append(handle)
+        elif handle is not None:
+            need(handle in opened and opened[handle] == path and handle not in closes)
+        if op == "qualify":
+            need(data["kind"] in ("root", "parent", "leaf"))
+            need(data["expected"] in ("absent", "directory", "regular"))
+            boolean_or_null(data["matched"])
+            if data["kind"] == "root":
+                need(path == "." and data["expected"] == "directory")
+            elif data["kind"] == "parent":
+                need(path in DIRECTORIES and path != "." and
+                     data["expected"] in ("absent", "directory"))
+            else:
+                need(path in TARGETS and data["expected"] in ("absent", "regular"))
+            if status == "unknown":
+                need(data["matched"] is None)
+            if handle is not None:
+                handle_qualifications.setdefault(handle, []).append(event)
+            if data["matched"] is not True:
+                bad = True
+                if status == "returned":
+                    visible_failures.append((sequence, {"type": "ValueError", "errno": None}))
+            elif status == "returned" and data["kind"] == "leaf" and handle is None:
+                qualified_leaves.add(path)
+                preflight_leaf_counts[path] = preflight_leaf_counts.get(path, 0) + 1
+            if status == "returned" and data["kind"] == "parent" and handle is None and data["matched"] is True:
+                preflight_parents.add(path)
+        elif op == "root_open":
+            need(path == "." and (data["created"] is False or data["created"] is None))
+            if status == "returned": need(data["created"] is False)
+            if status == "unknown": need(data["created"] is None)
+        elif op == "parent_create":
+            qualified_parent(path)
+            need(path in DIRECTORIES and path != "." and handle is None)
+            boolean_or_null(data["created"])
+            need(qualified_leaves == set(TARGETS) and
+                 preflight_parents == set(DIRECTORIES) - {"."})
+            if status == "returned": need(data["created"] is True)
+        elif op == "parent_open":
+            need(path in DIRECTORIES and path != "." and (data["created"] is False or data["created"] is None))
+            if status == "returned": need(data["created"] is False)
+            if status == "unknown": need(data["created"] is None)
+        elif op == "leaf_open":
+            need(path in TARGETS and data["expected"] in ("absent", "regular"))
+            boolean_or_null(data["created"])
+            need(qualified_leaves == set(TARGETS))
+            if status == "returned":
+                need(data["created"] is (data["expected"] == "absent"))
+                need(sum(p == path for p in opened.values()) == 1)
+            else:
+                need(data["created"] is None)
+        elif op in ("truncate", "write", "readback", "mode"):
+            need(path in TARGETS and handle is not None)
+            need(set(TARGETS).issubset(set(opened.values())))
+            if op == "truncate":
+                need(type(data["requested_bytes"]) is int and data["requested_bytes"] == 0)
+                need(path not in attempted_content)
+                attempted_content.add(path)
+                if status == "returned":
+                    truncated.add(path); progress[path] = 0
+            elif op == "write":
+                need(path in truncated and path not in verified)
+                integer(data["offset"]); integer(data["requested_bytes"], 1)
+                integer(data["acknowledged_bytes"])
+                need(data["offset"] == progress[path])
+                need(data["requested_bytes"] <= len(bodies[path]) - progress[path])
+                count = data["returned_bytes"]
+                if status == "returned":
+                    integer(count)
+                    if count == 0 or count > data["requested_bytes"]:
+                        bad = True
+                        visible_failures.append((sequence, {"type": "ValueError", "errno": None}))
+                    if count > 0:
+                        need(data["acknowledged_bytes"] == progress[path] + count)
+                        progress[path] += count
+                    else:
+                        need(data["acknowledged_bytes"] == progress[path])
+                else:
+                    need(count is None and data["acknowledged_bytes"] == progress[path])
+            elif op == "readback":
+                integer(data["expected_bytes"])
+                need(data["expected_bytes"] == len(bodies[path]))
+                need(data["observed_bytes"] is None or
+                     (type(data["observed_bytes"]) is int and data["observed_bytes"] >= 0))
+                boolean_or_null(data["matched"])
+                need(path in truncated)
+                if status == "unknown":
+                    need(data["observed_bytes"] is None and data["matched"] is None)
+                if data["matched"] is True:
+                    need(status == "returned" and
+                         data["observed_bytes"] == len(bodies[path]) and
+                         progress[path] == len(bodies[path]))
+                    verified.add(path); completed_content.add(path)
+                else:
+                    bad = True
+                    if status == "returned":
+                        visible_failures.append((sequence, {"type": "ValueError", "errno": None}))
+            else:
+                need(path == "loop.sh" and type(data["mode_entry_index"]) is int and
+                     data["mode_entry_index"] == 0 and effects["mode_attempted"])
+                need(verified == set(TARGETS)); mode_events.append(event)
+                if status == "returned":
+                    need(effects["mode_completed"] == ["loop.sh"])
+        elif op == "close":
+            need(handle is not None and handle not in closes)
+            # Every acquired descriptor must receive one actual attempt in reverse order.
+            need(len(closes) < len(acquisition_order) and
+                 handle == acquisition_order[-1-len(closes)])
+            closes.append(handle)
+    need(closes == list(reversed(acquisition_order)))
+    need(set(effects["content_attempted"]) == attempted_content)
+    need(set(effects["content_completed"]) == completed_content)
+    need(len(mode_events) <= 1)
+    need(bool(effects["mode_attempted"]) == bool(mode_events))
+    failed = [event for event in record["events"] if event["status"] == "failed"]
+    unknown = [event for event in record["events"] if event["status"] == "unknown"]
+    if primary is not None:
+        actual_failure = next(part for part in stderr.splitlines()
+                              if part.startswith(b"materialization failed in "))
+        expected_begin = (b"materialization failed in " + primary["phase"].encode("utf-8") +
+                          b": " + primary["type"].encode("utf-8") + b": ")
+        need(actual_failure.startswith(expected_begin))
+    if failed:
+        need(primary is not None)
+    visible_failures += [(event["id"], event["error"]) for event in failed
+                         if event["op"] != "close"]
+    if visible_failures:
+        first_id, first_error = min(visible_failures, key=lambda row: row[0])
+        need(primary is not None and primary["phase"] != "closure" and
+             {key: primary[key] for key in ("type", "errno")} == first_error)
+        need(all(event["op"] == "close" for event in record["events"][first_id:]))
+    elif primary is not None and primary["phase"] == "closure":
+        close_failures = [event for event in failed if event["op"] == "close"]
+        need(close_failures and
+             {key: primary[key] for key in ("type", "errno")} == close_failures[0]["error"])
+    # Prerequisite/source-currentness errors can occur outside journal events.
+    # Receipt agreement is checked; their actual occurrence/chronology requires
+    # source inspection and independent effect/model observations, not inference.
+    if success:
+        need(primary is None and not bad and not failed and not unknown)
+        need(len(opened) == len(DIRECTORIES) + len(TARGETS))
+        need(set(opened.values()) == set(DIRECTORIES + TARGETS))
+        need(len(acquisition_order) == len(set(opened.values())))
+        need(preflight_parents == set(DIRECTORIES) - {"."})
+        need(preflight_leaf_counts == {path: 1 for path in TARGETS})
+        mode_id = mode_events[0]["id"] if len(mode_events) == 1 else 0
+        final_ids = []
+        for handle, path in opened.items():
+            qualifications = handle_qualifications.get(handle, [])
+            need(len(qualifications) == 3)
+            immediate, final_descriptor, final = qualifications
+            opening = next(event for event in record["events"]
+                           if event["handle"] == handle and event["op"].endswith("_open"))
+            need(immediate["id"] == opening["id"] + 1)
+            expected_kind = "root" if path == "." else "parent" if path in DIRECTORIES else "leaf"
+            expected_type = "directory" if path in DIRECTORIES else "regular"
+            for qualification in qualifications:
+                need(qualification["status"] == "returned" and
+                     qualification["data"] == {"kind": expected_kind,
+                                                "expected": expected_type, "matched": True})
+            need(final_descriptor["id"] > mode_id and final["id"] == final_descriptor["id"] + 1)
+            final_ids.append(final["id"])
+        close_ids = [event["id"] for event in record["events"] if event["op"] == "close"]
+        need(close_ids and max(final_ids) < min(close_ids))
+        need([event["path"] for event in record["events"] if event["op"] == "root_open"] == ["."])
+        need(set(event["path"] for event in record["events"] if event["op"] == "parent_open")
+             == set(DIRECTORIES) - {"."})
+        need(verified == set(TARGETS) and len(mode_events) == 1)
+        need(effects["content_completed"] and set(effects["content_completed"]) == set(TARGETS))
+        need(effects["mode_completed"] == ["loop.sh"])
+        need(all(event["status"] == "returned" for event in record["events"]))
+    else:
+        need(primary is not None or unknown)
+    return record

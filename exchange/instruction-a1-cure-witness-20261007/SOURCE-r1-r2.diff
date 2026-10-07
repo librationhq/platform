@@ -1,0 +1,165 @@
+--- test_a1_cure_controls.py.proposed
++++ test_a1_cure_controls.r2.py.proposed
+@@ -21,7 +21,7 @@
+ import types
+ import unittest
+ 
+-SELF = "test_a1_cure_controls.py.proposed"
++SELF = "test_a1_cure_controls.r2.py.proposed"
+ BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+ BOOTSTRAP_PIN = {"bytes": 22858, "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+ SUPPLIER = "test_source_fixture_controls.r3.py.proposed"
+@@ -1282,12 +1282,135 @@
+         self.assertEqual(failure, PARSER.parse_operations(b"", err, 1, bodies, empty))
+         with self.assertRaises(ValueError):
+             PARSER.parse_operations(b"materialization completed: {}\n", err, 1, bodies, empty)
++        # r4 bounded preflight-custody models; these are unexecuted source.
++        def numbered(rows):
++            for i, row in enumerate(rows, 1):
++                row["id"] = i
++            return rows
++        def reject_preflight_model(value):
++            with self.assertRaises(ValueError):
++                PARSER.parse_operations(encoded(value), b"", 0, bodies, effects)
++        null_preflights = [row for row in events
++                          if row["op"] == "qualify" and row["handle"] is None]
++        bad = copy.deepcopy(record)
++        bad["events"] = numbered(
++            [copy.deepcopy(row) for row in null_preflights] +
++            [copy.deepcopy(row) for row in events if row not in null_preflights])
++        reject_preflight_model(bad)
++        bad = copy.deepcopy(record)
++        first = next(i for i, row in enumerate(bad["events"])
++                     if row["op"] == "qualify" and row["handle"] is None)
++        bad["events"].insert(1, bad["events"].pop(first))
++        numbered(bad["events"]); reject_preflight_model(bad)
++        # A preflight moved before its own existing parent acquisition has no
++        # preceding absence basis even though root remains acquired/qualified.
++        bad = copy.deepcopy(record)
++        leaf_i = next(i for i, row in enumerate(bad["events"])
++                      if row["op"] == "qualify" and row["handle"] is None and
++                      row["path"] == "evals/run_evals.py")
++        moved = bad["events"].pop(leaf_i)
++        parent_i = next(i for i, row in enumerate(bad["events"])
++                        if row["op"] == "parent_open" and row["path"] == "evals")
++        bad["events"].insert(parent_i, moved)
++        numbered(bad["events"]); reject_preflight_model(bad)
++        bad = copy.deepcopy(record)
++        workflow_i = next(i for i, row in enumerate(bad["events"])
++                          if row["op"] == "qualify" and row["handle"] is None and
++                          row["path"] == ".github/workflows")
++        moved = bad["events"].pop(workflow_i)
++        github_i = next(i for i, row in enumerate(bad["events"])
++                        if row["op"] == "parent_open" and row["path"] == ".github")
++        bad["events"].insert(github_i, moved)
++        numbered(bad["events"]); reject_preflight_model(bad)
++        # Duplicate and missing successful parent preflights cannot collapse
++        # into a successful set, including duplicate expected-absent rows.
++        bad = copy.deepcopy(record)
++        parent_i = next(i for i, row in enumerate(bad["events"])
++                        if row["op"] == "qualify" and row["handle"] is None and
++                        row["data"]["kind"] == "parent")
++        bad["events"].insert(parent_i + 1, copy.deepcopy(bad["events"][parent_i]))
++        numbered(bad["events"]); reject_preflight_model(bad)
++        bad = copy.deepcopy(record)
++        bad["events"].pop(parent_i)
++        numbered(bad["events"]); reject_preflight_model(bad)
++        # The following successful model preserves actual absence preflight,
++        # acquisition, immediate/final qualifications and reverse closes.
++        absent = copy.deepcopy(record)
++        absent_rows = copy.deepcopy(events[:2])
++        parent_order = (".github", ".github/workflows", "evals")
++        for path in parent_order + TARGETS:
++            absent_rows.append({"id": 0, "op": "qualify", "path": path,
++                                "handle": None, "status": "returned", "error": None,
++                                "data": {"kind": "parent" if path in parent_order else "leaf",
++                                         "expected": "absent", "matched": True}})
++        for path in parent_order:
++            absent_rows.append({"id": 0, "op": "parent_create", "path": path,
++                                "handle": None, "status": "returned", "error": None,
++                                "data": {"created": True}})
++            opening = next(row for row in events
++                           if row["op"] == "parent_open" and row["path"] == path)
++            immediate = next(row for row in events
++                             if row["id"] == opening["id"] + 1)
++            absent_rows.extend(copy.deepcopy([opening, immediate]))
++        for path in TARGETS:
++            opening = copy.deepcopy(next(row for row in events
++                                         if row["op"] == "leaf_open" and row["path"] == path))
++            opening["data"] = {"expected": "absent", "created": True}
++            immediate = next(row for row in events if row["id"] == opening["id"] + 1)
++            absent_rows.extend([opening, copy.deepcopy(immediate)])
++        content_start = next(i for i, row in enumerate(events) if row["op"] == "truncate")
++        absent_rows.extend(copy.deepcopy([row for row in events[content_start:]
++                                          if row["op"] != "close"]))
++        for path in reversed((".",) + parent_order + TARGETS):
++            absent_rows.append({"id": 0, "op": "close", "path": path,
++                                "handle": handles[path], "status": "returned",
++                                "data": {}, "error": None})
++        absent["events"] = numbered(absent_rows)
++        self.assertEqual(absent, PARSER.parse_operations(encoded(absent), b"", 0, bodies, effects))
++        bad = copy.deepcopy(absent)
++        i = next(i for i, row in enumerate(bad["events"])
++                 if row["handle"] is None and row["op"] == "qualify" and
++                 row["path"] == ".github")
++        bad["events"].insert(i + 1, copy.deepcopy(bad["events"][i]))
++        numbered(bad["events"]); reject_preflight_model(bad)
++        for path, incompatible in ((".github/workflows", "directory"),
++                                   (".github/workflows/ai-code-gates.yml", "regular")):
++            bad = copy.deepcopy(absent)
++            row = next(row for row in bad["events"] if row["op"] == "qualify" and
++                       row["handle"] is None and row["path"] == path)
++            row["data"]["expected"] = incompatible
++            reject_preflight_model(bad)
++        bad = copy.deepcopy(absent)
++        bad["events"] = numbered([row for row in bad["events"] if not (
++            row["op"] == "qualify" and row["handle"] is None and row["path"] == ".github")])
++        reject_preflight_model(bad)
++        # Legitimate preflight refusal after inferred absent descendants; no
++        # fd is invented for either missing fixed parent.
++        refusal = {"schema": PARSER.SCHEMA, "outcome": "incomplete",
++                   "primary_error": {"phase": "destination qualification",
++                                     "type": "ValueError", "errno": None},
++                   "events": copy.deepcopy(absent["events"][:2 + 3 + 2])}
++        refusal["events"][-1]["data"]["expected"] = "regular"
++        refusal["events"][-1]["data"]["matched"] = False
++        refusal["events"].append({"id": len(refusal["events"]) + 1, "op": "close",
++                                  "path": ".", "handle": handles["."], "status": "returned",
++                                  "data": {}, "error": None})
++        def refusal_encoded(value):
++            return (b"materialization failed in destination qualification: ValueError: modeled\n" +
++                    b"attempted/completed effects: " + json.dumps(empty).encode() + b"\n" +
++                    PARSER.PREFIX + json.dumps(value).encode() + b"\n")
++        self.assertEqual(refusal, PARSER.parse_operations(
++            b"", refusal_encoded(refusal), 1, bodies, empty))
++        bad = copy.deepcopy(refusal)
++        bad["events"] = numbered(bad["events"][2:])
++        with self.assertRaises(ValueError):
++            PARSER.parse_operations(b"", refusal_encoded(bad), 1, bodies, empty)
+         OBSERVATIONS.append({"case": "CURE_PARSER", "phase": "declared schema models",
+                              "native_children": 0,
+                              "limit": "Parser acceptance/rejection only; no actual product or filesystem evidence"})
+ 
+-PARSER_FILE = "operation_parser.r3.py.proposed"
+-PARSER_PIN = {'bytes': 19377, 'sha256': '7d3bf13b904aef97c0bf259f05c91ea4d7d7f15e0c2a1dc5dad3b21e4e4ce2b2'}
++PARSER_FILE = "operation_parser.r4.py.proposed"
++PARSER_PIN = {'bytes': 21175, 'sha256': '78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269'}
+ SOURCE_INDEX_PIN = {'bytes': 8523, 'sha256': '707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d'}
+ CURE_RECIPE_PIN = {'bytes': 11013, 'sha256': '41a0ce37b4512324251a4382d95c36518c3fe70e94c9e414d15181e90083e03f'}
+ NOMINATED_CURE_COHORTS = ['CURE_REGULAR', 'CURE_LOOP', 'CURE_GITIGNORE', 'CURE_PARENT', 'CURE_SPECIAL_UID', 'CURE_SPECIAL_GID', 'CURE_SPECIAL_STICKY', 'CURE_PARSER']
+@@ -1500,12 +1623,12 @@
+         raise ValueError("clean environment differs")
+     RUNTIME = Path(sys.executable)
+     BOOT.read(RUNTIME, BOOT.PYTHON_PIN)
+-    binding_raw = (package / "BINDINGS.json").read_bytes()
++    binding_raw = (package / "BINDINGS.r2.json").read_bytes()
+     if pin(binding_raw)["sha256"] != binding_sha256:
+         raise ValueError("root-frozen binding digest differs")
+     binding = json.loads(binding_raw, object_pairs_hook=unique_json)
+-    BOOT.read(package / "BINDINGS.json", pin(binding_raw))
+-    inputs.append((package / "BINDINGS.json", pin(binding_raw)))
++    BOOT.read(package / "BINDINGS.r2.json", pin(binding_raw))
++    inputs.append((package / "BINDINGS.r2.json", pin(binding_raw)))
+     BOOT.read(package / SELF, binding["witness"])
+     inputs.append((package / SELF, binding["witness"]))
+     contract = validate_cohort_binding(binding, cohort_name)

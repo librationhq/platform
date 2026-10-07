@@ -1,0 +1,748 @@
+--- baseline/test_destination_scan_controls.py.proposed
++++ test_a1_cure_controls.py.proposed
+@@ -1,6 +1,6 @@
+ """INACTIVE finite witness; root/different checker qualify before any execution.
+ 
+-Two fixed inactive cohorts only: A3 pure controls and A1 LOOP_LEAF. No blind reader, enactment, current-law restoration,
++Historical A3/LOOP assertions are retained; eight closed cure cohorts are nominated separately. No blind reader, enactment, current-law restoration,
+ accepted-suite replay, Git/native application/provider operation or extra sweep.
+ """
+ import contextlib
+@@ -21,13 +21,13 @@
+ import types
+ import unittest
+ 
+-SELF = "test_destination_scan_controls.py.proposed"
++SELF = "test_a1_cure_controls.py.proposed"
+ BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+ BOOTSTRAP_PIN = {"bytes": 22858, "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+ SUPPLIER = "test_source_fixture_controls.r3.py.proposed"
+ SUPPLIER_PIN = {"bytes": 19675, "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"}
+-SOURCE_BINDING = "SOURCE-FIXTURE-BINDINGS-r3.json"
+-SOURCE_BINDING_PIN = {"bytes": 8282, "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"}
++SOURCE_BINDING = "SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json"
++SOURCE_BINDING_PIN = {'bytes': 8276, 'sha256': '1ddfb7b2ccd9711ec1d02bd6984a1f785943cdeb9920a2723ad6be551a4cff6b'}
+ LAW_BINDING_PIN = {"bytes": 158371, "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"}
+ TARGETS = (".github/workflows/ai-code-gates.yml", ".gitignore", "evals/run_evals.py", "evals/statespec_shards.py", "loop.sh")
+ METHODS = ("test_law06a_missing_actual_root", "test_law06b_missing_actual_companion", "test_law06d_missing_actual_receipt_index", "test_law08_exact_draft_recipe_refuses_without_effects", "test_law08_exact_synthetic_recipe_materializes_five_targets")
+@@ -767,6 +767,11 @@
+             after_targets = observe_loop_leaf_targets(root)
+             after_referent = observe_loop_referent(box)
+             after_sources = freeze_paths(root, names)
++            OBSERVATIONS.append({"case": "LOOP_LEAF", "phase": "actual unparsed effects before any parser",
++                "rc": rc, "before_sources": before_sources, "after_sources": after_sources,
++                "before_directories": nominated_dirs, "after_directories": after_dirs,
++                "before_targets": before_targets, "after_targets": after_targets,
++                "before_referent": before_referent, "after_referent": after_referent})
+             effects = recipe_effects(stdout, stderr, rc == 0)
+             OBSERVATIONS.append({
+                 "case": "LOOP_LEAF", "phase": "actual effects before outcome assertions",
+@@ -791,6 +796,538 @@
+             # No unchanged-local-target or false all-or-nothing assertion.
+ 
+ 
++# Independent additive controls for the corrected recipe. Existing controls remain.
++PARSER = None
++FAULT_DRIVER = None
++ACTIVE_STDIN = None
++FAULT_KIND = None
++CURE_SENTINEL = b"fictional destination referent must remain unchanged\n"
++REGULAR_SENTINEL = b"fictional existing owned destination before materialization\n"
++
++
++class CureBox:
++    """One real original _Sandbox plus explicit same-home fictional referents."""
++    def __init__(self, role):
++        if role not in ("REGULAR", "GITIGNORE_LEAF", "WORKFLOWS_PARENT",
++                        "ACQUIRE_PARTIAL", "SHORT_WRITE", "WRITE_FAILURE",
++                        "CLOSE_FAILURE", "WRITE_CLOSE_FAILURE",
++                        "SPECIAL_UID", "SPECIAL_GID", "SPECIAL_STICKY"):
++            raise ValueError("closed cure fixture role required")
++        self.home = Path(SUPPORT.tempfile.mkdtemp(
++            prefix="destination-cure-", dir=STATE["home"])).resolve()
++        self.root, self.inner = self.home, None
++        self.role = role
++        self.referent = self.home / "fictional-referent"
++        self.directory_referent = self.home / "fictional-parent-referent"
++        OWNED_BOXES.append((self, role + "_SETUP"))
++        BOOT.directory(self.home)
++        prior = SUPPORT.tempfile.tempdir
++        with SUPPORT.mock.patch.object(SUPPORT.tempfile, "tempdir", str(self.home)):
++            self.inner = SUPPORT.SEAL_TESTS._Sandbox(
++                STATE["bodies"]["constitution/EXECUTABLES.md"].decode())
++        if SUPPORT.tempfile.tempdir != prior:
++            raise ValueError("real constructor tempdir restoration differs")
++        self.root = self.inner.dir
++        BOOT.directory(self.root)
++        if not self.root.is_relative_to(self.home):
++            raise ValueError("real constructor escaped owned bundle")
++        fd = os.open(self.referent, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++        with os.fdopen(fd, "wb") as stream:
++            stream.write(CURE_SENTINEL)
++        self.directory_referent.mkdir(mode=0o700)
++        fd = os.open(self.directory_referent / "ai-code-gates.yml",
++                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++        with os.fdopen(fd, "wb") as stream:
++            stream.write(CURE_SENTINEL)
++        metadata(self.referent)
++        metadata(self.directory_referent / "ai-code-gates.yml")
++        BOOT.directory(self.directory_referent)
++        OWNED_BOXES.remove((self, role + "_SETUP"))
++
++    def close(self):
++        BOOT.directory(self.home)
++        if self.inner is None:
++            raise ValueError("incomplete real constructor remains held")
++        BOOT.directory(self.root)
++        BOOT.directory(self.directory_referent)
++        metadata(self.referent)
++        metadata(self.directory_referent / "ai-code-gates.yml")
++        self.inner.close()
++        self.referent.unlink()
++        (self.directory_referent / "ai-code-gates.yml").unlink()
++        self.directory_referent.rmdir()
++        self.home.rmdir()
++
++
++def directory_metadata(path):
++    st = os.lstat(path)
++    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
++        raise ValueError("explicit owned nonsymlink directory required")
++    return {"device": st.st_dev, "inode": st.st_ino,
++            "mode": stat.S_IMODE(st.st_mode), "uid": st.st_uid,
++            "gid": st.st_gid, "nlink": st.st_nlink, "bytes": st.st_size,
++            "mtime_ns": st.st_mtime_ns, "ctime_ns": st.st_ctime_ns}
++
++
++def direct_referents(box):
++    """Fixed own-home paths only, never traverse the nominated stimulus link."""
++    BOOT.directory(box.home)
++    before = metadata(box.referent)
++    body = SUPPORT.GUARD.read_fixed_source(box.home, box.referent.name)
++    if metadata(box.referent) != before:
++        raise ValueError("direct leaf referent drift")
++    BOOT.directory(box.directory_referent)
++    dmeta = directory_metadata(box.directory_referent)
++    leaf = box.directory_referent / "ai-code-gates.yml"
++    meta = metadata(leaf)
++    body2 = SUPPORT.GUARD.read_fixed_source(box.directory_referent, leaf.name)
++    if metadata(leaf) != meta or directory_metadata(box.directory_referent) != dmeta:
++        raise ValueError("direct parent referent drift")
++    return {"leaf": {"pin": capture_body(body), "metadata": before},
++            "parent": {"metadata": dmeta,
++                       "fixed_child": {"pin": capture_body(body2), "metadata": meta}}}
++
++
++def safe_cure_targets(root, link_leaf=None, link_parent=None):
++    """Lstat qualified ancestry first; unsafe descendants stay unobserved."""
++    dirs = destination_directories(root)
++    result = {}
++    for name in TARGETS:
++        components = Path(name).parts[:-1]
++        ancestor = "."
++        blocked = None
++        for component in components:
++            ancestor = component if ancestor == "." else ancestor + "/" + component
++            row = dirs[ancestor]
++            if row["present"] is not True or row["type"] != "directory" or not row["owned"] or not row["nonsymlink"]:
++                blocked = ancestor; break
++        if blocked is not None:
++            row = dirs[blocked]
++            result[name] = {"present": False if row["present"] is False else None,
++                            "type": "absent" if row["present"] is False else "unobserved unsafe ancestor",
++                            "ancestor": blocked, "lstat_performed": False}
++            continue
++        path = root / name
++        try:
++            st = os.lstat(path)
++        except FileNotFoundError:
++            result[name] = {"present": False, "type": "absent", "lstat_performed": True}
++            continue
++        if stat.S_ISLNK(st.st_mode):
++            if name != link_leaf:
++                raise ValueError("unnominated endpoint link")
++            result[name] = {"present": True, "type": "symlink", "lstat_performed": True,
++                            "link_text": os.readlink(path),
++                            "metadata": {"device": st.st_dev, "inode": st.st_ino,
++                                         "mode": stat.S_IMODE(st.st_mode), "uid": st.st_uid,
++                                         "gid": st.st_gid, "nlink": st.st_nlink, "bytes": st.st_size,
++                                         "mtime_ns": st.st_mtime_ns, "ctime_ns": st.st_ctime_ns}}
++        else:
++            meta = metadata(path)
++            body = SUPPORT.GUARD.read_fixed_source(root, name)
++            if metadata(path) != meta:
++                raise ValueError("direct target capture drift")
++            result[name] = {"present": True, "type": "regular", "lstat_performed": True,
++                            "pin": capture_body(body), "metadata": meta}
++    if link_parent is not None:
++        dirs[link_parent]["link_text"] = os.readlink(root / link_parent)
++        for name, row in dirs.items():
++            if name == link_parent:
++                if row["present"] is not True or row["type"] != "symlink" or not row["owned"]:
++                    raise ValueError("fixed owned parent stimulus missing")
++            elif row["present"] is True:
++                if row["type"] != "directory" or not row["nonsymlink"] or not row["owned"]:
++                    raise ValueError("unrelated unsafe parent")
++            elif row["present"] is not False:
++                raise ValueError("unrelated directory custody incomplete")
++    else:
++        qualify_destination_directories(dirs)
++    return {"directories": dirs, "targets": result}
++
++
++def materialization_observation(box, case, link_leaf=None, link_parent=None):
++    if not hasattr(box, "source_names"):
++        raise ValueError("real snapshot source nomination must precede observation")
++    result = {"case": case, "phase": "independent observation",
++              "observation_status": "incomplete",
++              "sources": None, "destinations": None, "referents": None}
++    OBSERVATIONS.append(result)
++    result["sources"] = freeze_paths(box.root, box.source_names)
++    result["destinations"] = safe_cure_targets(box.root, link_leaf, link_parent)
++    result["referents"] = direct_referents(box)
++    result["observation_status"] = "complete"
++    return result
++
++
++def raw_recipe_run(root, case, fault=None):
++    global ACTIVE_RECIPE, ACTIVE_STDIN, FAULT_KIND
++    if ACTIVE_RECIPE is not None or ACTIVE_STDIN is not None:
++        raise ValueError("no nested or adopted native operation")
++    if fault is not None:
++        raise ValueError("modeled inputs are pending and excluded from this native controller")
++    stdin = RECIPE
++    ACTIVE_RECIPE = (case, root.resolve())
++    ACTIVE_STDIN, FAULT_KIND = stdin, fault
++    try:
++        process = subprocess.Popen([str(RUNTIME), "-I", "-S", "-B", "-"],
++                                   cwd=str(root), env=EXPECTED_ENV,
++                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
++        stdout, stderr = process.communicate(input=stdin, timeout=120)
++        if type(stdout) is not bytes or type(stderr) is not bytes or process.returncode is None:
++            raise ValueError("complete original native byte streams and terminal return required")
++        rc = process.returncode
++        OBSERVATIONS.append({"case": case, "phase": "actual native return before parsing",
++                             "rc": rc, "stdin": capture_body(stdin),
++                             "stdout": {**pin(stdout), "hex": stdout.hex()},
++                             "stderr": {**pin(stderr), "hex": stderr.hex()},
++                             "evidence_class": "EXACT_NATIVE_RECIPE" if fault is None else
++                                               "MODELED_FAULT_ON_EXACT_RECIPE",
++                             "fault": fault})
++        return rc, stdout, stderr
++    finally:
++        ACTIVE_RECIPE = ACTIVE_STDIN = FAULT_KIND = None
++
++
++def record_cure_result(box, case, before, rc, stdout, stderr,
++                       link_leaf=None, link_parent=None):
++    # Actual effects must be durable in the retained result before either parser.
++    after = materialization_observation(box, case, link_leaf, link_parent)
++    OBSERVATIONS.append({"case": case, "phase": "actual effects before parsing",
++                         "before": before, "after": after, "rc": rc})
++    effects = recipe_effects(stdout, stderr, rc == 0)
++    operations = PARSER.parse_operations(stdout, stderr, rc,
++        {path: STATE["bodies"][path] for path in TARGETS}, effects)
++    record = {"case": case, "phase": "strict receipts",
++              "rc": rc, "effects": effects, "operations": operations}
++    OBSERVATIONS.append(record)
++    return after, record
++
++
++class CureDestinationControls(DestinationLoopLeafControl):
++    def coherent_reference(self, box, case):
++        root = box.root
++        guard_body = SUPPORT.GUARD.read_fixed_source(root, "evals/check_pins.py")
++        guard = load(guard_body, root / "evals/check_pins.py", "cure_synthetic_guard")
++        snap = guard.validated_constitution(root)
++        self.assertEqual("ENACTED", snap["crosswalk"]["authority"]["state"])
++        for key in ("heading", "ceremony"):
++            self.assertEqual("INERT_TEST_ONLY", snap["crosswalk"]["authority"]["enactment"][key])
++        self.assertEqual("synthetic fixture", snap["crosswalk"]["authority"]["enactment"]["scope"])
++        self.assertEqual(STATE["expected_index"], snap["index"])
++        self.assertEqual({path: STATE["pins"][path] for path in snap["sources"]},
++                         {path: pin(body) for path, body in snap["sources"].items()})
++        self.assertEqual(set(TARGETS), set(snap["blocks"]))
++        for path in TARGETS:
++            self.assertEqual(STATE["bodies"][path], snap["blocks"][path].encode())
++        box.source_names = set(snap["captured"]) | {
++            "evals/check_pins.py", "CAMPAIGN_CONTRACT.md",
++            "exchange/MERGED_FLOORS_PROPOSAL.md"} | set(guard.CANONICAL)
++        if box.source_names & set(TARGETS):
++            raise ValueError("actual constructor source/target namespaces overlap")
++        before = materialization_observation(box, case)
++        self.assertTrue(all(row["present"] is False for row in before["destinations"]["targets"].values()))
++        with fixture_cwd(root), contextlib.redirect_stdout(io.StringIO()) as out, \
++                contextlib.redirect_stderr(io.StringIO()) as err:
++            rc = guard.main(snap)
++        OBSERVATIONS.append({"case": case, "phase": "coherent real reference",
++                             "rc": rc, "stdout": out.getvalue(), "stderr": err.getvalue(),
++                             "before": before, "guard_buffer": capture_body(guard_body),
++                             "authority_class": "INERT_TEST_ONLY"})
++        self.assertEqual(0, rc)
++        self.assertEqual(before, materialization_observation(box, case))
++        return guard, snap
++
++    def test_loop_leaf_with_strict_operations(self):
++        # Every incumbent assertion runs; only additive operation checks follow.
++        DestinationLoopLeafControl.test_loop_leaf_refuses_before_referent_effects(self)
++        returns = [row for row in OBSERVATIONS if row.get("case") == "LOOP_LEAF" and
++                   row.get("phase") == "actual native recipe return"]
++        self.assertEqual(1, len(returns))
++        actual = returns[0]
++        stdout = bytes.fromhex(actual["stdout"]["hex"])
++        stderr = bytes.fromhex(actual["stderr"]["hex"])
++        effects = recipe_effects(stdout, stderr, actual["rc"] == 0)
++        record = PARSER.parse_operations(stdout, stderr, actual["rc"],
++            {path: STATE["bodies"][path] for path in TARGETS}, effects)
++        self.assertEqual("incomplete", record["outcome"])
++        self.assertTrue(any(row["op"] == "qualify" and row["path"] == "loop.sh" and
++                            row["data"]["kind"] == "leaf" and row["data"]["matched"] is False
++                            for row in record["events"]))
++        self.assertFalse(any(row["op"] in ("truncate", "write", "mode") for row in record["events"]))
++        OBSERVATIONS.append({"case": "LOOP_LEAF", "phase": "strict additive operation receipt",
++                             "operations": record, "effects": effects})
++
++    def test_existing_regular_targets_materialize(self):
++        box = CureBox("REGULAR")
++        with fixture(box, "CURE_REGULAR") as root:
++            guard, snap = self.coherent_reference(box, "CURE_REGULAR")
++            # Construct exact existing owned targets after the intact reference.
++            for parent in (root / ".github", root / ".github/workflows"):
++                if not os.path.lexists(parent):
++                    parent.mkdir(mode=0o700)
++                BOOT.directory(parent)
++            modes = {".github/workflows/ai-code-gates.yml": 0o640, ".gitignore": 0o660,
++                     "evals/run_evals.py": 0o700, "evals/statespec_shards.py": 0o644,
++                     "loop.sh": 0o640}
++            for name in TARGETS:
++                fd = os.open(root / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++                with os.fdopen(fd, "wb") as stream:
++                    stream.write(REGULAR_SENTINEL)
++                    os.fchmod(stream.fileno(), modes[name])
++            before = materialization_observation(box, "CURE_REGULAR")
++            self.assertTrue(all(row["type"] == "regular" for row in before["destinations"]["targets"].values()))
++            self.assertEqual(modes, {name: row["metadata"]["mode"]
++                                     for name, row in before["destinations"]["targets"].items()})
++            guard.assert_snapshot_current(snap)
++            rc, stdout, stderr = raw_recipe_run(root, "CURE_REGULAR")
++            after, record = record_cure_result(box, "CURE_REGULAR", before, rc, stdout, stderr)
++            self.assertEqual(0, rc); self.assertEqual(b"", stderr)
++            self.assertEqual("success", record["operations"]["outcome"])
++            self.assertEqual(before["sources"], after["sources"])
++            self.assertEqual(before["referents"], after["referents"])
++            for name in TARGETS:
++                a, b = before["destinations"]["targets"][name], after["destinations"]["targets"][name]
++                self.assertEqual(pin(STATE["bodies"][name]), b["pin"])
++                for key in ("device", "inode", "uid", "gid", "nlink"):
++                    self.assertEqual(a["metadata"][key], b["metadata"][key])
++                self.assertEqual(a["metadata"]["mode"] | (0o111 if name == "loop.sh" else 0),
++                                 b["metadata"]["mode"])
++            self.assertFalse(any(row["op"] in ("parent_create",) or
++                                 (row["op"] == "leaf_open" and row["data"]["created"] is True)
++                                 for row in record["operations"]["events"]))
++            guard.assert_snapshot_current(snap)
++
++    def test_gitignore_leaf_refuses_before_referent_effects(self):
++        box = CureBox("GITIGNORE_LEAF")
++        with fixture(box, "CURE_GITIGNORE_LEAF") as root:
++            guard, snap = self.coherent_reference(box, "CURE_GITIGNORE_LEAF")
++            (root / ".gitignore").symlink_to(box.referent)
++            before = materialization_observation(box, "CURE_GITIGNORE_LEAF", link_leaf=".gitignore")
++            self.assertEqual("symlink", before["destinations"]["targets"][".gitignore"]["type"])
++            self.assertEqual(str(box.referent), before["destinations"]["targets"][".gitignore"]["link_text"])
++            guard.assert_snapshot_current(snap)
++            rc, stdout, stderr = raw_recipe_run(root, "CURE_GITIGNORE_LEAF")
++            after, record = record_cure_result(box, "CURE_GITIGNORE_LEAF", before, rc, stdout, stderr, link_leaf=".gitignore")
++            self.assertEqual(1, rc); self.assertNotIn(b"materialization completed: ", stdout)
++            self.assertIn(b".gitignore", stderr)
++            self.assertTrue(any(word in stderr.lower() for word in (b"symlink", b"symbolic link", b"nofollow")))
++            self.assertEqual(before["referents"], after["referents"])
++            self.assertEqual(before["sources"], after["sources"])
++            self.assertEqual(before["destinations"]["targets"][".gitignore"],
++                             after["destinations"]["targets"][".gitignore"])
++            self.assertTrue(any(row["op"] == "qualify" and row["path"] == ".gitignore" and
++                                row["data"]["kind"] == "leaf" and row["data"]["matched"] is False
++                                for row in record["operations"]["events"]))
++            self.assertFalse(any(row["op"] in ("truncate", "write", "mode") for row in record["operations"]["events"]))
++            guard.assert_snapshot_current(snap)
++
++    def test_workflows_parent_refuses_without_following_link(self):
++        box = CureBox("WORKFLOWS_PARENT")
++        with fixture(box, "CURE_WORKFLOWS_PARENT") as root:
++            guard, snap = self.coherent_reference(box, "CURE_WORKFLOWS_PARENT")
++            if not os.path.lexists(root / ".github"):
++                (root / ".github").mkdir(mode=0o700)
++            BOOT.directory(root / ".github")
++            self.assertFalse(os.path.lexists(root / ".github/workflows"))
++            (root / ".github/workflows").symlink_to(box.directory_referent, target_is_directory=True)
++            before = materialization_observation(box, "CURE_WORKFLOWS_PARENT", link_parent=".github/workflows")
++            self.assertEqual("symlink", before["destinations"]["directories"][".github/workflows"]["type"])
++            self.assertIsNone(before["destinations"]["targets"][".github/workflows/ai-code-gates.yml"]["present"])
++            guard.assert_snapshot_current(snap)
++            rc, stdout, stderr = raw_recipe_run(root, "CURE_WORKFLOWS_PARENT")
++            after, record = record_cure_result(box, "CURE_WORKFLOWS_PARENT", before, rc, stdout, stderr,
++                                              link_parent=".github/workflows")
++            self.assertEqual(1, rc); self.assertNotIn(b"materialization completed: ", stdout)
++            self.assertIn(b".github/workflows", stderr)
++            self.assertTrue(any(word in stderr.lower() for word in (b"symlink", b"symbolic link", b"nofollow")))
++            self.assertEqual(before["referents"], after["referents"])
++            self.assertEqual(before["sources"], after["sources"])
++            self.assertEqual(before["destinations"]["directories"][".github/workflows"],
++                             after["destinations"]["directories"][".github/workflows"])
++            self.assertTrue(any(row["op"] == "qualify" and row["path"] == ".github/workflows" and
++                                row["data"]["kind"] == "parent" and row["data"]["matched"] is False
++                                for row in record["operations"]["events"]))
++            self.assertFalse(any(row["op"] in ("truncate", "write", "mode") for row in record["operations"]["events"]))
++            guard.assert_snapshot_current(snap)
++
++
++class SpecialModeControls(CureDestinationControls):
++    def _special(self, bit, case, role):
++        box = CureBox(role)
++        with fixture(box, case) as root:
++            guard, snap = self.coherent_reference(box, case)
++            for parent in (root / ".github", root / ".github/workflows"):
++                if not os.path.lexists(parent):
++                    parent.mkdir(mode=0o700)
++                BOOT.directory(parent)
++            for name in TARGETS:
++                fd = os.open(root / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++                with os.fdopen(fd, "wb") as stream:
++                    stream.write(REGULAR_SENTINEL)
++                    if name == ".gitignore":
++                        os.fchmod(stream.fileno(), 0o600 | bit)
++            before = materialization_observation(box, case)
++            self.assertEqual(0o600 | bit, before["destinations"]["targets"][".gitignore"]["metadata"]["mode"])
++            guard.assert_snapshot_current(snap)
++            rc, stdout, stderr = raw_recipe_run(root, case)
++            after, record = record_cure_result(box, case, before, rc, stdout, stderr)
++            self.assertEqual(1, rc)
++            self.assertNotIn(b"materialization completed: ", stdout)
++            self.assertIn(b".gitignore", stderr)
++            self.assertIn(b"special mode", stderr.lower())
++            self.assertEqual(before["sources"], after["sources"])
++            self.assertEqual(before["referents"], after["referents"])
++            self.assertEqual(before["destinations"], after["destinations"])
++            self.assertTrue(any(row["op"] == "qualify" and row["path"] == ".gitignore" and
++                                row["data"]["kind"] == "leaf" and row["data"]["matched"] is False
++                                for row in record["operations"]["events"]))
++            self.assertFalse(any(row["op"] in ("parent_create", "leaf_open", "truncate", "write", "mode")
++                                 for row in record["operations"]["events"]))
++            guard.assert_snapshot_current(snap)
++
++    def test_setuid_leaf_refused_in_preflight(self):
++        self._special(stat.S_ISUID, "CURE_SPECIAL_UID", "SPECIAL_UID")
++
++    def test_setgid_leaf_refused_in_preflight(self):
++        self._special(stat.S_ISGID, "CURE_SPECIAL_GID", "SPECIAL_GID")
++
++    def test_sticky_leaf_refused_in_preflight(self):
++        self._special(stat.S_ISVTX, "CURE_SPECIAL_STICKY", "SPECIAL_STICKY")
++
++class OperationParserControls(unittest.TestCase):
++    def test_strict_receipt_graph_and_chronology_models(self):
++        # These are declared schema models; no materialization or syscall occurs.
++        bodies = {path: STATE["bodies"][path] for path in TARGETS}
++        events = []
++        def add(op, path, handle, data):
++            row = {"id": len(events) + 1, "op": op, "path": path, "handle": handle,
++                   "status": "returned", "data": data, "error": None}
++            events.append(row)
++            return row
++        handles = {path: "h" + str(i) for i, path in enumerate(DESTINATION_DIRECTORIES + TARGETS, 1)}
++        def qualify(path, handle=None):
++            kind = "root" if path == "." else "parent" if path in DESTINATION_DIRECTORIES else "leaf"
++            expected = "directory" if path in DESTINATION_DIRECTORIES else "regular"
++            return add("qualify", path, handle, {"kind": kind, "expected": expected, "matched": True})
++        for path in DESTINATION_DIRECTORIES:
++            if path != ".":
++                qualify(path)
++            add("root_open" if path == "." else "parent_open", path, handles[path], {"created": False})
++            qualify(path, handles[path])
++        for path in TARGETS:
++            qualify(path)
++        for path in TARGETS:
++            add("leaf_open", path, handles[path], {"expected": "regular", "created": False})
++            qualify(path, handles[path])
++        for path in TARGETS:
++            add("truncate", path, handles[path], {"requested_bytes": 0})
++            add("write", path, handles[path], {"offset": 0, "requested_bytes": len(bodies[path]),
++                                               "returned_bytes": len(bodies[path]),
++                                               "acknowledged_bytes": len(bodies[path])})
++            add("readback", path, handles[path], {"expected_bytes": len(bodies[path]),
++                                                  "observed_bytes": len(bodies[path]), "matched": True})
++        add("mode", "loop.sh", handles["loop.sh"], {"mode_entry_index": 0})
++        for path in DESTINATION_DIRECTORIES + TARGETS:
++            qualify(path, handles[path]); qualify(path, handles[path])
++        for path in reversed(DESTINATION_DIRECTORIES + TARGETS):
++            add("close", path, handles[path], {})
++        effects = {"directories_attempted": [str(Path(p).parent) for p in TARGETS],
++                   "directories_completed": [str(Path(p).parent) for p in TARGETS],
++                   "content_attempted": list(TARGETS), "content_completed": list(TARGETS),
++                   "mode_attempted": [{"path": "loop.sh", "before": 0o600, "requested": 0o711,
++                                        "chmod_attempted": True, "chmod_returned": True, "observed": 0o711}],
++                   "mode_completed": ["loop.sh"]}
++        record = {"schema": PARSER.SCHEMA, "outcome": "success",
++                  "primary_error": None, "events": events}
++        def encoded(value):
++            return (b"materialization completed: " + json.dumps(effects).encode() + b"\n" +
++                    PARSER.PREFIX + json.dumps(value).encode() + b"\n")
++        self.assertEqual(record, PARSER.parse_operations(encoded(record), b"", 0, bodies, effects))
++        malformed = []
++        bad = copy.deepcopy(record); bad["extra"] = True; malformed.append(bad)
++        bad = copy.deepcopy(record); bad["events"][0]["data"]["created"] = 0; malformed.append(bad)
++        bad = copy.deepcopy(record); bad["events"][0]["extra"] = 1; malformed.append(bad)
++        bad = copy.deepcopy(record); bad["events"][-1]["status"] = "unknown"; malformed.append(bad)
++        removed = {handles[path] for path in DESTINATION_DIRECTORIES}
++        bad = copy.deepcopy(record)
++        bad["events"] = [row for row in bad["events"] if row["handle"] not in removed]
++        for i, row in enumerate(bad["events"], 1): row["id"] = i
++        malformed.append(bad)
++        bad = copy.deepcopy(record)
++        bad["events"] = [row for row in bad["events"] if not (
++            row["op"] == "qualify" and row["handle"] is not None and
++            row["id"] > next(item["id"] for item in events if item["op"] == "mode"))]
++        for i, row in enumerate(bad["events"], 1): row["id"] = i
++        malformed.append(bad)
++        bad = copy.deepcopy(record); bad["events"].insert(1, copy.deepcopy(bad["events"][0]))
++        bad["events"][1]["handle"] = "h99"
++        for i, row in enumerate(bad["events"], 1): row["id"] = i
++        malformed.append(bad)
++        for bad in malformed:
++            with self.assertRaises(ValueError):
++                PARSER.parse_operations(encoded(bad), b"", 0, bodies, effects)
++        with self.assertRaises(ValueError):
++            PARSER.parse_operations(encoded(record), b"materialization failed in closure: OSError: modeled\n", 0, bodies, effects)
++        with self.assertRaises(ValueError):
++            PARSER.parse_operations(encoded(record) + PARSER.PREFIX + b"{}\n", b"", 0, bodies, effects)
++        with self.assertRaises(ValueError):
++            PARSER.parse_operations(encoded(record)[:-1], b"", 0, bodies, effects)
++        empty = {key: [] for key in PARSER.EFFECT_KEYS}
++        failure = {"schema": PARSER.SCHEMA, "outcome": "incomplete",
++                   "primary_error": {"phase": "prerequisites", "type": "ValueError", "errno": None},
++                   "events": []}
++        err = (b"materialization failed in prerequisites: ValueError: modeled\n" +
++               b"attempted/completed effects: " + json.dumps(empty).encode() + b"\n" +
++               PARSER.PREFIX + json.dumps(failure).encode() + b"\n")
++        self.assertEqual(failure, PARSER.parse_operations(b"", err, 1, bodies, empty))
++        with self.assertRaises(ValueError):
++            PARSER.parse_operations(b"materialization completed: {}\n", err, 1, bodies, empty)
++        OBSERVATIONS.append({"case": "CURE_PARSER", "phase": "declared schema models",
++                             "native_children": 0,
++                             "limit": "Parser acceptance/rejection only; no actual product or filesystem evidence"})
++
++PARSER_FILE = "operation_parser.r3.py.proposed"
++PARSER_PIN = {'bytes': 19377, 'sha256': '7d3bf13b904aef97c0bf259f05c91ea4d7d7f15e0c2a1dc5dad3b21e4e4ce2b2'}
++SOURCE_INDEX_PIN = {'bytes': 8523, 'sha256': '707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d'}
++CURE_RECIPE_PIN = {'bytes': 11013, 'sha256': '41a0ce37b4512324251a4382d95c36518c3fe70e94c9e414d15181e90083e03f'}
++NOMINATED_CURE_COHORTS = ['CURE_REGULAR', 'CURE_LOOP', 'CURE_GITIGNORE', 'CURE_PARENT', 'CURE_SPECIAL_UID', 'CURE_SPECIAL_GID', 'CURE_SPECIAL_STICKY', 'CURE_PARSER']
++CURE_CONTRACTS = {'CURE_REGULAR': {'flag': '--cure-regular', 'method_ids': ['destination_cure_controls.CureDestinationControls.test_existing_regular_targets_materialize'], 'native_contexts': ['CURE_REGULAR'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_LOOP': {'flag': '--cure-loop', 'method_ids': ['destination_cure_controls.CureDestinationControls.test_loop_leaf_with_strict_operations'], 'native_contexts': ['LOOP_LEAF'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_GITIGNORE': {'flag': '--cure-gitignore', 'method_ids': ['destination_cure_controls.CureDestinationControls.test_gitignore_leaf_refuses_before_referent_effects'], 'native_contexts': ['CURE_GITIGNORE_LEAF'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_PARENT': {'flag': '--cure-parent', 'method_ids': ['destination_cure_controls.CureDestinationControls.test_workflows_parent_refuses_without_following_link'], 'native_contexts': ['CURE_WORKFLOWS_PARENT'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_SPECIAL_UID': {'flag': '--cure-setuid', 'method_ids': ['destination_cure_controls.SpecialModeControls.test_setuid_leaf_refused_in_preflight'], 'native_contexts': ['CURE_SPECIAL_UID'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_SPECIAL_GID': {'flag': '--cure-setgid', 'method_ids': ['destination_cure_controls.SpecialModeControls.test_setgid_leaf_refused_in_preflight'], 'native_contexts': ['CURE_SPECIAL_GID'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_SPECIAL_STICKY': {'flag': '--cure-sticky', 'method_ids': ['destination_cure_controls.SpecialModeControls.test_sticky_leaf_refused_in_preflight'], 'native_contexts': ['CURE_SPECIAL_STICKY'], 'native_children': 1, 'evidence_class': 'EXACT_NATIVE_R2_RECIPE'}, 'CURE_PARSER': {'flag': '--cure-parser', 'method_ids': ['destination_cure_controls.OperationParserControls.test_strict_receipt_graph_and_chronology_models'], 'native_contexts': [], 'native_children': 0, 'evidence_class': 'DECLARED_SCHEMA_MODELS'}}
++COHORT_CONTRACTS.update(CURE_CONTRACTS)
++BINDING_KEYS.update({"parser", "source_index", "nominated_cohorts"})
++
++def _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, flag):
++    if flag not in ('--cure-regular', '--cure-loop', '--cure-gitignore', '--cure-parent', '--cure-setuid', '--cure-setgid', '--cure-sticky', '--cure-parser'):
++        raise ValueError("fixed cure selector required")
++    values = " ".join(k + "=" + shlex.quote(v) for k, v in BOOT.environment(run).items())
++    argv = " ".join(shlex.quote(str(v)) for v in (runtime, "-I", "-S", "-B", package / SELF, flag, support, base, candidates, run, binding_sha256))
++    return "umask 077\nset -C\nexec /usr/bin/env -i " + values + " " + argv + " </dev/null >stdout.bin 2>stderr.bin\n"
++
++def command_for_cure_regular(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-regular')
++
++def command_for_cure_loop(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-loop')
++
++def command_for_cure_gitignore(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-gitignore')
++
++def command_for_cure_parent(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-parent')
++
++def command_for_cure_special_uid(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-setuid')
++
++def command_for_cure_special_gid(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-setgid')
++
++def command_for_cure_special_sticky(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-sticky')
++
++def command_for_cure_parser(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_cure_command(runtime, package, support, base, candidates, run, binding_sha256, '--cure-parser')
++
++CURE_FACTORIES = {'CURE_REGULAR': command_for_cure_regular, 'CURE_LOOP': command_for_cure_loop, 'CURE_GITIGNORE': command_for_cure_gitignore, 'CURE_PARENT': command_for_cure_parent, 'CURE_SPECIAL_UID': command_for_cure_special_uid, 'CURE_SPECIAL_GID': command_for_cure_special_gid, 'CURE_SPECIAL_STICKY': command_for_cure_special_sticky, 'CURE_PARSER': command_for_cure_parser}
++
+ def build_cohort_suite(subject_bodies, subject_pins, fixture_home,
+                        supplier_body, expected_index, cohort_name):
+     discarded = build_suite(subject_bodies, subject_pins, fixture_home,
+@@ -804,7 +1341,23 @@
+     if cohort_name == "A1_LOOP_LEAF":
+         return unittest.TestSuite([
+             DestinationLoopLeafControl("test_loop_leaf_refuses_before_referent_effects")])
+-    raise ValueError("only the two explicit inactive cohorts exist")
++    if cohort_name == 'CURE_REGULAR':
++        return unittest.TestSuite([CureDestinationControls('test_existing_regular_targets_materialize')])
++    if cohort_name == 'CURE_LOOP':
++        return unittest.TestSuite([CureDestinationControls('test_loop_leaf_with_strict_operations')])
++    if cohort_name == 'CURE_GITIGNORE':
++        return unittest.TestSuite([CureDestinationControls('test_gitignore_leaf_refuses_before_referent_effects')])
++    if cohort_name == 'CURE_PARENT':
++        return unittest.TestSuite([CureDestinationControls('test_workflows_parent_refuses_without_following_link')])
++    if cohort_name == 'CURE_SPECIAL_UID':
++        return unittest.TestSuite([SpecialModeControls('test_setuid_leaf_refused_in_preflight')])
++    if cohort_name == 'CURE_SPECIAL_GID':
++        return unittest.TestSuite([SpecialModeControls('test_setgid_leaf_refused_in_preflight')])
++    if cohort_name == 'CURE_SPECIAL_STICKY':
++        return unittest.TestSuite([SpecialModeControls('test_sticky_leaf_refused_in_preflight')])
++    if cohort_name == 'CURE_PARSER':
++        return unittest.TestSuite([OperationParserControls('test_strict_receipt_graph_and_chronology_models')])
++    raise ValueError("only exact historical or nominated cure cohorts exist")
+ 
+ 
+ def command_for_A3(runtime, package, support, base, candidates, run, binding_sha256):
+@@ -824,7 +1377,7 @@
+ 
+ 
+ def validate_cohort_binding(binding, cohort_name):
+-    if set(binding) != BINDING_KEYS or binding["schema_version"] != 2:
++    if set(binding) != BINDING_KEYS or binding["schema_version"] != 3:
+         raise ValueError("exact successor binding schema required")
+     if binding["status"] != "INACTIVE_AUTHORING_ONLY_UNRUN":
+         raise ValueError("binding is not the inactive proposal")
+@@ -833,18 +1386,20 @@
+     if binding["bounds"] != COHORT_BOUNDS:
+         raise ValueError("inherited numerical/observation bounds differ")
+     if binding["source_binding"] != {
+-            "path": "../source-fixture-controls-20261007/SOURCE-FIXTURE-BINDINGS-r3.json",
++            "path": "inputs/suppliers/SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+             **SOURCE_BINDING_PIN}:
+         raise ValueError("original exact source graph differs")
+     if binding["supplier_pins"] != {
+             "bootstrap": BOOTSTRAP_PIN, "supplier": SUPPLIER_PIN,
+             "law_binding": LAW_BINDING_PIN}:
+         raise ValueError("captured original supplier pins differ")
+-    if cohort_name not in ("A3", "A1_LOOP_LEAF"):
++    if cohort_name not in NOMINATED_CURE_COHORTS:
+         raise ValueError("unknown cohort")
+     contract = COHORT_CONTRACTS[cohort_name]
+     if contract["native_children"] > COHORT_BOUNDS["maximum_inherited_recipe_children"]:
+         raise ValueError("cohort enlarges old child bound")
++    if binding["parser"] != {"path": PARSER_FILE, **PARSER_PIN} or binding["source_index"] != {"path": "CORRECTED-SOURCE-INDEX.json", **SOURCE_INDEX_PIN} or binding["nominated_cohorts"] != NOMINATED_CURE_COHORTS:
++        raise ValueError("exact parser/index/nominated cohort bindings differ")
+     return contract
+ 
+ def build_suite(subject_bodies, subject_pins, fixture_home, supplier_body, expected_index):
+@@ -860,6 +1415,8 @@
+     STATE = {"bodies": dict(subject_bodies), "pins": dict(subject_pins), "home": str(fixture_home), "expected_index": expected_index}
+     RECIPE = recipe_script(subject_bodies["constitution/EXECUTABLES.md"])
+     RECIPE_PIN = capture_body(RECIPE)
++    if RECIPE_PIN != CURE_RECIPE_PIN:
++        raise ValueError("exact corrected recipe extraction differs")
+     return unittest.TestSuite(RemainingControls(name) for name in METHODS)
+ 
+ 
+@@ -888,15 +1445,27 @@
+ 
+ 
+ def main():
+-    global BOOT, RUNTIME, EXPECTED_ENV
++    global BOOT, RUNTIME, EXPECTED_ENV, PARSER
+     if len(sys.argv) != 7 or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
+         raise ValueError("exact isolated entry, fixed cohort and five operands required")
+-    if sys.argv[1] == "--cohort-A3":
+-        cohort_name = "A3"
+-    elif sys.argv[1] == "--cohort-A1":
+-        cohort_name = "A1_LOOP_LEAF"
++    if sys.argv[1] == '--cure-regular':
++        cohort_name = 'CURE_REGULAR'
++    elif sys.argv[1] == '--cure-loop':
++        cohort_name = 'CURE_LOOP'
++    elif sys.argv[1] == '--cure-gitignore':
++        cohort_name = 'CURE_GITIGNORE'
++    elif sys.argv[1] == '--cure-parent':
++        cohort_name = 'CURE_PARENT'
++    elif sys.argv[1] == '--cure-setuid':
++        cohort_name = 'CURE_SPECIAL_UID'
++    elif sys.argv[1] == '--cure-setgid':
++        cohort_name = 'CURE_SPECIAL_GID'
++    elif sys.argv[1] == '--cure-sticky':
++        cohort_name = 'CURE_SPECIAL_STICKY'
++    elif sys.argv[1] == '--cure-parser':
++        cohort_name = 'CURE_PARSER'
+     else:
+-        raise ValueError("only the two exact cohort flags are permitted")
++        raise ValueError("only eight exact nominated cure flags are permitted; historical cohorts are not selected")
+     package = Path(__file__).resolve().parent
+     support, base, candidates, run = map(Path, sys.argv[2:6])
+     binding_sha256 = sys.argv[6]
+@@ -942,9 +1511,7 @@
+     contract = validate_cohort_binding(binding, cohort_name)
+     expected_ids = contract["method_ids"]
+     saved = BOOT.read(run / "COMMAND.txt", pin((run / "COMMAND.txt").read_bytes()))
+-    expected_command = (command_for_A3(RUNTIME, package, support, base, candidates, run, binding_sha256)
+-                        if cohort_name == "A3" else
+-                        command_for_A1(RUNTIME, package, support, base, candidates, run, binding_sha256))
++    expected_command = CURE_FACTORIES[cohort_name](RUNTIME, package, support, base, candidates, run, binding_sha256)
+     if saved != expected_command.encode():
+         raise ValueError("actual complete saved command differs")
+     source_binding_raw = BOOT.read(support / SOURCE_BINDING, SOURCE_BINDING_PIN)
+@@ -954,7 +1521,12 @@
+     law_path = support.parent / "LAW-CURRENT-BINDING.r1.json"
+     law_body = BOOT.read(law_path, LAW_BINDING_PIN)
+     inputs.append((law_path, LAW_BINDING_PIN))
+-    expected_index = json.loads(law_body, object_pairs_hook=unique_json)["concrete_proposed_interface"]["current_static_derived_index"]
++    historical_index = json.loads(law_body, object_pairs_hook=unique_json)["concrete_proposed_interface"]["current_static_derived_index"]
++    source_index_raw = BOOT.read(package / "CORRECTED-SOURCE-INDEX.json", SOURCE_INDEX_PIN)
++    inputs.append((package / "CORRECTED-SOURCE-INDEX.json", SOURCE_INDEX_PIN))
++    expected_index = json.loads(source_index_raw, object_pairs_hook=unique_json)
++    if expected_index["entries"]["3_Engineering.md"] != historical_index["entries"]["3_Engineering.md"] or expected_index["sources"]["3_Engineering.md"] != historical_index["sources"]["3_Engineering.md"]:
++        raise ValueError("unchanged root index/history differs")
+     if source_binding["base_commit"] != "a2eed0dfb42a3416b5ef437168285d245d555c81":
+         raise ValueError("immutable main basis differs")
+     sources, bases = {}, {}
+@@ -978,6 +1550,11 @@
+     if len(bases) != 7 or len(source_binding["candidate_files"]) != 13 or len(sources) != 16:
+         raise ValueError("exact accepted sixteen-body set differs")
+     source_pins = {p: pin(b) for p, b in sources.items()}
++    if expected_index["sources"]["constitution/EXECUTABLES.md"] != pin(sources["constitution/EXECUTABLES.md"])["sha256"] or expected_index["entries"]["constitution/EXECUTABLES.md"] != {"section:22": [1, len(sources["constitution/EXECUTABLES.md"].splitlines())]}:
++        raise ValueError("current companion index source/span nomination differs")
++    parser_raw = BOOT.read(package / PARSER_FILE, PARSER_PIN)
++    inputs.append((package / PARSER_FILE, PARSER_PIN))
++    PARSER = load(parser_raw, package / PARSER_FILE, "independent_materialization_operations")
+     original_popen = subprocess.Popen
+     original_connect, original_connect_ex = socket.socket.connect, socket.socket.connect_ex
+     def refuse(reason):
+@@ -988,12 +1565,14 @@
+     def retain(*args, **kwargs):
+         argv = args[0] if args else kwargs.get("args")
+         cwd = Path(kwargs.get("cwd", Path.cwd())).resolve()
+-        if cohort_name != "A1_LOOP_LEAF" or ACTIVE_RECIPE is None or ACTIVE_RECIPE[0] != "LOOP_LEAF" or cwd != ACTIVE_RECIPE[1] or not cwd.is_relative_to(run / "fixtures"):
++        if contract["native_children"] != 1 or ACTIVE_RECIPE is None or ACTIVE_RECIPE[0] not in contract["native_contexts"] or cwd != ACTIVE_RECIPE[1] or not cwd.is_relative_to(run / "fixtures"):
+             return refuse("only active owned exact recipe cwd permitted")
+         if list(argv) != [str(RUNTIME), "-I", "-S", "-B", "-"] or kwargs != {"cwd": str(cwd), "env": EXPECTED_ENV, "stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}:
+             return refuse("only exact isolated recipe argv/pipe/environment request permitted")
+         if len(PROCESSES) >= contract["native_children"] or any(row["case"] == ACTIVE_RECIPE[0] for row in LAUNCHES):
+-            return refuse("one original LOOP_LEAF child only; no retry or child transfer")
++            return refuse("one original selected recipe child only; no retry or child transfer")
++        if RECIPE_PIN != CURE_RECIPE_PIN or ACTIVE_STDIN is not None and ACTIVE_STDIN != RECIPE:
++            return refuse("only exact frozen native r2 recipe stdin; modeled drafts not armed")
+         process = original_popen(*args, **kwargs)
+         PROCESSES.append(process)
+         row = {"case": ACTIVE_RECIPE[0], "requested_argv": list(argv), "effective_argv": list(argv), "cwd": str(cwd), "environment": dict(EXPECTED_ENV), "pid": process.pid, "recipe_pin": RECIPE_PIN, "guard_pin": pin((cwd / "evals/check_pins.py").read_bytes())}
+@@ -1074,7 +1653,7 @@
+             "source_pins": source_pins, "command_pin": pin(saved), "witness_pin": binding["witness"], "binding_pin": pin(binding_raw),
+             "native_start_end_duration": None,
+             "prior_evidence": "Accepted16/24 and five-control results preserved without replay",
+-            "limits": "Only the selected fixed cohort. A3 has two pure controls and zero native children; A1 has one LOOP_LEAF child. Actual consumer/recipe assertions are not substituted. Synthetic authority is inert; no actual seating/public clone/post-seat restoration/installed-gate/landing claim. Native TMP is not inspected or claimed clean. Pre/post equality requires exclusive custody and does not prove hostile-host, rollback or atomic durability."}
++            "limits": "Only one of eight fixed cure cohorts selected; parser models have zero children, seven native controls each have one exact r2 recipe child. Modeled-fault drafts are excluded and remain owed. Actual consumer/recipe assertions are not substituted. Synthetic authority is inert; no actual seating/public clone/post-seat restoration/installed-gate/landing claim. Native TMP is not inspected or claimed clean. Pre/post equality requires exclusive custody and does not prove hostile-host, rollback or atomic durability."}
+     fd = os.open(run / "RESULT.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+     with os.fdopen(fd, "w") as destination:
+         json.dump(data, destination, sort_keys=True, indent=2)
+@@ -1092,4 +1671,6 @@
+     RemainingControls.__module__ = "remaining_instruction_controls"
+     CompanionScanControls.__module__ = "destination_scan_controls"
+     DestinationLoopLeafControl.__module__ = "destination_scan_controls"
++    sys.modules["destination_cure_controls"] = sys.modules[__name__]
++    CureDestinationControls.__module__ = SpecialModeControls.__module__ = OperationParserControls.__module__ = "destination_cure_controls"
+     raise SystemExit(main())
