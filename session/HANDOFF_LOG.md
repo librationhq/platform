@@ -2215,3 +2215,8 @@ Root recorded independently accepted PARSER schema-model lifecycle and its one-h
 ### 2026-10-07 19:24:08 UTC — additive current-state correction
 
 STICKY r3 collection is independently accepted; separate cleanup is still unprepared/unrun. UID r3 cleanup is prepared/unrun. GID r3 remains a setup failure with held originals. The independently source-reviewed r12 observation package and three result/source doors are now exactly copied into this continuation worktree and included in the pending local checkpoint; r12 remains inactive/unrun. See this timestamp in exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md for exact source/reviewer references and the preserved metadata-helper correction. No main, remote, product acceptance or expanded authority is claimed.
+
+
+### 2026-10-07 19:50:29 UTC — next completion update
+
+UID/STICKY r3 full bounded witness lifecycles are independently accepted, including their separate actual cleanups and preserved evidence. GID r4 still failed setup before product; its three phase observations locate absence already immediately after fchmod, without proving an OS cause. Failed originals remain held. New GID-only fixture source preparation has a separate maker/checker and still needs exact source/runtime qualification. Five modeled fault controls remain unrun. See this timestamp in exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md for actual receipts, source references, ownership and next steps. Local checkpoint75f122cd is verified; no push/main/enactment or broader acceptance. All specific holds and pending questions remain.
