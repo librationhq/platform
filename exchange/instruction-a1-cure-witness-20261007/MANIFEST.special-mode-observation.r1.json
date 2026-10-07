@@ -1,0 +1,113 @@
+{
+  "applicability": "New native r12 and its closed native bindingr10/cleanup r10/binding cleanup r7 nomination graph only; modeled and shared-lifecycle sources/maps remain exact, historical accepted observations remain source-bound.",
+  "author": "/root/instruction_lifecycle_checkpoint_door, inactive witness instrumentation maker only",
+  "authority": "Root bounded inactive instrumentation assignment; explicit different source/plan review and fresh command/runtime/resource/capture qualification required before any new GID run.",
+  "basis_handback": {
+    "bytes": 7815,
+    "path": "HANDOFF.special-mode.r1.md",
+    "sha256": "77826dccb21ef989bb2f80703e3d4fb40bcb6a7a7334e4ad5f884104e40199b7"
+  },
+  "basis_manifest": {
+    "bytes": 4909,
+    "path": "MANIFEST.special-mode.r1.json",
+    "sha256": "e8f79d5e83699652c8a056596f5dc2aef663319c82d4d726b53a307165db91d7"
+  },
+  "limits": "No runtime/import/evaluation/bytecompile/test/native/private/resource/cleanup/C/Git/publication. Predecessors unchanged, failed originals held; no product success from mere recorded observations.",
+  "new_files_excluding_manifest_and_final_handback": [
+    {
+      "bytes": 110698,
+      "path": "test_a1_cure_controls.r12.py.proposed",
+      "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+    },
+    {
+      "bytes": 7364,
+      "path": "BINDINGS.native-lifecycle.r10.json",
+      "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r10.py.proposed",
+      "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r7.json",
+      "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+    },
+    {
+      "bytes": 4936,
+      "path": "SOURCE-test_a1_cure_controls.r12.py.proposed.diff",
+      "sha256": "9a916224fcdbd5d22c4f1049b34b25beac6adfa13735e758c75b421eadcea758"
+    },
+    {
+      "bytes": 1377,
+      "path": "SOURCE-BINDINGS.native-lifecycle.r10.json.diff",
+      "sha256": "3432217b7c6ac04a8da56a11371651260d3c65b04e8c5beac22060547018d920"
+    },
+    {
+      "bytes": 692,
+      "path": "SOURCE-cleanup_a1_collection.r10.py.proposed.diff",
+      "sha256": "6cd3319204a7d05090023c123390d0031c65457752ef011f95f8c130e355691f"
+    },
+    {
+      "bytes": 2751,
+      "path": "SOURCE-BINDINGS.cleanup-lifecycle.r7.json.diff",
+      "sha256": "1853363b06b15ea9cd3194f642df8a281a8b6b03b1bcedf2863157ff8e1f0b17"
+    },
+    {
+      "bytes": 7005,
+      "path": "INERT-CHECKS.special-mode-observation.r1.json",
+      "sha256": "02c0577a325860cbad60544551ea8e082266bcf33192d7a2f8e45d88ea96f14a"
+    }
+  ],
+  "schema": "A1-SPECIAL-MODE-OBSERVATION-ADDITIVE-MANIFEST-v1",
+  "scope": "Only the existing _special fixture setup receives three actual mode/identity phase observations; existing final expected special-bit assertion and unchanged product path remain. No fchown/group query/extra attempt/fallback/skip or new resource.",
+  "selected_files": [
+    {
+      "bytes": 11663,
+      "path": "carrier_lifecycle.r2.py.proposed",
+      "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+    },
+    {
+      "bytes": 110698,
+      "path": "test_a1_cure_controls.r12.py.proposed",
+      "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+    },
+    {
+      "bytes": 7364,
+      "path": "BINDINGS.native-lifecycle.r10.json",
+      "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+    },
+    {
+      "bytes": 127160,
+      "path": "test_a1_cure_fault_controls.r9.py.proposed",
+      "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+    },
+    {
+      "bytes": 9780,
+      "path": "BINDINGS.faults-lifecycle.r8.json",
+      "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+    },
+    {
+      "bytes": 25491,
+      "path": "test_a1_lifecycle_controls.r6.py.proposed",
+      "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+    },
+    {
+      "bytes": 2290,
+      "path": "BINDINGS.lifecycle-controls.r5.json",
+      "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r10.py.proposed",
+      "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r7.json",
+      "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+    }
+  ],
+  "status": "UNRUN_PENDING_DIFFERENT_SOURCE_PLAN_AND_COMMAND_REVIEW"
+}

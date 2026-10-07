@@ -1,0 +1,121 @@
+{
+  "applicability": "Four successor native/cleanup nominations only. Existing modeled and five-lifecycle source/bindings remain selected unchanged; their historical native-r10/cleanup-r8 graph references remain available unchanged, not silently rebound. Accepted earlier evidence is not replaced.",
+  "author": "/root/instruction_lifecycle_checkpoint_door, witness repair maker only",
+  "authority": "Direct root bounded inactive witness-repair assignment; unchanged assertion/contract duties in admitted cure plan and lifecycle handback. No new requirement/actor/source/resource/cleanup bounds.",
+  "basis_handback": {
+    "bytes": 10847,
+    "path": "HANDOFF.lifecycle.r2.md",
+    "sha256": "1ced5a865d1c9a76c09a612a4b8b3cb8632b671fa1ffcfc26f22e265aa8b41c3"
+  },
+  "basis_manifest": {
+    "bytes": 34750,
+    "path": "MANIFEST.lifecycle.r3.json",
+    "sha256": "0ea8197d89cbb67c018b70f9f6655bd6161ada5683319eac4ffded56ede9613c"
+  },
+  "behavioral_delta": "One stream.flush before same-descriptor fchmod in special-mode fixture setup.",
+  "bounds": {
+    "automatic_chain": false,
+    "automatic_retry": false,
+    "inherited_native_maximum": 2,
+    "recipe_wait_seconds": 120,
+    "signals": false
+  },
+  "limits": "No runtime/import/evaluation/bytecompile/test/native/fixture/resource/cleanup/C/Git/remote action. Actual setup defect remains retained; successors unrun, different source/command review required.",
+  "new_files_excluding_this_manifest_and_final_handback": [
+    {
+      "bytes": 109511,
+      "path": "test_a1_cure_controls.r11.py.proposed",
+      "sha256": "4cafd6f30f282eeaf7802eb1e2ce932b69942fbc93986a7e8c310cf4dc1a26d8"
+    },
+    {
+      "bytes": 7354,
+      "path": "BINDINGS.native-lifecycle.r9.json",
+      "sha256": "e803cd1186b578af63e7a4f3e1c3f38988238563669b4d8a62ccc477247be29b"
+    },
+    {
+      "bytes": 14004,
+      "path": "cleanup_a1_collection.r9.py.proposed",
+      "sha256": "95a4a0799a31c2673a54e4749fae82a1e18dc5539d1b0fb843914f778819e1dc"
+    },
+    {
+      "bytes": 15774,
+      "path": "BINDINGS.cleanup-lifecycle.r6.json",
+      "sha256": "5a1ac4c133c74aa95793179e1f8bb200fe89cdcd01f52834942389f218ce7fe3"
+    },
+    {
+      "bytes": 3411,
+      "path": "SOURCE-test_a1_cure_controls.r11.py.proposed.diff",
+      "sha256": "7a9a22f78332f3bf911af681c53ff79b035a5f1e87655581592a2729e285a108"
+    },
+    {
+      "bytes": 1356,
+      "path": "SOURCE-BINDINGS.native-lifecycle.r9.json.diff",
+      "sha256": "15b09536778b9949e08b1d7e4fa8646e7dc1e58858ed6faa149516dee9bc93d1"
+    },
+    {
+      "bytes": 690,
+      "path": "SOURCE-cleanup_a1_collection.r9.py.proposed.diff",
+      "sha256": "0e1e36f322f6913f3d42ad44418aefaa013c1b1b4a17e76ff4fce3d0c655aecf"
+    },
+    {
+      "bytes": 2708,
+      "path": "SOURCE-BINDINGS.cleanup-lifecycle.r6.json.diff",
+      "sha256": "11a7792acf67a1562dd861ed1bf0b38f58290046b5ad2c8a84b284bc44b8049b"
+    },
+    {
+      "bytes": 8978,
+      "path": "INERT-CHECKS.special-mode.r1.json",
+      "sha256": "3334cc999d8742319f16c4dad8c85516d7fd71ffd50c1b1e65d73dce2fbf2d09"
+    }
+  ],
+  "preservation": "Exclusive new files only; no prior package path overwritten. No new claim of full historical package backup or inventory count.",
+  "schema": "A1-SPECIAL-MODE-ADDITIVE-SOURCE-MANIFEST-v1",
+  "selected_files": [
+    {
+      "bytes": 11663,
+      "path": "carrier_lifecycle.r2.py.proposed",
+      "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+    },
+    {
+      "bytes": 109511,
+      "path": "test_a1_cure_controls.r11.py.proposed",
+      "sha256": "4cafd6f30f282eeaf7802eb1e2ce932b69942fbc93986a7e8c310cf4dc1a26d8"
+    },
+    {
+      "bytes": 7354,
+      "path": "BINDINGS.native-lifecycle.r9.json",
+      "sha256": "e803cd1186b578af63e7a4f3e1c3f38988238563669b4d8a62ccc477247be29b"
+    },
+    {
+      "bytes": 127160,
+      "path": "test_a1_cure_fault_controls.r9.py.proposed",
+      "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+    },
+    {
+      "bytes": 9780,
+      "path": "BINDINGS.faults-lifecycle.r8.json",
+      "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+    },
+    {
+      "bytes": 25491,
+      "path": "test_a1_lifecycle_controls.r6.py.proposed",
+      "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+    },
+    {
+      "bytes": 2290,
+      "path": "BINDINGS.lifecycle-controls.r5.json",
+      "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+    },
+    {
+      "bytes": 14004,
+      "path": "cleanup_a1_collection.r9.py.proposed",
+      "sha256": "95a4a0799a31c2673a54e4749fae82a1e18dc5539d1b0fb843914f778819e1dc"
+    },
+    {
+      "bytes": 15774,
+      "path": "BINDINGS.cleanup-lifecycle.r6.json",
+      "sha256": "5a1ac4c133c74aa95793179e1f8bb200fe89cdcd01f52834942389f218ce7fe3"
+    }
+  ],
+  "status": "INACTIVE_SOURCE_ONLY_UNRUN_PENDING_DIFFERENT_REVIEW"
+}

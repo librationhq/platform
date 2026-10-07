@@ -1,0 +1,185 @@
+{
+  "AST_parse_native_cleanup_old_new": true,
+  "JSON_parse_binding_old_new": true,
+  "all_contract_bounds_recipe_parser_unmodified_by_exact_inverse": true,
+  "assertion_AST_count": 179,
+  "assertion_AST_equal": true,
+  "baseline_selected_nine": [
+    {
+      "bytes": 11663,
+      "path": "carrier_lifecycle.r2.py.proposed",
+      "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+    },
+    {
+      "bytes": 109511,
+      "path": "test_a1_cure_controls.r11.py.proposed",
+      "sha256": "4cafd6f30f282eeaf7802eb1e2ce932b69942fbc93986a7e8c310cf4dc1a26d8"
+    },
+    {
+      "bytes": 7354,
+      "path": "BINDINGS.native-lifecycle.r9.json",
+      "sha256": "e803cd1186b578af63e7a4f3e1c3f38988238563669b4d8a62ccc477247be29b"
+    },
+    {
+      "bytes": 127160,
+      "path": "test_a1_cure_fault_controls.r9.py.proposed",
+      "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+    },
+    {
+      "bytes": 9780,
+      "path": "BINDINGS.faults-lifecycle.r8.json",
+      "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+    },
+    {
+      "bytes": 25491,
+      "path": "test_a1_lifecycle_controls.r6.py.proposed",
+      "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+    },
+    {
+      "bytes": 2290,
+      "path": "BINDINGS.lifecycle-controls.r5.json",
+      "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+    },
+    {
+      "bytes": 14004,
+      "path": "cleanup_a1_collection.r9.py.proposed",
+      "sha256": "95a4a0799a31c2673a54e4749fae82a1e18dc5539d1b0fb843914f778819e1dc"
+    },
+    {
+      "bytes": 15774,
+      "path": "BINDINGS.cleanup-lifecycle.r6.json",
+      "sha256": "5a1ac4c133c74aa95793179e1f8bb200fe89cdcd01f52834942389f218ce7fe3"
+    }
+  ],
+  "capture_route": "Existing OBSERVATIONS -> original RESULT writer/save/output; no new artifact or resource. Incomplete row registered before stat; failures propagate and later phases absent if not reached.",
+  "exact_inverse_and_diff_recomposition": [
+    {
+      "inverse_equal": true,
+      "predecessor": "test_a1_cure_controls.r11.py.proposed",
+      "predecessor_pin": {
+        "bytes": 109511,
+        "sha256": "4cafd6f30f282eeaf7802eb1e2ce932b69942fbc93986a7e8c310cf4dc1a26d8"
+      },
+      "successor": "test_a1_cure_controls.r12.py.proposed",
+      "successor_pin": {
+        "bytes": 110698,
+        "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+      },
+      "unified_diff_full_recomposition_equal": true
+    },
+    {
+      "inverse_equal": true,
+      "predecessor": "BINDINGS.native-lifecycle.r9.json",
+      "predecessor_pin": {
+        "bytes": 7354,
+        "sha256": "e803cd1186b578af63e7a4f3e1c3f38988238563669b4d8a62ccc477247be29b"
+      },
+      "successor": "BINDINGS.native-lifecycle.r10.json",
+      "successor_pin": {
+        "bytes": 7364,
+        "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+      },
+      "unified_diff_full_recomposition_equal": true
+    },
+    {
+      "inverse_equal": true,
+      "predecessor": "cleanup_a1_collection.r9.py.proposed",
+      "predecessor_pin": {
+        "bytes": 14004,
+        "sha256": "95a4a0799a31c2673a54e4749fae82a1e18dc5539d1b0fb843914f778819e1dc"
+      },
+      "successor": "cleanup_a1_collection.r10.py.proposed",
+      "successor_pin": {
+        "bytes": 14005,
+        "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+      },
+      "unified_diff_full_recomposition_equal": true
+    },
+    {
+      "inverse_equal": true,
+      "predecessor": "BINDINGS.cleanup-lifecycle.r6.json",
+      "predecessor_pin": {
+        "bytes": 15774,
+        "sha256": "5a1ac4c133c74aa95793179e1f8bb200fe89cdcd01f52834942389f218ce7fe3"
+      },
+      "successor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor_pin": {
+        "bytes": 15776,
+        "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+      },
+      "unified_diff_full_recomposition_equal": true
+    }
+  ],
+  "modeled_lifecycle_cleanup_maps_equal": true,
+  "new_files": [
+    {
+      "bytes": 110698,
+      "path": "test_a1_cure_controls.r12.py.proposed",
+      "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+    },
+    {
+      "bytes": 7364,
+      "path": "BINDINGS.native-lifecycle.r10.json",
+      "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r10.py.proposed",
+      "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r7.json",
+      "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+    },
+    {
+      "bytes": 4936,
+      "path": "SOURCE-test_a1_cure_controls.r12.py.proposed.diff",
+      "sha256": "9a916224fcdbd5d22c4f1049b34b25beac6adfa13735e758c75b421eadcea758"
+    },
+    {
+      "bytes": 1377,
+      "path": "SOURCE-BINDINGS.native-lifecycle.r10.json.diff",
+      "sha256": "3432217b7c6ac04a8da56a11371651260d3c65b04e8c5beac22060547018d920"
+    },
+    {
+      "bytes": 692,
+      "path": "SOURCE-cleanup_a1_collection.r10.py.proposed.diff",
+      "sha256": "6cd3319204a7d05090023c123390d0031c65457752ef011f95f8c130e355691f"
+    },
+    {
+      "bytes": 2751,
+      "path": "SOURCE-BINDINGS.cleanup-lifecycle.r7.json.diff",
+      "sha256": "1853363b06b15ea9cd3194f642df8a281a8b6b03b1bcedf2863157ff8e1f0b17"
+    }
+  ],
+  "observation_phases": [
+    "special fixture before fchmod",
+    "special fixture after fchmod",
+    "special fixture after stream close"
+  ],
+  "privacy": "Raw descriptor/UID/GID metadata only in existing private runtime captures; no account/process group queries.",
+  "same_mode_attempt_count_by_inverse": true,
+  "schema": "A1-SPECIAL-MODE-OBSERVATION-INERT-v1",
+  "status": "MAKER_SOURCE_ONLY_PASS_NO_RUNTIME_OR_INDEPENDENT_ACCEPTANCE",
+  "test_method_population_equal": true,
+  "test_methods": [
+    "test_law06a_missing_actual_root",
+    "test_law06b_missing_actual_companion",
+    "test_law06d_missing_actual_receipt_index",
+    "test_law08_exact_draft_recipe_refuses_without_effects",
+    "test_law08_exact_synthetic_recipe_materializes_five_targets",
+    "test_t8c_intact_full_consumer",
+    "test_t8c_companion_only_mutation",
+    "test_loop_leaf_refuses_before_referent_effects",
+    "test_loop_leaf_with_strict_operations",
+    "test_existing_regular_targets_materialize",
+    "test_gitignore_leaf_refuses_before_referent_effects",
+    "test_workflows_parent_refuses_without_following_link",
+    "test_setuid_leaf_refused_in_preflight",
+    "test_setgid_leaf_refused_in_preflight",
+    "test_sticky_leaf_refused_in_preflight",
+    "test_strict_receipt_graph_and_chronology_models"
+  ],
+  "unproven_cause": "Actual root-reported GID setup mode02600/0600 after close does not establish first-loss phase or kernel cause. No prefilled result values."
+}

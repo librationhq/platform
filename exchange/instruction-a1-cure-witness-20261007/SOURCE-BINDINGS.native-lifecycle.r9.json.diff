@@ -1,0 +1,31 @@
+--- BINDINGS.native-lifecycle.r8.json
++++ BINDINGS.native-lifecycle.r9.json
+@@ -1,5 +1,5 @@
+ {
+-  "author": "/root/instruction_reader_results_r4_door (witness maker; no independent acceptance)",
++  "author": "/root/instruction_lifecycle_checkpoint_door (witness repair maker; no independent acceptance)",
+   "bounds": {
+     "automatic_chain": false,
+     "automatic_retry": false,
+@@ -132,7 +132,7 @@
+     "bytes": 11663,
+     "cleanup_automatic": false,
+     "cleanup_effect_schema": "terminal_fixture_cleanup_attempted false; declared_control_cleanup_effects empty for native/modeled product cohorts",
+-    "cleanup_interface": "cleanup_a1_collection.r8.py.proposed",
++    "cleanup_interface": "cleanup_a1_collection.r9.py.proposed",
+     "full_cycle_requires": "accepted original collection + same-root reviewed cleanup + actual outer save/output/return receipts",
+     "path": "carrier_lifecycle.r2.py.proposed",
+     "primary_status": "COLLECTION_READY_HELD",
+@@ -198,8 +198,8 @@
+     }
+   },
+   "witness": {
+-    "bytes": 109472,
+-    "sha256": "d5de83d5fbf8fcd33d0b38190a37b094f3f49b0dbc3f56341c2318116bff4e2d"
+-  },
+-  "witness_file": "test_a1_cure_controls.r10.py.proposed"
++    "bytes": 109511,
++    "sha256": "4cafd6f30f282eeaf7802eb1e2ce932b69942fbc93986a7e8c310cf4dc1a26d8"
++  },
++  "witness_file": "test_a1_cure_controls.r11.py.proposed"
+ }

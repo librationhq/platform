@@ -1,0 +1,460 @@
+{
+  "bounds": {
+    "automatic_chain": false,
+    "automatic_retry": false,
+    "cleanup_attempts_per_original": 1,
+    "native_children": 0,
+    "signals": false
+  },
+  "cohort_sets": {
+    "LIFECYCLE": [
+      "CURE_LIFECYCLE_CONTROLS"
+    ],
+    "MODELED": [
+      "CURE_ACQUIRE_PARTIAL",
+      "CURE_SHORT_WRITE",
+      "CURE_WRITE_FAILURE",
+      "CURE_CLOSE_FAILURE",
+      "CURE_WRITE_CLOSE_FAILURE"
+    ],
+    "NATIVE": [
+      "CURE_REGULAR",
+      "CURE_LOOP",
+      "CURE_GITIGNORE",
+      "CURE_PARENT",
+      "CURE_SPECIAL_UID",
+      "CURE_SPECIAL_GID",
+      "CURE_SPECIAL_STICKY",
+      "CURE_PARSER"
+    ]
+  },
+  "helper": {
+    "bytes": 11663,
+    "path": "carrier_lifecycle.r2.py.proposed",
+    "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+  },
+  "input_sets": {
+    "LIFECYCLE": [
+      {
+        "bytes": 25491,
+        "path": "test_a1_lifecycle_controls.r6.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+      },
+      {
+        "bytes": 2290,
+        "path": "BINDINGS.lifecycle-controls.r5.json",
+        "role": "PACKAGE",
+        "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+      },
+      {
+        "bytes": 108053,
+        "path": "test_a1_cure_controls.r2.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"
+      },
+      {
+        "bytes": 109472,
+        "path": "test_a1_cure_controls.r10.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "d5de83d5fbf8fcd33d0b38190a37b094f3f49b0dbc3f56341c2318116bff4e2d"
+      }
+    ],
+    "MODELED": [
+      {
+        "bytes": 24786,
+        "path": "1_Vision.md",
+        "role": "BASE",
+        "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+      },
+      {
+        "bytes": 261483,
+        "path": "3_Engineering.md",
+        "role": "BASE",
+        "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+      },
+      {
+        "bytes": 23902,
+        "path": "CAMPAIGN_CONTRACT.md",
+        "role": "BASE",
+        "sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37"
+      },
+      {
+        "bytes": 18678,
+        "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+        "role": "BASE",
+        "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+      },
+      {
+        "bytes": 31779,
+        "path": "packages/spine/tests/test_section22_seal.py",
+        "role": "BASE",
+        "sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0"
+      },
+      {
+        "bytes": 167602,
+        "path": "packages/spine/tests/test_session_tool.py",
+        "role": "BASE",
+        "sha256": "e8b878845aaab5e8bb31117d831e26b11ca67174eac3deb51b46d971d56e4517"
+      },
+      {
+        "bytes": 202502,
+        "path": "tools/session.py",
+        "role": "BASE",
+        "sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60"
+      },
+      {
+        "bytes": 8866,
+        "path": ".github__workflows__ai-code-gates.yml.proposed",
+        "role": "CANDIDATES",
+        "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15"
+      },
+      {
+        "bytes": 175,
+        "path": ".gitignore.proposed",
+        "role": "CANDIDATES",
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+      },
+      {
+        "bytes": 213826,
+        "path": "3_Engineering.md.r3.proposed",
+        "role": "CANDIDATES",
+        "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+      },
+      {
+        "bytes": 4398,
+        "path": "CAMPAIGN_CONTRACT.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa"
+      },
+      {
+        "bytes": 79099,
+        "path": "constitution__EXECUTABLES.md.proposed",
+        "role": "CANDIDATES",
+        "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
+      },
+      {
+        "bytes": 40328,
+        "path": "evals__check_pins.py.proposed",
+        "role": "CANDIDATES",
+        "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+      },
+      {
+        "bytes": 20899,
+        "path": "evals__run_evals.py.proposed",
+        "role": "CANDIDATES",
+        "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62"
+      },
+      {
+        "bytes": 43193,
+        "path": "exchange__constitution-history__R229-CROSSWALK.md.proposed",
+        "role": "CANDIDATES",
+        "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
+      },
+      {
+        "bytes": 5368,
+        "path": "loop.sh.proposed",
+        "role": "CANDIDATES",
+        "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21"
+      },
+      {
+        "bytes": 8568,
+        "path": "packages__spine__tests__test_section22_seal.r3.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "5247e37aaf3a24d64cfa849956bf177743032ba31c7e84662b7c7bf72208eaab"
+      },
+      {
+        "bytes": 11540,
+        "path": "packages__spine__tests__test_session_tool.r2.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "fbe33be92828d1df5bf2041ee594f85d02912a59df1a6b7d9aad12e1d3bebc57"
+      },
+      {
+        "bytes": 28002,
+        "path": "tools__session.r3.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965"
+      },
+      {
+        "bytes": 29014,
+        "path": "evals__statespec_shards.py.proposed",
+        "role": "CANDIDATES",
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+      },
+      {
+        "bytes": 19675,
+        "path": "test_source_fixture_controls.r3.py.proposed",
+        "role": "SUPPORT",
+        "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+      },
+      {
+        "bytes": 8276,
+        "path": "SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+        "role": "SUPPORT",
+        "sha256": "1ddfb7b2ccd9711ec1d02bd6984a1f785943cdeb9920a2723ad6be551a4cff6b"
+      },
+      {
+        "bytes": 158371,
+        "path": "LAW-CURRENT-BINDING.r1.json",
+        "role": "SUPPORT_PARENT",
+        "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"
+      },
+      {
+        "bytes": 127160,
+        "path": "test_a1_cure_fault_controls.r9.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+      },
+      {
+        "bytes": 9780,
+        "path": "BINDINGS.faults-lifecycle.r8.json",
+        "role": "PACKAGE",
+        "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+      },
+      {
+        "bytes": 8523,
+        "path": "CORRECTED-SOURCE-INDEX.json",
+        "role": "PACKAGE",
+        "sha256": "707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d"
+      },
+      {
+        "bytes": 21175,
+        "path": "operation_parser.r4.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269"
+      },
+      {
+        "bytes": 6736,
+        "path": "modeled_fault_driver.r1.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "9c87b81a14034a4580779c1ed7be55076d194e9a2526a2c537bad2c3e092c9f2"
+      }
+    ],
+    "NATIVE": [
+      {
+        "bytes": 24786,
+        "path": "1_Vision.md",
+        "role": "BASE",
+        "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+      },
+      {
+        "bytes": 261483,
+        "path": "3_Engineering.md",
+        "role": "BASE",
+        "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+      },
+      {
+        "bytes": 23902,
+        "path": "CAMPAIGN_CONTRACT.md",
+        "role": "BASE",
+        "sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37"
+      },
+      {
+        "bytes": 18678,
+        "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+        "role": "BASE",
+        "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+      },
+      {
+        "bytes": 31779,
+        "path": "packages/spine/tests/test_section22_seal.py",
+        "role": "BASE",
+        "sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0"
+      },
+      {
+        "bytes": 167602,
+        "path": "packages/spine/tests/test_session_tool.py",
+        "role": "BASE",
+        "sha256": "e8b878845aaab5e8bb31117d831e26b11ca67174eac3deb51b46d971d56e4517"
+      },
+      {
+        "bytes": 202502,
+        "path": "tools/session.py",
+        "role": "BASE",
+        "sha256": "09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60"
+      },
+      {
+        "bytes": 8866,
+        "path": ".github__workflows__ai-code-gates.yml.proposed",
+        "role": "CANDIDATES",
+        "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15"
+      },
+      {
+        "bytes": 175,
+        "path": ".gitignore.proposed",
+        "role": "CANDIDATES",
+        "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+      },
+      {
+        "bytes": 213826,
+        "path": "3_Engineering.md.r3.proposed",
+        "role": "CANDIDATES",
+        "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+      },
+      {
+        "bytes": 4398,
+        "path": "CAMPAIGN_CONTRACT.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa"
+      },
+      {
+        "bytes": 79099,
+        "path": "constitution__EXECUTABLES.md.proposed",
+        "role": "CANDIDATES",
+        "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
+      },
+      {
+        "bytes": 40328,
+        "path": "evals__check_pins.py.proposed",
+        "role": "CANDIDATES",
+        "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+      },
+      {
+        "bytes": 20899,
+        "path": "evals__run_evals.py.proposed",
+        "role": "CANDIDATES",
+        "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62"
+      },
+      {
+        "bytes": 43193,
+        "path": "exchange__constitution-history__R229-CROSSWALK.md.proposed",
+        "role": "CANDIDATES",
+        "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
+      },
+      {
+        "bytes": 5368,
+        "path": "loop.sh.proposed",
+        "role": "CANDIDATES",
+        "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21"
+      },
+      {
+        "bytes": 8568,
+        "path": "packages__spine__tests__test_section22_seal.r3.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "5247e37aaf3a24d64cfa849956bf177743032ba31c7e84662b7c7bf72208eaab"
+      },
+      {
+        "bytes": 11540,
+        "path": "packages__spine__tests__test_session_tool.r2.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "fbe33be92828d1df5bf2041ee594f85d02912a59df1a6b7d9aad12e1d3bebc57"
+      },
+      {
+        "bytes": 28002,
+        "path": "tools__session.r3.patch.txt",
+        "role": "CANDIDATES",
+        "sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965"
+      },
+      {
+        "bytes": 29014,
+        "path": "evals__statespec_shards.py.proposed",
+        "role": "CANDIDATES",
+        "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+      },
+      {
+        "bytes": 19675,
+        "path": "test_source_fixture_controls.r3.py.proposed",
+        "role": "SUPPORT",
+        "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+      },
+      {
+        "bytes": 8276,
+        "path": "SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+        "role": "SUPPORT",
+        "sha256": "1ddfb7b2ccd9711ec1d02bd6984a1f785943cdeb9920a2723ad6be551a4cff6b"
+      },
+      {
+        "bytes": 158371,
+        "path": "LAW-CURRENT-BINDING.r1.json",
+        "role": "SUPPORT_PARENT",
+        "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"
+      },
+      {
+        "bytes": 110698,
+        "path": "test_a1_cure_controls.r12.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+      },
+      {
+        "bytes": 7364,
+        "path": "BINDINGS.native-lifecycle.r10.json",
+        "role": "PACKAGE",
+        "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+      },
+      {
+        "bytes": 8523,
+        "path": "CORRECTED-SOURCE-INDEX.json",
+        "role": "PACKAGE",
+        "sha256": "707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d"
+      },
+      {
+        "bytes": 21175,
+        "path": "operation_parser.r4.py.proposed",
+        "role": "PACKAGE",
+        "sha256": "78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269"
+      }
+    ]
+  },
+  "interface": {
+    "actor": "same root; actual grant verified outside program",
+    "authority": "unarmed until exact source/command/runtime/resource/actor/capture review; qualification JSON is evidence, never a substitute for actual authority",
+    "cleanup_source": "cleanup_a1_collection.r10.py.proposed",
+    "effect_fields": "terminal_fixture_cleanup_attempted false; exact declared lifecycle inner model deletions separately recorded; successful witness eligibility unchanged",
+    "eligibility": "only independently accepted complete successful original collection, original parent retired, exact physical post-parent observations; no failed/incomplete/old-held/input/base/source/report stores",
+    "fixed_run_files": [
+      "RESULT.json",
+      "COMMAND.txt",
+      "CLEANUP.QUALIFICATION.json",
+      "CLEANUP.COMMAND.txt",
+      "CLEANUP.stdout.bin",
+      "CLEANUP.stderr.bin",
+      "CLEANUP.PREFLIGHT.json",
+      "CLEANUP.RESULT.json"
+    ],
+    "full_cycle": "requires original successful collection actual artifact/output/exit0 + independent acceptance/post-parent preservation + qualified cleanup candidate ready/empty + its artifact/output/actual exit0 + linked independent final disposition; neither script self-accepts",
+    "qualification_schema": "A1-CLEANUP-QUALIFICATION-v1",
+    "selected_command": "factory(runtime,package,support,base,candidates,run,collection_sha,qualification_sha,binding_sha)",
+    "tempfile_source_postjoins": {
+      "bytes": 32875,
+      "sha256": "e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7"
+    }
+  },
+  "primary_witnesses": {
+    "LIFECYCLE": {
+      "binding": {
+        "bytes": 2290,
+        "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+      },
+      "witness": {
+        "bytes": 25491,
+        "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+      }
+    },
+    "MODELED": {
+      "binding": {
+        "bytes": 9780,
+        "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+      },
+      "witness": {
+        "bytes": 127160,
+        "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+      }
+    },
+    "NATIVE": {
+      "binding": {
+        "bytes": 7364,
+        "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+      },
+      "witness": {
+        "bytes": 110698,
+        "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+      }
+    }
+  },
+  "schema": "A1-SAME-ROOT-CLEANUP-v1",
+  "status": "INACTIVE_UNRUN",
+  "witness": {
+    "bytes": 14005,
+    "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+  }
+}

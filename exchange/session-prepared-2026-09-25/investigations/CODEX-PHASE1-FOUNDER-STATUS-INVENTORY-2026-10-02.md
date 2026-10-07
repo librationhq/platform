@@ -1159,3 +1159,17 @@ Person/maintainer benefit: proposed instruction materialization refuses a workfl
 Owner root operator/recorder; frozen source/witness author remains distinct. instruction_law07_current_result_door checked the cleanup command; instruction_q83_proposal_door checked actual collection and final results. Final exchange/CODEX-INSTRUCTION-A1-CURE-PARENT-RESULT-DOOR-2026-10-07.md,14980/38adbe37220a76e6af6c5273c9ac0c3075888db80918aa22354100d47522f923, joined by root fd829d and the same-time root review. Primarya0b67d and cleanup2bcbd7 returned outer0. No runtime retry/repair occurred. The test runner reported0.125 seconds; review/preservation waiting is recorded qualitatively, with no inferred percentage or full delivery interval.
 
 Backup: prior exact8-file local checkpoint ac6b70b verified, no push. Current two ordinary doors/four state appends await exact local checkpoint. Raw evidence remains private/local. Next is SETUID-r2 fresh qualification under the existing common door, followed by remaining three native/parser cohorts and five modeled faults. Required reading/formal amendment/gates/main/clone remain owed. Q74/Q81/Q82/Q83 and all specific holds remain; secondary store at Q74. This entry changes no broader accepted-capability count.
+
+
+## 2026-10-07 19:07:40 UTC — delivery map update
+
+| Capability / person or maintainer benefit | Stage and evidence | Ownership | Next action / dependency | Backup |
+|---|---|---|---|---|
+| Instruction materialization: refuse unsafe destination modes before changing files | PARSER schema-model lifecycle accepted (final door in exchange); UID r3 real refusal collection independently accepted; STICKY r3 real refusal observed; GID r3 setup failed before product | Root operator; separate lifecycle maker, q83 source/UID checker, law07 result/cleanup checker | Complete UID/STICKY retained-original cleanup/final review; qualify minimal GID mode-observation proposal; five modeled fault controls still unrun | r11 source and ordinary reports in local continuation checkpoint; raw evidence private; r12 proposal still task-worktree-only; no remote/main claim |
+
+The actual collection/result/cleanup stages remain distinct. Founder removes discretionary caps on workers, capabilities and routine root operation; every specific bounded grant and hold still applies. No percentage, new product capability, accepted Phase1 row, floor measurement, enacted instructions or main landing follows from these witness results. Source identities and exact next actions are in the same-timestamp root review/handoff. Existing Q74/Q81/Q82/Q83 remain pending; cost closure stays parked.
+
+
+### 2026-10-07 19:24:08 UTC — additive current-state correction
+
+STICKY r3 collection is independently accepted; separate cleanup is still unprepared/unrun. UID r3 cleanup is prepared/unrun. GID r3 remains a setup failure with held originals. The independently source-reviewed r12 observation package and three result/source doors are now exactly copied into this continuation worktree and included in the pending local checkpoint; r12 remains inactive/unrun. See this timestamp in exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md for exact source/reviewer references and the preserved metadata-helper correction. No main, remote, product acceptance or expanded authority is claimed.

@@ -2205,3 +2205,13 @@ Checkpoint the exact three ordinary doors/four state appends, then freshly quali
 Previous local checkpoint ac6b70b1982f57282d5b786e6f80a548dfb57ad9 verified exact8 commit/index/working equality and tracked cleanliness; no push. PARENT primarya0b67d and separate cleanup2bcbd7 now have independent final acceptance, empty registered fixture root and unchanged sources/evidence. Final exchange/CODEX-INSTRUCTION-A1-CURE-PARENT-RESULT-DOOR-2026-10-07.md,14980/38adbe37220a76e6af6c5273c9ac0c3075888db80918aa22354100d47522f923; whole suffix root fd829d.
 
 Checkpoint two ordinary doors/four state appends, then freshly qualify existing SETUID-r2. Remaining SETGID/STICKY/PARSER and five modeled faults stay unrun. Reuse valid source/common-command evidence; no automatic chain or retry. No live new process, main change, remote recovery, instruction enactment or Phase1 completion claim. Raw evidence private/local, Native TMP uninspected. Q74/Q81/Q82/Q83 pending, Q80 settled. Exact next operands and holds are in the matching handoff tail.
+
+
+### 2026-10-07 19:07:40 UTC — A1 parser closed; special-mode controls preserved
+
+Root recorded independently accepted PARSER schema-model lifecycle and its one-home cleanup. New r11 repair/source/command records are preserved; UID r3 collection accepted, STICKY observed passing, GID failed setup before product. Exact private actual custody retained; UID/STICKY originals await separate qualified cleanup, failed originals remain held. r12 diagnostic proposal is task-worktree-only, pending review. See same-timestamp root review and handoff for pins, ownership and exact continuation. No live runtime, enactment, main/remote update or broader acceptance. Founder removed discretionary scheduling/worker caps; all specific holds remain. Local checkpoint verification/commit follows; no push is authorized by this entry.
+
+
+### 2026-10-07 19:24:08 UTC — additive current-state correction
+
+STICKY r3 collection is independently accepted; separate cleanup is still unprepared/unrun. UID r3 cleanup is prepared/unrun. GID r3 remains a setup failure with held originals. The independently source-reviewed r12 observation package and three result/source doors are now exactly copied into this continuation worktree and included in the pending local checkpoint; r12 remains inactive/unrun. See this timestamp in exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md for exact source/reviewer references and the preserved metadata-helper correction. No main, remote, product acceptance or expanded authority is claimed.
