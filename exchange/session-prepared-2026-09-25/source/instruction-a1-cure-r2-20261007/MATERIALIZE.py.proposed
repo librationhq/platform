@@ -1,0 +1,222 @@
+import json
+import os
+import runpy
+import stat
+import sys
+from pathlib import Path
+effects = {name: [] for name in ("directories_attempted", "directories_completed",
+    "content_attempted", "content_completed", "mode_attempted", "mode_completed")}
+record = {"schema": "LIBRATION-MATERIALIZE-OPERATIONS-v1",
+          "outcome": "incomplete", "primary_error": None, "events": []}
+held, directories, leaves, plans = [], {}, {}, {}
+primary, phase = None, "prerequisites"
+targets = (".github/workflows/ai-code-gates.yml", ".gitignore",
+           "evals/run_evals.py", "evals/statespec_shards.py", "loop.sh")
+
+def error(exc):
+    return {"type": type(exc).__name__, "errno": getattr(exc, "errno", None)}
+
+def attempt(op, path, handle, data, action):
+    row = {"id": len(record["events"]) + 1, "op": op, "path": path,
+           "handle": handle, "status": "unknown", "data": data, "error": None}
+    record["events"].append(row)
+    try:
+        value = action()
+    except BaseException as exc:
+        row.update(status="failed", error=error(exc))
+        raise
+    row["status"] = "returned"
+    return value
+
+def qualify(path, kind, action, handle=None, expected=None, identity=None, ordinary_mode=None):
+    data = {"kind": kind, "expected": expected or
+            ("directory" if kind != "leaf" else "regular"), "matched": None}
+    def inspect():
+        info = action()
+        if info is None:
+            data.update(expected="absent", matched=identity is None)
+            return info, "destination disappeared"
+        good_type = stat.S_ISDIR(info.st_mode) if kind != "leaf" else stat.S_ISREG(info.st_mode)
+        good = good_type and info.st_uid == os.getuid()
+        special = kind == "leaf" and info.st_mode & (stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX)
+        if kind == "leaf":
+            good = good and info.st_nlink == 1 and not special
+        if ordinary_mode is not None:
+            good = good and stat.S_IMODE(info.st_mode) == ordinary_mode
+        if identity is not None:
+            good = good and (info.st_dev, info.st_ino) == identity
+        data["matched"] = good
+        reason = ("special mode bits refused" if special else
+                  "symlink destination refused" if stat.S_ISLNK(info.st_mode) else
+                  "unsafe destination type, ownership, links, identity or ordinary mode")
+        return info, reason
+    info, reason = attempt("qualify", path, handle, data, inspect)
+    if not data["matched"]:
+        raise ValueError(path + ": " + reason)
+    return info
+
+def named(parent, name):
+    try:
+        return os.stat(name, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+
+def opened(path, kind, parent=None, name=None, expected=None):
+    handle = "h" + str(len(held) + 1)
+    data = {"created": None}
+    if kind == "leaf":
+        data["expected"] = "absent" if expected is None else "regular"
+    def acquire():
+        flags = os.O_NOFOLLOW | (os.O_RDWR if kind == "leaf" else os.O_RDONLY | os.O_DIRECTORY)
+        if kind == "leaf" and expected is None:
+            flags |= os.O_CREAT | os.O_EXCL
+        fd = os.open(name if name is not None else ".", flags, 0o666, dir_fd=parent)
+        held.append((handle, path, fd))
+        data["created"] = kind == "leaf" and expected is None
+        return fd
+    fd = attempt(kind + "_open", path, handle, data, acquire)
+    identity = None if expected is None else (expected.st_dev, expected.st_ino)
+    ordinary_mode = stat.S_IMODE(expected.st_mode) if kind == "leaf" and expected is not None else None
+    info = qualify(path, kind, lambda: os.fstat(fd), handle, identity=identity, ordinary_mode=ordinary_mode)
+    return fd, handle, info
+
+try:
+    gate = runpy.run_path("evals/check_pins.py", run_name="constitution_bootstrap")
+    snapshot = gate["validated_constitution"]()
+    if gate["main"](snapshot) != 0:
+        raise ValueError("incomplete package or authority")
+    gate["assert_snapshot_current"](snapshot)
+    if set(snapshot["blocks"]) != set(targets):
+        raise ValueError("unexpected generated destination population")
+    if (not all(hasattr(os, key) for key in ("O_NOFOLLOW", "O_DIRECTORY", "fchmod"))
+            or not all(fn in os.supports_dir_fd for fn in (os.open, os.mkdir, os.stat))
+            or os.stat not in os.supports_follow_symlinks):
+        raise ValueError("descriptor-relative nofollow primitives unavailable")
+    phase = "destination qualification"
+    root, root_handle, root_info = opened(".", "root")
+    directories["."] = (root, root_handle, root_info)
+    for path in (".github", ".github/workflows", "evals"):
+        parent, name = str(Path(path).parent), Path(path).name
+        parent_fd = directories[parent][0] if parent in directories else None
+        info = qualify(path, "parent", lambda: named(parent_fd, name) if parent_fd is not None else None)
+        plans[path] = info
+        if info is not None:
+            directories[path] = opened(path, "parent", parent_fd, name, info)
+    for path in targets:
+        parent, name = str(Path(path).parent), Path(path).name
+        parent_fd = directories[parent][0] if parent in directories else None
+        plans[path] = qualify(path, "leaf", lambda: named(parent_fd, name) if parent_fd is not None else None)
+    phase = "parent acquisition"
+    for path in targets:
+        parent = str(Path(path).parent)
+        effects["directories_attempted"].append(parent)
+        for missing in (".github", ".github/workflows", "evals"):
+            if missing in directories or not (parent == missing or parent.startswith(missing + "/")):
+                continue
+            base, name = str(Path(missing).parent), Path(missing).name
+            data = {"created": None}
+            def create():
+                os.mkdir(name, dir_fd=directories[base][0])
+                data["created"] = True
+            attempt("parent_create", missing, None, data, create)
+            directories[missing] = opened(missing, "parent", directories[base][0], name)
+        effects["directories_completed"].append(parent)
+    phase = "leaf acquisition"
+    for path in targets:
+        parent, name = str(Path(path).parent), Path(path).name
+        leaves[path] = opened(path, "leaf", directories[parent][0], name, plans[path])
+    phase = "content"
+    for path in targets:
+        fd, handle, info = leaves[path]
+        body = snapshot["blocks"][path].encode("utf-8")
+        effects["content_attempted"].append(path)
+        attempt("truncate", path, handle, {"requested_bytes": 0}, lambda: os.ftruncate(fd, 0))
+        total = 0
+        while total < len(body):
+            data = {"offset": total, "requested_bytes": len(body) - total,
+                    "returned_bytes": None, "acknowledged_bytes": total}
+            def write():
+                count = os.write(fd, body[total:])
+                data.update(returned_bytes=count, acknowledged_bytes=total + max(count, 0))
+                return count
+            count = attempt("write", path, handle, data, write)
+            if not 0 < count <= len(body) - total:
+                raise ValueError(path + ": invalid write progress")
+            total += count
+        data = {"expected_bytes": len(body), "observed_bytes": None, "matched": None}
+        def readback():
+            os.lseek(fd, 0, os.SEEK_SET)
+            chunks = []
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                data["observed_bytes"] = sum(map(len, chunks))
+            observed = b"".join(chunks)
+            data.update(observed_bytes=len(observed), matched=observed == body)
+        attempt("readback", path, handle, data, readback)
+        if not data["matched"]:
+            raise ValueError(path + ": content readback mismatch")
+        effects["content_completed"].append(path)
+    phase = "pre-mode source check"
+    gate["assert_snapshot_current"](snapshot)
+    phase = "mode"
+    mode = {"path": "loop.sh", "before": None, "requested": None,
+            "chmod_attempted": False, "chmod_returned": False, "observed": None}
+    effects["mode_attempted"].append(mode)
+    fd, handle, info = leaves["loop.sh"]
+    def executable_mode():
+        mode["before"] = stat.S_IMODE(os.fstat(fd).st_mode)
+        if mode["before"] != stat.S_IMODE(info.st_mode):
+            raise ValueError("loop.sh: original ordinary mode changed before fchmod")
+        mode["requested"] = mode["before"] | 0o111
+        mode["chmod_attempted"] = True
+        os.fchmod(fd, mode["requested"])
+        mode["chmod_returned"] = True
+        mode["observed"] = stat.S_IMODE(os.fstat(fd).st_mode)
+        if mode["observed"] != mode["requested"]:
+            raise ValueError("loop.sh executable mode readback mismatch")
+    attempt("mode", "loop.sh", handle, {"mode_entry_index": 0}, executable_mode)
+    effects["mode_completed"].append("loop.sh")
+    phase = "post-mode source check"
+    gate["assert_snapshot_current"](snapshot)
+    phase = "destination readback"
+    for path, (fd, handle, info) in {**directories, **leaves}.items():
+        if path == ".":
+            current = lambda: os.stat(".", follow_symlinks=False)
+            kind = "root"
+        else:
+            parent, name = str(Path(path).parent), Path(path).name
+            current = lambda: named(directories[parent][0], name)
+            kind = "leaf" if path in leaves else "parent"
+        ordinary_mode = (stat.S_IMODE(info.st_mode) | (0o111 if path == "loop.sh" else 0)
+                         if kind == "leaf" else None)
+        qualify(path, kind, lambda: os.fstat(fd), handle, identity=(info.st_dev, info.st_ino), ordinary_mode=ordinary_mode)
+        qualify(path, kind, current, handle, identity=(info.st_dev, info.st_ino), ordinary_mode=ordinary_mode)
+    phase = "final source check"
+    gate["assert_snapshot_current"](snapshot)
+except BaseException as exc:
+    primary = (phase, exc)
+finally:
+    for handle, path, fd in reversed(held):
+        try:
+            attempt("close", path, handle, {}, lambda: os.close(fd))
+        except BaseException as exc:
+            if primary is None:
+                primary = ("closure", exc)
+if primary is None and any(row["status"] != "returned" for row in record["events"]):
+    primary = ("operation completion", ValueError("unresolved materialization operation"))
+if primary is None:
+    record["outcome"] = "success"
+    print("materialization completed: " + json.dumps(effects, sort_keys=True))
+    stream = sys.stdout
+else:
+    phase, exc = primary
+    record["primary_error"] = {"phase": phase, **error(exc)}
+    print(f"materialization failed in {phase}: {type(exc).__name__}: {exc!s}", file=sys.stderr)
+    print("attempted/completed effects: " + json.dumps(effects, sort_keys=True), file=sys.stderr)
+    stream = sys.stderr
+print("materialization operations v1: " + json.dumps(record, sort_keys=True, separators=(",", ":")), file=stream)
+if primary is not None:
+    raise SystemExit(1)

@@ -2163,3 +2163,7 @@ Current root-review, delivery-map and handoff record fresh A2 private preparatio
 ### 2026-10-07T10:25:04Z — instruction arc progresses to actual A1 defect
 
 Normal local checkpointdc6b39a (no push). A1 ran once: actual recipe followed leaf link and changed fictional referent; root and different checker established meaningful adverse baseline. One child retired; failed fixture retained. Separate source-cure plan next; Q80 frozen package untouched. Q82 private-command-inspection proposal presented/unanswered; A2 unrun. Q73/Q74/Q78-Q82 pending; existing approvedQ75-Q77 scopes preserved. No product/sealed enactment, main advance or Phase1 completion claim. See current root review and A1 command/result door for exact sources, captures, operator/helper limits and next actions.
+
+### 2026-10-07 11:47:53 UTC — A1 r2 source preserved
+
+Inactive r2 materializer source independently READY; behavioral programme UNRUN. Exact thirteen-file r1/r2 packages and source doors saved locally for normal checkpoint; no push or main claim. Witness author is finishing the native apparatus after two bounded parser P2 findings. Product, witness and checker roles remain separate; original-maker thread-limit failures and reassignment are recorded in exchange/CODEX-INSTRUCTION-A1-R2-CORRECTION-2026-10-07.md. Resume through the same timestamp in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. Pending Q73/Q74/Q78/Q79/Q80/Q81/Q82 and all specific holds remain.

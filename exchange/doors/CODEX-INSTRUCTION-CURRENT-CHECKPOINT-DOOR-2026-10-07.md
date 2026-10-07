@@ -104,3 +104,54 @@ Exact inventory (paths relative to C):
 | 5 | session/HANDOFF_LOG.md | 272127 / 5406d568eb3008ac412370e78eacc733fe103f97f2610573bf16c9610d58784b | 272831 / 0287999258e53239e1636841f633e177d19dd5c7e75e6bfe8b0da69ebf4fb623 | 704 |
 
 Only this author’s ordinary current-task report is appended. Its complete13,894-byte prefix SHA25693daa36f171a0d0875d5cf2bf54000d94d4e87c93901bef8f6f56d1142318cf9 remains exact, with owned0600/single-link/nonsymlink append custody and complete readback. STOP after this finite checkpoint verdict; root owns the next exact ordinary checkpoint and separate plan/authority work.
+
+## 2026-10-07T11:54:07.804924+00:00 — exact35-path local continuity checkpoint
+
+Verdict: PASS at ordinary record/copy integrity and disclosure scope. Exactly35 intended changes reviewed:29 new paths (two13-file packets, two source doors, one ownership addendum) plus6 exact-prefix append modifications (source assignment and five continuity records). T2, effect cliff off; report-only. No source verdict was replayed, no own source door was re-accepted, and no runtime/publication authority is granted.
+
+C HEAD observed and rechecked as 3642307cfc44cbdeea96af931c848f3d88e4223a. All29 new paths are absent at HEAD and byte-equal to their exact current-task originals with the accepted full pins. All6 modified files retain the entire HEAD byte object as an exact prefix. Read each complete new suffix and reused already completed packet/door/addendum reviews. Exact copy bytes/pins and all current prefixes were rechecked before save. The source-assignment addition is1018bytes; its7382-byte original1aad72a… remains exact and it equals the current8400-byte T original. All subjects are regular nonsymlink files. Git observations used --no-optional-locks and core.fsmonitor=false; no index/staging/commit mutation. This checks the intended exact set, not unrelated changed/untracked contents.
+
+Disclosures are accurate: r1 remains historical NOT CLEAN/unaccepted; r2 is SOURCE READY with behavior UNRUN. Its narrow special-bit eligibility/mode correction, unchanged bodies/anchors and two-line headroom remain source findings. Separate product/witness/checker/root roles, original-maker capacity failures, ownership reassignment and absence of actor-specific permission transfer are explicit. Q82’s original reader availability is correctly retained as a separate reconciliation obligation. The assignment removes root’s own read-count restriction without relaxing identity/no-print/no-save/transitive/private/Git-mutation boundaries or overriding a refusal.
+
+The witness package is accurately incomplete at the recorded timestamp, with the two residual parser P2 requirements open and native/model/control/binding/command/private-capture/result duties pending. No changed law, installed gate, main/remote synchronization, floor/capability, runtime pass or reproduction is promoted. Prepared normal LOCAL checkpoint is prospective; no commit or push is claimed by these additions. Q73/Q74/Q78/Q79/Q80/Q81/Q82 and all specific holds remain pending at their scopes. No concrete account/run coordinate, raw private capture/command/trace, credential, held full-inverse row or non-fictional person data was found in the reviewed ordinary suffixes/copies. No embedded private reference was followed.
+
+Exact packet inventory uses fixed roots A=exchange/session-prepared-2026-09-25/source/instruction-a1-cure-20261007/ and B=exchange/session-prepared-2026-09-25/source/instruction-a1-cure-r2-20261007/. Each filename below names one new path under EACH root; bytes and complete SHA256 are given for both.
+
+| File | A bytes / SHA256 | B bytes / SHA256 |
+| --- | --- | --- |
+| constitution__EXECUTABLES.md.proposed | 77678 / 9348dd0362d46966c4be85365a8f70d6d1574d82566f2ff08e792b4022bb4af9 | 79099 / 64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1 |
+| evals__check_pins.py.proposed | 40328 / 73b5ca2a75cbc4bb7c0cdb3de0d159e2963b7135a435e362c360f23bb11f3a68 | 40328 / 96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955 |
+| exchange__constitution-history__R229-CROSSWALK.md.proposed | 43071 / ba238a3e846093ed04105873c83edabdb2f17331a2a936c766489da9c3ed7a09 | 43193 / 4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77 |
+| MATERIALIZE.py.proposed | 10100 / c163cbe4cb0910c059426bc2d9da44bf9f55e58ec4cb49a662eaf8411aa6802c | 11013 / 41a0ce37b4512324251a4382d95c36518c3fe70e94c9e414d15181e90083e03f |
+| constitution__EXECUTABLES.md.forward.diff | 12886 / 37ea5929411ddb17341b168d5946d4edf0cdf1d57ce65a690d8f1fdddd3cada8 | 14340 / 7a707bf20e2c2c237713e6942deb364e1dc08508a97edcca8f4072fe91abdd3d |
+| constitution__EXECUTABLES.md.inverse.diff | 12936 / 2640c98ffc58e99c2749c05e0bbecfc547e414e021fee5a1b9855c1baa2dd9d7 | 14390 / 6f759750ecc092fd80689c4e8f4dbda9cdcff535a8312365d8b88292ae609fbe |
+| evals__check_pins.py.forward.diff | 1713 / 3f73f1a84a382c4306c94be40b1dc6901b68cf590db9552cd23f9c51be927541 | 1734 / 5eedc3d88356d3e0f7766d1dc0034e0f21b111a529a658021b03ca5b96097c95 |
+| evals__check_pins.py.inverse.diff | 1713 / ea33ad44fd2e2ac9dbff8e490f478edf9a0ac9d02292b008e5ede6f7c9818ffd | 1734 / 6241e2e63419a5a698a36e794bf3e681df64bc0504ece1d918147c05690e5b8d |
+| exchange__constitution-history__R229-CROSSWALK.md.forward.diff | 19020 / b6745e316d2a42fc6f0573c3aee9470247feb9adb88f88d11ea095d9b566caf4 | 19163 / 35f24e3b47fd3b59f1c4c9bb0bcc0a0c2dcba7e24267a9febc374d39d4a8296c |
+| exchange__constitution-history__R229-CROSSWALK.md.inverse.diff | 19020 / f2c0f5111e63c9557526043585c605e585289ccab4fe256a95cb33531f5a1d46 | 19163 / 11ac45745ac569df74b0af52cdfc6d19717104aa24300a04e1769708f2c9cd8c |
+| INERT-CHECKS.json | 2683 / 3dbb9b87b8e303a1829d772ebd78b47d84d24e20c554ea05d3c3555d2efed254 | 5115 / d8be6c2e9da796c661c3c5c3e5739c2cb9fc77e529a13fa19c0669a48d7c200e |
+| MANIFEST.json | 37749 / f99d04cfab6c0af06b527ec2cde0db929379375f39c0152775b800e727f066cb | 42215 / a49537442663b3c62838bf7bd4d37df31f1c32d2d319207d8caafb057a3aa702 |
+| HANDOFF.md | 5383 / 7a3138a9c84d9c41abab63f8fae85938d5b1cb0eae7eb958d23e289bf5664132 | 8784 / 7a4e396cdb702f06b45f7cb550686d40b5309a211601b0f8df52397981b89866 |
+
+Other3 new exact C↔T paths:
+
+| C path | Bytes / SHA256 |
+| --- | --- |
+| exchange/doors/CODEX-INSTRUCTION-A1-CURE-SOURCE-DOOR-2026-10-07.md | 9387 / 2f0cca0cf896adc1437b3bf8cc97360b739af98716feb417080307198e5f718b |
+| exchange/doors/CODEX-INSTRUCTION-A1-CURE-R2-SOURCE-DOOR-2026-10-07.md | 9406 / 82117f1a8e7a4d1b61e7fe3ea98f62db792202a8f3792debe4d92ced4a1db28e |
+| exchange/CODEX-INSTRUCTION-A1-R2-CORRECTION-2026-10-07.md | 4574 / 193385e7b565882384ef3ff4540a935208bb8aff0b3734d022dda6f8bcd07d63 |
+
+Exact6 append modifications:
+
+| C path | HEAD bytes / SHA256 | Current bytes / SHA256 | Added bytes |
+| --- | --- | --- | ---: |
+| exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md | 81911 / 695ae14f8784622d59182cc1840b304f7a37ee7615dc0c63419682e88c8931d3 | 85847 / 9f9cc375849e2b831f6f8cc9f927642e82319aae4b28f912aca01b6a8d186926 | 3936 |
+| exchange/session-prepared-2026-09-25/investigations/CODEX-PHASE1-FOUNDER-STATUS-INVENTORY-2026-10-02.md | 190975 / 0c775210b4a188e297258cc7170eacab39e35362d12621d53eeb9075ec7c58d2 | 192451 / ed0d4dd1c0e2589a7892bafe3e5f7b48a4ddb97de6eb145cc480ffe48e2cf233 | 1476 |
+| exchange/DOCKET-2026-09-26.md | 1202286 / 2005c9feaa89a498c2ec5420c8115e1e88ae49c56e20a1ded8de31ebe104aed5 | 1203112 / 525b6c9740cf299d372f8d887b6450a4ad5e9680a3d4a673322c62592709a080 | 826 |
+| exchange/HANDOFF-2026-10-01-usage-limit-stop.md | 522923 / f100c95bbd71b0a17d9157420e14d7c8a2f2dda9203820780d4244e0b177e7e7 | 525408 / bb2a5c3e0636d540927e7aac56c50e232cf574c5e516a4e7c3c0dfb9c3f35136 | 2485 |
+| session/HANDOFF_LOG.md | 272831 / 0287999258e53239e1636841f633e177d19dd5c7e75e6bfe8b0da69ebf4fb623 | 273502 / d6d793fcbe17ec2a01d2f20825270c26bb5a55bcb6925dafdb5a0625f8efd5a6 | 671 |
+| exchange/CODEX-INSTRUCTION-A1-SOURCE-ASSIGNMENT-2026-10-07.md | 7382 / 1aad72a1008932ae16acc5172a5b1b7ed4c5b49039fe7157b4ad9b68ae179abb | 8400 / cfb219eacdb7e58d7b6d0ccae100e91dde6206820400c7859eb1e30d79f9e9b5 | 1018 |
+
+Boundary: five excluded C untracked paths were unread, unhashed and untouched. No broad content scan, new source acceptance, candidate/runtime/import/test/fixture/locator action, private/held evidence access, cleanup/resource action, C/Git write, staging/commit/push or publication occurred. Read-only Git and inert Python byte/hash/save helpers executed. No tool refusal or new helper error arose. Only this current-task ordinary report is appended, preserving its complete18698-byte prefix SHA2564d58d5272e9c3c48d45249c50f836b389518d20fb41abe648acbf0a62165b570 with owned0600/single-link/nonsymlink custody and complete readback.
+
+STOP at this finite record verdict. Root owns exact staging/local commit verification under the preserved holds. This checker returns to the separate coherent witness-package review when its exact frozen subject is supplied.

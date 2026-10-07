@@ -1,0 +1,21 @@
+--- a/evals/check_pins.py
++++ b/evals/check_pins.py
+@@ -170,15 +170,15 @@
+ _END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
+ 
+ 
+-CANON_PACKAGE_MANIFEST = '2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290  3_Engineering.md\n9348dd0362d46966c4be85365a8f70d6d1574d82566f2ff08e792b4022bb4af9  constitution/EXECUTABLES.md\n'
+-CANON_PACKAGE_SHA256 = '21bf46709579c94a3c74f0209e0be27390b1f4b5b196e7ed90b600dd10b8b581'
++CANON_PACKAGE_MANIFEST = '2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290  3_Engineering.md\ne59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3  constitution/EXECUTABLES.md\n'
++CANON_PACKAGE_SHA256 = '9db8da1dd55b5b9e430e6324215f1174c54031d64bdb0648257929478a59409b'
+ CARD_SHA256 = 'e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a'
+ HISTORY_PATH = 'exchange/constitution-history/3_Engineering.f05c1bc6.md'
+ HISTORY_SHA256 = 'e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e'
+ CROSSWALK_PATH = 'exchange/constitution-history/R229-CROSSWALK.md'
+ CANON_ENACTMENT_PATH = None
+ CANON_ENACTMENT_SHA256 = None
+-CANON_CROSSWALK_SHA256 = 'ba238a3e846093ed04105873c83edabdb2f17331a2a936c766489da9c3ed7a09'
++CANON_CROSSWALK_SHA256 = 'fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048'
+ CANON_AUTHORITY_STATE = {'state': 'DRAFT_NOT_ENACTED', 'policy': {'path': 'exchange/RULINGS_2026-09-30.md', 'heading': '229 · BOUNDED CONSTITUTION ROOT AND SEALED EXECUTABLE COMPANION', 'lines': [800, 846], 'instruction_redesign': 'Founder mandate 2026-10-07; inactive composed proposal, no reserved enactment yet'}, 'effective_source': 'main:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md', 'enactment': None}
+ 
+ 

@@ -1,0 +1,53 @@
+{
+  "status": "INERT_CHECKS_ONLY_RUNTIME_UNRUN",
+  "original_admitted_source_pins": true,
+  "complete_component_forward_inverse_roundtrip": true,
+  "recipe_ast_parse_only": true,
+  "guard_ast_literal_only_three_pin_changes": true,
+  "exact_recipe_extraction": true,
+  "all_five_embedded_bodies_byte_equal": true,
+  "root_byte_equal": true,
+  "Card_byte_equal_to_main_history": true,
+  "Vision_pin_unchanged_no_Vision_delta": true,
+  "public_history_pin_and_complete2300line_join": true,
+  "crosswalk_complete_old_new_partitions_and_destination_projection": true,
+  "crosswalk_mapping_rows": 73,
+  "source_budgets": {
+    "root": {
+      "bytes": 213826,
+      "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+      "lines": 1111
+    },
+    "companion": {
+      "bytes": 77678,
+      "sha256": "9348dd0362d46966c4be85365a8f70d6d1574d82566f2ff08e792b4022bb4af9",
+      "lines": 1486
+    },
+    "combined": {
+      "bytes": 291504,
+      "lines": 2597
+    },
+    "limits": {
+      "root_bytes": 262144,
+      "root_lines": 1500,
+      "companion_bytes": 98304,
+      "companion_lines": 1500,
+      "combined_bytes": 327680,
+      "combined_lines": 3000
+    }
+  },
+  "source_manifest": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290  3_Engineering.md\n9348dd0362d46966c4be85365a8f70d6d1574d82566f2ff08e792b4022bb4af9  constitution/EXECUTABLES.md\n",
+  "source_manifest_sha256": "21bf46709579c94a3c74f0209e0be27390b1f4b5b196e7ed90b600dd10b8b581",
+  "five_body_manifest_sha256": "2cd83f5eed6ade45e0897857f972cd1ea80e813b51eb14b4f2e392c00aa56364",
+  "DRAFT_null_authority_unchanged": true,
+  "generated_source_import_eval_compile_execute": false,
+  "runtime_tests_fixtures_native_recipe": false,
+  "held_full_inverse_read_recreated_exported": false,
+  "Q80_subjects_changed": false,
+  "Git_acquisition": "Exactly two necessary root-admitted --no-optional-locks/core.fsmonitor=false show reads of ONLY main-a2:3_Engineering.md across preparation, memory only; full history never printed/saved. Root removed its original unnecessary read-count restriction before the second read.",
+  "independent_acceptance": false,
+  "pre_save_helper_failures": [
+    "Initial whole-file assignment pin encountered the new992-byte root clarification; original prefix and clarified identity verified before any save/history read.",
+    "First crosswalk assembly reached the permitted history read, then ast.dump on an assignment-target list raised TypeError. Corrected to elementwise AST comparison. Root removed its own read-count restriction; paired companion/recipe draft saved before complete assembly. No candidate execution or guard/tool refusal."
+  ]
+}

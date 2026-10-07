@@ -1,0 +1,120 @@
+{
+  "status": "INERT_PREPARATION_ONLY_RUNTIME_UNRUN_NOT_ACCEPTED",
+  "maker": "/root/instruction_a1_witness_door_r1",
+  "recipe_ast_parse_only": true,
+  "guard_AST_only_three_literal_pin_assignments_changed_vs_r3_and_r1": true,
+  "exact_recipe_extraction": true,
+  "all_five_embedded_bodies_byte_equal_r3_r1_r2": true,
+  "five_body_manifest_sha256": "2cd83f5eed6ade45e0897857f972cd1ea80e813b51eb14b4f2e392c00aa56364",
+  "root_identity_unchanged": {
+    "bytes": 213826,
+    "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+    "lines": 1111
+  },
+  "Card_unchanged_via_exact_same_root": "No new Card claim beyond identical root and prior accepted Card check",
+  "Vision_unchanged_nomination_no_body_read": true,
+  "history_read": {
+    "argv": [
+      "/usr/bin/git",
+      "--no-optional-locks",
+      "-c",
+      "core.fsmonitor=false",
+      "-C",
+      "CONTINUATION",
+      "show",
+      "a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md"
+    ],
+    "count": 1,
+    "identity": {
+      "bytes": 261483,
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "lines": 2300
+    },
+    "full_body_printed_or_saved": false
+  },
+  "crosswalk_complete_old_new_partitions_hashes_and_destination_projections": true,
+  "crosswalk_mapping_rows": 73,
+  "crosswalk_coordinate_method": "Preserved all73 old partitions and reviewed joins; row21 recipe gains11 lines, row23 prose gains1 line; every affected destination/new span/hash rejoined to exact composed bytes.",
+  "component_delta_basis": "frozen-r3↔A1-r2",
+  "all_six_component_diff_literal_roundtrips": true,
+  "source_manifest": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290  3_Engineering.md\n64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1  constitution/EXECUTABLES.md\n",
+  "source_manifest_sha256": "f990729ff79a3d57e660855620eb6847b9ea7ba612b2380ef6d4fae2792b8115",
+  "DRAFT_null_authority_unchanged": true,
+  "budgets": {
+    "root": {
+      "bytes": 213826,
+      "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+      "lines": 1111
+    },
+    "companion": {
+      "bytes": 79099,
+      "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1",
+      "lines": 1498
+    },
+    "combined": {
+      "bytes": 292925,
+      "lines": 2609
+    },
+    "companion_line_headroom": 2,
+    "limits": {
+      "root_bytes": 262144,
+      "root_lines": 1500,
+      "companion_bytes": 98304,
+      "companion_lines": 1500,
+      "combined_bytes": 327680,
+      "combined_lines": 3000
+    }
+  },
+  "scope_of_source_reasoning": "Special-mode/mode/descriptor correction inspected as source only; no empirical claim.",
+  "generated_candidate_import_eval_compile_execution": false,
+  "runtime_recipe_tests_fixtures": false,
+  "held_full_inverse_or_Q80_files_read_or_changed": false,
+  "C_or_Git_mutation": false,
+  "independent_acceptance": false,
+  "r1_preparation_history": "Original maker helper errors/read-count amendments remain exactly in frozen r1 HANDOFF/INERT; not replayed as r2 operations.",
+  "r2_inspection_disclosures": [
+    "One oversized ordinary read output was truncated; no candidate ran. Targeted necessary records/source portions were subsequently read. No tool/guard/approval refusal or r2 source preparation error occurred."
+  ],
+  "actual_inert_command_records": [
+    {
+      "result": "prior turn plan/recipe reads",
+      "operation": "Exact plan/plan door/handoff/manifest/recipe ordinary read and hash checks; no source writes then."
+    },
+    {
+      "result": "30e675",
+      "operation": "python3 stdin: full8400 assignment and9387 source door exact read/hash."
+    },
+    {
+      "result": "78f867",
+      "operation": "python3 stdin: full15311 public adverse door, r1 manifest/checks and companion/crosswalk read; oversized displayed result truncated."
+    },
+    {
+      "result": "430bd2",
+      "operation": "python3 stdin: targeted r1 manifest fields, full INERT and source locator/crosswalk samples."
+    },
+    {
+      "result": "e3db72",
+      "operation": "python3 stdin: finite r1→r2 textual correction, AST/extraction/budget checks, exclusive paired save and full readback."
+    },
+    {
+      "result": "e6e10b",
+      "operation": "python3 stdin: exact4574 correction read/hash; guard literal assignments and relevant crosswalk rows."
+    },
+    {
+      "result": "405759",
+      "operation": "python3 stdin: exact admitted r3 three components/root/FINAL manifest identity reads."
+    },
+    {
+      "result": "475e7c",
+      "operation": "python3 stdin: exact r1 crosswalk rows17–28 locator read."
+    },
+    {
+      "result": "0c503c",
+      "operation": "python3 stdin: body marker syntax and exact body manifest/source-role read."
+    },
+    {
+      "result": "current assembly",
+      "operation": "python3 stdin: pinned regular-source reads; one precisely allowed Git show to memory; body/AST/crosswalk/package/budget checks; six in-memory patch reconstructions; eight exclusive component/delta saves, followed by manifest/inert saves/readbacks."
+    }
+  ]
+}

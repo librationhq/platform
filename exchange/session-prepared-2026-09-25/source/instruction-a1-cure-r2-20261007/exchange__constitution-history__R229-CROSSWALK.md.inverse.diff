@@ -1,0 +1,1016 @@
+--- inactive-a1-r2/exchange/constitution-history/R229-CROSSWALK.md
++++ frozen-r3/exchange/constitution-history/R229-CROSSWALK.md
+@@ -12,13 +12,13 @@
+   "sources": {
+     "3_Engineering.md": {
+       "bytes": 213826,
+-      "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+-      "lines": 1111
++      "lines": 1111,
++      "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+     },
+     "constitution/EXECUTABLES.md": {
+-      "bytes": 79099,
+-      "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1",
+-      "lines": 1498
++      "bytes": 69289,
++      "lines": 1326,
++      "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+     }
+   },
+   "authority": {
+@@ -47,7 +47,7 @@
+       "path": "constitution/EXECUTABLES.md",
+       "span": [
+         0,
+-        1498
++        1326
+       ]
+     },
+     {
+@@ -557,20 +557,20 @@
+       ],
+       "new": [
+         879,
+-        1103
++        933
+       ],
+       "destinations": [
+         {
+           "path": "constitution/EXECUTABLES.md",
+           "span": [
+             6,
+-            230
++            60
+           ]
+         }
+       ],
+       "old_sha256": "6973d26ce6f41c99a952ead3127ae4419afd6c4eba536fbca8abe96b6cd2dfa1",
+-      "new_sha256": "fa5056582e328724137166892e125227589d386f3ec9058548196c99656821b0",
+-      "basis": "Inactive A1 r2 descriptor materialization, explicit special-mode ineligibility, ordinary-mode preservation and truthful operation/closure interface; prior instruction migration unchanged; not enacted"
++      "new_sha256": "606f55d58311f171a06ae64786ecdf56356228be268efa364de9eaec11cb7a47",
++      "basis": "Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed"
+     },
+     {
+       "kind": "equal",
+@@ -579,15 +579,15 @@
+         844
+       ],
+       "new": [
+-        1103,
+-        1104
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            230,
+-            231
++        933,
++        934
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            60,
++            61
+           ]
+         }
+       ],
+@@ -602,21 +602,21 @@
+         845
+       ],
+       "new": [
+-        1104,
+-        1107
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            231,
+-            234
++        934,
++        935
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            61,
++            62
+           ]
+         }
+       ],
+       "old_sha256": "df70a46fd18f0f5f2ed850b12d785b65af1d9054cb92665c2c85c2fa1ee7e9d0",
+-      "new_sha256": "e5b1a14cd77f85ae8a0afd85488fb39d705531ae88ad2fd600cff588953ade8c",
+-      "basis": "Inactive A1 r2 descriptor materialization, explicit special-mode ineligibility, ordinary-mode preservation and truthful operation/closure interface; prior instruction migration unchanged; not enacted"
++      "new_sha256": "ecda1ab8f35d872d4f3e7aad63ec117ef50be3b7b17376a0f9929ed2c2fb0dd2",
++      "basis": "Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed"
+     },
+     {
+       "kind": "equal",
+@@ -625,15 +625,15 @@
+         850
+       ],
+       "new": [
+-        1107,
+-        1112
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            234,
+-            239
++        935,
++        940
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            62,
++            67
+           ]
+         }
+       ],
+@@ -648,15 +648,15 @@
+         851
+       ],
+       "new": [
+-        1112,
+-        1113
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            239,
+-            240
++        940,
++        941
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            67,
++            68
+           ]
+         }
+       ],
+@@ -671,15 +671,15 @@
+         877
+       ],
+       "new": [
+-        1113,
+-        1139
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            240,
+-            266
++        941,
++        967
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            68,
++            94
+           ]
+         }
+       ],
+@@ -694,15 +694,15 @@
+         877
+       ],
+       "new": [
+-        1139,
+-        1141
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            266,
+-            268
++        967,
++        969
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            94,
++            96
+           ]
+         }
+       ],
+@@ -717,15 +717,15 @@
+         966
+       ],
+       "new": [
+-        1141,
+-        1230
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            268,
+-            357
++        969,
++        1058
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            96,
++            185
+           ]
+         }
+       ],
+@@ -740,15 +740,15 @@
+         967
+       ],
+       "new": [
+-        1230,
+-        1231
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            357,
+-            358
++        1058,
++        1059
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            185,
++            186
+           ]
+         }
+       ],
+@@ -763,15 +763,15 @@
+         975
+       ],
+       "new": [
+-        1231,
+-        1239
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            358,
+-            366
++        1059,
++        1067
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            186,
++            194
+           ]
+         }
+       ],
+@@ -786,15 +786,15 @@
+         976
+       ],
+       "new": [
+-        1239,
+-        1240
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            366,
+-            367
++        1067,
++        1068
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            194,
++            195
+           ]
+         }
+       ],
+@@ -809,15 +809,15 @@
+         1168
+       ],
+       "new": [
+-        1240,
+-        1432
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            367,
+-            559
++        1068,
++        1260
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            195,
++            387
+           ]
+         }
+       ],
+@@ -832,15 +832,15 @@
+         1169
+       ],
+       "new": [
+-        1432,
+-        1433
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            559,
+-            560
++        1260,
++        1261
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            387,
++            388
+           ]
+         }
+       ],
+@@ -855,15 +855,15 @@
+         1179
+       ],
+       "new": [
+-        1433,
+-        1443
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            560,
+-            570
++        1261,
++        1271
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            388,
++            398
+           ]
+         }
+       ],
+@@ -878,15 +878,15 @@
+         1189
+       ],
+       "new": [
+-        1443,
+-        1457
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            570,
+-            584
++        1271,
++        1285
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            398,
++            412
+           ]
+         }
+       ],
+@@ -901,15 +901,15 @@
+         1191
+       ],
+       "new": [
+-        1457,
+-        1459
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            584,
+-            586
++        1285,
++        1287
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            412,
++            414
+           ]
+         }
+       ],
+@@ -924,15 +924,15 @@
+         1193
+       ],
+       "new": [
+-        1459,
+-        1498
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            586,
+-            625
++        1287,
++        1326
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            414,
++            453
+           ]
+         }
+       ],
+@@ -947,15 +947,15 @@
+         1195
+       ],
+       "new": [
+-        1498,
+-        1500
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            625,
+-            627
++        1326,
++        1328
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            453,
++            455
+           ]
+         }
+       ],
+@@ -970,15 +970,15 @@
+         1210
+       ],
+       "new": [
+-        1500,
+-        1506
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            627,
+-            633
++        1328,
++        1334
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            455,
++            461
+           ]
+         }
+       ],
+@@ -993,15 +993,15 @@
+         1211
+       ],
+       "new": [
+-        1506,
+-        1507
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            633,
+-            634
++        1334,
++        1335
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            461,
++            462
+           ]
+         }
+       ],
+@@ -1016,15 +1016,15 @@
+         1212
+       ],
+       "new": [
+-        1507,
+-        1508
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            634,
+-            635
++        1335,
++        1336
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            462,
++            463
+           ]
+         }
+       ],
+@@ -1039,15 +1039,15 @@
+         1213
+       ],
+       "new": [
+-        1508,
+-        1509
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            635,
+-            636
++        1336,
++        1337
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            463,
++            464
+           ]
+         }
+       ],
+@@ -1062,15 +1062,15 @@
+         1221
+       ],
+       "new": [
+-        1509,
+-        1515
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            636,
+-            642
++        1337,
++        1343
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            464,
++            470
+           ]
+         }
+       ],
+@@ -1085,15 +1085,15 @@
+         1301
+       ],
+       "new": [
+-        1515,
+-        1595
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            642,
+-            722
++        1343,
++        1423
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            470,
++            550
+           ]
+         }
+       ],
+@@ -1108,15 +1108,15 @@
+         1302
+       ],
+       "new": [
+-        1595,
+-        1596
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            722,
+-            723
++        1423,
++        1424
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            550,
++            551
+           ]
+         }
+       ],
+@@ -1131,15 +1131,15 @@
+         1352
+       ],
+       "new": [
+-        1596,
+-        1646
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            723,
+-            773
++        1424,
++        1474
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            551,
++            601
+           ]
+         }
+       ],
+@@ -1154,15 +1154,15 @@
+         1353
+       ],
+       "new": [
+-        1646,
+-        1647
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            773,
+-            774
++        1474,
++        1475
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            601,
++            602
+           ]
+         }
+       ],
+@@ -1177,15 +1177,15 @@
+         2070
+       ],
+       "new": [
+-        1647,
+-        2364
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            774,
+-            1491
++        1475,
++        2192
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            602,
++            1319
+           ]
+         }
+       ],
+@@ -1200,15 +1200,15 @@
+         2070
+       ],
+       "new": [
+-        2364,
+-        2371
+-      ],
+-      "destinations": [
+-        {
+-          "path": "constitution/EXECUTABLES.md",
+-          "span": [
+-            1491,
+-            1498
++        2192,
++        2199
++      ],
++      "destinations": [
++        {
++          "path": "constitution/EXECUTABLES.md",
++          "span": [
++            1319,
++            1326
+           ]
+         }
+       ],
+@@ -1223,8 +1223,8 @@
+         2073
+       ],
+       "new": [
+-        2371,
+-        2374
++        2199,
++        2202
+       ],
+       "destinations": [
+         {
+@@ -1246,8 +1246,8 @@
+         2074
+       ],
+       "new": [
+-        2374,
+-        2375
++        2202,
++        2203
+       ],
+       "destinations": [
+         {
+@@ -1269,8 +1269,8 @@
+         2087
+       ],
+       "new": [
+-        2375,
+-        2388
++        2203,
++        2216
+       ],
+       "destinations": [
+         {
+@@ -1292,8 +1292,8 @@
+         2087
+       ],
+       "new": [
+-        2388,
+-        2389
++        2216,
++        2217
+       ],
+       "destinations": [
+         {
+@@ -1315,8 +1315,8 @@
+         2104
+       ],
+       "new": [
+-        2389,
+-        2406
++        2217,
++        2234
+       ],
+       "destinations": [
+         {
+@@ -1338,8 +1338,8 @@
+         2104
+       ],
+       "new": [
+-        2406,
+-        2409
++        2234,
++        2237
+       ],
+       "destinations": [
+         {
+@@ -1361,8 +1361,8 @@
+         2155
+       ],
+       "new": [
+-        2409,
+-        2460
++        2237,
++        2288
+       ],
+       "destinations": [
+         {
+@@ -1384,8 +1384,8 @@
+         2156
+       ],
+       "new": [
+-        2460,
+-        2461
++        2288,
++        2289
+       ],
+       "destinations": [
+         {
+@@ -1407,8 +1407,8 @@
+         2169
+       ],
+       "new": [
+-        2461,
+-        2474
++        2289,
++        2302
+       ],
+       "destinations": [
+         {
+@@ -1430,8 +1430,8 @@
+         2169
+       ],
+       "new": [
+-        2474,
+-        2475
++        2302,
++        2303
+       ],
+       "destinations": [
+         {
+@@ -1453,8 +1453,8 @@
+         2186
+       ],
+       "new": [
+-        2475,
+-        2492
++        2303,
++        2320
+       ],
+       "destinations": [
+         {
+@@ -1476,8 +1476,8 @@
+         2187
+       ],
+       "new": [
+-        2492,
+-        2493
++        2320,
++        2321
+       ],
+       "destinations": [
+         {
+@@ -1499,8 +1499,8 @@
+         2190
+       ],
+       "new": [
+-        2493,
+-        2496
++        2321,
++        2324
+       ],
+       "destinations": [
+         {
+@@ -1522,8 +1522,8 @@
+         2191
+       ],
+       "new": [
+-        2496,
+-        2498
++        2324,
++        2326
+       ],
+       "destinations": [
+         {
+@@ -1545,8 +1545,8 @@
+         2196
+       ],
+       "new": [
+-        2498,
+-        2503
++        2326,
++        2331
+       ],
+       "destinations": [
+         {
+@@ -1568,8 +1568,8 @@
+         2198
+       ],
+       "new": [
+-        2503,
+-        2505
++        2331,
++        2333
+       ],
+       "destinations": [
+         {
+@@ -1591,8 +1591,8 @@
+         2202
+       ],
+       "new": [
+-        2505,
+-        2509
++        2333,
++        2337
+       ],
+       "destinations": [
+         {
+@@ -1614,8 +1614,8 @@
+         2202
+       ],
+       "new": [
+-        2509,
+-        2510
++        2337,
++        2338
+       ],
+       "destinations": [
+         {
+@@ -1637,8 +1637,8 @@
+         2263
+       ],
+       "new": [
+-        2510,
+-        2571
++        2338,
++        2399
+       ],
+       "destinations": [
+         {
+@@ -1660,8 +1660,8 @@
+         2263
+       ],
+       "new": [
+-        2571,
+-        2572
++        2399,
++        2400
+       ],
+       "destinations": [
+         {
+@@ -1683,8 +1683,8 @@
+         2281
+       ],
+       "new": [
+-        2572,
+-        2590
++        2400,
++        2418
+       ],
+       "destinations": [
+         {
+@@ -1706,8 +1706,8 @@
+         2282
+       ],
+       "new": [
+-        2590,
+-        2591
++        2418,
++        2419
+       ],
+       "destinations": [
+         {
+@@ -1729,8 +1729,8 @@
+         2300
+       ],
+       "new": [
+-        2591,
+-        2609
++        2419,
++        2437
+       ],
+       "destinations": [
+         {
