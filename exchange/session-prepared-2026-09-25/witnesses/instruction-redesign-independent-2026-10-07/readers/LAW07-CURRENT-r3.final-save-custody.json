@@ -1,0 +1,100 @@
+{
+  "schema": "LAW07-CURRENT-r3-external-terminal-save-custody-v1",
+  "received_from": "/root/law07_current_r3_oct8",
+  "custodian": "/root",
+  "record_prepared_at_utc": "2026-10-07 22:30:14 UTC",
+  "provenance": "The original reader supplied this typed request/return representation in its live final handback and stated that its complete inverse matched the still-retained operation27. Root received that handback; root did not operate the reader's tool call. Independent inspection is pending.",
+  "received_pair": {
+    "schema": "LAW07-CURRENT-r3-terminal-save-pair-v1",
+    "actual_retained_full_round_trip_equality": true,
+    "aliases_reference": {
+      "file": "LAW07-CURRENT-r3.json",
+      "bytes": 81781,
+      "sha256": "c41bad716fd2147716f56bdd29acbf806f6335e65284a8e147c03ea89809e1ad",
+      "json_pointer": "/path_alias_representation/aliases"
+    },
+    "capture": {
+      "operation": 27,
+      "tool": "exec_command",
+      "actual_request": {
+        "cmd": {
+          "type": "exact_byte_payload_string",
+          "parts": [
+            {
+              "type": "path_alias_string",
+              "parts": [
+                {
+                  "literal": "python3 -c 'import os,pathlib,stat,json,hashlib\np=pathlib.Path(\""
+                },
+                {
+                  "alias": "CONTINUATION_CHECKOUT"
+                },
+                {
+                  "literal": "/exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.json\")\nb="
+                }
+              ]
+            },
+            {
+              "payload": {
+                "file": "LAW07-CURRENT-r3.json",
+                "bytes": 81781,
+                "sha256": "c41bad716fd2147716f56bdd29acbf806f6335e65284a8e147c03ea89809e1ad",
+                "transforms": [
+                  "json_string_literal",
+                  "shell_singlequote_content"
+                ]
+              }
+            },
+            {
+              "type": "path_alias_string",
+              "parts": [
+                {
+                  "literal": ".encode('\\''utf-8'\\'')\nuid=os.getuid()\nfor parent in reversed(p.parents):\n if not parent.exists(): parent.mkdir(mode=0o700)\n st=parent.lstat()\n if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or st.st_uid!=uid and str(parent) not in ['\\''/'\\'','\\''/Users'\\'']: raise RuntimeError('\\''Unsafe parent ownership/type'\\'')\nif p.exists() or p.is_symlink(): raise RuntimeError('\\''Occupied destination'\\'')\nassert b'\\''"
+                },
+                {
+                  "alias": "ACCOUNT_PATH_ROOT"
+                },
+                {
+                  "literal": "'\\'' not in b and b'\\''"
+                },
+                {
+                  "alias": "ACCOUNT_LABEL"
+                },
+                {
+                  "literal": "'\\'' not in b\ndoc=json.loads(b)\nals=doc['\\''path_alias_representation'\\'']['\\''aliases'\\'']\ndef inverse(x):\n if isinstance(x,dict) and x.get('\\''type'\\'')=='\\''exact_byte_payload_string'\\'':\n  result=[]\n  for part in x['\\''parts'\\'']:\n   if '\\''payload'\\'' not in part: result.append(inverse(part));continue\n   spec=part['\\''payload'\\''];raw=(p.parent/spec['\\''file'\\'']).read_bytes();assert len(raw)==spec['\\''bytes'\\''] and hashlib.sha256(raw).hexdigest()==spec['\\''sha256'\\''];text=raw.decode('\\''utf-8'\\'')\n   for transform in spec['\\''transforms'\\'']:\n    if transform=='\\''json_string_literal'\\'': text=json.dumps(text,ensure_ascii=False,separators=('\\'','\\'','\\'':'\\''))\n    elif transform=='\\''shell_singlequote_content'\\'': text=text.replace(chr(39),chr(39)+chr(92)+chr(39)+chr(39))\n    else: raise RuntimeError('\\''Unknown transform'\\'')\n   result.append(text)\n  return '\\'''\\''.join(result)\n if isinstance(x,dict) and x.get('\\''type'\\'')=='\\''path_alias_string'\\'': return '\\'''\\''.join(part['\\''literal'\\''] if '\\''literal'\\'' in part else '\\'''\\''.join(chr(v) for v in next(a for a in als if a['\\''role'\\'']==part['\\''alias'\\''])['\\''unicode_scalars'\\'']) for part in x['\\''parts'\\''])\n if isinstance(x,str): return x\n if isinstance(x,list): return [inverse(v) for v in x]\n if isinstance(x,dict): return {k:inverse(v) for k,v in x.items()}\n return x\ndef ident(x):\n r=json.dumps(x,ensure_ascii=False,sort_keys=True,separators=('\\'','\\'','\\'':'\\'')).encode('\\''utf-8'\\'');return {'\\''encoding'\\'':'\\''canonical-json-utf8-sortkeys-compact'\\'','\\''bytes'\\'':len(r),'\\''sha256'\\'':hashlib.sha256(r).hexdigest()}\nids=[]\nfor capture in doc['\\''captures'\\'']:\n original=inverse(capture);out=original['\\''complete_returned_object'\\''].get('\\''output'\\'','\\'''\\'').encode('\\''utf-8'\\'');ids.append({'\\''operation'\\'':original['\\''operation'\\''],'\\''request_identity'\\'':ident(original['\\''actual_request'\\'']),'\\''returned_object_identity'\\'':ident(original['\\''complete_returned_object'\\'']),'\\''output_identity'\\'':{'\\''encoding'\\'':'\\''utf-8'\\'','\\''bytes'\\'':len(out),'\\''sha256'\\'':hashlib.sha256(out).hexdigest()}})\nassert b'\\''"
+                },
+                {
+                  "alias": "ACCOUNT_PATH_ROOT"
+                },
+                {
+                  "literal": "'\\'' not in b and b'\\''"
+                },
+                {
+                  "alias": "ACCOUNT_LABEL"
+                },
+                {
+                  "literal": "'\\'' not in b\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'\\''wb'\\'') as f: f.write(b);f.flush();os.fsync(f.fileno())\nst=p.lstat()\nassert stat.S_ISREG(st.st_mode) and st.st_uid==uid and stat.S_IMODE(st.st_mode)==0o600\nr=p.read_bytes()\nassert r==b\nprint(json.dumps({'\\''saved'\\'':p.name,'\\''bytes'\\'':len(r),'\\''sha256'\\'':hashlib.sha256(r).hexdigest(),'\\''mode'\\'':oct(stat.S_IMODE(st.st_mode)),'\\''owner_uid'\\'':st.st_uid,'\\''non_symlink'\\'':True,'\\''full_readback_equal'\\'':True,'\\''captures'\\'':[c['\\''operation'\\''] for c in doc['\\''captures'\\'']],'\\''actual_object_identities'\\'':ids},ensure_ascii=False))\n'"
+                }
+              ]
+            }
+          ]
+        },
+        "sandbox_permissions": "require_escalated",
+        "justification": "May I save the founder-authorized LAW07 CURRENT-r3 witness record exclusively under its named continuation-checkout family?",
+        "max_output_tokens": 6000
+      },
+      "complete_returned_object": {
+        "chunk_id": "3f3ad5",
+        "wall_time_seconds": 0.000007417,
+        "exit_code": 0,
+        "original_token_count": 440,
+        "output": "{\"saved\": \"LAW07-CURRENT-r3.json\", \"bytes\": 81781, \"sha256\": \"c41bad716fd2147716f56bdd29acbf806f6335e65284a8e147c03ea89809e1ad\", \"mode\": \"0o600\", \"owner_uid\": 501, \"non_symlink\": true, \"full_readback_equal\": true, \"captures\": [1, 2, 26], \"actual_object_identities\": [{\"operation\": 1, \"request_identity\": {\"encoding\": \"canonical-json-utf8-sortkeys-compact\", \"bytes\": 566, \"sha256\": \"c2106ebfee557c9b9feef11e65860154d66289f65e9e787a57e567520b6ba033\"}, \"returned_object_identity\": {\"encoding\": \"canonical-json-utf8-sortkeys-compact\", \"bytes\": 16177, \"sha256\": \"a136a723e1f09aa99dcf844d5a1b5806658668d49835cac8c7b6bb7708ef0be8\"}, \"output_identity\": {\"encoding\": \"utf-8\", \"bytes\": 15197, \"sha256\": \"a270af68c45bf3bee0457bb481f9031751ad348b20b454c4424faf6ab74d9015\"}}, {\"operation\": 2, \"request_identity\": {\"encoding\": \"canonical-json-utf8-sortkeys-compact\", \"bytes\": 1050, \"sha256\": \"c7ea861b440a5b03157ea94b8eaf9cef41ac14618682339367c085edcfd8d433\"}, \"returned_object_identity\": {\"encoding\": \"canonical-json-utf8-sortkeys-compact\", \"bytes\": 3939, \"sha256\": \"755c0ec2a47cfb6b25208953d85921815ffc328153b7f0b344cb676ec33c23be\"}, \"output_identity\": {\"encoding\": \"utf-8\", \"bytes\": 3768, \"sha256\": \"bc267c1fdfb2d6e5dbc0d0fc1769db3db616e0043d76ed1906a055bd1e9e3deb\"}}, {\"operation\": 26, \"request_identity\": {\"encoding\": \"canonical-json-utf8-sortkeys-compact\", \"bytes\": 203699, \"sha256\": \"a822282f4a805702844365faed5867bc66065901752134bead50b4c72ff42aa0\"}, \"returned_object_identity\": {\"encoding\": \"canonical-json-utf8-sortkeys-compact\", \"bytes\": 4711, \"sha256\": \"eb948db46cb3f6d2c8446d187bdc9bc92d8ba0bb001051b88e146c3d4fe1d5f9\"}, \"output_identity\": {\"encoding\": \"utf-8\", \"bytes\": 4276, \"sha256\": \"45f9dad98cb996524062d9fcac08e7f75c565bc988dd16c1e24b534fe2585b85\"}}]}\n"
+      }
+    }
+  },
+  "limits": [
+    "This external record does not supply missing outer functions.exec or coordination wrapper captures.",
+    "The original reader's full-round-trip equality is attributed to that reader, not an independent comparison against memory root cannot inspect.",
+    "This save establishes preservation only; no instruction, product, main or reproduction acceptance is claimed."
+  ]
+}
