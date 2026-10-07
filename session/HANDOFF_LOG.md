@@ -2193,3 +2193,9 @@ Root operated five exact lifecycle controls once697a5f, outer0; actual results a
 ### 2026-10-07 16:40:46 UTC — complete bounded A1 lifecycle result
 
 Five lifecycle controls, actual post-exit retention, separate same-root cleanup2d3e5b outer0 and final receipts are independently/root accepted at their finite scope. See exchange/CODEX-INSTRUCTION-A1-LIFECYCLE-CONTROLS-FINAL-RESULT-DOOR-2026-10-07.md,8053/001b7d0b6a9e4b0a9ad8fc1406c009fae470b5cee991e103f93dc35f293c3776. Current fixture absent; private evidence remains. Finish reviewed exact local checkpoint before six pending native qualifications. No further runtime armed, no sealed/main/remote/platform claim. Q74/Q81/Q82/Q83 pending; prior Q80 archive remains settled. New current-state references supersede earlier cleanup-pending prose additively.
+
+### 2026-10-07 17:31:01 UTC — First remaining A1 native lifecycle closed
+
+Previous exact29-file local checkpoint is f1c803894befcf1a9a369cc114f5f35c655df5c3; root736286 verified commit/index/working equality and tracked cleanliness, with unrelated untracked work preserved and no push. CURE_GITIGNORE now has independently accepted real symlink-refusal collection7261bf, retained original55-object population, separate successful cleanup05ecb6, empty fixture root and unchanged sources/evidence. Final result door16333/9f1742f79b230c74d3e1e64810bd87744e497f27123c6a665dcdb0f6405f0e2e; complete root join and next actions are in the same-time root review and handoff tail.
+
+Checkpoint the exact three ordinary doors/four state appends, then freshly qualify the existing PARENT-r2 invocation under the common six-command door. Other four native/parser proposals and five modeled product controls remain unrun. Old r1 commands unarmed; prior accepted evidence reused. Raw evidence local/private; no live new programme, main change, remote backup, amendment or platform completion claim. Q74/Q81/Q82/Q83 remain pending, Q80 settled, specific holds intact.
