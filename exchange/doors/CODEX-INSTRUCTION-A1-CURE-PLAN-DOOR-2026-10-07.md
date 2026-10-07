@@ -1,0 +1,60 @@
+# A1 finite inactive cure plan door
+
+## Scope and disposition
+
+Source-only plan review by /root/instruction_reader_results_r4_door, distinct from product maker /root/instruction_cure_maker_r1. The reviewer authored the independent A1 witness and does not accept its actual result. The different checker's public adverse-baseline disposition is reused at its stated scope. T2 ordinary report work; effect cliff off. No executable cure existed at initial plan review; no product source was changed or run.
+
+Original plan13168/0ccb6c640c6c4c5c5c73a07d5610a9876d330260eec2aa1bd1ee40a8fb03df36 and different-checker result door15311/8ac169866ead07b537c1f1c0018dea909c43377d10ba65cc2dde92dad3dce155 were read completely28e9c8. The result checker /root/instruction_checkpoint_current_door accepts only the meaningful adverse baseline: original recipe rc0 followed LOOP_LEAF, changed fictional referent bytes and mode0600→0711, and failed the intended outer refusal assertion. It explicitly preserves incomplete/held fixture state, earlier effects, narrow raw-source coverage and lack of independent process-image/descendant telemetry. This plan reviewer did not reopen the three private captures, dispatch records, failed fixture or runtime. No new empirical verdict is supplied.
+
+## Mechanism finding
+
+The plan preserves authentic runpy/validated_constitution/gate main(snapshot), source-current checks, five embedded bodies and output names. The real source remains DRAFT/null; INERT_TEST_ONLY is fixture authority only. All five fixed destination namespaces/leaves must be preflighted before content or mode changes, with anchored owned root/parent descriptors, nonsymlink directories and owned single-link regular leaves. Acquisition uses no-follow/non-truncating opens, exclusive creation for declared absence, expected identity checks and retained descriptors. Unsupported primitives fail closed. All leaves are acquired before existing-content truncation. Contents, readback and loop fchmod use the retained leaf descriptors; final named/parent identities and source currentness are rechecked.
+
+This directly addresses the admitted pathname-write/chmod escape. It supplies neither atomic all-five semantics nor hostile concurrent-parent/hardlink protection. The exclusive-custodian limitation and absence of universal containment/durability/rollback claims are explicit and necessary.
+
+Successful materialization must be decided only after complete content writes/readbacks, intended mode verification, endpoint/source checks and every required descriptor close. An acquisition/creation/truncation/write/readback/fchmod/final-check/close failure produces incomplete/nonzero outcome and the actual prior effects. Positive short writes continue until complete with progress recorded; zero/error returns do not earn completion. Close failures retain the original primary failure and each observed close failure, without retry/rollback or an invented successful closure. This is an implementation acceptance condition, not observed cure behavior.
+
+## Budget and authority citation
+
+A targeted read of exact admitted proposed root213826/2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290 at lines177–196 was completed1ea472. The earlier broad rg locatorf1bd94 was truncated and is not credited as complete clause evidence.
+
+E4.4 retains the≤1500-line root duty. E4.5 expressly supersedes the former single-document counting boundary, preserves other duties, and gives component/combined byte and physical-line budgets: root≤256KiB/1500, companion≤96KiB/1500, combined≤320KiB/3000. Thus the plan's E4.5-budget citation is accurate for the frozen proposal. No E4.4-only correction is justified. Exact measured budgets and whole readable source remain required; no omitted duty/minification is a cure. Prospective limits are not actual enactment authority.
+
+## Required source/input changes and evidence
+
+Companion recipe, necessary guard package/crosswalk pins and complete public crosswalk source/span joins move coherently. Root213826/2d709..., Card, Vision, history, five bodies, five-body manifest/seal and Registry body-seal stay exact. Guard source changes must carry their own exact identity and inverse. Applicable component forward/inverse deltas may be prepared from admitted public bytes; old coordinate-bearing full inverse/archive and frozen Q80 subject remain held. The earlier complete-manifest inventory is an eventual dependency, not permission to regenerate/export held material. Existing twelve A3/A4 package files and frozen r3 remain untouched.
+
+A different witness/binding hand must nominate the exact corrected companion/guard/crosswalk/recipe and transparently update synthetic snapshot/package/crosswalk/source bindings and constructor applicability. Pin changes are not test evidence. Preserve every incumbent assertion and first-failure chronology. The prior intact positive only establishes original-source behavior and cannot stand as a corrected-source result.
+
+Necessary next observations are a fresh corrected intact positive and the unchanged LOOP_LEAF adverse assertion under new exact source/command/resources. To substantiate existing-regular-target mode preservation, the positive must explicitly nominate existing owned single-link regular targets; an absent-target creation case alone cannot establish existing-target behavior. Missing-parent/leaf creation and partial-failure effects need their own applicable evidence. .gitignore-leaf and parent-link variants remain named queued witness work, unobserved/ungranted. A LOOP_LEAF pass gives no acceptance of those variants. Single-link refusal and replacement/fault/close behavior remain scoped code claims unless independently witnessed; no hostile race result may be invented.
+
+Inactive executable-cure authoring and independently authored witness/parser/binding successors are separate next preparation outcomes. Neither is a runtime launch. Different/root complete source review, exact command/runtime/capture/grant qualification and different actual-result review precede empirical credit. Mandatory future fresh Astra review and pre-change control/amendment review remain separate; this source-plan door is not either review and supplies no seating, installed regression/gate, full CI/formal-arc, public restoration, landing or main claim.
+
+No private read, source/helper/fixture/recipe/runtime execution, active product/sealed edit, C/Git mutation, provider/network/paid/acquisition, cleanup or publication occurred.
+
+## Exact final plan and operation interface
+
+Final reviewed plan is23720 bytes / SHA25685da9a539b913b1fd206b8c45debcecfe2fe730ef68d97bc9b4110d44c42646a. Its original13168-byte prefix retains SHA2560ccb6c640c6c4c5c5c73a07d5610a9876d330260eec2aa1bd1ee40a8fb03df36 exactly. Complete10552-byte schema suffix read8b183e exit0. The qualified plan preserves the earlier pending-disposition text as history; the independent public adverse-baseline verdict is now available as the separate prerequisite named above.
+
+READY for root's separately assigned ordinary INACTIVE executable-cure authoring, with the following interface binding. This is neither executable-cure/source acceptance nor permission to launch a future witness.
+
+The exact original recipe_effects helper246–257 was readc4066d. It selects one outcome-stream effects frame and enforces exactly six list-valued keys. The final plan preserves all six incumbent fields, prefixes and list-entry meanings, including mode before/requested/chmod-attempted/chmod-returned/observed facts. Relevant original mode/receipt code readfda6ae confirms the mode entry exists before its before-stat operation, with unknown values initialized honestly. The current LOOP_LEAF assertion/capture sequence696–791 was read543cfc at existing source applicability; no private result was inspected.
+
+No seventh effects key or weakened recipe_effects parser is allowed. The new exact one-line frame is materialization operations v1: followed by compact duplicate-free UTF-8 JSON and LF. It appears once on the same outcome stream after all descriptor closure handling. Its four exact keys are schema, outcome, primary_error and events; schema is LIBRATION-MATERIALIZE-OPERATIONS-v1. Its ten op-specific data schemas are qualify, root_open, parent_create, parent_open, leaf_open, truncate, write, readback, mode and close. Each event has seven exact fields with contiguous actual-attempt id, legal fixed path, unique logical handle, returned/failed/unknown status, exact data and observed error/null. Every actual returned open is registered before subsequent verification and receives one reverse-order close attempt. A later failed verification does not erase an earlier actual return/effect.
+
+The appendix explicitly makes success/rc0 contingent on all five body writes/readbacks, mode/source/namespace checks and every close returning. First close error becomes primary only if no earlier error exists; all other close errors remain in close events. Unknown/failed operations, unmatched qualification/readback, zero/invalid write return or unresolved close prevent success. Positive short writes preserve progress and continue; creation and truncation already count as actual effects, with uncertainty retained on failures. The record supplies no durability/rollback/hostile-host proof. Raw primary exception text stays in its existing private failure receipt rather than entering ordinary reports.
+
+Required independently authored parser/witness delta is concrete and separate from product code:
+- Retain recipe_effects, all six effect fields and every original refusal/referent/source/target assertion.
+- Add one dedicated strict operation-frame parser for the corrected recipe only. Require exactly one frame on the selected outcome stream, exact four/seven-key schemas, duplicate-free JSON, the fixed version/path/op populations, exact op-specific keys/types and contiguous order/handle/status/error consistency.
+- Check reported primary/outcome against actual return and incumbent receipt. Join write offsets/progress/readback sizes to exact captured bodies; validate one close per acquired handle and no success before all required returns. Missing/partial/extra/malformed frames are apparatus/capture failure, not expected product refusal or a pass.
+- Retain the complete raw child return/streams and independently observed source/target/referent/directory effects before parser/assertion failure. Product self-report alone earns no behavioral credit.
+- Update only necessary corrected-source/recipe/binding/parser applicability under exact new identities. Historical evidence and the old parser retain their original source scope.
+
+The existing LOOP_LEAF witness additionally requires rc1, no success prefix, loop.sh in the diagnostic and a destination-specific symlink/symbolic-link/nofollow reason, with full referent byte/mode/metadata equality and original source-currentness predicates. The executable producer must report its actual refusal reason so these unchanged assertions remain meaningful. It must not be made to pass through an unrelated failure or by weakening assertions.
+
+This final schema resolves the concrete interface gap. No speculative dispatcher/framework, automatic cohort chain, numerical/run-bound change or fresh runtime grant is introduced. New regular-positive, queued .gitignore/parent coverage and any fault evidence remain separately authored/qualified outcomes with their original limits.
+
+One local JavaScript save-wrapper naming SyntaxError occurred before any nested tool dispatch. No native command or report write ran in that attempt, and no guard refusal occurred. The corrected ordinary save uses the same assigned destination and unchanged review text.
+
+STOP after this ordinary plan door. Root and different reviewers must inspect the eventual complete executable source and independent witness/input delta; mandatory fresh Astra/control-amendment and all seating/restoration/actual-result obligations remain outstanding.
