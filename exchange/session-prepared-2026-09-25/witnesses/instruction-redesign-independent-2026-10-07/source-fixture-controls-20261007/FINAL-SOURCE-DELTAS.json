@@ -1,0 +1,70 @@
+{
+  "binding_predecessor": {
+    "bytes": 8316,
+    "sha256": "f85da71dbed43cbefa9b77d6085c7f3de2c08cca3023b08e8676bf6e62022573"
+  },
+  "binding_successor": {
+    "bytes": 8282,
+    "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"
+  },
+  "bootstrap_inverse_exact": true,
+  "bootstrap_predecessor": {
+    "bytes": 17509,
+    "sha256": "00eec6bd9bba956d02e1cc0cf235d2db427d3c2c0d7a53feb5f78587aa4af7c3"
+  },
+  "bootstrap_replacements": [
+    {
+      "new": "SELF = 'run_source_fixture_controls.r2.py.proposed'",
+      "old": "SELF = \"run_source_fixture_controls.py.proposed\""
+    },
+    {
+      "new": "WITNESS = 'test_source_fixture_controls.r3.py.proposed'",
+      "old": "WITNESS = \"test_source_fixture_controls.r2.py.proposed\""
+    },
+    {
+      "new": "WITNESS_PIN = {'bytes': 19675, 'sha256': 'b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a'}",
+      "old": "WITNESS_PIN = {\"bytes\":19623,\"sha256\":\"a7fa0feab41dbb2641790680957a714357a9a702516e23c64ba2b3433e273f3b\"}"
+    },
+    {
+      "new": "BINDING = 'SOURCE-FIXTURE-BINDINGS-r3.json'",
+      "old": "BINDING = \"SOURCE-FIXTURE-BINDINGS-r2.json\""
+    },
+    {
+      "new": "BINDING_PIN = {'bytes': 8282, 'sha256': '4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86'}",
+      "old": "BINDING_PIN = {\"bytes\":8316,\"sha256\":\"f85da71dbed43cbefa9b77d6085c7f3de2c08cca3023b08e8676bf6e62022573\"}"
+    },
+    {
+      "new": "EXPECTED_IDS = ['source_fixture_session_tests.TestLocalRecoveryDefaults.test_gh_default_refuses_remote_probe_before_native_boundary', 'source_fixture_session_tests.TestLocalRecoveryDefaults.test_fetch_default_reads_cached_refs_without_fetch', 'source_fixture_session_tests.TestLocalRecoveryDefaults.test_default_resume_never_reaches_append_boundary', 'source_fixture_session_tests.TestLocalRecoveryDefaults.test_effect_flags_are_requests_and_default_off', 'source_fixture_seal_tests.Section22Seal.test_T0_control_untouched_sandbox_is_green', 'source_fixture_seal_tests.Section22Seal.test_T1_block_moves_and_the_pin_does_not', 'source_fixture_seal_tests.Section22Seal.test_T2_block_moves_and_the_pin_re_seals_in_the_same_act', 'source_fixture_seal_tests.Section22Seal.test_T3_the_pin_moves_alone', 'source_fixture_seal_tests.Section22Seal.test_T5_the_manifest_is_total_over_section22', 'source_fixture_seal_tests.Section22Seal.test_the_two_extractions_agree_block_for_block', 'source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers', 'independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary', 'independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content', 'independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', 'independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift', 'independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults']\nEXPECTED_CONTEXTS = [('source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers', {'block': '.github/workflows/ai-code-gates.yml'}), ('source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers', {'block': '.gitignore'}), ('source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers', {'block': 'evals/run_evals.py'}), ('source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers', {'block': 'evals/statespec_shards.py'}), ('source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers', {'block': 'loop.sh'}), ('independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary', {'case': 'authentic draft'}), ('independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary', {'case': 'changed enforcement root'}), ('independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary', {'case': 'enforcement leaf symlink'}), ('independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content', {'case': 'leaf'}), ('independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content', {'case': 'component'}), ('independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content', {'case': 'repository ancestor'}), ('independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', {'case': 'omitted section21'}), ('independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', {'case': 'stale source'}), ('independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', {'case': 'stale index'}), ('independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', {'case': 'one-line gap'}), ('independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', {'case': 'duplicate span'}), ('independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions', {'case': 'missing whole companion'}), ('independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift', {'case': 'missing history'}), ('independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift', {'case': 'stale history'}), ('independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift', {'case': 'missing crosswalk'}), ('independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift', {'case': 'stale crosswalk'}), ('independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults', {'case': 'removed body'}), ('independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults', {'case': 'extra body'}), ('independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults', {'case': 'malformed opening fence'})]\nPROCESSES = []",
+      "old": "PROCESSES = []"
+    },
+    {
+      "new": "if ids!=EXPECTED_IDS: raise ValueError(\"exact ordered16 direct methods required\")",
+      "old": "if len(ids)!=16 or len(set(ids))!=16: raise ValueError(\"exact selected16 direct methods required\")"
+    },
+    {
+      "new": "expected_events=[e for n in EXPECTED_IDS for e in ([\"start\",n],[\"pass\",n],[\"stop\",n])]",
+      "old": "expected_events=[e for n in ids for e in ([\"start\",n],[\"pass\",n],[\"stop\",n])]"
+    },
+    {
+      "new": "[(r[\"id\"],r[\"parameters\"]) for r in contexts]==EXPECTED_CONTEXTS and all(r[\"status\"]==\"pass\" for r in contexts)",
+      "old": "len(contexts)==24 and all(r[\"status\"]==\"pass\" for r in contexts)"
+    }
+  ],
+  "bootstrap_successor": {
+    "bytes": 22712,
+    "sha256": "649b3cb696377e6c70ebb93270b314afdb7f008aca91c412842c97d1121388f3"
+  },
+  "reason": "Source-preserved flag measured, fixed method/context order checked; no new test, input or numeric bound. Preliminary files retained; no target execution.",
+  "witness_delta": {
+    "new": "                GUARD.assert_snapshot_current(snap)\n                OBSERVATIONS.append({\"case\": case, \"type\": type(caught.exception).__name__,\n",
+    "old": "                OBSERVATIONS.append({\"case\": case, \"type\": type(caught.exception).__name__,\n"
+  },
+  "witness_predecessor": {
+    "bytes": 19623,
+    "sha256": "a7fa0feab41dbb2641790680957a714357a9a702516e23c64ba2b3433e273f3b"
+  },
+  "witness_successor": {
+    "bytes": 19675,
+    "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+  }
+}

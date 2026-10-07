@@ -1,0 +1,39 @@
+{
+  "author_acceptance": false,
+  "files": {
+    "FINAL-SOURCE-DELTAS.json": {
+      "bytes": 8218,
+      "sha256": "23ce9a6f4deeb7672f3f97fbe6e01fcffa75c73e6a1e4f0a122e6207cd31f5f8"
+    },
+    "R2-REQUIRED-INPUT-CORRECTION.json": {
+      "bytes": 1395,
+      "sha256": "ea196e06912212fa3183e7d04de7f4d92a87aaf40ebe9901a1114a7792f17bda"
+    },
+    "SOURCE-FIXTURE-BINDINGS-r3.json": {
+      "bytes": 8282,
+      "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"
+    },
+    "run_source_fixture_controls.r2.py.proposed": {
+      "bytes": 22712,
+      "sha256": "649b3cb696377e6c70ebb93270b314afdb7f008aca91c412842c97d1121388f3"
+    },
+    "test_source_fixture_controls.r3.py.proposed": {
+      "bytes": 19675,
+      "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+    }
+  },
+  "old20_preserved": true,
+  "predecessors_preserved": true,
+  "records": {
+    "COMMAND-PROPOSAL.json": {
+      "bytes": 12159,
+      "sha256": "d6ff5037f9eb0b3d6e011699bf179c03ea34802aff1b0bff2694da90fa7cf5cc"
+    },
+    "HANDOFF.txt": {
+      "bytes": 3763,
+      "sha256": "84af204e3efe81a33552ba61cadfed7c6720c4c89921e4df998a6d33c8c00ab7"
+    }
+  },
+  "source_only_checks": "Inert AST/compile, exact binding/patch/data reconstruction, declared16selectors/24contexts; no target evaluation/tests/native fixtures by author",
+  "status": "INACTIVE_FROZEN_LOCAL_SOURCE_FIXTURE_UNRUN"
+}

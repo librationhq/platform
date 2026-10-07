@@ -1,0 +1,355 @@
+"""Inactive independent fixture controls; author cannot accept their results.
+
+Actual production helpers and existing test assertions remain intact. Synthetic
+fixture authority proves only mechanics and never vests the real DRAFT source.
+"""
+import builtins
+import contextlib
+import copy
+import errno
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+STATE = None
+OBSERVATIONS = []
+GUARD = None
+ORACLE = None
+SESSION = None
+SESSION_TESTS = None
+SEAL_TESTS = None
+PACKAGE = None
+PRIOR = None
+
+RECOVERY_NAMES = (
+    "test_gh_default_refuses_remote_probe_before_native_boundary",
+    "test_fetch_default_reads_cached_refs_without_fetch",
+    "test_default_resume_never_reaches_append_boundary",
+    "test_effect_flags_are_requests_and_default_off")
+SEAL_NAMES = (
+    "test_T0_control_untouched_sandbox_is_green",
+    "test_T1_block_moves_and_the_pin_does_not",
+    "test_T2_block_moves_and_the_pin_re_seals_in_the_same_act",
+    "test_T3_the_pin_moves_alone",
+    "test_T5_the_manifest_is_total_over_section22",
+    "test_the_two_extractions_agree_block_for_block",
+    "test_T9_the_registry_row_agrees_with_the_seal_it_registers")
+NEW_NAMES = (
+    "test_orientation_authentication_and_draft_boundary",
+    "test_fixed_source_links_refuse_before_target_content",
+    "test_actual_reading_coverage_refuses_named_omissions",
+    "test_history_and_crosswalk_refuse_actual_loss_or_drift",
+    "test_both_actual_extractors_refuse_total_set_and_fence_faults")
+
+
+def pin(b):
+    return {"bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()}
+
+
+def load(name, body, origin):
+    # Captured caller-qualified bytes; no package initializer or app import.
+    module = types.ModuleType(name)
+    module.__file__ = str(origin)
+    exec(compile(body, str(origin), "exec", dont_inherit=True), module.__dict__)
+    return module
+
+
+class Box:
+    def __init__(self):
+        self.owner = tempfile.TemporaryDirectory(prefix="source-control-", dir=STATE["home"])
+        self.home = Path(self.owner.name)
+        self.root = self.home / "repo"
+        self.root.mkdir(mode=0o700)
+        for name, body in STATE["bodies"].items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+    def close(self):
+        self.owner.cleanup()
+    def __enter__(self):
+        return self
+    def __exit__(self, *errors):
+        self.close()
+
+
+def receipt(snapshot, omit=None, gap=False):
+    # Whole-line 32KiB spans are input receipts, not proof somebody read them.
+    bodies = dict(snapshot["sources"])
+    bodies["1_Vision.md"] = snapshot["captured"]["1_Vision.md"]
+    spans = []
+    for path, body in bodies.items():
+        lines = [x + b"\n" for x in body.split(b"\n")[:-1]]
+        offsets = [0]
+        for line in lines:
+            offsets.append(offsets[-1] + len(line))
+        excluded = set()
+        if omit == "section21" and path == "3_Engineering.md":
+            lo, hi = snapshot["index"]["entries"][path]["section:21"]
+            excluded.update(range(lo - 1, hi))
+        if omit == "companion" and path == "constitution/EXECUTABLES.md":
+            excluded.update(range(len(lines)))
+        if gap and path == "3_Engineering.md":
+            lo, _ = snapshot["index"]["entries"][path]["clause:1.1"]
+            excluded.add(lo - 1)
+        first = None
+        for index in range(len(lines) + 1):
+            boundary = index == len(lines) or index in excluded
+            if first is not None and (boundary or offsets[index + 1] - offsets[first] > 32768):
+                a, b = offsets[first], offsets[index]
+                spans.append({"path": path, "line_span": [first, index],
+                              "byte_span": [a, b], "sha256": pin(body[a:b])["sha256"]})
+                first = None
+            if not boundary and first is None:
+                if len(lines[index]) > 32768:
+                    raise ValueError("fixture source line cannot fit required receipt chunk")
+                first = index
+    required = [{"path": "constitution/EXECUTABLES.md", "entry": "section:22"}]
+    sources = {p: pin(b)["sha256"] for p, b in snapshot["sources"].items()}
+    sources["1_Vision.md"] = GUARD.VISION_SHA256
+    return {"mode": "TRAVELING", "sources": sources, "index": snapshot["index"],
+            "required": required, "reads": spans}, required
+
+
+class MissingSourceControls(unittest.TestCase):
+    def snapshot(self, box):
+        snapshot = GUARD.validated_constitution(box.root)
+        self.assertEqual("DRAFT_NOT_ENACTED", snapshot["crosswalk"]["authority"]["state"])
+        self.assertIsNone(snapshot["crosswalk"]["authority"]["enactment"])
+        OBSERVATIONS.append({"case": "complete pinned public package", "source_pins":
+                             {p: pin(b) for p, b in snapshot["sources"].items()}})
+        return snapshot
+
+    def test_orientation_authentication_and_draft_boundary(self):
+        cases = ("authentic draft", "changed enforcement root", "enforcement leaf symlink")
+        for case in cases:
+            with self.subTest(case=case), Box() as box:
+                snap = self.snapshot(box)
+                rec, required = receipt(snap)
+                self.assertTrue(GUARD.validate_reading_receipt(snap, rec, required)["complete_recorded_coverage"])
+                w = types.SimpleNamespace(repo=str(box.root), state={"data": {
+                    "constitution_required": json.dumps(required),
+                    "constitution_reading_receipt": json.dumps(rec)}})
+                path = box.root / "evals/check_pins.py"
+                if case == "changed enforcement root":
+                    path.write_bytes(STATE["bodies"]["evals/check_pins.py"] + b"\n# deliberate inert drift\n")
+                elif case == "enforcement leaf symlink":
+                    target = box.root / "unread-enforcement-target.py"
+                    target.write_bytes(STATE["bodies"]["evals/check_pins.py"])
+                    path.unlink()
+                    path.symlink_to(target)
+                executed = []
+                original_exec = builtins.exec
+                def observe_exec(*args, **kwargs):
+                    executed.append(args[0])
+                    return original_exec(*args, **kwargs)
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(SESSION, "exec", observe_exec, create=True), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = SESSION.cmd_orient(w, None)
+                self.assertEqual(1, rc)
+                if case == "authentic draft":
+                    self.assertEqual(1, len(executed))
+                    self.assertIn("proposed source identity is not enacted authority", err.getvalue())
+                else:
+                    self.assertEqual([], executed, "unqualified root reached actual code evaluation")
+                    expected = "orientation enforcement-root identity mismatch" if case == "changed enforcement root" else "fixed source is not a regular nonsymlink file"
+                    self.assertIn(expected, err.getvalue())
+                OBSERVATIONS.append({"case": case, "rc": rc, "exec_calls": len(executed),
+                                     "stdout": out.getvalue(), "stderr": err.getvalue()})
+
+    def test_fixed_source_links_refuse_before_target_content(self):
+        for case in ("leaf", "component", "repository ancestor"):
+            with self.subTest(case=case), Box() as box:
+                relative = "1_Vision.md" if case != "component" else "constitution/EXECUTABLES.md"
+                expected = STATE["bodies"][relative]
+                self.assertEqual(expected, GUARD.read_fixed_source(box.root, relative))
+                target = box.root / relative
+                if case == "leaf":
+                    saved = box.root / "unread-owned-leaf"
+                    target.rename(saved)
+                    target.symlink_to(saved)
+                    target = saved
+                    operand = box.root
+                elif case == "component":
+                    saved = box.root / "unread-owned-component"
+                    (box.root / "constitution").rename(saved)
+                    (box.root / "constitution").symlink_to(saved, target_is_directory=True)
+                    target = saved / "EXECUTABLES.md"
+                    operand = box.root
+                else:
+                    operand = box.home / "alias"
+                    operand.symlink_to(box.root, target_is_directory=True)
+                identity = os.lstat(target)
+                target_key = (identity.st_dev, identity.st_ino)
+                reads = []
+                original = os.read
+                def observe_read(fd, amount):
+                    st = os.fstat(fd)
+                    if (st.st_dev, st.st_ino) == target_key:
+                        reads.append(amount)
+                        raise AssertionError("forbidden target content read reached")
+                    return original(fd, amount)
+                with mock.patch.object(os, "read", observe_read):
+                    try:
+                        GUARD.read_fixed_source(operand, relative)
+                    except (ValueError, OSError) as error:
+                        actual = error
+                    else:
+                        self.fail("actual fixed-source link refusal missing: " + case)
+                self.assertEqual([], reads)
+                if case == "leaf":
+                    self.assertIn("regular nonsymlink", str(actual))
+                elif case == "component":
+                    self.assertIsInstance(actual, OSError)
+                    self.assertIn(actual.errno, (errno.ELOOP, errno.ENOTDIR))
+                else:
+                    self.assertIn("symlink repository ancestor", str(actual))
+                OBSERVATIONS.append({"case": case, "target_read_calls": len(reads),
+                                     "type": type(actual).__name__, "message": str(actual)})
+
+    def test_actual_reading_coverage_refuses_named_omissions(self):
+        for case in ("omitted section21", "stale source", "stale index", "one-line gap", "duplicate span", "missing whole companion"):
+            with self.subTest(case=case), Box() as box:
+                snap = self.snapshot(box)
+                good, required = receipt(snap)
+                self.assertTrue(GUARD.validate_reading_receipt(snap, good, required)["complete_recorded_coverage"])
+                bad = copy.deepcopy(good)
+                if case == "omitted section21": bad, _ = receipt(snap, omit="section21")
+                elif case == "stale source": bad["sources"]["3_Engineering.md"] = "0" * 64
+                elif case == "stale index": bad["index"] = {}
+                elif case == "one-line gap": bad, _ = receipt(snap, gap=True)
+                elif case == "duplicate span": bad["reads"].insert(1, copy.deepcopy(bad["reads"][0]))
+                else: bad, _ = receipt(snap, omit="companion")
+                expected = "missing or stale source/index reading binding" if case.startswith("stale") else "overlapping or out-of-order reading receipt" if case == "duplicate span" else "missing complete required reading: " + ("constitution/EXECUTABLES.md" if case == "missing whole companion" else "3_Engineering.md")
+                with self.assertRaisesRegex(ValueError, expected.replace(".", r"\.")) as caught:
+                    GUARD.validate_reading_receipt(snap, bad, required)
+                OBSERVATIONS.append({"case": case, "type": type(caught.exception).__name__,
+                                     "message": str(caught.exception), "source_preserved": True})
+
+    def test_history_and_crosswalk_refuse_actual_loss_or_drift(self):
+        for case in ("missing history", "stale history", "missing crosswalk", "stale crosswalk"):
+            with self.subTest(case=case), Box() as box:
+                self.snapshot(box)
+                relative = GUARD.HISTORY_PATH if case.endswith("history") else GUARD.CROSSWALK_PATH
+                path = box.root / relative
+                if case.startswith("missing"): path.unlink()
+                else: path.write_bytes(STATE["bodies"][relative] + b"\n# deliberate stale fixture\n")
+                try:
+                    GUARD.validated_constitution(box.root)
+                except (OSError, ValueError) as error:
+                    actual = error
+                else:
+                    self.fail("actual package history/crosswalk refusal missing: " + case)
+                if case.startswith("missing"):
+                    self.assertIsInstance(actual, FileNotFoundError)
+                    self.assertEqual(errno.ENOENT, actual.errno)
+                else:
+                    expected = "missing or changed exact public history" if case.endswith("history") else "missing, changed or stale public crosswalk"
+                    self.assertIn(expected, str(actual))
+                OBSERVATIONS.append({"case": case, "type": type(actual).__name__, "message": str(actual),
+                                     "deliberate_operand": relative})
+
+    def test_both_actual_extractors_refuse_total_set_and_fence_faults(self):
+        body = STATE["bodies"]["constitution/EXECUTABLES.md"].decode()
+        good = GUARD._strict_section22(body)
+        self.assertEqual(good, ORACLE.extract_blocks(body))
+        self.assertEqual(set(good), {".github/workflows/ai-code-gates.yml", ".gitignore", "evals/run_evals.py", "evals/statespec_shards.py", "loop.sh"})
+        for path, text in good.items():
+            self.assertEqual(STATE["bodies"][path], text.encode())
+        for case in ("removed body", "extra body", "malformed opening fence"):
+            with self.subTest(case=case):
+                if case == "removed body":
+                    lo = body.index("<!-- EXECUTABLE: .gitignore BEGIN -->")
+                    hi = body.index("<!-- EXECUTABLE: .gitignore END -->", lo) + len("<!-- EXECUTABLE: .gitignore END -->\n")
+                    bad = body[:lo] + body[hi:]
+                elif case == "extra body":
+                    bad = body + "\n<!-- EXECUTABLE: evals/smuggled.py BEGIN -->\n```\nfixture = 1\n```\n<!-- EXECUTABLE: evals/smuggled.py END -->\n"
+                else:
+                    marker = "<!-- EXECUTABLE: "
+                    start = body.index(marker)
+                    opening = body.index("\n```\n", start)
+                    bad = body[:opening] + body[opening:].replace("\n```\n", "\n```python\n", 1)
+                self.assertNotEqual(body, bad)
+                errors = []
+                for function in (GUARD._strict_section22, ORACLE.extract_blocks):
+                    with self.assertRaises(ValueError) as caught: function(bad)
+                    errors.append(str(caught.exception))
+                if case == "removed body":
+                    self.assertTrue(all("missing five-block member" in e for e in errors))
+                elif case == "extra body":
+                    self.assertIn("APPEARED", errors[0])
+                    self.assertIn("unexpected/duplicate", errors[1])
+                else:
+                    self.assertTrue(all("opening fence" in e for e in errors))
+                OBSERVATIONS.append({"case": case, "both_actual_errors": errors, "mutated_pin": pin(bad.encode())})
+
+
+def build_suite(subject_bodies, subject_pins, fixture_home):
+    global STATE, GUARD, ORACLE, SESSION, SESSION_TESTS, SEAL_TESTS, PACKAGE, PRIOR
+    if STATE is not None: raise ValueError("one fresh explicitly qualified programme only")
+    expected = {"3_Engineering.md", "constitution/EXECUTABLES.md", "evals/check_pins.py", "evals/run_evals.py",
+                "loop.sh", ".github/workflows/ai-code-gates.yml", ".gitignore", "CAMPAIGN_CONTRACT.md",
+                "exchange/constitution-history/R229-CROSSWALK.md", "tools/session.py",
+                "packages/spine/tests/test_session_tool.py", "packages/spine/tests/test_section22_seal.py",
+                "1_Vision.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
+                "exchange/constitution-history/3_Engineering.f05c1bc6.md"}
+    if type(subject_bodies) is not dict or type(subject_pins) is not dict or set(subject_bodies) != expected or set(subject_pins) != expected:
+        raise ValueError("exact fifteen-source nomination required")
+    if any(type(b) is not bytes or pin(b) != subject_pins[p] for p, b in subject_bodies.items()): raise ValueError("subject bytes drift")
+    STATE = {"bodies": dict(subject_bodies), "home": str(fixture_home)}
+    PRIOR = {"path": list(sys.path), "tempdir": tempfile.tempdir,
+             "session_present": "session" in sys.modules, "session": sys.modules.get("session")}
+    tempfile.tempdir = str(fixture_home)
+    PACKAGE = Box()
+    root = PACKAGE.root
+    GUARD = load("source_fixture_guard", subject_bodies["evals/check_pins.py"], root / "evals/check_pins.py")
+    ORACLE = load("source_fixture_oracle", subject_bodies["evals/run_evals.py"], root / "evals/run_evals.py")
+    SESSION = load("session", subject_bodies["tools/session.py"], root / "tools/session.py")
+    sys.modules["session"] = SESSION
+    SESSION_TESTS = load("source_fixture_session_tests", subject_bodies["packages/spine/tests/test_session_tool.py"], root / "packages/spine/tests/test_session_tool.py")
+    SEAL_TESTS = load("source_fixture_seal_tests", subject_bodies["packages/spine/tests/test_section22_seal.py"], root / "packages/spine/tests/test_section22_seal.py")
+    tests = []
+    for cls, names in ((SESSION_TESTS.TestLocalRecoveryDefaults, RECOVERY_NAMES),
+                       (SEAL_TESTS.Section22Seal, SEAL_NAMES), (MissingSourceControls, NEW_NAMES)):
+        for name in names:
+            if name not in cls.__dict__ or not callable(cls.__dict__[name]): raise ValueError("inherited discovery refused")
+            tests.append(cls(name))
+    return unittest.TestSuite(tests)
+
+
+def close_fixture(retired):
+    # Preserve the actual caller's result and modules until their inspection.
+    if not retired: raise RuntimeError("original native custody unresolved; fixture cleanup held")
+    errors = []
+    if SESSION_TESTS is not None:
+        for root, _repo in list(SESSION_TESTS._TEMPLATE):
+            path = Path(root)
+            if path.resolve() != path or not path.is_relative_to(Path(STATE["home"])):
+                errors.append(ValueError("template outside owned fixture home"))
+                continue
+            try: shutil.rmtree(path)
+            except BaseException as error: errors.append(error)
+        SESSION_TESTS._TEMPLATE.clear()
+    if PACKAGE is not None:
+        try: PACKAGE.close()
+        except BaseException as error: errors.append(error)
+    if PRIOR is not None:
+        sys.path[:] = PRIOR["path"]
+        tempfile.tempdir = PRIOR["tempdir"]
+        if PRIOR["session_present"]: sys.modules["session"] = PRIOR["session"]
+        else: sys.modules.pop("session", None)
+    if errors: raise BaseExceptionGroup("owned fixture cleanup incomplete", errors)
+    return {"path_restored": sys.path == PRIOR["path"], "tempdir_restored": tempfile.tempdir == PRIOR["tempdir"],
+            "session_binding_restored": (sys.modules.get("session") is PRIOR["session"] if PRIOR["session_present"] else "session" not in sys.modules),
+            "limit": "Named consumers only; no universal interpreter namespace restoration claim"}
+
+
+if __name__ == "__main__":
+    raise SystemExit("Inactive: independently qualified source, command, runtime and custody required")

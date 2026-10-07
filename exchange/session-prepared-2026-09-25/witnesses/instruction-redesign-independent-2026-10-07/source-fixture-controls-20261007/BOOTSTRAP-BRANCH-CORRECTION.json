@@ -1,0 +1,49 @@
+{
+  "exact_inverse_verified": true,
+  "inverse": "Reverse the replacements in reverse order; exact byte equality to predecessor checked inertly.",
+  "no_assertion_or_bound_change": true,
+  "ordered_literal_replacements": [
+    {
+      "new": "SELF = 'run_source_fixture_controls.r3.py.proposed'",
+      "old": "SELF = 'run_source_fixture_controls.r2.py.proposed'"
+    },
+    {
+      "new": "\"for-each-ref\",\"ls-files\",\"branch\"}",
+      "old": "\"for-each-ref\",\"ls-files\"}"
+    },
+    {
+      "new": "            if verb==\"branch\" and requested[pos+1:]!=[\"--show-current\"]: return refuse(\"only read-only branch --show-current permitted\")\n            if verb==\"config\" and requested[pos+1:] not in",
+      "old": "            if verb==\"config\" and requested[pos+1:] not in"
+    }
+  ],
+  "original_run_retained": true,
+  "predecessor": {
+    "bytes": 22712,
+    "path": "run_source_fixture_controls.r2.py.proposed",
+    "sha256": "649b3cb696377e6c70ebb93270b314afdb7f008aca91c412842c97d1121388f3"
+  },
+  "source_contract": {
+    "World.branch": "757\u2013768; exact branch --show-current at759; conditional detached describe765 remains excluded",
+    "cmd_resume": "3601\u20133652 selected json=True local path",
+    "handoff_entry": "2644\u20132654",
+    "remaining_metadata": "World.porcelain771\u2013784/status; World.head747\u2013754/rev-parse; fetch_checkpoints2973\u20132999/remote and cached for-each-ref; checkpoint_view3012\u20133114/show. Existing verbs retained; local gh returns before provider.",
+    "session_postimage_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+  },
+  "status": "INACTIVE_SOURCE_CORRECTION_UNRUN",
+  "successor": {
+    "bytes": 22858,
+    "path": "run_source_fixture_controls.r3.py.proposed",
+    "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"
+  },
+  "target_execution": false,
+  "unchanged_bindings": {
+    "bytes": 8282,
+    "path": "SOURCE-FIXTURE-BINDINGS-r3.json",
+    "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"
+  },
+  "unchanged_witness": {
+    "bytes": 19675,
+    "path": "test_source_fixture_controls.r3.py.proposed",
+    "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+  }
+}

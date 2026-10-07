@@ -1,0 +1,160 @@
+{
+  "status": "R3_NEW_PROPOSAL_DURABLY_PRESERVED_NATIVE56_15_UNRUN",
+  "record_clock_utc": "2026-10-07 00:16:38 UTC",
+  "clock_meaning": "Preparation observation, not native start/end",
+  "source_grant": {
+    "question": {
+      "path": "exchange/QUESTIONS-Q69-INSTALLED-STORE-VERIFICATION-LIFECYCLE-2026-10-06.json",
+      "bytes": 74740,
+      "sha256": "e511ac11ab2e4bbdd79b0c820ee56c89a420839401043de4a2dee2bd7fdf9a34"
+    },
+    "answer": {
+      "path": "exchange/ANSWERS-Q69-Q71-RELEASES-2026-10-07.json",
+      "bytes": 3747,
+      "sha256": "81c13cb8bbc0a6fa0f22b613c19efeedcc3db6dc495854c30df7bc604f543b27"
+    },
+    "selection": "R269 FIRST"
+  },
+  "subject": {
+    "commit": "4ca108ee518189759f058b3c6414dc6e68b8e294",
+    "tree": "5dc2addd22795e5083333f31a060e7a4f50a9b8e"
+  },
+  "author": "qg_programme_checker invocation maker; no selfacceptance",
+  "old_unrecovered_proposal": {
+    "status": "ORIGINAL_PACKET_UNSAVED_UNRECOVERED",
+    "packet_pin": {
+      "bytes": 23375,
+      "sha256": "2d0699c7a84860a35e47f3f8aa25a6b22e770634c8b777d5b357838021db6d22"
+    },
+    "body_pins": {
+      "BINDING.json": {
+        "bytes": 2155,
+        "sha256": "f08d4864648aa36dd2c108c1c96d41b3f9f0a658cfe145effce11121369aebba"
+      },
+      "COMMAND.txt": {
+        "bytes": 732,
+        "sha256": "695d7f253131f3509ebab84fb0f186b6b66b9c2c890624309b68cb7fea5b0ead"
+      },
+      "CUSTODY.json": {
+        "bytes": 16568,
+        "sha256": "0c88b82b3afd1855b64a7c29eced0c43b3685cea6b036cbf68f160829c318eed"
+      },
+      "INTENT.json": {
+        "bytes": 2110,
+        "sha256": "2761aebdabf0a8c1afd41dda53457ed0fc83ec577a3c66db5969b1c075fbfdbf"
+      }
+    },
+    "facts": "functions store key/pin map unavailable after turn; strict base64 transcription decode7d011c failed Excess padding not allowed. No original directory/file save, no packet/body equality established. No further recovery is attempted. This new R3 is reauthoring expressly assigned by root within R269; never retrospectively marks old bodies saved or recovered. Ordinary preparation/custody defect, not sandbox/approval refusal."
+  },
+  "new_private_body_pins": {
+    "BINDING.json": {
+      "bytes": 2155,
+      "sha256": "f08d4864648aa36dd2c108c1c96d41b3f9f0a658cfe145effce11121369aebba"
+    },
+    "INTENT.json": {
+      "bytes": 5583,
+      "sha256": "4136fc90491d91344a078fe0e3cbbda29aab6ebc30ff54c43ea1da7915641aed"
+    },
+    "COMMAND.txt": {
+      "bytes": 702,
+      "sha256": "9d4bbc518b7f76da2845ab13a534272f4e9633b1eacacc2ad1c4cdb6e4831a3b"
+    },
+    "CUSTODY.json": {
+      "bytes": 20229,
+      "sha256": "ec7996638e652d8a13642b57ac8c30e9b3c4d4d3201bae542307ed6333f4af91"
+    }
+  },
+  "fresh_qualification": {
+    "graph_rows": 161,
+    "working_source_bytes": 1650778,
+    "support_pins": {
+      "HANDOFF.md": {
+        "bytes": 17712,
+        "sha256": "65aed396d398a249880457961e5c0c57ecb795431bd688759fb6630ebba3471b"
+      },
+      "MANIFEST.json": {
+        "bytes": 21284,
+        "sha256": "246d3d7c3aeff1d94b5e872ed893691f5a3ddc24a3329eb2c6803db0543cda33"
+      },
+      "BINDING-INTERFACE.json": {
+        "bytes": 1315,
+        "sha256": "aef831e2607e764eae7c353ca7fd09a0bc4c1b06381a42cec9daa152d2a1c60c"
+      },
+      "SOURCE-GRAPH.json": {
+        "bytes": 23129,
+        "sha256": "35a0d4395902f1da5c4cd7b713b104d9bc9c46e9b53fe3df3b4c14506c48cc26"
+      },
+      "STATIC-CHECKS.json": {
+        "bytes": 14501,
+        "sha256": "a13772c2c870fff84b417b157cbf97af6566792f74f25d6637cb6a670a6622fc"
+      },
+      "native/operate.py": {
+        "bytes": 59758,
+        "sha256": "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+      },
+      "native/case_caller.py": {
+        "bytes": 46925,
+        "sha256": "efa83184549f6e9770355c73274093251e0cebae710551c875b0050432d71a53"
+      },
+      "native/fixture.py": {
+        "bytes": 18880,
+        "sha256": "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce"
+      },
+      "test_notification_activation_store.py": {
+        "bytes": 131778,
+        "sha256": "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+      },
+      "contrasts/CONTRAST-MATRIX.json": {
+        "bytes": 9064,
+        "sha256": "e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda"
+      },
+      "contrasts/operate.py": {
+        "bytes": 65481,
+        "sha256": "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+      },
+      "contrasts/case_caller.py": {
+        "bytes": 53588,
+        "sha256": "3115a52b61761391c38942d8c121af69132d024ce3eb4739ed8219500b4f10f1"
+      },
+      "contrasts/fixture.py": {
+        "bytes": 19077,
+        "sha256": "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306"
+      },
+      "contrasts/contrast_witness.py": {
+        "bytes": 21778,
+        "sha256": "3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83"
+      }
+    },
+    "native_roles_exact": true,
+    "wheels": 7,
+    "site_rows": 1153,
+    "site_bytes": 35291661,
+    "source_Path_order_exact": true,
+    "six_authority_records_exact": true,
+    "receipt_intent_leaf_mode": "0644 beneath0700; unchanged, not silently strengthened",
+    "venv_alias": "Observed nominated alias resolves exact admitted Python; physical aliases/metadata private",
+    "prior_HEAD_index": "d8c7fc source evidence reused; no Git action in R3; fresh root join remains before use"
+  },
+  "new_save": {
+    "canonical_parent": true,
+    "exclusive_owner0700_enclosure": true,
+    "exact_four_regular_owner0600_singlelink_nofollow": true,
+    "full_readback_and_pins": true,
+    "controller_attempt_absent": true,
+    "outer_captures_absent": true,
+    "extra_members": false
+  },
+  "command_meaning": "Original controller Python-I/-S/-B with installed56dispatch/closedbinding, cleanenv and originalhandle/fullprivatecapture. No product/controller/witness/assertion/selector/contrast/numerical meaning change. Actual coordinates/body contents are private.",
+  "bounds_reference": "Unchanged full Q69bounds_and_cleanup; root purpose numerical registration and mandatory ceremony owed",
+  "remaining": [
+    "root originaltask/nonbuilder provenance",
+    "installedpurpose numerical ceremony before dispatch",
+    "actual native/resource preflight and private capture custody",
+    "root/nonmaker read complete saved R3 bytes and bind exact literal/source/runtime/cwd/env/stdin",
+    "fresh root HEAD/index/working/clean joins"
+  ],
+  "later15": "Only after different/root56acceptance, separate fresh binding/attempt/resource/literal/source/cache/capture qualification. Fixed7clean+8altered semantics remain: M3non_discriminating and G3deferred_backstop; no allmutantsfailed or wholeproductomission claim. Pure6/18 retains custody scope only.",
+  "native_execution": false,
+  "Git_action": false,
+  "publication": false
+}

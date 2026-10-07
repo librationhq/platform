@@ -1,0 +1,225 @@
+{
+  "authority_and_numbers": "Instruction-redesign ordinary local fictional test-authoring scope only. A/root qualify exact apparatus, actual saved command/private operands and prospective numerical applicability before dispatch. No outer timeout/classification value chosen by author, no QG authority/number transfer.",
+  "bindings": {
+    "bytes": 8282,
+    "path": "SOURCE-FIXTURE-BINDINGS-r3.json",
+    "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"
+  },
+  "bootstrap": {
+    "bytes": 22712,
+    "path": "run_source_fixture_controls.r2.py.proposed",
+    "sha256": "649b3cb696377e6c70ebb93270b314afdb7f008aca91c412842c97d1121388f3"
+  },
+  "capture": "Outer stdout/stderr/RESULT are complete private evidence. communicate observer delegates actual original method and retains bytes as hex/pins or original helper text; text may already have newline decoding, so no all-native-raw-byte claim. Live original Popen objects retained until retirement; PID rows alone confer no custody. Fixture native captures are separate from tool receipt.",
+  "command_factory": "Exact pure command_for(runtime,package,base,candidates,run) in the frozen bootstrap. Root supplies existing qualified canonical source operands and creates a fresh nonce-owned private run, saves complete COMMAND.txt0600 and A/root inspect actual literal before launch. No illustrative operand is armed.",
+  "completion": "Exactly ordered16method start/pass/stop events and exact24context identities/statuses, zero failures/errors/skips/escape/refusal, original result identity, all native objects retired, measured named restoration and empty fixtures, source/runtime postjoins. All actual outcomes UNOBSERVED. Runtime/assertion/setup/capture/cleanup failure stops acceptance.",
+  "context_derivation": {
+    "authentication": 3,
+    "existing_T9_blocks": 5,
+    "extractors": 3,
+    "history_crosswalk": 4,
+    "other_existing_methods": 0,
+    "reading": 6,
+    "source_links": 3,
+    "sum": 24
+  },
+  "directories": "Package0700; fresh stage0700 with only tmp/fixtures/empty-hooks/empty-template separately owned0700/empty; saved COMMAND0600 regular single-link. Output/result/receipt/terminal absent before preparation. Shell noclobber is not NOFOLLOW; exclusive custody and pre/post regular0600/single-link capture checks remain root duties.",
+  "exact_contexts": [
+    [
+      "source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+      {
+        "block": ".github/workflows/ai-code-gates.yml"
+      }
+    ],
+    [
+      "source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+      {
+        "block": ".gitignore"
+      }
+    ],
+    [
+      "source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+      {
+        "block": "evals/run_evals.py"
+      }
+    ],
+    [
+      "source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+      {
+        "block": "evals/statespec_shards.py"
+      }
+    ],
+    [
+      "source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+      {
+        "block": "loop.sh"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary",
+      {
+        "case": "authentic draft"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary",
+      {
+        "case": "changed enforcement root"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary",
+      {
+        "case": "enforcement leaf symlink"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content",
+      {
+        "case": "leaf"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content",
+      {
+        "case": "component"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content",
+      {
+        "case": "repository ancestor"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+      {
+        "case": "omitted section21"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+      {
+        "case": "stale source"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+      {
+        "case": "stale index"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+      {
+        "case": "one-line gap"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+      {
+        "case": "duplicate span"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+      {
+        "case": "missing whole companion"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift",
+      {
+        "case": "missing history"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift",
+      {
+        "case": "stale history"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift",
+      {
+        "case": "missing crosswalk"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift",
+      {
+        "case": "stale crosswalk"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults",
+      {
+        "case": "removed body"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults",
+      {
+        "case": "extra body"
+      }
+    ],
+    [
+      "independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults",
+      {
+        "case": "malformed opening fence"
+      }
+    ]
+  ],
+  "exact_method_ids": [
+    "source_fixture_session_tests.TestLocalRecoveryDefaults.test_gh_default_refuses_remote_probe_before_native_boundary",
+    "source_fixture_session_tests.TestLocalRecoveryDefaults.test_fetch_default_reads_cached_refs_without_fetch",
+    "source_fixture_session_tests.TestLocalRecoveryDefaults.test_default_resume_never_reaches_append_boundary",
+    "source_fixture_session_tests.TestLocalRecoveryDefaults.test_effect_flags_are_requests_and_default_off",
+    "source_fixture_seal_tests.Section22Seal.test_T0_control_untouched_sandbox_is_green",
+    "source_fixture_seal_tests.Section22Seal.test_T1_block_moves_and_the_pin_does_not",
+    "source_fixture_seal_tests.Section22Seal.test_T2_block_moves_and_the_pin_re_seals_in_the_same_act",
+    "source_fixture_seal_tests.Section22Seal.test_T3_the_pin_moves_alone",
+    "source_fixture_seal_tests.Section22Seal.test_T5_the_manifest_is_total_over_section22",
+    "source_fixture_seal_tests.Section22Seal.test_the_two_extractions_agree_block_for_block",
+    "source_fixture_seal_tests.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+    "independent_source_fixture_controls.MissingSourceControls.test_orientation_authentication_and_draft_boundary",
+    "independent_source_fixture_controls.MissingSourceControls.test_fixed_source_links_refuse_before_target_content",
+    "independent_source_fixture_controls.MissingSourceControls.test_actual_reading_coverage_refuses_named_omissions",
+    "independent_source_fixture_controls.MissingSourceControls.test_history_and_crosswalk_refuse_actual_loss_or_drift",
+    "independent_source_fixture_controls.MissingSourceControls.test_both_actual_extractors_refuse_total_set_and_fence_faults"
+  ],
+  "exclusions": "No repeated closed11/30 structural run, T4 actual enacted/native larger case, T7/T8, law-reader/provider/model/app/DB/network/full gate/CI/public-clone/restore/seating/landing. No new controller or dependency census.",
+  "explicit_native_adaptation": {
+    "git": "Actual Popen delegates to exact/usr/bin/git with recorded requested/effective argv. Adds core.fsmonitor=false, owned empty core.hooksPath, commit.gpgSign=false and tag.gpgSign=false; init appends owned empty --template. Clean global/system config controls and fictional test identity retained. Only owned fixture cwd, declared local init/config maintenance.auto=false/gc.auto=0/add/commit and metadata verbs; no original repository commit, fetch/push/GH or hooks.",
+    "seal_children": "Seven source-defined child runs request[sys.executable,evals/check_pins.py]. Actual Popen adds-I/-S/-B explicitly to the same pinned interpreter; original CANON_FILE decoy environment and exact caller return/capture behavior remain. Argv is deliberately adapted and recorded, not claimed unchanged.",
+    "timeout": "Existing _Sandbox.run source timeout120 remains. subprocess.run may kill and drain/reap that owned child on TimeoutExpired; that is an error/incomplete result, not an intended refusal or pass. This is distinct from later original-object passive retirement, which adds no signal/retry/timeout. Exceptional retirement observation holds original objects in the same process indefinitely and never reports apparent completion."
+  },
+  "git_entry": {
+    "bytes": 118640,
+    "sha256": "b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9"
+  },
+  "git_entry_role": "Exact current root-owned0755/nlink78 shim observed by root; role identity, not security guarantee. Root separately preserves native Git target7604272/738d0159292a08341abe63a7decd0715ff34d67d532e17349902a6dc42f60ae7 pre/post qualification; no resolver or platform survey added.",
+  "input_derivation": "Seven pinned main-a2 base files plus13 frozen r3 postimage/patch files yield exactly16 source/data bodies. The unchanged statespec fifth materialization is included. No mutable C HEAD substitution.",
+  "literal_template": "umask 077\nset -C\nexec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC TMPDIR=<fresh-run>/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 <pinned-runtime> -I -S -B <package>/run_source_fixture_controls.r2.py.proposed <package> <qualified-main-a2-base> <frozen-r3-candidates> <fresh-run> </dev/null >stdout.bin 2>stderr.bin\n",
+  "restoration_limits": "Restores named sys.path/tempfile.tempdir/session module binding and scoped mocks; no universal interpreter namespace claim. Owned persistent session-template explicitly cleaned. Existing ignore_errors fixture cleanup is independently checked by empty fixture home. TMP/native cache outside fixtures is neither inspected nor claimed clean. Source pre/post checks do not defeat hostile transient mutation; exclusive ownership remains required.",
+  "runtime": {
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+  },
+  "schema_version": 1,
+  "status": "INACTIVE_ONE_PROGRAMME_UNRUN_NO_AUTHOR_ACCEPTANCE",
+  "tool_settings": {
+    "cwd": "exact fresh run",
+    "login": false,
+    "original_handle_poll_only": true,
+    "sandbox_permissions": "require_escalated",
+    "shell": "/bin/sh",
+    "tty": false,
+    "yield_time_ms": 1000
+  },
+  "witness": {
+    "bytes": 19675,
+    "path": "test_source_fixture_controls.r3.py.proposed",
+    "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+  }
+}

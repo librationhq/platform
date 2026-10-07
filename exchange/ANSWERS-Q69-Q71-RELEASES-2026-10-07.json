@@ -1,0 +1,46 @@
+{
+  "source": "Direct founder selections in the live Codex conversation",
+  "status": "FOUNDER_FIRST_RECOMMENDATIONS_SELECTED",
+  "tier": "T1 ordinary authority record; activation cliff off; no sealed source edit",
+  "record_clock_utc": "2026-10-06 23:41:26 UTC",
+  "answer_time_utc": null,
+  "clock_note": "Clock observed before record preparation; no exact answer timestamp is inferred.",
+  "selections": [
+    {
+      "question": "Q69",
+      "ruling": "R269",
+      "answer_verbatim": "Authorize the full bounded verification and repair lifecycle (Recommended)",
+      "question_reference": {
+        "path": "exchange/QUESTIONS-Q69-INSTALLED-STORE-VERIFICATION-LIFECYCLE-2026-10-06.json",
+        "bytes": 74740,
+        "sha256": "e511ac11ab2e4bbdd79b0c820ee56c89a420839401043de4a2dee2bd7fdf9a34"
+      },
+      "effect": "Select the complete first-option bounded installed authority-store verification and repair lifecycle. Every operative term, exact admitted input, numerical/resource/custody limit, maker-checker boundary, preflight, refusal and exclusion in the reference remains. Installed 56 precedes the fixed 15 comparisons; ordinary ownership reassignment is only as the selected scope allows. No installed run or capability acceptance follows from this answer."
+    },
+    {
+      "question": "Q70",
+      "ruling": "R270",
+      "answer_verbatim": "Authorize the exact normal fetch and verification (Recommended)",
+      "question_reference": {
+        "path": "exchange/QUESTIONS-Q70-REPOSITORY-FETCH-RELEASE-2026-10-06.json",
+        "bytes": 4634,
+        "sha256": "1793f506d6a57eb16ae6cc707346570b48ca0d44824090c5352453b86c0dd3d4"
+      },
+      "effect": "Release only the specified stopped once-only normal fetch with upfront sandbox approval and private output custody, followed by read-only identity/divergence verification. Preserve all remaining terms. This does not claim the fetch has run or expand source access, publication, main mutation or any future-refusal release."
+    },
+    {
+      "question": "Q71",
+      "ruling": "R271",
+      "answer_verbatim": "Authorize the bounded Astra/highest-effort review exception (Recommended)",
+      "question_reference": {
+        "path": "exchange/QUESTIONS-Q71-INSTRUCTION-FORMAL-REVIEW-MODEL-R2-2026-10-07.json",
+        "bytes": 4401,
+        "sha256": "d332d5052d920de44eaa6147bb88cdfa8d68a7711d3de9d5f57481525a2bea51"
+      },
+      "effect": "Select the exact bounded internal formal-review exception for this instruction-amendment arc. Request fresh Astra at highest supported effort, Ultra where supported; requested/effective settings remain distinct. Freeze the whole corrected candidate/evidence before formal dispatch, preserve all pre-change controls and every required fresh round. Ordinary workers remain Sol/High. No enactment, new source access, external paid/model/provider operation or main landing is granted."
+    }
+  ],
+  "presentation": "At the founder's request, all three pending decisions were presented together for separate selection. The form retained the immutable full-scope references and first/second recommendations. It reported that r3 had superseded the earlier r2 preparation, structural checks had passed, and the consumer programme was stopped on an apparatus omission. These are status updates, not changes to the selected grants.",
+  "preservation": "The earlier question records remain unchanged, including their historical unanswered fields. This additive answer record supersedes only their answer status. Complete selected scopes remain at the exact references.",
+  "publication": "Local record and authorized local preservation only. No held continuation ancestry or private evidence may be published under these answers."
+}

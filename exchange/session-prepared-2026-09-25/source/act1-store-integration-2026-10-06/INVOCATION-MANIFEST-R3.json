@@ -1,0 +1,39 @@
+{
+  "status": "R3_NEW_PROPOSAL_DURABLY_PRESERVED_NATIVE56_15_UNRUN",
+  "files": {
+    "INVOCATION-PREPARATION-R3.json": {
+      "bytes": 6836,
+      "sha256": "76663aef28942837776f70cc59abf42cd1d12d772aa8937dac0cb34c45734ac6"
+    },
+    "INVOCATION-HANDBACK-R3.md": {
+      "bytes": 3203,
+      "sha256": "c1137028f7520a26e1bddd2dcfd756966aeda3b8ec7ba1e8d747d7fbbbd8fed3"
+    }
+  },
+  "new_private_body_pins": {
+    "BINDING.json": {
+      "bytes": 2155,
+      "sha256": "f08d4864648aa36dd2c108c1c96d41b3f9f0a658cfe145effce11121369aebba"
+    },
+    "INTENT.json": {
+      "bytes": 5583,
+      "sha256": "4136fc90491d91344a078fe0e3cbbda29aab6ebc30ff54c43ea1da7915641aed"
+    },
+    "COMMAND.txt": {
+      "bytes": 702,
+      "sha256": "9d4bbc518b7f76da2845ab13a534272f4e9633b1eacacc2ad1c4cdb6e4831a3b"
+    },
+    "CUSTODY.json": {
+      "bytes": 20229,
+      "sha256": "ec7996638e652d8a13642b57ac8c30e9b3c4d4d3201bae542307ed6333f4af91"
+    }
+  },
+  "old_original_status": "UNSAVED_UNRECOVERED",
+  "predecessor_manifest": {
+    "bytes": 1199,
+    "sha256": "3164dfbefb0039f7c2bbe5a49db0ec912947dccb2d0fc7eb8d61532ca550f71a"
+  },
+  "author_acceptance": false,
+  "native_execution": false,
+  "Git_action": false
+}

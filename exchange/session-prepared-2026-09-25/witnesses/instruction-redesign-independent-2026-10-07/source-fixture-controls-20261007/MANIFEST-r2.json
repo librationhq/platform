@@ -1,0 +1,28 @@
+{
+  "author_acceptance": false,
+  "files": {
+    "BOOTSTRAP-BRANCH-CORRECTION.json": {
+      "bytes": 2257,
+      "sha256": "58e41da512614eca6351cebe5180ecf877e19b43131b376d42a4d1906b2cff7e"
+    },
+    "COMMAND-PROPOSAL-r2.json": {
+      "bytes": 13237,
+      "sha256": "f7bae6ffe83b5f7708ef57c323d7b78af7aa6f6afc66bed974b34a53c85b1df4"
+    },
+    "HANDOFF-r2.txt": {
+      "bytes": 1985,
+      "sha256": "94dc3b94db08a148877d9c8fafc9a7b0c2106899f6da23d8dc80296fb8ea2951"
+    },
+    "run_source_fixture_controls.r3.py.proposed": {
+      "bytes": 22858,
+      "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"
+    }
+  },
+  "originals_preserved": true,
+  "predecessor_manifest": {
+    "bytes": 1415,
+    "sha256": "b2370e81240a564d2d3aca6442e4f16477bd5234c7cc4b042070883112b96f8b"
+  },
+  "source_checks": "AST/compile-only, exact literal inverse, unchanged witness/binding/method/context contracts",
+  "status": "INACTIVE_FROZEN_METADATA_CORRECTION_UNRUN"
+}

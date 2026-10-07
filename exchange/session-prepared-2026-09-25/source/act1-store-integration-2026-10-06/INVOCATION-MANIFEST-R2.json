@@ -1,0 +1,39 @@
+{
+  "StoreW_mutation": false,
+  "author_acceptance": false,
+  "files": {
+    "INVOCATION-HANDBACK-R2.md": {
+      "bytes": 4100,
+      "sha256": "b62c9103e55cc2fbb8b94ef87835863f6223b88915703ec158245289ccb47f74"
+    },
+    "INVOCATION-PREPARATION-R2.json": {
+      "bytes": 7180,
+      "sha256": "3a4ae3d878e2ecad0fc1674558b29a9892c16e63a02b5bea3bf1aa3a3adacaa7"
+    }
+  },
+  "native_execution": false,
+  "predecessor_manifest": {
+    "bytes": 486,
+    "sha256": "1007f827371b1e14a1f369adab5ed42b8f268a1f253d5284981b3665de36297c"
+  },
+  "private_body_pins_only": {
+    "BINDING.json": {
+      "bytes": 2155,
+      "sha256": "f08d4864648aa36dd2c108c1c96d41b3f9f0a658cfe145effce11121369aebba"
+    },
+    "COMMAND.txt": {
+      "bytes": 732,
+      "sha256": "695d7f253131f3509ebab84fb0f186b6b66b9c2c890624309b68cb7fea5b0ead"
+    },
+    "CUSTODY.json": {
+      "bytes": 16568,
+      "sha256": "0c88b82b3afd1855b64a7c29eced0c43b3685cea6b036cbf68f160829c318eed"
+    },
+    "INTENT.json": {
+      "bytes": 2110,
+      "sha256": "2761aebdabf0a8c1afd41dda53457ed0fc83ec577a3c66db5969b1c075fbfdbf"
+    }
+  },
+  "private_save": false,
+  "status": "SOURCE_INPUT_QUALIFIED_PRIVATE_PACKET_UNSAVED_NATIVE_UNRUN"
+}

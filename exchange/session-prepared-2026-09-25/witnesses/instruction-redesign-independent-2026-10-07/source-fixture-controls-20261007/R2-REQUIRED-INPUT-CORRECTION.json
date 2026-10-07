@@ -1,0 +1,39 @@
+{
+  "changes": [
+    {
+      "new": "\"3_Engineering.md\", \"constitution/EXECUTABLES.md\", \"evals/check_pins.py\", \"evals/run_evals.py\", \"evals/statespec_shards.py\",",
+      "old": "\"3_Engineering.md\", \"constitution/EXECUTABLES.md\", \"evals/check_pins.py\", \"evals/run_evals.py\","
+    },
+    {
+      "new": "exact sixteen-source nomination required",
+      "old": "exact fifteen-source nomination required"
+    }
+  ],
+  "new_input": {
+    "candidate": "evals__statespec_shards.py.proposed",
+    "candidate_identity": {
+      "bytes": 29014,
+      "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+    },
+    "format": "postimage",
+    "postimage": {
+      "bytes": 29014,
+      "lines": 550,
+      "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+    },
+    "target": "evals/statespec_shards.py"
+  },
+  "original_bindings": {
+    "bytes": 7434,
+    "sha256": "e65e494f9a8ad68565b67efae748e34e3d17edb4827555c22ef7dcf81146399c"
+  },
+  "original_witness": {
+    "bytes": 19594,
+    "sha256": "808999c23c0e26e3e1db759871f1a7ba89596878b7dc601102c528ee93a95ece"
+  },
+  "repaired_witness": {
+    "bytes": 19623,
+    "sha256": "a7fa0feab41dbb2641790680957a714357a9a702516e23c64ba2b3433e273f3b"
+  },
+  "scope": "Only the already admitted fifth materialization; no assertion/control numeral/runtime change. r1 preserved; no execution."
+}

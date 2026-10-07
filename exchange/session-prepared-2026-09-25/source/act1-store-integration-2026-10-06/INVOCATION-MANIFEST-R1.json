@@ -1,0 +1,17 @@
+{
+  "StoreW_mutation": false,
+  "author_acceptance": false,
+  "execution": false,
+  "files": {
+    "INVOCATION-HANDBACK-R1.md": {
+      "bytes": 2963,
+      "sha256": "7a85ba82e2dcbf812ec36aed80245951f340fe33c7f0f28e00a4afd1123dac7f"
+    },
+    "INVOCATION-PREPARATION-R1.json": {
+      "bytes": 5903,
+      "sha256": "1d1d10a02638de24bf09473c87133f396738770e634b8c9c16fc5cde38332f25"
+    }
+  },
+  "private_save": false,
+  "status": "ORDINARY_PREPARATION_UNRUN_PENDING_ROOT_OPERANDS"
+}
