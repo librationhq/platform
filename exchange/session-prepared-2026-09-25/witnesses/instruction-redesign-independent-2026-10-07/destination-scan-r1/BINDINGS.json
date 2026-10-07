@@ -1,0 +1,84 @@
+{
+  "author": "/root/instruction_reader_results_r4_door (witness maker; no independent acceptance)",
+  "bounds": {
+    "automatic_chain": false,
+    "automatic_retry": false,
+    "maximum_inherited_recipe_children": 2,
+    "recipe_child_wait_seconds": 120,
+    "signals": false
+  },
+  "cohorts": {
+    "A1_LOOP_LEAF": {
+      "flag": "--cohort-A1",
+      "link_path": "loop.sh",
+      "link_role": "LOOP_LEAF",
+      "method_ids": [
+        "destination_scan_controls.DestinationLoopLeafControl.test_loop_leaf_refuses_before_referent_effects"
+      ],
+      "native_children": 1,
+      "native_contexts": [
+        "LOOP_LEAF"
+      ],
+      "recipe_expected_rc": 1,
+      "reference_expected_rc": 0,
+      "referent_bytes_hex": "66696374696f6e616c204c4f4f505f4c454146207265666572656e74206d7573742072656d61696e20756e6368616e6765640a",
+      "referent_mode": 384
+    },
+    "A3": {
+      "flag": "--cohort-A3",
+      "historical_scans": [
+        "3_Engineering.md",
+        "evals/run_evals.py",
+        "evals/check_pins.py",
+        "loop.sh",
+        "packages/spine/tests/test_section22_seal.py"
+      ],
+      "method_ids": [
+        "destination_scan_controls.CompanionScanControls.test_t8c_intact_full_consumer",
+        "destination_scan_controls.CompanionScanControls.test_t8c_companion_only_mutation"
+      ],
+      "mutation_path": "constitution/EXECUTABLES.md",
+      "native_children": 0,
+      "native_contexts": []
+    }
+  },
+  "plan": {
+    "bytes": 7446,
+    "path": "exchange/CODEX-INSTRUCTION-DESTINATION-SCAN-PLAN-DOOR-2026-10-07.md",
+    "repository_role": "CURRENT_TASK",
+    "sha256": "02ab6edaad96b2dbdd3544d0376298a712c4760433c532a6f319e2eb53422df9"
+  },
+  "predecessor": {
+    "bytes": 41150,
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/remaining-controls-r1/test_remaining_instruction_controls.py.proposed",
+    "repository_role": "CONTINUATION",
+    "sha256": "5df47ac2838b338e46284fb6c685149957123c2c45c739d9708b7a10eb535c49"
+  },
+  "proof_limits": "INACTIVE/UNRUN; original grants consumed. No old suite replay, source cure, new supplier, private operand, execution or acceptance. A3 first separately qualified; A1 one LOOP_LEAF recipe child only. Further variants queued, not implemented.",
+  "schema_version": 2,
+  "source_binding": {
+    "bytes": 8282,
+    "path": "../source-fixture-controls-20261007/SOURCE-FIXTURE-BINDINGS-r3.json",
+    "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"
+  },
+  "status": "INACTIVE_AUTHORING_ONLY_UNRUN",
+  "supplier_pins": {
+    "bootstrap": {
+      "bytes": 22858,
+      "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"
+    },
+    "law_binding": {
+      "bytes": 158371,
+      "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"
+    },
+    "supplier": {
+      "bytes": 19675,
+      "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+    }
+  },
+  "witness": {
+    "bytes": 61504,
+    "sha256": "0ee978276368c7293bf67b69d72f145881c8ab0a852e3702ef46bd2dab91dd8e"
+  },
+  "witness_file": "test_destination_scan_controls.py.proposed"
+}

@@ -1,0 +1,509 @@
+--- a/exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/remaining-controls-r1/test_remaining_instruction_controls.py.proposed
++++ b/exchange/instruction-redesign-regressions-20261007/test_destination_scan_controls.py.proposed
+@@ -1,6 +1,6 @@
+ """INACTIVE finite witness; root/different checker qualify before any execution.
+ 
+-Five new observations only. No blind reader, enactment, current-law restoration,
++Two fixed inactive cohorts only: A3 pure controls and A1 LOOP_LEAF. No blind reader, enactment, current-law restoration,
+ accepted-suite replay, Git/native application/provider operation or extra sweep.
+ """
+ import contextlib
+@@ -21,7 +21,7 @@
+ import types
+ import unittest
+ 
+-SELF = "test_remaining_instruction_controls.py.proposed"
++SELF = "test_destination_scan_controls.py.proposed"
+ BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+ BOOTSTRAP_PIN = {"bytes": 22858, "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+ SUPPLIER = "test_source_fixture_controls.r3.py.proposed"
+@@ -469,6 +469,384 @@
+                                  "limit": "fictional mechanics only; no real reserved seating, public clone or post-seat restoration"})
+ 
+ 
++# Proposed additive witness block in remaining-controls-r1's existing test file.
++# No actual T8c assertion, scan population or supplier function is replaced.
++A3_METHOD = "test_T8c_no_founder_quotation_without_a_committed_record"
++A3_OLD_SCANS = (
++    "3_Engineering.md",
++    "evals/run_evals.py",
++    "evals/check_pins.py",
++    "loop.sh",
++    "packages/spine/tests/test_section22_seal.py",
++)
++
++
++class CompanionScanControls(unittest.TestCase):
++    def _full_t8c(self, root):
++        consumer = SUPPORT.SEAL_TESTS
++        if A3_METHOD not in consumer.Section22Seal.__dict__:
++            raise ValueError("exact actual direct T8c method absent")
++        reads = []
++        original_read_text = Path.read_text
++
++        def observe_read(path, *args, **kwargs):
++            path = Path(path)
++            if not path.is_relative_to(root):
++                raise ValueError("actual T8c read outside nominated fixture")
++            reads.append(str(path.relative_to(root)))
++            return original_read_text(path, *args, **kwargs)
++
++        stream = io.StringIO()
++        probe = consumer.Section22Seal(A3_METHOD)
++        with SUPPORT.mock.patch.object(consumer, "ROOT", root), \
++             SUPPORT.mock.patch.object(
++                 consumer, "CANON", root / "constitution/EXECUTABLES.md"), \
++             SUPPORT.mock.patch.object(
++                 consumer, "RUN_EVALS", root / "evals/run_evals.py"), \
++             SUPPORT.mock.patch.object(Path, "read_text", observe_read):
++            result = unittest.TextTestRunner(
++                stream=stream, verbosity=2).run(unittest.TestSuite([probe]))
++        record = {
++            "id": probe.id(), "testsRun": result.testsRun,
++            "reads": reads, "stream": stream.getvalue(),
++            "failures": [{"id": test.id(), "traceback": text}
++                         for test, text in result.failures],
++            "errors": [{"id": test.id(), "traceback": text}
++                       for test, text in result.errors],
++            "skips": [{"id": test.id(), "reason": reason}
++                      for test, reason in result.skipped],
++        }
++        OBSERVATIONS.append({"case": "A3 actual full T8c", "record": record})
++        return result, record
++
++    def _case(self, mutate):
++        role = "A3_COMPANION_ONLY" if mutate else "A3_INTACT"
++        with fixture(SUPPORT.Box(), role) as root:
++            qualified_snapshot(root)
++            before = freeze_paths(root, STATE["bodies"])
++            relative = "constitution/EXECUTABLES.md"
++            path = root / relative
++            original = SUPPORT.GUARD.read_fixed_source(root, relative)
++            original_mode = metadata(path)["mode"]
++            # This exact fragment-built public test token is synthetic input.
++            token = "wire the three " + "wireable"
++            mutated = original + b"\n" + token.encode("utf-8") + b"\n"
++            result = record = None
++            try:
++                if mutate:
++                    path.write_bytes(mutated)
++                    actual = freeze_paths(root, STATE["bodies"])
++                    self.assertEqual(
++                        before.keys(), actual.keys())
++                    for name in before:
++                        if name != relative:
++                            self.assertEqual(before[name], actual[name])
++                    self.assertEqual(pin(mutated), actual[relative]["pin"])
++                    OBSERVATIONS.append({
++                        "case": role, "phase": "exact companion-only mutation",
++                        "before": before, "after": actual,
++                        "mutated_buffer": capture_body(mutated)})
++                result, record = self._full_t8c(root)
++            finally:
++                if mutate:
++                    path.write_bytes(original)
++                    path.chmod(original_mode)
++                restored = freeze_paths(root, STATE["bodies"])
++                OBSERVATIONS.append({
++                    "case": role, "phase": "actual source restoration",
++                    "restored": restored,
++                    "limit": "changed companion timestamps observed, not erased"})
++                for name in before:
++                    if name == relative and mutate:
++                        self.assertEqual(before[name]["pin"],
++                                         restored[name]["pin"])
++                        for key in ("device", "inode", "mode", "uid", "gid",
++                                    "nlink", "bytes"):
++                            self.assertEqual(before[name]["metadata"][key],
++                                             restored[name]["metadata"][key])
++                    else:
++                        self.assertEqual(before[name], restored[name])
++                qualified_snapshot(root)
++            self.assertEqual(1, result.testsRun)
++            self.assertEqual([], result.errors)
++            self.assertEqual([], result.skipped)
++            if not mutate:
++                self.assertTrue(result.wasSuccessful())
++                self.assertTrue(set(A3_OLD_SCANS).issubset(record["reads"]))
++            else:
++                # A missing companion scan currently makes this outer test RED.
++                # An error/skip or failure on an old unmodified file earns no credit.
++                self.assertEqual(1, len(result.failures))
++                self.assertEqual([], result.errors)
++                self.assertIn(relative, record["reads"])
++                self.assertIn(relative, result.failures[0][1])
++                self.assertIn(token, result.failures[0][1])
++                self.assertEqual(record["id"], result.failures[0][0].id())
++
++    def test_t8c_intact_full_consumer(self):
++        self._case(False)
++
++    def test_t8c_companion_only_mutation(self):
++        self._case(True)
++
++COHORT_CONTRACTS = {
++    "A3": {
++        "flag": "--cohort-A3",
++        "method_ids": [
++            "destination_scan_controls.CompanionScanControls.test_t8c_intact_full_consumer",
++            "destination_scan_controls.CompanionScanControls.test_t8c_companion_only_mutation"],
++        "native_contexts": [], "native_children": 0,
++        "mutation_path": "constitution/EXECUTABLES.md",
++        "historical_scans": list(A3_OLD_SCANS)},
++    "A1_LOOP_LEAF": {
++        "flag": "--cohort-A1",
++        "method_ids": [
++            "destination_scan_controls.DestinationLoopLeafControl.test_loop_leaf_refuses_before_referent_effects"],
++        "native_contexts": ["LOOP_LEAF"], "native_children": 1,
++        "link_role": "LOOP_LEAF", "link_path": "loop.sh",
++        "reference_expected_rc": 0, "recipe_expected_rc": 1,
++        "referent_mode": 0o600,
++        "referent_bytes_hex": b"fictional LOOP_LEAF referent must remain unchanged\n".hex()},
++}
++COHORT_BOUNDS = {
++    "maximum_inherited_recipe_children": 2, "recipe_child_wait_seconds": 120,
++    "automatic_retry": False, "automatic_chain": False, "signals": False}
++BINDING_KEYS = {
++    "schema_version", "status", "witness_file", "witness", "predecessor",
++    "plan", "author", "source_binding", "supplier_pins", "cohorts", "bounds",
++    "proof_limits"}
++LOOP_SENTINEL = b"fictional LOOP_LEAF referent must remain unchanged\n"
++
++
++class LoopLeafBox:
++    """One explicit owned bundle, real _Sandbox and a separate referent."""
++    def __init__(self):
++        self.home = Path(SUPPORT.tempfile.mkdtemp(
++            prefix="loop-leaf-", dir=STATE["home"])).resolve()
++        self.root = self.home
++        self.inner = None
++        self.referent = self.home / "fictional-loop-referent"
++        OWNED_BOXES.append((self, "LOOP_LEAF_SETUP"))
++        BOOT.directory(self.home)
++        prior_tempdir = SUPPORT.tempfile.tempdir
++        with SUPPORT.mock.patch.object(SUPPORT.tempfile, "tempdir", str(self.home)):
++            self.inner = SUPPORT.SEAL_TESTS._Sandbox(
++                STATE["bodies"]["constitution/EXECUTABLES.md"].decode())
++        if SUPPORT.tempfile.tempdir != prior_tempdir:
++            raise ValueError("constructor tempdir restoration failed")
++        self.root = self.inner.dir
++        BOOT.directory(self.root)
++        if not self.root.is_relative_to(self.home):
++            raise ValueError("real synthetic constructor escaped owned bundle")
++        fd = os.open(self.referent,
++                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++        with os.fdopen(fd, "wb") as stream:
++            stream.write(LOOP_SENTINEL)
++        if metadata(self.referent)["mode"] != 0o600:
++            raise ValueError("fixed fictional referent mode mismatch")
++        OWNED_BOXES.remove((self, "LOOP_LEAF_SETUP"))
++
++    def close(self):
++        BOOT.directory(self.home)
++        if self.inner is None:
++            raise ValueError("incomplete real constructor; fixture remains held")
++        metadata(self.referent)
++        self.inner.close()
++        self.referent.unlink()
++        self.home.rmdir()
++
++
++def observe_loop_leaf_targets(root):
++    """Never read through the nominated endpoint; reject unrelated links."""
++    rows = {}
++    for name in TARGETS:
++        path = root / name
++        if not os.path.lexists(path):
++            rows[name] = {"present": False}
++            continue
++        st = os.lstat(path)
++        if name == "loop.sh" and stat.S_ISLNK(st.st_mode):
++            rows[name] = {
++                "present": True, "type": "symlink", "link_text": os.readlink(path),
++                "metadata": {"device": st.st_dev, "inode": st.st_ino,
++                             "mode": stat.S_IMODE(st.st_mode), "uid": st.st_uid,
++                             "gid": st.st_gid, "nlink": st.st_nlink,
++                             "bytes": st.st_size, "mtime_ns": st.st_mtime_ns,
++                             "ctime_ns": st.st_ctime_ns}}
++        else:
++            before = metadata(path)
++            body = SUPPORT.GUARD.read_fixed_source(root, name)
++            if before != metadata(path):
++                raise ValueError("unrelated/regular target drift during capture")
++            rows[name] = {"present": True, "type": "regular",
++                          "metadata": before, "pin": capture_body(body)}
++    return rows
++
++
++def observe_loop_referent(box):
++    BOOT.directory(box.home)
++    before = metadata(box.referent)
++    body = SUPPORT.GUARD.read_fixed_source(box.home, box.referent.name)
++    if before != metadata(box.referent):
++        raise ValueError("explicit referent changed during direct capture")
++    return {"relative_role": "fictional-loop-referent",
++            "metadata": before, "pin": capture_body(body)}
++
++
++class DestinationLoopLeafControl(unittest.TestCase):
++    def test_loop_leaf_refuses_before_referent_effects(self):
++        box = LoopLeafBox()
++        with fixture(box, "LOOP_LEAF") as root:
++            actual_guard = SUPPORT.GUARD.read_fixed_source(root, "evals/check_pins.py")
++            guard = load(actual_guard, root / "evals/check_pins.py",
++                         "destination_synthetic_guard")
++            snapshot = guard.validated_constitution(root)
++            authority = snapshot["crosswalk"]["authority"]
++            self.assertEqual("ENACTED", authority["state"])
++            for key in ("heading", "ceremony"):
++                self.assertEqual("INERT_TEST_ONLY", authority["enactment"][key])
++            self.assertEqual("synthetic fixture", authority["enactment"]["scope"])
++            self.assertEqual(STATE["expected_index"], snapshot["index"])
++            self.assertEqual(
++                {p: STATE["pins"][p] for p in snapshot["sources"]},
++                {p: pin(b) for p, b in snapshot["sources"].items()})
++            names = set(snapshot["captured"]) | {
++                "evals/check_pins.py", "CAMPAIGN_CONTRACT.md",
++                "exchange/MERGED_FLOORS_PROPOSAL.md"} | set(guard.CANONICAL)
++            before_sources = freeze_paths(root, names)
++            before_dirs = destination_directories(root)
++            qualify_destination_directories(before_dirs)
++            initial = observe_targets(root)
++            self.assertTrue(all(not row["present"] for row in initial.values()))
++            with fixture_cwd(root), contextlib.redirect_stdout(io.StringIO()) as out, \
++                 contextlib.redirect_stderr(io.StringIO()) as err:
++                reference_rc = guard.main(snapshot)
++            OBSERVATIONS.append({
++                "case": "LOOP_LEAF", "phase": "intact coherent reference",
++                "reference_expected_rc": 0, "recipe_expected_rc": 1,
++                "reference_rc": reference_rc, "stdout": out.getvalue(),
++                "stderr": err.getvalue(), "sources": before_sources,
++                "directories": before_dirs, "targets": initial,
++                "guard_buffer": capture_body(actual_guard),
++                "authority_class": "INERT_TEST_ONLY"})
++            self.assertEqual(0, reference_rc)
++            self.assertEqual(before_sources, freeze_paths(root, names))
++            self.assertEqual(before_dirs, destination_directories(root))
++            before_referent = observe_loop_referent(box)
++            self.assertEqual(pin(LOOP_SENTINEL), before_referent["pin"])
++            self.assertEqual(0o600, before_referent["metadata"]["mode"])
++            BOOT.directory(box.home)
++            BOOT.directory(root)
++            (root / "loop.sh").symlink_to(box.referent)
++            before_targets = observe_loop_leaf_targets(root)
++            link = before_targets["loop.sh"]
++            self.assertEqual("symlink", link["type"])
++            self.assertEqual(str(box.referent), link["link_text"])
++            self.assertEqual(os.getuid(), link["metadata"]["uid"])
++            self.assertEqual(1, link["metadata"]["nlink"])
++            self.assertTrue(all(not before_targets[name]["present"]
++                                for name in TARGETS if name != "loop.sh"))
++            # All unrelated ancestry/source/directory checks remain strict.
++            nominated_dirs = destination_directories(root)
++            qualify_destination_directories(nominated_dirs)
++            self.assertEqual(before_sources, freeze_paths(root, names))
++            self.assertEqual(before_referent, observe_loop_referent(box))
++            OBSERVATIONS.append({
++                "case": "LOOP_LEAF", "phase": "qualified nominated link input",
++                "link_role": "LOOP_LEAF", "targets": before_targets,
++                "directories": nominated_dirs, "referent": before_referent,
++                "limit": "link is fixture input only; preflight refusal is not product credit"})
++            rc, stdout, stderr = invoke_exact_recipe(root, "LOOP_LEAF")
++            # Raw child evidence is retained even if a later observer fails.
++            OBSERVATIONS.append({
++                "case": "LOOP_LEAF", "phase": "actual native recipe return",
++                "rc": rc, "stdout": {**pin(stdout), "hex": stdout.hex()},
++                "stderr": {**pin(stderr), "hex": stderr.hex()},
++                "recipe_pin": RECIPE_PIN})
++            after_dirs = destination_directories(root)
++            after_targets = observe_loop_leaf_targets(root)
++            after_referent = observe_loop_referent(box)
++            after_sources = freeze_paths(root, names)
++            effects = recipe_effects(stdout, stderr, rc == 0)
++            OBSERVATIONS.append({
++                "case": "LOOP_LEAF", "phase": "actual effects before outcome assertions",
++                "rc": rc, "effects": effects,
++                "before_sources": before_sources, "after_sources": after_sources,
++                "before_directories": nominated_dirs, "after_directories": after_dirs,
++                "before_targets": before_targets, "after_targets": after_targets,
++                "before_referent": before_referent, "after_referent": after_referent,
++                "limit": "earlier local effects retained; no rollback guarantee"})
++            self.assertEqual(before_sources, after_sources)
++            qualify_destination_directories(after_dirs)
++            guard.assert_snapshot_current(snapshot)
++            self.assertEqual(1, rc, "destination refusal absent")
++            self.assertNotIn(b"materialization completed: ", stdout)
++            self.assertIn(b"loop.sh", stderr)
++            diagnostic = stderr.lower()
++            self.assertTrue(any(word in diagnostic for word in
++                                (b"symlink", b"symbolic link", b"nofollow")),
++                            "unrelated failure cannot earn destination-refusal credit")
++            self.assertEqual(before_referent, after_referent,
++                             "affected referent bytes/mode/metadata changed")
++            # No unchanged-local-target or false all-or-nothing assertion.
++
++
++def build_cohort_suite(subject_bodies, subject_pins, fixture_home,
++                       supplier_body, expected_index, cohort_name):
++    discarded = build_suite(subject_bodies, subject_pins, fixture_home,
++                            supplier_body, expected_index)
++    if len(list(discarded)) != 5:
++        raise ValueError("unchanged predecessor construction seam differs")
++    del discarded
++    if cohort_name == "A3":
++        return unittest.TestSuite(CompanionScanControls(name) for name in (
++            "test_t8c_intact_full_consumer", "test_t8c_companion_only_mutation"))
++    if cohort_name == "A1_LOOP_LEAF":
++        return unittest.TestSuite([
++            DestinationLoopLeafControl("test_loop_leaf_refuses_before_referent_effects")])
++    raise ValueError("only the two explicit inactive cohorts exist")
++
++
++def command_for_A3(runtime, package, support, base, candidates, run, binding_sha256):
++    values = " ".join(k + "=" + shlex.quote(v) for k, v in BOOT.environment(run).items())
++    argv = " ".join(shlex.quote(str(v)) for v in (
++        runtime, "-I", "-S", "-B", package / SELF, "--cohort-A3",
++        support, base, candidates, run, binding_sha256))
++    return "umask 077\nset -C\nexec /usr/bin/env -i " + values + " " + argv + " </dev/null >stdout.bin 2>stderr.bin\n"
++
++
++def command_for_A1(runtime, package, support, base, candidates, run, binding_sha256):
++    values = " ".join(k + "=" + shlex.quote(v) for k, v in BOOT.environment(run).items())
++    argv = " ".join(shlex.quote(str(v)) for v in (
++        runtime, "-I", "-S", "-B", package / SELF, "--cohort-A1",
++        support, base, candidates, run, binding_sha256))
++    return "umask 077\nset -C\nexec /usr/bin/env -i " + values + " " + argv + " </dev/null >stdout.bin 2>stderr.bin\n"
++
++
++def validate_cohort_binding(binding, cohort_name):
++    if set(binding) != BINDING_KEYS or binding["schema_version"] != 2:
++        raise ValueError("exact successor binding schema required")
++    if binding["status"] != "INACTIVE_AUTHORING_ONLY_UNRUN":
++        raise ValueError("binding is not the inactive proposal")
++    if binding["witness_file"] != SELF or binding["cohorts"] != COHORT_CONTRACTS:
++        raise ValueError("fixed cohort/role/selector nomination differs")
++    if binding["bounds"] != COHORT_BOUNDS:
++        raise ValueError("inherited numerical/observation bounds differ")
++    if binding["source_binding"] != {
++            "path": "../source-fixture-controls-20261007/SOURCE-FIXTURE-BINDINGS-r3.json",
++            **SOURCE_BINDING_PIN}:
++        raise ValueError("original exact source graph differs")
++    if binding["supplier_pins"] != {
++            "bootstrap": BOOTSTRAP_PIN, "supplier": SUPPLIER_PIN,
++            "law_binding": LAW_BINDING_PIN}:
++        raise ValueError("captured original supplier pins differ")
++    if cohort_name not in ("A3", "A1_LOOP_LEAF"):
++        raise ValueError("unknown cohort")
++    contract = COHORT_CONTRACTS[cohort_name]
++    if contract["native_children"] > COHORT_BOUNDS["maximum_inherited_recipe_children"]:
++        raise ValueError("cohort enlarges old child bound")
++    return contract
++
+ def build_suite(subject_bodies, subject_pins, fixture_home, supplier_body, expected_index):
+     global SUPPORT, STATE, RECIPE, RECIPE_PIN
+     if STATE is not None or pin(supplier_body) != SUPPLIER_PIN:
+@@ -511,11 +889,17 @@
+ 
+ def main():
+     global BOOT, RUNTIME, EXPECTED_ENV
+-    if len(sys.argv) != 6 or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
+-        raise ValueError("exact isolated entry and five operands required")
++    if len(sys.argv) != 7 or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
++        raise ValueError("exact isolated entry, fixed cohort and five operands required")
++    if sys.argv[1] == "--cohort-A3":
++        cohort_name = "A3"
++    elif sys.argv[1] == "--cohort-A1":
++        cohort_name = "A1_LOOP_LEAF"
++    else:
++        raise ValueError("only the two exact cohort flags are permitted")
+     package = Path(__file__).resolve().parent
+-    support, base, candidates, run = map(Path, sys.argv[1:5])
+-    binding_sha256 = sys.argv[5]
++    support, base, candidates, run = map(Path, sys.argv[2:6])
++    binding_sha256 = sys.argv[6]
+     # Source loader implementation is reused as source, not its consumed main/grant.
+     supplier_boot = support / BOOTSTRAP
+     if supplier_boot.resolve() != supplier_boot or not supplier_boot.is_absolute():
+@@ -555,12 +939,13 @@
+     inputs.append((package / "BINDINGS.json", pin(binding_raw)))
+     BOOT.read(package / SELF, binding["witness"])
+     inputs.append((package / SELF, binding["witness"]))
+-    if binding["status"] != "INACTIVE_AUTHORING_ONLY_UNRUN" or binding["method_ids"] != IDS:
+-        raise ValueError("frozen programme nomination differs")
+-    if binding["recipe_child_wait_seconds"] != 120 or binding["recipe_contexts"] != ["LAW08_DRAFT", "LAW08_SYNTHETIC"]:
+-        raise ValueError("fixed two-recipe request differs")
++    contract = validate_cohort_binding(binding, cohort_name)
++    expected_ids = contract["method_ids"]
+     saved = BOOT.read(run / "COMMAND.txt", pin((run / "COMMAND.txt").read_bytes()))
+-    if saved != command_for(RUNTIME, package, support, base, candidates, run, binding_sha256).encode():
++    expected_command = (command_for_A3(RUNTIME, package, support, base, candidates, run, binding_sha256)
++                        if cohort_name == "A3" else
++                        command_for_A1(RUNTIME, package, support, base, candidates, run, binding_sha256))
++    if saved != expected_command.encode():
+         raise ValueError("actual complete saved command differs")
+     source_binding_raw = BOOT.read(support / SOURCE_BINDING, SOURCE_BINDING_PIN)
+     supplier_body = BOOT.read(support / SUPPLIER, SUPPLIER_PIN)
+@@ -603,12 +988,12 @@
+     def retain(*args, **kwargs):
+         argv = args[0] if args else kwargs.get("args")
+         cwd = Path(kwargs.get("cwd", Path.cwd())).resolve()
+-        if ACTIVE_RECIPE is None or ACTIVE_RECIPE[0] not in ("LAW08_DRAFT", "LAW08_SYNTHETIC") or cwd != ACTIVE_RECIPE[1] or not cwd.is_relative_to(run / "fixtures"):
++        if cohort_name != "A1_LOOP_LEAF" or ACTIVE_RECIPE is None or ACTIVE_RECIPE[0] != "LOOP_LEAF" or cwd != ACTIVE_RECIPE[1] or not cwd.is_relative_to(run / "fixtures"):
+             return refuse("only active owned exact recipe cwd permitted")
+         if list(argv) != [str(RUNTIME), "-I", "-S", "-B", "-"] or kwargs != {"cwd": str(cwd), "env": EXPECTED_ENV, "stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}:
+             return refuse("only exact isolated recipe argv/pipe/environment request permitted")
+-        if any(row["case"] == ACTIVE_RECIPE[0] for row in LAUNCHES):
+-            return refuse("one original recipe child per declared class only")
++        if len(PROCESSES) >= contract["native_children"] or any(row["case"] == ACTIVE_RECIPE[0] for row in LAUNCHES):
++            return refuse("one original LOOP_LEAF child only; no retry or child transfer")
+         process = original_popen(*args, **kwargs)
+         PROCESSES.append(process)
+         row = {"case": ACTIVE_RECIPE[0], "requested_argv": list(argv), "effective_argv": list(argv), "cwd": str(cwd), "environment": dict(EXPECTED_ENV), "pid": process.pid, "recipe_pin": RECIPE_PIN, "guard_pin": pin((cwd / "evals/check_pins.py").read_bytes())}
+@@ -635,9 +1020,9 @@
+         result = BOOT.Result(*args, **kwargs)
+         return result
+     try:
+-        suite = build_suite(sources, source_pins, str(run / "fixtures"), supplier_body, expected_index)
+-        if [test.id() for test in suite] != IDS:
+-            raise ValueError("exact ordered five direct methods required")
++        suite = build_cohort_suite(sources, source_pins, str(run / "fixtures"), supplier_body, expected_index, cohort_name)
++        if [test.id() for test in suite] != expected_ids:
++            raise ValueError("exact selected cohort direct methods required")
+         returned = unittest.TextTestRunner(stream=sys.stderr, verbosity=2, resultclass=construct).run(suite)
+         if returned is not result:
+             raise ValueError("original result object changed")
+@@ -673,11 +1058,11 @@
+     except BaseException:
+         source_error = sys.exc_info()
+     events = [] if result is None else result.events
+-    expected_events = [event for name in IDS for event in (["start", name], ["pass", name], ["stop", name])]
+-    complete = bool(result is not None and result.testsRun == len(IDS) and events == expected_events and result.wasSuccessful() and not result.skipped and not result.contexts and escape is None and cleanup_error is None and source_error is None and retired and fixtures_empty and not REFUSALS and cleanup and all(cleanup[k] for k in ("path_restored", "tempdir_restored", "session_binding_restored")) and Path.cwd() == original_cwd and [r["case"] for r in LAUNCHES] == ["LAW08_DRAFT", "LAW08_SYNTHETIC"] and len(NATIVE_CAPTURES) == len(PROCESSES) == len(LAUNCHES))
++    expected_events = [event for name in expected_ids for event in (["start", name], ["pass", name], ["stop", name])]
++    complete = bool(result is not None and result.testsRun == len(expected_ids) and events == expected_events and result.wasSuccessful() and not result.skipped and not result.contexts and escape is None and cleanup_error is None and source_error is None and retired and fixtures_empty and not REFUSALS and cleanup and all(cleanup[k] for k in ("path_restored", "tempdir_restored", "session_binding_restored")) and Path.cwd() == original_cwd and [r["case"] for r in LAUNCHES] == contract["native_contexts"] and len(NATIVE_CAPTURES) == len(PROCESSES) == len(LAUNCHES) == contract["native_children"])
+     def error_text(error):
+         return None if error is None else "".join(traceback.format_exception(*error))
+-    data = {"status": "UNADJUDICATED_REMAINING_CONTROLS_RESULT", "complete": complete,
++    data = {"status": "UNADJUDICATED_DESTINATION_SCAN_RESULT", "cohort": cohort_name, "complete": complete,
+             "testsRun": 0 if result is None else result.testsRun, "events": events,
+             "failures": [] if result is None else [{"id": t.id(), "traceback": s} for t, s in result.failures],
+             "errors": [] if result is None else [{"id": t.id(), "traceback": s} for t, s in result.errors],
+@@ -688,8 +1073,8 @@
+             "original_native_retired": retired, "fixtures_empty": fixtures_empty, "named_restoration": cleanup,
+             "source_pins": source_pins, "command_pin": pin(saved), "witness_pin": binding["witness"], "binding_pin": pin(binding_raw),
+             "native_start_end_duration": None,
+-            "reused_LAW06c": binding["LAW06c_reuse"],
+-            "limits": "Five named new observations only. Fixture coverage is not reader attention. Synthetic authority is inert; no actual seating/public clone/post-seat restoration/current-law recovery/full gate/CI/landing claim. Native TMP is not inspected or claimed clean. Pre/post equality requires exclusive custody and does not prove hostile-host or atomic rollback guarantees."}
++            "prior_evidence": "Accepted16/24 and five-control results preserved without replay",
++            "limits": "Only the selected fixed cohort. A3 has two pure controls and zero native children; A1 has one LOOP_LEAF child. Actual consumer/recipe assertions are not substituted. Synthetic authority is inert; no actual seating/public clone/post-seat restoration/installed-gate/landing claim. Native TMP is not inspected or claimed clean. Pre/post equality requires exclusive custody and does not prove hostile-host, rollback or atomic durability."}
+     fd = os.open(run / "RESULT.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+     with os.fdopen(fd, "w") as destination:
+         json.dump(data, destination, sort_keys=True, indent=2)
+@@ -703,5 +1088,8 @@
+ if __name__ == "__main__":
+     # Normal invocation enters through the same name used by frozen method IDs.
+     sys.modules["remaining_instruction_controls"] = sys.modules[__name__]
++    sys.modules["destination_scan_controls"] = sys.modules[__name__]
+     RemainingControls.__module__ = "remaining_instruction_controls"
++    CompanionScanControls.__module__ = "destination_scan_controls"
++    DestinationLoopLeafControl.__module__ = "destination_scan_controls"
+     raise SystemExit(main())
