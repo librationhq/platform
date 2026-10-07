@@ -1,0 +1,156 @@
+"""INACTIVE fixed modeled inputs; used only with the exact captured r2 recipe.
+
+The five named modes are synthetic syscall-boundary perturbations, not observed
+natural OS failures. Genuine runpy/validated snapshot/authority code is unchanged.
+RECIPE_BYTES and MODE are supplied by the closed witness renderer as literals.
+"""
+import errno
+import json
+import os
+import sys
+
+if MODE not in ("ACQUIRE_PARTIAL", "SHORT_WRITE", "WRITE_FAILURE",
+                "CLOSE_FAILURE", "WRITE_CLOSE_FAILURE"):
+    raise ValueError("unknown modeled input")
+original = {name: getattr(os, name) for name in
+            ("open", "ftruncate", "write", "fchmod", "close")}
+original_dir_fd = os.supports_dir_fd
+trace = {"schema": "A1-MODELED-SYSCALL-INPUT-v2", "mode": MODE,
+         "natural_os_failure_claim": False, "events": [],
+         "product_return": None, "setup_error": None,
+         "original_open_dirfd": original["open"] in original_dir_fd,
+         "capability_identity_adapter": MODE == "ACQUIRE_PARTIAL",
+         "bindings_restored": False}
+created_opens = 0
+first_content_fd = None
+content_fds = set()
+first_target_writes = 0
+mode_returned = False
+close_started = False
+close_injections = 0
+
+
+def note(op, **facts):
+    row = {"id": len(trace["events"]) + 1, "op": op, **facts}
+    trace["events"].append(row)
+    return row
+
+
+def modeled_open(path, flags, mode=0o777, *, dir_fd=None):
+    global created_opens
+    match = (flags & os.O_ACCMODE) == os.O_RDWR and bool(flags & os.O_CREAT)
+    if match:
+        if (not flags & os.O_EXCL or not flags & os.O_NOFOLLOW or
+                flags & os.O_TRUNC or dir_fd is None or
+                str(path) not in ("ai-code-gates.yml", ".gitignore",
+                                 "run_evals.py", "statespec_shards.py", "loop.sh")):
+            raise ValueError("modeled leaf acquisition shape differs")
+        created_opens += 1
+        row = note("leaf_open", ordinal=created_opens, delegated=False,
+                   actual_return_observed=False, injected_errno=None)
+        if created_opens == 2:
+            row["injected_errno"] = errno.EIO
+            raise OSError(errno.EIO, "fictional modeled leaf-acquisition failure")
+        fd = original["open"](path, flags, mode, dir_fd=dir_fd)
+        row.update(delegated=True, actual_return_observed=True)
+        return fd
+    return original["open"](path, flags, mode, dir_fd=dir_fd)
+
+
+def modeled_truncate(fd, length):
+    global first_content_fd
+    returned = original["ftruncate"](fd, length)
+    content_fds.add(fd)
+    if first_content_fd is None:
+        first_content_fd = fd
+    note("truncate", requested_bytes=length, actual_return_observed=True)
+    return returned
+
+
+def modeled_write(fd, body):
+    global first_target_writes
+    if fd not in content_fds:
+        return original["write"](fd, body)
+    if fd == first_content_fd:
+        first_target_writes += 1
+    row = note("write", requested_bytes=len(body), delegated_bytes=None,
+               actual_return_observed=False, actual_returned_bytes=None,
+               injected_errno=None)
+    if fd == first_content_fd and first_target_writes == 2 and MODE in ("WRITE_FAILURE", "WRITE_CLOSE_FAILURE"):
+        row["injected_errno"] = errno.EIO
+        raise OSError(errno.EIO, "fictional modeled original write failure")
+    delegated = body
+    if fd == first_content_fd and first_target_writes == 1 and MODE in ("SHORT_WRITE", "WRITE_FAILURE", "WRITE_CLOSE_FAILURE"):
+        delegated = body[:3]
+    count = original["write"](fd, delegated)
+    row.update(delegated_bytes=len(delegated), actual_return_observed=True,
+               actual_returned_bytes=count)
+    return count
+
+
+def modeled_mode(fd, mode):
+    global mode_returned
+    returned = original["fchmod"](fd, mode)
+    mode_returned = True
+    note("mode", requested_mode=mode, actual_return_observed=True)
+    return returned
+
+
+def modeled_close(fd):
+    global close_started, close_injections
+    eligible = (MODE == "CLOSE_FAILURE" and mode_returned and fd in content_fds) or (
+        MODE == "WRITE_CLOSE_FAILURE" and first_target_writes >= 2 and
+        (fd == first_content_fd or close_started))
+    limit = 2 if MODE == "WRITE_CLOSE_FAILURE" else 1
+    if eligible and close_injections < limit:
+        close_started = True
+        code = (errno.ENOSPC if close_injections == 0 else errno.EBADF) if MODE == "WRITE_CLOSE_FAILURE" else errno.EIO
+        close_injections += 1
+        note("close", injection=close_injections, delegated=False,
+             actual_return_observed=False, injected_errno=code)
+        # No native close return is claimed; process retirement is external.
+        raise OSError(code, "fictional modeled later close failure")
+    return original["close"](fd)
+
+
+code = 1
+try:
+    if MODE == "ACQUIRE_PARTIAL":
+        if not trace["original_open_dirfd"]:
+            raise ValueError("original native open lacks dirfd support")
+        os.open = modeled_open
+        # Identity adapter only: the wrapper delegates the same native primitive.
+        # It supplies no unavailable flag/API capability or authority override.
+        os.supports_dir_fd = (original_dir_fd - {original["open"]}) | {modeled_open}
+    else:
+        os.ftruncate = modeled_truncate
+        if MODE in ("SHORT_WRITE", "WRITE_FAILURE", "WRITE_CLOSE_FAILURE"):
+            os.write = modeled_write
+        if MODE in ("CLOSE_FAILURE", "WRITE_CLOSE_FAILURE"):
+            os.fchmod, os.close = modeled_mode, modeled_close
+    namespace = {"__name__": "__main__", "__file__": "CAPTURED_EXACT_R2_MATERIALIZE"}
+    try:
+        exec(compile(RECIPE_BYTES, "CAPTURED_EXACT_R2_MATERIALIZE", "exec"), namespace)
+        code = 0
+    except SystemExit as exc:
+        if type(exc.code) is not int:
+            raise ValueError("exact recipe terminal code differs")
+        code = exc.code
+    trace["product_return"] = code
+except BaseException as exc:
+    trace["setup_error"] = {"type": type(exc).__name__, "errno": getattr(exc, "errno", None)}
+    code = 2
+finally:
+    for name, function in original.items():
+        setattr(os, name, function)
+    os.supports_dir_fd = original_dir_fd
+    trace["bindings_restored"] = (all(getattr(os, name) is function
+                                      for name, function in original.items())
+                                  and os.supports_dir_fd is original_dir_fd)
+    if not trace["bindings_restored"]:
+        trace["setup_error"] = {"type": "BindingRestorationMismatch", "errno": None}
+        code = 2
+# Model trace is independently framed, never substituted for product operations.
+print("witness modeled fault v2: " + json.dumps(trace, sort_keys=True, separators=(",", ":")),
+      file=sys.stdout if code == 0 else sys.stderr)
+raise SystemExit(code)

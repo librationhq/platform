@@ -1,0 +1,32 @@
+--- modeled_fault_driver.pending.py.proposed
++++ modeled_fault_driver.r1.py.proposed
+@@ -15,11 +15,12 @@
+ original = {name: getattr(os, name) for name in
+             ("open", "ftruncate", "write", "fchmod", "close")}
+ original_dir_fd = os.supports_dir_fd
+-trace = {"schema": "A1-MODELED-SYSCALL-INPUT-v1", "mode": MODE,
++trace = {"schema": "A1-MODELED-SYSCALL-INPUT-v2", "mode": MODE,
+          "natural_os_failure_claim": False, "events": [],
+          "product_return": None, "setup_error": None,
+          "original_open_dirfd": original["open"] in original_dir_fd,
+-         "capability_identity_adapter": MODE == "ACQUIRE_PARTIAL"}
++         "capability_identity_adapter": MODE == "ACQUIRE_PARTIAL",
++         "bindings_restored": False}
+ created_opens = 0
+ first_content_fd = None
+ content_fds = set()
+@@ -143,7 +144,13 @@
+     for name, function in original.items():
+         setattr(os, name, function)
+     os.supports_dir_fd = original_dir_fd
++    trace["bindings_restored"] = (all(getattr(os, name) is function
++                                      for name, function in original.items())
++                                  and os.supports_dir_fd is original_dir_fd)
++    if not trace["bindings_restored"]:
++        trace["setup_error"] = {"type": "BindingRestorationMismatch", "errno": None}
++        code = 2
+ # Model trace is independently framed, never substituted for product operations.
+-print("witness modeled fault v1: " + json.dumps(trace, sort_keys=True, separators=(",", ":")),
++print("witness modeled fault v2: " + json.dumps(trace, sort_keys=True, separators=(",", ":")),
+       file=sys.stdout if code == 0 else sys.stderr)
+ raise SystemExit(code)

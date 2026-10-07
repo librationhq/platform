@@ -1,0 +1,421 @@
+{
+  "author": "/root/instruction_reader_results_r4_door",
+  "checks": {
+    "AST_only_no_import_execution": true,
+    "all43_predecessor_files_equal": true,
+    "all_native_parser_historical_method_ASTs_equal": true,
+    "all_old_functions_equal_except_four_closed_wiring_hooks": true,
+    "binding_inverse_only_selected_schema_witness_cohorts_model_driver_limits": true,
+    "original_recipe_effects_unchanged": true,
+    "r4_parser_unchanged": true,
+    "retained_original_objects_passive_retirement_and_source_postjoins_unchanged": true,
+    "seven_base_thirteen_candidate_sixteen_body_graph_unchanged": true,
+    "unchanged_two_child_ceiling_120_wait_no_chain_retry_signals": true
+  },
+  "cohorts": {
+    "CURE_ACQUIRE_PARTIAL": {
+      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
+      "expected_product_rc": 1,
+      "flag": "--fault-acquire",
+      "method_ids": [
+        "destination_cure_fault_controls.ModeledFaultControls.test_empty_created_leaf_survives_later_acquisition_failure"
+      ],
+      "modeled_input": "ACQUIRE_PARTIAL",
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_ACQUIRE_PARTIAL"
+      ]
+    },
+    "CURE_CLOSE_FAILURE": {
+      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
+      "expected_product_rc": 1,
+      "flag": "--fault-close",
+      "method_ids": [
+        "destination_cure_fault_controls.ModeledFaultControls.test_close_failure_cannot_report_success"
+      ],
+      "modeled_input": "CLOSE_FAILURE",
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_CLOSE_FAILURE"
+      ]
+    },
+    "CURE_SHORT_WRITE": {
+      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
+      "expected_product_rc": 0,
+      "flag": "--fault-short-write",
+      "method_ids": [
+        "destination_cure_fault_controls.ModeledFaultControls.test_positive_short_write_continues_to_exact_body"
+      ],
+      "modeled_input": "SHORT_WRITE",
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_SHORT_WRITE"
+      ]
+    },
+    "CURE_WRITE_CLOSE_FAILURE": {
+      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
+      "expected_product_rc": 1,
+      "flag": "--fault-write-close",
+      "method_ids": [
+        "destination_cure_fault_controls.ModeledFaultControls.test_original_write_error_survives_two_later_close_errors"
+      ],
+      "modeled_input": "WRITE_CLOSE_FAILURE",
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_WRITE_CLOSE_FAILURE"
+      ]
+    },
+    "CURE_WRITE_FAILURE": {
+      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
+      "expected_product_rc": 1,
+      "flag": "--fault-write",
+      "method_ids": [
+        "destination_cure_fault_controls.ModeledFaultControls.test_partial_write_failure_preserves_actual_bytes"
+      ],
+      "modeled_input": "WRITE_FAILURE",
+      "native_children": 1,
+      "native_contexts": [
+        "CURE_WRITE_FAILURE"
+      ]
+    }
+  },
+  "independent_checker": "/root/instruction_checkpoint_current_door",
+  "literal_control_component": {
+    "bytes": 11888,
+    "controller_byte_span": [
+      85477,
+      97365
+    ],
+    "path": "modeled_fault_controls.r1.py.proposed",
+    "runtime_purpose": "literal source component embedded once in selected controller, not a separately loaded runtime module",
+    "sha256": "270328d758f17f99f08587a9299e385d7440e9feb45cabaefbae831c7f3c8029"
+  },
+  "numeric_bounds": {
+    "automatic_chain": false,
+    "automatic_retry": false,
+    "maximum_inherited_recipe_children": 2,
+    "recipe_child_wait_seconds": 120,
+    "signals": false
+  },
+  "parser": {
+    "bytes": 21175,
+    "path": "operation_parser.r4.py.proposed",
+    "sha256": "78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269"
+  },
+  "plan": {
+    "bytes": 23720,
+    "path": "exchange/CODEX-INSTRUCTION-A1-CURE-PLAN-2026-10-07.md",
+    "sha256": "85da9a539b913b1fd206b8c45debcecfe2fe730ef68d97bc9b4110d44c42646a"
+  },
+  "predecessor_inventory": [
+    {
+      "bytes": 6391,
+      "path": "BINDINGS.json",
+      "sha256": "bbf291a0f90d6b56e0151a2c49b0fb51193b99f9a84ab5cc414959cff56331e4"
+    },
+    {
+      "bytes": 8523,
+      "path": "CORRECTED-SOURCE-INDEX.json",
+      "sha256": "707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d"
+    },
+    {
+      "bytes": 8084,
+      "path": "HANDOFF.md",
+      "sha256": "294e8e5f89fc75ba7c892118a6d2fb80cc6aad963ae23fae1d1ba50ff40e9efc"
+    },
+    {
+      "bytes": 601,
+      "path": "INERT-CHECKS.json",
+      "sha256": "47d5330a93e69865a92d9434697aa6cba6d4d3bc1cf3bb7ec95ae2e1f151411e"
+    },
+    {
+      "bytes": 19228,
+      "path": "MANIFEST.json",
+      "sha256": "8e79b021b439092efab94a86d8093a50e47cb0e872e594952801743599d50195"
+    },
+    {
+      "bytes": 8573,
+      "path": "PARSER-r1-r2.diff",
+      "sha256": "25ee91aa2c417b7fb45df46c72a83b93e133a8fd652fb10c08a3b7a3ba9afe6f"
+    },
+    {
+      "bytes": 2329,
+      "path": "PARSER-r2-r3.diff",
+      "sha256": "eaf33bc473fb3ce80d94862b4eda292a059cf860203d153c182740fdea34c0ba"
+    },
+    {
+      "bytes": 2907,
+      "path": "SOURCE-BINDING.diff",
+      "sha256": "56641712d65ba0a2fc85a020688a11e6cb107e4ccb7dce60e8dd7f5ec7d2e9dc"
+    },
+    {
+      "bytes": 50454,
+      "path": "SOURCE.diff",
+      "sha256": "4f539fd3565cdfa180c148f07980d2fe787928e62608b401417c18a71b344b2c"
+    },
+    {
+      "bytes": 158371,
+      "path": "inputs/LAW-CURRENT-BINDING.r1.json",
+      "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"
+    },
+    {
+      "bytes": 42215,
+      "path": "inputs/PRODUCT-MANIFEST-r2.json",
+      "sha256": "a49537442663b3c62838bf7bd4d37df31f1c32d2d319207d8caafb057a3aa702"
+    },
+    {
+      "bytes": 8866,
+      "path": "inputs/candidates/.github__workflows__ai-code-gates.yml.proposed",
+      "sha256": "111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15"
+    },
+    {
+      "bytes": 175,
+      "path": "inputs/candidates/.gitignore.proposed",
+      "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+    },
+    {
+      "bytes": 213826,
+      "path": "inputs/candidates/3_Engineering.md.r3.proposed",
+      "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+    },
+    {
+      "bytes": 4398,
+      "path": "inputs/candidates/CAMPAIGN_CONTRACT.patch.txt",
+      "sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa"
+    },
+    {
+      "bytes": 79099,
+      "path": "inputs/candidates/constitution__EXECUTABLES.md.proposed",
+      "sha256": "64b1037fc23f2354724222dfaaac265c885a0073f704e4f176dd55723d19d0a1"
+    },
+    {
+      "bytes": 40328,
+      "path": "inputs/candidates/evals__check_pins.py.proposed",
+      "sha256": "96490f9dba1c4849b2ce8cf682a16ff23f7868459e314f6089686075a7dfe955"
+    },
+    {
+      "bytes": 20899,
+      "path": "inputs/candidates/evals__run_evals.py.proposed",
+      "sha256": "06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62"
+    },
+    {
+      "bytes": 29014,
+      "path": "inputs/candidates/evals__statespec_shards.py.proposed",
+      "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+    },
+    {
+      "bytes": 43193,
+      "path": "inputs/candidates/exchange__constitution-history__R229-CROSSWALK.md.proposed",
+      "sha256": "4d378d81c8617efb80f057074567615ea5892b42509bd9e3375ae5cc31ce0a77"
+    },
+    {
+      "bytes": 5368,
+      "path": "inputs/candidates/loop.sh.proposed",
+      "sha256": "68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21"
+    },
+    {
+      "bytes": 8568,
+      "path": "inputs/candidates/packages__spine__tests__test_section22_seal.r3.patch.txt",
+      "sha256": "5247e37aaf3a24d64cfa849956bf177743032ba31c7e84662b7c7bf72208eaab"
+    },
+    {
+      "bytes": 11540,
+      "path": "inputs/candidates/packages__spine__tests__test_session_tool.r2.patch.txt",
+      "sha256": "fbe33be92828d1df5bf2041ee594f85d02912a59df1a6b7d9aad12e1d3bebc57"
+    },
+    {
+      "bytes": 28002,
+      "path": "inputs/candidates/tools__session.r3.patch.txt",
+      "sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965"
+    },
+    {
+      "bytes": 8276,
+      "path": "inputs/suppliers/SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+      "sha256": "1ddfb7b2ccd9711ec1d02bd6984a1f785943cdeb9920a2723ad6be551a4cff6b"
+    },
+    {
+      "bytes": 8282,
+      "path": "inputs/suppliers/SOURCE-FIXTURE-BINDINGS-r3.json",
+      "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86"
+    },
+    {
+      "bytes": 22858,
+      "path": "inputs/suppliers/run_source_fixture_controls.r3.py.proposed",
+      "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"
+    },
+    {
+      "bytes": 19675,
+      "path": "inputs/suppliers/test_source_fixture_controls.r3.py.proposed",
+      "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a"
+    },
+    {
+      "bytes": 10038,
+      "path": "modeled_fault_controls.pending.py.proposed",
+      "sha256": "a0d2bdf2339ad11e069e7a011dcf6307463859bfeb9e54fb86832eb54c62e462"
+    },
+    {
+      "bytes": 6335,
+      "path": "modeled_fault_driver.pending.py.proposed",
+      "sha256": "ea1bcc66b6ac51f76f92d146be9b161b00707101f53354643d7f3932379c045a"
+    },
+    {
+      "bytes": 13636,
+      "path": "operation_parser.py.proposed",
+      "sha256": "b3c2377f80a37fe16989a838ea73aba1046a77d134b1c842f10d1e9bf7d652d6"
+    },
+    {
+      "bytes": 18615,
+      "path": "operation_parser.r2.py.proposed",
+      "sha256": "ed80dde633cc8e55ae373b96b551f3fcd3140b00c567b60294461154cc860f5c"
+    },
+    {
+      "bytes": 19377,
+      "path": "operation_parser.r3.py.proposed",
+      "sha256": "7d3bf13b904aef97c0bf259f05c91ea4d7d7f15e0c2a1dc5dad3b21e4e4ce2b2"
+    },
+    {
+      "bytes": 100328,
+      "path": "test_a1_cure_controls.py.proposed",
+      "sha256": "fc73e093e03d829381df6a91b95a2c3cb9d82812e6246a2eb1c3dcb4600c6593"
+    },
+    {
+      "bytes": 820,
+      "path": "BINDINGS-r1-r2.diff",
+      "sha256": "731d4f5485691924a3fe63e85f66105fe4fafcc567995499ffbfe40319754b5b"
+    },
+    {
+      "bytes": 6394,
+      "path": "BINDINGS.r2.json",
+      "sha256": "463cdf10ae0779ded2bd5633391fdb0707355f9036b24198fa1295557c62288f"
+    },
+    {
+      "bytes": 5951,
+      "path": "HANDOFF.r2.md",
+      "sha256": "d0d84103e5c155925b3e7554748c807e8e43a1b0126f68864b1b3e25b9aeb690"
+    },
+    {
+      "bytes": 456,
+      "path": "INERT-CHECKS.r2.json",
+      "sha256": "dd5ff45a776cc5ec22fc46a3fcb7aba95d0c103abb40ebd3f91bee37cd57108c"
+    },
+    {
+      "bytes": 22746,
+      "path": "MANIFEST.r2.json",
+      "sha256": "bc833ee20c4f8f33701e636ec7344b67fc9173befefb796ff920d9f02e98aa59"
+    },
+    {
+      "bytes": 4062,
+      "path": "PARSER-r3-r4.diff",
+      "sha256": "c893d103b396152ac691f6cb65d21b1a5d3eb9cc07e877549eacb8e1aa6767db"
+    },
+    {
+      "bytes": 10405,
+      "path": "SOURCE-r1-r2.diff",
+      "sha256": "84533f086f2b36a42f8f771842353cfd187fe25457da77535ce8f709cb407d4b"
+    },
+    {
+      "bytes": 21175,
+      "path": "operation_parser.r4.py.proposed",
+      "sha256": "78390c7d0cb9b02927381b0a73695d516b779fe1684834bb51ee7104fa2fb269"
+    },
+    {
+      "bytes": 108053,
+      "path": "test_a1_cure_controls.r2.py.proposed",
+      "sha256": "7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"
+    }
+  ],
+  "predecessor_manifest": {
+    "bytes": 22746,
+    "path": "MANIFEST.r2.json",
+    "sha256": "bc833ee20c4f8f33701e636ec7344b67fc9173befefb796ff920d9f02e98aa59"
+  },
+  "prepared_files": [
+    {
+      "bytes": 4720,
+      "path": "BINDINGS-r2-faults.diff",
+      "sha256": "600583fad1cdacff2022891ffae8c00d7d26cb9c33943cc007f6059abbbf3178"
+    },
+    {
+      "bytes": 8828,
+      "path": "BINDINGS.faults.json",
+      "sha256": "14d74aea4038b672ec2188885ba2e1db8191328e14cdcd742d57470b6e7eb60e"
+    },
+    {
+      "bytes": 1675,
+      "path": "DRIVER-pending-r1.diff",
+      "sha256": "439e9370c7bb11a7f7003f1a7e983db0edde94a74f6e71638d83852b3193f633"
+    },
+    {
+      "bytes": 5505,
+      "path": "FAULT-CONTROLS-pending-r1.diff",
+      "sha256": "fbeafe29e1427f79409eccda7007f2d455ad04840517bf2b6efbe8e1a8b90201"
+    },
+    {
+      "bytes": 597,
+      "path": "INERT-CHECKS.faults.json",
+      "sha256": "244efd4096ef1f1c8c5ee2561af7de3029536445a70a24cc3969b8b234efd850"
+    },
+    {
+      "bytes": 31484,
+      "path": "SOURCE-native-r2-faults.diff",
+      "sha256": "a851f4dc923689d7c7a2bf3aa24eb3f1b3bb676b0954265a725f7edb3db360a1"
+    },
+    {
+      "bytes": 11888,
+      "path": "modeled_fault_controls.r1.py.proposed",
+      "sha256": "270328d758f17f99f08587a9299e385d7440e9feb45cabaefbae831c7f3c8029"
+    },
+    {
+      "bytes": 6736,
+      "path": "modeled_fault_driver.r1.py.proposed",
+      "sha256": "9c87b81a14034a4580779c1ed7be55076d194e9a2526a2c537bad2c3e092c9f2"
+    },
+    {
+      "bytes": 125751,
+      "path": "test_a1_cure_fault_controls.py.proposed",
+      "sha256": "aa2b79f857853e2a8f2bcb3141dcf3ebbce62cc36591393e27c7ea80d7eb31ba"
+    }
+  ],
+  "prior_source_door": {
+    "bytes": 20922,
+    "path": "exchange/CODEX-INSTRUCTION-A1-CURE-WITNESS-SOURCE-DOOR-2026-10-07.md",
+    "sha256": "afbec5fe03facc262315afff5c541956c570db8da57f0e5c5b1ccefbb8e9bb43"
+  },
+  "product_maker": "/root/instruction_a1_witness_door_r1",
+  "retained_selected_source_binding": {
+    "bytes": 8276,
+    "path": "inputs/suppliers/SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+    "sha256": "1ddfb7b2ccd9711ec1d02bd6984a1f785943cdeb9920a2723ad6be551a4cff6b"
+  },
+  "schema": "A1-CURE-MODELED-FAULT-WITNESS-r1",
+  "scope": "Exact five modeled inputs only. No runtime grant, actual execution, fixture/cleanup, private capsule/capture, source/canon/sealed/C/Git or publication.",
+  "selected_binding": {
+    "bytes": 8828,
+    "path": "BINDINGS.faults.json",
+    "sha256": "14d74aea4038b672ec2188885ba2e1db8191328e14cdcd742d57470b6e7eb60e"
+  },
+  "selected_controller": {
+    "bytes": 125751,
+    "path": "test_a1_cure_fault_controls.py.proposed",
+    "sha256": "aa2b79f857853e2a8f2bcb3141dcf3ebbce62cc36591393e27c7ea80d7eb31ba"
+  },
+  "selected_driver": {
+    "bytes": 6736,
+    "path": "modeled_fault_driver.r1.py.proposed",
+    "sha256": "9c87b81a14034a4580779c1ed7be55076d194e9a2526a2c537bad2c3e092c9f2"
+  },
+  "source_graph": {
+    "actual_base_operand": "fresh separately qualified immutable base copies; none copied/reopened during this preparation",
+    "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "base_count": 7,
+    "body_count": 16,
+    "candidate_count": 13,
+    "carrier": "all existing inputs from native packet retained byte-exact; no new external source acquired"
+  },
+  "source_index": {
+    "bytes": 8523,
+    "path": "CORRECTED-SOURCE-INDEX.json",
+    "sha256": "707bb271cac1a03c99709a4b0eb7ca2121ff341510e113a4a97107b888f81b0d"
+  },
+  "status": "INACTIVE_UNRUN_NOT_ACCEPTED"
+}

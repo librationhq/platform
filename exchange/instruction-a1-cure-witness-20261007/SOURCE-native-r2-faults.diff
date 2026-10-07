@@ -1,0 +1,422 @@
+--- test_a1_cure_controls.r2.py.proposed
++++ test_a1_cure_fault_controls.py.proposed
+@@ -1,6 +1,6 @@
+ """INACTIVE finite witness; root/different checker qualify before any execution.
+ 
+-Historical A3/LOOP assertions are retained; eight closed cure cohorts are nominated separately. No blind reader, enactment, current-law restoration,
++Historical/native assertions are retained; five closed modeled fault cohorts are selected separately. No blind reader, enactment, current-law restoration,
+ accepted-suite replay, Git/native application/provider operation or extra sweep.
+ """
+ import contextlib
+@@ -21,7 +21,7 @@
+ import types
+ import unittest
+ 
+-SELF = "test_a1_cure_controls.r2.py.proposed"
++SELF = "test_a1_cure_fault_controls.py.proposed"
+ BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+ BOOTSTRAP_PIN = {"bytes": 22858, "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+ SUPPLIER = "test_source_fixture_controls.r3.py.proposed"
+@@ -963,9 +963,9 @@
+     global ACTIVE_RECIPE, ACTIVE_STDIN, FAULT_KIND
+     if ACTIVE_RECIPE is not None or ACTIVE_STDIN is not None:
+         raise ValueError("no nested or adopted native operation")
+-    if fault is not None:
+-        raise ValueError("modeled inputs are pending and excluded from this native controller")
+-    stdin = RECIPE
++    if fault not in FAULT_MODES:
++        raise ValueError("only selected fixed modeled inputs; native replay is excluded")
++    stdin = fault_stdin(fault)
+     ACTIVE_RECIPE = (case, root.resolve())
+     ACTIVE_STDIN, FAULT_KIND = stdin, fault
+     try:
+@@ -1451,6 +1451,216 @@
+ 
+ CURE_FACTORIES = {'CURE_REGULAR': command_for_cure_regular, 'CURE_LOOP': command_for_cure_loop, 'CURE_GITIGNORE': command_for_cure_gitignore, 'CURE_PARENT': command_for_cure_parent, 'CURE_SPECIAL_UID': command_for_cure_special_uid, 'CURE_SPECIAL_GID': command_for_cure_special_gid, 'CURE_SPECIAL_STICKY': command_for_cure_special_sticky, 'CURE_PARSER': command_for_cure_parser}
+ 
++
++# BEGIN FIXED MODELED FAULT CONTROLS r1
++
++def fault_stdin(kind):
++    if kind not in ("ACQUIRE_PARTIAL", "SHORT_WRITE", "WRITE_FAILURE",
++                    "CLOSE_FAILURE", "WRITE_CLOSE_FAILURE"):
++        raise ValueError("only five fixed modeled syscall inputs exist")
++    if pin(RECIPE) != CURE_RECIPE_PIN:
++        raise ValueError("modeled input must use the exact nominated product recipe")
++    return (b"RECIPE_BYTES = " + repr(RECIPE).encode("ascii") +
++            b"\nMODE = " + repr(kind).encode("ascii") + b"\n" + FAULT_DRIVER)
++
++
++def model_trace(stdout, stderr, rc, kind):
++    prefix = b"witness modeled fault v2: "
++    frames = [(i, line) for i, stream in enumerate((stdout, stderr))
++              for line in stream.splitlines(keepends=True) if line.startswith(prefix)]
++    if len(frames) != 1 or sum(stream.count(prefix) for stream in (stdout, stderr)) != 1:
++        raise ValueError("missing/ambiguous model input trace")
++    which, line = frames[0]
++    if which != (0 if rc == 0 else 1) or not line.endswith(b"\n"):
++        raise ValueError("model outcome stream differs")
++    value = json.loads(line[len(prefix):], object_pairs_hook=unique_json)
++    fields = {"schema", "mode", "natural_os_failure_claim", "events", "product_return",
++              "setup_error", "original_open_dirfd", "capability_identity_adapter",
++              "bindings_restored"}
++    if type(value) is not dict or set(value) != fields or value["schema"] != "A1-MODELED-SYSCALL-INPUT-v2":
++        raise ValueError("model trace schema differs")
++    if value["bindings_restored"] is not True:
++        raise ValueError("modeled input bindings did not actually restore")
++    if value["mode"] != kind or value["natural_os_failure_claim"] is not False or value["setup_error"] is not None or type(value["product_return"]) is not int or value["product_return"] != rc:
++        raise ValueError("modeled input missing, setup error or wrong actual return")
++    if type(value["original_open_dirfd"]) is not bool or value["capability_identity_adapter"] is not (kind == "ACQUIRE_PARTIAL") or type(value["events"]) is not list:
++        raise ValueError("model capability/trace population differs")
++    shapes = {
++        "leaf_open": {"id", "op", "ordinal", "delegated", "actual_return_observed", "injected_errno"},
++        "truncate": {"id", "op", "requested_bytes", "actual_return_observed"},
++        "write": {"id", "op", "requested_bytes", "delegated_bytes", "actual_return_observed",
++                  "actual_returned_bytes", "injected_errno"},
++        "mode": {"id", "op", "requested_mode", "actual_return_observed"},
++        "close": {"id", "op", "injection", "delegated", "actual_return_observed", "injected_errno"}}
++    for number, row in enumerate(value["events"], 1):
++        if type(row) is not dict or row.get("op") not in shapes or set(row) != shapes[row["op"]] or type(row["id"]) is not int or row["id"] != number:
++            raise ValueError("closed model event shapes/order differ")
++        if "delegated" in row and type(row["delegated"]) is not bool:
++            raise ValueError("delegation observation must be boolean")
++        if type(row["actual_return_observed"]) is not bool:
++            raise ValueError("model return observation must be typed")
++        if "injected_errno" in row and row["injected_errno"] is not None:
++            if type(row["injected_errno"]) is not int or row["actual_return_observed"] is not False:
++                raise ValueError("modeled exception cannot claim native return")
++        for key in ("ordinal", "requested_bytes", "requested_mode", "injection"):
++            if key in row and (type(row[key]) is not int or row[key] < 0):
++                raise ValueError("model numeric fact differs")
++        for key in ("delegated_bytes", "actual_returned_bytes"):
++            if key in row and row[key] is not None and (type(row[key]) is not int or row[key] < 0):
++                raise ValueError("model write observation differs")
++    return value
++
++
++class ModeledFaultControls(CureDestinationControls):
++    def _fault(self, kind, case, role):
++        box = CureBox(role)
++        with fixture(box, case) as root:
++            guard, snap = self.coherent_reference(box, case)
++            before = materialization_observation(box, case)
++            rc, stdout, stderr = raw_recipe_run(root, case, fault=kind)
++            after, record = record_cure_result(box, case, before, rc, stdout, stderr)
++            modeled = model_trace(stdout, stderr, rc, kind)
++            self.assertTrue(modeled["bindings_restored"])
++            for key in ("device", "inode", "mode", "uid", "gid"):
++                self.assertEqual(before["destinations"]["directories"]["."]["metadata"][key],
++                                 after["destinations"]["directories"]["."]["metadata"][key])
++            OBSERVATIONS.append({"case": case, "phase": "actual model input trace",
++                                 "trace": modeled,
++                                 "limit": "Synthetic API-boundary input, not a natural OS fault or host durability proof"})
++            self.assertEqual(before["sources"], after["sources"])
++            self.assertEqual(before["referents"], after["referents"])
++            operations = record["operations"]["events"]
++            targets = after["destinations"]["targets"]
++            if kind == "ACQUIRE_PARTIAL":
++                self.assertEqual(1, rc)
++                self.assertTrue(modeled["original_open_dirfd"])
++                self.assertTrue(modeled["capability_identity_adapter"])
++                self.assertEqual(2, len(modeled["events"]))
++                self.assertEqual([1, 2], [row["ordinal"] for row in modeled["events"]])
++                self.assertTrue(modeled["events"][0]["actual_return_observed"])
++                self.assertEqual(errno.EIO, modeled["events"][1]["injected_errno"])
++                created = [row for row in operations if row["op"] == "leaf_open" and
++                           row["status"] == "returned" and row["data"]["created"] is True]
++                self.assertEqual(1, len(created))
++                self.assertEqual(".github/workflows/ai-code-gates.yml", created[0]["path"])
++                self.assertEqual(pin(b""), targets[created[0]["path"]]["pin"])
++                self.assertEqual(0o600, targets[created[0]["path"]]["metadata"]["mode"])
++                for name in TARGETS:
++                    if name != created[0]["path"]:
++                        self.assertIs(False, targets[name]["present"])
++                self.assertEqual("leaf acquisition", record["operations"]["primary_error"]["phase"])
++                self.assertFalse(any(row["op"] in ("truncate", "write", "mode") for row in operations))
++                self.assertEqual([], record["effects"]["content_attempted"])
++                self.assertEqual({"type": "OSError", "errno": errno.EIO},
++                                 {key: record["operations"]["primary_error"][key] for key in ("type", "errno")})
++            elif kind == "SHORT_WRITE":
++                self.assertEqual(0, rc)
++                writes = [row for row in operations if row["op"] == "write" and
++                          row["path"] == ".github/workflows/ai-code-gates.yml"]
++                self.assertGreaterEqual(len(writes), 2)
++                self.assertEqual(3, writes[0]["data"]["returned_bytes"])
++                self.assertLess(writes[0]["data"]["returned_bytes"], writes[0]["data"]["requested_bytes"])
++                self.assertEqual(3, writes[1]["data"]["offset"])
++                self.assertEqual("success", record["operations"]["outcome"])
++                self.assertFalse(any(row.get("injected_errno") is not None for row in modeled["events"]))
++                for name in TARGETS:
++                    self.assertEqual(pin(STATE["bodies"][name]), targets[name]["pin"])
++            else:
++                self.assertEqual(1, rc)
++                self.assertEqual("incomplete", record["operations"]["outcome"])
++                self.assertNotIn(b"materialization completed: ", stdout)
++                if kind in ("WRITE_FAILURE", "WRITE_CLOSE_FAILURE"):
++                    writes = [row for row in operations if row["op"] == "write"]
++                    self.assertEqual(2, len(writes))
++                    self.assertEqual(3, writes[0]["data"]["returned_bytes"])
++                    self.assertEqual("failed", writes[1]["status"])
++                    self.assertEqual(errno.EIO, writes[1]["error"]["errno"])
++                    self.assertEqual(3, writes[1]["data"]["acknowledged_bytes"])
++                    primary = record["operations"]["primary_error"]
++                    self.assertEqual("content", primary["phase"])
++                    self.assertEqual("OSError", primary["type"]); self.assertEqual(errno.EIO, primary["errno"])
++                    self.assertEqual(pin(STATE["bodies"][".github/workflows/ai-code-gates.yml"][:3]),
++                                     targets[".github/workflows/ai-code-gates.yml"]["pin"])
++                    for name in TARGETS:
++                        if name != ".github/workflows/ai-code-gates.yml":
++                            self.assertEqual(pin(b""), targets[name]["pin"])
++                    self.assertEqual([], record["effects"]["content_completed"])
++                    self.assertEqual([], record["effects"]["mode_attempted"])
++                if kind == "CLOSE_FAILURE":
++                    primary = record["operations"]["primary_error"]
++                    self.assertEqual("closure", primary["phase"])
++                    self.assertEqual("OSError", primary["type"]); self.assertEqual(errno.EIO, primary["errno"])
++                    for name in TARGETS:
++                        self.assertEqual(pin(STATE["bodies"][name]), targets[name]["pin"])
++                    self.assertEqual(["loop.sh"], record["effects"]["mode_completed"])
++                closes = [row for row in operations if row["op"] == "close" and row["status"] == "failed"]
++                expected = [errno.ENOSPC, errno.EBADF] if kind == "WRITE_CLOSE_FAILURE" else [errno.EIO] if kind == "CLOSE_FAILURE" else []
++                self.assertEqual(expected, [row["error"]["errno"] for row in closes])
++                self.assertEqual(expected, [row["injected_errno"] for row in modeled["events"] if row["op"] == "close"])
++            returned_opens = [row for row in operations if row["op"].endswith("_open")
++                              and row["status"] == "returned"]
++            closes = [row for row in operations if row["op"] == "close"]
++            self.assertEqual([row["handle"] for row in reversed(returned_opens)],
++                             [row["handle"] for row in closes])
++            self.assertEqual(len(returned_opens), len(closes))
++            self.assertEqual(len(returned_opens), len({row["handle"] for row in closes}))
++            self.assertFalse(any(row["status"] == "unknown" for row in operations))
++            if kind != "ACQUIRE_PARTIAL":
++                for name in TARGETS:
++                    expected_mode = 0o711 if name == "loop.sh" and kind in ("SHORT_WRITE", "CLOSE_FAILURE") else 0o600
++                    self.assertEqual(expected_mode, targets[name]["metadata"]["mode"])
++            guard.assert_snapshot_current(snap)
++
++    def test_empty_created_leaf_survives_later_acquisition_failure(self):
++        self._fault("ACQUIRE_PARTIAL", "CURE_ACQUIRE_PARTIAL", "ACQUIRE_PARTIAL")
++
++    def test_positive_short_write_continues_to_exact_body(self):
++        self._fault("SHORT_WRITE", "CURE_SHORT_WRITE", "SHORT_WRITE")
++
++    def test_partial_write_failure_preserves_actual_bytes(self):
++        self._fault("WRITE_FAILURE", "CURE_WRITE_FAILURE", "WRITE_FAILURE")
++
++    def test_close_failure_cannot_report_success(self):
++        self._fault("CLOSE_FAILURE", "CURE_CLOSE_FAILURE", "CLOSE_FAILURE")
++
++    def test_original_write_error_survives_two_later_close_errors(self):
++        self._fault("WRITE_CLOSE_FAILURE", "CURE_WRITE_CLOSE_FAILURE", "WRITE_CLOSE_FAILURE")
++
++# END FIXED MODELED FAULT CONTROLS r1
++
++
++FAULT_DRIVER_FILE = 'modeled_fault_driver.r1.py.proposed'
++FAULT_DRIVER_PIN = {'bytes': 6736, 'sha256': '9c87b81a14034a4580779c1ed7be55076d194e9a2526a2c537bad2c3e092c9f2'}
++FAULT_MODES = ('ACQUIRE_PARTIAL', 'SHORT_WRITE', 'WRITE_FAILURE', 'CLOSE_FAILURE', 'WRITE_CLOSE_FAILURE')
++NOMINATED_FAULT_COHORTS = ['CURE_ACQUIRE_PARTIAL', 'CURE_SHORT_WRITE', 'CURE_WRITE_FAILURE', 'CURE_CLOSE_FAILURE', 'CURE_WRITE_CLOSE_FAILURE']
++FAULT_CONTRACTS = {'CURE_ACQUIRE_PARTIAL': {'flag': '--fault-acquire', 'method_ids': ['destination_cure_fault_controls.ModeledFaultControls.test_empty_created_leaf_survives_later_acquisition_failure'], 'native_contexts': ['CURE_ACQUIRE_PARTIAL'], 'native_children': 1, 'evidence_class': 'MODELED_OS_INPUT_ON_EXACT_R2_RECIPE', 'modeled_input': 'ACQUIRE_PARTIAL', 'expected_product_rc': 1}, 'CURE_SHORT_WRITE': {'flag': '--fault-short-write', 'method_ids': ['destination_cure_fault_controls.ModeledFaultControls.test_positive_short_write_continues_to_exact_body'], 'native_contexts': ['CURE_SHORT_WRITE'], 'native_children': 1, 'evidence_class': 'MODELED_OS_INPUT_ON_EXACT_R2_RECIPE', 'modeled_input': 'SHORT_WRITE', 'expected_product_rc': 0}, 'CURE_WRITE_FAILURE': {'flag': '--fault-write', 'method_ids': ['destination_cure_fault_controls.ModeledFaultControls.test_partial_write_failure_preserves_actual_bytes'], 'native_contexts': ['CURE_WRITE_FAILURE'], 'native_children': 1, 'evidence_class': 'MODELED_OS_INPUT_ON_EXACT_R2_RECIPE', 'modeled_input': 'WRITE_FAILURE', 'expected_product_rc': 1}, 'CURE_CLOSE_FAILURE': {'flag': '--fault-close', 'method_ids': ['destination_cure_fault_controls.ModeledFaultControls.test_close_failure_cannot_report_success'], 'native_contexts': ['CURE_CLOSE_FAILURE'], 'native_children': 1, 'evidence_class': 'MODELED_OS_INPUT_ON_EXACT_R2_RECIPE', 'modeled_input': 'CLOSE_FAILURE', 'expected_product_rc': 1}, 'CURE_WRITE_CLOSE_FAILURE': {'flag': '--fault-write-close', 'method_ids': ['destination_cure_fault_controls.ModeledFaultControls.test_original_write_error_survives_two_later_close_errors'], 'native_contexts': ['CURE_WRITE_CLOSE_FAILURE'], 'native_children': 1, 'evidence_class': 'MODELED_OS_INPUT_ON_EXACT_R2_RECIPE', 'modeled_input': 'WRITE_CLOSE_FAILURE', 'expected_product_rc': 1}}
++COHORT_CONTRACTS.update(FAULT_CONTRACTS)
++BINDING_KEYS.add("fault_driver")
++
++def _fixed_fault_command(runtime, package, support, base, candidates, run, binding_sha256, flag):
++    if flag not in ('--fault-acquire', '--fault-short-write', '--fault-write', '--fault-close', '--fault-write-close'):
++        raise ValueError("one of five exact modeled-input flags required")
++    values = " ".join(k + "=" + shlex.quote(v) for k, v in BOOT.environment(run).items())
++    argv = " ".join(shlex.quote(str(v)) for v in (runtime, "-I", "-S", "-B", package / SELF, flag, support, base, candidates, run, binding_sha256))
++    return "umask 077\nset -C\nexec /usr/bin/env -i " + values + " " + argv + " </dev/null >stdout.bin 2>stderr.bin\n"
++
++def command_for_fault_acquire_partial(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_fault_command(runtime, package, support, base, candidates, run, binding_sha256, '--fault-acquire')
++
++def command_for_fault_short_write(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_fault_command(runtime, package, support, base, candidates, run, binding_sha256, '--fault-short-write')
++
++def command_for_fault_write_failure(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_fault_command(runtime, package, support, base, candidates, run, binding_sha256, '--fault-write')
++
++def command_for_fault_close_failure(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_fault_command(runtime, package, support, base, candidates, run, binding_sha256, '--fault-close')
++
++def command_for_fault_write_close_failure(runtime, package, support, base, candidates, run, binding_sha256):
++    return _fixed_fault_command(runtime, package, support, base, candidates, run, binding_sha256, '--fault-write-close')
++
++FAULT_FACTORIES = {'CURE_ACQUIRE_PARTIAL': command_for_fault_acquire_partial, 'CURE_SHORT_WRITE': command_for_fault_short_write, 'CURE_WRITE_FAILURE': command_for_fault_write_failure, 'CURE_CLOSE_FAILURE': command_for_fault_close_failure, 'CURE_WRITE_CLOSE_FAILURE': command_for_fault_write_close_failure}
++
+ def build_cohort_suite(subject_bodies, subject_pins, fixture_home,
+                        supplier_body, expected_index, cohort_name):
+     discarded = build_suite(subject_bodies, subject_pins, fixture_home,
+@@ -1480,6 +1690,16 @@
+         return unittest.TestSuite([SpecialModeControls('test_sticky_leaf_refused_in_preflight')])
+     if cohort_name == 'CURE_PARSER':
+         return unittest.TestSuite([OperationParserControls('test_strict_receipt_graph_and_chronology_models')])
++    if cohort_name == 'CURE_ACQUIRE_PARTIAL':
++        return unittest.TestSuite([ModeledFaultControls('test_empty_created_leaf_survives_later_acquisition_failure')])
++    if cohort_name == 'CURE_SHORT_WRITE':
++        return unittest.TestSuite([ModeledFaultControls('test_positive_short_write_continues_to_exact_body')])
++    if cohort_name == 'CURE_WRITE_FAILURE':
++        return unittest.TestSuite([ModeledFaultControls('test_partial_write_failure_preserves_actual_bytes')])
++    if cohort_name == 'CURE_CLOSE_FAILURE':
++        return unittest.TestSuite([ModeledFaultControls('test_close_failure_cannot_report_success')])
++    if cohort_name == 'CURE_WRITE_CLOSE_FAILURE':
++        return unittest.TestSuite([ModeledFaultControls('test_original_write_error_survives_two_later_close_errors')])
+     raise ValueError("only exact historical or nominated cure cohorts exist")
+ 
+ 
+@@ -1500,7 +1720,7 @@
+ 
+ 
+ def validate_cohort_binding(binding, cohort_name):
+-    if set(binding) != BINDING_KEYS or binding["schema_version"] != 3:
++    if set(binding) != BINDING_KEYS or binding["schema_version"] != 4:
+         raise ValueError("exact successor binding schema required")
+     if binding["status"] != "INACTIVE_AUTHORING_ONLY_UNRUN":
+         raise ValueError("binding is not the inactive proposal")
+@@ -1516,14 +1736,18 @@
+             "bootstrap": BOOTSTRAP_PIN, "supplier": SUPPLIER_PIN,
+             "law_binding": LAW_BINDING_PIN}:
+         raise ValueError("captured original supplier pins differ")
+-    if cohort_name not in NOMINATED_CURE_COHORTS:
++    if cohort_name not in NOMINATED_FAULT_COHORTS:
+         raise ValueError("unknown cohort")
+     contract = COHORT_CONTRACTS[cohort_name]
+     if contract["native_children"] > COHORT_BOUNDS["maximum_inherited_recipe_children"]:
+         raise ValueError("cohort enlarges old child bound")
+-    if binding["parser"] != {"path": PARSER_FILE, **PARSER_PIN} or binding["source_index"] != {"path": "CORRECTED-SOURCE-INDEX.json", **SOURCE_INDEX_PIN} or binding["nominated_cohorts"] != NOMINATED_CURE_COHORTS:
++    if binding["parser"] != {"path": PARSER_FILE, **PARSER_PIN} or binding["source_index"] != {"path": "CORRECTED-SOURCE-INDEX.json", **SOURCE_INDEX_PIN} or binding["nominated_cohorts"] != NOMINATED_FAULT_COHORTS:
+         raise ValueError("exact parser/index/nominated cohort bindings differ")
++    if binding["fault_driver"] != {"path": FAULT_DRIVER_FILE, **FAULT_DRIVER_PIN}:
++        raise ValueError("exact independent modeled input source binding differs")
+     return contract
++
++
+ 
+ def build_suite(subject_bodies, subject_pins, fixture_home, supplier_body, expected_index):
+     global SUPPORT, STATE, RECIPE, RECIPE_PIN
+@@ -1568,27 +1792,21 @@
+ 
+ 
+ def main():
+-    global BOOT, RUNTIME, EXPECTED_ENV, PARSER
++    global BOOT, RUNTIME, EXPECTED_ENV, PARSER, FAULT_DRIVER
+     if len(sys.argv) != 7 or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
+         raise ValueError("exact isolated entry, fixed cohort and five operands required")
+-    if sys.argv[1] == '--cure-regular':
+-        cohort_name = 'CURE_REGULAR'
+-    elif sys.argv[1] == '--cure-loop':
+-        cohort_name = 'CURE_LOOP'
+-    elif sys.argv[1] == '--cure-gitignore':
+-        cohort_name = 'CURE_GITIGNORE'
+-    elif sys.argv[1] == '--cure-parent':
+-        cohort_name = 'CURE_PARENT'
+-    elif sys.argv[1] == '--cure-setuid':
+-        cohort_name = 'CURE_SPECIAL_UID'
+-    elif sys.argv[1] == '--cure-setgid':
+-        cohort_name = 'CURE_SPECIAL_GID'
+-    elif sys.argv[1] == '--cure-sticky':
+-        cohort_name = 'CURE_SPECIAL_STICKY'
+-    elif sys.argv[1] == '--cure-parser':
+-        cohort_name = 'CURE_PARSER'
++    if sys.argv[1] == '--fault-acquire':
++        cohort_name = 'CURE_ACQUIRE_PARTIAL'
++    elif sys.argv[1] == '--fault-short-write':
++        cohort_name = 'CURE_SHORT_WRITE'
++    elif sys.argv[1] == '--fault-write':
++        cohort_name = 'CURE_WRITE_FAILURE'
++    elif sys.argv[1] == '--fault-close':
++        cohort_name = 'CURE_CLOSE_FAILURE'
++    elif sys.argv[1] == '--fault-write-close':
++        cohort_name = 'CURE_WRITE_CLOSE_FAILURE'
+     else:
+-        raise ValueError("only eight exact nominated cure flags are permitted; historical cohorts are not selected")
++        raise ValueError("only five exact modeled-input flags; native/historical replay excluded")
+     package = Path(__file__).resolve().parent
+     support, base, candidates, run = map(Path, sys.argv[2:6])
+     binding_sha256 = sys.argv[6]
+@@ -1623,18 +1841,18 @@
+         raise ValueError("clean environment differs")
+     RUNTIME = Path(sys.executable)
+     BOOT.read(RUNTIME, BOOT.PYTHON_PIN)
+-    binding_raw = (package / "BINDINGS.r2.json").read_bytes()
++    binding_raw = (package / "BINDINGS.faults.json").read_bytes()
+     if pin(binding_raw)["sha256"] != binding_sha256:
+         raise ValueError("root-frozen binding digest differs")
+     binding = json.loads(binding_raw, object_pairs_hook=unique_json)
+-    BOOT.read(package / "BINDINGS.r2.json", pin(binding_raw))
+-    inputs.append((package / "BINDINGS.r2.json", pin(binding_raw)))
++    BOOT.read(package / "BINDINGS.faults.json", pin(binding_raw))
++    inputs.append((package / "BINDINGS.faults.json", pin(binding_raw)))
+     BOOT.read(package / SELF, binding["witness"])
+     inputs.append((package / SELF, binding["witness"]))
+     contract = validate_cohort_binding(binding, cohort_name)
+     expected_ids = contract["method_ids"]
+     saved = BOOT.read(run / "COMMAND.txt", pin((run / "COMMAND.txt").read_bytes()))
+-    expected_command = CURE_FACTORIES[cohort_name](RUNTIME, package, support, base, candidates, run, binding_sha256)
++    expected_command = FAULT_FACTORIES[cohort_name](RUNTIME, package, support, base, candidates, run, binding_sha256)
+     if saved != expected_command.encode():
+         raise ValueError("actual complete saved command differs")
+     source_binding_raw = BOOT.read(support / SOURCE_BINDING, SOURCE_BINDING_PIN)
+@@ -1678,6 +1896,8 @@
+     parser_raw = BOOT.read(package / PARSER_FILE, PARSER_PIN)
+     inputs.append((package / PARSER_FILE, PARSER_PIN))
+     PARSER = load(parser_raw, package / PARSER_FILE, "independent_materialization_operations")
++    FAULT_DRIVER = BOOT.read(package / FAULT_DRIVER_FILE, FAULT_DRIVER_PIN)
++    inputs.append((package / FAULT_DRIVER_FILE, FAULT_DRIVER_PIN))
+     original_popen = subprocess.Popen
+     original_connect, original_connect_ex = socket.socket.connect, socket.socket.connect_ex
+     def refuse(reason):
+@@ -1694,22 +1914,24 @@
+             return refuse("only exact isolated recipe argv/pipe/environment request permitted")
+         if len(PROCESSES) >= contract["native_children"] or any(row["case"] == ACTIVE_RECIPE[0] for row in LAUNCHES):
+             return refuse("one original selected recipe child only; no retry or child transfer")
+-        if RECIPE_PIN != CURE_RECIPE_PIN or ACTIVE_STDIN is not None and ACTIVE_STDIN != RECIPE:
+-            return refuse("only exact frozen native r2 recipe stdin; modeled drafts not armed")
++        expected_mode = contract["modeled_input"]
++        expected_stdin = fault_stdin(expected_mode)
++        if RECIPE_PIN != CURE_RECIPE_PIN or FAULT_KIND != expected_mode or ACTIVE_STDIN != expected_stdin:
++            return refuse("only exact closed modeled input on captured r2 recipe stdin")
+         process = original_popen(*args, **kwargs)
+         PROCESSES.append(process)
+         row = {"case": ACTIVE_RECIPE[0], "requested_argv": list(argv), "effective_argv": list(argv), "cwd": str(cwd), "environment": dict(EXPECTED_ENV), "pid": process.pid, "recipe_pin": RECIPE_PIN, "guard_pin": pin((cwd / "evals/check_pins.py").read_bytes())}
+         LAUNCHES.append(row)
+         communicate = process.communicate
+         def capture(*a, **k):
+-            if a or k != {"input": RECIPE, "timeout": 120}:
++            if a or k != {"input": expected_stdin, "timeout": 120}:
+                 return refuse("only unchanged complete recipe bytes and retained wait request permitted")
+             try:
+                 out, err = communicate(*a, **k)
+             except BaseException as error:
+                 NATIVE_CAPTURES.append({"pid": process.pid, "exception_type": type(error).__name__, "exception_message": str(error), "stdout_partial": BOOT.capture(getattr(error, "output", None)), "stderr_partial": BOOT.capture(getattr(error, "stderr", None))})
+                 raise
+-            NATIVE_CAPTURES.append({"pid": process.pid, "returncode": process.returncode, "stdin": {**pin(RECIPE), "hex": RECIPE.hex()}, "stdout": BOOT.capture(out), "stderr": BOOT.capture(err)})
++            NATIVE_CAPTURES.append({"pid": process.pid, "returncode": process.returncode, "stdin": {**pin(expected_stdin), "hex": expected_stdin.hex()}, "stdout": BOOT.capture(out), "stderr": BOOT.capture(err)})
+             return out, err
+         process.communicate = capture
+         return process
+@@ -1764,7 +1986,7 @@
+     complete = bool(result is not None and result.testsRun == len(expected_ids) and events == expected_events and result.wasSuccessful() and not result.skipped and not result.contexts and escape is None and cleanup_error is None and source_error is None and retired and fixtures_empty and not REFUSALS and cleanup and all(cleanup[k] for k in ("path_restored", "tempdir_restored", "session_binding_restored")) and Path.cwd() == original_cwd and [r["case"] for r in LAUNCHES] == contract["native_contexts"] and len(NATIVE_CAPTURES) == len(PROCESSES) == len(LAUNCHES) == contract["native_children"])
+     def error_text(error):
+         return None if error is None else "".join(traceback.format_exception(*error))
+-    data = {"status": "UNADJUDICATED_DESTINATION_SCAN_RESULT", "cohort": cohort_name, "complete": complete,
++    data = {"status": "UNADJUDICATED_MODELED_FAULT_RESULT", "cohort": cohort_name, "complete": complete,
+             "testsRun": 0 if result is None else result.testsRun, "events": events,
+             "failures": [] if result is None else [{"id": t.id(), "traceback": s} for t, s in result.failures],
+             "errors": [] if result is None else [{"id": t.id(), "traceback": s} for t, s in result.errors],
+@@ -1776,7 +1998,7 @@
+             "source_pins": source_pins, "command_pin": pin(saved), "witness_pin": binding["witness"], "binding_pin": pin(binding_raw),
+             "native_start_end_duration": None,
+             "prior_evidence": "Accepted16/24 and five-control results preserved without replay",
+-            "limits": "Only one of eight fixed cure cohorts selected; parser models have zero children, seven native controls each have one exact r2 recipe child. Modeled-fault drafts are excluded and remain owed. Actual consumer/recipe assertions are not substituted. Synthetic authority is inert; no actual seating/public clone/post-seat restoration/installed-gate/landing claim. Native TMP is not inspected or claimed clean. Pre/post equality requires exclusive custody and does not prove hostile-host, rollback or atomic durability."}
++            "limits": "One of five fixed modeled input cohorts selected; one exact isolated child executes the captured r2 recipe with a declared synthetic OS-boundary input. This is not natural OS failure or host durability evidence. Native/historical cohorts are excluded; existing assertions are retained. Actual model/product streams, original primary and every close failure remain distinct. Synthetic authority is inert; no actual seating/public clone/post-seat restoration/installed-gate/landing claim. Native TMP is not inspected or claimed clean. Pre/post equality requires exclusive custody and does not prove hostile-host, rollback or atomic durability."}
+     fd = os.open(run / "RESULT.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+     with os.fdopen(fd, "w") as destination:
+         json.dump(data, destination, sort_keys=True, indent=2)
+@@ -1796,4 +2018,6 @@
+     DestinationLoopLeafControl.__module__ = "destination_scan_controls"
+     sys.modules["destination_cure_controls"] = sys.modules[__name__]
+     CureDestinationControls.__module__ = SpecialModeControls.__module__ = OperationParserControls.__module__ = "destination_cure_controls"
++    sys.modules["destination_cure_fault_controls"] = sys.modules[__name__]
++    ModeledFaultControls.__module__ = "destination_cure_fault_controls"
+     raise SystemExit(main())

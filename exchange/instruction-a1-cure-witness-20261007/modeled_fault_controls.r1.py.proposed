@@ -1,0 +1,172 @@
+
+def fault_stdin(kind):
+    if kind not in ("ACQUIRE_PARTIAL", "SHORT_WRITE", "WRITE_FAILURE",
+                    "CLOSE_FAILURE", "WRITE_CLOSE_FAILURE"):
+        raise ValueError("only five fixed modeled syscall inputs exist")
+    if pin(RECIPE) != CURE_RECIPE_PIN:
+        raise ValueError("modeled input must use the exact nominated product recipe")
+    return (b"RECIPE_BYTES = " + repr(RECIPE).encode("ascii") +
+            b"\nMODE = " + repr(kind).encode("ascii") + b"\n" + FAULT_DRIVER)
+
+
+def model_trace(stdout, stderr, rc, kind):
+    prefix = b"witness modeled fault v2: "
+    frames = [(i, line) for i, stream in enumerate((stdout, stderr))
+              for line in stream.splitlines(keepends=True) if line.startswith(prefix)]
+    if len(frames) != 1 or sum(stream.count(prefix) for stream in (stdout, stderr)) != 1:
+        raise ValueError("missing/ambiguous model input trace")
+    which, line = frames[0]
+    if which != (0 if rc == 0 else 1) or not line.endswith(b"\n"):
+        raise ValueError("model outcome stream differs")
+    value = json.loads(line[len(prefix):], object_pairs_hook=unique_json)
+    fields = {"schema", "mode", "natural_os_failure_claim", "events", "product_return",
+              "setup_error", "original_open_dirfd", "capability_identity_adapter",
+              "bindings_restored"}
+    if type(value) is not dict or set(value) != fields or value["schema"] != "A1-MODELED-SYSCALL-INPUT-v2":
+        raise ValueError("model trace schema differs")
+    if value["bindings_restored"] is not True:
+        raise ValueError("modeled input bindings did not actually restore")
+    if value["mode"] != kind or value["natural_os_failure_claim"] is not False or value["setup_error"] is not None or type(value["product_return"]) is not int or value["product_return"] != rc:
+        raise ValueError("modeled input missing, setup error or wrong actual return")
+    if type(value["original_open_dirfd"]) is not bool or value["capability_identity_adapter"] is not (kind == "ACQUIRE_PARTIAL") or type(value["events"]) is not list:
+        raise ValueError("model capability/trace population differs")
+    shapes = {
+        "leaf_open": {"id", "op", "ordinal", "delegated", "actual_return_observed", "injected_errno"},
+        "truncate": {"id", "op", "requested_bytes", "actual_return_observed"},
+        "write": {"id", "op", "requested_bytes", "delegated_bytes", "actual_return_observed",
+                  "actual_returned_bytes", "injected_errno"},
+        "mode": {"id", "op", "requested_mode", "actual_return_observed"},
+        "close": {"id", "op", "injection", "delegated", "actual_return_observed", "injected_errno"}}
+    for number, row in enumerate(value["events"], 1):
+        if type(row) is not dict or row.get("op") not in shapes or set(row) != shapes[row["op"]] or type(row["id"]) is not int or row["id"] != number:
+            raise ValueError("closed model event shapes/order differ")
+        if "delegated" in row and type(row["delegated"]) is not bool:
+            raise ValueError("delegation observation must be boolean")
+        if type(row["actual_return_observed"]) is not bool:
+            raise ValueError("model return observation must be typed")
+        if "injected_errno" in row and row["injected_errno"] is not None:
+            if type(row["injected_errno"]) is not int or row["actual_return_observed"] is not False:
+                raise ValueError("modeled exception cannot claim native return")
+        for key in ("ordinal", "requested_bytes", "requested_mode", "injection"):
+            if key in row and (type(row[key]) is not int or row[key] < 0):
+                raise ValueError("model numeric fact differs")
+        for key in ("delegated_bytes", "actual_returned_bytes"):
+            if key in row and row[key] is not None and (type(row[key]) is not int or row[key] < 0):
+                raise ValueError("model write observation differs")
+    return value
+
+
+class ModeledFaultControls(CureDestinationControls):
+    def _fault(self, kind, case, role):
+        box = CureBox(role)
+        with fixture(box, case) as root:
+            guard, snap = self.coherent_reference(box, case)
+            before = materialization_observation(box, case)
+            rc, stdout, stderr = raw_recipe_run(root, case, fault=kind)
+            after, record = record_cure_result(box, case, before, rc, stdout, stderr)
+            modeled = model_trace(stdout, stderr, rc, kind)
+            self.assertTrue(modeled["bindings_restored"])
+            for key in ("device", "inode", "mode", "uid", "gid"):
+                self.assertEqual(before["destinations"]["directories"]["."]["metadata"][key],
+                                 after["destinations"]["directories"]["."]["metadata"][key])
+            OBSERVATIONS.append({"case": case, "phase": "actual model input trace",
+                                 "trace": modeled,
+                                 "limit": "Synthetic API-boundary input, not a natural OS fault or host durability proof"})
+            self.assertEqual(before["sources"], after["sources"])
+            self.assertEqual(before["referents"], after["referents"])
+            operations = record["operations"]["events"]
+            targets = after["destinations"]["targets"]
+            if kind == "ACQUIRE_PARTIAL":
+                self.assertEqual(1, rc)
+                self.assertTrue(modeled["original_open_dirfd"])
+                self.assertTrue(modeled["capability_identity_adapter"])
+                self.assertEqual(2, len(modeled["events"]))
+                self.assertEqual([1, 2], [row["ordinal"] for row in modeled["events"]])
+                self.assertTrue(modeled["events"][0]["actual_return_observed"])
+                self.assertEqual(errno.EIO, modeled["events"][1]["injected_errno"])
+                created = [row for row in operations if row["op"] == "leaf_open" and
+                           row["status"] == "returned" and row["data"]["created"] is True]
+                self.assertEqual(1, len(created))
+                self.assertEqual(".github/workflows/ai-code-gates.yml", created[0]["path"])
+                self.assertEqual(pin(b""), targets[created[0]["path"]]["pin"])
+                self.assertEqual(0o600, targets[created[0]["path"]]["metadata"]["mode"])
+                for name in TARGETS:
+                    if name != created[0]["path"]:
+                        self.assertIs(False, targets[name]["present"])
+                self.assertEqual("leaf acquisition", record["operations"]["primary_error"]["phase"])
+                self.assertFalse(any(row["op"] in ("truncate", "write", "mode") for row in operations))
+                self.assertEqual([], record["effects"]["content_attempted"])
+                self.assertEqual({"type": "OSError", "errno": errno.EIO},
+                                 {key: record["operations"]["primary_error"][key] for key in ("type", "errno")})
+            elif kind == "SHORT_WRITE":
+                self.assertEqual(0, rc)
+                writes = [row for row in operations if row["op"] == "write" and
+                          row["path"] == ".github/workflows/ai-code-gates.yml"]
+                self.assertGreaterEqual(len(writes), 2)
+                self.assertEqual(3, writes[0]["data"]["returned_bytes"])
+                self.assertLess(writes[0]["data"]["returned_bytes"], writes[0]["data"]["requested_bytes"])
+                self.assertEqual(3, writes[1]["data"]["offset"])
+                self.assertEqual("success", record["operations"]["outcome"])
+                self.assertFalse(any(row.get("injected_errno") is not None for row in modeled["events"]))
+                for name in TARGETS:
+                    self.assertEqual(pin(STATE["bodies"][name]), targets[name]["pin"])
+            else:
+                self.assertEqual(1, rc)
+                self.assertEqual("incomplete", record["operations"]["outcome"])
+                self.assertNotIn(b"materialization completed: ", stdout)
+                if kind in ("WRITE_FAILURE", "WRITE_CLOSE_FAILURE"):
+                    writes = [row for row in operations if row["op"] == "write"]
+                    self.assertEqual(2, len(writes))
+                    self.assertEqual(3, writes[0]["data"]["returned_bytes"])
+                    self.assertEqual("failed", writes[1]["status"])
+                    self.assertEqual(errno.EIO, writes[1]["error"]["errno"])
+                    self.assertEqual(3, writes[1]["data"]["acknowledged_bytes"])
+                    primary = record["operations"]["primary_error"]
+                    self.assertEqual("content", primary["phase"])
+                    self.assertEqual("OSError", primary["type"]); self.assertEqual(errno.EIO, primary["errno"])
+                    self.assertEqual(pin(STATE["bodies"][".github/workflows/ai-code-gates.yml"][:3]),
+                                     targets[".github/workflows/ai-code-gates.yml"]["pin"])
+                    for name in TARGETS:
+                        if name != ".github/workflows/ai-code-gates.yml":
+                            self.assertEqual(pin(b""), targets[name]["pin"])
+                    self.assertEqual([], record["effects"]["content_completed"])
+                    self.assertEqual([], record["effects"]["mode_attempted"])
+                if kind == "CLOSE_FAILURE":
+                    primary = record["operations"]["primary_error"]
+                    self.assertEqual("closure", primary["phase"])
+                    self.assertEqual("OSError", primary["type"]); self.assertEqual(errno.EIO, primary["errno"])
+                    for name in TARGETS:
+                        self.assertEqual(pin(STATE["bodies"][name]), targets[name]["pin"])
+                    self.assertEqual(["loop.sh"], record["effects"]["mode_completed"])
+                closes = [row for row in operations if row["op"] == "close" and row["status"] == "failed"]
+                expected = [errno.ENOSPC, errno.EBADF] if kind == "WRITE_CLOSE_FAILURE" else [errno.EIO] if kind == "CLOSE_FAILURE" else []
+                self.assertEqual(expected, [row["error"]["errno"] for row in closes])
+                self.assertEqual(expected, [row["injected_errno"] for row in modeled["events"] if row["op"] == "close"])
+            returned_opens = [row for row in operations if row["op"].endswith("_open")
+                              and row["status"] == "returned"]
+            closes = [row for row in operations if row["op"] == "close"]
+            self.assertEqual([row["handle"] for row in reversed(returned_opens)],
+                             [row["handle"] for row in closes])
+            self.assertEqual(len(returned_opens), len(closes))
+            self.assertEqual(len(returned_opens), len({row["handle"] for row in closes}))
+            self.assertFalse(any(row["status"] == "unknown" for row in operations))
+            if kind != "ACQUIRE_PARTIAL":
+                for name in TARGETS:
+                    expected_mode = 0o711 if name == "loop.sh" and kind in ("SHORT_WRITE", "CLOSE_FAILURE") else 0o600
+                    self.assertEqual(expected_mode, targets[name]["metadata"]["mode"])
+            guard.assert_snapshot_current(snap)
+
+    def test_empty_created_leaf_survives_later_acquisition_failure(self):
+        self._fault("ACQUIRE_PARTIAL", "CURE_ACQUIRE_PARTIAL", "ACQUIRE_PARTIAL")
+
+    def test_positive_short_write_continues_to_exact_body(self):
+        self._fault("SHORT_WRITE", "CURE_SHORT_WRITE", "SHORT_WRITE")
+
+    def test_partial_write_failure_preserves_actual_bytes(self):
+        self._fault("WRITE_FAILURE", "CURE_WRITE_FAILURE", "WRITE_FAILURE")
+
+    def test_close_failure_cannot_report_success(self):
+        self._fault("CLOSE_FAILURE", "CURE_CLOSE_FAILURE", "CLOSE_FAILURE")
+
+    def test_original_write_error_survives_two_later_close_errors(self):
+        self._fault("WRITE_CLOSE_FAILURE", "CURE_WRITE_CLOSE_FAILURE", "WRITE_CLOSE_FAILURE")

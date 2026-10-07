@@ -1,0 +1,133 @@
+--- BINDINGS.r2.json
++++ BINDINGS.faults.json
+@@ -41,6 +41,32 @@
+       "native_children": 0,
+       "native_contexts": []
+     },
++    "CURE_ACQUIRE_PARTIAL": {
++      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
++      "expected_product_rc": 1,
++      "flag": "--fault-acquire",
++      "method_ids": [
++        "destination_cure_fault_controls.ModeledFaultControls.test_empty_created_leaf_survives_later_acquisition_failure"
++      ],
++      "modeled_input": "ACQUIRE_PARTIAL",
++      "native_children": 1,
++      "native_contexts": [
++        "CURE_ACQUIRE_PARTIAL"
++      ]
++    },
++    "CURE_CLOSE_FAILURE": {
++      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
++      "expected_product_rc": 1,
++      "flag": "--fault-close",
++      "method_ids": [
++        "destination_cure_fault_controls.ModeledFaultControls.test_close_failure_cannot_report_success"
++      ],
++      "modeled_input": "CLOSE_FAILURE",
++      "native_children": 1,
++      "native_contexts": [
++        "CURE_CLOSE_FAILURE"
++      ]
++    },
+     "CURE_GITIGNORE": {
+       "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+       "flag": "--cure-gitignore",
+@@ -94,6 +120,19 @@
+         "CURE_REGULAR"
+       ]
+     },
++    "CURE_SHORT_WRITE": {
++      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
++      "expected_product_rc": 0,
++      "flag": "--fault-short-write",
++      "method_ids": [
++        "destination_cure_fault_controls.ModeledFaultControls.test_positive_short_write_continues_to_exact_body"
++      ],
++      "modeled_input": "SHORT_WRITE",
++      "native_children": 1,
++      "native_contexts": [
++        "CURE_SHORT_WRITE"
++      ]
++    },
+     "CURE_SPECIAL_GID": {
+       "evidence_class": "EXACT_NATIVE_R2_RECIPE",
+       "flag": "--cure-setgid",
+@@ -126,17 +165,45 @@
+       "native_contexts": [
+         "CURE_SPECIAL_UID"
+       ]
++    },
++    "CURE_WRITE_CLOSE_FAILURE": {
++      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
++      "expected_product_rc": 1,
++      "flag": "--fault-write-close",
++      "method_ids": [
++        "destination_cure_fault_controls.ModeledFaultControls.test_original_write_error_survives_two_later_close_errors"
++      ],
++      "modeled_input": "WRITE_CLOSE_FAILURE",
++      "native_children": 1,
++      "native_contexts": [
++        "CURE_WRITE_CLOSE_FAILURE"
++      ]
++    },
++    "CURE_WRITE_FAILURE": {
++      "evidence_class": "MODELED_OS_INPUT_ON_EXACT_R2_RECIPE",
++      "expected_product_rc": 1,
++      "flag": "--fault-write",
++      "method_ids": [
++        "destination_cure_fault_controls.ModeledFaultControls.test_partial_write_failure_preserves_actual_bytes"
++      ],
++      "modeled_input": "WRITE_FAILURE",
++      "native_children": 1,
++      "native_contexts": [
++        "CURE_WRITE_FAILURE"
++      ]
+     }
+   },
++  "fault_driver": {
++    "bytes": 6736,
++    "path": "modeled_fault_driver.r1.py.proposed",
++    "sha256": "9c87b81a14034a4580779c1ed7be55076d194e9a2526a2c537bad2c3e092c9f2"
++  },
+   "nominated_cohorts": [
+-    "CURE_REGULAR",
+-    "CURE_LOOP",
+-    "CURE_GITIGNORE",
+-    "CURE_PARENT",
+-    "CURE_SPECIAL_UID",
+-    "CURE_SPECIAL_GID",
+-    "CURE_SPECIAL_STICKY",
+-    "CURE_PARSER"
++    "CURE_ACQUIRE_PARTIAL",
++    "CURE_SHORT_WRITE",
++    "CURE_WRITE_FAILURE",
++    "CURE_CLOSE_FAILURE",
++    "CURE_WRITE_CLOSE_FAILURE"
+   ],
+   "parser": {
+     "bytes": 21175,
+@@ -156,8 +223,8 @@
+     "repository_role": "CONTINUATION",
+     "sha256": "0ee978276368c7293bf67b69d72f145881c8ab0a852e3702ef46bd2dab91dd8e"
+   },
+-  "proof_limits": "INACTIVE/UNRUN; source-only native packet. Exactly one selected fixed native child or zero-child parser model; unchanged120/2 bound. Five modeled fault drafts preserved but unselected/unbound and still owed. No product/result/installed gate/amendment/main acceptance.",
+-  "schema_version": 3,
++  "proof_limits": "INACTIVE/UNRUN; five separate fixed modeled OS-input cohorts, one original child each, unchanged2/120/no retry/signal. Exact r2 recipe and real guard/synthetic fixture; no natural OS failure, host durability, product/result/installed gate/amendment/main claim. Fresh independent command/runtime/resource/capture/actor grant required.",
++  "schema_version": 4,
+   "source_binding": {
+     "bytes": 8276,
+     "path": "inputs/suppliers/SOURCE-FIXTURE-BINDINGS-a1-cure-r2.json",
+@@ -184,8 +251,8 @@
+     }
+   },
+   "witness": {
+-    "bytes": 108053,
+-    "sha256": "7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"
+-  },
+-  "witness_file": "test_a1_cure_controls.r2.py.proposed"
++    "bytes": 125751,
++    "sha256": "aa2b79f857853e2a8f2bcb3141dcf3ebbce62cc36591393e27c7ea80d7eb31ba"
++  },
++  "witness_file": "test_a1_cure_fault_controls.py.proposed"
+ }
