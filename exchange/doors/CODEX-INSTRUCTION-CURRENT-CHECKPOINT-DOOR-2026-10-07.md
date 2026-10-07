@@ -51,3 +51,32 @@ Boundaries: no C mutation, commit, stage, push, remote/source acquisition, priva
 Only this ordinary CURRENT_TASK exchange report is written. It is not a C sixteenth subject. Stop after exclusive owner0600 save and complete readback; next action belongs to root: use this exact integrity verdict with current identities while retaining Q80/Q81 and all existing holds.
 
 Boundary precision: runtime/test execution above means the proposed fixture/regression programmes. Read-only native Git observations and Python inspection/report-save helpers did execute. No candidate source was imported, evaluated, compiled or run.
+
+## 2026-10-07T09:38:40.918197+00:00 — exact six-delta checkpoint follow-up
+
+Verdict: PASS at ordinary checkpoint integrity/disclosure scope for exactly the six new deltas below. No blocking discrepancy found. The earlier fifteen-file verdict remains historical at its original subject and scope. T2, effect cliff off; same independent checker, no nested agent. No source, command, runtime or product acceptance is supplied.
+
+C HEAD 33b35f26bc3dada4267ea14c26d096bb7b854885 and tree 30483572f58d765fd1295c3a6d3fa948ef35bf42 were independently observed and rechecked. Read the entire five append additions with the final1,200 bytes of each HEAD object as admitted context, plus the complete new A2 command door. Each full HEAD object is an exact current-file prefix; all six current hashes/lengths match the dispatch. The new door is absent at HEAD. All six are regular nonsymlink files. All Git reads used --no-optional-locks and core.fsmonitor=false.
+
+The new A2 door preserves INCOMPLETE / CONCRETE COMMAND UNQUALIFIED / PROGRAMME UNRUN, its complete automatic-rejection wrapper and the absence of a nested command result. Three private-input identities are expressly brief-supplied, not independently measured. Root308722 is preserved by the parent dispatch as the actual rejection observation; this checker did not read private proposals/captures to reproduce it. The xcrun file identity is explicitly root-reported. Source-door14804/3f83b0ce4c397741e8f80b772663ed01812e0c8f7aef80ebca681c8b58a8fbe3 and remainder5713/6370466954d6ab77486852a190620da9917274a066dad798297c0036b41f5952 agree with this checker’s prior verified inventory; their original work is not newly accepted.
+
+The five appends consistently retain the rejected independent display before any input read, preparation-only Q82, no alternative reviewer/route, no locator/programme run, and no issued execution grant. Q81’s newly presented/unanswered status is compatible with its earlier preparation-only timestamp; Q80 remains pending. A3 root observation remains independently unaccepted, A1/A2 evidence incomplete, store Q74 held, and all source/privacy/publication/paid/real-world holds survive. Root’s 28-copy/private-preparation and eighteen-path-commit claims are accurately attributed; this six-delta review does not independently inspect those private copies or inventory that whole commit. No main/remote advance or amendment acceptance is asserted.
+
+No credential, raw private command/payload/capture/trace or concrete private run/account coordinate was observed in these six public additions. No embedded private reference was followed. Five established excluded files remain unread, unhashed and untouched. No broad content scan, new investigation, C/Git write, fixture/resource/programme/locator operation, source/enactment or publication occurred. Read-only Git and Python inspection/save helpers did execute; no candidate code was imported or run. No tool refusal arose in this follow-up.
+
+Exact six-subject inventory (paths relative to C):
+
+| # | Path | HEAD prefix bytes / SHA256 | Current bytes / SHA256 | Delta |
+| --- | --- | --- | --- | --- |
+| 1 | exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md | 71480 / 25354267e441a2cac07c734fcdf13ea8c1c4bb009acb45d603241e3c534d05a8 | 74935 / 1f68466475fa985310927b303fc82bcea44676d91503b5694555e1cc3f874ec1 | new 3455 bytes; exact prefix |
+| 2 | exchange/session-prepared-2026-09-25/investigations/CODEX-PHASE1-FOUNDER-STATUS-INVENTORY-2026-10-02.md | 188997 / 0fe94bf685baf130e96ddc929936988e771565ec5d55c3ee8f53ca5a2f8f662f | 189984 / e1b0afbddc8060f9d34758ad1fb4de188fae901854fd577467274c2ac5344c9b | new 987 bytes; exact prefix |
+| 3 | exchange/DOCKET-2026-09-26.md | 1201222 / 9fc0c749ad859d4ffa53c5159157b4fda516e2bf960e831c316e6d41ae939190 | 1201720 / 5f5b76264b1af15cdd38138c43a8ea4c743723d2d22d7ae3aa7a1021650b5a75 | new 498 bytes; exact prefix |
+| 4 | exchange/HANDOFF-2026-10-01-usage-limit-stop.md | 519982 / 2478f9133c801b459680915d6b4167776e171cf78dbdcc92e8f4ceea2379049f | 520835 / 0e1e247512784fa9dd127b6dc2a8c909871012f07801c76030a0c396638b5f6a | new 853 bytes; exact prefix |
+| 5 | session/HANDOFF_LOG.md | 271655 / 3af111c3b43bcade094613c48c521d779d39cd1e19cc95e7bccb230e391596c3 | 272127 / 5406d568eb3008ac412370e78eacc733fe103f97f2610573bf16c9610d58784b | new 472 bytes; exact prefix |
+| 6 | exchange/doors/CODEX-INSTRUCTION-A2-COMMAND-DOOR-2026-10-07.md | absent at HEAD | 4648 / 15248e780367adeb8d313267dc3cf1f64195d0ee2838014afb9d3dcc4cfc1c66 | new 4648 bytes |
+
+Report custody: append only to the current-task report, preserving the exact8,149-byte prefix SHA2566845a4fc4d8b73d8ac18c64d6e44b8b9e29fc46a36cbd371825c53f3376457ec. Owned0600/single-link/nonsymlink identity and complete resulting readback are required and checked by the save helper. Stop after this finite verdict; root owns any exact local checkpoint, with Q80/Q81 pending and Q82 preparation still held.
+
+### 2026-10-07T09:40:39.944365+00:00 — rejection-observation attribution correction
+
+The preceding follow-up sentence attributing the actual rejection observation to root308722 is incorrect. Root supplied that tool-ID context and now clarifies that308722 was its successful ordinary continuity-save command. The rejection was reported by original reader instruction_cure_maker_r1, with the complete returned wrapper preserved in the4,648-byte A2 command door and no nested exec_command result. This checker read that author’s ordinary record, not the original private request or rejecting tool call. This correction changes attribution only; the six-subject integrity/disclosure verdict remains at its stated scope. No review was rerun and no private source was read.

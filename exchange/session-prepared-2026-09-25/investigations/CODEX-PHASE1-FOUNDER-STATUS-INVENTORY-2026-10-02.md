@@ -1071,3 +1071,10 @@ Observed stage events: A3 source/witness checkpoint 803c65e was recorded at 07:5
 
 Local main was last directly checked at 07:16 UTC as clean a2eed0dfb42a3416b5ef437168285d245d555c81; no fresh remote comparison. No new main capability, acceptance floor or clone-reproduction result. Existing publication, privacy, source-access, paid and real-world holds stand. Next concrete completion is independent adjudication of corrected A3, while A2 finite runtime qualification proceeds independently after this checkpoint.
 
+
+### 2026-10-07T09:36:51.427309+00:00 — A2 command review stopped; preparation preserved
+
+Primary instruction arc: corrected A3 root pass awaits Q81 independent-result inspection; Q80 partial archive is also pending. A2 now has a fresh28-input private preparation and literal command draft, but its original checker's whole-payload display was rejected before reading. Q82 is being prepared for an exact bounded review; A2 locator and programme remain unrun. Same-time root-review records the actual observations, narrow next action and complete refusal reference. Original source/evidence and ownership are preserved. Secondary store remains Q74-held; reader Q73/Q78/Q79 gaps remain. No third build unit or broad investigation.
+
+Latest verified local checkpoint33b35f26 preserves18 ordinary paths; private preparation is local-only. Current new refusal records await their next exact checkpoint. No push, main advance, enacted instructions, accepted capability or floor measurement.
+

@@ -2153,3 +2153,8 @@ The same-time delivery-map/root-review records completed NOT CLEAN Astra review 
 
 Same-time root-review, delivery-map and handoff entries now distinguish the meaningful original A3 failure, inactive source correction, once-only corrected run/root verification and still-held independent inspection. Q80 partial local archive is pending; Q81 is being prepared. A1/A2 and store remain incomplete at their exact prior scopes. C source checkpoint before these records: 803c65e1fba34fd3c11be0fe5fa45dc762a64683. New records require independent exact-set review/local commit; no push, main, enactment or platform acceptance. Do not repeat completed evidence or operate held resources.
 
+
+### 2026-10-07T09:36:51.427309+00:00 — A2 command review stopped; preparation preserved
+
+Current root-review, delivery-map and handoff record fresh A2 private preparation followed by its independent reader's rejected full-payload display. Q82 is preparation only; no retry or native programme. Q81 is presented and unanswered. Verified local checkpoint33b35f26 remains local-only; new ordinary records await exact checkpoint. All publication and specific holds stand.
+
